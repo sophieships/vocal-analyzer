@@ -80,16 +80,24 @@ test('hovering a disabled ghost button leaves it unlit, while an enabled one lig
       document.body.appendChild(button);
     }
   });
+  // The highlight changes the border and the background; reports which of the two changed.
   const lit = async id => {
     const button = page.locator(`#${id}`);
-    const read = () => button.evaluate(node => getComputedStyle(node).borderColor);
+    const read = () => button.evaluate(node => {
+      const { borderColor, backgroundColor } = getComputedStyle(node);
+      return { borderColor, backgroundColor };
+    });
     await page.mouse.move(600, 600);
     const resting = await read();
-    await button.hover({ force: true });
-    return (await read()) !== resting;
+    await button.hover();
+    const hovered = await read();
+    return {
+      border: hovered.borderColor !== resting.borderColor,
+      background: hovered.backgroundColor !== resting.backgroundColor,
+    };
   };
-  expect(await lit('ghost-enabled')).toBe(true);
-  expect(await lit('ghost-disabled')).toBe(false);
+  expect(await lit('ghost-enabled')).toEqual({ border: true, background: true });
+  expect(await lit('ghost-disabled')).toEqual({ border: false, background: false });
 });
 
 test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
