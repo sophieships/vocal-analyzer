@@ -49,14 +49,16 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
     reason: null,
     band: exercise.separation_policy === "band-only",
   };
-  ui.contourTarget.setAttribute(
-    "d",
-    L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H)
-  );
+  // A band-only exercise (Phrase) fills the band it is scored on in place of its target line.
+  var band = state.contour.band ? L.exerciseBand(exercise) : null;
+  ui.contourTarget.setAttribute("d", band
+    ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
+    : L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H));
+  ui.contourTarget.setAttribute("fill", band ? "color-mix(in srgb, var(--mint) 20%, transparent)" : "none");
   ui.contourTrace.setAttribute("d", "");
   ui.contourDot.setAttribute("visibility", "hidden");
-  ui.contourLabel.textContent = exercise.title + " contour";
-  ui.contourPct.textContent = "—";
+  ui.contourLabel.textContent = exercise.title + (band ? " target band" : " contour");
+  ui.contourPct.textContent = band ? "" : "—";
   ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";
 }
 
@@ -107,5 +109,5 @@ export function renderExerciseContour(c: PracticeState["contour"], ui: PracticeU
     setAttr(ui.contourDot, "visibility", "visible");
   }
   var pct = L.onContourPercent(c.within, c.scored);
-  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? "—");
+  setText(ui.contourPct, pct != null ? "on contour " + pct + "%" : c.reason ?? (c.band ? "" : "—"));
 }

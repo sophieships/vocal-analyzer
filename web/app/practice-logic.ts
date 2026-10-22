@@ -279,6 +279,12 @@ export function contourPath(targets: TargetPoint[] | null, duration: number, min
   }
   return parts.join(" ");
 }
+// The strip-wide rectangle between a band's edges, in the same units as contourPath.
+export function bandPath(band: Band, min: number, max: number, width: number, height: number) {
+  var top = (height - pitchFraction(band.high, min, max) * height).toFixed(1);
+  var bottom = (height - pitchFraction(band.low, min, max) * height).toFixed(1);
+  return "M 0 " + top + " L " + width + " " + top + " L " + width + " " + bottom + " L 0 " + bottom + " Z";
+}
 export function contourObservedPoint(score: Score | null, duration: number, min: number, max: number, width: number, height: number) {
   if (!score || score.observed_value == null || !(duration > 0) || max === min) return null;
   var t = (score.timestamp_s == null ? 0 : score.timestamp_s) % duration;

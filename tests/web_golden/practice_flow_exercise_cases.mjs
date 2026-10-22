@@ -133,11 +133,21 @@ export const EXERCISE_CASES = {
       ctx.client.cb.onPacket(voiced(190, { exercise: score }));
     });
     await drain();
+    const { contourStrip, contourLabel, contourPct, contourTarget, contourTrace } = ctx.ui;
+    const strip = {
+      shown: contourStrip.style.display !== "none",
+      label: text(contourLabel),
+      readout: text(contourPct),
+      target: contourTarget.getAttribute("d"),
+      targetFill: contourTarget.getAttribute("fill"),
+      trace: contourTrace.getAttribute("d"),
+      targetUnderTrace: contourTarget.nextElementSibling === contourTrace,
+    };
     const stats = await stopAndReadStats(ctx, "job-1");
     const headline = text(ctx.ui.summaryHeadline);
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
-    return { stats, headline, savedExercise: record.exercise_id, savedAdherence: record.exercise_adherence };
+    return { strip, stats, headline, savedExercise: record.exercise_id, savedAdherence: record.exercise_adherence };
   },
 
   // The warmup is scored although its strip stays hidden.

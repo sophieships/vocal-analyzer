@@ -72,3 +72,21 @@ def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     assert not any("scored on the target band" in stat for stat in case["stats"])
     assert case["savedExercise"] == "phrase-read"
     assert case["savedAdherence"] is None
+
+
+def test_a_phrase_take_draws_the_band_under_the_live_trace(flow) -> None:
+    """During a Phrase take the strip fills the band from the lowest target
+    minus the tolerance to the highest plus it (180 - 18 = 162 to 200 + 18 =
+    218 Hz) in place of the target line, and shows no on-contour percentage.
+    On the 80-280 Hz strip range, 64 units tall: 218 Hz sits at
+    64 - 64 * 138 / 200 = 19.8 and 162 Hz at 64 - 64 * 82 / 200 = 37.8.
+    The live trace still draws 190 Hz (y 28.8) at 1, 2 and 3 s of the 9 s
+    loop; the voicing-onset gate drops the frame at 0 s."""
+    strip = flow["phrase_scored_on_the_band"]["strip"]
+    assert strip["shown"] is True
+    assert strip["label"] == "Phrase — read a line target band"
+    assert strip["target"] == "M 0 19.8 L 560 19.8 L 560 37.8 L 0 37.8 Z"
+    assert strip["targetFill"] != "none"
+    assert strip["targetUnderTrace"] is True
+    assert strip["trace"] == "M 62.2 28.8 L 124.4 28.8 L 186.7 28.8"
+    assert strip["readout"] == ""
