@@ -61,9 +61,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
     });
     dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
     ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(picked).catch(showRatingError); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(picked, ui.showResultsBtn).catch(showRatingError); } } });
     ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(null).catch(showRatingError); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(null, ui.skipRatingBtn).catch(showRatingError); } } });
     ratingActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-4", children: [ui.showResultsBtn, ui.skipRatingBtn] });
     ratingError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
     ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
@@ -89,14 +89,13 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // Write the final rating to the take log row, then show the numbers and lock the rating, so a
   // Save, its retry and recovery after a reload all send the same body. The rating cannot change
   // while the write runs; a failed write rejects, unlocks the rating and keeps the numbers
-  // hidden. Save reaches this too.
+  // hidden. Save reaches this too, with no pressed button: Save moves focus itself.
   let revealing: Promise<void> | null = null;
-  function showNumbers(rating: number | null): Promise<void> {
+  function showNumbers(rating: number | null, pressed: HTMLButtonElement | null): Promise<void> {
     if (ratingActions.hidden) return Promise.resolve();
     if (revealing) return revealing;
     // Show results or Skip rating hides itself, so focus moves on to the numbers it showed. A
     // failed write gives focus back to the button, which disabling it took away.
-    const pressed = ratingActions.contains(document.activeElement) ? document.activeElement as HTMLButtonElement : null;
     ratingError.style.display = "none";
     setRatingDisabled(true);
     const writer = host.writer();
@@ -190,8 +189,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
     var s = state.lastSummary;
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
+    // A failed rating write reports beside the rating, as it does from Show results, and gives
+    // focus back to Save once Save is enabled again.
+    let ratingFailed = false;
     (async () => {
-      await showNumbers(picked);
+      await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
       const writer = host.writer()!;
       await writer.update({ context: state.take!, practice: { ...host.practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
@@ -217,6 +219,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       ui.savedNote.style.display = "";
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
+      if (ratingFailed) { showRatingError(err); return; }
       // The save deleted the analysis it made, which no record links; Discard clears the take.
       if (err instanceof ApplicationError && err.code === "practice_record_deleted") {
         saveClosed = true;
@@ -244,7 +247,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
             ? "Couldn't save — check the server and try again."
             : "Couldn't save — " + errorMessage(err));
       ui.saveError.style.display = "";
-    }).finally(() => lockRecapDecision(false));
+    }).finally(() => {
+      lockRecapDecision(false);
+      if (ratingFailed) ui.saveBtn.focus();
+    });
   }
 
   return { ratingBlock, resetRatingGate, save: saveSummary, discard: discardSummary };

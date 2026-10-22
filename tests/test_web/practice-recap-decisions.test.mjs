@@ -177,6 +177,26 @@ test('a failed rating write keeps the numbers hidden, reports the failure beside
   await c.click(c.hooks.ui.discardBtn);
 });
 
+test('a rating write that fails through Save is announced beside the rating and focus returns to Save', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('phrase-read');
+  conflictingStore(c);
+  await c.start(); await c.stop('held-1');
+  const writer = c.clients.at(-1).options.take, update = writer.update.bind(writer);
+  writer.update = async patch => {
+    if (patch.practice && 'self_rating' in patch.practice) throw new c.window.Error('The browser storage is full.');
+    return update(patch);
+  };
+  await c.click(c.hooks.ui.ratingDots[3]);
+  await c.click(c.hooks.ui.saveBtn);
+  assert.equal(ratingError(c).textContent, 'The browser storage is full.');
+  assert.equal(ratingError(c).style.display, '');
+  assert.equal(c.hooks.ui.saveError.style.display, 'none');
+  assert.equal(c.hooks.ui.saveBtn.disabled, false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.saveBtn);
+  assert.equal(blurred(c), true);
+  assert.equal(c.creates.length, 0);
+});
+
 test('Save before Show results locks the picked rating and shows the numbers', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   conflictingStore(c, { loseFirstResponse: true });
