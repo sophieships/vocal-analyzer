@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import signal
 import subprocess
 import sys
 from io import BytesIO
@@ -14,6 +15,30 @@ from urllib.error import HTTPError
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def run_installer(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    """Run the installer; a hang fails the test instead of stalling the suite.
+
+    The installer gets its own process group, and a timeout kills the whole
+    group: killing only bash would leave a child it forked blocked for good.
+    """
+    with subprocess.Popen(
+        ["bash", str(ROOT / "scripts/install_service.sh")],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        start_new_session=True,
+    ) as process:
+        try:
+            stdout, stderr = process.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            os.killpg(process.pid, signal.SIGKILL)
+            raise
+    if process.returncode:
+        raise subprocess.CalledProcessError(process.returncode, process.args, stdout, stderr)
+    return subprocess.CompletedProcess(process.args, process.returncode, stdout, stderr)
 
 
 @pytest.mark.parametrize("platform", ["Darwin", "Linux"])
@@ -52,13 +77,7 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
         "PATH": f"{mocks}:{os.environ['PATH']}",
         "VOCAL_WEB_SECRET": secret,
     }
-    result = subprocess.run(
-        ["bash", str(ROOT / "scripts/install_service.sh")],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = run_installer(env)
     env_file = home / ".config/vocal-analyzer/service.env"
     assert env_file.stat().st_mode & 0o777 == 0o600
     assert json.loads(env_file.read_text().split("=", 1)[1]) == secret
@@ -88,20 +107,12 @@ def test_installer_persists_private_environment(tmp_path: Path, platform: str) -
         assert restarted.stdout.rstrip("\n") == secret
     # Reinstall without a supplied replacement preserves the credential.
     env.pop("VOCAL_WEB_SECRET")
-    subprocess.run(
-        ["bash", str(ROOT / "scripts/install_service.sh")], env=env, capture_output=True, check=True
-    )
+    run_installer(env)
     assert json.loads(env_file.read_text().split("=", 1)[1]) == secret
     # An empty value disables the guard (the documented opt-out) and names the
     # key it cleared, so a stale empty export is not a silent downgrade.
     env["VOCAL_WEB_SECRET"] = ""
-    cleared = subprocess.run(
-        ["bash", str(ROOT / "scripts/install_service.sh")],
-        env=env,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    cleared = run_installer(env)
     assert "VOCAL_WEB_SECRET is empty" in cleared.stdout
     assert json.loads(env_file.read_text().split("=", 1)[1]) == ""
 
