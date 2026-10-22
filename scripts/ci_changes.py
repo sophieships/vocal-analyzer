@@ -73,6 +73,9 @@ BROWSER_E2E_PATHS = (
 BROWSER_RUNTIME_PATHS = (
     "web/browser-runtime/**",
     "spikes/praat_browser/**",
+    # The parity fixtures: generated signals and the recorded CMU sample.
+    "tests/helpers/streaming_audio.py",
+    "spikes/fixtures/**",
     "src/vocal_analyzer/__init__.py",
     "src/vocal_analyzer/pipeline.py",
     "src/vocal_analyzer/engine/**",

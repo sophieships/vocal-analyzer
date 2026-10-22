@@ -28,6 +28,8 @@ from scripts.ci_changes import (
         "web/app/application/catalog.json",
         "tests/e2e/runtime/practice.spec.mjs",
         "tests/e2e/runtime-on-demand.spec.mjs",
+        "tests/helpers/streaming_audio.py",
+        "spikes/fixtures/cmu-slt-a0001.wav",
     ],
 )
 def test_runtime_changes_select_browser_runtime(path: str) -> None:
