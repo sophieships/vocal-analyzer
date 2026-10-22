@@ -29,6 +29,7 @@ export function exerciseHasContour(exercise: Exercise | null) {
 export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exercise: Exercise | null, range: { min: number; max: number }) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) {
     state.contour.active = false;
+    state.contour.reason = null;
     ui.contourStrip.style.display = "none";
     return;
   }

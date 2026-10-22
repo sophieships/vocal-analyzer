@@ -16,9 +16,13 @@ also check for their jsdom node_modules), centralized so every
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
+import subprocess
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -30,6 +34,42 @@ from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.app import create_app
 
 _NODE_REASON = "node is required for the frontend JS tests"
+
+# The practice_flow.mjs jsdom harness, shared by the Practice flow test modules.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+HARNESS_DIR = REPO_ROOT / "tests" / "web_golden"
+HARNESS_ENTRYPOINT = HARNESS_DIR / "practice_flow.mjs"
+HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
+
+
+def _require_runtime() -> None:
+    """Require node + jsdom; skip locally, fail under VOCAL_REQUIRE_GOLDEN=1."""
+    if shutil.which("node") is not None and HARNESS_NODE_MODULES.exists():
+        return
+    message = "node and tests/web_golden/node_modules (make web-golden-install) are required"
+    if os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1":
+        raise AssertionError(f"VOCAL_REQUIRE_GOLDEN=1 but {message}")
+    pytest.skip(message)
+
+
+@pytest.fixture(scope="module")
+def flow() -> dict[str, Any]:
+    """Run every harness case once and return {case: observations}."""
+    _require_runtime()
+    proc = subprocess.run(
+        ["node", str(HARNESS_ENTRYPOINT)],
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        timeout=180,
+        check=False,
+    )
+    if proc.returncode != 0 or proc.stderr.strip():
+        raise AssertionError(
+            f"practice_flow harness failed (rc={proc.returncode}).\n"
+            f"--- stdout ---\n{proc.stdout[:2000]}\n--- stderr ---\n{proc.stderr}"
+        )
+    return json.loads(proc.stdout)
 
 
 def pytest_runtest_setup(item: pytest.Item) -> None:
