@@ -54,11 +54,12 @@ hardcode hex values in JS or component CSS.
 
 ## Component classes
 
-Component classes live in `web/ui-src/input.css` under `@layer components`
-(explicit rules, so never tree-shaken) and compile into the bundle:
+Component classes live in `web/ui-src/input.css`, `practice.css` and
+`benchmarks.css` under `@layer components` (explicit rules, so never
+tree-shaken) and compile into the bundle:
 
 - **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
-- **Buttons:** `.btn-amber` (primary, incl. a `:disabled` state), `.btn-ghost`,
+- **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
   `.icon-btn`, `.mini-toggle`. Each screen has one primary action in
   `.btn-amber`; every other action is `.btn-ghost`.
 - **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
