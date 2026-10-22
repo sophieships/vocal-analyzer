@@ -65,6 +65,66 @@ const lineShown = line => line.evaluate(path => {
 
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
+// A dot's drawn look: its opacity, glow, border and numeral colours, and the WCAG contrast of its
+// border against what the page paints behind the dot (the nearest ancestors' backgrounds,
+// composited from the page's own down).
+const dotLook = dot => dot.evaluate(label => {
+  const rgba = text => {
+    const parts = text.match(/^rgba?\(([^)]+)\)$/)?.[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+    if (!parts) throw new Error(`unparsed colour ${text}`);
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts[3] ?? 1 };
+  };
+  const layers = [];
+  for (let node = label.parentElement; node; node = node.parentElement) {
+    const layer = rgba(getComputedStyle(node).backgroundColor);
+    if (layer.a > 0) layers.push(layer);
+    if (layer.a === 1) break;
+  }
+  const behind = layers.reverse().reduce((under, over) => ({
+    r: over.r * over.a + under.r * (1 - over.a),
+    g: over.g * over.a + under.g * (1 - over.a),
+    b: over.b * over.a + under.b * (1 - over.a),
+  }), { r: 255, g: 255, b: 255 });
+  const luminance = ({ r, g, b }) => [r, g, b].map(value => value / 255)
+    .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+  const style = getComputedStyle(label);
+  const [lighter, darker] = [luminance(rgba(style.borderTopColor)), luminance(behind)].sort((a, b) => b - a);
+  return {
+    opacity: Number(style.opacity),
+    glow: style.boxShadow,
+    border: style.borderTopColor,
+    numeral: style.color,
+    contrast: (lighter + 0.05) / (darker + 0.05),
+  };
+});
+
+for (const theme of ['light', 'dark']) test(`Show results locks the self-rating visibly in the ${theme} theme, and the chosen rating keeps its look`, async ({ page }) => {
+  await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
+  const group = await stopATake(page);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await group.getByRole('radio', { name: '3 of 5', exact: true }).check({ force: true });
+  const chosen = page.locator('.rate-dot').nth(2);
+  const unchosen = page.locator('.rate-dot').nth(4);
+  // The dots ease their colours in over 0.2 s; read them once they have settled.
+  const settled = () => expect.poll(() => page.locator('.rate-dot').evaluateAll(dots => dots.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  await settled();
+  const before = { chosen: await dotLook(chosen), unchosen: await dotLook(unchosen) };
+  await page.getByRole('button', { name: 'Show results', exact: true }).click();
+  await expect(group.getByRole('radio', { name: '5 of 5', exact: true })).toBeDisabled();
+  await settled();
+  const after = { chosen: await dotLook(chosen), unchosen: await dotLook(unchosen) };
+
+  // An unchosen dot fades once the rating is locked.
+  expect(after.unchosen.opacity).toBeLessThan(before.unchosen.opacity);
+  // The chosen dot keeps its opacity, border and numeral, stays apart from the faded dots and
+  // keeps its border at the 3:1 non-text contrast WCAG asks of a control.
+  expect({ opacity: after.chosen.opacity, border: after.chosen.border, numeral: after.chosen.numeral })
+    .toEqual({ opacity: before.chosen.opacity, border: before.chosen.border, numeral: before.chosen.numeral });
+  expect(after.chosen.opacity).toBeGreaterThan(after.unchosen.opacity);
+  expect(after.chosen.contrast).toBeGreaterThanOrEqual(3);
+});
+
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
   const group = await stopATake(page);
   const numbers = page.locator('.recap-numbers');
