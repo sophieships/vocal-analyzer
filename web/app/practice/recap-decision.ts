@@ -43,6 +43,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // numbers would be a different measurement.
   let picked: number | null = null;
   let ratingActions: HTMLDivElement;
+  // A failed rating write reports here, beside the buttons, as Save failures do under Save.
+  let ratingError: HTMLParagraphElement;
   // The headline's share in the band: a number, so it shows with the numbers.
   let headlineShare = "";
   function ratingBlock() {
@@ -59,10 +61,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
     });
     dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
     ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(picked).catch(error => setStatus(errorMessage(error))); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(picked).catch(showRatingError); } } });
     ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
-      attrs: { type: "button" }, on: { click: function () { showNumbers(null).catch(error => setStatus(errorMessage(error))); } } });
+      attrs: { type: "button" }, on: { click: function () { showNumbers(null).catch(showRatingError); } } });
     ratingActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-4", children: [ui.showResultsBtn, ui.skipRatingBtn] });
+    ratingError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
     ui.ratingBlock = el("div", { class: "w-full text-center mt-6", children: [
       // min-w-0: a fieldset is at least as wide as its content, which would widen the page.
       el("fieldset", { class: "w-full min-w-0", children: [
@@ -71,6 +74,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         dotsRow,
       ] }),
       ratingActions,
+      ratingError,
     ] });
     return ui.ratingBlock;
   }
@@ -90,8 +94,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
   function showNumbers(rating: number | null): Promise<void> {
     if (ratingActions.hidden) return Promise.resolve();
     if (revealing) return revealing;
-    // Show results or Skip rating hides itself, so focus moves on to the numbers it showed.
-    const moveFocus = ratingActions.contains(document.activeElement);
+    // Show results or Skip rating hides itself, so focus moves on to the numbers it showed. A
+    // failed write gives focus back to the button, which disabling it took away.
+    const pressed = ratingActions.contains(document.activeElement) ? document.activeElement as HTMLButtonElement : null;
+    ratingError.style.display = "none";
     setRatingDisabled(true);
     const writer = host.writer();
     revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
@@ -102,10 +108,15 @@ export function createRecapDecision(host: RecapDecisionHost) {
         ratingActions.hidden = true;
         ui.summaryHeadline.textContent += headlineShare;
         if (ui.numbersBlock) { ui.numbersBlock.classList.remove("blurred"); ui.numbersBlock.removeAttribute("inert"); }
-        if (moveFocus && ui.numbersBlock) ui.numbersBlock.focus();
-      }, error => { setRatingDisabled(false); throw error; })
+        if (pressed && ui.numbersBlock) ui.numbersBlock.focus();
+      }, error => { setRatingDisabled(false); pressed?.focus(); throw error; })
       .finally(() => { revealing = null; });
     return revealing;
+  }
+
+  function showRatingError(error: unknown) {
+    ratingError.textContent = errorMessage(error);
+    ratingError.style.display = "";
   }
 
   function setRatingDisabled(disabled: boolean) {
@@ -123,6 +134,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
     if (ui.numbersBlock) { ui.numbersBlock.classList.add("blurred"); ui.numbersBlock.setAttribute("inert", ""); }
+    if (ratingError) ratingError.style.display = "none";
     (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
     if (ratingActions) ratingActions.hidden = false;
     if (ui.showResultsBtn) ui.showResultsBtn.disabled = true;

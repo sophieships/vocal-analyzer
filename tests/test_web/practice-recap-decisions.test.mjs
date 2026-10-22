@@ -97,6 +97,7 @@ const checked = c => [...c.hooks.ui.ratingDots].map(dot => dot.checked);
 const disabled = c => [...c.hooks.ui.ratingDots].map(dot => dot.disabled);
 const blurred = c => c.hooks.ui.numbersBlock.classList.contains('blurred');
 const inert = c => c.hooks.ui.numbersBlock.hasAttribute('inert');
+const ratingError = c => c.hooks.ui.ratingBlock.querySelector('[role="alert"]');
 
 test('picking a rating only selects it, and Show results shows the numbers and locks the rating', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
@@ -144,7 +145,7 @@ test('Skip rating shows the numbers and saves no rating, even after a pick', asy
   assert.deepEqual(c.creates.map(body => body.self_rating), [null]);
 });
 
-test('a failed rating write keeps the numbers hidden, reports the failure and leaves the rating open', async t => {
+test('a failed rating write keeps the numbers hidden, reports the failure beside the rating and leaves it open', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   conflictingStore(c);
   await c.start(); await c.stop('held-1');
@@ -156,9 +157,13 @@ test('a failed rating write keeps the numbers hidden, reports the failure and le
     return update(patch);
   };
   await c.click(c.hooks.ui.ratingDots[3]);
+  c.hooks.ui.showResultsBtn.focus();
   await c.click(c.hooks.ui.showResultsBtn);
   assert.equal(blurred(c), true);
-  assert.equal(c.hooks.ui.status.textContent, 'The browser storage is full.');
+  assert.equal(inert(c), true);
+  assert.equal(ratingError(c).textContent, 'The browser storage is full.');
+  assert.equal(ratingError(c).style.display, '');
+  assert.equal(c.window.document.activeElement, c.hooks.ui.showResultsBtn);
   assert.deepEqual(disabled(c), [false, false, false, false, false]);
   assert.deepEqual(checked(c), [false, false, false, true, false]);
   assert.equal(c.hooks.ui.showResultsBtn.parentElement.hidden, false);
@@ -167,6 +172,7 @@ test('a failed rating write keeps the numbers hidden, reports the failure and le
   fail = false;
   await c.click(c.hooks.ui.showResultsBtn);
   assert.equal(blurred(c), false);
+  assert.equal(ratingError(c).style.display, 'none');
   assert.equal((await storedTake(c.window, id)).practice.self_rating, 4);
   await c.click(c.hooks.ui.discardBtn);
 });
