@@ -101,6 +101,9 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   const traceLine = page.locator('section[data-block="trace"] svg path');
   await expect(traceLine).toHaveAttribute('d', /^M /);
   expect(await lineShown(traceLine)).toBe(false);
+  // Before a pick, Show results is disabled and looks it.
+  const opacity = name => page.getByRole('button', { name, exact: true }).evaluate(button => Number(getComputedStyle(button).opacity));
+  expect(await opacity('Show results')).toBeLessThan(await opacity('Skip rating'));
   await group.getByRole('radio', { name: '1 of 5', exact: true }).focus();
   // Show results is enabled by a pick; with no pick, Tab passes it and lands on Skip rating.
   if (action === 'Show results') await page.keyboard.press('Space');
