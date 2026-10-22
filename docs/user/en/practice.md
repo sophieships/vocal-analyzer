@@ -74,7 +74,7 @@ In the browser version, the live numbers are computed in the browser tab. In the
 
 After **Stop**, the gauges are replaced by the **Take recap**:
 
-1. A headline with the time you practised and, when the take has a band, the share of your pitch inside it: the exercise's band, or your target band in free practice.
+1. A headline with the time you practised. When the take has a band, the share of your pitch inside it (the exercise's band, or your target band in free practice) joins the headline when the numbers show.
 2. **Listen back first**: play the take.
 3. "How close did that sound to the voice you're building?": pick 1 (**not yet**) to 5 (**close**) by ear, then choose **Show results**, or choose **Skip rating** to see the numbers without a rating. The rating locks when the numbers show; **Save and analyze** also locks the rating you picked.
 4. **Now the numbers**: median pitch, live formant dispersion, the band percentage, **exercise adherence** for a scored exercise other than **Phrase — read a line**, voiced time, and how the take compares with your recent average.
