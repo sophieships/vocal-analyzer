@@ -43,6 +43,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // numbers would be a different measurement.
   let picked: number | null = null;
   let ratingActions: HTMLDivElement;
+  // The headline's share in the band: a number, so it shows with the numbers.
+  let headlineShare = "";
   function ratingBlock() {
     ui.ratingDots = [];
     const legend = el("legend", { class: "font-600 w-full", text: "How close did that sound to the voice you're building?" });
@@ -98,6 +100,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         // Skip rating saves no rating, so no dot may look chosen.
         if (rating === null) ui.ratingDots.forEach(dot => { dot.checked = false; dot.parentElement!.classList.remove("on"); });
         ratingActions.hidden = true;
+        ui.summaryHeadline.textContent += headlineShare;
         if (ui.numbersBlock) ui.numbersBlock.classList.remove("blurred");
         if (moveFocus && ui.numbersBlock) ui.numbersBlock.focus();
       }, error => { setRatingDisabled(false); throw error; })
@@ -111,11 +114,14 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.showResultsBtn.disabled = disabled || picked === null;
   }
 
-  // Reset the rating gate for a fresh recap: clear and unlock the rating and hide the numbers.
-  function resetRatingGate() {
+  // Reset the rating gate for a fresh recap: clear and unlock the rating, hide the numbers and
+  // show the headline without its share.
+  function resetRatingGate(headline: string, share: string) {
     state.selfRating = null;
     picked = null;
     saveClosed = false;
+    ui.summaryHeadline.textContent = headline;
+    headlineShare = share;
     if (ui.numbersBlock) ui.numbersBlock.classList.add("blurred");
     (ui.ratingDots || []).forEach(function (dot) { dot.checked = false; dot.disabled = false; dot.parentElement!.classList.remove("on"); });
     if (ratingActions) ratingActions.hidden = false;

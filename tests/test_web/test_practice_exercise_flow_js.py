@@ -17,9 +17,13 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     """A formant-dispersion exercise scores the dispersion samples against the
     exercise's own band (1100 Hz ± 90: four of five inside), labels the
     recap as live resonance, and counts every resonance frame toward
-    adherence (the pitch voicing gate does not drop resonance scores)."""
+    adherence (the pitch voicing gate does not drop resonance scores). The
+    headline's share is one of the numbers: it shows only once the rating is
+    done, and the next take's recap hides it again."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
+    assert case["headlineBeforeRating"] == "0:10 practiced"
     assert case["headline"] == "0:10 practiced · 80% live resonance in the target band"
+    assert case["nextHeadline"] == "0:10 practiced"
     assert "80%live resonance in the target band" in case["stats"]
     assert "80%exercise adherence" in case["stats"]
     assert not any(stat.endswith("pitch in the target band") for stat in case["stats"])

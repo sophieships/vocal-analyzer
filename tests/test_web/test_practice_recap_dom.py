@@ -42,12 +42,15 @@ def test_practice_summary_renders_recap_for_voiced_take(
 
     The seeded take has 8 pitch samples, 7 inside the 165-255 band -> 88%
     pitch in band; the median of {160,170,175,180,185,190,195,200} is
-    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced".
+    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced"; the
+    headline adds the 88% only once the rating is done, so the unrated render
+    shows it in the numbers alone.
     sampleCount > 0 so the Save button is visible (not display:none).
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert "1:05 practiced · 88% pitch in the target band" in dom, "recap headline wrong"
+    assert re.search(r"<p[^>]*>1:05 practiced</p>", dom), "recap headline wrong"
+    assert re.search(r"<div[^>]*>88%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     # Per-metric stat labels the recap always emits.
     for label in ("median pitch", "formant disp.", "pitch in the target band", "voiced time"):
         assert f">{label}<" in dom, f"missing recap stat: {label}"
@@ -71,7 +74,8 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary_empty.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert "0:12 practiced · 0% pitch in the target band" in dom, "empty-take headline wrong"
+    assert re.search(r"<p[^>]*>0:12 practiced</p>", dom), "empty-take headline wrong"
+    assert re.search(r"<div[^>]*>0%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     save = _save_button(dom)
     assert "display: none" in save, "Save button should be hidden for an empty take"
     # With no samples, median pitch is null -> the recap stat renders the
@@ -135,12 +139,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     recap's median or in-band percentage."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert "0:04 practiced · 50% pitch in the target band" in dom
+    assert re.search(r"<div[^>]*>50%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     assert re.search(
         r"<div[^>]*>240 Hz</div>\s*<div[^>]*>median pitch</div>",
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert "67% pitch in the target band" not in dom
+    assert ">67%<" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(

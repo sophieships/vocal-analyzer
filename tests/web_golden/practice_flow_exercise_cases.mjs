@@ -66,23 +66,29 @@ export const EXERCISE_CASES = {
   async resonance_exercise_scores_against_its_dispersion_range() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("resonance-target"); // targets 1100 Hz dispersion, tolerance 90
-    await ctx.startTake();
-    [1100, 1110, 1090, 1400, 1105].forEach((hz, i) => {
-      const score = {
-        ...exerciseScore("resonance-target", i, hz < 1200),
-        metric: "formant_dispersion_hz", target_value: 1100, observed_value: hz,
-      };
-      ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz }, exercise: score }));
-    });
-    await drain();
-    ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
-    await drain();
-    return {
-      headline: text(ctx.ui.summaryHeadline),
-      stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
+    const take = async (jobId) => {
+      await ctx.startTake();
+      [1100, 1110, 1090, 1400, 1105].forEach((hz, i) => {
+        const score = {
+          ...exerciseScore("resonance-target", i, hz < 1200),
+          metric: "formant_dispersion_hz", target_value: 1100, observed_value: hz,
+        };
+        ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: hz }, exercise: score }));
+      });
+      await drain();
+      ctx.clock.now += 10_000;
+      await ctx.click(ctx.ui.transportBtn);
+      ctx.client.cb.onStopped(jobId);
+      await drain();
     };
+    await take("job-1");
+    const headlineBeforeRating = text(ctx.ui.summaryHeadline);
+    await ctx.click(ctx.ui.skipRatingBtn);
+    const headline = text(ctx.ui.summaryHeadline);
+    const stats = Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent);
+    await ctx.click(ctx.ui.discardBtn);
+    await take("job-2");
+    return { headlineBeforeRating, headline, stats, nextHeadline: text(ctx.ui.summaryHeadline) };
   },
 
   async narrow_stair_then_resonance_target() {
