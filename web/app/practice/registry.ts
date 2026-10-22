@@ -1,6 +1,7 @@
 import type { Contracts } from '../application/contracts';
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, Recap } from './types';
 import type { Preferences } from '../prefs';
+import { el } from '../dom-helpers';
 
 export interface PracticeSlots {
   sessionPanel: HTMLElement;
@@ -23,6 +24,8 @@ export interface PracticeHost {
 }
 export interface PracticeModule {
   id: string;
+  /** Names the feature in the line the surface shows when the module stops, e.g. "Phrase lines". */
+  feature: string;
   build?(slots: PracticeSlots, state: PracticeState, host: PracticeHost): void;
   /** Fires on every activation after preferences load successfully. */
   onActivate?(prefs: Preferences, state: PracticeState): void;
@@ -48,7 +51,9 @@ export interface PracticeModule {
 }
 
 const modules: PracticeModule[] = [];
+const stopped = new Set<string>();
 let built = false;
+let stopLines: HTMLElement | null = null;
 
 /** Modules register at import time, before `practice.ts` builds the surface and calls `build`. */
 export function registerPracticeModule(module: PracticeModule) {
@@ -59,28 +64,46 @@ export function registerPracticeModule(module: PracticeModule) {
   modules.push(module);
 }
 
-/** A module that throws loses its contribution to that hook; the surface carries on. */
-function isolated<T>(module: PracticeModule, run: () => T): T | undefined {
+/**
+ * The first hook that throws stops its module for the rest of the visit: it gets no later hook and adds
+ * no save fields, so they save as null. The hook is the first method `run` reads from the module.
+ */
+function isolated<T>(module: PracticeModule, run: (module: PracticeModule) => T): T | undefined {
+  if (stopped.has(module.id)) return undefined;
+  let hook: string | undefined;
+  const view = new Proxy(module, { get(target, key, receiver) {
+    const value = Reflect.get(target, key, receiver);
+    if (typeof value === 'function') hook ??= String(key);
+    return value;
+  } });
   try {
-    return run();
+    return run(view);
   } catch (error) {
-    console.error(`Practice module ${module.id} failed; continuing without it.`, error);
+    stopped.add(module.id);
+    console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
+    stopLines?.prepend(el('p', { class: 'text-sm pt-4', attrs: { role: 'alert' },
+      text: `${module.feature} stopped working. Your take still saves without it.` }));
     return undefined;
   }
 }
 
 export const registry = {
   registerPracticeModule,
-  built() { built = true; },
-  forEach(visit: (module: PracticeModule) => void) {
-    for (const module of modules) isolated(module, () => visit(module));
+  /** Builds every module into the slots; a stopped module's line goes at the top of `slots.main`. */
+  build(slots: PracticeSlots, state: PracticeState, host: PracticeHost) {
+    built = true;
+    stopLines = slots.main;
+    for (const module of modules) isolated(module, view => view.build?.(slots, state, host));
   },
-  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, () => module.transportLocked?.(state))),
+  forEach(visit: (module: PracticeModule) => void) {
+    for (const module of modules) isolated(module, visit);
+  },
+  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, view => view.transportLocked?.(state))),
   /** Of two modules returning the same field the first registered wins; the collision is logged. */
   savePayload(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']> {
     const merged: Record<string, unknown> = {};
     for (const module of modules) {
-      const fields = isolated(module, () => module.savePayload?.(ctx, summary)) ?? {};
+      const fields = isolated(module, view => view.savePayload?.(ctx, summary)) ?? {};
       for (const [key, value] of Object.entries(fields)) {
         if (key in merged) console.error(`Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`);
         else merged[key] = value;

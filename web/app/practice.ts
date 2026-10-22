@@ -1073,8 +1073,7 @@ function build() {
   segments.hidden = true;
   slots.transportRow.appendChild(segments);
   sequenceControls = segments;
-  registry.built();
-  registry.forEach(module => module.build?.(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode }));
+  registry.build(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
   rebuildGauges();

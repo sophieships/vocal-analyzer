@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { drain, deferred, boot, plain } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, plain, storedTake } from './practice-registry-fixture.mjs';
 
 test('modules register before the surface is built, once per id', async t => {
   const c = await boot(t);
@@ -85,22 +85,76 @@ test('onGaugeBuilt receives the ring, its angle mapping, geometry and formatter'
   assert.equal(gauge.format.numeral(190), '190');
 });
 
-test('a module hook that throws is logged and the recap still opens', async t => {
+test('a module hook that throws stops that module and the recap still opens', async t => {
   const c = await boot(t);
   const note = c.window.document.createElement('p');
-  c.hooks.registry.registerPracticeModule({ id: 'broken', recapNodes() { throw new Error('module bug'); }, onPacket() { throw new Error('packet bug'); } });
-  c.hooks.registry.registerPracticeModule({ id: 'sound', recapNodes: () => ({ headline: [note] }) });
+  const calls = [];
+  c.hooks.registry.registerPracticeModule({ id: 'broken', feature: 'Phrase lines',
+    recapNodes() { calls.push('recap'); return {}; }, onPacket() { throw new Error('packet bug'); } });
+  c.hooks.registry.registerPracticeModule({ id: 'sound', feature: 'Snapshot', recapNodes: () => ({ headline: [note] }) });
   await c.activate();
   await c.start();
-  c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  for (let i = 0; i < 2; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
   await drain();
   await c.stop('held-broken');
   assert.notEqual(c.hooks.ui.recapPanel.style.display, 'none');
   assert.equal(note.isConnected, true);
+  assert.deepEqual(calls, []);
   assert.equal(c.hooks.ui.saveBtn.disabled, false);
-  assert.match(c.errors[0], /Practice module broken failed; continuing without it.*packet bug/);
-  assert.match(c.errors[1], /Practice module broken failed; continuing without it.*module bug/);
-  assert.equal(c.errors.length, 2);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0], /^Practice module broken stopped: its onPacket hook threw\. Error: packet bug/);
+});
+
+test('a module whose onTakeStart throws gets no later hook, saves null fields and names its stopped feature', async t => {
+  const c = await boot(t);
+  const after = [];
+  let thrown = false, soundPackets = 0;
+  const seen = name => () => { if (thrown) after.push(name); };
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    onActivate: seen('activate'), onExerciseChange: seen('exercise'), onReset: seen('reset'), onTransportSync: seen('sync'),
+    transportLocked() { seen('locked')(); return false; },
+    onTakeStart() { thrown = true; throw new Error('take start bug'); },
+    onPacket: seen('packet'), onRenderLive: seen('live'), onTakeEnd: seen('end'),
+    recapNodes() { seen('recap')(); return {}; },
+    savePayload() { seen('payload')(); return { phrase_text: 'half a line', scored_seconds: 0.5 }; },
+    onSaved: seen('saved'), onDiscard: seen('discard'),
+  });
+  c.hooks.registry.registerPracticeModule({ id: 'counter', feature: 'Packet counter',
+    onPacket() { soundPackets++; }, savePayload: () => ({ error_unit: 'cents' }) });
+  await c.activate();
+  await c.pick('phrase-read');
+  await c.start();
+  const frozen = plain(c.clients.at(-1).storedAtStart.context);
+  for (let i = 0; i < 3; i++) c.clients.at(-1).cb.onPacket({
+    frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 },
+    exercise: { exercise_id: 'phrase-read', metric: 'pitch_hz', timestamp_s: i * 0.02, observed_value: 190, target_value: 190, within_target: true },
+  });
+  await drain();
+  await c.stop('held-stopped');
+  const held = await storedTake(c.window, frozen.record_id);
+  await c.click(c.hooks.ui.saveBtn);
+  await c.activate();
+  await c.start();
+  await c.stop('held-second');
+  await c.click(c.hooks.ui.discardBtn);
+
+  assert.deepEqual(after, []);
+  assert.equal(soundPackets, 3);
+  assert.equal(c.creates.length, 1);
+  // Both record stores save a field the body leaves out as null.
+  assert.equal('phrase_text' in c.creates[0], false);
+  assert.equal(c.creates[0].scored_seconds, null);
+  assert.equal(c.creates[0].error_unit, 'cents');
+  assert.equal(c.creates[0].record_id, frozen.record_id);
+  assert.equal('phrase_text' in held.practice, false);
+  for (const field of ['record_id', 'started_at', 'exercise', 'score_method', 'target', 'supplied']) {
+    assert.deepEqual(held.context[field], frozen[field], field);
+    assert.deepEqual(c.creates[0].context[field], frozen[field], field);
+  }
+  const lines = [...c.hooks.ui.main.querySelectorAll('[role="alert"]')].map(node => node.textContent).filter(Boolean);
+  assert.deepEqual(lines, ['Phrase lines stopped working. Your take still saves without it.']);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onTakeStart hook threw\. Error: take start bug/);
 });
 
 test('the first module to name a save field keeps it and the collision is logged', async t => {
