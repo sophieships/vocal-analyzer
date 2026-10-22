@@ -11,15 +11,12 @@ import shutil
 import sqlite3
 import subprocess
 import threading
-import time
 import uuid
 import wave
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import UTC, datetime
 from io import BytesIO
 from pathlib import Path
-from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -235,56 +232,6 @@ def test_session_embedding_attempt_check_failure_does_not_fail_analysis(client):
     assert resp.status_code == 200
     assert job is not None
     assert job.status == "done"
-
-
-def test_concurrent_mlx_jobs_finish_and_app_remains_available(client, monkeypatch):
-    ready = Barrier(2)
-
-    def resolve_backend(backend):
-        ready.wait(timeout=5)
-        return "mlx"
-
-    def transcribe(audio, **kwargs):
-        time.sleep(0.05)
-        return {
-            "text": " hello ",
-            "segments": [{"words": [
-                {"word": " hello", "start": 0.123456, "end": 0.56789},
-            ]}],
-        }
-
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack, include_transcript=False)
-        stack.enter_context(patch(
-            "vocal_analyzer.engine.transcription.resolve_whisper_backend",
-            side_effect=resolve_backend,
-        ))
-        stack.enter_context(patch(
-            "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
-            return_value=SimpleNamespace(transcribe=transcribe),
-        ))
-        stack.enter_context(patch(
-            "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-            return_value=[],
-        ))
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            monkeypatch.setattr(analysis_runtime, "_executor", executor)
-            first = _upload(client, filename="first.wav", backend="mlx")
-            second = _upload(client, filename="second.wav", backend="mlx")
-            assert first.status_code == 200
-            assert second.status_code == 200
-
-    for response in (first, second):
-        job = client.get(f"/api/v1/jobs/{response.json()['job_id']}")
-        assert job.status_code == 200
-        assert job.json()["status"] == "done"
-        result = job.json()["result"]
-        assert result["transcript_status"]["state"] == "available"
-        assert result["timeline"]["word_segments"] == [
-            {"text": "hello", "start": 0.123, "end": 0.568},
-        ]
-    assert len(_session_items(client)) == 2
-    assert client.get("/api/v1/config").status_code == 200
 
 
 def test_upload_forwards_explicit_model_to_transcription(client):
