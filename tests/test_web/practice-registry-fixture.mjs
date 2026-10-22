@@ -85,3 +85,29 @@ export async function boot(t, locks) {
     },
   };
 }
+
+// Decision 2: a create with a stored record_id and a different body is refused with 409.
+export function conflictingStore(c, { loseFirstResponse = false } = {}) {
+  const stored = new Map();
+  const take = ({ session_id, id, ...rest }) => JSON.stringify(rest);
+  c.M.application.createPracticeRecord = async body => {
+    c.creates.push(JSON.parse(JSON.stringify(body)));
+    const prev = stored.get(body.record_id);
+    if (prev && take(prev) !== take(body)) throw new c.M.ApplicationError('PRACTICE_RECORD_CONFLICT', 'conflict', 409);
+    if (!prev) stored.set(body.record_id, { ...body, id: body.record_id });
+    if (loseFirstResponse && c.creates.length === 1) throw new Error('response lost');
+    return stored.get(body.record_id);
+  };
+  c.M.application.listPracticeRecords = async () => ({ items: [...stored.values()] });
+  return stored;
+}
+
+// The text of every alert added to the page from now on, read by calling the returned function.
+// A screen reader announces an alert when it is added, so each failure should add one.
+export function alertsAdded(c) {
+  const texts = [];
+  const record = list => list.forEach(m => m.addedNodes.forEach(n => { if (n.getAttribute?.('role') === 'alert') texts.push(n.textContent); }));
+  const observer = new c.window.MutationObserver(record);
+  observer.observe(c.window.document, { childList: true, subtree: true });
+  return () => { record(observer.takeRecords()); return texts; };
+}
