@@ -207,6 +207,14 @@
   .rate-dot.on:has(:disabled) {
     background: transparent;
   }
+  /* Forced colours replace the amber border and numeral with CanvasText, so a locked rating of 5
+     would look open; the platform's disabled colour marks the lock there. */
+  @media (forced-colors: active) {
+    .rate-dot:has(:disabled) {
+      border-color: GrayText;
+      color: GrayText;
+    }
+  }
 
   /* — feedback ring + live trace (Practice) — */
   .ring-track {
