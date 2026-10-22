@@ -17,6 +17,7 @@ from vocal_analyzer.exercises.models import (
     ExerciseKind,
     ExerciseMetric,
     ExerciseTargetPoint,
+    SeparationPolicy,
     StageKind,
 )
 from vocal_analyzer.exercises.segments import (
@@ -107,6 +108,7 @@ class ExerciseDefinitionView(BaseDTO):
     summary: str
     cue: str
     stage_kind: StageKind
+    separation_policy: SeparationPolicy | None = None
 
     @model_validator(mode="after")
     def _check_definition(self) -> ExerciseDefinitionView:

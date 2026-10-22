@@ -5,6 +5,7 @@ from __future__ import annotations
 from math import fabs, isfinite, log2
 
 from vocal_analyzer.exercises.models import (
+    NARROW_SPAN_REASON,
     ExerciseDefinition,
     ExerciseFrameScore,
     ExerciseReasonCode,
@@ -58,6 +59,21 @@ def score_exercise_frame(
     ):
         reasons.append("missing_metric")
         return _unscored(exercise, timestamp_s, target, reasons)
+    if exercise.separation_policy == "unscored-narrow-span":
+        # The observed value stays so the live trace still draws; no verdict.
+        return ExerciseFrameScore(
+            exercise_id=exercise.id,
+            timestamp_s=timestamp_s,
+            metric=exercise.metric,
+            target_value=target,
+            observed_value=observed,
+            error=None,
+            within_target=False,
+            score=0.0,
+            reasons=tuple(reasons),
+            error_unit=exercise.tolerance_unit,
+            reason=NARROW_SPAN_REASON,
+        )
 
     error = (
         1200.0 * log2(observed / target)

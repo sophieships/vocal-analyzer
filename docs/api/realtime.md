@@ -165,6 +165,12 @@ Each element of `packets` uses `realtime-packet-v2`. The v2 envelope adds the
 sets should reject these explicit schema versions rather than interpreting
 them as v1 payloads.
 
+When a Pitch Stair, Pitch Glide or Intonation Arc definition places its highest
+and lowest targets so close that one constant pitch falls inside both tolerance
+windows (the exercise library's `separation_policy` is `unscored-narrow-span`),
+each voiced exercise score carries the observed value with `error: null`,
+`within_target: false` and `reason: "steps too close to score"`.
+
 ```json
 {
   "type": "packet_batch",

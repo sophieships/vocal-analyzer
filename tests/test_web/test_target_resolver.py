@@ -168,4 +168,4 @@ def test_definition_digest_matches_typescript_on_a_served_definition():
         "import definition from './tests/fixtures/web/digest_definition.json';"
         "definitionDigest(definition).then(console.log);",
     ], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
-    assert definition_digest(payload) == result.stdout.strip() == "022bc25f298329b5"
+    assert definition_digest(payload) == result.stdout.strip() == "b88ea9ce480d849e"
