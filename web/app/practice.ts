@@ -10,6 +10,7 @@ import { createRecapDecision } from './practice/recap-decision';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { recapComparisonText } from './practice/recap-comparison';
 import { createLibraryLoader } from './practice/library-loader';
+import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
@@ -44,11 +45,6 @@ var RES_MIN = 400, RES_MAX = 1600;
 // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
 var TRACE_LEN = 400;
 var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
-// Exercise-contour strip geometry (viewBox units) + how many observed points
-// the live trace keeps (one exercise loop at the 20 ms packet cadence covers
-// the strip; the cap bounds memory during a long take).
-var CONTOUR_W = 560, CONTOUR_H = 64;
-var CONTOUR_POINTS_MAX = 600;
 var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
 var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
 var STATE_LABEL = { in: "In the target band", near: "Near band", out: "Out of band" };
@@ -1371,55 +1367,6 @@ function setupExerciseContour() {
   notifyContour();
 }
 
-// Fold one streamed exercise-frame score into the live contour tally + trace
-// buffer. Pure ACCUMULATION, no DOM: it must run once per packet (a batched
-// drain has to count every frame's verdict and plot every observed point, or
-// the on-contour % undercounts), while the paint below is coalesced per
-// animation frame with the rest of the live render.
-function ingestExerciseScore(score: Contracts["RealtimePacket"]["exercise"], gatedVoiced: boolean) {
-  var c = state.contour;
-  if (!c.active || !score || score.exercise_id !== c.id) return;
-  // The server computes the verdict from the raw frame, upstream of the
-  // client's voicing-onset gate — so a pitch-metric score for a frame the
-  // gate refused carries onset-junk F0. Mirror the gate: no verdict
-  // tallied, a gap in the trace, exactly as if the frame were unvoiced
-  // (which, per the gate, it effectively still is). Dispersion-metric
-  // scores don't ride frame voicing (the rolling estimate spans windows),
-  // so they pass untouched.
-  if (score.metric === "pitch_hz" && !gatedVoiced) {
-    c.points.push(null);
-    if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
-    return;
-  }
-  // Tally only frames with a real verdict: a malformed score frame (observed
-  // value but no boolean within_target) must not silently count as a miss.
-  L.accumulateExerciseScore(c, score, gatedVoiced);
-  var pt = L.contourObservedPoint(score, c.duration, c.min, c.max, CONTOUR_W, CONTOUR_H);
-  // A null (unvoiced / missing metric) breaks the trace so a gap shows.
-  c.points.push(pt);
-  if (c.points.length > CONTOUR_POINTS_MAX) c.points.shift();
-  // The marker dot holds the last actually-observed point through unvoiced
-  // gaps (same as when the dot was only moved on a non-null frame).
-  if (pt) c.lastDot = pt;
-}
-
-// Paint the live contour from the accumulated tally: the trace path, the
-// marker at the last observed point, and the on-contour %. Runs from the
-// coalesced renderLive — once per animation frame, after every packet in
-// the batch has been ingested above.
-function renderExerciseContour() {
-  var c = state.contour;
-  if (!c.active) return;
-  setAttr(ui.contourTrace, "d", L.contourTracePath(c.points));
-  if (c.lastDot) {
-    setAttr(ui.contourDot, "cx", c.lastDot.x.toFixed(1));
-    setAttr(ui.contourDot, "cy", c.lastDot.y.toFixed(1));
-    setAttr(ui.contourDot, "visibility", "visible");
-  }
-  var pct = L.onContourPercent(c.within, c.scored);
-  setText(ui.contourPct, pct == null ? "—" : "on contour " + pct + "%");
-}
-
 function scoreCell(label: string, valueNode: HTMLElement) {
   return el("div", { class: "score-cell px-4", children: [
     el("div", { class: "kicker", text: label }),
@@ -1895,7 +1842,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   // ExerciseFrameScore): every frame's verdict and observed point must be
   // counted, or a batched drain would undercount the on-contour %. The
   // contour PAINT rides the coalesced renderLive below.
-  if (packet && packet.exercise) ingestExerciseScore(packet.exercise, scoredPitchF0 != null);
+  if (packet && packet.exercise) ingestExerciseScore(state.contour, packet.exercise, scoredPitchF0 != null);
 
   // Snapshot the per-packet render inputs; renderLive paints from this plus the
   // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
@@ -1956,7 +1903,7 @@ function renderLive() {
   renderSessionStats();
   // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
   // unless a drill/phrase contour is armed for this exercise.
-  renderExerciseContour();
+  renderExerciseContour(state.contour, ui);
   renderTrace(live.traceColor);
   registry.forEach(module => module.onRenderLive?.(state));
 }
