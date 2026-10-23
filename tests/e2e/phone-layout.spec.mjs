@@ -138,7 +138,7 @@ test.describe('phone layout of every route', () => {
       },
       // Each rating is a visually hidden radio; its label is the dot a finger presses.
       actions: page => [
-        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: `${n} of 5`, exact: true }) })]),
+        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: ['1 of 5, not yet', '2 of 5', '3 of 5', '4 of 5', '5 of 5, close'][n - 1], exact: true }) })]),
         button(page, 'Show results'),
         button(page, 'Skip rating'),
         button(page, 'Discard'),

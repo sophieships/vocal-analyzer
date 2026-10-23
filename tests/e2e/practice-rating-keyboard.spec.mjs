@@ -67,6 +67,9 @@ const lineShown = line => line.evaluate(path => {
 
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
+// Each self-rating radio's name; the end radios carry the scale's end words.
+const ratingName = n => ({ 1: '1 of 5, not yet', 5: '5 of 5, close' })[n] ?? `${n} of 5`;
+
 // A dot's drawn look: its opacity, fill, glow, border and numeral colours, and WCAG contrasts:
 // its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
 // composited from the page's own down), and its numeral against the dot's fill over that.
@@ -121,7 +124,7 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
   await page.addInitScript(choice => { localStorage.setItem('va-theme', choice); }, theme);
   const group = await stopATake(page);
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-  await group.getByRole('radio', { name: `${rating} of 5`, exact: true }).check({ force: true });
+  await group.getByRole('radio', { name: ratingName(rating), exact: true }).check({ force: true });
   const dots = page.locator('.rate-dot');
   const chosen = dots.nth(rating - 1);
   const unchosen = rating < 5 ? dots.nth(4) : null;
@@ -155,7 +158,7 @@ test('Show results after rating 5 locks the self-rating visibly in forced colour
   await page.emulateMedia({ forcedColors: 'active' });
   const group = await stopATake(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-  await group.getByRole('radio', { name: '5 of 5', exact: true }).check({ force: true });
+  await group.getByRole('radio', { name: ratingName(5), exact: true }).check({ force: true });
   const dots = page.locator('.rate-dot');
   const look = () => dots.nth(4).evaluate(dot => {
     const style = getComputedStyle(dot);
@@ -174,13 +177,13 @@ test('arrow keys move the self-rating through all five ratings with a visible fo
   const group = await stopATake(page);
   const numbers = page.locator('.recap-numbers');
   // Tab into the group, as a keyboard user does: with no rating chosen, Tab lands on the first.
-  await group.getByRole('radio', { name: '1 of 5', exact: true }).focus();
+  await group.getByRole('radio', { name: ratingName(1), exact: true }).focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Space');
   for (const n of [1, 2, 3, 4, 5]) {
     if (n > 1) await page.keyboard.press('ArrowRight');
-    const radio = group.getByRole('radio', { name: `${n} of 5`, exact: true });
+    const radio = group.getByRole('radio', { name: ratingName(n), exact: true });
     await expect(radio).toBeFocused();
     await expect(radio).toBeChecked();
     await expect(group.getByRole('radio', { checked: true })).toHaveCount(1);
@@ -192,6 +195,17 @@ test('arrow keys move the self-rating through all five ratings with a visible fo
     });
     expect(ring, `focus ring on rating ${n}`).toEqual({ style: 'solid', width: '2px' });
   }
+});
+
+// The scale's end words are drawn beside the dots, outside the radios, so the end radios carry
+// them in their names: a screen reader moving through the radios hears which end is which (#975).
+test('the first and last self-ratings are named with the ends of the scale', async ({ page }) => {
+  const group = await stopATake(page);
+  const radios = group.getByRole('radio');
+  await expect(radios).toHaveCount(5);
+  await expect(radios.nth(0)).toHaveAccessibleName('1 of 5, not yet');
+  await expect(radios.nth(2)).toHaveAccessibleName('3 of 5');
+  await expect(radios.nth(4)).toHaveAccessibleName('5 of 5, close');
 });
 
 for (const action of ['Show results', 'Skip rating']) test(`${action} is reached with Tab and pressed with Enter, and only then are the numbers shown and read`, async ({ page, browserName }) => {
@@ -209,7 +223,7 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   // Before a pick, Show results is disabled and looks it.
   const opacity = name => page.getByRole('button', { name, exact: true }).evaluate(button => Number(getComputedStyle(button).opacity));
   expect(await opacity('Show results')).toBeLessThan(await opacity('Skip rating'));
-  await group.getByRole('radio', { name: '1 of 5', exact: true }).focus();
+  await group.getByRole('radio', { name: ratingName(1), exact: true }).focus();
   // Show results is enabled by a pick; with no pick, Tab passes it and lands on Skip rating.
   if (action === 'Show results') await page.keyboard.press('Space');
   await page.keyboard.press('Tab');
@@ -220,7 +234,7 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   await expect(numbers).not.toHaveClass(/\bblurred\b/);
   await expect(numbers).toBeFocused();
   expect(await lineShown(traceLine)).toBe(true);
-  for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: `${n} of 5`, exact: true })).toBeDisabled();
+  for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: ratingName(n), exact: true })).toBeDisabled();
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(action === 'Show results' ? 1 : 0);
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced · \d+% pitch in the target band$/);
   if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual(values);

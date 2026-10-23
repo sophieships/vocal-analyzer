@@ -250,7 +250,8 @@ def test_practice_self_rating_is_one_named_radio_group(
 ) -> None:
     """The five self-rating dots are radios sharing one name inside a fieldset whose
     legend asks the question, so assistive technology reads one single choice, and
-    each radio is named "<n> of 5". None is checked on a fresh recap."""
+    each radio is named "<n> of 5", the end radios with the scale's end words. None is
+    checked on a fresh recap."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     fieldset = re.search(r"<fieldset[^>]*>(.*?)</fieldset>", dom, re.S)
     assert fieldset is not None, "self-rating group missing"
@@ -260,9 +261,10 @@ def test_practice_self_rating_is_one_named_radio_group(
     assert legend.group(1) == "How close did that sound to the voice you're building?"
     radios = re.findall(r"<input[^>]*>", group)
     assert len(radios) == 5
-    for n, radio in enumerate(radios, start=1):
+    names = ["1 of 5, not yet", "2 of 5", "3 of 5", "4 of 5", "5 of 5, close"]
+    for name, radio in zip(names, radios, strict=True):
         assert 'type="radio"' in radio and 'name="self-rating"' in radio
-        assert f'aria-label="{n} of 5"' in radio
+        assert f'aria-label="{name}"' in radio
         assert "checked" not in radio and "disabled" not in radio
 
 
