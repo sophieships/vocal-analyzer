@@ -209,16 +209,18 @@
   }
   /* Forced colours replace the amber border and numeral with CanvasText, so a locked rating of 5
      would look open; the platform's disabled colour marks the lock there. They also drop the
-     amber that lights the dots up to the chosen rating, so the lit dots are filled with the
-     selection colour, and with the disabled colour once locked. Chromium draws a Canvas
-     backplate behind forced-colour text, which would hide the lit numeral, so the lit dots opt
-     out of forcing and set every colour they draw to a system colour themselves. */
+     amber that lights the dots up to the chosen rating, so the lit dots are filled with the text
+     colour and draw their numeral in the background colour, a pair every forced palette keeps
+     at full contrast (Firefox's Highlight and HighlightText pair is 2.9:1); once locked they are
+     filled with the disabled colour instead. Chromium draws a Canvas backplate behind
+     forced-colour text, which would hide the Canvas numeral, so the lit dots opt out of forcing
+     and set every colour they draw to a system colour themselves. */
   @media (forced-colors: active) {
     .rate-dot.on {
       forced-color-adjust: none;
-      background: Highlight;
-      border-color: Highlight;
-      color: HighlightText;
+      background: CanvasText;
+      border-color: CanvasText;
+      color: Canvas;
       box-shadow: none;
       outline-color: CanvasText;
     }

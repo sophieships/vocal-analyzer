@@ -74,7 +74,8 @@ const ratingName = n => ({ 1: '1 of 5, not yet', 5: '5 of 5, close' })[n] ?? `${
 // what the page paints behind the dot (as rounded "r,g,b"), and WCAG contrasts:
 // its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
 // composited from the page's own down), and its numeral against the dot's fill over that.
-const dotLook = dot => dot.evaluate(label => {
+// Given another dot's drawn fill, it also gives the contrast of its own drawn fill against that.
+const dotLook = (dot, otherFill) => dot.evaluate((label, otherFill) => {
   const rgba = text => {
     const srgb = text.match(/^color\(srgb ([^)]+)\)$/)?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
     if (srgb) return { r: srgb[0] * 255, g: srgb[1] * 255, b: srgb[2] * 255, a: srgb[3] ?? 1 };
@@ -111,8 +112,9 @@ const dotLook = dot => dot.evaluate(label => {
     drawnFill: Object.values(over(behind, rgba(style.backgroundColor))).map(Math.round).join(','),
     borderContrast: contrast(rgba(style.borderTopColor), behind),
     numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
+    fillContrast: otherFill && contrast(over(behind, rgba(style.backgroundColor)), rgba(`rgb(${otherFill})`)),
   };
-});
+}, otherFill);
 
 // Press Show results and wait for its end state: the rating write has finished and the buttons
 // are gone, so the rating is locked for good.
@@ -176,30 +178,34 @@ test('Show results after rating 5 locks the self-rating visibly in forced colour
 });
 
 // Forced colours drop the amber fill, border and glow that light the dots up to the chosen
-// rating, so without a system-colour cue a lit dot draws like an unlit one (#1012).
-test('in forced colours the lit dots up to rating 3 differ from the unlit ones, open and locked', async ({ page }) => {
-  await page.emulateMedia({ forcedColors: 'active' });
+// rating, so without a system-colour cue a lit dot draws like an unlit one (#1012). Chromium
+// draws a dark forced palette for a dark colour scheme; Firefox's emulated palette is light in
+// both.
+for (const colorScheme of ['light', 'dark']) test(`in forced colours with a ${colorScheme} colour scheme, after rating 3 the lit dot 3 is filled at 3:1 against the unlit dot 5 and its numeral reads at 4.5:1, open and locked`, async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme });
   const group = await stopATake(page);
   expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
   await group.getByRole('radio', { name: ratingName(3), exact: true }).check({ force: true });
   const dots = page.locator('.rate-dot');
   // Forced colours keep a fill's alpha, so the computed fill strings of a lit and an unlit dot
   // differ even when both draw as Canvas; compare the fills as drawn.
-  const look = async n => {
-    const { drawnFill, numeral } = await dotLook(dots.nth(n));
-    return { drawnFill, numeral };
+  const look = async () => {
+    const { drawnFill } = await dotLook(dots.nth(4));
+    const { fillContrast, numeralContrast } = await dotLook(dots.nth(2), drawnFill);
+    return { fillContrast, numeralContrast };
   };
   const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
   await settled();
-  const open = { lit: await look(2), unlit: await look(4) };
+  const open = await look();
   await showResultsAndWait(page);
   await settled();
-  const locked = { lit: await look(2), unlit: await look(4) };
-  // A lit dot is filled and its numeral drawn in another colour, before and after the lock.
-  expect(open.lit.drawnFill, 'open fill').not.toEqual(open.unlit.drawnFill);
-  expect(open.lit.numeral, 'open numeral').not.toEqual(open.unlit.numeral);
-  expect(locked.lit.drawnFill, 'locked fill').not.toEqual(locked.unlit.drawnFill);
-  expect(locked.lit.numeral, 'locked numeral').not.toEqual(locked.unlit.numeral);
+  const locked = await look();
+  // Before and after the lock, the lit dot's fill stands apart from the unlit dot's at the 3:1
+  // non-text contrast WCAG asks of a control, and its numeral reads at the 4.5:1 it asks of text.
+  expect(open.fillContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(3);
+  expect(open.numeralContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(4.5);
+  expect(locked.fillContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(3);
+  expect(locked.numeralContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(4.5);
 });
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
