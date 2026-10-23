@@ -76,10 +76,10 @@ type Result<K extends Hook> = ReturnType<NonNullable<PracticeModule[K]>>;
  * rest of the visit: it gets no later hook and adds no save fields, so they save as null.
  */
 function isolated<K extends Hook>(module: PracticeModule, hook: K, args: Args<K>): Result<K> | undefined {
-  const method = module[hook] as ((...args: Args<K>) => Result<K>) | undefined;
-  if (stopped.has(module.id) || !method) return undefined;
+  if (stopped.has(module.id)) return undefined;
   try {
-    return method.apply(module, args);
+    const method = module[hook] as ((...args: Args<K>) => Result<K>) | undefined;
+    return method?.apply(module, args);
   } catch (error) {
     stopped.add(module.id);
     console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);

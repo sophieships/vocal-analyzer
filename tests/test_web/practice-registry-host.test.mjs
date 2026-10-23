@@ -290,6 +290,18 @@ test('a module that stops while Save submits the analysis saves its fields as nu
   assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onRecordsLoaded hook threw\. Error: records bug/);
 });
 
+test('a module whose hook getter throws stops like a hook that throws', async t => {
+  const c = await boot(t);
+  c.expectModuleError('getter');
+  c.hooks.registry.registerPracticeModule({ id: 'getter', feature: 'Getter', get onTakeEnd() { throw new Error('getter bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-getter');
+
+  assert.notEqual(c.hooks.ui.recapPanel.style.display, 'none');
+  assert.match(c.errors[0], /^Practice module getter stopped: its onTakeEnd hook threw\. Error: getter bug/);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.expectModuleError('b');
