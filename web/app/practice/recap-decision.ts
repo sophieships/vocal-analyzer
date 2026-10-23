@@ -12,6 +12,7 @@ import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
 import { registry } from './registry';
+import { contextFields } from './take-context';
 import type { PracticeState, PracticeUI } from './types';
 
 export interface RecapDecisionHost {
@@ -32,6 +33,8 @@ export interface RecapDecisionHost {
 
 export function createRecapDecision(host: RecapDecisionHost) {
   const { state, ui, setStatus } = host;
+  // The take's record fields with every stopped module's fields null.
+  const practice = () => registry.nullStopped(host.practice());
   let deciding = false;
   // Save cannot succeed again: a Save answered 409 and the record list holds the take, or the
   // user deleted the take's record.
@@ -108,7 +111,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ratingError.style.display = "none";
     setRatingDisabled(true);
     const writer = host.writer();
-    revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
+    revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...practice(), self_rating: rating } }) : Promise.resolve())
       .then(() => {
         state.selfRating = rating;
         ratingActions.hidden = true;
@@ -191,7 +194,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         await recovery.discardOwned(writer, state.lastSummary.heldJobId);
         host.releaseWriter();
       }
-      registry.forEach(module => module.onDiscard?.(state.take, state));
+      registry.call('onDiscard', state.take, state);
       state.lastSummary = null;
       veilTakeNumbers(false);
       host.clearSessionPanel();
@@ -213,14 +216,18 @@ export function createRecapDecision(host: RecapDecisionHost) {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
       const writer = host.writer()!;
-      await writer.update({ context: state.take!, practice: { ...host.practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
-      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+      await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
+      // A module that stops during the save's later awaits loses its fields from the record it sends;
+      // the fields the host lays over the take log's row stay the host's.
+      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), { ...application,
+        createPracticeRecord: body => application.createPracticeRecord({ ...registry.nullStopped(body),
+          self_rating: state.selfRating, session_id: body.session_id, ...contextFields(state.take!) } as typeof body) });
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {
       host.releaseWriter();
       s.heldJobId = job_id;
       if (!saved) throw new Error('The practice record was not saved.');
-      registry.forEach(module => module.onSaved?.(saved, state));
+      registry.call('onSaved', saved, state);
       var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
       setStatus("Saved to your practice log." + retentionNote);
       // Hand the bay back to the gauges, ready for the next take, with a
@@ -270,6 +277,19 @@ export function createRecapDecision(host: RecapDecisionHost) {
       else ui.saveError = showAlert(ui.saveError, failure);
     });
   }
+
+  // A module that stops while the recap is up loses its fields from the take log row too, which
+  // recovery would save after a reload. A rating being written lands first, so the row keeps it.
+  registry.onStop(async () => {
+    await revealing?.catch(() => {});
+    const writer = host.writer();
+    if (writer && state.lastSummary) {
+      // A missing row was saved or discarded: there is nothing left to rewrite.
+      writer.update({ practice: { ...practice(), self_rating: state.selfRating } }).catch(error => {
+        if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND')) setStatus(errorMessage(error));
+      });
+    }
+  });
 
   return { ratingBlock, resetRatingGate, save: saveSummary, discard: discardSummary };
 }

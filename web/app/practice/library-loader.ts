@@ -63,7 +63,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
       // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
       if (state.running || state.starting || state.finishing) { void reloadExercisesAfterTake(keepPlan); return; }
       host.updateExerciseInfo();
-      if (keepPlan && state.sessionMachine) { registry.forEach(module => module.onLibraryLoaded?.(data, state)); return; }
+      if (keepPlan && state.sessionMachine) { registry.call('onLibraryLoaded', data, state); return; }
       // Build the guided ladder from the server plan (tolerant: a missing or
       // empty plan leaves the rail collapsed and free practice as-is). A plan
       // that was PRESENT but normalized away is a server regression — say so,
@@ -76,7 +76,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
       } else if (data && data.session_plan) {
         console.warn("Practice session_plan payload was malformed; guided ladder hidden.");
       }
-      registry.forEach(module => module.onLibraryLoaded?.(data, state));
+      registry.call('onLibraryLoaded', data, state);
     }).catch(function (err): Promise<void> | void {
       if (request !== exercisesRequest) return exercisesLatest;
       fullReloadInFlight = false;

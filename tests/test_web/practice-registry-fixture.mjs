@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
@@ -15,6 +16,19 @@ export async function storedTake(window, id) {
   const db = await request(window.indexedDB.open('vocal-analyzer-practice-takes', 1));
   try { return await request(db.transaction('takes').objectStore('takes').get(id)); } finally { db.close(); }
 }
+
+// Each booted test's expected Practice module errors, checked once every test's teardown has run.
+const expectations = [];
+// A failure found after the test runner reported the test: the exit status and this line fail the file.
+function failAtExit(message) {
+  process.exitCode = 1;
+  process.stderr.write(`${message}\n`);
+}
+process.on('exit', () => {
+  for (const { test, ids } of expectations) {
+    if (ids.length) failAtExit(`Expected Practice module errors that were not logged: ${test}: ${ids.join(', ')}`);
+  }
+});
 
 export async function boot(t, locks) {
   const bodies = defaultBootBodies();
@@ -39,7 +53,26 @@ export async function boot(t, locks) {
   const clients = [], creates = [], deletes = [];
   const warnings = [], errors = [], saves = { failNext: false };
   window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
-  window.console.error = (...args) => errors.push(args.map(String).join(' '));
+  // A Practice module that stops or loses a colliding save field fails the test, even when the error is
+  // logged in teardown or as the process exits, unless the test named that module in expectModuleError()
+  // once for each such error. An expected error that is never logged fails the run at exit.
+  const expectedModuleErrors = [], unexpectedModuleErrors = [];
+  expectations.push({ test: t.name, ids: expectedModuleErrors });
+  let checked = false;
+  window.console.error = (...args) => {
+    const line = args.map(String).join(' ');
+    errors.push(line);
+    const id = /^Practice module (\S+) (?:stopped:|save field)/.exec(line)?.[1];
+    if (id === undefined) return;
+    const at = expectedModuleErrors.indexOf(id);
+    if (at >= 0) expectedModuleErrors.splice(at, 1);
+    else if (checked) failAtExit(`Unexpected Practice module error after the check: ${t.name}: ${line}`);
+    else unexpectedModuleErrors.push(line);
+  };
+  t.after(() => {
+    checked = true;
+    assert.deepEqual(unexpectedModuleErrors, [], 'unexpected Practice module errors');
+  });
   M.realtimeClient.create = cb => {
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
       start: async options => { client.options = options; client.storedAtStart = await storedTake(window, hooks.state.take.record_id); },
@@ -66,6 +99,7 @@ export async function boot(t, locks) {
   const click = async node => { node.click(); await drain(); };
   return {
     window, M, hooks, clients, creates, deletes, bodies, clock, phone, click, warnings, errors, saves,
+    expectModuleError(id) { expectedModuleErrors.push(id); },
     async activate() { M.practice.activate(); await drain(); },
     async pick(id) {
       hooks.ui.exerciseSelect.value = id;
