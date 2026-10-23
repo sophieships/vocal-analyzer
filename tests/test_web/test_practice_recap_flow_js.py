@@ -242,6 +242,6 @@ def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> N
 
 def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
     case = flow["discard_delete_failure"]
-    assert case["after"]["status"] == "Error: 503"
+    assert case["after"]["saveError"] == "Error: 503"
     assert case["after"]["recapShown"] is True
     assert case["after"]["startDisabled"] is True

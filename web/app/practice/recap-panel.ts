@@ -50,7 +50,7 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   ui.summaryActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn] });
   // Saving a take in a guided session also advances the ladder; say so.
   ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
-  // Save failures report here, under the button the user just clicked —
+  // Save and Discard failures report here, under the buttons the user just clicked —
   // the top-bar status line is across the page and easy to miss. An alert, so it is announced.
   ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
   return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [

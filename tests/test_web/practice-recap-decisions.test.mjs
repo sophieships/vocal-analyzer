@@ -147,6 +147,29 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   assert.equal(await storedTake(c.window, id), undefined);
 });
 
+test('each failed Discard is announced under the recap buttons and focus returns to Discard', async t => {
+  const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
+  const writer = c.clients.at(-1).options.take, remove = writer.remove.bind(writer);
+  writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
+  const alerts = alertsAdded(c);
+  // Whether the failure was already showing when Discard took focus.
+  const shownAtFocus = [];
+  c.hooks.ui.discardBtn.addEventListener('focus', () => shownAtFocus.push(c.hooks.ui.saveError.style.display !== 'none'));
+  for (const attempt of [1, 2]) {
+    c.window.document.activeElement.blur();
+    await c.click(c.hooks.ui.discardBtn);
+    assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
+    assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
+  }
+  assert.deepEqual(alerts(), ['The browser storage is locked.', 'The browser storage is locked.']);
+  assert.deepEqual(shownAtFocus, [false, false]);
+  assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
+  assert.notEqual(c.hooks.state.lastSummary, null);
+  writer.remove = remove;
+  await c.click(c.hooks.ui.discardBtn);
+  assert.equal(c.hooks.state.lastSummary, null);
+});
+
 test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {
   const c = await boot(t); await c.activate(); await c.start();
   const client = c.clients.at(-1), writer = client.options.take, interrupts = [];

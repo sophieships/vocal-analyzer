@@ -183,10 +183,13 @@ export function createRecapDecision(host: RecapDecisionHost) {
     catch (error) { console.warn("Practice records could not be listed after a 409", error); return false; }
   }
 
-  // Discard keeps the active rung: the user discards a take to do it again.
+  // Discard keeps the active rung: the user discards a take to do it again. A failure reports
+  // under the recap's buttons, in the alert Save failures use.
   async function discardSummary() {
     if (deciding || !state.lastSummary) return false;
     lockRecapDecision(true);
+    ui.saveError.style.display = "none";
+    let failure: string | null = null;
     try {
       const writer = host.writer();
       if (writer) {
@@ -200,8 +203,12 @@ export function createRecapDecision(host: RecapDecisionHost) {
       host.clearSessionPanel();
       host.showGauges();
       return true;
-    } catch (error) { setStatus(errorMessage(error)); return false; }
-    finally { lockRecapDecision(false); }
+    } catch (error) { failure = errorMessage(error); return false; }
+    finally {
+      lockRecapDecision(false);
+      // Focus first, as Save does, then the alert.
+      if (failure !== null) { ui.discardBtn.focus(); ui.saveError = showAlert(ui.saveError, failure); }
+    }
   }
 
   function saveSummary() {
