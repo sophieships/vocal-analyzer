@@ -1,0 +1,18 @@
+{
+  "entry": [
+    "app/main.ts",
+    "app/theme-init.ts",
+    "app/application/worker-protocol.ts",
+    "app/inference/speaker-feature-worker.ts",
+    "app/inference/speaker.worker.ts",
+    "app/mic-capture-worklet.ts",
+    "app/packages/service-worker.ts",
+    "app/worker/acoustic.worker.ts",
+    "app/worker/live-worker.ts"
+  ],
+  "project": ["app/**/*.{ts,js,mjs}", "!app/application/generate.mjs"],
+  "ignore": ["app/**/*.d.ts"],
+  "exclude": ["dependencies", "unlisted", "binaries", "unresolved", "catalog", "catalogReferences"],
+  "includeEntryExports": true,
+  "node": false
+}

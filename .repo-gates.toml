@@ -56,12 +56,15 @@ tool = "vulture"
 paths = ["src/vocal_analyzer"]
 target = 0
 
-# knip's unused files, exports and types under knip.json's product config: web/'s
-# runtime entry points, with tests and build files not counting as use. The generated
+# knip's unused files, exports and types in web/app, read from web/app's runtime entry
+# points only (web/knip.json). knip runs in web/, whose package.json has no scripts or
+# dependencies: the root package.json's scripts would make tests and build scripts
+# entry points, and its dependencies would switch knip plugins on. The generated
 # contract declarations (*.d.ts) are left out, as in web.clone_tokens, and so are
-# dependency findings, which package.json alone would move.
+# dependency findings.
 [metrics.metric."web.knip_findings"]
 tool = "knip"
+cwd = "web"
 target = 0
 
 # Tracked files over the 20,000-byte cap that the cap does not skip.

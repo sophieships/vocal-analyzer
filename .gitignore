@@ -63,7 +63,7 @@ tmp/
 # The PWA manifest is a committed static asset, not analysis output.
 !src/vocal_analyzer/web/static/manifest.json
 # The product knip config the metrics ratchet measures with, and its baseline.
-!knip.json
+!web/knip.json
 !scripts/metrics-baseline.json
 
 # Local benchmark artifacts and caches
