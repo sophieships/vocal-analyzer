@@ -1,0 +1,23 @@
+{
+  "entry": [
+    "web/app/main.ts",
+    "web/app/theme-init.ts",
+    "web/app/application/worker-protocol.ts",
+    "web/app/inference/speaker-feature-worker.ts",
+    "web/app/inference/speaker.worker.ts",
+    "web/app/mic-capture-worklet.ts",
+    "web/app/packages/service-worker.ts",
+    "web/app/worker/acoustic.worker.ts",
+    "web/app/worker/live-worker.ts"
+  ],
+  "project": ["web/**/*.{ts,js,mjs}", "vite.config.ts"],
+  "includeEntryExports": true,
+  "esbuild": false,
+  "github-actions": false,
+  "node": false,
+  "playwright": false,
+  "tailwind": false,
+  "tsx": false,
+  "typescript": false,
+  "vite": false
+}
