@@ -71,22 +71,28 @@ type Hook = Exclude<keyof PracticeModule, 'id' | 'feature'>;
 type Args<K extends Hook> = Parameters<NonNullable<PracticeModule[K]>>;
 type Result<K extends Hook> = ReturnType<NonNullable<PracticeModule[K]>>;
 
-/**
- * Calls `module[hook]` with the module as `this`. The first hook that throws stops its module for the
- * rest of the visit: it gets no later hook and adds no save fields, so they save as null.
- */
+/** Stops `module` for the rest of the visit: it gets no later hook and adds no save fields, so they save as null. */
+function stop(module: PracticeModule, hook: Hook, error: unknown) {
+  if (stopped.has(module.id)) return;
+  stopped.add(module.id);
+  console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
+  stopLines?.prepend(el('p', { class: 'text-sm pt-4', attrs: { role: 'alert' },
+    text: `${module.feature} stopped working. Your take still saves without it.` }));
+  // After the caller's synchronous step, so a stop inside `savePayload` reaches a host holding the new payload.
+  queueMicrotask(reportStop);
+}
+
+/** Calls `module[hook]` with the module as `this`. A hook that throws, or returns a promise that rejects, stops its module. */
 function isolated<K extends Hook>(module: PracticeModule, hook: K, args: Args<K>): Result<K> | undefined {
   if (stopped.has(module.id)) return undefined;
   try {
     const method = module[hook] as ((...args: Args<K>) => Result<K>) | undefined;
-    return method?.apply(module, args);
+    const result = method?.apply(module, args);
+    if (typeof (result as PromiseLike<unknown> | undefined)?.then === 'function')
+      (result as PromiseLike<unknown>).then(undefined, error => stop(module, hook, error));
+    return result;
   } catch (error) {
-    stopped.add(module.id);
-    console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
-    stopLines?.prepend(el('p', { class: 'text-sm pt-4', attrs: { role: 'alert' },
-      text: `${module.feature} stopped working. Your take still saves without it.` }));
-    // After the caller's synchronous step, so a stop inside `savePayload` reaches a host holding the new payload.
-    queueMicrotask(reportStop);
+    stop(module, hook, error);
     return undefined;
   }
 }

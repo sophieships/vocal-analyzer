@@ -334,6 +334,30 @@ test('a module that stops while the rating is written keeps the rating in the ta
   assert.equal(held.practice.phrase_text, null);
 });
 
+test('a module whose async onTakeStart rejects gets no later hook and saves null fields', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  const after = [];
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    async onTakeStart() { await null; throw new Error('async take start bug'); },
+    onPacket() { after.push('packet'); }, onTakeEnd() { after.push('end'); },
+    savePayload() { after.push('payload'); return { phrase_text: 'half a line' }; } });
+  await c.activate();
+  await c.start();
+  for (let i = 0; i < 2; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+  await c.stop('held-async');
+  await c.click(c.hooks.ui.saveBtn);
+
+  assert.deepEqual(after, []);
+  assert.equal(c.creates.length, 1);
+  assert.equal('phrase_text' in c.creates[0], false);
+  const lines = [...c.hooks.ui.main.querySelectorAll('[role="alert"]')].map(node => node.textContent).filter(Boolean);
+  assert.deepEqual(lines, ['Phrase lines stopped working. Your take still saves without it.']);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onTakeStart hook threw\. Error: async take start bug/);
+});
+
 test('a module whose hook getter throws stops like a hook that throws', async t => {
   const c = await boot(t);
   c.expectModuleError('getter');
