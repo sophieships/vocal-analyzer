@@ -1,8 +1,9 @@
+import type { ToleranceUnit } from "./application/generated";
 export type Band = { low: number; high: number; direction?: string };
 export type FeedbackState = 'in' | 'near' | 'out';
 export interface Point { x: number; y: number }
 export interface TargetPoint { time_s?: number; value: number }
-export interface Exercise { targets: TargetPoint[]; tolerance: number; scoring_enabled?: boolean }
+export interface Exercise { targets: TargetPoint[]; tolerance: number; tolerance_unit?: ToleranceUnit; scoring_enabled?: boolean }
 export interface Score { metric?: string; observed_value?: number | null; within_target?: boolean | null; error?: number | null; timestamp_s?: number; reason?: string | null }
 export interface ScoreTally { scored: number; within: number; errorSum?: number; errorCount?: number }
 export interface SessionTallies { target: Band | null; inTargetS: number; pitchScoredS: number }
@@ -204,8 +205,16 @@ export function targetSketchRequest(o: { pitchTarget: Band | null; resonanceTarg
 export function exerciseBand(exercise?: Exercise | null) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) return null;
   var values = exercise.targets.map(function (point) { return point.value; });
-  return { low: Math.min.apply(null, values) - exercise.tolerance,
-    high: Math.max.apply(null, values) + exercise.tolerance };
+  var low = Math.min.apply(null, values), high = Math.max.apply(null, values);
+  if (exercise.tolerance_unit === "cents") {
+    var ratio = centsRatio(exercise.tolerance);
+    return { low: low / ratio, high: high * ratio };
+  }
+  return { low: low - exercise.tolerance, high: high + exercise.tolerance };
+}
+// The frequency ratio of an interval in cents: 1200 cents is an octave (2x).
+export function centsRatio(cents: number) {
+  return Math.pow(2, cents / 1200);
 }
 export function accumulateExerciseScore(tally: ScoreTally, score: Score | null | undefined, gatedVoiced: boolean) {
   if (!score || (score.metric === "pitch_hz" && !gatedVoiced) || score.reason ||

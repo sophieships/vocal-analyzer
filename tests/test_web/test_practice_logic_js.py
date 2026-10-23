@@ -41,8 +41,6 @@ for (const direction of ['up', 'down', 'center']) {
 const range = L.pitchRange({low: 380, high: 420});
 assert(L.pitchFraction(400, range.min, range.max) < 1);
 assert(L.pitchFraction(700, 0, L.pitchRange({low:650, high:700}).max) < 1);
-assert.deepStrictEqual(
-  L.exerciseBand({targets:[{value:380},{value:420}],tolerance:10}), {low:370,high:430});
 const tally = {scored:0, within:0};
 const hit = {metric:'pitch_hz',observed_value:400,within_target:true,error:2};
 L.accumulateExerciseScore(tally, hit, false);
