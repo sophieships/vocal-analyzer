@@ -218,11 +218,27 @@ test('the first module to name a save field keeps it and the collision is logged
   assert.deepEqual(c.errors, ['Practice module b save field phrase_text collides with an earlier module; keeping the first.']);
 });
 
-test('the harness fails a test whose module stops in teardown without expecting it', () => {
+// Runs practice-module-error-probe.mjs in a child test runner.
+function runProbe(...args) {
   // NODE_TEST_CONTEXT would make the child report to this runner instead of exiting with its own status.
   const { NODE_TEST_CONTEXT: _, ...env } = process.env;
-  const run = spawnSync(fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url)),
-    ['--test', fileURLToPath(new URL('./practice-module-error-probe.mjs', import.meta.url))], { encoding: 'utf8', env });
+  return spawnSync(fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url)),
+    ['--test', ...args, fileURLToPath(new URL('./practice-module-error-probe.mjs', import.meta.url))], { encoding: 'utf8', env });
+}
+
+test('the harness fails a module error nobody expected and an expected error that never came', () => {
+  const run = runProbe();
+  const late = run.stdout.match(/^Unexpected Practice module error after the check: Practice module probe stopped: its onRecordsLoaded hook threw\./gm);
   assert.equal(run.status, 1);
-  assert.match(run.stdout, /Unexpected Practice module error after the check: Practice module probe stopped: its onRecordsLoaded hook threw/);
+  // One from the teardown hook, one from the exit listener.
+  assert.equal(late?.length, 2);
+  assert.match(run.stdout, /✖ a module throws in onRecordsLoaded during the test body[^]*unexpected Practice module errors/);
+  assert.match(run.stdout, /^Expected Practice module errors that were not logged: a test expects an error from a module that never stops: ghost$/m);
+  assert.match(run.stdout, /✔ a test expects an error that a later teardown hook logs/);
+});
+
+test('a module error logged as the process exits fails the run', () => {
+  // The child reports the test as passed; only its exit status carries the failure.
+  const run = runProbe('--test-name-pattern', 'as the process exits');
+  assert.equal(run.status, 1);
 });

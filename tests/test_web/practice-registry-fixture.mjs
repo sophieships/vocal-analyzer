@@ -17,6 +17,19 @@ export async function storedTake(window, id) {
   try { return await request(db.transaction('takes').objectStore('takes').get(id)); } finally { db.close(); }
 }
 
+// Each booted test's expected Practice module errors, checked once every test's teardown has run.
+const expectations = [];
+// A failure found after the test runner reported the test: the exit status and this line fail the file.
+function failAtExit(message) {
+  process.exitCode = 1;
+  process.stderr.write(`${message}\n`);
+}
+process.on('exit', () => {
+  for (const { test, ids } of expectations) {
+    if (ids.length) failAtExit(`Expected Practice module errors that were not logged: ${test}: ${ids.join(', ')}`);
+  }
+});
+
 export async function boot(t, locks) {
   const bodies = defaultBootBodies();
   bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
@@ -41,8 +54,10 @@ export async function boot(t, locks) {
   const warnings = [], errors = [], saves = { failNext: false };
   window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
   // A Practice module that stops or loses a colliding save field fails the test, even when the error is
-  // logged in teardown, unless the test named that module in expectModuleError() once for each such error.
+  // logged in teardown or as the process exits, unless the test named that module in expectModuleError()
+  // once for each such error. An expected error that is never logged fails the run at exit.
   const expectedModuleErrors = [], unexpectedModuleErrors = [];
+  expectations.push({ test: t.name, ids: expectedModuleErrors });
   let checked = false;
   window.console.error = (...args) => {
     const line = args.map(String).join(' ');
@@ -51,13 +66,12 @@ export async function boot(t, locks) {
     if (id === undefined) return;
     const at = expectedModuleErrors.indexOf(id);
     if (at >= 0) expectedModuleErrors.splice(at, 1);
-    else if (checked) setImmediate(() => { throw new Error(`Unexpected Practice module error after the check: ${line}`); });
+    else if (checked) failAtExit(`Unexpected Practice module error after the check: ${line}`);
     else unexpectedModuleErrors.push(line);
   };
   t.after(() => {
     checked = true;
     assert.deepEqual(unexpectedModuleErrors, [], 'unexpected Practice module errors');
-    assert.deepEqual(expectedModuleErrors, [], 'expected Practice module errors that were not logged');
   });
   M.realtimeClient.create = cb => {
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
