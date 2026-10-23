@@ -314,6 +314,26 @@ test('a stopped module that named fields the host sets on the record leaves them
   assert.equal(c.hooks.ui.status.textContent, 'Saved to your practice log.');
 });
 
+test('a module that stops while the rating is written keeps the rating in the take log', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  const records = deferred();
+  c.M.application.listPracticeRecords = () => records.promise;
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), onRecordsLoaded() { throw new Error('records bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-rating-write');
+  await c.click(c.hooks.ui.ratingDots[2]);
+  c.hooks.ui.showResultsBtn.click();
+  records.resolve({ items: [] });
+  await drain();
+  const held = await storedTake(c.window, c.hooks.state.take.record_id);
+
+  assert.equal(held.practice.self_rating, 3);
+  assert.equal(held.practice.phrase_text, null);
+});
+
 test('a module whose hook getter throws stops like a hook that throws', async t => {
   const c = await boot(t);
   c.expectModuleError('getter');

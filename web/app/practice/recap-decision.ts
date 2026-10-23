@@ -279,8 +279,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   // A module that stops while the recap is up loses its fields from the take log row too, which
-  // recovery would save after a reload.
-  registry.onStop(() => {
+  // recovery would save after a reload. A rating being written lands first, so the row keeps it.
+  registry.onStop(async () => {
+    await revealing?.catch(() => {});
     const writer = host.writer();
     if (writer && state.lastSummary) {
       writer.update({ practice: { ...practice(), self_rating: state.selfRating } }).catch(error => setStatus(errorMessage(error)));
