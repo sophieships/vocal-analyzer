@@ -272,7 +272,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
       lockRecapDecision(false);
       if (failure === null) return;
       // Focus first, as Show results does: a focus change cuts off speech already under way.
-      ui.saveBtn.focus();
+      // When Save stays disabled, Discard is the one action left.
+      (saveClosed ? ui.discardBtn : ui.saveBtn).focus();
       if (ratingFailed) ratingError = showAlert(ratingError, failure);
       else ui.saveError = showAlert(ui.saveError, failure);
     });

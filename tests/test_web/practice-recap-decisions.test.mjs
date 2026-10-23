@@ -111,10 +111,13 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
   stored.set(id, { record_id: id, id, session_id: 'held-1', self_rating: 5 });
+  c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, 'Already saved — this take is in your practice log.');
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  // Save stays disabled, so focus moves to Discard, the one action left.
+  assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   await c.click(c.hooks.ui.discardBtn);
   assert.deepEqual(c.deletes, []);
   assert.equal(c.hooks.state.lastSummary, null);
@@ -129,10 +132,12 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   c.M.application.listPracticeRecords = async () => ({ items: [] });
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
+  c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted — it can't be saved again.");
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   assert.deepEqual(c.deletes, ['held-1']);
   assert.equal((await storedTake(c.window, id)).deleted, true);
   await c.click(c.hooks.ui.saveBtn);
