@@ -1,1 +1,85 @@
 version = "2ab936d19b4b0e227d3ef3b0110c6224346c5414"
+
+# The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
+# away from its target compared with the baseline; `make metrics-baseline` rewrites the
+# baseline at HEAD. Tool versions are pinned in pyproject.toml and package.json.
+[metrics]
+baseline = "scripts/metrics-baseline.json"
+
+# Import cycles among the modules of src/vocal_analyzer (strongly connected components
+# with more than one module), and how many modules those cycles hold.
+[metrics.metric."python.import_cycles"]
+tool = "grimp"
+package = "vocal_analyzer"
+count = "cycles"
+cwd = "src"
+target = 0
+
+[metrics.metric."python.modules_in_cycles"]
+tool = "grimp"
+package = "vocal_analyzer"
+count = "modules"
+cwd = "src"
+target = 0
+
+# Circular import chains madge finds from web/app's .ts files, resolved with the
+# repo's tsconfig.json.
+[metrics.metric."web.import_cycles"]
+tool = "madge"
+root = "web/app"
+ts_config = "tsconfig.json"
+target = 0
+
+# Duplicated tokens in src/vocal_analyzer. Tests are left out: the repo's rules forbid
+# merging tests or adding helpers to shrink them.
+[metrics.metric."python.clone_tokens"]
+tool = "jscpd"
+format = "python"
+paths = ["src/vocal_analyzer"]
+ignore = "**/__pycache__/**"
+percent = "python.clone_percent"
+target = 0
+
+# Duplicated tokens in web/app's .ts files, without the generated contract
+# declarations (*.d.ts).
+[metrics.metric."web.clone_tokens"]
+tool = "jscpd"
+format = "typescript"
+paths = ["web/app"]
+ignore = "**/*.d.ts"
+percent = "web.clone_percent"
+target = 0
+
+# vulture findings at confidence 60 or more in src/vocal_analyzer.
+[metrics.metric."python.vulture_findings"]
+tool = "vulture"
+paths = ["src/vocal_analyzer"]
+target = 0
+
+# knip's unused files, exports, types and dependencies under knip.json's product
+# config: web/'s runtime entry points, with tests and build files not counting as use.
+[metrics.metric."web.knip_findings"]
+tool = "knip"
+target = 0
+
+# Tracked files over the 20,000-byte cap that the cap does not skip.
+[metrics.metric."repo.over_cap_files"]
+tool = "over_cap"
+target = 0
+
+# Mutation scores, measured outside CI and stored with `repo-gates metrics record`;
+# recorded_scope in the baseline names tool, commit and scope. Python: mutmut over
+# src/vocal_analyzer/{engine,models,summaries,realtime}. Web: Stryker over
+# web/app/application/*.ts, practice-logic.ts and practice-reminder.ts; practice.ts is
+# left out because its tests reach it only through the built bundle. Target 0.8: the
+# score the best-tested packages reach now (Python models 0.81, web covered-only 0.74);
+# 1.0 is out of reach because some mutants behave like the original.
+[metrics.metric."python.mutation_score"]
+tool = "recorded"
+direction = "higher"
+target = 0.8
+
+[metrics.metric."web.mutation_score"]
+tool = "recorded"
+direction = "higher"
+target = 0.8

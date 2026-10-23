@@ -1,0 +1,26 @@
+{
+ "commit": "2f2fc8929d9f2a56496ebd0773987519dde8cb1b",
+ "metrics": {
+  "python.import_cycles": 3,
+  "python.modules_in_cycles": 10,
+  "web.import_cycles": 4,
+  "python.clone_tokens": 3193,
+  "web.clone_tokens": 1062,
+  "python.vulture_findings": 166,
+  "web.knip_findings": 833,
+  "repo.over_cap_files": 87,
+  "python.mutation_score": 0.7352,
+  "web.mutation_score": 0.4495
+ },
+ "detail": {
+  "python.clone_percent": 1.203810873884505,
+  "web.clone_percent": 0.5636134948813069
+ },
+ "split_groups": {},
+ "split_file_coupling": {},
+ "ignore_lists": {},
+ "recorded_scope": {
+  "python.mutation_score": "mutmut 3.8.0 at 42e03a66, Phase 0 lane 20, one run per package: src/vocal_analyzer/{engine,models,summaries,realtime} against tests/test_engine, tests/test_models, tests/test_summaries, tests/test_realtime and tests/test_pipeline.py with -m 'not performance' and two tests deselected; (killed+timeout)/(total-no_tests) = 12678/17245",
+  "web.mutation_score": "Stryker 10.0.0 with tap-runner 10.0.0 at 42e03a66, Phase 0 lane 20, one run: web/app/application/*.ts (not *.d.ts), web/app/practice-logic.ts and web/app/practice-reminder.ts against tests/test_web/*.test.{ts,mjs}; web/app/practice.ts is left out because its node tests reach it only through the built bundle; (killed+timeout)/(killed+timeout+survived+no_coverage) = 1389/3090"
+ }
+}
