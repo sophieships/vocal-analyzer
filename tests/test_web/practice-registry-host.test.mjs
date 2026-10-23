@@ -204,6 +204,21 @@ test('a module that stops after its save fields were taken saves them as null', 
   assert.match(c.errors[0], /^Practice module phrase-lines stopped: its recapNodes hook threw\. Error: recap bug/);
 });
 
+test('a stopped module leaves the save fields the host sets to the host', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line', duration_seconds: 999 }), recapNodes() { throw new Error('recap bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-host-field');
+  await c.click(c.hooks.ui.saveBtn);
+
+  assert.equal(c.creates.length, 1);
+  assert.equal(c.creates[0].duration_seconds, 5);
+  assert.equal(c.creates[0].phrase_text, null);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.expectModuleError('b');

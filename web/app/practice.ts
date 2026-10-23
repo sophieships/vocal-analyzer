@@ -1880,7 +1880,7 @@ async function finishSession(notice = "Stopped.") {
     // the contract both fields document.
     planId: stageKind && state.plan ? state.plan.planId : null,
   };
-  takePractice = { ...registry.savePayload(state.take, state.lastSummary), ...summaryPayload(state.lastSummary) };
+  takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
   let writeError: unknown;
   if (takeWriter) {
     try { await takeWriter.update({ context: state.take!, practice: takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }

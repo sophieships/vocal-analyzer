@@ -105,13 +105,17 @@ export const registry = {
     return modules.map(module => isolated(module, hook, args));
   },
   transportLocked: (state: PracticeState) => modules.some(module => isolated(module, 'transportLocked', [state])),
-  /** Of two modules returning the same field the first registered wins; the collision is logged. */
-  savePayload(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']> {
-    const merged: Record<string, unknown> = {};
+  /**
+   * The host's save fields plus each module's others. Of two modules returning the same field the first
+   * registered wins; the collision is logged.
+   */
+  savePayload(ctx: Take, summary: Recap, hostFields: object): Partial<Contracts['PracticeRecordCreate']> {
+    const merged: Record<string, unknown> = { ...hostFields };
     for (const module of modules) {
       const fields = isolated(module, 'savePayload', [ctx, summary]) ?? {};
       const kept: string[] = [];
       for (const [key, value] of Object.entries(fields)) {
+        if (key in hostFields) continue;
         if (key in merged) console.error(`Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`);
         else { merged[key] = value; kept.push(key); }
       }
