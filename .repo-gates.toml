@@ -7,7 +7,9 @@ version = "08e2335dd59a2d389b37a75435b2af44dc5934e8"
 baseline = "scripts/metrics-baseline.json"
 
 # Import cycles among the modules of src/vocal_analyzer (strongly connected components
-# with more than one module), and how many modules those cycles hold.
+# with more than one module), how many modules those cycles hold, and how many imports
+# run between modules of one cycle. The import count rises when two cycles merge (which
+# lowers the cycle count) or when a cycle gains an import.
 [metrics.metric."python.import_cycles"]
 tool = "grimp"
 package = "vocal_analyzer"
@@ -22,7 +24,14 @@ count = "modules"
 cwd = "src"
 target = 0
 
-# The same two counts for benchmarks/, the other package the wheel ships.
+[metrics.metric."python.imports_in_cycles"]
+tool = "grimp"
+package = "vocal_analyzer"
+count = "edges"
+cwd = "src"
+target = 0
+
+# The same three counts for benchmarks/, the other package the wheel ships.
 [metrics.metric."benchmarks.import_cycles"]
 tool = "grimp"
 package = "benchmarks"
@@ -35,13 +44,33 @@ package = "benchmarks"
 count = "modules"
 target = 0
 
-# Import cycles among web/app's .ts files (strongly connected components of madge's
-# import graph, resolved with the repo's tsconfig.json).
+[metrics.metric."benchmarks.imports_in_cycles"]
+tool = "grimp"
+package = "benchmarks"
+count = "edges"
+target = 0
+
+# The same three counts for web/app's .ts files, from madge's import graph resolved
+# with the repo's tsconfig.json.
 [metrics.metric."web.import_cycles"]
 tool = "madge"
 root = "web/app"
 ts_config = "tsconfig.json"
 count = "cycles"
+target = 0
+
+[metrics.metric."web.modules_in_cycles"]
+tool = "madge"
+root = "web/app"
+ts_config = "tsconfig.json"
+count = "modules"
+target = 0
+
+[metrics.metric."web.imports_in_cycles"]
+tool = "madge"
+root = "web/app"
+ts_config = "tsconfig.json"
+count = "edges"
 target = 0
 
 # Duplicated tokens in src/vocal_analyzer. Tests are left out: the repo's rules forbid
