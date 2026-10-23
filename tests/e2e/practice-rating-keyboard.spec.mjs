@@ -70,7 +70,8 @@ const headline = page => page.getByText(/^\d+:\d\d practiced/);
 // Each self-rating radio's name; the end radios carry the scale's end words.
 const ratingName = n => ({ 1: '1 of 5, not yet', 5: '5 of 5, close' })[n] ?? `${n} of 5`;
 
-// A dot's drawn look: its opacity, fill, glow, border and numeral colours, and WCAG contrasts:
+// A dot's drawn look: its opacity, fill, glow, border and numeral colours, the fill as drawn over
+// what the page paints behind the dot (as rounded "r,g,b"), and WCAG contrasts:
 // its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
 // composited from the page's own down), and its numeral against the dot's fill over that.
 const dotLook = dot => dot.evaluate(label => {
@@ -107,6 +108,7 @@ const dotLook = dot => dot.evaluate(label => {
     glow: style.boxShadow,
     border: style.borderTopColor,
     numeral: style.color,
+    drawnFill: Object.values(over(behind, rgba(style.backgroundColor))).map(Math.round).join(','),
     borderContrast: contrast(rgba(style.borderTopColor), behind),
     numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
   };
@@ -171,6 +173,33 @@ test('Show results after rating 5 locks the self-rating visibly in forced colour
   await settled();
   const after = await look();
   expect(after.border !== before.border || after.numeral !== before.numeral, `locked ${JSON.stringify(after)}, open ${JSON.stringify(before)}`).toBe(true);
+});
+
+// Forced colours drop the amber fill, border and glow that light the dots up to the chosen
+// rating, so without a system-colour cue a lit dot draws like an unlit one (#1012).
+test('in forced colours the lit dots up to rating 3 differ from the unlit ones, open and locked', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  await group.getByRole('radio', { name: ratingName(3), exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  // Forced colours keep a fill's alpha, so the computed fill strings of a lit and an unlit dot
+  // differ even when both draw as Canvas; compare the fills as drawn.
+  const look = async n => {
+    const { drawnFill, numeral } = await dotLook(dots.nth(n));
+    return { drawnFill, numeral };
+  };
+  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+  await settled();
+  const open = { lit: await look(2), unlit: await look(4) };
+  await showResultsAndWait(page);
+  await settled();
+  const locked = { lit: await look(2), unlit: await look(4) };
+  // A lit dot is filled and its numeral drawn in another colour, before and after the lock.
+  expect(open.lit.drawnFill, 'open fill').not.toEqual(open.unlit.drawnFill);
+  expect(open.lit.numeral, 'open numeral').not.toEqual(open.unlit.numeral);
+  expect(locked.lit.drawnFill, 'locked fill').not.toEqual(locked.unlit.drawnFill);
+  expect(locked.lit.numeral, 'locked numeral').not.toEqual(locked.unlit.numeral);
 });
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
