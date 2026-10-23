@@ -73,7 +73,9 @@ const ratingName = n => ({ 1: '1 of 5, not yet', 5: '5 of 5, close' })[n] ?? `${
 // A dot's drawn look: its opacity, fill, glow, border and numeral colours, the fill as drawn over
 // what the page paints behind the dot (as rounded "r,g,b"), and WCAG contrasts:
 // its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
-// composited from the page's own down), and its numeral against the dot's fill over that.
+// composited from the page's own down), and its numeral against the dot's fill over that, with
+// the border and numeral first composited over what they are drawn on, so a translucent colour
+// counts as the colour it draws.
 // Given another dot's drawn fill, it also gives the contrast of its own drawn fill against that.
 const dotLook = (dot, otherFill) => dot.evaluate((label, otherFill) => {
   const rgba = text => {
@@ -103,16 +105,17 @@ const dotLook = (dot, otherFill) => dot.evaluate((label, otherFill) => {
     return (lighter + 0.05) / (darker + 0.05);
   };
   const style = getComputedStyle(label);
+  const drawnFill = over(behind, rgba(style.backgroundColor));
   return {
     opacity: Number(style.opacity),
     fill: style.backgroundColor,
     glow: style.boxShadow,
     border: style.borderTopColor,
     numeral: style.color,
-    drawnFill: Object.values(over(behind, rgba(style.backgroundColor))).map(Math.round).join(','),
-    borderContrast: contrast(rgba(style.borderTopColor), behind),
-    numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
-    fillContrast: otherFill && contrast(over(behind, rgba(style.backgroundColor)), rgba(`rgb(${otherFill})`)),
+    drawnFill: Object.values(drawnFill).map(Math.round).join(','),
+    borderContrast: contrast(over(behind, rgba(style.borderTopColor)), behind),
+    numeralContrast: contrast(over(drawnFill, rgba(style.color)), drawnFill),
+    fillContrast: otherFill && contrast(drawnFill, rgba(`rgb(${otherFill})`)),
   };
 }, otherFill);
 
