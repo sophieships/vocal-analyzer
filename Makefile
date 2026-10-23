@@ -210,7 +210,7 @@ gates: ## Guard, file-size cap and PR size against BASE_REF
 METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates.toml)
 # The source files the metric tools read from disk under the measured paths in
 # .repo-gates.toml, as git pathspecs; the tools skip every other file there.
-METRICS_SOURCES := 'src/vocal_analyzer/*.py' 'web/app/*.ts' 'web/app/*.js' 'web/app/*.mjs'
+METRICS_SOURCES := 'src/vocal_analyzer/*.py' 'benchmarks/*.py' 'web/app/*.ts' 'web/app/*.js' 'web/app/*.mjs'
 
 .PHONY: metrics-ratchet
 metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline

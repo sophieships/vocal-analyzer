@@ -22,6 +22,19 @@ count = "modules"
 cwd = "src"
 target = 0
 
+# The same two counts for benchmarks/, the other package the wheel ships.
+[metrics.metric."benchmarks.import_cycles"]
+tool = "grimp"
+package = "benchmarks"
+count = "cycles"
+target = 0
+
+[metrics.metric."benchmarks.modules_in_cycles"]
+tool = "grimp"
+package = "benchmarks"
+count = "modules"
+target = 0
+
 # Circular import chains madge finds from web/app's .ts files, resolved with the
 # repo's tsconfig.json.
 [metrics.metric."web.import_cycles"]
