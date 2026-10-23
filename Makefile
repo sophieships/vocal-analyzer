@@ -208,6 +208,9 @@ gates: ## Guard, file-size cap and PR size against BASE_REF
 	$(REPO_GATES) size --base $(BASE_REF)
 
 METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates.toml)
+# The source files the metric tools read from disk under the measured paths in
+# .repo-gates.toml, as git pathspecs; the tools skip every other file there.
+METRICS_SOURCES := 'src/vocal_analyzer/*.py' 'web/app/*.ts' 'web/app/*.js' 'web/app/*.mjs'
 
 .PHONY: metrics-ratchet
 metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline
@@ -216,8 +219,19 @@ metrics-ratchet: ## Fail when an architecture metric is worse than the committed
 # tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
 # stamp is then set to the last commit that changed anything but the baseline, the
 # tree that was measured, so the run after committing the baseline writes the same file.
+# That lookup needs full history, and the tools read untracked and ignored files that
+# CI never sees, so the target refuses a shallow clone and such files.
 .PHONY: metrics-baseline
 metrics-baseline: ## Move the metrics baseline to every metric that improved at HEAD
+	@if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
+		echo "metrics-baseline: this clone is shallow; the baseline's commit stamp needs full history (git fetch --unshallow)." >&2; \
+		exit 1; \
+	fi
+	@stray="$$(git ls-files --others -- $(METRICS_SOURCES))"; \
+	if [ -n "$$stray" ]; then \
+		printf 'metrics-baseline: these untracked or ignored files would be measured, but CI never sees them; move them out of the checkout first:\n%s\n' "$$stray" >&2; \
+		exit 1; \
+	fi
 	$(REPO_GATES) metrics tighten
 	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
 
