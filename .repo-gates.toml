@@ -1,4 +1,4 @@
-version = "2ab936d19b4b0e227d3ef3b0110c6224346c5414"
+version = "08e2335dd59a2d389b37a75435b2af44dc5934e8"
 
 # The architecture-metrics ratchet: `make metrics-ratchet` fails when a metric moves
 # away from its target compared with the baseline; `make metrics-baseline` rewrites the
@@ -35,12 +35,13 @@ package = "benchmarks"
 count = "modules"
 target = 0
 
-# Circular import chains madge finds from web/app's .ts files, resolved with the
-# repo's tsconfig.json.
+# Import cycles among web/app's .ts files (strongly connected components of madge's
+# import graph, resolved with the repo's tsconfig.json).
 [metrics.metric."web.import_cycles"]
 tool = "madge"
 root = "web/app"
 ts_config = "tsconfig.json"
+count = "cycles"
 target = 0
 
 # Duplicated tokens in src/vocal_analyzer. Tests are left out: the repo's rules forbid
