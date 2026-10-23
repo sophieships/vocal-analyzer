@@ -161,6 +161,26 @@ test('a module whose onTakeStart throws gets no later hook, saves null fields an
   assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onTakeStart hook threw\. Error: take start bug/);
 });
 
+test('a class-based module keeps its private state across hooks', async t => {
+  const c = await boot(t);
+  const seen = [];
+  c.hooks.registry.registerPracticeModule(new class {
+    id = 'class-counter';
+    feature = 'Packet counter';
+    #packets = 0;
+    onPacket() { this.#packets++; }
+    onTakeEnd() { seen.push(this.#packets); }
+  }());
+  await c.activate();
+  await c.start();
+  for (let i = 0; i < 2; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+  await c.stop('held-class');
+
+  assert.deepEqual(seen, [2]);
+  assert.deepEqual(c.errors, []);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.hooks.registry.registerPracticeModule({ id: 'a', savePayload: () => ({ phrase_text: 'from a' }) });

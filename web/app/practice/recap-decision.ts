@@ -189,7 +189,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         await recovery.discardOwned(writer, state.lastSummary.heldJobId);
         host.releaseWriter();
       }
-      registry.forEach(module => module.onDiscard?.(state.take, state));
+      registry.call('onDiscard', state.take, state);
       state.lastSummary = null;
       veilTakeNumbers(false);
       host.clearSessionPanel();
@@ -218,7 +218,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       host.releaseWriter();
       s.heldJobId = job_id;
       if (!saved) throw new Error('The practice record was not saved.');
-      registry.forEach(module => module.onSaved?.(saved, state));
+      registry.call('onSaved', saved, state);
       var retentionNote = saved.retention_dropped_count ? " Retention limit: " + saved.retention_dropped_count + " oldest practice record(s) removed." : "";
       setStatus("Saved to your practice log." + retentionNote);
       // Hand the bay back to the gauges, ready for the next take, with a

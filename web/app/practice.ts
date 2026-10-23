@@ -474,7 +474,7 @@ function makeGauge(def: GaugeDefinition) {
     }
   };
 
-  registry.forEach(module => module.onGaugeBuilt?.(g, def, state));
+  registry.call('onGaugeBuilt', g, def, state);
   return g;
 }
 
@@ -700,7 +700,7 @@ function placeForLayout() {
     ui.practiceSetup.appendChild(ui.sessionControls);
     ui.gaugePanel.insertBefore(ui.gaugeControls, ui.gaugeZone);
   }
-  registry.forEach(module => module.onLayout?.(phoneLayout?.matches ? "phone" : "desktop", slots, state));
+  registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", slots, state);
   if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
 }
 
@@ -1182,7 +1182,7 @@ function updateExerciseInfo() {
     ui.cueText.textContent = cue || "";
     ui.cueCard.style.display = cue ? "" : "none";
   }
-  registry.forEach(module => module.onExerciseChange?.(exercise, state));
+  registry.call('onExerciseChange', exercise, state);
   setupExerciseContour(); // (re)draw or hide the live contour for this exercise
 }
 
@@ -1322,8 +1322,7 @@ function setupExerciseContour() {
   var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   var range = contourMetricRange(exercise);
   resetExerciseContour(state, ui, exercise, range);
-  registry.forEach(module => module.onContourSetup?.(
-    exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state));
+  registry.call('onContourSetup', exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state);
 }
 
 function scoreCell(label: string, valueNode: HTMLElement) {
@@ -1370,7 +1369,7 @@ function syncTransport() {
   else ui.bar.removeAttribute("data-take");
   takeActivity.set(state.running || state.starting);
   targetSketch.render();
-  registry.forEach(module => module.onTransportSync?.(state));
+  registry.call('onTransportSync', state);
 }
 
 // ── readout updates ────────────────────────────────────────────────────────
@@ -1429,7 +1428,7 @@ function clearSessionPanel() {
   slots.recapHeadline.replaceChildren();
   slots.recapNumbers.replaceChildren();
   slots.recapAfterNumbers.replaceChildren();
-  registry.forEach(module => module.onReset?.(state));
+  registry.call('onReset', state);
 }
 
 // Practice's question before it downloads the analysis runtime; `verb` names
@@ -1573,7 +1572,7 @@ function startTake() {
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
     takeWriter = writer;
     setupExerciseContour();
-    registry.forEach(module => module.onTakeStart?.(state.take, state));
+    registry.call('onTakeStart', state.take, state);
     showGauges();
     return app.getRealtimeConfig();
   }).then(function (config) {
@@ -1671,7 +1670,7 @@ function resetTransport(msg: string) {
   ui.clipText.textContent = "no clipping";
   // Failure paths (a startup error, a too-short take) end here without a
   // recap; the rail must unlock again. Recap paths re-lock via showRecap.
-  if (!state.lastSummary) registry.forEach(module => module.onReset?.(state));
+  if (!state.lastSummary) registry.call('onReset', state);
   syncTransport();
   renderSessionPlan();
   setStatus(msg || "Ready");
@@ -1767,7 +1766,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
     if (state.take) copyExposure(state.take, takeSegmentMachine);
     if (before !== JSON.stringify(takeSegmentMachine.intervals())) persistExposure();
   }
-  registry.forEach(module => module.onPacket?.(packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex));
+  registry.call('onPacket', packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex);
   scheduleLiveRender();
 }
 
@@ -1803,7 +1802,7 @@ function renderLive() {
   // unless a drill/phrase contour is armed for this exercise.
   renderExerciseContour(state.contour, ui);
   renderTrace(live.traceColor);
-  registry.forEach(module => module.onRenderLive?.(state));
+  registry.call('onRenderLive', state);
 }
 
 // One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
@@ -1824,7 +1823,7 @@ async function finishSession(notice = "Stopped.") {
   setStatus("Finishing…");
   if (takeSegmentMachine && state.client) takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
   persistExposure();
-  registry.forEach(module => module.onTakeEnd?.(state.take, state));
+  registry.call('onTakeEnd', state.take, state);
   var endMs = state.stoppedAtMs || Date.now();
   var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
   // A null band (tracking-only profile) flows through: percentInTarget comes
@@ -1978,12 +1977,11 @@ async function finishSession(notice = "Stopped.") {
   // The "moves you to the next stage" hint only applies inside a guided ladder.
   ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
   ui.saveError.style.display = "none";
-  registry.forEach(module => {
-    const nodes = module.recapNodes?.(recap, state.take);
+  for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     slots.recapHeadline.append(...(nodes?.headline || []));
     slots.recapNumbers.append(...(nodes?.numbers || []));
     slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
-  });
+  }
   showRecap();
 }
 
@@ -2218,7 +2216,7 @@ function loadPracticeRecords() {
   return application.listPracticeRecords().then(function (data) {
     state.practiceRecords = (data && data.items) || [];
     state.practiceRecordsFailed = false;
-    registry.forEach(module => module.onRecordsLoaded?.(state.practiceRecords, state));
+    registry.call('onRecordsLoaded', state.practiceRecords, state);
   }).catch(function (err) {
     state.practiceRecordsFailed = true;
     console.warn("Practice records load failed; the recap says so instead of a delta.", err);
@@ -2247,7 +2245,7 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
-  P.load().then(() => registry.forEach(module => module.onActivate?.(P.get()!, state)), error => {
+  P.load().then(() => registry.call('onActivate', P.get()!, state), error => {
     console.warn("Practice module activation skipped: preferences could not load.", error);
   });
   targetSketch.recheckCapability();

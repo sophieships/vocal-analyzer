@@ -64,20 +64,19 @@ export function registerPracticeModule(module: PracticeModule) {
   modules.push(module);
 }
 
+type Hook = Exclude<keyof PracticeModule, 'id' | 'feature'>;
+type Args<K extends Hook> = Parameters<NonNullable<PracticeModule[K]>>;
+type Result<K extends Hook> = ReturnType<NonNullable<PracticeModule[K]>>;
+
 /**
- * The first hook that throws stops its module for the rest of the visit: it gets no later hook and adds
- * no save fields, so they save as null. The hook is the first method `run` reads from the module.
+ * Calls `module[hook]` with the module as `this`. The first hook that throws stops its module for the
+ * rest of the visit: it gets no later hook and adds no save fields, so they save as null.
  */
-function isolated<T>(module: PracticeModule, run: (module: PracticeModule) => T): T | undefined {
-  if (stopped.has(module.id)) return undefined;
-  let hook: string | undefined;
-  const view = new Proxy(module, { get(target, key, receiver) {
-    const value = Reflect.get(target, key, receiver);
-    if (typeof value === 'function') hook ??= String(key);
-    return value;
-  } });
+function isolated<K extends Hook>(module: PracticeModule, hook: K, args: Args<K>): Result<K> | undefined {
+  const method = module[hook] as ((...args: Args<K>) => Result<K>) | undefined;
+  if (stopped.has(module.id) || !method) return undefined;
   try {
-    return run(view);
+    return method.apply(module, args);
   } catch (error) {
     stopped.add(module.id);
     console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
@@ -93,17 +92,22 @@ export const registry = {
   build(slots: PracticeSlots, state: PracticeState, host: PracticeHost) {
     built = true;
     stopLines = slots.main;
-    for (const module of modules) isolated(module, view => view.build?.(slots, state, host));
+    registry.call('build', slots, state, host);
   },
-  forEach(visit: (module: PracticeModule) => void) {
-    for (const module of modules) isolated(module, visit);
+  /** Calls `hook` on every running module, in registration order. */
+  call<K extends Hook>(hook: K, ...args: Args<K>) {
+    for (const module of modules) isolated(module, hook, args);
   },
-  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, view => view.transportLocked?.(state))),
+  /** Calls `hook` on every running module and returns what each returned. */
+  collect<K extends Hook>(hook: K, ...args: Args<K>): Array<Result<K> | undefined> {
+    return modules.map(module => isolated(module, hook, args));
+  },
+  transportLocked: (state: PracticeState) => modules.some(module => isolated(module, 'transportLocked', [state])),
   /** Of two modules returning the same field the first registered wins; the collision is logged. */
   savePayload(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']> {
     const merged: Record<string, unknown> = {};
     for (const module of modules) {
-      const fields = isolated(module, view => view.savePayload?.(ctx, summary)) ?? {};
+      const fields = isolated(module, 'savePayload', [ctx, summary]) ?? {};
       for (const [key, value] of Object.entries(fields)) {
         if (key in merged) console.error(`Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`);
         else merged[key] = value;
