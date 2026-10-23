@@ -210,6 +210,31 @@ for (const colorScheme of ['light', 'dark']) test(`in forced colours with a ${co
   expect(locked.numeralContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(4.5);
 });
 
+// The lit dots opt out of forcing, which would let the amber glow and the amber focus ring back
+// in; they draw neither, and their focus ring keeps the colour forcing gives an unlit dot's.
+test('in forced colours a lit dot focused by keyboard draws no glow and the same focus ring colour as an unlit one', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  // With no rating chosen, Tab lands on the first rating without choosing it; Space chooses it.
+  await group.getByRole('radio', { name: ratingName(1), exact: true }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const dots = page.locator('.rate-dot');
+  const ring = () => dots.nth(0).evaluate(dot => {
+    const style = getComputedStyle(dot);
+    return { glow: style.boxShadow, outline: style.outlineStyle, ringColour: style.outlineColor };
+  });
+  await settled(dots);
+  const unlit = await ring();
+  await page.keyboard.press('Space');
+  await expect(group.getByRole('radio', { name: ratingName(1), exact: true })).toBeChecked();
+  await settled(dots);
+  const lit = await ring();
+  expect(unlit.outline).toBe('solid');
+  expect(lit).toEqual({ glow: 'none', outline: 'solid', ringColour: unlit.ringColour });
+});
+
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
   const group = await stopATake(page);
   const numbers = page.locator('.recap-numbers');
