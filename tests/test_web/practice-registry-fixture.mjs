@@ -66,7 +66,7 @@ export async function boot(t, locks) {
     if (id === undefined) return;
     const at = expectedModuleErrors.indexOf(id);
     if (at >= 0) expectedModuleErrors.splice(at, 1);
-    else if (checked) failAtExit(`Unexpected Practice module error after the check: ${line}`);
+    else if (checked) failAtExit(`Unexpected Practice module error after the check: ${t.name}: ${line}`);
     else unexpectedModuleErrors.push(line);
   };
   t.after(() => {

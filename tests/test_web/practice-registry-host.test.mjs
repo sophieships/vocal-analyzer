@@ -241,17 +241,17 @@ function runProbe(...args) {
 
 test('the harness fails a module error nobody expected and an expected error that never came', () => {
   const run = runProbe();
-  const late = run.stdout.match(/^Unexpected Practice module error after the check: Practice module probe stopped: its onRecordsLoaded hook threw\./gm);
   assert.equal(run.status, 1);
-  // One from the teardown hook, one from the exit listener.
-  assert.equal(late?.length, 2);
+  assert.match(run.stdout, /^Unexpected Practice module error after the check: a module throws in onRecordsLoaded after the test body ends: Practice module probe stopped: its onRecordsLoaded hook threw\./m);
+  assert.match(run.stdout, /^Unexpected Practice module error after the check: a module throws in onRecordsLoaded as the process exits: Practice module probe stopped: its onRecordsLoaded hook threw\./m);
   assert.match(run.stdout, /✖ a module throws in onRecordsLoaded during the test body[^]*unexpected Practice module errors/);
   assert.match(run.stdout, /^Expected Practice module errors that were not logged: a test expects an error from a module that never stops: ghost$/m);
   assert.match(run.stdout, /✔ a test expects an error that a later teardown hook logs/);
 });
 
 test('a module error logged as the process exits fails the run', () => {
-  // The child reports the test as passed; only its exit status carries the failure.
+  // The child reports the test as passed; its exit status and its late-error line carry the failure.
   const run = runProbe('--test-name-pattern', 'as the process exits');
   assert.equal(run.status, 1);
+  assert.match(run.stdout, /^Unexpected Practice module error after the check: a module throws in onRecordsLoaded as the process exits: Practice module probe stopped: its onRecordsLoaded hook threw\./m);
 });
