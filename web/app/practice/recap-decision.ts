@@ -106,7 +106,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ratingError.style.display = "none";
     setRatingDisabled(true);
     const writer = host.writer();
-    revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...host.practice(), self_rating: rating } }) : Promise.resolve())
+    revealing = (writer && state.take ? writer.update({ context: state.take, practice: { ...registry.nullStopped(host.practice()), self_rating: rating } }) : Promise.resolve())
       .then(() => {
         state.selfRating = rating;
         ratingActions.hidden = true;
@@ -211,7 +211,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
       const log = await practiceTakeLog();
       const writer = host.writer()!;
-      await writer.update({ context: state.take!, practice: { ...host.practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
+      await writer.update({ context: state.take!, practice: { ...registry.nullStopped(host.practice()), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
       const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {

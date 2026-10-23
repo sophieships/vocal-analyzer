@@ -181,6 +181,29 @@ test('a class-based module keeps its private state across hooks', async t => {
   assert.deepEqual(c.errors, []);
 });
 
+test('a module that stops after its save fields were taken saves them as null', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), recapNodes() { throw new Error('recap bug'); } });
+  c.hooks.registry.registerPracticeModule({ id: 'counter', feature: 'Packet counter', savePayload: () => ({ error_unit: 'cents' }) });
+  // The take log row is gone after Save; read it as the create is sent.
+  let held;
+  const create = c.M.application.createPracticeRecord;
+  c.M.application.createPracticeRecord = async body => { held = await storedTake(c.window, body.record_id); return create(body); };
+  await c.activate();
+  await c.start();
+  await c.stop('held-late-stop');
+  await c.click(c.hooks.ui.saveBtn);
+
+  assert.equal(c.creates.length, 1);
+  assert.equal(c.creates[0].phrase_text, null);
+  assert.equal(c.creates[0].error_unit, 'cents');
+  assert.equal(held.practice.phrase_text, null);
+  assert.equal(held.practice.error_unit, 'cents');
+  assert.match(c.errors[0], /^Practice module phrase-lines stopped: its recapNodes hook threw\. Error: recap bug/);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.hooks.registry.registerPracticeModule({ id: 'a', savePayload: () => ({ phrase_text: 'from a' }) });

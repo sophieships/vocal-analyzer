@@ -52,6 +52,8 @@ export interface PracticeModule {
 
 const modules: PracticeModule[] = [];
 const stopped = new Set<string>();
+/** The save fields each module added to the latest take's payload. */
+const saveFields = new Map<string, string[]>();
 let built = false;
 let stopLines: HTMLElement | null = null;
 
@@ -108,11 +110,18 @@ export const registry = {
     const merged: Record<string, unknown> = {};
     for (const module of modules) {
       const fields = isolated(module, 'savePayload', [ctx, summary]) ?? {};
+      const kept: string[] = [];
       for (const [key, value] of Object.entries(fields)) {
         if (key in merged) console.error(`Practice module ${module.id} save field ${key} collides with an earlier module; keeping the first.`);
-        else merged[key] = value;
+        else { merged[key] = value; kept.push(key); }
       }
+      saveFields.set(module.id, kept);
     }
     return merged as Partial<Contracts['PracticeRecordCreate']>;
+  },
+  /** `payload` with the fields of every module that stopped after `savePayload` set to null. */
+  nullStopped<P extends object>(payload: P): P {
+    const nulls = [...saveFields].filter(([id]) => stopped.has(id)).flatMap(([, keys]) => keys.map(key => [key, null]));
+    return { ...payload, ...Object.fromEntries(nulls) };
   },
 };
