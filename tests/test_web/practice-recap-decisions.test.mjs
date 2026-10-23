@@ -170,6 +170,24 @@ test('each failed Discard is announced under the recap buttons and focus returns
   assert.equal(c.hooks.state.lastSummary, null);
 });
 
+test('a failed Try again is announced, gives focus back to Try again and starts no take', async t => {
+  const c = await boot(t); await c.activate(); await c.start();
+  const writer = c.clients.at(-1).options.take;
+  // A few voiced frames in a five-second take: mostly silence, so the recap offers Try again first.
+  for (let i = 0; i < 5; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+  await c.stop('held');
+  assert.equal(c.hooks.ui.tryAgainBtn.style.display, '');
+  writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
+  const alerts = alertsAdded(c);
+  c.window.document.activeElement.blur();
+  await c.click(c.hooks.ui.tryAgainBtn);
+  assert.deepEqual(alerts(), ['The browser storage is locked.']);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.tryAgainBtn);
+  assert.equal(c.clients.length, 1);
+  assert.notEqual(c.hooks.state.lastSummary, null);
+});
+
 test('a page error after the take is discarded is thrown out of the click, not shown as a Discard failure', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
   // The gauges fail to render once the recap is hidden.

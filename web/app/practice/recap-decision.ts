@@ -184,9 +184,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
   }
 
   // Discard keeps the active rung: the user discards a take to do it again. A failure to
-  // discard the take reports under the recap's buttons, in the alert Save failures use. The
+  // discard the take reports under the recap's buttons, in the alert Save failures use, and
+  // gives focus back to the button pressed: Discard, or Try again, which discards first. The
   // teardown after it is the page's own work: a throw there is a page bug, left uncaught.
-  async function discardSummary() {
+  async function discardSummary(pressed: HTMLButtonElement = ui.discardBtn) {
     if (deciding || !state.lastSummary) return false;
     const heldJobId = state.lastSummary.heldJobId;
     lockRecapDecision(true);
@@ -201,7 +202,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     lockRecapDecision(false);
     if (failure !== null) {
       // Focus first, as Save does, then the alert.
-      ui.discardBtn.focus();
+      pressed.focus();
       ui.saveError = showAlert(ui.saveError, failure);
       return false;
     }
