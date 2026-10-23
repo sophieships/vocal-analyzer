@@ -220,7 +220,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
     // A failed rating write reports beside the rating, as it does from Show results; any other
-    // failure reports under Save. Either gives focus back to Save once Save is enabled again.
+    // failure reports under Save. Either gives focus back to Save once Save is enabled again, or
+    // to Discard when the failure leaves Save disabled.
     let ratingFailed = false, failure: string | null = null;
     (async () => {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
