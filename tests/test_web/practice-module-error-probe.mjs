@@ -1,10 +1,12 @@
 // Run by practice-registry-host.test.mjs in a child test runner; its name keeps it out of `make web-test`.
 import test from 'node:test';
-import { boot } from './practice-registry-fixture.mjs';
+import { boot, deferred, drain } from './practice-registry-fixture.mjs';
 
-test('a module throws in onActivate', async t => {
+test('a module throws in onRecordsLoaded after the test body ends', async t => {
   const c = await boot(t);
-  if (process.env.EXPECT_MODULE_ERROR) c.expectModuleError();
-  c.hooks.registry.registerPracticeModule({ id: 'probe', feature: 'Probe', onActivate() { throw new Error('activation bug'); } });
+  const records = deferred();
+  c.M.application.listPracticeRecords = () => records.promise;
+  c.hooks.registry.registerPracticeModule({ id: 'probe', feature: 'Probe', onRecordsLoaded() { throw new Error('records bug'); } });
   await c.activate();
+  t.after(async () => { records.resolve({ items: [] }); await drain(); });
 });

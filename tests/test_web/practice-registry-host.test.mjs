@@ -89,7 +89,7 @@ test('onGaugeBuilt receives the ring, its angle mapping, geometry and formatter'
 
 test('a module hook that throws stops that module and the recap still opens', async t => {
   const c = await boot(t);
-  c.expectModuleError();
+  c.expectModuleError('broken');
   const note = c.window.document.createElement('p');
   const calls = [];
   c.hooks.registry.registerPracticeModule({ id: 'broken', feature: 'Phrase lines',
@@ -110,7 +110,7 @@ test('a module hook that throws stops that module and the recap still opens', as
 
 test('a module whose onTakeStart throws gets no later hook, saves null fields and names its stopped feature', async t => {
   const c = await boot(t);
-  c.expectModuleError();
+  c.expectModuleError('phrase-lines');
   const after = [];
   let thrown = false, soundPackets = 0;
   const seen = name => () => { if (thrown) after.push(name); };
@@ -206,6 +206,7 @@ test('a module that stops after its save fields were taken saves them as null', 
 
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
+  c.expectModuleError('b');
   c.hooks.registry.registerPracticeModule({ id: 'a', savePayload: () => ({ phrase_text: 'from a' }) });
   c.hooks.registry.registerPracticeModule({ id: 'b', savePayload: () => ({ phrase_text: 'from b' }) });
   await c.activate();
@@ -217,14 +218,11 @@ test('the first module to name a save field keeps it and the collision is logged
   assert.deepEqual(c.errors, ['Practice module b save field phrase_text collides with an earlier module; keeping the first.']);
 });
 
-test('the harness fails a test whose module stops unless the test expects it', () => {
+test('the harness fails a test whose module stops in teardown without expecting it', () => {
   // NODE_TEST_CONTEXT would make the child report to this runner instead of exiting with its own status.
-  const { NODE_TEST_CONTEXT: _, ...inherited } = process.env;
-  const run = env => spawnSync(fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url)),
-    ['--test', fileURLToPath(new URL('./practice-module-error-probe.mjs', import.meta.url))],
-    { encoding: 'utf8', env: { ...inherited, ...env } });
-  const unexpected = run({});
-  assert.equal(unexpected.status, 1);
-  assert.match(unexpected.stdout, /Practice module probe stopped: its onActivate hook threw/);
-  assert.equal(run({ EXPECT_MODULE_ERROR: '1' }).status, 0);
+  const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+  const run = spawnSync(fileURLToPath(new URL('../../node_modules/.bin/tsx', import.meta.url)),
+    ['--test', fileURLToPath(new URL('./practice-module-error-probe.mjs', import.meta.url))], { encoding: 'utf8', env });
+  assert.equal(run.status, 1);
+  assert.match(run.stdout, /Unexpected Practice module error after the check: Practice module probe stopped: its onRecordsLoaded hook threw/);
 });
