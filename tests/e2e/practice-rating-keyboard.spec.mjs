@@ -116,6 +116,9 @@ const dotLook = (dot, otherFill) => dot.evaluate((label, otherFill) => {
   };
 }, otherFill);
 
+// The dots ease their colours in over 0.2 s; wait until they have settled before reading them.
+const settled = dots => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
+
 // Press Show results and wait for its end state: the rating write has finished and the buttons
 // are gone, so the rating is locked for good.
 async function showResultsAndWait(page) {
@@ -132,12 +135,10 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
   const dots = page.locator('.rate-dot');
   const chosen = dots.nth(rating - 1);
   const unchosen = rating < 5 ? dots.nth(4) : null;
-  // The dots ease their colours in over 0.2 s; read them once they have settled.
-  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
-  await settled();
+  await settled(dots);
   const before = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
   await showResultsAndWait(page);
-  await settled();
+  await settled(dots);
   const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
 
   // A lit dot loses its fill once the rating is locked, whatever the rating, and keeps its
@@ -168,11 +169,10 @@ test('Show results after rating 5 locks the self-rating visibly in forced colour
     const style = getComputedStyle(dot);
     return { border: style.borderTopColor, numeral: style.color };
   });
-  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
-  await settled();
+  await settled(dots);
   const before = await look();
   await showResultsAndWait(page);
-  await settled();
+  await settled(dots);
   const after = await look();
   expect(after.border !== before.border || after.numeral !== before.numeral, `locked ${JSON.stringify(after)}, open ${JSON.stringify(before)}`).toBe(true);
 });
@@ -194,11 +194,10 @@ for (const colorScheme of ['light', 'dark']) test(`in forced colours with a ${co
     const { fillContrast, numeralContrast } = await dotLook(dots.nth(2), drawnFill);
     return { fillContrast, numeralContrast };
   };
-  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
-  await settled();
+  await settled(dots);
   const open = await look();
   await showResultsAndWait(page);
-  await settled();
+  await settled(dots);
   const locked = await look();
   // Before and after the lock, the lit dot's fill stands apart from the unlit dot's at the 3:1
   // non-text contrast WCAG asks of a control, and its numeral reads at the 4.5:1 it asks of text.
