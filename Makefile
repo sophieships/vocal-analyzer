@@ -207,6 +207,20 @@ gates: ## Guard, file-size cap and PR size against BASE_REF
 	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
 	$(REPO_GATES) size --base $(BASE_REF)
 
+METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates.toml)
+
+.PHONY: metrics-ratchet
+metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline
+	$(REPO_GATES) metrics check
+
+# tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
+# stamp is then set to the last commit that changed anything but the baseline, the
+# tree that was measured, so the run after committing the baseline writes the same file.
+.PHONY: metrics-baseline
+metrics-baseline: ## Move the metrics baseline to every metric that improved at HEAD
+	$(REPO_GATES) metrics tighten
+	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
+
 .PHONY: verify
 verify: check-hooks gates lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
 
