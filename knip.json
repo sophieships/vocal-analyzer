@@ -11,6 +11,7 @@
     "web/app/worker/live-worker.ts"
   ],
   "project": ["web/**/*.{ts,js,mjs}", "vite.config.ts"],
+  "ignore": ["web/**/*.d.ts"],
   "includeEntryExports": true,
   "esbuild": false,
   "github-actions": false,

@@ -58,6 +58,7 @@ target = 0
 
 # knip's unused files, exports, types and dependencies under knip.json's product
 # config: web/'s runtime entry points, with tests and build files not counting as use.
+# The generated contract declarations (*.d.ts) are left out, as in web.clone_tokens.
 [metrics.metric."web.knip_findings"]
 tool = "knip"
 target = 0
