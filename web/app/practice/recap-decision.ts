@@ -12,6 +12,7 @@ import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
 import { registry } from './registry';
+import { contextFields } from './take-context';
 import type { PracticeState, PracticeUI } from './types';
 
 export interface RecapDecisionHost {
@@ -216,9 +217,11 @@ export function createRecapDecision(host: RecapDecisionHost) {
       const log = await practiceTakeLog();
       const writer = host.writer()!;
       await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
-      // A module that stops during the save's later awaits loses its fields from the record it sends.
-      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args),
-        { ...application, createPracticeRecord: body => application.createPracticeRecord(registry.nullStopped(body)) });
+      // A module that stops during the save's later awaits loses its fields from the record it sends;
+      // the fields the host lays over the take log's row stay the host's.
+      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), { ...application,
+        createPracticeRecord: body => application.createPracticeRecord({ ...registry.nullStopped(body),
+          self_rating: state.selfRating, session_id: body.session_id, ...contextFields(state.take!) } as typeof body) });
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {
       host.releaseWriter();

@@ -290,6 +290,30 @@ test('a module that stops while Save submits the analysis saves its fields as nu
   assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onRecordsLoaded hook threw\. Error: records bug/);
 });
 
+test('a stopped module that named fields the host sets on the record leaves them to the host', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'chain', feature: 'Chains', onTakeStart(ctx) { ctx.supplied.chain_vowel = 'i'; } });
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line', session_id: 'mine', record_id: 'mine', self_rating: 1, chain_vowel: 'u' }),
+    recapNodes() { throw new Error('recap bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-host-keys');
+  const recordId = c.hooks.state.take.record_id;
+  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.saveBtn);
+
+  assert.equal(c.creates.length, 1);
+  assert.equal(c.creates[0].session_id, 'held-host-keys');
+  assert.equal(c.creates[0].record_id, recordId);
+  assert.equal(c.creates[0].context.record_id, recordId);
+  assert.equal(c.creates[0].self_rating, 3);
+  assert.equal(c.creates[0].chain_vowel, 'i');
+  assert.equal(c.creates[0].phrase_text, null);
+  assert.equal(c.hooks.ui.status.textContent, 'Saved to your practice log.');
+});
+
 test('a module whose hook getter throws stops like a hook that throws', async t => {
   const c = await boot(t);
   c.expectModuleError('getter');

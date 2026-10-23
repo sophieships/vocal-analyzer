@@ -53,10 +53,14 @@ export function practiceRecord(context: TakeContext, duration: number,
   return {
     duration_seconds: duration, percent_in_target: null, median_pitch_hz: null, median_dispersion_hz: null,
     exercise_adherence: null, median_offset: null, offset_iqr: null, scored_seconds: null, segment_scores: null,
-    ...values, record_id: context.record_id, context,
-    exercise_id: context.exercise?.id ?? null,
-    chain_vowel: context.supplied.chain_vowel, chain_index: context.supplied.chain_index, chain_step: context.supplied.chain_step,
+    ...values, ...contextFields(context),
   } as Contracts['PracticeRecordCreate'];
+}
+
+/** The record fields the take context sets, over any the take log's row holds. */
+export function contextFields(context: TakeContext) {
+  return { record_id: context.record_id, context, exercise_id: context.exercise?.id ?? null,
+    chain_vowel: context.supplied.chain_vowel, chain_index: context.supplied.chain_index, chain_step: context.supplied.chain_step };
 }
 
 export function comparableContexts(a: TakeContext | null | undefined, b: TakeContext | null | undefined): boolean {
