@@ -56,6 +56,7 @@ const stopped = new Set<string>();
 const saveFields = new Map<string, string[]>();
 let built = false;
 let stopLines: HTMLElement | null = null;
+let reportStop = () => {};
 
 /** Modules register at import time, before `practice.ts` builds the surface and calls `build`. */
 export function registerPracticeModule(module: PracticeModule) {
@@ -84,6 +85,8 @@ function isolated<K extends Hook>(module: PracticeModule, hook: K, args: Args<K>
     console.error(`Practice module ${module.id} stopped: its ${hook} hook threw.`, error);
     stopLines?.prepend(el('p', { class: 'text-sm pt-4', attrs: { role: 'alert' },
       text: `${module.feature} stopped working. Your take still saves without it.` }));
+    // After the caller's synchronous step, so a stop inside `savePayload` reaches a host holding the new payload.
+    queueMicrotask(reportStop);
     return undefined;
   }
 }
@@ -96,6 +99,8 @@ export const registry = {
     stopLines = slots.main;
     registry.call('build', slots, state, host);
   },
+  /** `callback` runs after each module stops. */
+  onStop(callback: () => void) { reportStop = callback; },
   /** Calls `hook` on every running module, in registration order. */
   call<K extends Hook>(hook: K, ...args: Args<K>) {
     for (const module of modules) isolated(module, hook, args);

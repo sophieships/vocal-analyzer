@@ -219,6 +219,58 @@ test('a stopped module leaves the save fields the host sets to the host', async 
   assert.equal(c.creates[0].phrase_text, null);
 });
 
+test('a module that stops while the recap is up leaves its fields null in the take log a reload recovers', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), recapNodes() { throw new Error('recap bug'); } });
+  c.hooks.registry.registerPracticeModule({ id: 'counter', feature: 'Packet counter', savePayload: () => ({ error_unit: 'cents' }) });
+  await c.activate();
+  await c.start();
+  await c.stop('held-reload');
+  const held = await storedTake(c.window, c.hooks.state.take.record_id);
+
+  assert.equal(held.practice.phrase_text, null);
+  assert.equal(held.practice.error_unit, 'cents');
+  assert.equal(held.practice.duration_seconds, 5);
+});
+
+test('the rating reveal keeps a stopped module\'s fields null in the take log', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), recapNodes() { throw new Error('recap bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-reveal');
+  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.showResultsBtn);
+  const held = await storedTake(c.window, c.hooks.state.take.record_id);
+
+  assert.equal(held.practice.self_rating, 3);
+  assert.equal(held.practice.phrase_text, null);
+});
+
+test('a module that stops after the rating keeps the rating in the take log and nulls its fields', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  const records = deferred();
+  c.M.application.listPracticeRecords = () => records.promise;
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), onRecordsLoaded() { throw new Error('records bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-rated');
+  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.showResultsBtn);
+  records.resolve({ items: [] });
+  await drain();
+  const held = await storedTake(c.window, c.hooks.state.take.record_id);
+
+  assert.equal(held.practice.self_rating, 3);
+  assert.equal(held.practice.phrase_text, null);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.expectModuleError('b');
