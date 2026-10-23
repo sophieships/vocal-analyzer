@@ -181,7 +181,7 @@ test('a class-based module keeps its private state across hooks', async t => {
   assert.deepEqual(c.errors, []);
 });
 
-test('a module whose async onTakeStart rejects gets no later hook and saves null fields', async t => {
+test('a module whose async onTakeStart rejects gets no later hook and leaves its field out of the save body', async t => {
   const c = await boot(t);
   c.expectModuleError('phrase-lines');
   const after = [];
