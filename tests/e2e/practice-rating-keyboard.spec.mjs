@@ -145,8 +145,9 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
   const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
 
   // A lit dot loses its fill once the rating is locked, whatever the rating, and keeps its
-  // opacity, border and numeral, with the border at the 3:1 non-text contrast WCAG asks of a
-  // control and the numeral at the 4.5:1 it asks of text.
+  // opacity, border and numeral, with the border at 3:1 and the numeral at 4.5:1: the readability
+  // targets this page keeps for the locked chosen rating, which WCAG itself does not ask of an
+  // inactive control.
   expect(after.chosen.fill).not.toEqual(before.chosen.fill);
   expect({ opacity: after.chosen.opacity, border: after.chosen.border, numeral: after.chosen.numeral })
     .toEqual({ opacity: before.chosen.opacity, border: before.chosen.border, numeral: before.chosen.numeral });
@@ -202,8 +203,10 @@ for (const colorScheme of ['light', 'dark']) test(`in forced colours with a ${co
   await showResultsAndWait(page);
   await settled(dots);
   const locked = await look();
-  // Before and after the lock, the lit dot's fill stands apart from the unlit dot's at the 3:1
-  // non-text contrast WCAG asks of a control, and its numeral reads at the 4.5:1 it asks of text.
+  // Before and after the lock, the lit dot's fill stands apart from the unlit dot's at 3:1 and its
+  // numeral reads at 4.5:1: the readability targets this page keeps for the chosen rating, open
+  // and locked. They are WCAG's non-text and text minimums, which WCAG waives once the control is
+  // inactive.
   expect(open.fillContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(3);
   expect(open.numeralContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(4.5);
   expect(locked.fillContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(3);
