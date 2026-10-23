@@ -51,15 +51,17 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.ratingDots = [];
     const legend = el("legend", { class: "font-600 w-full", text: "How close did that sound to the voice you're building?" });
     var dotsRow = el("div", { class: "flex flex-wrap items-center justify-center gap-2.5 mt-3" });
-    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: "not yet" }));
+    // The scale's end words are drawn beside the dots and read as part of the end radios' names.
+    const ends: Record<number, string> = { 1: "not yet", 5: "close" };
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs mr-1", text: ends[1], attrs: { "aria-hidden": "true" } }));
     [1, 2, 3, 4, 5].forEach(function (n) {
       var dot = el("input", { class: "sr-only",
-        attrs: { type: "radio", name: "self-rating", value: String(n), "aria-label": n + " of 5" },
+        attrs: { type: "radio", name: "self-rating", value: String(n), "aria-label": n + " of 5" + (ends[n] ? ", " + ends[n] : "") },
         on: { change: function () { pickRating(n); } } });
       ui.ratingDots.push(dot);
       dotsRow.appendChild(el("label", { class: "rate-dot", children: [dot, el("span", { text: String(n), attrs: { "aria-hidden": "true" } })] }));
     });
-    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: "close" }));
+    dotsRow.appendChild(el("span", { class: "text-fog2 text-xs ml-1", text: ends[5], attrs: { "aria-hidden": "true" } }));
     ui.showResultsBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Show results",
       attrs: { type: "button" }, on: { click: function () { showNumbers(picked, ui.showResultsBtn).catch(showRatingError); } } });
     ui.skipRatingBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-9 text-sm", text: "Skip rating",
