@@ -24,7 +24,10 @@
     "chart.js": "^4.4.7",
     "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.5",
+    "jscpd": "5.4.1",
     "json-schema-to-typescript": "^16.0.0",
+    "knip": "6.41.0",
+    "madge": "8.0.0",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "vite": "^7.3.6"
