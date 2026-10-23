@@ -1,5 +1,5 @@
 {
- "commit": "bc20114c5565f2f2665ea6b0b9676f18ff710e32",
+ "commit": "a02fff2cdc62568d274ecd02bf2780e1cd4e9edf",
  "metrics": {
   "python.import_cycles": 3,
   "python.modules_in_cycles": 10,
@@ -7,14 +7,16 @@
   "python.clone_tokens": 3193,
   "web.clone_tokens": 1062,
   "python.vulture_findings": 166,
-  "web.knip_findings": 833,
+  "web.knip_findings": 113,
   "repo.over_cap_files": 87,
   "python.mutation_score": 0.7352,
-  "web.mutation_score": 0.4495
+  "web.mutation_score": 0.4495,
+  "benchmarks.import_cycles": 1,
+  "benchmarks.modules_in_cycles": 8
  },
  "detail": {
   "python.clone_percent": 1.203810873884505,
-  "web.clone_percent": 0.5636134948813069
+  "web.clone_percent": 0.5619404406628993
  },
  "split_groups": {},
  "split_file_coupling": {},
