@@ -198,7 +198,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
       await recovery.discardOwned(writer, heldJobId);
       host.releaseWriter();
-    })().then(() => null, (error: unknown) => errorMessage(error));
+    })().then(() => null, (error: unknown) => "Couldn't discard — " + errorMessage(error));
     lockRecapDecision(false);
     if (failure !== null) {
       // Focus first, as Save does, then the alert.

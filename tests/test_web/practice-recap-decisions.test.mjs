@@ -161,7 +161,7 @@ test('each failed Discard is announced under the recap buttons and focus returns
     assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
   }
-  assert.deepEqual(alerts(), ['The browser storage is locked.', 'The browser storage is locked.']);
+  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
   assert.deepEqual(shownAtFocus, [false, false]);
   assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
   assert.notEqual(c.hooks.state.lastSummary, null);
@@ -182,7 +182,7 @@ test('a failed Try again is announced, gives focus back to Try again and starts 
   const alerts = alertsAdded(c);
   c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.tryAgainBtn);
-  assert.deepEqual(alerts(), ['The browser storage is locked.']);
+  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked."]);
   assert.equal(c.window.document.activeElement, c.hooks.ui.tryAgainBtn);
   assert.equal(c.clients.length, 1);
   assert.notEqual(c.hooks.state.lastSummary, null);
