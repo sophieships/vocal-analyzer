@@ -1,9 +1,1 @@
 version = "50fbfb24ad8bad2df9930d03681d31fd8d062751"
-
-[size]
-checkpoint = 600
-block = 1200
-
-[file_size]
-cap = 20000
-allowance_max = 37000
