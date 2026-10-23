@@ -284,7 +284,10 @@ export function createRecapDecision(host: RecapDecisionHost) {
     await revealing?.catch(() => {});
     const writer = host.writer();
     if (writer && state.lastSummary) {
-      writer.update({ practice: { ...practice(), self_rating: state.selfRating } }).catch(error => setStatus(errorMessage(error)));
+      // A missing row was saved or discarded: there is nothing left to rewrite.
+      writer.update({ practice: { ...practice(), self_rating: state.selfRating } }).catch(error => {
+        if (!(error instanceof ApplicationError && error.code === 'NOT_FOUND')) setStatus(errorMessage(error));
+      });
     }
   });
 

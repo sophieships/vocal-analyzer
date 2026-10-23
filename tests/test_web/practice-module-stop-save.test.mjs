@@ -155,3 +155,30 @@ test('a module that stops while the rating is written keeps the rating in the ta
   assert.equal(held.practice.self_rating, 3);
   assert.equal(held.practice.phrase_text, null);
 });
+
+for (const action of ['Save', 'Discard']) {
+  test(`a module that stops as ${action} removes the take log row leaves ${action}'s status`, async t => {
+    const c = await boot(t);
+    c.expectModuleError('phrase-lines');
+    const records = deferred();
+    c.M.application.listPracticeRecords = () => records.promise;
+    c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+      savePayload: () => ({ phrase_text: 'a whole line' }), onRecordsLoaded() { throw new Error('records bug'); } });
+    await c.activate();
+    await c.start();
+    await c.stop(`held-${action}-removed`);
+    c.M.application.listPracticeRecords = async () => ({ items: [] });
+    // The module stops once the row is gone and before the decision releases the take log; a write
+    // to the missing row fails after the decision's own status is shown.
+    const { deleteRows, update } = c.M.TakeLog.prototype;
+    t.after(() => Object.assign(c.M.TakeLog.prototype, { deleteRows, update }));
+    c.M.TakeLog.prototype.deleteRows = async function (id) { await deleteRows.call(this, id); records.resolve({ items: [] }); await drain(); };
+    c.M.TakeLog.prototype.update = async function (...args) {
+      try { return await update.apply(this, args); } catch (error) { await drain(); throw error; }
+    };
+    await c.click(action === 'Save' ? c.hooks.ui.saveBtn : c.hooks.ui.discardBtn);
+    await drain();
+
+    assert.equal(c.hooks.ui.status.textContent, action === 'Save' ? 'Saved to your practice log.' : 'Stopped.');
+  });
+}
