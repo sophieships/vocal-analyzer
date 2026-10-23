@@ -205,6 +205,22 @@ test('a module whose async onTakeStart rejects gets no later hook and saves null
   assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onTakeStart hook threw\. Error: async take start bug/);
 });
 
+test('two async onPacket rejections in flight stop the module once', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    async onPacket() { await null; throw new Error('async packet bug'); } });
+  await c.activate();
+  await c.start();
+  for (let i = 0; i < 2; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+
+  const lines = [...c.hooks.ui.main.querySelectorAll('[role="alert"]')].map(node => node.textContent).filter(Boolean);
+  assert.deepEqual(lines, ['Phrase lines stopped working. Your take still saves without it.']);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onPacket hook threw\. Error: async packet bug/);
+});
+
 test('a module whose hook getter throws stops like a hook that throws', async t => {
   const c = await boot(t);
   c.expectModuleError('getter');
