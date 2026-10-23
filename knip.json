@@ -12,6 +12,7 @@
   ],
   "project": ["web/**/*.{ts,js,mjs}", "vite.config.ts"],
   "ignore": ["web/**/*.d.ts"],
+  "exclude": ["dependencies", "unlisted", "binaries", "unresolved", "catalog", "catalogReferences"],
   "includeEntryExports": true,
   "esbuild": false,
   "github-actions": false,
