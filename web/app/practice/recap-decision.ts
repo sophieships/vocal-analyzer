@@ -183,32 +183,34 @@ export function createRecapDecision(host: RecapDecisionHost) {
     catch (error) { console.warn("Practice records could not be listed after a 409", error); return false; }
   }
 
-  // Discard keeps the active rung: the user discards a take to do it again. A failure reports
-  // under the recap's buttons, in the alert Save failures use.
+  // Discard keeps the active rung: the user discards a take to do it again. A failure to
+  // discard the take reports under the recap's buttons, in the alert Save failures use. The
+  // teardown after it is the page's own work: a throw there is a page bug, left uncaught.
   async function discardSummary() {
     if (deciding || !state.lastSummary) return false;
+    const heldJobId = state.lastSummary.heldJobId;
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
-    let failure: string | null = null;
-    try {
+    const failure = await (async () => {
       const writer = host.writer();
-      if (writer) {
-        const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
-        await recovery.discardOwned(writer, state.lastSummary.heldJobId);
-        host.releaseWriter();
-      }
-      registry.call('onDiscard', state.take, state);
-      state.lastSummary = null;
-      veilTakeNumbers(false);
-      host.clearSessionPanel();
-      host.showGauges();
-      return true;
-    } catch (error) { failure = errorMessage(error); return false; }
-    finally {
-      lockRecapDecision(false);
+      if (!writer) return;
+      const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
+      await recovery.discardOwned(writer, heldJobId);
+      host.releaseWriter();
+    })().then(() => null, (error: unknown) => errorMessage(error));
+    lockRecapDecision(false);
+    if (failure !== null) {
       // Focus first, as Save does, then the alert.
-      if (failure !== null) { ui.discardBtn.focus(); ui.saveError = showAlert(ui.saveError, failure); }
+      ui.discardBtn.focus();
+      ui.saveError = showAlert(ui.saveError, failure);
+      return false;
     }
+    registry.call('onDiscard', state.take, state);
+    state.lastSummary = null;
+    veilTakeNumbers(false);
+    host.clearSessionPanel();
+    host.showGauges();
+    return true;
   }
 
   function saveSummary() {

@@ -170,6 +170,27 @@ test('each failed Discard is announced under the recap buttons and focus returns
   assert.equal(c.hooks.state.lastSummary, null);
 });
 
+test('a page error after the take is discarded is thrown out of the click, not shown as a Discard failure', async t => {
+  const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
+  // The gauges fail to render once the recap is hidden.
+  const sketch = c.hooks.ui.sketchButtons.a.classList, toggle = sketch.toggle.bind(sketch);
+  sketch.toggle = (...args) => {
+    if (c.hooks.ui.recapPanel.style.display === 'none') throw new c.window.Error('gauge render failed');
+    return toggle(...args);
+  };
+  // Catch the click's rejection here instead of in the test runner, which fails the test on it.
+  const runner = process.listeners('unhandledRejection'), uncaught = [];
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', error => uncaught.push(error.message));
+  t.after(() => { process.removeAllListeners('unhandledRejection'); runner.forEach(l => process.on('unhandledRejection', l)); });
+  const alerts = alertsAdded(c);
+  await c.click(c.hooks.ui.discardBtn);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(uncaught, ['gauge render failed']);
+  assert.deepEqual(alerts(), []);
+  assert.equal(c.hooks.state.lastSummary, null);
+});
+
 test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {
   const c = await boot(t); await c.activate(); await c.start();
   const client = c.clients.at(-1), writer = client.options.take, interrupts = [];
