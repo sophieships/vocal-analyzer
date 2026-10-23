@@ -271,6 +271,25 @@ test('a module that stops after the rating keeps the rating in the take log and 
   assert.equal(held.practice.phrase_text, null);
 });
 
+test('a module that stops while Save submits the analysis saves its fields as null', async t => {
+  const c = await boot(t);
+  c.expectModuleError('phrase-lines');
+  const records = deferred();
+  c.M.application.listPracticeRecords = () => records.promise;
+  c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
+    savePayload: () => ({ phrase_text: 'a whole line' }), onRecordsLoaded() { throw new Error('records bug'); } });
+  await c.activate();
+  await c.start();
+  await c.stop('held-submit');
+  c.M.application.submitHeldJob = async id => { records.resolve({ items: [] }); await drain(); return { job_id: id }; };
+  await c.click(c.hooks.ui.saveBtn);
+  await drain();
+
+  assert.equal(c.creates.length, 1);
+  assert.equal(c.creates[0].phrase_text, null);
+  assert.match(c.errors[0], /^Practice module phrase-lines stopped: its onRecordsLoaded hook threw\. Error: records bug/);
+});
+
 test('the first module to name a save field keeps it and the collision is logged', async t => {
   const c = await boot(t);
   c.expectModuleError('b');

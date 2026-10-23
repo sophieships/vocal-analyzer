@@ -216,7 +216,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
       const log = await practiceTakeLog();
       const writer = host.writer()!;
       await writer.update({ context: state.take!, practice: { ...practice(), self_rating: state.selfRating }, ...(s.heldJobId ? { jobId: s.heldJobId } : {}) });
-      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), application);
+      // A module that stops during the save's later awaits loses its fields from the record it sends.
+      const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args),
+        { ...application, createPracticeRecord: body => application.createPracticeRecord(registry.nullStopped(body)) });
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {
       host.releaseWriter();
