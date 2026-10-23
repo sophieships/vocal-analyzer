@@ -70,10 +70,14 @@ const headline = page => page.getByText(/^\d+:\d\d practiced/);
 // Each self-rating radio's name; the end radios carry the scale's end words.
 const ratingName = n => ({ 1: '1 of 5, not yet', 5: '5 of 5, close' })[n] ?? `${n} of 5`;
 
-// A dot's drawn look: its opacity, fill, glow, border and numeral colours, and WCAG contrasts:
+// A dot's drawn look: its opacity, fill, glow, border and numeral colours, the fill as drawn over
+// what the page paints behind the dot (as rounded "r,g,b"), and WCAG contrasts:
 // its border against what the page paints behind the dot (the nearest ancestors' backgrounds,
-// composited from the page's own down), and its numeral against the dot's fill over that.
-const dotLook = dot => dot.evaluate(label => {
+// composited from the page's own down), and its numeral against the dot's fill over that, with
+// the border and numeral first composited over what they are drawn on, so a translucent colour
+// counts as the colour it draws.
+// Given another dot's drawn fill, it also gives the contrast of its own drawn fill against that.
+const dotLook = (dot, otherFill) => dot.evaluate((label, otherFill) => {
   const rgba = text => {
     const srgb = text.match(/^color\(srgb ([^)]+)\)$/)?.[1].split(/[\s/]+/).filter(Boolean).map(Number);
     if (srgb) return { r: srgb[0] * 255, g: srgb[1] * 255, b: srgb[2] * 255, a: srgb[3] ?? 1 };
@@ -101,16 +105,22 @@ const dotLook = dot => dot.evaluate(label => {
     return (lighter + 0.05) / (darker + 0.05);
   };
   const style = getComputedStyle(label);
+  const drawnFill = over(behind, rgba(style.backgroundColor));
   return {
     opacity: Number(style.opacity),
     fill: style.backgroundColor,
     glow: style.boxShadow,
     border: style.borderTopColor,
     numeral: style.color,
-    borderContrast: contrast(rgba(style.borderTopColor), behind),
-    numeralContrast: contrast(rgba(style.color), over(behind, rgba(style.backgroundColor))),
+    drawnFill: Object.values(drawnFill).map(Math.round).join(','),
+    borderContrast: contrast(over(behind, rgba(style.borderTopColor)), behind),
+    numeralContrast: contrast(over(drawnFill, rgba(style.color)), drawnFill),
+    fillContrast: otherFill && contrast(drawnFill, rgba(`rgb(${otherFill})`)),
   };
-});
+}, otherFill);
+
+// The dots ease their colours in over 0.2 s; wait until they have settled before reading them.
+const settled = dots => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
 
 // Press Show results and wait for its end state: the rating write has finished and the buttons
 // are gone, so the rating is locked for good.
@@ -128,17 +138,16 @@ for (const rating of [3, 5]) for (const theme of ['light', 'dark']) test(`Show r
   const dots = page.locator('.rate-dot');
   const chosen = dots.nth(rating - 1);
   const unchosen = rating < 5 ? dots.nth(4) : null;
-  // The dots ease their colours in over 0.2 s; read them once they have settled.
-  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
-  await settled();
+  await settled(dots);
   const before = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
   await showResultsAndWait(page);
-  await settled();
+  await settled(dots);
   const after = { chosen: await dotLook(chosen), unchosen: await unchosen?.evaluate(dot => Number(getComputedStyle(dot).opacity)) };
 
   // A lit dot loses its fill once the rating is locked, whatever the rating, and keeps its
-  // opacity, border and numeral, with the border at the 3:1 non-text contrast WCAG asks of a
-  // control and the numeral at the 4.5:1 it asks of text.
+  // opacity, border and numeral, with the border at 3:1 and the numeral at 4.5:1: the readability
+  // targets this page keeps for the locked chosen rating, which WCAG itself does not ask of an
+  // inactive control.
   expect(after.chosen.fill).not.toEqual(before.chosen.fill);
   expect({ opacity: after.chosen.opacity, border: after.chosen.border, numeral: after.chosen.numeral })
     .toEqual({ opacity: before.chosen.opacity, border: before.chosen.border, numeral: before.chosen.numeral });
@@ -164,13 +173,69 @@ test('Show results after rating 5 locks the self-rating visibly in forced colour
     const style = getComputedStyle(dot);
     return { border: style.borderTopColor, numeral: style.color };
   });
-  const settled = () => expect.poll(() => dots.evaluateAll(all => all.flatMap(dot => dot.getAnimations()).length)).toBe(0);
-  await settled();
+  await settled(dots);
   const before = await look();
   await showResultsAndWait(page);
-  await settled();
+  await settled(dots);
   const after = await look();
   expect(after.border !== before.border || after.numeral !== before.numeral, `locked ${JSON.stringify(after)}, open ${JSON.stringify(before)}`).toBe(true);
+});
+
+// Forced colours drop the amber fill, border and glow that light the dots up to the chosen
+// rating, so without a system-colour cue a lit dot draws like an unlit one (#1012). Chromium
+// draws a dark forced palette for a dark colour scheme; Firefox's emulated palette is light in
+// both.
+for (const colorScheme of ['light', 'dark']) test(`in forced colours with a ${colorScheme} colour scheme, after rating 3 the lit dot 3 is filled at 3:1 against the unlit dot 5 and its numeral reads at 4.5:1, open and locked`, async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  await group.getByRole('radio', { name: ratingName(3), exact: true }).check({ force: true });
+  const dots = page.locator('.rate-dot');
+  // Forced colours keep a fill's alpha, so the computed fill strings of a lit and an unlit dot
+  // differ even when both draw as Canvas; compare the fills as drawn.
+  const look = async () => {
+    const { drawnFill } = await dotLook(dots.nth(4));
+    const { fillContrast, numeralContrast } = await dotLook(dots.nth(2), drawnFill);
+    return { fillContrast, numeralContrast };
+  };
+  await settled(dots);
+  const open = await look();
+  await showResultsAndWait(page);
+  await settled(dots);
+  const locked = await look();
+  // Before and after the lock, the lit dot's fill stands apart from the unlit dot's at 3:1 and its
+  // numeral reads at 4.5:1: the readability targets this page keeps for the chosen rating, open
+  // and locked. They are WCAG's non-text and text minimums, which WCAG waives once the control is
+  // inactive.
+  expect(open.fillContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(3);
+  expect(open.numeralContrast, `open ${JSON.stringify(open)}`).toBeGreaterThanOrEqual(4.5);
+  expect(locked.fillContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(3);
+  expect(locked.numeralContrast, `locked ${JSON.stringify(locked)}`).toBeGreaterThanOrEqual(4.5);
+});
+
+// The lit dots opt out of forcing, which would let the amber glow and the amber focus ring back
+// in; they draw neither, and their focus ring keeps the colour forcing gives an unlit dot's.
+test('in forced colours a lit dot focused by keyboard draws no glow and the same focus ring colour as an unlit one', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  const group = await stopATake(page);
+  expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
+  // With no rating chosen, Tab lands on the first rating without choosing it; Space chooses it.
+  await group.getByRole('radio', { name: ratingName(1), exact: true }).focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  const dots = page.locator('.rate-dot');
+  const ring = () => dots.nth(0).evaluate(dot => {
+    const style = getComputedStyle(dot);
+    return { glow: style.boxShadow, outline: style.outlineStyle, ringColour: style.outlineColor };
+  });
+  await settled(dots);
+  const unlit = await ring();
+  await page.keyboard.press('Space');
+  await expect(group.getByRole('radio', { name: ratingName(1), exact: true })).toBeChecked();
+  await settled(dots);
+  const lit = await ring();
+  expect(unlit.outline).toBe('solid');
+  expect(lit).toEqual({ glow: 'none', outline: 'solid', ringColour: unlit.ringColour });
 });
 
 test('arrow keys move the self-rating through all five ratings with a visible focus ring, and the numbers stay hidden', async ({ page }) => {
