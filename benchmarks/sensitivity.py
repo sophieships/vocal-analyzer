@@ -119,7 +119,7 @@ def executable_identity() -> dict[str, Any]:
         },
         "normalization": {
             "rate_hz": TARGET_SAMPLE_RATE,
-            "format": "PCM_16",
+            "format": "PCM_32",
             "resampling_precision": 50,
             "peak_rule": f"scale to {TARGET_PEAK} only when absolute peak >= {TARGET_PEAK}",
         },

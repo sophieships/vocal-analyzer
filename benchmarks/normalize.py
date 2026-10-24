@@ -70,7 +70,9 @@ def normalize_entry(
         sound.scale_peak(TARGET_PEAK)
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
+    # 32-bit PCM keeps the resampled samples production analyses in memory; 16-bit
+    # rounds quiet stretches to digital silence, which drags the dB-mean intensity.
+    sound.save(str(destination), parselmouth.SoundFileFormat.WAV_32)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
     if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:

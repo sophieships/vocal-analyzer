@@ -4,6 +4,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import parselmouth
 import pytest
 
 from benchmarks import normalize
@@ -58,6 +59,31 @@ def _synthetic_manifest() -> SuiteManifest:
     )
 
 
+def test_normalize_entry_matches_production_preprocessing_below_16_bit_resolution(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
+    monkeypatch.setattr(normalize, "ensure_layout", lambda: None)
+    rate = 48_000
+    time = np.arange(rate) / rate
+    # A tone that fades to a level below one 16-bit step (3.1e-5) over its second half.
+    samples = 0.5 * np.sin(2 * np.pi * 220.0 * time) * np.where(time < 0.5, 1.0, 1e-5)
+    raw = tmp_path / "raw.wav"
+    parselmouth.Sound(samples, sampling_frequency=rate).save(
+        str(raw), parselmouth.SoundFileFormat.WAV_32
+    )
+    manifest = _manifest()
+
+    normalized = parselmouth.Sound(
+        str(normalize.normalize_entry(manifest, manifest.entries[0], raw))
+    )
+
+    in_memory = parselmouth.Sound(str(raw)).resample(16_000, 50)
+    assert normalized.sampling_frequency == 16_000
+    assert np.max(np.abs(normalized.values - in_memory.values)) < 1e-8
+    assert np.count_nonzero(normalized.values[0, 8_000:] == 0.0) == 0
+
+
 class _FakeSound:
     """Tracks normalization operations for test assertions."""
 
@@ -105,7 +131,7 @@ class _FakeSound:
 def _setup(monkeypatch, tmp_path: Path, **sound_kwargs) -> _FakeSound:
     """Wire up monkeypatches and return the fake sound."""
     fake = _FakeSound(**sound_kwargs)
-    _sf = type("SF", (), {"WAV": "wav"})
+    _sf = type("SF", (), {"WAV": "wav", "WAV_32": "wav32"})
     _pm = type("PM", (), {"Sound": staticmethod(lambda _p: fake), "SoundFileFormat": _sf()})()
     monkeypatch.setattr(normalize, "parselmouth", _pm)
     monkeypatch.setattr(normalize, "NORMALIZED_DIR", tmp_path / "normalized")
@@ -168,7 +194,7 @@ def test_normalize_entry_skips_existing_unless_force(monkeypatch, tmp_path: Path
         sound_created.append(True)
         return original_fake
 
-    _sf = type("SF", (), {"WAV": "wav"})
+    _sf = type("SF", (), {"WAV": "wav", "WAV_32": "wav32"})
     pm = type("PM", (), {"Sound": staticmethod(tracking_sound), "SoundFileFormat": _sf()})()
     monkeypatch.setattr(normalize, "parselmouth", pm)
 
