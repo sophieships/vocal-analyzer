@@ -1,5 +1,8 @@
-import './home';
+import { home } from './home';
 import './practice';
 import './settings';
-import './studio/app';
+import { app } from './studio/app';
 import './take-recovery';
+
+// Studio reloads Home's lists when an analysis it followed finishes.
+app.setHomeHandlers({ reload: () => home.reload() });

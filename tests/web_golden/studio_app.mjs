@@ -18,6 +18,7 @@ import { VirtualConsole } from "jsdom";
 import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
+import { sketchObjectUrls, sketchParams, sketchRow } from "./studio_sketch_fixture.mjs";
 
 exitOnUnhandledRejection();
 
@@ -821,8 +822,8 @@ function chooseFile(window, input, name) {
 }
 
 // An upload sends the saved analysis settings with the file, follows the job's
-// event stream through a transient drop, loads the finished result, and
-// Re-analyze sends the same settings.
+// event stream through a transient drop, loads the finished result, reloads
+// Home's lists, and Re-analyze sends the same settings.
 async function uploadFollowsJobEvents() {
   const server = new FakeServer(TWO);
   const settings = { pitch_floor: 90, pitch_ceiling: 400 };
@@ -838,6 +839,8 @@ async function uploadFollowsJobEvents() {
     return undefined;
   });
   const { window, doc, sources } = await boot(server, {}, "home");
+  const homeReloads = [];
+  window.vaTestModules.home.reload = () => { homeReloads.push("reload"); };
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
   assert.strictEqual(window.location.hash, "#analyze", "an upload opens Studio");
@@ -863,6 +866,7 @@ async function uploadFollowsJobEvents() {
   assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
   assert.strictEqual(statusText(doc), "Analysis finished.");
   assert.strictEqual(doc.getElementById("transport-title").textContent, "take.wav");
+  assert.deepStrictEqual(homeReloads, ["reload"], "a finished analysis reloads Home's lists");
 
   doc.getElementById("reanalyze-btn").click();
   await drain();
@@ -1055,15 +1059,6 @@ const SKETCH_RESULT = {
   targets: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1600 } },
 };
 
-function sketchParams(kind) {
-  return {
-    f0_hz: kind === "take" ? 182.4 : 204.8,
-    formants_hz: kind === "take" ? [612, 1748, 2700, 3700, 4900] : [693.75, 2081.25, 3468.75, 4856.25, 6243.75],
-    bandwidths_hz: [79, 110, 168, 208, 266], oq: kind === "take" ? 0.62 : 0.6, tilt_db: kind === "take" ? 6 : 0,
-    ah_db: 0, duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null,
-  };
-}
-
 // A server whose config reports `klattwerk` and whose sketch route answers
 // `sketch(kind)` (a Response, or undefined for a sketch of that kind).
 function sketchServer(klattwerk, sketch = () => undefined) {
@@ -1082,21 +1077,6 @@ function sketchServer(klattwerk, sketch = () => undefined) {
     return undefined;
   });
   return server;
-}
-
-function sketchObjectUrls(window) {
-  const urls = { created: [], revoked: [] };
-  window.URL.createObjectURL = () => {
-    const url = "blob:sketch-" + urls.created.length;
-    urls.created.push(url);
-    return url;
-  };
-  window.URL.revokeObjectURL = (url) => { urls.revoked.push(url); };
-  return urls;
-}
-
-function sketchRow(panel, key) {
-  return Array.from(panel.querySelector(`tr[data-row="${key}"]`).children, (cell) => cell.textContent);
 }
 
 // "Hear it" synthesizes each side on its first press, plays both through one
