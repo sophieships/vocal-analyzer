@@ -18,7 +18,7 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
 
 - `benchmarks/manifest_*.py`: one corpus definition per suite; `benchmarks/suites.py` holds the
   suite registry, lane classification, subset filtering and baseline roots.
-- `download.py`, `normalize.py` (mono 44.1 kHz), `controls.py`, `run.py`: the pipeline stages.
+- `download.py`, `normalize.py` (mono, downsampled to the 16 kHz analysis rate), `controls.py`, `run.py`: the pipeline stages.
 - `compare.py` (stability, bless, compare), `tolerances.py`, `validation_report.py`,
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
@@ -74,9 +74,9 @@ VOCAL_ANALYZER_RUN_REGRESSION=1 uv run pytest -m regression             # opt-in
 
 ## Corridor Legs
 
-Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False, preprocess=False)` by
-default, so baselines stay stable when the ceiling-search scoring changes. The production analyze
-path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
+Every suite runs with `AnalysisConfig(optimize_formant_ceiling=False)` by default, so baselines
+stay stable when the ceiling-search scoring changes. Preprocessing stays on as in production, so
+every suite is analysed at 16 kHz (#1030). The production analyze path enables the search, so `--corridor on` runs a suite with it enabled to cover that code
 (issue #452):
 
 ```bash
@@ -85,9 +85,8 @@ uv run python -m benchmarks.compare stability --suite sustained-vowel --corridor
 make bench-compare SUITE=sustained-vowel CORRIDOR=on   # or: make bench-corridor
 ```
 
-- `--corridor on` overrides **only** `optimize_formant_ceiling`; `preprocess` stays off, so a
-  corridor-on/off delta comes from the ceiling search alone. The leg covers the search, not the
-  exact production settings.
+- `--corridor on` overrides **only** `optimize_formant_ceiling`, so a corridor-on/off delta comes
+  from the ceiling search alone.
 - Enabling the search is a request, not a guarantee. `prepare_formant_analysis` falls back to the
   heuristic ceiling per entry (fewer than two voiced frames, or every candidate failing), and
   formant analysis is skipped below `LOW_SAMPLE_RATE_SKIP_HZ`; only a log line records it. **A row

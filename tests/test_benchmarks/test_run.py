@@ -209,7 +209,7 @@ def test_run_public_suite_records_failures_without_aborting(
     def fake_analyze_file(path: Path, config=None) -> _FakeResult:
         assert config is not None
         assert config.optimize_formant_ceiling is False
-        assert config.preprocess is False
+        assert config.preprocess is True
         if path.name == "bad.wav":
             raise ValueError("bad audio")
         return _FakeResult(path.stem)
@@ -575,7 +575,7 @@ def test_analysis_config_for_corridor_on_overrides_only_the_ceiling_search() -> 
     assert on.optimize_formant_ceiling is True
     # Everything else must stay pinned; the leg isolates the ceiling search so a
     # corridor-on/off delta is attributable to the corridor alone.
-    assert on.preprocess is False
+    assert on.preprocess is True
     assert {
         field: value for field, value in vars(on).items() if field != "optimize_formant_ceiling"
     } == {field: value for field, value in vars(off).items() if field != "optimize_formant_ceiling"}
@@ -645,7 +645,7 @@ def test_run_suite_corridor_on_analyzes_with_the_ceiling_search_enabled(
 
     assert seen_configs
     assert all(config.optimize_formant_ceiling is True for config in seen_configs)
-    assert all(config.preprocess is False for config in seen_configs)
+    assert all(config.preprocess is True for config in seen_configs)
 
     metadata = json.loads((run_dir / "metadata.json").read_text())
     assert metadata["corridor"] == "on"

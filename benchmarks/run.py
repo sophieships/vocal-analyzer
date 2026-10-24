@@ -61,15 +61,15 @@ from vocal_analyzer.summaries.metric_registry import build_metric_displays
 
 T = TypeVar("T")
 logger = logging.getLogger(__name__)
-BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(
-    optimize_formant_ceiling=False,
-    preprocess=False,
-)
-# The corridor-on leg overrides exactly one field. `preprocess` stays off so the
-# leg isolates the ceiling search rather than mixing in preprocessing drift, and
-# so a corridor-on/corridor-off *config* delta is attributable to the corridor
-# alone. Note this is not the full production configuration, which preprocesses.
-# Enabling the search is also a request, not a guarantee: prepare_formant_analysis
+# The benchmark runs production's preprocessing step (downsampling to 16 kHz)
+# so the baselines validate the rate production analyses at; normalize.py writes the
+# corpus at that rate and preprocessing then passes it through. Decision 3 of the
+# 2026-10-24 architecture design moved the benchmarks from 44.1 kHz with preprocessing
+# off to this configuration (#1030). The ceiling search stays off, unlike production.
+BENCHMARK_ANALYSIS_CONFIG = AnalysisConfig(optimize_formant_ceiling=False)
+# The corridor-on leg overrides exactly one field, so a corridor-on/corridor-off
+# *config* delta is attributable to the corridor alone.
+# Enabling the search is a request: prepare_formant_analysis
 # falls back to the heuristic ceiling per entry (too few voiced frames, or every
 # candidate failing) and analysis is skipped below LOW_SAMPLE_RATE_SKIP_HZ, with
 # only a log line to say so. A row identical across legs may mean the corridor
