@@ -94,8 +94,9 @@ prefsCb();
 const cmLane = resonanceLane(trCm);
 assert.deepStrictEqual(cmLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
 assert.deepStrictEqual(cmLane.labels, [14, 16, 18, 20, 22], 'the resonance axis reads in cm');
-// Scale: the cm reference range (13.5..21.9 cm) padded 8% each side.
-const cmLo = 13.5 - 8.4 * 0.08, cmHi = 21.9 + 8.4 * 0.08;
+// Scale: the cm reference range padded 8% each side. 17500 / 1300 = 13.4615...
+// -> 13.46 cm; 17500 / 800 = 21.875, an exact tie -> 21.88 cm (half to even).
+const cmLo = 13.46 - 8.42 * 0.08, cmHi = 21.88 + 8.42 * 0.08;
 const cmY = disp.y + disp.h - ((17.5 - cmLo) / (cmHi - cmLo)) * disp.h;
 assert.ok(
   drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - cmY) < 1e-9).length > 1,

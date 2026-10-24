@@ -10,6 +10,7 @@ def vtl_cm_from_dispersion(dispersion_hz: float) -> float:
 
     VTL = c / (2 * dispersion), rounded to two decimals with Python's round.
     No credibility cap: the engine applies MAX_CREDIBLE_VTL_CM when it decides
-    what to store.
+    what to store. web/app/settings-logic.ts vtlCm restates this conversion, and
+    tests/fixtures/web/vtl-parity.json holds the two to the same digits.
     """
     return round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * dispersion_hz), 2)

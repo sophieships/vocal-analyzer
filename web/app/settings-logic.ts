@@ -58,14 +58,32 @@ export function pitchRangeError(floor: unknown, ceiling: unknown) {
   }
 }
 
-// Vocal-tract length (cm) implied by a formant-dispersion value. Same formula
-// the server uses in engine/formants.py (VTL = 35000 / (2 * dispersion_hz) =
-// 17500 / dispersion_hz), rounded to 0.1 cm for this display hint — the server
-// keeps 2 decimals, so values may differ in the last digit. Null when the input
-// is not a positive number.
+// Speed of sound in cm/s; models/acoustics.py VTL_SPEED_OF_SOUND_CM_S.
+const VTL_SPEED_OF_SOUND_CM_S = 35000;
+
+// Python's round(x, 2): half to even, decided on the exact binary value. A
+// double is an exact tie at the second decimal only when x * 8 is an odd
+// integer (x ends in .125, .375, .625 or .875); toFixed, which picks the
+// nearer candidate from the exact value, handles every other input.
+function roundLikePython2(x: number) {
+  const eighths = x * 8;
+  if (Number.isInteger(eighths) && Math.abs(eighths) % 2 === 1) {
+    const floor = Math.floor(x * 100);
+    return (floor % 2 === 0 ? floor : floor + 1) / 100;
+  }
+  return Number(x.toFixed(2));
+}
+
+// Vocal-tract length (cm) implied by a formant-dispersion value:
+// 35000 / (2 * dispersion_hz) rounded to 2 decimals, the same conversion and
+// rounding as models/acoustics.py vtl_cm_from_dispersion, so the browser and
+// the engine agree to the digit (tests/fixtures/web/vtl-parity.json). No cap:
+// the 25 cm credibility cap is the engine's rule for what it stores, and the
+// timeline converts per-frame dispersions below 700 Hz. Null when the input
+// is not a positive finite number.
 export function vtlCm(dispersionHz: unknown) {
   if (!isNum(dispersionHz) || dispersionHz <= 0) return null;
-  return Math.round((17500 / dispersionHz) * 10) / 10;
+  return roundLikePython2(VTL_SPEED_OF_SOUND_CM_S / (2 * dispersionHz));
 }
 
 // The display label for a resonance unit. dispersion_hz is the canonical
