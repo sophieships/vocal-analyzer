@@ -1,0 +1,12 @@
+{
+  "baseline_name": "pvqd-rated-v0.4-16khz",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/third-pvqd-pilot/20261024T215631Z-01c94c52",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 296,
+  "warnings": []
+}
