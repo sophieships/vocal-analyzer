@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-corridor-on-v3-16khz",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/third-sustained-vowel-on/20261024T215631Z-01c94c52",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 10,
+  "warnings": []
+}
