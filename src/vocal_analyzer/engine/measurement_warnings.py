@@ -13,6 +13,7 @@ from vocal_analyzer.engine.constants import (
     RECORDING_QUALITY_WARNING_OPENINGS,
 )
 from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.engine.voice_quality_correction import HarmonicSkipReason
 from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 
 
@@ -75,4 +76,32 @@ def build_measurement_warnings(
             "maximum level). Pitch may still be usable; read resonance and voice-quality "
             "numbers, including HNR, with caution."
         )
+    return warnings
+
+
+def extraction_failure_warnings(
+    *,
+    has_voice_quality: bool,
+    sample_rate_hz: int,
+    voice_quality_skip_reason: HarmonicSkipReason | None,
+    intensity_measured: bool,
+) -> list[str]:
+    """Return the warnings for harmonic voice-quality and intensity measures that are missing.
+
+    Below 16 kHz :func:`build_measurement_warnings` already says why voice quality
+    was not measured, so no harmonic warning is added there.
+    """
+    warnings: list[str] = []
+    if not has_voice_quality and sample_rate_hz >= LOW_SAMPLE_RATE_SKIP_HZ:
+        if voice_quality_skip_reason == "harmonics_above_nyquist":
+            warnings.append(
+                "Harmonic voice-quality measures were not taken: twice the median pitch "
+                "is above the highest frequency the analysis keeps."
+            )
+        elif voice_quality_skip_reason is None:
+            warnings.append(
+                "Harmonic voice-quality extraction was unsuccessful for this recording."
+            )
+    if not intensity_measured:
+        warnings.append("Intensity measurement was unsuccessful for this recording.")
     return warnings

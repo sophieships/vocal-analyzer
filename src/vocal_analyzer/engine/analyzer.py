@@ -45,7 +45,10 @@ from vocal_analyzer.engine.formant_analysis import (
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
-from vocal_analyzer.engine.measurement_warnings import build_measurement_warnings
+from vocal_analyzer.engine.measurement_warnings import (
+    build_measurement_warnings,
+    extraction_failure_warnings,
+)
 from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
 from vocal_analyzer.engine.perception_stage import attach_voice_quality_perception
@@ -375,18 +378,12 @@ def analyze_workspace(
         has_speaker_similarity=speaker_similarity is not None,
         speaker_similarity_reason=speaker_similarity_reason,
     )
-    if not has_harmonic_quality and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        if voice_quality_skip_reason == "harmonics_above_nyquist":
-            measurement_warnings.append(
-                "Harmonic voice-quality measures were not taken: twice the median pitch "
-                "is above the highest frequency the analysis keeps."
-            )
-        elif voice_quality_skip_reason is None:
-            measurement_warnings.append(
-                "Harmonic voice-quality extraction was unsuccessful for this recording."
-            )
-    if intensity_result.mean_db is None:
-        measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
+    measurement_warnings += extraction_failure_warnings(
+        has_voice_quality=has_harmonic_quality,
+        sample_rate_hz=audio_info.sample_rate,
+        voice_quality_skip_reason=voice_quality_skip_reason,
+        intensity_measured=intensity_result.mean_db is not None,
+    )
 
     # Below the formant sample-rate floor there is no formant analysis, so the
     # ceiling-search stamp follows the config.
