@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, TypeAlias
+from typing import Final, TypeAlias, TypedDict, Unpack
 
 import numpy as np
 import parselmouth
@@ -51,6 +51,10 @@ from vocal_analyzer.engine.measurement_warnings import (
 )
 from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
+from vocal_analyzer.engine.neural.speaker_similarity import (
+    SpeakerOutcome,
+    resolve_without_native_inference,
+)
 from vocal_analyzer.engine.perception_stage import attach_voice_quality_perception
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
@@ -80,7 +84,6 @@ from vocal_analyzer.models.results import (
     FormantResult,
     MetricEvidence,
     PitchResult,
-    SpeakerSimilarityResult,
 )
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
@@ -254,8 +257,7 @@ def analyze_workspace(
     transcript_segments: list[TranscriptSegment] | None = None,
     aligned_phone_segments: list[PhoneSegment] | None = None,
     aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
-    speaker_embedding: SpeakerEmbeddingData | None = None,
-    speaker_similarity_outcome: tuple[SpeakerSimilarityResult | None, str | None] | None = None,
+    speaker_similarity_outcome: SpeakerOutcome | None = None,
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
@@ -323,12 +325,8 @@ def analyze_workspace(
         aligned_phone_segments=aligned_phone_segments,
     )
     if speaker_similarity_outcome is None:
-        # native_inference loads enrollments and ONNX models, so it is left out
-        # of the browser bundle; browser callers always pass an outcome.
-        from vocal_analyzer.engine.native_inference import try_compute_speaker_similarity
-
-        speaker_similarity_outcome = try_compute_speaker_similarity(
-            sound, audio_info.sample_rate, config, speaker_embedding=speaker_embedding,
+        speaker_similarity_outcome = resolve_without_native_inference(
+            config.speaker_similarity_method, config.speaker_reference_name, audio_info.sample_rate
         )
     speaker_similarity, speaker_similarity_reason = speaker_similarity_outcome
     effective_pitch_floor = workspace.effective_pitch_floor_hz
@@ -428,14 +426,20 @@ def analyze_workspace(
     return result
 
 
+class WorkspaceInputs(TypedDict, total=False):
+    """The keyword inputs :func:`analyze_workspace` takes besides the workspace."""
+
+    transcript_segments: list[TranscriptSegment] | None
+    aligned_phone_segments: list[PhoneSegment] | None
+    aligned_vowel_segments: list[AlignedVowelSegment] | None
+    speaker_similarity_outcome: SpeakerOutcome | None
+
+
 def analyze_sound(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
     file_path: str = "<unknown>",
-    *,
-    transcript_segments: list[TranscriptSegment] | None = None,
-    aligned_phone_segments: list[PhoneSegment] | None = None,
-    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
+    **inputs: Unpack[WorkspaceInputs],
 ) -> AnalysisResult:
     """Run full analysis on an already-loaded Sound object.
 
@@ -454,22 +458,22 @@ def analyze_sound(
     """
     config = config or AnalysisConfig()
     workspace = prepare_analysis_workspace(sound, config=config, file_path=file_path)
-    return analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=transcript_segments,
-        aligned_phone_segments=aligned_phone_segments,
-        aligned_vowel_segments=aligned_vowel_segments,
-    )
+    return analyze_workspace(workspace, config=config, **inputs)
 
 
 def analyze_file(
     file_path: Path,
     config: AnalysisConfig | None = None,
+    speaker_similarity_outcome: SpeakerOutcome | None = None,
 ) -> AnalysisResult:
     """Load an audio file and run full analysis.
 
-    This is the main entry point for file-based analysis.
+    ``vocal_analyzer.native_inference.analyze_file`` supplies the speaker outcome.
     """
     sound = load_audio(file_path)
-    return analyze_sound(sound, config=config, file_path=str(file_path))
+    return analyze_sound(
+        sound,
+        config=config,
+        file_path=str(file_path),
+        speaker_similarity_outcome=speaker_similarity_outcome,
+    )

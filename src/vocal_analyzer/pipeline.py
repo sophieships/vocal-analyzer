@@ -221,8 +221,6 @@ def run_analysis_pipeline(
         "transcript_segments": transcript.segments if transcript is not None else None,
         "speaker_similarity_outcome": similarity,
     }
-    if speaker_embedding is not None:
-        analysis_kwargs["speaker_embedding"] = speaker_embedding
     if alignment_data.phone_segments:
         analysis_kwargs["aligned_phone_segments"] = alignment_data.phone_segments
     if alignment_data.vowel_segments:

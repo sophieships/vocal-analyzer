@@ -23,12 +23,9 @@ type = layers
 layers =
     vocal_analyzer.cli
     vocal_analyzer.web
-    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.enrollment
+    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.enrollment : vocal_analyzer.native_inference
     vocal_analyzer.engine : vocal_analyzer.perception
     vocal_analyzer.models
-ignore_imports =
-    # Known violations
-    vocal_analyzer.engine.native_inference -> vocal_analyzer.storage.enrollments
 
 # Storage owns the on-disk document formats; computing summaries or features is not its job.
 [importlinter:contract:storage-owns-formats]
@@ -73,20 +70,6 @@ forbidden_modules =
 ignore_imports =
     benchmarks.perf.realtime_websocket -> vocal_analyzer.web.**
     benchmarks.perf.realtime_websocket -> vocal_analyzer.storage.**
-    # Known violations: breaks the chain benchmarks -> engine.analyzer -> native_inference ->
-    # storage.enrollments; engine-core-below-native-adapter lists the same edge.
-    vocal_analyzer.engine.analyzer -> vocal_analyzer.engine.native_inference
-
-# Native inference (model loading, enrollments) wraps the analyzer, which does not import it.
-[importlinter:contract:engine-core-below-native-adapter]
-name = The native inference adapter sits above the analyzer, never inside it
-type = layers
-layers =
-    vocal_analyzer.engine.native_inference
-    vocal_analyzer.engine.analyzer
-ignore_imports =
-    # Known violations
-    vocal_analyzer.engine.analyzer -> vocal_analyzer.engine.native_inference
 
 # Preferences validate layouts against the UI catalog, so the catalog cannot import them.
 [importlinter:contract:catalog-below-preferences]

@@ -47,7 +47,7 @@ import sys
 class BlockNative(importlib.abc.MetaPathFinder):
     def find_spec(self, fullname, path=None, target=None):
         if fullname.startswith(('vocal_analyzer.storage', 'vocal_analyzer.cli',
-            'vocal_analyzer.web', 'vocal_analyzer.engine.native_inference',
+            'vocal_analyzer.web', 'vocal_analyzer.native_inference',
             'onnxruntime', 'faster_whisper', 'platformdirs')):
             raise AssertionError(fullname)
 sys.meta_path.insert(0, BlockNative())

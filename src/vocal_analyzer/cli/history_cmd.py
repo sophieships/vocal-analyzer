@@ -139,12 +139,12 @@ def compare(
         # session with no stored analysis result, or an unusable audio file —
         # so mirror the ``analyze`` command's clean handling (red one-line
         # message + exit 1) instead of letting a raw traceback escape.
-        from vocal_analyzer.engine.analyzer import analyze_file
         from vocal_analyzer.engine.audio import (
             AudioLoadError,
             AudioTooShortError,
             UnusableAudioError,
         )
+        from vocal_analyzer.native_inference import analyze_file
 
         resolved: list[tuple[str, AnalysisResult]] = []
         for arg in session_ids[:2]:

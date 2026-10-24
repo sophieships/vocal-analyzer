@@ -72,6 +72,7 @@ of the first one that fails:
 | `sample_rate_below_16khz`        | audio below the Nyquist required for 7600 Hz fmax     |
 | `onnxruntime_not_available`      | the `[neural]` extra is not installed                 |
 | `model_not_downloaded`           | the pinned ONNX file is missing on disk               |
+| `native_inference_not_loaded`    | the engine ran without `native_inference`             |
 | `enrollment_not_found`           | the named enrollment file does not exist              |
 | `enrollment_malformed`           | the enrollment file exists but failed to parse        |
 | `embedding_model_mismatch`       | enrollment was computed under a different model       |

@@ -158,13 +158,13 @@ def analyze(
     # Deferred so importing this module (and cli.app) stays free of the
     # acoustics stack — see the module-scope import comment.
     from vocal_analyzer.cli.html_report import render_html
-    from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file, analyze_sound
+    from vocal_analyzer.engine.analyzer import AnalysisConfig
     from vocal_analyzer.engine.audio import (
         AudioLoadError,
         AudioTooShortError,
         UnusableAudioError,
-        load_audio,
     )
+    from vocal_analyzer.native_inference import analyze_file
     from vocal_analyzer.summaries.interpreter import generate_summary
 
     if output is not None and output_format not in ("md", "html"):
@@ -245,15 +245,9 @@ def analyze(
             except Exception as exc:
                 console.print(f"[red]Error:[/red] Transcription failed: {exc}")
                 raise typer.Exit(1) from None
-            sound = load_audio(audio_file)
-            result = analyze_sound(
-                sound,
-                config=config,
-                file_path=str(audio_file),
-                transcript_segments=transcript.segments,
-            )
+            result = analyze_file(audio_file, config, transcript_segments=transcript.segments)
         else:
-            result = analyze_file(audio_file, config=config)
+            result = analyze_file(audio_file, config)
     except AudioLoadError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None

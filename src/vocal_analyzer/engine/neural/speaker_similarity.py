@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Final, NamedTuple, TypeAlias
+from typing import Final, NamedTuple, NoReturn, TypeAlias
 
 import numpy as np
 
@@ -147,6 +147,28 @@ def resolve_speaker_similarity(
     return compare_speaker_embeddings(current, reference.embedding, reference_name=reference.name)
 
 
+def _after_embedding_gate(*_args: object) -> NoReturn:
+    raise AssertionError("the native_inference_not_loaded gate returns first")
+
+
+def resolve_without_native_inference(
+    method: str, reference_name: str | None, sample_rate_hz: int
+) -> SpeakerOutcome:
+    """Return the outcome an engine call records when no native adapter ran.
+
+    Enrollments and the speaker model load in ``vocal_analyzer.native_inference``,
+    above the engine, so the gates stop at ``native_inference_not_loaded``.
+    """
+    return resolve_speaker_similarity(
+        method=method,
+        reference_name=reference_name,
+        sample_rate_hz=sample_rate_hz,
+        embedding_unavailable=lambda: "native_inference_not_loaded",
+        load_reference=_after_embedding_gate,
+        compute_embedding=_after_embedding_gate,
+    )
+
+
 __all__ = [
     "Embedding",
     "SpeakerOutcome",
@@ -154,4 +176,5 @@ __all__ = [
     "compare_speaker_embeddings",
     "cosine_similarity",
     "resolve_speaker_similarity",
+    "resolve_without_native_inference",
 ]

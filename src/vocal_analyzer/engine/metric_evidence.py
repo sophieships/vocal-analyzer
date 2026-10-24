@@ -349,8 +349,9 @@ def build_metric_evidence(
         ``model_not_installed`` (browser build, which ships no speaker
         model), ``enrollment_not_found``, ``enrollment_malformed``,
         ``embedding_model_mismatch``, ``model_integrity_mismatch``,
-        ``audio_too_short``, ``embedding_unusable``, or
-        ``inference_failed``. See
+        ``audio_too_short``, ``embedding_unusable``, ``inference_failed``,
+        or ``native_inference_not_loaded`` (an engine call without a
+        native outcome). See
         :func:`~vocal_analyzer.engine.neural.speaker_similarity.resolve_speaker_similarity`
         for the gate order.
     """

@@ -391,7 +391,7 @@ def test_compare_file_path_argument_analyzes_and_renders(tmp_path, monkeypatch) 
     file_a.write_bytes(b"RIFF")
     file_b.write_bytes(b"RIFF")
 
-    from vocal_analyzer.engine import analyzer as analyzer_module
+    from vocal_analyzer import native_inference
 
     analyzed: list[str] = []
 
@@ -399,7 +399,7 @@ def test_compare_file_path_argument_analyzes_and_renders(tmp_path, monkeypatch) 
         analyzed.append(str(path))
         return make_analysis_result()
 
-    monkeypatch.setattr(analyzer_module, "analyze_file", fake_analyze_file)
+    monkeypatch.setattr(native_inference, "analyze_file", fake_analyze_file)
 
     result = runner.invoke(app, ["compare", str(file_a), str(file_b)])
 
@@ -420,10 +420,10 @@ def test_compare_mixed_session_and_file_path(tmp_path, monkeypatch) -> None:
     audio = tmp_path / "fresh.wav"
     audio.write_bytes(b"RIFF")
 
-    from vocal_analyzer.engine import analyzer as analyzer_module
+    from vocal_analyzer import native_inference
 
     monkeypatch.setattr(
-        analyzer_module, "analyze_file", lambda path, config=None: make_analysis_result()
+        native_inference, "analyze_file", lambda path, config=None: make_analysis_result()
     )
 
     result = runner.invoke(app, ["compare", session_id, str(audio)])
@@ -484,12 +484,12 @@ def test_compare_file_path_unusable_audio_errors_cleanly(tmp_path, monkeypatch, 
     other = tmp_path / "ok.wav"
     other.write_bytes(b"RIFF")
 
-    from vocal_analyzer.engine import analyzer as analyzer_module
+    from vocal_analyzer import native_inference
 
     def raise_error(path, config=None):
         raise error
 
-    monkeypatch.setattr(analyzer_module, "analyze_file", raise_error)
+    monkeypatch.setattr(native_inference, "analyze_file", raise_error)
 
     result = runner.invoke(app, ["compare", str(bad), str(other)])
 
