@@ -5,7 +5,6 @@ from __future__ import annotations
 import atexit
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import time
@@ -16,7 +15,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Literal
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -42,6 +41,7 @@ from vocal_analyzer.storage.session_embeddings import (
     save_session_embedding,
 )
 from vocal_analyzer.web import uploads
+from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -61,43 +61,7 @@ from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 
 logger = logging.getLogger(__name__)
 
-ANALYSIS_WORKERS_ENV_VAR: Final[str] = "VOCAL_ANALYZER_ANALYSIS_WORKERS"
-DEFAULT_ANALYSIS_WORKERS: Final[int] = 2
-
-
-def _resolve_analysis_workers() -> int:
-    """Resolve the analysis thread-pool size from the environment.
-
-    Both uploaded jobs and (later) finalized realtime sessions submit
-    analysis to this shared pool, so a deployment expecting concurrent
-    live + upload use can raise the worker count via
-    ``VOCAL_ANALYZER_ANALYSIS_WORKERS``. Unset, non-integer, or
-    non-positive values fall back to ``DEFAULT_ANALYSIS_WORKERS`` rather
-    than failing import.
-    """
-    raw = os.environ.get(ANALYSIS_WORKERS_ENV_VAR, "").strip()
-    if not raw:
-        return DEFAULT_ANALYSIS_WORKERS
-    try:
-        workers = int(raw)
-    except ValueError:
-        logger.warning(
-            "Ignoring invalid %s=%r; expected a positive integer.",
-            ANALYSIS_WORKERS_ENV_VAR,
-            raw,
-        )
-        return DEFAULT_ANALYSIS_WORKERS
-    if workers < 1:
-        logger.warning(
-            "Ignoring %s=%r; worker count must be >= 1.",
-            ANALYSIS_WORKERS_ENV_VAR,
-            raw,
-        )
-        return DEFAULT_ANALYSIS_WORKERS
-    return workers
-
-
-_executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
+_executor = ThreadPoolExecutor(max_workers=resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
 # Conservative to accommodate slow transcription of long recordings on
