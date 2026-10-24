@@ -12,7 +12,7 @@ import numpy as np
 
 from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
-    VTL_SPEED_OF_SOUND_CM_S,
+    vtl_cm_from_dispersion,
 )
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY
 
@@ -92,11 +92,6 @@ def _deserialize_optional_finite(value: float | None) -> float | None:
     if not isfinite(value):
         return None
     return value
-
-
-def _expected_vtl_cm(formant_dispersion_hz: float) -> float:
-    """Return the rounded VTL implied by one dispersion value."""
-    return round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
 
 
 def _validate_vowel_class_name(value: str) -> VowelClassName:
@@ -244,7 +239,7 @@ class WholeRecordingFormantAnalysis:
             )
 
         if self.formant_dispersion_hz is not None and self.vtl_cm is not None:
-            expected_vtl_cm = _expected_vtl_cm(self.formant_dispersion_hz)
+            expected_vtl_cm = vtl_cm_from_dispersion(self.formant_dispersion_hz)
             if self.vtl_cm > MAX_CREDIBLE_VTL_CM:
                 raise ValueError(
                     f"vtl_cm must not exceed {MAX_CREDIBLE_VTL_CM} cm, got {self.vtl_cm}"
