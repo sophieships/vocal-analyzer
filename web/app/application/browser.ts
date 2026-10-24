@@ -2,13 +2,15 @@ import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
-import { jobProvenance } from './job-provenance';
+import { inputHashes, jobProvenance } from './job-provenance';
+import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import { audioArtifact, sketchResult } from './operations';
 import { analyzableFile } from './upload-formats';
 import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
+import { sha256 } from '../storage/blobs';
 import type { BrowserStore } from '../storage/store';
 import type { AnalysisProvenance } from '../storage/types';
 import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
@@ -130,12 +132,12 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       progress.delete(id);
     }
   }
-  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string) {
+  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string, source: AnalysisSource = {}) {
     validateSettings(settings);
     const {store, identity, models, requestPersistence} = await contextForUse();
     const file = await analyzableFile(upload);
     await checkAnalysisLength(file);
-    const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? []);
+    const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? [], await inputHashes(upload, file, source, sha256));
     const id = crypto.randomUUID();
     const timestamp = new Date().toISOString();
     const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {})}, error: null}, file, provenance);
@@ -229,9 +231,9 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
-    startAnalysis(file, settings) { return enqueue(file, settings); },
+    startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
-    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label); },
+    async rerunSession(id, settings) { const ctx = await contextForUse(); const {session: original, provenance} = await ctx.store.getSessionRecord(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: provenance.input_sha256 ?? null, rerunOf: id}); },
     async submitHeldJob(id) { const {store} = await contextForUse(); const job = await store.getJob(id); if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id); void run(id); return {job_id: id}; },
     async getJob(id) { return (await contextForUse()).store.getJob(id); },
     async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },

@@ -4,14 +4,36 @@ import type { AnalysisProvenance } from '../storage/types';
 
 /**
  * What a browser job records about its analysis when it is created: the settings, the config, the
- * catalog profile with the preferences it is resolved against, the runtime identity and the models.
- * The worker builds its task from it.
+ * catalog profile with the preferences it is resolved against, the runtime identity, the models and
+ * the input hashes (ADR 0004). The worker builds its task from it.
  */
 export function jobProvenance(
   profiles: Contracts['Profiles'], settings: AnalysisSettings, config: Contracts['AppConfig'], preferences: Contracts['Preferences'],
-  runtime: AnalysisProvenance['runtime'], models: AnalysisProvenance['models'],
+  runtime: AnalysisProvenance['runtime'], models: AnalysisProvenance['models'], input: InputHashes,
 ): AnalysisProvenance {
   const profile = profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
   if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
-  return {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences}, runtime, models};
+  return {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences}, runtime, models, ...input};
+}
+
+export type InputHashes = Required<Pick<AnalysisProvenance, 'input_sha256' | 'stored_sha256' | 'rerun_of'>>;
+
+/**
+ * Where an analysis's bytes came from. `original` is the file the person chose when the analysed
+ * file is cut from it (the over-length retry); a rerun passes the stored session's `sha256`, which
+ * is null for a session saved before the input was hashed, and the session id it reruns.
+ */
+export interface AnalysisSource { original?: File; sha256?: string | null; rerunOf?: string }
+
+/**
+ * The hashes ADR 0004 records: `input_sha256` of the bytes the person gave the app, before any
+ * conversion or trim, and `stored_sha256` of the analysed file when its bytes differ, else null.
+ */
+export async function inputHashes(
+  upload: File, analysed: File, source: AnalysisSource, sha256: (file: Blob) => Promise<string>,
+): Promise<InputHashes> {
+  const original = source.original ?? upload;
+  const input = source.sha256 !== undefined ? source.sha256 : await sha256(original);
+  const stored = analysed === original && source.sha256 === undefined ? input : await sha256(analysed);
+  return {input_sha256: input, stored_sha256: stored === input ? null : stored, rerun_of: source.rerunOf ?? null};
 }
