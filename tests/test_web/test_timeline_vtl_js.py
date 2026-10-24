@@ -1,9 +1,10 @@
 """Node-driven tests for the Studio timeline's resonance lane in vocal-tract length.
 
-With Settings' resonance unit at cm the timeline converts the dispersion
-contour and the reference bands through settings-logic.ts `vtlCm`. Instantiates
-TimelineRenderer with canvas/window stubs (no jsdom: the lane is canvas drawing)
-and reads back the recorded draw calls. Skips without node.
+With Settings' resonance unit at cm the timeline converts every dispersion
+contour frame, the lane extent and the reference bands through settings-logic.ts
+`vtlCm`. Instantiates TimelineRenderer with canvas/window stubs (no jsdom: the
+lane is canvas drawing) and reads back the recorded draw calls. Skips without
+node.
 """
 
 from __future__ import annotations
@@ -103,6 +104,36 @@ assert.ok(
   'the resonance contour is plotted at its vocal-tract length'
 );
 
+// A contour whose dispersion dips below 700 Hz still converts: (F3 - F1) / 2 =
+// (1600 - 400) / 2 = 600 Hz -> 17500 / 600 = 29.17 cm, past the engine's 25 cm
+// storage cap, then 1000 Hz -> 17.5 cm. The lane extent spans 13.46..29.17 cm,
+// padded 8% (1.2568 cm) each side to 12.2032..30.4268 cm.
+drawn.length = 0;
+const trLow = renderer();
+assert.doesNotThrow(() => trLow.setData(
+  {
+    duration: 12,
+    pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
+    formant_tracks: Array.from(
+      { length: 240 }, (_, i) => [i / 20, 400, 1400, i < 120 ? 1600 : 2400]
+    ),
+  },
+  { pitch: pitchRange, formant_dispersion: dispRange }
+));
+drawn.length = 0;
+assert.doesNotThrow(() => trLow.render());
+const lowLane = resonanceLane(trLow);
+assert.deepStrictEqual(lowLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
+assert.ok(lowLane.labels.length > 0, 'the cm axis is labelled');
+assert.ok(lowLane.labels.every(Number.isFinite), `cm labels are numbers: ${lowLane.labels}`);
+assert.ok(lowLane.labels.some((cm) => cm > 25), `a cm label past 25 cm: ${lowLane.labels}`);
+const lowLo = 12.2032, lowHi = 30.4268;
+const lowY = trLow.tracks.disp.y + trLow.tracks.disp.h
+  - ((29.17 - lowLo) / (lowHi - lowLo)) * trLow.tracks.disp.h;
+assert.ok(
+  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - lowY) < 1e-6).length > 1,
+  'the 600 Hz stretch is plotted at 29.17 cm'
+);
 prefs.get = originalPrefsGet;
 
 console.log('OK');
