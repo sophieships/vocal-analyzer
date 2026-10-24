@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from vocal_analyzer.storage import atomic
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
@@ -312,7 +313,7 @@ class JobStore:
         self.jobs_dir = self.root / "jobs"
         self.db_path = self.root / "jobs.db"
         self._local = threading.local()
-        self.jobs_dir.mkdir(parents=True, exist_ok=True)
+        atomic.mkdir_durable(self.jobs_dir)
         self._ensure_schema()
 
     def _connect(self) -> sqlite3.Connection:
@@ -443,12 +444,10 @@ class JobStore:
         return self._job_dir(job.id) / (job.result_path or "result.json")
 
     def _write_blob(self, job: Job) -> None:
-        # Both files go through atomic_write_text (tmp + fsync + os.replace, with
-        # tmp cleanup on failure). The bare write_text + os.replace used before
-        # could land the rename before the data on power loss, leaving job.json
-        # pointing at a truncated result.json (a JobReadError on next read).
+        # Both files go through atomic_write_text (tmp + fsync + os.replace +
+        # directory fsync, tmp cleanup on failure), so job.json never points at
+        # a truncated result.json (a JobReadError on next read).
         job_dir = self._job_dir(job.id)
-        job_dir.mkdir(parents=True, exist_ok=True)
         job_to_write = job
         if job.result is not None:
             result_path = "result.json"
@@ -601,7 +600,6 @@ class JobStore:
                 ).rowcount
                 if deleted:
                     receipt = self.deletion_receipt(job_id)
-                    receipt.parent.mkdir(parents=True, exist_ok=True)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
@@ -907,7 +905,6 @@ class JobStore:
                 ).rowcount
                 if deleted:
                     receipt = self.deletion_receipt(job_id)
-                    receipt.parent.mkdir(parents=True, exist_ok=True)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
             self._clear_delete_intent(job_dir)
