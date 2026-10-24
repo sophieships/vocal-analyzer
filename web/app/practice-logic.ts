@@ -213,7 +213,7 @@ export function exerciseBand(exercise?: Exercise | null) {
   return { low: low - exercise.tolerance, high: high + exercise.tolerance };
 }
 // The frequency ratio of an interval in cents: 1200 cents is an octave (2x).
-export function centsRatio(cents: number) {
+function centsRatio(cents: number) {
   return Math.pow(2, cents / 1200);
 }
 export function accumulateExerciseScore(tally: ScoreTally, score: Score | null | undefined, gatedVoiced: boolean) {

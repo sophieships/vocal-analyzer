@@ -58,7 +58,26 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: sophieships/repo-gates@50fbfb24ad8bad2df9930d03681d31fd8d062751
+      - uses: sophieships/repo-gates@08e2335dd59a2d389b37a75435b2af44dc5934e8
+
+  # Runs on pull requests and the weekly schedule like every job here; a push
+  # trigger would also start the full non-PR matrix after every merge.
+  metrics:
+    name: Metrics ratchet
+    runs-on: ${{ vars.CI_RUNNER }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.0.0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: uv sync --dev --python 3.11
+      - run: npm ci
+      - name: Fail if an architecture metric regressed
+        run: make metrics-ratchet
 
   docs-and-shell:
     runs-on: ${{ vars.CI_RUNNER }}
@@ -239,7 +258,7 @@ jobs:
 
   ci-success:
     name: CI success
-    needs: [repo-gates, changes, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
+    needs: [repo-gates, changes, metrics, docs-and-shell, lint-and-test, browser-e2e, packaged-artifacts]
     if: always()
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 5

@@ -207,6 +207,42 @@ gates: ## Guard, file-size cap and PR size against BASE_REF
 	$(REPO_GATES) file-size --range $(BASE_REF) HEAD
 	$(REPO_GATES) size --base $(BASE_REF)
 
+METRICS_BASELINE := $(shell sed -n 's/^baseline *= *"\(.*\)".*/\1/p' .repo-gates.toml)
+# The source files the metric tools can read from disk under the measured paths in
+# .repo-gates.toml, as git pathspecs: jscpd reads .pyi with .py and .mts and .cts with
+# .ts, madge reads .tsx, and knip reads every JavaScript and TypeScript extension.
+METRICS_SOURCES := $(foreach dir,src/vocal_analyzer benchmarks,'$(dir)/*.py' '$(dir)/*.pyi') \
+	$(foreach ext,ts tsx mts cts js jsx mjs cjs,'web/app/*.$(ext)')
+
+.PHONY: metrics-ratchet
+metrics-ratchet: ## Fail when an architecture metric is worse than the committed baseline
+	$(REPO_GATES) metrics check
+
+# tighten keeps the recorded mutation scores and stamps the baseline with HEAD. The
+# stamp is then set to the last commit that changed anything but the baseline, the
+# tree that was measured, so the run after committing the baseline writes the same file.
+# That lookup needs full history, and the tools read the working tree, with its
+# uncommitted edits and its untracked and ignored files, which CI never sees; so the
+# target refuses a shallow clone, uncommitted changes to tracked files, and stray sources.
+.PHONY: metrics-baseline
+metrics-baseline: ## Move the metrics baseline to every metric that improved at HEAD
+	@if [ "$$(git rev-parse --is-shallow-repository)" = true ]; then \
+		echo "metrics-baseline: this clone is shallow; the baseline's commit stamp needs full history (git fetch --unshallow)." >&2; \
+		exit 1; \
+	fi
+	@changed="$$(git status --porcelain --untracked-files=no -- . ':(exclude)$(METRICS_BASELINE)')"; \
+	if [ -n "$$changed" ]; then \
+		printf 'metrics-baseline: commit or set aside these changes first; the baseline is stamped with a commit, and CI measures that commit:\n%s\n' "$$changed" >&2; \
+		exit 1; \
+	fi
+	@stray="$$(git ls-files --others -- $(METRICS_SOURCES))"; \
+	if [ -n "$$stray" ]; then \
+		printf 'metrics-baseline: these untracked or ignored files would be measured, but CI never sees them; move them out of the checkout first:\n%s\n' "$$stray" >&2; \
+		exit 1; \
+	fi
+	$(REPO_GATES) metrics tighten
+	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
+
 .PHONY: verify
 verify: check-hooks gates lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
 

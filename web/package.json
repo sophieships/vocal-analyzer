@@ -1,0 +1,5 @@
+{
+  "name": "vocal-analyzer-web-measure",
+  "private": true,
+  "description": "The manifest knip reads for the web.knip_findings metric (web/knip.json). It has no scripts or dependencies, so tests, build scripts and the root package.json do not count as use of web/app."
+}
