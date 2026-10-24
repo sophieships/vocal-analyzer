@@ -22,7 +22,7 @@ from vocal_analyzer.summaries.metric_registry import (
     catalog_metric_fields,
     known_metric_keys,
 )
-from vocal_analyzer.web.preferences import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
 
 
 @dataclass(frozen=True)

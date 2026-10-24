@@ -35,10 +35,10 @@ from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.dto.synthesis import SketchRequest, SketchView
 from vocal_analyzer.web.dto.take_context import TakeContextView
+from vocal_analyzer.web.layout_types import LAYOUT_SURFACES
 from vocal_analyzer.web.preferences import (
     CHANT_LEVEL_MAX,
     CHANT_LEVEL_MIN,
-    LAYOUT_SURFACES,
     SCHEMA_VERSION,
     Preferences,
 )

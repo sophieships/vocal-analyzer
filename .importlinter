@@ -100,9 +100,6 @@ type = layers
 layers =
     vocal_analyzer.web.preferences
     vocal_analyzer.web.ui_catalog
-ignore_imports =
-    # Known violations
-    vocal_analyzer.web.ui_catalog -> vocal_analyzer.web.preferences
 
 # benchmarks.paths only names directories, so every suite can import it without cycles.
 [importlinter:contract:benchmark-paths-are-a-leaf]

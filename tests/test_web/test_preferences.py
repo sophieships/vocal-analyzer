@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.web.layout_types import LayoutBlock
 from vocal_analyzer.web.preferences import (
     SCHEMA_VERSION,
     DisplayPrefs,
-    LayoutBlock,
     Preferences,
     PreferencesConflictError,
     SurfaceDisplayPrefs,
