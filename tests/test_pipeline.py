@@ -85,8 +85,7 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypa
     monkeypatch.setattr(runtime, "load_audio", lambda _: sine_200hz)
     monkeypatch.setattr(runtime, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
-        runtime.results_view,
-        "_preference_overrides",
+        "vocal_analyzer.web.results_view._preference_overrides",
         lambda: {"pitch": BandOverride(low=160, high=250)},
     )
     monkeypatch.setattr(

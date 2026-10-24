@@ -408,8 +408,7 @@ def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     monkeypatch.setattr(runtime, "load_config", lambda: UserConfig())
     monkeypatch.setattr(runtime, "try_compute_speaker_embedding", lambda *args: (None, "disabled"))
     monkeypatch.setattr(
-        runtime.results_view,
-        "_effective_profile_for_result",
+        "vocal_analyzer.web.results_view._effective_profile_for_result",
         lambda result: get_profile(result.goal_profile),
     )
     updates = {}

@@ -29,18 +29,12 @@ from vocal_analyzer.engine.audio import (
 )
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.native_inference import (
     try_compute_speaker_embedding,
     try_compute_speaker_similarity,
 )
-from vocal_analyzer.pipeline import (
-    PipelineCancelledError,
-    PipelineCapabilities,
-    analysis_settings_payload,
-    run_analysis_pipeline,
-)
+from vocal_analyzer.pipeline import PipelineCancelledError
 from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
@@ -48,7 +42,7 @@ from vocal_analyzer.storage.session_embeddings import (
     SessionEmbedding,
     save_session_embedding,
 )
-from vocal_analyzer.web import results_view, uploads
+from vocal_analyzer.web import uploads
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -63,6 +57,7 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
+from vocal_analyzer.web.report_stage import run_report_stage
 
 logger = logging.getLogger(__name__)
 
@@ -857,22 +852,13 @@ def _run_analysis(
                 speaker_embedding=embedding,
             )
 
-        profile = resolve_effective_profile(
-            get_profile(config.goal_profile), results_view._preference_overrides(),
-            show_classification=True,
-        )
-        output = run_analysis_pipeline(
-            sound, config=config, profile=profile,
+        output = run_report_stage(
+            sound, config=config,
             show_classification=user_config.show_classification,
-            analysis_settings=analysis_settings_payload(
-                config, model=effective_model, backend=effective_backend,
-                alignment_backend=requested_alignment_backend,
-                alignment_language=resolved_alignment_language,
-            ),
-            capabilities=PipelineCapabilities(),
-            transcript=transcript, transcript_status=transcript_status,
+            model=effective_model, backend=effective_backend,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
+            transcript=transcript, transcript_status=transcript_status,
             resolve_speaker=resolve_speaker, progress=progress,
         )
         session_embedding = output.speaker_embedding
