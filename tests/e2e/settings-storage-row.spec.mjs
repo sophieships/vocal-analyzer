@@ -24,9 +24,6 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
   test(`the Backup buttons stay in place when the storage use fills in (${viewport.width} px wide)`, async ({ page }) => {
     await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
     await page.setViewportSize(viewport);
-    // Sections rise 10 px as they appear; without that motion, only the storage row can move
-    // the buttons.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(holdStorageEstimate);
     await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
     await expect(page.getByText('Checking storage use…')).toBeVisible();
@@ -49,9 +46,6 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
 
 test('Export backup clicked as soon as Settings opens downloads a backup', async ({ page }) => {
   await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
-  // Without smooth scrolling or the sections' entrance rise, the click's scroll into view
-  // ends before the click lands.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();

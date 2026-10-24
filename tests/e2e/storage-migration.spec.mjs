@@ -51,10 +51,7 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   // version-1 row; importing it elsewhere restores both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
   const downloaded = page.waitForEvent('download');
-  // The page scrolls smoothly (`scroll-behavior: smooth`), so a click would race the animated
-  // scroll that brings the button into view: in Firefox the button can move between mouse down and
-  // mouse up, and no click reaches it. The keyboard activates the focused button wherever it is.
-  await page.getByRole('button', { name: 'Export backup' }).press('Enter');
+  await page.getByRole('button', { name: 'Export backup' }).click();
   const backup = test.info().outputPath('version-1.vab');
   await (await downloaded).saveAs(backup);
 

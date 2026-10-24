@@ -123,7 +123,12 @@ recording files, imports the backup, and checks that the recording file and its 
 row with Retry come back.
 
 `browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
-fake capture device. `releases.mjs` assembles further releases, serves them one after another
+fake capture device. Every test runs with reduced motion (`use.contextOptions` in
+`playwright.config.mjs`). With motion, the page scrolls smoothly and its sections rise in. A click
+that Playwright retries then scrolls its target with that animation, so the target can move between
+mouse down and mouse up, and in Firefox under load the click misses it. `practice-live-dot.spec.mjs`
+checks an animation and asks for motion again; a persistent context, as in
+`package-quota.spec.mjs`, does not take the configuration's options and sets reduced motion itself. `releases.mjs` assembles further releases, serves them one after another
 at one origin, and reads the installed shell and runtime packages. `seed.mjs` writes browser
 backups of saved recordings, imports them in Settings, and skips a test where the browser cannot
 open the application store.
