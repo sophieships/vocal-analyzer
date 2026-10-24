@@ -298,6 +298,57 @@ const silent = { surface_display: { practice: { feedback_mode: 'silent' } } };
     );
   }
 
+  // A second patch made before the first is answered waits for it, so it is sent with the
+  // revision the first one wrote, and the first answer does not replace the second's
+  // optimistic state on screen.
+  {
+    const first = deferred();
+    const second = deferred();
+    const sent = [];
+    const notes = [];
+    const store = makeStore({ operations: {
+      getPreferences: async () => withMode('guide'),
+      patchPreferences: (body) => {
+        sent.push(body.surface_display.practice.feedback_mode);
+        return sent.length === 1 ? first.promise : second.promise;
+      },
+    } });
+    await store.load();
+    store.subscribe((s) => notes.push(s.surface_display.practice.feedback_mode));
+    const blind = patchSurfaceDisplays(store, { practice: { feedback_mode: 'blind' } });
+    const glance = patchSurfaceDisplays(store, { practice: { feedback_mode: 'glance' } });
+    await Promise.resolve();
+    assert.deepStrictEqual(sent, ['blind'], 'the second patch waits for the first answer');
+    first.resolve(withMode('blind'));
+    await blind;
+    assert.deepStrictEqual(sent, ['blind', 'glance'], 'the second patch is sent after the first');
+    assert.deepStrictEqual(
+      store.get(), withMode('glance'), 'the first answer keeps the newer optimistic state',
+    );
+    second.resolve(withMode('glance'));
+    await glance;
+    assert.deepStrictEqual(store.get(), withMode('glance'));
+    assert.deepStrictEqual(
+      notes, ['guide', 'blind', 'glance', 'glance'], 'subscribers never go back to blind',
+    );
+  }
+
+  // When the first of two queued patches fails, the second still goes out, and if it fails
+  // too the store shows the preferences from before both.
+  {
+    const store = makeStore({ operations: {
+      getPreferences: async () => withMode('guide'),
+      patchPreferences: async () => { throw new Error('offline'); },
+    } });
+    await store.load();
+    const blind = patchSurfaceDisplays(store, { practice: { feedback_mode: 'blind' } });
+    const glance = patchSurfaceDisplays(store, { practice: { feedback_mode: 'glance' } });
+    await assert.rejects(blind, /offline/);
+    assert.deepStrictEqual(store.get(), withMode('glance'), 'a pending write stays on screen');
+    await assert.rejects(glance, /offline/);
+    assert.deepStrictEqual(store.get(), withMode('guide'), 'both failed: the loaded body');
+  }
+
   console.log('OK');
 })().catch((e) => {
   console.error((e && e.stack) || e);
