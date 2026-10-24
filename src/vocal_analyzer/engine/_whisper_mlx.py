@@ -14,6 +14,7 @@ from __future__ import annotations
 import importlib
 from collections.abc import Mapping
 from pathlib import Path
+from threading import Lock
 from typing import Any, Final, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
@@ -29,6 +30,7 @@ _MLX_MODEL_REPOS: Final[dict[str, str]] = {
     "small": "mlx-community/whisper-small-mlx",
     "medium": "mlx-community/whisper-medium-mlx",
 }
+_MLX_TRANSCRIPTION_LOCK = Lock()
 
 
 class _MlxWhisperModule(Protocol):
@@ -77,14 +79,15 @@ def transcribe_mlx_whisper(
     model_name: str,
 ) -> TranscriptResult:
     """Transcribe ``audio_path`` with mlx-whisper at word granularity."""
-    mlx_whisper = _require_mlx_whisper()
     model_repo = _model_repo_for_size(model_name)
-    payload = mlx_whisper.transcribe(
-        str(audio_path),
-        path_or_hf_repo=model_repo,
-        word_timestamps=True,
-        verbose=None,
-    )
+    with _MLX_TRANSCRIPTION_LOCK:
+        mlx_whisper = _require_mlx_whisper()
+        payload = mlx_whisper.transcribe(
+            str(audio_path),
+            path_or_hf_repo=model_repo,
+            word_timestamps=True,
+            verbose=None,
+        )
 
     segments_payload = payload.get("segments")
     if not isinstance(segments_payload, list):
