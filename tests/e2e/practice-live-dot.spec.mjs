@@ -6,7 +6,7 @@ import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
-test.use({ launchOptions: fakeMicrophone() });
+test.use({ launchOptions: fakeMicrophone(), contextOptions: { reducedMotion: 'no-preference' } });
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
