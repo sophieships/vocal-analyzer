@@ -30,6 +30,7 @@ export function createStore(options: {
   // does not replace the optimistic state; it becomes the state that a failed patch restores.
   let writes = 0;
   const pending = new Set<{ previous: Preferences | null }>();
+  let writeQueue: Promise<unknown> = Promise.resolve();
 
   function notify() {
     for (const listener of listeners) {
@@ -80,15 +81,28 @@ export function createStore(options: {
       state = optimisticNext;
       notify();
     }
+    // Both adapters send the revision their last write returned, so a patch sent before the
+    // previous one is answered is refused as a conflict. Patches go out one at a time.
+    const request = writeQueue.then(() => operations.patchPreferences(body));
+    writeQueue = request.catch(() => undefined);
     try {
-      const server = await operations.patchPreferences(body);
+      const server = await request;
       writes += 1;
-      state = server;
-      notify();
+      pending.delete(write);
+      // A later patch still waiting keeps its optimistic state on screen and restores this answer if it fails.
+      for (const later of pending) later.previous = server;
+      if (!pending.size) {
+        state = server;
+        notify();
+      }
       return server;
     } catch (error) {
-      state = write.previous;
-      notify();
+      pending.delete(write);
+      for (const later of pending) later.previous = write.previous;
+      if (!pending.size) {
+        state = write.previous;
+        notify();
+      }
       options.onError?.(error);
       // The write was refused because the stored preferences changed after this page read them.
       if (error instanceof ApplicationError && error.code === 'PREFERENCES_CONFLICT') {
@@ -97,8 +111,6 @@ export function createStore(options: {
         });
       }
       throw error;
-    } finally {
-      pending.delete(write);
     }
   }
 

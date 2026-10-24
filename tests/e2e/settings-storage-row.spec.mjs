@@ -24,9 +24,6 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
   test(`the Backup buttons stay in place when the storage use fills in (${viewport.width} px wide)`, async ({ page }) => {
     await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
     await page.setViewportSize(viewport);
-    // Sections rise 10 px as they appear; without that motion, only the storage row can move
-    // the buttons.
-    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.addInitScript(holdStorageEstimate);
     await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
     await expect(page.getByText('Checking storage use…')).toBeVisible();
@@ -49,11 +46,31 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
 
 test('Export backup clicked as soon as Settings opens downloads a backup', async ({ page }) => {
   await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
-  // Without smooth scrolling or the sections' entrance rise, the click's scroll into view
-  // ends before the click lands.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/^vocal-analyzer-backup-.+\.vab$/);
+});
+
+// The targets, the storage row and the packages fill in as Settings loads. Settings is shown once
+// they have, so a control further down is already where it stays when it can first be pressed.
+test('Settings shows the practice reminder button where it stays once Settings has loaded', async ({ page }) => {
+  await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
+  await page.addInitScript(() => {
+    window.reminderTops = [];
+    const sample = () => {
+      const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Add a practice reminder');
+      if (button?.checkVisibility()) {
+        const top = button.getBoundingClientRect().top + window.scrollY;
+        if (window.reminderTops.at(-1) !== top) window.reminderTops.push(top);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
+  await expect(page.getByText('Speaking pitch (median F0)')).toBeVisible();
+  await expect(page.getByText(USAGE)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Analysis runtime source code and licenses' })).toBeVisible();
+  expect(await page.evaluate(() => window.reminderTops)).toHaveLength(1);
 });

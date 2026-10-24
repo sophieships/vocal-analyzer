@@ -14,7 +14,8 @@ export interface PackageControlsOptions {
   onChange?: () => void;
 }
 
-export function createPackageControls(options: PackageControlsOptions): HTMLElement {
+/** The controls, and the first read of the package's status, which settles once they show it. */
+export function createPackageControls(options: PackageControlsOptions): { element: HTMLElement; ready: Promise<void> } {
   const installer = options.installer ?? new PackageInstaller();
   const section = document.createElement('section');
   section.className = 'mt-6 mb-6';
@@ -93,6 +94,6 @@ export function createPackageControls(options: PackageControlsOptions): HTMLElem
     void installer.remove(options.id).then(refresh).then(() => options.onChange?.())
       .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
   });
-  void refresh().catch(error => { status.textContent = errorMessage(error); });
-  return section;
+  const ready = refresh().catch(error => { status.textContent = errorMessage(error); });
+  return { element: section, ready };
 }

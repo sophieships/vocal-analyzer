@@ -1,6 +1,8 @@
 """Tests for the MLX Whisper backend mapping."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Barrier, Event, Lock
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -87,6 +89,59 @@ def test_transcribe_handles_empty_words():
 
     assert result.full_text == ""
     assert result.segments == []
+
+
+def test_concurrent_transcriptions_serialize_backend_and_keep_own_segments():
+    ready = Barrier(2)
+    both_inside = Event()
+    counting = Lock()
+    active = peak = 0
+    mock_module = _make_mock_mlx_whisper({})
+
+    # The backend region runs from the mlx_whisper import to the end of transcribe.
+    def import_backend(name):
+        nonlocal active, peak
+        with counting:
+            active += 1
+            peak = max(peak, active)
+            if active == 2:
+                both_inside.set()
+        # Without serialization the other call enters while this one waits here.
+        both_inside.wait(timeout=0.5)
+        return mock_module
+
+    def transcribe(audio, **kwargs):
+        nonlocal active
+        offset = 0 if audio == "first.wav" else 2
+        word = f" {Path(audio).stem} "
+        with counting:
+            active -= 1
+        return {
+            "text": word,
+            "segments": [{"words": [
+                {"word": word, "start": offset + 0.123456, "end": offset + 0.56789},
+            ]}],
+        }
+
+    def request(audio):
+        ready.wait(timeout=5)
+        return transcribe_mlx_whisper(Path(audio), "small")
+
+    mock_module.transcribe.side_effect = transcribe
+    with (
+        patch(
+            "vocal_analyzer.engine._whisper_mlx.importlib.import_module",
+            side_effect=import_backend,
+        ),
+        ThreadPoolExecutor(max_workers=2) as executor,
+    ):
+        first, second = executor.map(request, ["first.wav", "second.wav"])
+
+    assert peak == 1
+    assert first.full_text == "first"
+    assert [(s.text, s.start, s.end) for s in first.segments] == [("first", 0.123, 0.568)]
+    assert second.full_text == "second"
+    assert [(s.text, s.start, s.end) for s in second.segments] == [("second", 2.123, 2.568)]
 
 
 def test_transcribe_raises_payload_error_on_missing_words_list():
