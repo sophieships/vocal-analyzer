@@ -58,12 +58,7 @@ from vocal_analyzer.engine.quality import (
     estimate_clipping_fraction,
     estimate_snr_db,
 )
-from vocal_analyzer.engine.sibilants import (
-    WordGatedReason,
-    extract_sibilant_moments,
-    extract_sibilant_moments_phone_gated,
-    extract_sibilant_moments_word_gated,
-)
+from vocal_analyzer.engine.sibilant_stage import select_sibilants
 from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
 from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
 from vocal_analyzer.engine.voice_quality_correction import (
@@ -315,30 +310,14 @@ def analyze_workspace(
         pitch_floor_hz=workspace.effective_pitch_floor_hz,
         pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
     )
-    sibilants = None
-    sibilant_word_gated_reason: WordGatedReason | None = None
-    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        if config.sibilant_method == "energy":
-            sibilants = extract_sibilant_moments(sound, voiced_info)
-        elif config.sibilant_method == "word_gated":
-            if aligned_phone_segments:
-                outcome = extract_sibilant_moments_phone_gated(
-                    sound,
-                    voiced_info,
-                    aligned_phone_segments,
-                )
-                sibilants = outcome.result
-                sibilant_word_gated_reason = outcome.reason
-            elif transcript_segments is None:
-                sibilant_word_gated_reason = "transcript_unavailable"
-            else:
-                outcome = extract_sibilant_moments_word_gated(
-                    sound,
-                    voiced_info,
-                    transcript_segments,
-                )
-                sibilants = outcome.result
-                sibilant_word_gated_reason = outcome.reason
+    sibilants, sibilant_word_gated_reason = select_sibilants(
+        sound,
+        voiced_info,
+        method=config.sibilant_method,
+        sample_rate_hz=audio_info.sample_rate,
+        transcript_segments=transcript_segments,
+        aligned_phone_segments=aligned_phone_segments,
+    )
     if speaker_similarity_outcome is None:
         # native_inference loads enrollments and ONNX models, so it is left out
         # of the browser bundle; browser callers always pass an outcome.
