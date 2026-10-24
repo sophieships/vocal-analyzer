@@ -1,19 +1,5 @@
 [
   {
-    "type": "dependency",
-    "from": "web/app/application/targets.ts",
-    "to": "web/app/packages/manifest.ts",
-    "unresolvedTo": "../packages/manifest",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "application-kernel-is-a-leaf"
-    }
-  },
-  {
     "type": "cycle",
     "from": "web/app/home.ts",
     "to": "web/app/studio/app.ts",
