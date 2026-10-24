@@ -1,4 +1,4 @@
-import { downloadBlob, el } from './dom-helpers';
+import { downloadBlob, el } from './shared/dom-helpers';
 import { practiceReminderIcs, type ReminderFrequency } from './practice-reminder';
 import { settingRow } from './settings-row';
 

@@ -1,6 +1,6 @@
 import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
-import { el, errorMessage } from './dom-helpers';
+import { el, errorMessage } from './shared/dom-helpers';
 import { settingRow } from './settings-row';
 
 interface ReferenceControls {

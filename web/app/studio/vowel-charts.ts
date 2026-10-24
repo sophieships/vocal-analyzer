@@ -1,4 +1,5 @@
 import type { AnalysisReport } from '../application/contracts';
+import { svgEl } from '../shared/dom-helpers';
 import type { VowelSegment, VowelClassSummary } from '../application/generated';
 /*
  * Vowel panels for the Studio detail pane — client-rendered from the
@@ -122,14 +123,6 @@ export function vowelBarsModel(summaries?: VowelClassSummary[] | null) {
 
 // ── browser-only SVG renderer ──────────────────────────────────────────────
 
-const SVG_NS = "http://www.w3.org/2000/svg";
-
-function svgEl<Tag extends keyof SVGElementTagNameMap>(tag: Tag, attrs: Record<string, string | number> = {}, text?: string | number): SVGElementTagNameMap[Tag] {
-  var node = document.createElementNS(SVG_NS, tag);
-  Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, String(attrs[k])); });
-  if (text != null) node.textContent = String(text);
-  return node;
-}
 function tone(name: string) {
   return "var(--" + name + ")";
 }

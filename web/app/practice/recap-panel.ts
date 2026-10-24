@@ -2,7 +2,7 @@
  * The recap panel that replaces the gauges in the hero after Stop. Read order matches decision
  * order: headline, the numbers, then the one decision this state holds — Save or Discard.
  */
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 import type { createRecapDecision } from './recap-decision';
 import type { PracticeUI } from './types';
 

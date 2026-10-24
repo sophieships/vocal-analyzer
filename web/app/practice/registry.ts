@@ -1,7 +1,7 @@
 import type { Contracts } from '../application/contracts';
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, Recap } from './types';
 import type { Preferences } from '../prefs';
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 
 export interface PracticeSlots {
   sessionPanel: HTMLElement;

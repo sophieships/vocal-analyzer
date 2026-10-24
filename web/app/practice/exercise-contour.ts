@@ -1,6 +1,6 @@
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
-import { setAttr, setText } from '../dom-helpers';
+import { setAttr, setText } from '../shared/dom-helpers';
 import type { Exercise, PracticeState, PracticeUI } from './types';
 
 // Exercise-contour strip geometry (viewBox units) + how many observed points

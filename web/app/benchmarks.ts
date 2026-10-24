@@ -1,6 +1,6 @@
 import { BenchCharts } from './bench-charts';
 import { loadChart } from './chart-runtime';
-import { el } from './dom-helpers';
+import { el } from './shared/dom-helpers';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
 import type { ApplicationOperations } from './application/operations';

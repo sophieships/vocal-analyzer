@@ -17,9 +17,10 @@ import {home} from '../home';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
-import {el, errorMessage} from '../dom-helpers';
+import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {createStudioStatus} from './status-region';
+import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
 import {ApplicationError} from '../application/contracts';
@@ -844,27 +845,9 @@ function formatTime(s: number) {
 }
 
 
-const ROUTES: Record<string, string> = {
-  home: 'home-view',
-  analyze: 'analyzer-view',
-  practice: 'practice-view',
-  settings: 'settings-view',
-  benchmarks: 'benchmark-view',
-};
-const DEFAULT_ROUTE = 'home';
 const analyzerView = element<HTMLElement>('analyzer-view');
 const routeLinks = document.querySelectorAll<HTMLElement>('[data-route]');
 const headerCustomizeBtn = element<HTMLButtonElement>('header-customize-btn');
-
-function parseRoute() {
-  const raw = (window.location.hash || '').replace(/^#/, '');
-  const slash = raw.indexOf('/');
-  const name = slash === -1 ? raw : raw.slice(0, slash);
-  const arg = slash === -1 ? null : raw.slice(slash + 1);
-  return Object.prototype.hasOwnProperty.call(ROUTES, name)
-    ? { route: name, arg: arg || null }
-    : { route: DEFAULT_ROUTE, arg: null };
-}
 
 function currentRoute() {
   return parseRoute().route;

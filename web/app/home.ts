@@ -3,12 +3,12 @@ import * as M from './home-math';
 import * as HL from './home-logic';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
-import { el, errorMessage } from './dom-helpers';
+import { el, errorMessage, svgEl } from './shared/dom-helpers';
 import { pageOutline, type OutlineRow } from './page-outline';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
-import { authErrorMessage } from './auth-fetch';
+import { authErrorMessage } from './shared/auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import { startAnalysisWithinCap } from './application/audio-length';
@@ -40,14 +40,6 @@ interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: bo
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
 const registry = D.createBlockRegistry<HomeContext>();
 const view = document.getElementById('home-view')!;
-
-function svgEl<Tag extends keyof SVGElementTagNameMap>(tag: Tag, attrs: Record<string, string | number>) {
-  var node = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  Object.keys(attrs || {}).forEach(function (k) {
-    node.setAttribute(k, String(attrs[k]));
-  });
-  return node;
-}
 
 // Small stroke icons for actions (prototype): built with createElementNS,
 // never raw-HTML strings. currentColor follows the button's text colour.

@@ -1,4 +1,4 @@
-import * as authApi from './auth-fetch';
+import * as authApi from './shared/auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
 

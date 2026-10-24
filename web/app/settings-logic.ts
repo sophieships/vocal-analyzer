@@ -181,6 +181,13 @@ export function capabilitiesMalformed(capabilities: unknown) {
   return transcription != null && !isPlainObject(transcription);
 }
 
+export function whisperOptionLabel(value: string) {
+  if (value === "auto") return "Auto (fastest available)";
+  if (value === "mlx") return "MLX (Apple Silicon)";
+  if (value === "faster-whisper") return "faster-whisper";
+  return value;
+}
+
 // Whether a whisper-backend <select> option is usable on this host, given the
 // GET /config `capabilities` report. Returns { available, annotation }:
 // annotation is the "not installed" hint when unavailable, else null.

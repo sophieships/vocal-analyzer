@@ -1,6 +1,6 @@
 import * as L from './settings-logic';
-import * as authApi from './auth-fetch';
-import { el } from './dom-helpers';
+import * as authApi from './shared/auth-fetch';
+import { el } from './shared/dom-helpers';
 import { prefs, type Preferences, type PreferencesPatch } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application } from './application/bootstrap';
@@ -419,13 +419,6 @@ function build() {
   state.built = true;
 }
 
-function whisperOptionLabel(value: string) {
-  if (value === "auto") return "Auto (fastest available)";
-  if (value === "mlx") return "MLX (Apple Silicon)";
-  if (value === "faster-whisper") return "faster-whisper";
-  return value;
-}
-
 // Whether the currently-selected whisper backend (the saved one until the
 // user edits — unavailable options are disabled, so a select edit can only
 // move to an available one) is unavailable on this host per the capability
@@ -448,7 +441,7 @@ function populateBackendOptions() {
   while (select.firstChild) select.removeChild(select.firstChild);
   state.supportedWhisperBackends.forEach(function (value) {
     var avail = L.backendAvailability(state.capabilities, value);
-    var label = whisperOptionLabel(value);
+    var label = L.whisperOptionLabel(value);
     // Options can only hold text, so the annotation is appended to the
     // label text via textContent (never innerHTML).
     var text = avail.available ? label : label + " — " + avail.annotation;
@@ -684,7 +677,7 @@ function syncControls() {
     // which backend is saved. Say what's actually wrong instead.
     setStatus(!L.backendAvailability(state.capabilities, "auto").available
       ? "No Whisper backend is installed on this machine — transcription is unavailable."
-      : "Your saved Whisper backend (" + whisperOptionLabel(state.whisperBackend)
+      : "Your saved Whisper backend (" + L.whisperOptionLabel(state.whisperBackend)
         + ") isn't installed on this machine — install it or pick another.");
   else setStatus("No unsaved changes.");
 }

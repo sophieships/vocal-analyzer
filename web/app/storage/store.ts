@@ -5,12 +5,13 @@ import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
 import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, missing, readableSummaryOf, summaryOf, tombstoneKey, unreadableSummaryOf, validateProvenance } from './types';
+import { isCurrentSummary, missing, readableSummaryOf, summaryOf, unreadableSummaryOf, validateProvenance } from './types';
+import { speakerSettingToStore } from './speaker-settings';
 import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
-import { holdLock } from '../web-locks';
+import { holdLock } from '../shared/web-locks';
 
 export interface StoreOptions {
   name?: string;
@@ -391,28 +392,9 @@ export class BrowserStore {
     await transaction(this.database, ['settings', 'tombstones'], 'readwrite', async tx => {
       const settings = tx.objectStore('settings');
       const previous: unknown = await request(settings.get(key));
-      let value: unknown = update(structuredClone(previous) as T | undefined);
+      const value: unknown = update(structuredClone(previous) as T | undefined);
       validateJson(value);
-      if (key === 'speaker-embeddings') {
-        if (!Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker embeddings must be an array.');
-        const retained = [];
-        for (const row of value) {
-          if (!row || typeof row !== 'object' || typeof row.session_id !== 'string') {
-            throw new ApplicationError('SETTING_INVALID', 'Speaker embedding requires a session identity.');
-          }
-          if (!await request(tx.objectStore('tombstones').get(row.session_id))) retained.push(row);
-        }
-        value = retained;
-      }
-      if (key === 'speaker-references') {
-        if ((previous !== undefined && !Array.isArray(previous)) || !Array.isArray(value)) throw new ApplicationError('SETTING_INVALID', 'Speaker references must be an array.');
-        const kept = new Set(value.map(row => JSON.stringify(tombstoneKey.speakerReference(row))));
-        for (const row of previous ?? []) {
-          const deleted = tombstoneKey.speakerReference(row);
-          if (!kept.has(JSON.stringify(deleted))) await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, deleted));
-        }
-      }
-      await request(settings.put(value, key));
+      await request(settings.put(await speakerSettingToStore(tx, key, previous, value, this.now), key));
     });
     this.changed({ kind: 'settings', id: key });
   }

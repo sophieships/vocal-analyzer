@@ -1,6 +1,6 @@
 import {application, device} from '../application/bootstrap';
 import type {SessionSummary} from '../application/generated';
-import {el} from '../dom-helpers';
+import {el} from '../shared/dom-helpers';
 import * as F from '../recordings-format';
 import * as C from './compare-logic';
 import {readViewState, writeViewState} from '../view-storage';
@@ -47,9 +47,6 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     writeViewState(COLLAPSE_KEY, state.collapsed ? "1" : "0");
     render();
   }
-
-  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
-  // so the call sites below stay untouched.
 
   // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
   // comes from the shared recordings-format.ts module — same words as Home's rows.

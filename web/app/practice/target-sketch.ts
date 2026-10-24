@@ -6,7 +6,7 @@ import { application } from '../application/bootstrap';
 import { ApplicationError } from '../application/contracts';
 import type { AudioArtifact } from '../application/operations';
 import * as L from '../practice-logic';
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 import { runtimeConsented, runtimeUsableWithoutAsking } from '../runtime-consent';
 import type { PracticeState, PracticeUI } from './types';
 

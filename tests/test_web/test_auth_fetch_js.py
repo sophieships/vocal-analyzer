@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-AUTH_FETCH_JS = Path("web/app/auth-fetch.ts")
+AUTH_FETCH_JS = Path("web/app/shared/auth-fetch.ts")
 
 HARNESS = r"""
 const { resolve: resolvePath } = require('path');

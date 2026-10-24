@@ -33,6 +33,15 @@ export function el<Tag extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+export function svgEl<Tag extends keyof SVGElementTagNameMap>(
+  tag: Tag, attrs: Record<string, string | number> = {}, text?: string | number,
+): SVGElementTagNameMap[Tag] {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+  if (text != null) node.textContent = String(text);
+  return node;
+}
+
 // Setters for surfaces repainted every animation frame: each writes only when
 // the value differs, so an unchanged readout costs no mutation, style
 // recalculation or layout.

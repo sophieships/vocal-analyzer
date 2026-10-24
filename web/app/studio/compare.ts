@@ -1,6 +1,6 @@
 import * as C from './compare-logic';
 import * as L from './studio-logic';
-import {el} from '../dom-helpers';
+import {el} from '../shared/dom-helpers';
 import {genderPrefs as G} from '../gender-prefs';
 import {laneBounds, niceTicks} from './timeline-math';
 import {TimelineRenderer as TR} from './timeline';
@@ -35,9 +35,6 @@ interface CompareState {
  * and is node-tested without a DOM.
  */
 
-
-  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
-  // so the call sites below stay untouched.
 
   function fmt(value: number | null | undefined, digits?: number) {
     if (value == null || isNaN(value)) return "—";

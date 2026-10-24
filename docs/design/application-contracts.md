@@ -4,7 +4,7 @@
 imports the live `application` binding from `web/app/application/bootstrap.ts`. A host
 installs its adapter with `installApplication(operations)` before screen
 initialization. The HTTP adapter sends requests through `authorizedFetch`
-(`web/app/auth-fetch.ts`) and opens the realtime WebSocket with the access-key
+(`web/app/shared/auth-fetch.ts`) and opens the realtime WebSocket with the access-key
 subprotocol. The boundary carries data only: screen modules render the DOM, the
 realtime client captures the microphone, and Python resolves method versions
 ([measurement-methods.md](measurement-methods.md)).

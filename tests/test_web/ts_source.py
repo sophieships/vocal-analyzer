@@ -23,3 +23,20 @@ def javascript_source(path: Path) -> str:
         timeout=30,
     )
     return result.stdout
+
+
+def extract_function_source(source: str, signature: str) -> str:
+    start = source.index(signature.split("(")[0] + "(")
+    brace_start = source.index("{", start)
+    depth = 0
+
+    for idx in range(brace_start, len(source)):
+        char = source[idx]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return source[start : idx + 1]
+
+    raise ValueError(f"Could not extract function body for: {signature}")
