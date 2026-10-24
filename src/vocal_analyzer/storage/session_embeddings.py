@@ -19,7 +19,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Final
 
-from vocal_analyzer.engine.neural.manifest import SpeakerEmbeddingIdentity
+from vocal_analyzer.models.speaker import SpeakerEmbeddingIdentity
 from vocal_analyzer.storage.atomic import atomic_write_text
 
 SESSION_EMBEDDING_FILENAME: Final[str] = "speaker-embedding.json"

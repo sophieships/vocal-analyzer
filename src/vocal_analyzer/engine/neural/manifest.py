@@ -19,7 +19,9 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Final, NamedTuple
+from typing import Final
+
+from vocal_analyzer.models.speaker import SpeakerEmbeddingIdentity
 
 _SHA256_HEX_LENGTH: Final[int] = 64
 _READ_CHUNK_BYTES: Final[int] = 1024 * 1024
@@ -95,19 +97,6 @@ WESPEAKER_PREPROCESSING_ID: Final[str] = (
 )
 
 
-class SpeakerEmbeddingIdentity(NamedTuple):
-    """Everything that must match for two speaker embeddings to be compared.
-
-    Records written before the artifact and preprocessing fields existed carry
-    ``None`` there, so they never equal a current identity.
-    """
-
-    model_name: str
-    model_version: str
-    artifact_sha256: str | None
-    preprocessing_id: str | None
-
-
 WESPEAKER_EMBEDDING_IDENTITY: Final[SpeakerEmbeddingIdentity] = SpeakerEmbeddingIdentity(
     model_name=WESPEAKER_VOXCELEB_RESNET34_MANIFEST.name,
     model_version=WESPEAKER_VOXCELEB_RESNET34_MANIFEST.version,
@@ -148,7 +137,6 @@ __all__ = [
     "WESPEAKER_VOXCELEB_RESNET34_MANIFEST",
     "ModelIntegrityError",
     "NeuralModelManifest",
-    "SpeakerEmbeddingIdentity",
     "compute_sha256",
     "verify_sha256",
 ]
