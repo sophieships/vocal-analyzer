@@ -1,4 +1,5 @@
 import { ApplicationError } from '../application/contracts';
+import { sha256Hex } from '../application/sha256';
 
 export interface BlobRepository {
   put(id: string, blob: Blob): Promise<void>;
@@ -86,5 +87,5 @@ export async function storageUsage(requestPersistence = false): Promise<StorageU
 }
 
 export async function sha256(blob: Blob): Promise<string> {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
+  return sha256Hex(new Uint8Array(await blob.arrayBuffer()));
 }
