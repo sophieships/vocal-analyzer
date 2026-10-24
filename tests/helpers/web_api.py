@@ -37,6 +37,10 @@ PRESENTATION = "vocal_analyzer.summaries.presentation"
 WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
 WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
 
+# Identity of the WeSpeaker model artifact the speaker-embedding sidecars carry.
+_WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+_WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+
 
 class _FakeAnalysisResult:
     def __init__(self) -> None:
