@@ -502,10 +502,9 @@ CONTROL_EXPECTED_WARNINGS: dict[str, frozenset[str]] = {
     # pass as a single sibilant segment instead.
     "control-noise-heavy-cmu-rms-a0010": frozenset(
         {
-            "heuristic_detector",
             "incompatible_model",
             "low_snr",
-            "sibilant_low_coverage",
+            "no_sibilant_detected",
             "speaker_similarity_disabled",
         }
     ),
