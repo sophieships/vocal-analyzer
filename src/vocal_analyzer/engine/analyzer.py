@@ -47,6 +47,7 @@ from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.measurement_warnings import build_measurement_warnings
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
+from vocal_analyzer.engine.perception_stage import attach_voice_quality_perception
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
     VoicedFrameInfo,
@@ -90,10 +91,6 @@ from vocal_analyzer.models.results import (
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
-from vocal_analyzer.perception.pvqd_voice_quality import (
-    PVQDArtifactError,
-    predict_pvqd_voice_quality,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -102,15 +99,6 @@ logger = logging.getLogger(__name__)
 # it without dragging the acoustics stack. See engine/constants.py.
 
 # Stable, user-facing warning appended to ``measurement_warnings`` whenever the
-# PVQD voice-quality perception step fails at runtime (a corrupt/unreadable
-# artifact or a domain prediction failure). The detailed reason code still lives
-# in ``metric_evidence["voice_quality_perception"]``; this string makes the
-# failure visible to CLI/web surfaces that render ``measurement_warnings`` so it
-# is no longer a silent gap. Benign cases (no artifact installed, perception
-# disabled) intentionally do NOT add this warning.
-VOICE_QUALITY_PERCEPTION_FAILED_WARNING: Final[str] = (
-    "Voice-quality perception was unsuccessful for this recording."
-)
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
@@ -500,70 +488,10 @@ def analyze_workspace(
         confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
-    _attach_voice_quality_perception(result, config, audio_info.file_path)
+    attach_voice_quality_perception(
+        result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
+    )
     return result
-
-
-def _attach_voice_quality_perception(
-    result: AnalysisResult,
-    config: AnalysisConfig,
-    file_path: str,
-) -> None:
-    """Attach the PVQD perception prediction, or a structured unavailable signal.
-
-    Runtime perception failures must never crash analysis, but degrading every
-    failure to ``voice_quality_perception=None`` hides *why* it is missing from
-    UI/API clients. This records a ``metric_evidence["voice_quality_perception"]``
-    reason code so clients can distinguish a disabled model, a missing artifact,
-    a corrupt/schema-drifted artifact, and a runtime prediction failure. The
-    successful path leaves no evidence entry: the prediction itself carries its
-    metadata, and an absent entry means "available".
-    """
-    if not config.enable_voice_quality_perception:
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_disabled",),
-        )
-        return
-    try:
-        prediction = predict_pvqd_voice_quality(result)
-    except PVQDArtifactError:
-        # Present-but-corrupt artifact: an environment defect, not a benign
-        # missing model. Surface it distinctly from a domain prediction failure.
-        logger.exception(
-            "PVQD voice-quality perception artifact is invalid for %s; continuing without it.",
-            file_path,
-        )
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_artifact_invalid",),
-        )
-        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
-        return
-    except Exception:
-        # Domain prediction failure (e.g. feature schema mismatch, model
-        # arithmetic). Isolated so analysis still returns, but flagged.
-        logger.exception(
-            "PVQD voice-quality perception prediction failed for %s; continuing without it.",
-            file_path,
-        )
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_prediction_failed",),
-        )
-        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
-        return
-    if prediction is None:
-        # Preserve specific eligibility refusals from the predictor.
-        result.metric_evidence.setdefault(
-            "voice_quality_perception",
-            MetricEvidence(
-                confidence="unavailable",
-                reasons=("perception_artifact_missing",),
-            ),
-        )
-        return
-    result.voice_quality_perception = prediction
 
 
 def analyze_sound(
