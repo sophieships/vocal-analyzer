@@ -2,6 +2,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
+import { EMBEDDINGS_KEY, REFERENCES_KEY, mergePreferences, mergeSetting } from './import-merge';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
@@ -20,8 +21,6 @@ interface Manifest {
   settings: Array<{ key: string; value: unknown }>;
   artifacts: Artifact[];
 }
-const EMBEDDINGS_KEY = 'speaker-embeddings';
-const REFERENCES_KEY = 'speaker-references';
 const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
 export function validateJson(value: unknown, depth = 0): void {
@@ -171,48 +170,6 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
     }
   }
   return { manifest, artifacts: artifactBlobs };
-}
-
-/*
- * Import merge rules. The browser keeps no modification time per field, so data already saved here
- * may be newer than the backup, and an import never replaces it:
- * - Preferences: a field the destination already has keeps its value. The backup fills only absent
- *   display fields, layout surfaces, per-surface display fields and per-metric target overrides.
- * - Speaker vectors: only rows for sessions this import publishes. Vectors for skipped, deleted or
- *   absent sessions are dropped, so an import never brings back data of a deleted recording.
- * - Speaker references: a backup reference is added when no local reference has the same name.
- * - Any other setting (app config, practice records): written only when the key is absent here.
- * - A practice record or speaker reference deleted here has a tombstone and is never imported, from a
- *   backup of any age.
- */
-type Preferences = PreferencesSnapshot['value'];
-function mergePreferences(local: Preferences, imported: Preferences): Preferences {
-  const value: Preferences = structuredClone(local);
-  for (const section of ['display', 'layout', 'target_overrides'] as const) {
-    if (imported[section]) Object.assign(value, { [section]: { ...imported[section], ...local[section] } });
-  }
-  if (imported.surface_display) {
-    const surfaces = { ...imported.surface_display, ...local.surface_display };
-    for (const surface of Object.keys(surfaces)) surfaces[surface] = { ...imported.surface_display[surface], ...local.surface_display?.[surface] };
-    value.surface_display = surfaces;
-  }
-  return value;
-}
-function mergeSetting(key: string, local: unknown, imported: unknown, published: Set<string>): unknown {
-  if (key === EMBEDDINGS_KEY) {
-    if (local !== undefined && !Array.isArray(local)) return undefined;
-    const rows = (local ?? []) as Array<{ session_id: string }>;
-    const additions = (imported as Array<{ session_id: string }>)
-      .filter(row => published.has(row.session_id) && !rows.some(existing => existing.session_id === row.session_id));
-    return additions.length ? [...rows, ...additions] : undefined;
-  }
-  if (local === undefined) return imported;
-  if (key === REFERENCES_KEY && Array.isArray(local) && Array.isArray(imported)) {
-    const names = new Set(local.map(row => row?.name));
-    const additions = imported.filter(row => typeof row?.name === 'string' && !names.has(row.name));
-    return additions.length ? [...local, ...additions] : undefined;
-  }
-  return undefined;
 }
 
 export async function importArchive(
