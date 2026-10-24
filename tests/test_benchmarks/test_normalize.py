@@ -120,11 +120,22 @@ def test_normalize_entry_converts_stereo_to_mono(monkeypatch, tmp_path: Path) ->
     assert "convert_to_mono" in fake.calls
 
 
-def test_normalize_entry_resamples_non_standard_rate(monkeypatch, tmp_path: Path) -> None:
+def test_normalize_entry_downsamples_to_the_production_rate(monkeypatch, tmp_path: Path) -> None:
     fake = _setup(monkeypatch, tmp_path, sampling_frequency=22_050)
     manifest = _manifest()
     normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
-    assert "resample:44100:50" in fake.calls
+    assert "resample:16000:50" in fake.calls
+
+
+@pytest.mark.parametrize("sampling_frequency", [16_000, 8_000])
+def test_normalize_entry_keeps_audio_at_or_below_16khz_at_its_rate(
+    monkeypatch, tmp_path: Path, sampling_frequency: int
+) -> None:
+    fake = _setup(monkeypatch, tmp_path, sampling_frequency=sampling_frequency)
+    manifest = _manifest()
+    normalize.normalize_entry(manifest, manifest.entries[0], tmp_path / "raw.wav")
+    assert not any(c.startswith("resample") for c in fake.calls)
+    assert "save" in fake.calls
 
 
 def test_normalize_entry_scales_peak_above_threshold(monkeypatch, tmp_path: Path) -> None:

@@ -6,6 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import parselmouth
+
 
 def require_ffmpeg() -> str:
     ffmpeg = shutil.which("ffmpeg")
@@ -17,6 +19,7 @@ def require_ffmpeg() -> str:
 def pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
     ffmpeg = require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    rate = int(parselmouth.Sound(str(input_path)).sampling_frequency)
     result = subprocess.run(
         [
             ffmpeg,
@@ -26,7 +29,7 @@ def pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
             "-i",
             str(input_path),
             "-af",
-            f"asetrate=44100*{ratio},aresample=44100,atempo={1 / ratio}",
+            f"asetrate={rate}*{ratio},aresample={rate},atempo={1 / ratio}",
             str(output_path),
         ],
         capture_output=True,

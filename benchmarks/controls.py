@@ -27,7 +27,7 @@ from benchmarks.paths import CORPUS_DIR, ensure_layout
 from benchmarks.suites import PUBLIC_ROBUSTNESS_ENTRY_IDS, PUBLIC_SMOKE_ENTRY_IDS
 
 RNG_SEED = 20260330
-CONTROL_GENERATOR_VERSION = "v18-robustness-stressors"
+CONTROL_GENERATOR_VERSION = "v19-16khz-normalized"
 
 
 @dataclass(frozen=True)

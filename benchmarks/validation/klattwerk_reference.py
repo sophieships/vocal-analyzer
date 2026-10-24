@@ -13,6 +13,7 @@ import parselmouth
 from scipy.signal import find_peaks
 
 from benchmarks.download import _hash_file
+from benchmarks.normalize import TARGET_SAMPLE_RATE
 
 CHECKER_CONFIG = {"n_formants": 5, "ceiling_hz": 6500.0, "f0_hz": None}
 
@@ -220,7 +221,8 @@ def crop_diagnostics(path: Path, version: str, poles: list[float]) -> dict[str, 
     from klattwerk_analysis import estimate_formants
     from klattwerk_analysis.formants import _evidence_spectrum
 
-    rate, start, stop = {"raw": (48000, 9600, 48000), "normalized": (44100, 8820, 44100)}[version]
+    rate = {"raw": 48000, "normalized": TARGET_SAMPLE_RATE}[version]
+    start, stop = round(0.2 * rate), rate
     sound = parselmouth.Sound(str(path))
     if (
         sound.n_channels != 1

@@ -36,12 +36,12 @@ The headline metrics are the canonical default fields
 (`benchmarks/manifest_public.py`), 11 speakers: CMU Arctic (16 utterances from bdl,
 clb, rms and slt), RAVDESS (16 from actors 01 and 02 across emotions and intensities),
 EmoV-DB (12 from bea, jenie, josh and sam) and Thorsten Voice (6). The reference file is
-the suite's normalized mono 44.1 kHz WAV. The derived controls of that suite are not
+the suite's normalized mono WAV, then at 44.1 kHz (16 kHz since #1030). The derived controls of that suite are not
 included; they are already transformed audio.
 
 **Configuration.** Every analysis uses the default `AnalysisConfig()`, which is what the
-app analyses with: preprocessing on and the formant ceiling search on. This is not the
-pinned benchmark configuration, which turns both off. The first run used the ceiling
+app analyses with: preprocessing on and the formant ceiling search on. The pinned
+benchmark configuration then turned both off. The first run used the ceiling
 search on `main` at commit `d941a0de` (re-run on `35d955a6` with identical results),
 before the formant corridor fix (#484). After #484 merged the suite was run again on
 `main` at `643469dc`; every figure below was reproduced exactly, so the tables hold for

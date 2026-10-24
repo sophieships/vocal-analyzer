@@ -14,8 +14,12 @@ from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
 from benchmarks.validation import ptdb_tug, synthetic_formants
+from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 
-TARGET_SAMPLE_RATE = 44_100
+# The rate production analyses at. Audio above it is downsampled by production's own
+# preprocessing step; audio at or below it keeps its rate, as in production, so a
+# sub-16 kHz corpus still exercises the analyzer's low-sample-rate path.
+TARGET_SAMPLE_RATE = PREPROCESS_TARGET_HZ
 TARGET_PEAK = 0.99
 
 
@@ -31,7 +35,7 @@ def normalize_entry(
     *,
     force: bool = False,
 ) -> Path:
-    """Convert a raw file to mono 44.1 kHz WAV for deterministic analysis."""
+    """Convert a raw file to a mono WAV at production's analysis rate (16 kHz at most)."""
     ensure_layout()
     destination = normalized_path(manifest, entry)
     anchor_provenance = None
@@ -61,8 +65,7 @@ def normalize_entry(
     sound = parselmouth.Sound(str(raw_path))
     if sound.n_channels > 1:
         sound = sound.convert_to_mono()
-    if int(sound.sampling_frequency) != TARGET_SAMPLE_RATE:
-        sound = sound.resample(TARGET_SAMPLE_RATE, 50)
+    sound = preprocess_audio(sound)
     if sound.values.size > 0 and float(abs(sound.values).max()) >= TARGET_PEAK:
         sound.scale_peak(TARGET_PEAK)
 
