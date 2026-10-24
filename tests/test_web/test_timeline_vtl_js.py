@@ -1,0 +1,130 @@
+"""Node-driven tests for the Studio timeline's resonance lane in vocal-tract length.
+
+With Settings' resonance unit at cm the timeline converts the dispersion
+contour and the reference bands through settings-logic.ts `vtlCm`. Instantiates
+TimelineRenderer with canvas/window stubs (no jsdom: the lane is canvas drawing)
+and reads back the recorded draw calls. Skips without node.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+TIMELINE_JS = Path("web/app/studio/timeline.ts")
+WORKER_URL_HOOKS = Path(__file__).parents[1] / "web_golden" / "worker-url.mjs"
+
+HARNESS = r"""
+const assert = require('assert');
+const [p] = process.argv.slice(2);
+
+global.window = {
+  location: { origin: "http://localhost" },
+  devicePixelRatio: 1, addEventListener: function () {},
+};
+const { TimelineRenderer } = require(require("path").resolve(p));
+const { prefs } = require(process.cwd() + "/web/app/prefs.ts");
+
+function noop() {}
+// 9px monospace: about 5.4 px per character.
+const measureText = (text) => ({ width: String(text).length * 5.4 });
+const drawn = [];
+const recordingCtx = new Proxy({}, {
+  get: (_t, name) => (name === 'measureText'
+    ? measureText
+    : (...args) => { drawn.push([name, args]); }),
+  set: (_t, name, value) => { drawn.push(['=' + name, [value]]); return true; },
+});
+const dispRange = {
+  masculine: { low: 800, high: 1000 },
+  androgynous: { low: 1000, high: 1050 },
+  feminine: { low: 1050, high: 1300 },
+};
+const pitchRange = {
+  masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 },
+};
+function renderer() {
+  return new TimelineRenderer({
+    getContext: () => recordingCtx,
+    getBoundingClientRect: () => ({ width: 400, height: 0, left: 0, top: 0 }),
+    addEventListener: noop,
+    style: {},
+  });
+}
+function resonanceLane(tr) {
+  const disp = tr.tracks.disp;
+  const labels = drawn
+    .filter(([n, a]) => n === 'fillText' && a[1] === tr.plotX0 - 4
+      && a[2] >= disp.y && a[2] <= disp.y + disp.h)
+    .map(([, a]) => Number(a[0]))
+    .sort((a, b) => a - b);
+  const title = drawn
+    .filter(([n, a]) => n === 'fillText' && a[1] === 4 && a[2] === disp.y - 12)
+    .map(([, a]) => a[0]);
+  return { labels, title };
+}
+
+// A flip to cm repaints the loaded take with a cm axis, a cm lane label and
+// the contour at 17500 / 1000 Hz = 17.5 cm (#757). The renderer's preferences
+// subscription is captured by constructing it while the store's subscribe is
+// replaced.
+let prefsCb = null;
+const originalPrefsSubscribe = prefs.subscribe;
+const originalPrefsGet = prefs.get;
+prefs.subscribe = (fn) => { prefsCb = fn; };
+const trCm = renderer();
+prefs.subscribe = originalPrefsSubscribe;
+trCm.setData(
+  {
+    duration: 12,
+    pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
+    formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
+  },
+  { pitch: pitchRange, formant_dispersion: dispRange }
+);
+const disp = trCm.tracks.disp;
+drawn.length = 0;
+trCm.render();
+assert.deepStrictEqual(resonanceLane(trCm).title, [disp.label], 'Hz label by default');
+drawn.length = 0;
+prefs.get = () => ({ display: { resonance_unit: 'vtl_cm' } });
+prefsCb();
+const cmLane = resonanceLane(trCm);
+assert.deepStrictEqual(cmLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
+assert.deepStrictEqual(cmLane.labels, [14, 16, 18, 20, 22], 'the resonance axis reads in cm');
+// Scale: the cm reference range (13.5..21.9 cm) padded 8% each side.
+const cmLo = 13.5 - 8.4 * 0.08, cmHi = 21.9 + 8.4 * 0.08;
+const cmY = disp.y + disp.h - ((17.5 - cmLo) / (cmHi - cmLo)) * disp.h;
+assert.ok(
+  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - cmY) < 1e-9).length > 1,
+  'the resonance contour is plotted at its vocal-tract length'
+);
+
+prefs.get = originalPrefsGet;
+
+console.log('OK');
+"""
+
+
+@pytest.mark.requires_node
+def test_timeline_resonance_lane_in_cm(tmp_path: Path) -> None:
+    harness = tmp_path / "harness.cjs"
+    harness.write_text(HARNESS, encoding="utf-8")
+    result = subprocess.run(
+        [
+            "node",
+            "--import",
+            "tsx",
+            "--import",
+            str(WORKER_URL_HOOKS),
+            str(harness),
+            str(TIMELINE_JS),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, f"node harness failed:\n{result.stdout}\n{result.stderr}"
+    assert "OK" in result.stdout
