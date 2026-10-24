@@ -18,6 +18,7 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
+from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries import presentation
@@ -325,6 +326,21 @@ async def delete_session(session_id: str) -> Response:
 
     try:
         analysis_runtime._get_job_store().delete(session.id)
+    except DeleteIntentError as exc:
+        # The delete stopped before its row commit: the session is intact.
+        logger.exception(
+            "Failed to delete session %s; its delete-intent marker could not be written.",
+            session.id,
+        )
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_SESSION_DELETE_FAILED,
+                message="Session could not be deleted because its delete-intent "
+                "marker could not be written; the session was retained so you "
+                "can retry.",
+                status=500,
+            ),
+        ) from exc
     except sqlite3.Error as exc:
         # Row-first delete: a database failure means nothing was deleted and
         # the session remains fully intact. (A failed artifact rmtree after the

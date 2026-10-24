@@ -111,3 +111,34 @@ def test_delete_session_still_rejects_in_flight_jobs(client):
 
         assert resp.status_code == 404, status
         assert analysis_runtime._get_job_store().get(job_id) is not None
+
+
+def test_delete_session_fails_and_retains_the_take_when_the_intent_marker_cannot_be_written(
+    client,
+    monkeypatch,
+):
+    """Without its marker a delete could strand audio no sweep reclaims, so
+    the endpoint fails with the job, its audio and its row in place (#1005)."""
+    _seed_job("held-1", status="held")
+    job_dir = analysis_runtime._get_job_store().jobs_dir / "held-1"
+    real_touch = Path.touch
+
+    def touch(self, *args, **kwargs):
+        if self.name == ".delete-intent":
+            raise OSError(28, "No space left on device")
+        real_touch(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "touch", touch)
+
+    resp = client.delete("/api/v1/sessions/held-1")
+
+    assert resp.status_code == 500
+    body = resp.json()
+    assert body["code"] == "session_delete_failed"
+    assert body["message"] == (
+        "Session could not be deleted because its delete-intent marker could "
+        "not be written; the session was retained so you can retry."
+    )
+    assert (job_dir / "audio.wav").read_bytes() == b"RIFF"
+    assert sorted(p.name for p in job_dir.parent.iterdir()) == ["held-1"]
+    assert analysis_runtime._get_job_store().get("held-1").status == "held"
