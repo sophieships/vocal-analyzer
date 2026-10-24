@@ -9,10 +9,10 @@ from typing import Any
 
 from vocal_analyzer.storage.atomic import locked_file, move_aside_unparseable, read_json_for_rewrite
 from vocal_analyzer.web import preferences
+from vocal_analyzer.web.layout_types import LayoutBlock
 from vocal_analyzer.web.preferences import (
     SCHEMA_VERSION,
     DisplayPrefs,
-    LayoutBlock,
     Preferences,
     PreferencesConflictError,
     SurfaceDisplayPrefs,

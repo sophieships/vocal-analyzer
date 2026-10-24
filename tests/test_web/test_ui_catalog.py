@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from vocal_analyzer.web.preferences import LayoutBlock
+from vocal_analyzer.web.layout_types import LayoutBlock
 from vocal_analyzer.web.ui_catalog import (
     get_surface_catalog,
     validate_layout,

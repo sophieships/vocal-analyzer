@@ -32,6 +32,8 @@ from vocal_analyzer.storage.atomic import (
     atomic_write_text,
 )
 from vocal_analyzer.storage.paths import config_dir_override
+from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.ui_catalog import sanitize_layout
 
 logger = logging.getLogger(__name__)
 
@@ -49,11 +51,6 @@ TIMELINE_ZOOMS: tuple[TimelineZoom, ...] = get_args(TimelineZoom)
 DEFAULT_RESONANCE_UNIT: ResonanceUnit = "dispersion_hz"
 # decision #11: Phrase is the default; Full is a toggle
 DEFAULT_TIMELINE_ZOOM: TimelineZoom = "phrase"
-
-# Surfaces that may carry a saved layout. The catalog (ui_catalog.py) is the
-# authority on legal block ids per surface; this is only the set of valid keys.
-LayoutSurface = Literal["home", "studio", "practice"]
-LAYOUT_SURFACES: tuple[LayoutSurface, ...] = get_args(LayoutSurface)
 
 # Per-surface gender-coding override: "inherit" follows the global
 # config.toml show_classification default; "on"/"off" pin that surface until
@@ -117,34 +114,6 @@ class TargetOverride:
         if self.step_context is not None:
             values["step_context"] = self.step_context
         return values
-
-
-@dataclass(frozen=True)
-class LayoutBlock:
-    """One ordered block on a surface: ``{id, type, fields?}``.
-
-    ``id`` is the unique slot identity, ``type`` selects the block registry
-    render fn, and ``fields`` (optional) holds the metric/field ids shown in the
-    block. Catalog-legality is enforced separately (ui_catalog.validate_layout).
-    """
-
-    id: str
-    type: str
-    fields: tuple[str, ...] = ()
-
-    def __post_init__(self) -> None:
-        if not isinstance(self.id, str) or not self.id:
-            raise ValueError("LayoutBlock.id must be a non-empty string.")
-        if not isinstance(self.type, str) or not self.type:
-            raise ValueError("LayoutBlock.type must be a non-empty string.")
-        if not all(isinstance(f, str) and f for f in self.fields):
-            raise ValueError("LayoutBlock.fields must be non-empty strings.")
-
-    def to_dict(self) -> dict[str, object]:
-        out: dict[str, object] = {"id": self.id, "type": self.type}
-        if self.fields:
-            out["fields"] = list(self.fields)
-        return out
 
 
 @dataclass(frozen=True)
@@ -403,11 +372,6 @@ def _migrate(data: dict[str, object]) -> dict[str, object]:
 def _sanitize_saved_layout(
     layout: Mapping[str, tuple[LayoutBlock, ...]],
 ) -> dict[str, tuple[LayoutBlock, ...]]:
-    # Local import avoids the intentional preferences ↔ catalog type cycle:
-    # ui_catalog imports LayoutBlock, while this tolerant load path consumes
-    # the catalog only after all preference domain types have been defined.
-    from vocal_analyzer.web.ui_catalog import sanitize_layout
-
     sanitized_layout: dict[str, tuple[LayoutBlock, ...]] = {}
     for surface, blocks in layout.items():
         sanitized, corrections = sanitize_layout(surface, blocks)
@@ -479,7 +443,6 @@ def save_preferences(prefs: Preferences, path: Path | None = None) -> Path:
 
 __all__ = [
     "DisplayPrefs",
-    "LayoutBlock",
     "Preferences",
     "PreferencesConflictError",
     "SurfaceDisplayPrefs",
