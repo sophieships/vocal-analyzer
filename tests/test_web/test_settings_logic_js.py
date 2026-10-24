@@ -84,6 +84,12 @@ assert.strictEqual(
   L.resonanceBand({ low: 1000, high: null }, 'vtl_cm'), null, 'incomplete band -> null'
 );
 assert.strictEqual(L.resonanceBand(null, 'vtl_cm'), null, 'no band -> null');
+// vtlBandHint: the Settings help line, one decimal. 17500/1300 = 13.4615 ->
+// 13.46 -> "13.5"; 17500/1175 = 14.8936 -> 14.89 -> "14.9".
+assert.strictEqual(
+  L.vtlBandHint({ low: 1175, high: 1300 }), '≈ 13.5\u201314.9 cm vocal tract', 'feminine band hint'
+);
+assert.strictEqual(L.vtlBandHint({ low: 0, high: 1300 }), null, 'unconvertible band -> no hint');
 // Honesty: a band whose endpoint passes the isNum check but can't convert (a
 // non-positive dispersion -> vtlCm null) is rejected WHOLE, never rendered as a
 // half-null "12.5/null" cm band. Both a zero and a negative low are covered.

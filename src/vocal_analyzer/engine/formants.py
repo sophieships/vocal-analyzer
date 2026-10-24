@@ -44,7 +44,7 @@ from vocal_analyzer.engine.vowel_segments import (
 )
 from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
-    VTL_SPEED_OF_SOUND_CM_S,
+    vtl_cm_from_dispersion,
 )
 from vocal_analyzer.models.results import (
     FormantAggregate,
@@ -105,7 +105,7 @@ def _dispersion_and_vtl(
     """
     if formant_dispersion_hz is None or formant_dispersion_hz <= 0:
         return None, None
-    vtl_cm = round(VTL_SPEED_OF_SOUND_CM_S / (2.0 * formant_dispersion_hz), 2)
+    vtl_cm = vtl_cm_from_dispersion(formant_dispersion_hz)
     if vtl_cm > MAX_CREDIBLE_VTL_CM:
         logger.warning(
             "Discarding implausible VTL %.2f cm (and its dispersion %.3f Hz).",
