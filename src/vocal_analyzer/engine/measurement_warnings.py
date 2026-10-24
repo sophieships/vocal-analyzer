@@ -9,11 +9,11 @@ as per-metric reason codes.
 from __future__ import annotations
 
 from vocal_analyzer.engine.constants import (
-    HIGH_F0_SUPPRESSION_HZ,
     LOW_SAMPLE_RATE_SKIP_HZ,
     RECORDING_QUALITY_WARNING_OPENINGS,
 )
 from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 
 
 def build_measurement_warnings(

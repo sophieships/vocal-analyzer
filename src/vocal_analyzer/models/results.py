@@ -11,6 +11,7 @@ from typing import Literal, TypeAlias, cast
 import numpy as np
 
 from vocal_analyzer.models.acoustics import (
+    HIGH_F0_SUPPRESSION_HZ,
     MAX_CREDIBLE_VTL_CM,
     vtl_cm_from_dispersion,
 )
@@ -792,7 +793,7 @@ class VoiceQualityResult:
         if backing fields are populated — the suppression takes precedence so
         callers don't surface a number the pipeline already flagged as
         unreliable above ``HIGH_F0_SUPPRESSION_HZ`` (see
-        ``engine/voice_quality.py``).
+        ``models/acoustics.py``).
 
         Otherwise dispatches on ``preferred_metric``, then falls back to the
         quality-ordered chain (``h1_a3_db`` →
@@ -1435,15 +1436,12 @@ class AnalysisResult:
         )
         spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
-            # Import locally to avoid a circular dependency with the engine
-            # layer. This legacy rehydration path converts a bare
+            # This legacy rehydration path converts a bare
             # `spectral_tilt` payload (produced before VoiceQualityResult
             # existed) into a VoiceQualityResult, but must honour the high-F0
             # suppression rule: at pitch > HIGH_F0_SUPPRESSION_HZ the raw H1-H2
             # is no longer trustworthy, so promoting it to preferred_metric
             # would silently re-introduce the suppression-bypass bug.
-            from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
-
             pitch_payload = data.get("pitch") or {}
             legacy_median = pitch_payload.get("median") if isinstance(pitch_payload, dict) else None
             if (

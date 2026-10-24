@@ -23,12 +23,6 @@ from typing import Final
 # analyzer actually did.
 LOW_SAMPLE_RATE_SKIP_HZ: Final[int] = 16_000
 
-# Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
-# information (Iseli, Shue & Alwan 2007: above 175 Hz, H1*-H2* depends on F1
-# and shows no significant sex difference) and the corrected pipeline is
-# preferred. When no corrected metric is available, raw H1-H2 is suppressed.
-HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
-
 # Default F0 search bounds for a new analysis, and the range a caller may set.
 DEFAULT_PITCH_FLOOR_HZ: Final[float] = 75.0
 DEFAULT_PITCH_CEILING_HZ: Final[float] = 600.0

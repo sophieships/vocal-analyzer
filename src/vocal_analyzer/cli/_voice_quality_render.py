@@ -28,7 +28,8 @@ The helper emits four distinct row states:
 
 from __future__ import annotations
 
-from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ, LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import AnalysisResult
 
 _CORRECTION_FAILED_NOTE = "Corrected H1-H2 / H1-A3 pipeline failed; showing raw H1-H2 fallback."

@@ -20,7 +20,7 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
@@ -28,11 +28,11 @@ def test_extract_corrected_voice_quality_prefers_h1_a3_when_available(
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
     )
 
@@ -70,7 +70,7 @@ def test_extract_corrected_voice_quality_is_independent_of_the_input_sample_rate
     # must not move the numbers, or preprocessed and --no-preprocess runs of one
     # recording report different values under the same metric name.
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
@@ -78,11 +78,11 @@ def test_extract_corrected_voice_quality_is_independent_of_the_input_sample_rate
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
     )
 
@@ -107,18 +107,18 @@ def test_extract_corrected_voice_quality_returns_none_for_h1_a3_without_f3(
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, None),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, None),
     )
 
@@ -140,7 +140,7 @@ def test_extract_corrected_voice_quality_falls_back_to_raw_when_formants_unavail
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
@@ -206,13 +206,13 @@ def test_extract_corrected_voice_quality_returns_raw_when_correction_fails(
 ) -> None:
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {200.0: 10.0, 400.0: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             parselmouth.PraatError("formant extraction failed")
         ),
@@ -243,13 +243,13 @@ def test_extract_corrected_voice_quality_marks_correction_failed_at_low_f0(
     """At low F0 the raw fallback must record correction_failed=True."""
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {120.0: 10.0, 240.0: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             parselmouth.PraatError("formant extraction failed")
         ),
@@ -276,7 +276,7 @@ def test_extract_corrected_voice_quality_with_empty_voiced_times(
 ) -> None:
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {200.0: 10.0, 400.0: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
@@ -302,7 +302,7 @@ def test_extract_corrected_voice_quality_keeps_low_f0_raw_fallback(
 ) -> None:
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {120.0: 10.0, 240.0: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
@@ -327,7 +327,7 @@ def test_extract_corrected_voice_quality_raw_fallback_at_exactly_175_hz(
     """At exactly 175 Hz the raw fallback path must NOT trigger suppression."""
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {175.0: 10.0, 350.0: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
@@ -351,7 +351,7 @@ def test_extract_corrected_voice_quality_raw_fallback_just_above_175_hz(
     """One step above 175 Hz on the raw fallback path the suppression triggers."""
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {175.1: 10.0, 350.2: 3.0}.get(
             round(target_frequency_hz, 1)
         ),
@@ -376,24 +376,24 @@ def test_extract_corrected_voice_quality_corrected_pipeline_at_exactly_175_hz(
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             175.0: 10.0,
             350.0: 3.0,
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, None),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, None),
     )
     # Force the corrected calculation to drop out so the pipeline must
     # decide between raw fallback and high-F0 suppression.
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude",
+        "vocal_analyzer.engine.voice_quality_correction._correct_harmonic_amplitude",
         lambda *_args, **_kwargs: None,
     )
 
@@ -419,22 +419,22 @@ def test_extract_corrected_voice_quality_corrected_pipeline_just_above_175_hz(
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             175.1: 10.0,
             350.2: 3.0,
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, None),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, None),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude",
+        "vocal_analyzer.engine.voice_quality_correction._correct_harmonic_amplitude",
         lambda *_args, **_kwargs: None,
     )
 
@@ -462,7 +462,7 @@ def test_extract_corrected_voice_quality_retires_residual_for_all_levels(
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
@@ -470,11 +470,11 @@ def test_extract_corrected_voice_quality_retires_residual_for_all_levels(
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
     )
     rng = np.random.default_rng(99)
@@ -506,7 +506,7 @@ def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unava
     sound = parselmouth.Sound(np.zeros(44_100), sampling_frequency=44_100)
 
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._peak_amplitude_db",
+        "vocal_analyzer.engine.voice_quality_correction._peak_amplitude_db",
         lambda _spectrum, target_frequency_hz, **_kwargs: {
             200.0: 10.0,
             400.0: 3.0,
@@ -514,11 +514,11 @@ def test_extract_corrected_voice_quality_falls_back_to_h1_a3_when_residual_unava
         }.get(round(target_frequency_hz, 1)),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_formants",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_formants",
         lambda *_args, **_kwargs: (500.0, 1500.0, 3000.0),
     )
     monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality._extract_median_bandwidths",
+        "vocal_analyzer.engine.voice_quality_correction._extract_median_bandwidths",
         lambda *_args, **_kwargs: (100.0, 120.0, 150.0),
     )
     monkeypatch.setattr(

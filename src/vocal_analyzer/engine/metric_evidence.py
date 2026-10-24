@@ -10,10 +10,11 @@ from __future__ import annotations
 from typing import Final
 
 from vocal_analyzer.engine.analysis_types import SibilantAnalysisMethod
-from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ, LOW_SAMPLE_RATE_SKIP_HZ
+from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.quality import CLIPPING_WARNING_FRACTION, SNR_WARNING_THRESHOLD_DB
 from vocal_analyzer.engine.sibilants import WordGatedReason
 from vocal_analyzer.engine.voice_quality_correction import HarmonicSkipReason
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import ConfidenceLevel, F0TiltCoherence, MetricEvidence
 
 _CONFIDENCE_ORDER: Final[tuple[ConfidenceLevel, ...]] = (
@@ -309,7 +310,7 @@ def build_metric_evidence(
         When available, uses a flat
         high → low ladder rather than the graduated downgrade resonance
         gets: any of ``high_f0_suppression`` (F0 > 175 Hz, i.e. the
-        ``HIGH_F0_SUPPRESSION_HZ`` constant from voice_quality.py),
+        ``HIGH_F0_SUPPRESSION_HZ`` constant from models/acoustics.py),
         ``low_snr``, or ``correction_failed`` pins confidence at 'low'.
         Stacking multiple caveats still yields 'low' (not 'unavailable'),
         because a value exists and the UI wants to show it flagged.

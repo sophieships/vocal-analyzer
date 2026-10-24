@@ -31,7 +31,6 @@ layers =
 ignore_imports =
     # Known violations
     vocal_analyzer.engine.native_inference -> vocal_analyzer.storage.enrollments
-    vocal_analyzer.models.results -> vocal_analyzer.engine.voice_quality
     vocal_analyzer.web.analysis_runtime -> vocal_analyzer.cli.config
     vocal_analyzer.web.api -> vocal_analyzer.cli.config
     vocal_analyzer.web.references_api -> vocal_analyzer.cli.enrollment_cmd

@@ -8,7 +8,7 @@ read the choice from here.
 
 from __future__ import annotations
 
-from vocal_analyzer.engine.constants import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import AnalysisResult, PreferredMetricName
 
 

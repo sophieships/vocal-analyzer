@@ -13,7 +13,7 @@ and Markdown report.
 from __future__ import annotations
 
 from vocal_analyzer.engine.analyzer import LOW_SAMPLE_RATE_SKIP_HZ
-from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,

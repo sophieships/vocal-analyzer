@@ -101,9 +101,9 @@ def test_extract_ltas_measures_slope_returns_none_when_polyfit_yields_nan(
 ) -> None:
     """A NaN slope from numpy must short-circuit to None instead of
     propagating a non-finite scalar through to VoiceQualityResult."""
-    import vocal_analyzer.engine.voice_quality as vq_module
+    import vocal_analyzer.engine.voice_quality_primitives as primitives
 
-    monkeypatch.setattr(vq_module.np, "polyfit", lambda *_args, **_kwargs: (float("nan"), 0.0))
+    monkeypatch.setattr(primitives.np, "polyfit", lambda *_args, **_kwargs: (float("nan"), 0.0))
     measures = extract_ltas_measures(_white_noise_sound(seed=7))
     assert measures is not None
     assert measures.spectral_slope_db_per_oct is None
@@ -129,9 +129,9 @@ def test_extract_ltas_measures_slope_returns_none_below_min_bins(
     must short-circuit to None instead of attempting a brittle fit on
     too few samples. Lock the contract so a refactor can't loosen the
     floor without flipping a test."""
-    import vocal_analyzer.engine.voice_quality as vq_module
+    import vocal_analyzer.engine.voice_quality_primitives as primitives
 
-    monkeypatch.setattr(vq_module, "_MIN_SLOPE_BINS", 10_000)
+    monkeypatch.setattr(primitives, "_MIN_SLOPE_BINS", 10_000)
     measures = extract_ltas_measures(_white_noise_sound(seed=11))
     assert measures is not None
     assert measures.spectral_slope_db_per_oct is None
@@ -143,12 +143,12 @@ def test_extract_ltas_measures_returns_none_when_to_ltas_raises_praat_error(
     """The TypeError path is covered by the bogus-Sound test above; this
     one exercises the matching parselmouth.PraatError arm of the same
     except clause."""
-    import vocal_analyzer.engine.voice_quality as vq_module
+    import vocal_analyzer.engine.voice_quality_primitives as primitives
 
     def _raise_praat(*_args, **_kwargs) -> None:
         raise parselmouth.PraatError("simulated To Ltas failure")
 
-    monkeypatch.setattr(vq_module.praat, "call", _raise_praat)
+    monkeypatch.setattr(primitives.praat, "call", _raise_praat)
     assert extract_ltas_measures(_white_noise_sound(seed=12)) is None
 
 
@@ -163,7 +163,7 @@ def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatc
     computed independently via numpy polyfit over log2 frequencies, is -4.51
     dB/octave.
     """
-    import vocal_analyzer.engine.voice_quality as vq_module
+    import vocal_analyzer.engine.voice_quality_primitives as primitives
 
     freqs = [100.0, 200.0, 400.0, 600.0, 900.0, 1300.0, 1800.0, 2500.0, 3400.0, 4600.0]
     db_values = [-20.0, -23.0, -26.0, -28.0, -31.0, -33.0, -36.0, -39.0, -42.0, -45.0]
@@ -177,8 +177,8 @@ def test_ltas_spectral_slope_pins_reference_value(monkeypatch: pytest.MonkeyPatc
             return db_values[int(args[0]) - 1]
         raise AssertionError(f"unexpected praat command {command!r}")
 
-    monkeypatch.setattr(vq_module.praat, "call", fake_call)
+    monkeypatch.setattr(primitives.praat, "call", fake_call)
 
-    slope = vq_module._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
+    slope = primitives._ltas_spectral_slope(object(), nyquist_hz=22_050.0)
 
     assert slope == pytest.approx(-4.51)

@@ -1,8 +1,16 @@
 """Shared acoustic constants used across analysis and model validation."""
 
+from typing import Final
+
 VTL_SPEED_OF_SOUND_CM_S = 35_000.0
 # Approximate speed of sound in warm, humid air near vocal tract conditions.
 MAX_CREDIBLE_VTL_CM = 25.0
+
+# Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
+# information (Iseli, Shue & Alwan 2007: above 175 Hz, H1*-H2* depends on F1
+# and shows no significant sex difference) and the corrected pipeline is
+# preferred. When no corrected metric is available, raw H1-H2 is suppressed.
+HIGH_F0_SUPPRESSION_HZ: Final[float] = 175.0
 
 
 def vtl_cm_from_dispersion(dispersion_hz: float) -> float:

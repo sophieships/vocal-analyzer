@@ -10,13 +10,15 @@ import pytest
 
 from tests.helpers.resonator import reference_resonator_db
 from vocal_analyzer.engine.voice_quality import (
-    _correct_harmonic_amplitude,
-    _extract_median_bandwidths,
     _extract_per_frame_h1_star_and_rms,
-    _formant_correction_db,
-    _peak_amplitude_db_from_fft,
     extract_cpps,
     extract_perturbation_measures,
+)
+from vocal_analyzer.engine.voice_quality_primitives import (
+    _correct_harmonic_amplitude,
+    _extract_median_bandwidths,
+    _formant_correction_db,
+    _peak_amplitude_db_from_fft,
 )
 
 
@@ -375,8 +377,12 @@ def test_per_frame_glide_uses_own_f0_and_formants(monkeypatch):
         def get_bandwidth_at_time(self, index, time):
             return 100 * index + time * 10
 
-    monkeypatch.setattr("vocal_analyzer.engine.voice_quality._peak_amplitude_db_from_fft", peak)
-    monkeypatch.setattr("vocal_analyzer.engine.voice_quality._correct_harmonic_amplitude", correct)
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality_spectra._peak_amplitude_db_from_fft", peak
+    )
+    monkeypatch.setattr(
+        "vocal_analyzer.engine.voice_quality_spectra._correct_harmonic_amplitude", correct
+    )
     frames = _extract_per_frame_h1_star_and_rms(sound, f0, times, [(500, 100)], formant=Formant())
     assert targets == [(100, 25), (200, 50), (400, 100), (600, 150)]
     assert pairs_used == [[(510, 101)], [(530, 103)], [(550, 105)], [(560, 106)]]
