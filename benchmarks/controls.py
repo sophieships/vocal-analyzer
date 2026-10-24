@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -15,6 +14,7 @@ from typing import cast
 import numpy as np
 import parselmouth
 
+from benchmarks.ffmpeg_transforms import pitch_shift, require_ffmpeg
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.models import (
     VALID_CONTROL_FORMATS,
@@ -687,13 +687,6 @@ def _save_wav(samples: np.ndarray, sample_rate: int, destination: Path) -> None:
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV)
 
 
-def _require_ffmpeg() -> str:
-    ffmpeg = shutil.which("ffmpeg")
-    if ffmpeg is None:
-        raise FileNotFoundError("ffmpeg is required to build MP3 and pitch-shift controls.")
-    return ffmpeg
-
-
 def _mp3_transcode(input_path: Path, output_path: Path) -> None:
     _mp3_transcode_with_bitrate(input_path, output_path, bitrate_kbps=None)
 
@@ -704,7 +697,7 @@ def _mp3_transcode_with_bitrate(
     *,
     bitrate_kbps: int | None,
 ) -> None:
-    ffmpeg = _require_ffmpeg()
+    ffmpeg = require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     codec_options = ["-qscale:a", "4"] if bitrate_kbps is None else ["-b:a", f"{bitrate_kbps}k"]
     result = subprocess.run(
@@ -730,7 +723,7 @@ def _mp3_transcode_with_bitrate(
 
 
 def _mulaw_transcode(input_path: Path, output_path: Path) -> None:
-    ffmpeg = _require_ffmpeg()
+    ffmpeg = require_ffmpeg()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     result = subprocess.run(
         [
@@ -750,30 +743,6 @@ def _mulaw_transcode(input_path: Path, output_path: Path) -> None:
     if result.returncode != 0:
         raise RuntimeError(
             f"ffmpeg mu-law transcode failed (exit {result.returncode}): {result.stderr.strip()}"
-        )
-
-
-def _pitch_shift(input_path: Path, output_path: Path, ratio: float) -> None:
-    ffmpeg = _require_ffmpeg()
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [
-            ffmpeg,
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(input_path),
-            "-af",
-            f"asetrate=44100*{ratio},aresample=44100,atempo={1 / ratio}",
-            str(output_path),
-        ],
-        capture_output=True,
-        text=True,
-    )
-    if result.returncode != 0:
-        raise RuntimeError(
-            f"ffmpeg pitch shift failed (exit {result.returncode}): {result.stderr.strip()}"
         )
 
 
@@ -940,9 +909,9 @@ CONTROL_BUILDERS: dict[str, Callable[[Path, Path], None]] = {
     ),
     # These ratios intentionally straddle the masculine/androgynous boundary so
     # the controls stay useful as classification drift detectors.
-    "control-boundary-cmu-bdl-a0001-165hz": partial(_pitch_shift, ratio=1.375),
-    "control-boundary-cmu-slt-a0001-170hz": partial(_pitch_shift, ratio=0.81),
-    "control-high-f0-cmu-bdl-a0001-220hz": partial(_pitch_shift, ratio=1.83),
+    "control-boundary-cmu-bdl-a0001-165hz": partial(pitch_shift, ratio=1.375),
+    "control-boundary-cmu-slt-a0001-170hz": partial(pitch_shift, ratio=0.81),
+    "control-high-f0-cmu-bdl-a0001-220hz": partial(pitch_shift, ratio=1.83),
     "control-room-mild-cmu-rms-a0010": partial(
         _room_response_variant,
         wet_mix=0.18,
