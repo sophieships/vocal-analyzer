@@ -76,6 +76,8 @@ jobs:
           node-version: "24"
       - run: uv sync --dev --python 3.11
       - run: npm ci
+      - name: Check import contracts
+        run: make fitness
       - name: Fail if an architecture metric regressed
         run: make metrics-ratchet
 
