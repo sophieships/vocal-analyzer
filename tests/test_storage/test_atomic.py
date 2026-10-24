@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import errno
+import logging
 import os
 import stat
 import threading
@@ -9,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.storage.atomic import atomic_write_text, locked_file
+from tests.helpers.fsync_trace import FsyncTrace
+from vocal_analyzer.storage import atomic
+from vocal_analyzer.storage.atomic import atomic_write_text, locked_file, move_aside_unparseable
 
 
 def test_atomic_write_text_creates_file_and_leaves_no_tmp(tmp_path: Path) -> None:
@@ -79,7 +83,8 @@ def test_atomic_write_text_private_mode_survives_a_permissive_stale_temp(
     real_fsync = os.fsync
 
     def spy_fsync(fd: int) -> None:
-        observed.append(stat.S_IMODE(stale.stat().st_mode))
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            observed.append(stat.S_IMODE(stale.stat().st_mode))
         real_fsync(fd)
 
     monkeypatch.setattr(os, "fsync", spy_fsync)
@@ -104,7 +109,8 @@ def test_atomic_write_text_private_mode_is_private_during_the_write(
     real_fsync = os.fsync
 
     def spy_fsync(fd: int) -> None:
-        observed.append(stat.S_IMODE(tmp.stat().st_mode))
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            observed.append(stat.S_IMODE(tmp.stat().st_mode))
         real_fsync(fd)
 
     monkeypatch.setattr(os, "fsync", spy_fsync)
@@ -138,7 +144,8 @@ def test_atomic_write_text_private_mode_survives_an_unremovable_stale_temp(
     real_fsync = os.fsync
 
     def spy_fsync(fd: int) -> None:
-        observed.append(stat.S_IMODE(stale.stat().st_mode))
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            observed.append(stat.S_IMODE(stale.stat().st_mode))
         real_fsync(fd)
 
     monkeypatch.setattr(os, "fsync", spy_fsync)
@@ -295,3 +302,98 @@ def test_locked_file_is_mutually_exclusive_across_threads(tmp_path: Path) -> Non
 
     # The contender entered strictly after the main thread had finished holding.
     assert order == ["main-entered", "main-still-holding", "second-entered"]
+
+
+def test_atomic_write_text_fsyncs_the_parent_directory_after_the_replace(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The rename is durable only once the directory holding it is fsync'd:
+    data first, then the replace, then the parent, whose descriptor is closed."""
+    (tmp_path / "data").mkdir()
+    trace = FsyncTrace(monkeypatch)
+
+    atomic_write_text(tmp_path / "data" / "prefs.json", "{}\n")
+
+    assert trace.events == [
+        ("fsync", tmp_path / "data" / "prefs.json.tmp"),
+        ("replace", tmp_path / "data" / "prefs.json"),
+        ("fsync", tmp_path / "data"),
+    ]
+    assert trace.closed == [tmp_path / "data"]
+
+
+def test_atomic_write_text_fsyncs_each_directory_it_creates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A created directory's entry lives in its parent, so creating a/b fsyncs
+    tmp_path (for a) and a (for b) before the file's own write."""
+    trace = FsyncTrace(monkeypatch)
+
+    atomic_write_text(tmp_path / "a" / "b" / "x.json", "{}\n")
+
+    assert trace.fsynced() == [
+        tmp_path,
+        tmp_path / "a",
+        tmp_path / "a" / "b" / "x.json.tmp",
+        tmp_path / "a" / "b",
+    ]
+
+
+def test_move_aside_unparseable_fsyncs_the_parent_directory(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    target = tmp_path / "records.json"
+    target.write_text("{not json")
+    trace = FsyncTrace(monkeypatch)
+
+    aside = move_aside_unparseable(target)
+
+    assert trace.events == [("replace", aside), ("fsync", tmp_path)]
+
+
+def test_unsupported_directory_fsync_warns_once_and_keeps_the_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Some filesystems reject fsync on a directory (EINVAL). The replace has
+    already landed by then, so the write stands and the store logs one warning."""
+    real_fsync = os.fsync
+
+    def no_directory_fsync(fd: int) -> None:
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise OSError(errno.EINVAL, "Invalid argument")
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", no_directory_fsync)
+    monkeypatch.setattr(atomic, "_directory_fsync_warned", False)
+
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.storage.atomic"):
+        atomic_write_text(tmp_path / "one.json", "1\n")
+        atomic_write_text(tmp_path / "two.json", "2\n")
+
+    assert (tmp_path / "one.json").read_text() == "1\n"
+    assert (tmp_path / "two.json").read_text() == "2\n"
+    assert len(caplog.records) == 1
+
+
+def test_directory_fsync_io_error_propagates(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An EIO from the directory fsync means the rename may not be on disk;
+    the caller must see it."""
+    real_fsync = os.fsync
+
+    def failing_directory_fsync(fd: int) -> None:
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise OSError(errno.EIO, "Input/output error")
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", failing_directory_fsync)
+
+    with pytest.raises(OSError, match="Input/output error"):
+        atomic_write_text(tmp_path / "one.json", "1\n")
