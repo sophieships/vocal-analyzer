@@ -165,7 +165,7 @@ provenance or records `git.dirty: true`. The only exception is the local-only
 
 `benchmarks.compare bless` copies a run into a bundle; the rest of the procedure is
 manual. Name the baseline `<suite>-v<N+1>-<change>` (for example
-`sustained-vowel-v18-<change>`), never an earlier name such as `public-seed-v1`.
+`sustained-vowel-v20-<change>`), never an earlier name such as `public-seed-v1`.
 
 1. Commit every change, including control warning expectations in
    `benchmarks/controls.py` (they are evaluated at compare time), and run the suite with
