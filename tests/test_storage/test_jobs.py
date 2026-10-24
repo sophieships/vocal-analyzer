@@ -436,7 +436,7 @@ def test_delete_if_status_never_touches_the_directory_on_a_status_mismatch(
     def boom(path: object, *args: object, **kwargs: object) -> None:
         raise AssertionError("rmtree must not run on a status mismatch")
 
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+    monkeypatch.setattr("shutil.rmtree", boom)
     assert store.delete_if_status("q1", "error") is False
     assert (tmp_path / "jobs" / "q1").exists()
 
@@ -453,7 +453,7 @@ def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
     def boom(*_args: object, **_kwargs: object) -> None:
         raise OSError("simulated EBUSY")
 
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", boom)
+    monkeypatch.setattr("shutil.rmtree", boom)
 
     assert store.delete("saved1") is True
 
@@ -464,7 +464,7 @@ def test_delete_defers_failed_artifact_cleanup_to_the_orphan_sweep(
     trash = [p for p in (tmp_path / "jobs").iterdir() if ".deleting-" in p.name]
     assert len(trash) == 1
 
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", real_rmtree)
+    monkeypatch.setattr("shutil.rmtree", real_rmtree)
     store.sweep_orphan_job_dirs()
     assert [p for p in (tmp_path / "jobs").iterdir() if ".deleting-" in p.name] == []
 

@@ -2267,7 +2267,7 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
             raise OSError("simulated EBUSY: file is locked")
         return real_rmtree(path, *args, **kwargs)
 
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.shutil.rmtree", flaky_rmtree)
+    monkeypatch.setattr("shutil.rmtree", flaky_rmtree)
 
     store = analysis_runtime._get_job_store()
     jobs_dir = audio.parent.parent
