@@ -243,8 +243,17 @@ metrics-baseline: ## Move the metrics baseline to every metric that improved at 
 	$(REPO_GATES) metrics tighten
 	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
 
+# Import contracts with known-violation lists: .importlinter's ignore_imports for Python
+# (import-linter fails on an entry that no longer matches) and the dependency-cruiser
+# baseline for web/app (its config makes a stale entry an error). Both lists can only shrink.
+.PHONY: fitness
+fitness: $(NODE_DEPS) ## Check the Python and TypeScript import contracts against their known violations
+	PYTHONPATH=src:. uv run lint-imports
+	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
+		--ignore-known web/.dependency-cruiser-known-violations.json --output-type err-long web/app
+
 .PHONY: verify
-verify: check-hooks gates lint typecheck web-typecheck web-build web-test check-contracts test ## Run standard local verification
+verify: check-hooks gates lint typecheck fitness web-typecheck web-build web-test check-contracts test ## Run standard local verification
 
 .PHONY: verify-benchmark
 verify-benchmark: ## Run repeated verification with timing/inventory telemetry (RUNS=10)
@@ -256,7 +265,7 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
+ci: lint typecheck fitness web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
 
 .PHONY: test-coverage
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary

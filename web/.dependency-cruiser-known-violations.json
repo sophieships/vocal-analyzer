@@ -1,0 +1,172 @@
+[
+  {
+    "type": "dependency",
+    "from": "web/app/application/device.ts",
+    "to": "web/app/web-locks.ts",
+    "unresolvedTo": "../web-locks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "adapters-import-no-views"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/application/http.ts",
+    "to": "web/app/auth-fetch.ts",
+    "unresolvedTo": "../auth-fetch",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "adapters-import-no-views"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/application/targets.ts",
+    "to": "web/app/packages/manifest.ts",
+    "unresolvedTo": "../packages/manifest",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "application-kernel-is-a-leaf"
+    }
+  },
+  {
+    "type": "cycle",
+    "from": "web/app/home.ts",
+    "to": "web/app/studio/app.ts",
+    "unresolvedTo": "./studio/app",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "web/app/studio/app.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      },
+      {
+        "name": "web/app/home.ts",
+        "dependencyTypes": [
+          "local",
+          "import"
+        ]
+      }
+    ]
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/packages/controls.ts",
+    "to": "web/app/device-logic.ts",
+    "unresolvedTo": "../device-logic",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "packages-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/packages/controls.ts",
+    "to": "web/app/dom-helpers.ts",
+    "unresolvedTo": "../dom-helpers",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "packages-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/packages/installer.ts",
+    "to": "web/app/web-locks.ts",
+    "unresolvedTo": "../web-locks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "packages-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/storage/store.ts",
+    "to": "web/app/web-locks.ts",
+    "unresolvedTo": "../web-locks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "storage-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/storage/takes.ts",
+    "to": "web/app/web-locks.ts",
+    "unresolvedTo": "../web-locks",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "storage-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/worker/acoustic.worker.ts",
+    "to": "web/app/inference/speaker-feature-worker.ts",
+    "unresolvedTo": "../inference/speaker-feature-worker",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "worker-imports-below-only"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "web/app/worker/live-capture.ts",
+    "to": "web/app/practice/take-context.ts",
+    "unresolvedTo": "../practice/take-context",
+    "dependencyTypes": [
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "worker-imports-below-only"
+    }
+  }
+]
