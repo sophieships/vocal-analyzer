@@ -23,7 +23,6 @@ from benchmarks.controls import (
 )
 from benchmarks.history import append_history, build_history_record
 from benchmarks.models import (
-    AnalysisPayload,
     BenchmarkEntryMetadata,
     BenchmarkFailureRow,
     BenchmarkResultRow,
@@ -42,6 +41,7 @@ from benchmarks.reporting import (
     timestamp_slug,
     write_json,
 )
+from benchmarks.result_payloads import AnalysisPayload
 from benchmarks.suites import (
     as_corridor,
     corridor_choices,
