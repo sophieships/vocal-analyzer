@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, TypeAlias
 
@@ -64,12 +64,8 @@ from vocal_analyzer.engine.sibilants import (
     extract_sibilant_moments_phone_gated,
     extract_sibilant_moments_word_gated,
 )
-from vocal_analyzer.engine.voice_quality import (
-    extract_corrected_voice_quality,
-    extract_cpps,
-    extract_ltas_measures,
-    extract_perturbation_measures,
-)
+from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
+from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
 from vocal_analyzer.engine.voice_quality_correction import (
     HarmonicSkipReason,
     harmonic_skip_reason,
@@ -86,7 +82,6 @@ from vocal_analyzer.models.results import (
     MetricEvidence,
     PitchResult,
     SpeakerSimilarityResult,
-    VoiceQualityResult,
 )
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
@@ -314,42 +309,12 @@ def analyze_workspace(
             voiced_times=voiced_info.voiced_times,
         )
     has_harmonic_quality = voice_quality is not None
-    # Complement extractors validate their own inputs independently of H1-H2.
-    voice_quality = voice_quality or VoiceQualityResult()
-    cpps_db = extract_cpps(sound)
-    if cpps_db is not None:
-        voice_quality = replace(voice_quality, cpps_db=cpps_db)
-    ltas_measures = extract_ltas_measures(sound)
-    if ltas_measures is not None:
-        voice_quality = replace(
-            voice_quality,
-            alpha_ratio_db=ltas_measures.alpha_ratio_db,
-            hammarberg_index_db=ltas_measures.hammarberg_index_db,
-            spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
-        )
-    perturbation_measures = extract_perturbation_measures(
+    voice_quality = add_complement_measures(
         sound,
+        voice_quality,
         pitch_floor_hz=workspace.effective_pitch_floor_hz,
         pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
     )
-    if perturbation_measures is not None:
-        voice_quality = replace(
-            voice_quality,
-            jitter_local_percent=perturbation_measures.jitter_local_percent,
-            shimmer_local_percent=perturbation_measures.shimmer_local_percent,
-        )
-    if not has_harmonic_quality and all(
-        value is None
-        for value in (
-            voice_quality.cpps_db,
-            voice_quality.alpha_ratio_db,
-            voice_quality.hammarberg_index_db,
-            voice_quality.spectral_slope_db_per_oct,
-            voice_quality.jitter_local_percent,
-            voice_quality.shimmer_local_percent,
-        )
-    ):
-        voice_quality = None
     sibilants = None
     sibilant_word_gated_reason: WordGatedReason | None = None
     if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
