@@ -1,10 +1,8 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
-import { readableSummaryOf } from './types';
-import type { StoredJob } from './types';
+import { readableSummaryOf, STORE_NAMES } from './types';
+import type { StoreName, StoredJob } from './types';
 
-export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
-export type StoreName = typeof STORE_NAMES[number];
 export function request<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);

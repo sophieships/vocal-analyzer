@@ -3,6 +3,7 @@ import type { AnalysisSettings, Contracts } from '../application/contracts';
 import { session_headline_keys } from '../application/catalog.json';
 import type { SessionSummary } from '../application/generated';
 import { sessionHeadlines } from '../application/headlines';
+import type { BlobRepository } from './blobs';
 
 export interface AnalysisProvenance {
   settings: AnalysisSettings;
@@ -141,4 +142,25 @@ export function normalizePracticeRecord(value: unknown): Contracts['PracticeReco
     }
   }
   return record;
+}
+
+export const STORE_NAMES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'preferences', 'settings', 'models', 'staging'] as const;
+export type StoreName = typeof STORE_NAMES[number];
+
+/**
+ * The members of the store class in store.ts that the archive, model and practice-record modules use.
+ * They take this interface, so they do not import store.ts, which imports them.
+ */
+export interface BrowserStore {
+  readonly database: IDBDatabase;
+  readonly blobs: BlobRepository;
+  readonly now: () => number;
+  changed(change: StoreChange): void;
+  read<T>(name: StoreName, key: string): Promise<T | undefined>;
+  stageBlob(blob: Blob): Promise<string>;
+  publishStaged(tx: IDBTransaction, ids: string[]): Promise<void>;
+  discardStaged(ids: string[]): Promise<void>;
+  findAnalysis(tx: IDBTransaction, id: string | null | undefined): Promise<StoredJob | StoredSession | undefined>;
+  getPreferences(): Promise<PreferencesSnapshot>;
+  collectGarbage(): Promise<void>;
 }

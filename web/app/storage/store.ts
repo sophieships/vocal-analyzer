@@ -3,11 +3,11 @@ import type { Contracts, ErrorInfo } from '../application/contracts';
 import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
-import type { StoreName } from './database';
 import { validatePreferences, validatePreferencesPatch } from './preferences';
-import { isCurrentSummary, missing, readableSummaryOf, summaryOf, unreadableSummaryOf, validateProvenance } from './types';
+import { isCurrentSummary, missing, summaryOf, validateProvenance } from './types';
+import { repairSummaries, summaryFor } from './session-summaries';
 import { speakerSettingToStore } from './speaker-settings';
-import type { AnalysisProvenance, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoredJob, StoredSession, StoredSessionSummary } from './types';
+import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { exportArchive, importArchive, validateJson } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
@@ -37,7 +37,7 @@ export async function openBrowserStore(options: StoreOptions = {}): Promise<Brow
   return store;
 }
 
-export class BrowserStore {
+export class BrowserStore implements StoreMembers {
   private listeners = new Set<(change: StoreChange) => void>();
   /** OPFS files found by the last garbage collection with no database row or staging record. */
   unindexedFiles: string[] = [];
@@ -279,7 +279,7 @@ export class BrowserStore {
       for (const id of ids.map(String)) {
         let row = byId.get(id);
         if (!row || !isCurrentSummary(row)) {
-          row = this.summaryFor(id, await request(sessions.get(id)));
+          row = summaryFor(id, await request(sessions.get(id)));
           stale.push(id);
         }
         rows.push(row);
@@ -288,24 +288,8 @@ export class BrowserStore {
     });
     validate('SessionList', { items: rows.map(row => row.summary), next_cursor: null });
     for (const row of rows) if (row.analysis) validate('AnalysisReport', { analysis: row.analysis });
-    if (stale.length) await this.repairSummaries(stale).catch(() => undefined);
+    if (stale.length) await repairSummaries(this.database, stale).catch(() => undefined);
     return rows.sort((a, b) => b.summary.timestamp.localeCompare(a.summary.timestamp) || a.summary.id.localeCompare(b.summary.id));
-  }
-  private summaryFor(id: string, session: unknown): StoredSessionSummary {
-    return readableSummaryOf(session) ?? unreadableSummaryOf(id, session);
-  }
-  /** Rebuilds each summary from the session row as it is now, so a session saved since the list read keeps its own summary. */
-  private async repairSummaries(ids: string[]): Promise<void> {
-    await transaction(this.database, ['sessions', 'session_summaries'], 'readwrite', async tx => {
-      const sessions = tx.objectStore('sessions');
-      const summaries = tx.objectStore('session_summaries');
-      for (const id of ids) {
-        const current: StoredSessionSummary | undefined = await request(summaries.get(id));
-        if (current && isCurrentSummary(current)) continue;
-        const session: unknown = await request(sessions.get(id));
-        if (session !== undefined) await request(summaries.put(this.summaryFor(id, session), id));
-      }
-    });
   }
   async listSessionIds(): Promise<string[]> {
     return transaction(this.database, ['sessions'], 'readonly', async tx => (await request(tx.objectStore('sessions').getAllKeys())).map(String));
