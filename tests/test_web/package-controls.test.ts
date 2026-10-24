@@ -55,7 +55,7 @@ test('removal waits only for the analysis or live recording that holds the packa
   const { installer, id } = await installedPackage(t);
   const { createPackageControls } = await import('../../web/app/packages/controls');
   let changes = 0;
-  const controls = createPackageControls({ id, manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer, onChange: () => { changes++; } });
+  const { element: controls } = createPackageControls({ id, manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer, onChange: () => { changes++; } });
   document.body.append(controls);
   const remove = [...controls.querySelectorAll('button')].find(button => button.textContent === 'Remove package')!;
   await until(() => !remove.hidden, 'the installed package to show its Remove button');
@@ -83,7 +83,7 @@ test('a package without an install source offers removal only', async t => {
   const document = page(t);
   const { installer, id } = await installedPackage(t);
   const { createPackageControls } = await import('../../web/app/packages/controls');
-  const controls = createPackageControls({ id, title: 'Model package runtime-model (version 1)', installer });
+  const { element: controls } = createPackageControls({ id, title: 'Model package runtime-model (version 1)', installer });
   document.body.append(controls);
   const visible = () => [...controls.querySelectorAll('button')].filter(button => !button.hidden).map(button => button.textContent);
   await until(() => visible().includes('Remove package'), 'the installed package to show its Remove button');
@@ -107,7 +107,7 @@ test('a status read that began before a removal and finishes after it does not b
     remove: async () => {},
   } as unknown as PackageInstaller;
   const { createPackageControls } = await import('../../web/app/packages/controls');
-  const controls = createPackageControls({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer });
+  const { element: controls } = createPackageControls({ id: 'runtime-model', manifestUrl: 'https://app.test/runtime/manifest.json', title: 'Analysis runtime', installer });
   document.body.append(controls);
   const status = controls.querySelector('p[role=status]')!;
   const button = (name: string) => [...controls.querySelectorAll('button')].find(item => item.textContent === name)!;

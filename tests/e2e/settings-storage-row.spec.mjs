@@ -51,3 +51,26 @@ test('Export backup clicked as soon as Settings opens downloads a backup', async
   await page.getByRole('button', { name: 'Export backup' }).click();
   expect((await downloaded).suggestedFilename()).toMatch(/^vocal-analyzer-backup-.+\.vab$/);
 });
+
+// The targets, the storage row and the packages fill in as Settings loads. Settings is shown once
+// they have, so a control further down is already where it stays when it can first be pressed.
+test('Settings shows the practice reminder button where it stays once Settings has loaded', async ({ page }) => {
+  await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
+  await page.addInitScript(() => {
+    window.reminderTops = [];
+    const sample = () => {
+      const button = [...document.querySelectorAll('button')].find(item => item.textContent === 'Add a practice reminder');
+      if (button?.checkVisibility()) {
+        const top = button.getBoundingClientRect().top + window.scrollY;
+        if (window.reminderTops.at(-1) !== top) window.reminderTops.push(top);
+      }
+      requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
+  await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
+  await expect(page.getByText('Speaking pitch (median F0)')).toBeVisible();
+  await expect(page.getByText(USAGE)).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Analysis runtime source code and licenses' })).toBeVisible();
+  expect(await page.evaluate(() => window.reminderTops)).toHaveLength(1);
+});
