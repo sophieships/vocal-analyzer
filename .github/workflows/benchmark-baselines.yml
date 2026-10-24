@@ -143,8 +143,8 @@ jobs:
 
       - name: Compute cache keys
         run: |
-          echo "CORPUS_KEY=$(uv run python -c 'import os; from benchmarks.paths import corpus_cache_key; print(corpus_cache_key(os.environ["SUITE"], os.environ["SUBSET"]))')" >> "$GITHUB_ENV"
-          echo "NORMALIZED_KEY=$(uv run python -c 'import os; from benchmarks.paths import normalized_cache_key; print(normalized_cache_key(os.environ["SUITE"], os.environ["SUBSET"]))')" >> "$GITHUB_ENV"
+          echo "CORPUS_KEY=$(uv run python -c 'import os; from benchmarks.paths import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key(os.environ["SUITE"], os.environ["SUBSET"], manifest_for_subset(os.environ["SUITE"], os.environ["SUBSET"])))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'import os; from benchmarks.paths import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key(os.environ["SUITE"], os.environ["SUBSET"], manifest_for_subset(os.environ["SUITE"], os.environ["SUBSET"])))')" >> "$GITHUB_ENV"
 
       # Restore/save are split (instead of actions/cache) so a failed or
       # timed-out run still checkpoints whatever it materialized — already

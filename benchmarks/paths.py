@@ -9,6 +9,8 @@ from pathlib import Path
 
 from platformdirs import user_cache_path, user_data_path
 
+from benchmarks.models import SuiteManifest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 BENCHMARKS_DIR = REPO_ROOT / "benchmarks"
 IS_CHECKOUT = (REPO_ROOT / "pyproject.toml").is_file()
@@ -53,10 +55,7 @@ def _source_hash(module_name: str) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _archive_cache_payload(suite: str, subset: str) -> list[dict[str, object]]:
-    from benchmarks.suites import manifest_for_subset
-
-    manifest = manifest_for_subset(suite, subset)
+def _archive_cache_payload(manifest: SuiteManifest) -> list[dict[str, object]]:
     entries_by_archive: dict[str, list[str]] = {}
     for entry in manifest.entries:
         entries_by_archive.setdefault(entry.archive_key, []).append(entry.entry_id)
@@ -78,9 +77,12 @@ def _archive_cache_payload(suite: str, subset: str) -> list[dict[str, object]]:
     return payload
 
 
-def corpus_cache_key(suite: str, subset: str) -> str:
-    """Return a stable cache key for raw corpus material touched by a subset."""
-    payload = _archive_cache_payload(suite, subset)
+def corpus_cache_key(suite: str, subset: str, manifest: SuiteManifest) -> str:
+    """Return a stable cache key for raw corpus material touched by a subset.
+
+    ``manifest`` is the subset's manifest, from ``suites.manifest_for_subset``.
+    """
+    payload = _archive_cache_payload(manifest)
     digest = hashlib.sha256(
         json.dumps(
             {"cache_version": BENCHMARK_CACHE_VERSION, "archives": payload},
@@ -91,10 +93,10 @@ def corpus_cache_key(suite: str, subset: str) -> str:
     return f"corpus-{suite}-{subset}-{digest[:16]}"
 
 
-def normalized_cache_key(suite: str, subset: str) -> str:
+def normalized_cache_key(suite: str, subset: str, manifest: SuiteManifest) -> str:
     """Return a cache key for normalized audio derived from raw corpus material."""
     payload = {
-        "corpus": corpus_cache_key(suite, subset),
+        "corpus": corpus_cache_key(suite, subset, manifest),
         "normalize_source_sha256": _source_hash("normalize"),
     }
     digest = hashlib.sha256(

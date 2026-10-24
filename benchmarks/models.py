@@ -22,6 +22,7 @@ ArchiveFormat = Literal[
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
 Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
+Lane = Literal["public-open", "public-extended", "gold-standard", "private-local"]
 ComparisonMismatchReason = Literal[
     "missing_in_second_run",
     "payload_mismatch",
@@ -706,3 +707,20 @@ class SuiteManifest:
             "entries": [asdict(entry) for entry in self.entries],
             "metric_tolerances": dict(self.metric_tolerances),
         }
+
+
+def suite_lane(suite_name: str, manifest: SuiteManifest) -> Lane:
+    """Classify a suite by the most restrictive archive license its manifest uses."""
+    if suite_name == "private-local":
+        return "private-local"
+    if suite_name in {"gold-standard", "pvqd-pilot", "klattwerk-anchors"}:
+        return "gold-standard"
+    for spec in manifest.archives.values():
+        if (
+            spec.license_spdx is None
+            or spec.commercial_use is not True
+            or spec.redistribution not in {"free", "attribution"}
+            or spec.license_spdx == "CC-BY-NC-SA-4.0"
+        ):
+            return "public-extended"
+    return "public-open"

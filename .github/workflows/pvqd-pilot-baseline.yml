@@ -58,8 +58,8 @@ jobs:
 
       - name: Compute PVQD cache keys
         run: |
-          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
-          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("pvqd-pilot", "all"))')" >> "$GITHUB_ENV"
+          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key("pvqd-pilot", "all", manifest_for_subset("pvqd-pilot", "all")))')" >> "$GITHUB_ENV"
 
       # Restore/save are split (instead of actions/cache) so a failed or
       # timed-out run still checkpoints whatever it materialized — entries

@@ -32,12 +32,8 @@ def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
     )
 
     monkeypatch.setattr(paths, "_source_hash", lambda _module_name: "source")
-    monkeypatch.setattr(
-        "benchmarks.suites.manifest_for_subset",
-        lambda _suite, _subset: manifest,
-    )
-    first = corpus_cache_key("suite", "all")
-    normalized = normalized_cache_key("suite", "all")
+    first = corpus_cache_key("suite", "all", manifest)
+    normalized = normalized_cache_key("suite", "all", manifest)
 
     manifest_with_more_rows = SuiteManifest(
         name="suite",
@@ -57,13 +53,8 @@ def test_corpus_cache_key_includes_row_ids_when_no_digest(monkeypatch) -> None:
             ),
         ),
     )
-    monkeypatch.setattr(
-        "benchmarks.suites.manifest_for_subset",
-        lambda _suite, _subset: manifest_with_more_rows,
-    )
-
-    assert corpus_cache_key("suite", "all") != first
-    assert normalized_cache_key("suite", "all") != normalized
+    assert corpus_cache_key("suite", "all", manifest_with_more_rows) != first
+    assert normalized_cache_key("suite", "all", manifest_with_more_rows) != normalized
 
 
 def test_writable_directory_overrides(tmp_path, monkeypatch) -> None:

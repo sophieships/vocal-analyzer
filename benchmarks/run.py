@@ -29,6 +29,7 @@ from benchmarks.models import (
     BenchmarkSourceKind,
     ComparisonPlaceholder,
     RunMetadata,
+    suite_lane,
 )
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
@@ -370,7 +371,9 @@ def run_suite(
             cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
         )
         (staging_dir / "summary.md").write_text(
-            render_summary_markdown(metadata, summary, failures)
+            render_summary_markdown(
+                metadata, summary, failures, lane=suite_lane(suite_name, manifest)
+            )
         )
         append_history(
             build_history_record(

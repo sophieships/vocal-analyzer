@@ -109,6 +109,3 @@ type = layers
 layers =
     benchmarks.suites : benchmarks.reporting : benchmarks.manifest_gold_standard : benchmarks.manifest_klattwerk_anchors : benchmarks.manifest_private_local
     benchmarks.paths
-ignore_imports =
-    # Known violations
-    benchmarks.paths -> benchmarks.suites

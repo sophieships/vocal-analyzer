@@ -16,6 +16,7 @@ from benchmarks.models import (
     BenchmarkResultRow,
     EnvironmentMetadata,
     GitMetadata,
+    Lane,
     RunMetadata,
     RunSummary,
 )
@@ -106,16 +107,11 @@ def render_summary_markdown(
     metadata: RunMetadata,
     summary: RunSummary,
     failures: list[BenchmarkFailureRow] | None = None,
+    *,
+    lane: Lane,
 ) -> str:
     """Render a readable benchmark run summary."""
     failures = failures or []
-    from benchmarks.suites import suite_lane
-
-    try:
-        lane = suite_lane(metadata["suite"])
-    except ValueError:
-        lane = "unknown"
-
     lines = [
         "# Benchmark Run",
         "",

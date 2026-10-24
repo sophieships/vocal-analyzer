@@ -17,7 +17,6 @@ from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
 
-Lane = Literal["public-open", "public-extended", "gold-standard", "private-local"]
 Suite = Literal[
     "public-seed",
     "public-open",
@@ -193,23 +192,22 @@ def suite_metric_tolerances(suite_name: str) -> Mapping[str, object]:
     return get_suite_manifest(suite_name).metric_tolerances
 
 
-def suite_lane(suite_name: str) -> Lane:
-    """Classify a suite by the most restrictive archive license it uses."""
-    suite = _as_suite(suite_name)
-    if suite == "private-local":
-        return "private-local"
-    if suite in {"gold-standard", "pvqd-pilot", "klattwerk-anchors"}:
-        return "gold-standard"
-    manifest = get_suite_manifest(suite)
-    for spec in manifest.archives.values():
-        if (
-            spec.license_spdx is None
-            or spec.commercial_use is not True
-            or spec.redistribution not in {"free", "attribution"}
-            or spec.license_spdx == "CC-BY-NC-SA-4.0"
-        ):
-            return "public-extended"
-    return "public-open"
+def corpus_provenance(manifest: SuiteManifest) -> list[dict[str, object]]:
+    """List each archive of ``manifest`` with its source URL and license terms."""
+    rows: list[dict[str, object]] = []
+    for key, archive in sorted(manifest.archives.items()):
+        rows.append(
+            {
+                "archive_key": key,
+                "url": archive.url,
+                "format": archive.format,
+                "license_spdx": archive.license_spdx,
+                "commercial_use": archive.commercial_use,
+                "redistribution": archive.redistribution,
+                "note": archive.note,
+            }
+        )
+    return rows
 
 
 def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:

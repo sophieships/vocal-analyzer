@@ -18,9 +18,9 @@ from benchmarks.compare import (
     is_stress_reference,
 )
 from benchmarks.metric_lookup import flatten_numeric_metrics, numeric_metric
-from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult
+from benchmarks.models import BenchmarkResultRow, ComparisonFinding, ComparisonResult, suite_lane
 from benchmarks.reporting import write_json
-from benchmarks.suites import get_suite_manifest, suite_choices, suite_lane
+from benchmarks.suites import corpus_provenance, get_suite_manifest, suite_choices
 from benchmarks.tolerances import METRIC_TOLERANCES
 from vocal_analyzer.summaries.evidence_tiers import PATH_EVIDENCE_TIERS, evidence_tier_for_path
 
@@ -113,24 +113,6 @@ def _all_result_metric_paths(rows: Sequence[BenchmarkResultRow]) -> set[str]:
 def _evidence_tiers(rows: Sequence[BenchmarkResultRow]) -> dict[str, EvidenceTier]:
     paths = _all_result_metric_paths(rows) | _expected_metric_paths(rows) | set(PATH_EVIDENCE_TIERS)
     return {path: evidence_tier_for_path(path) for path in sorted(paths)}
-
-
-def _corpus_provenance(suite_name: str) -> list[dict[str, object]]:
-    manifest = get_suite_manifest(suite_name)
-    rows: list[dict[str, object]] = []
-    for key, archive in sorted(manifest.archives.items()):
-        rows.append(
-            {
-                "archive_key": key,
-                "url": archive.url,
-                "format": archive.format,
-                "license_spdx": archive.license_spdx,
-                "commercial_use": archive.commercial_use,
-                "redistribution": archive.redistribution,
-                "note": archive.note,
-            }
-        )
-    return rows
 
 
 def _row_boundaries(rows: Sequence[BenchmarkResultRow]) -> list[dict[str, str]]:
@@ -784,6 +766,7 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
     suite_name = metadata.get("suite")
     if not isinstance(suite_name, str) or suite_name not in suite_choices():
         raise ValueError(f"{run_dir} does not contain a supported benchmark suite")
+    manifest = get_suite_manifest(suite_name)
 
     rows = cast(list[BenchmarkResultRow], _read_json(run_dir / "results.json", []))
     run_failures = cast(list[dict[str, object]], _read_json(run_dir / "failures.json", []))
@@ -813,9 +796,9 @@ def build_validation_report(run_dir: Path) -> dict[str, object]:
         "run_dir": str(run_dir),
         "run_metadata": metadata,
         "suite": suite_name,
-        "license_lane": suite_lane(suite_name),
+        "license_lane": suite_lane(suite_name, manifest),
         "comparison_status": comparison_status,
-        "corpus_provenance": _corpus_provenance(suite_name),
+        "corpus_provenance": corpus_provenance(manifest),
         "validation_boundary": VALIDATION_BOUNDARY,
         "validation_scope": VALIDATION_SCOPE,
         "non_claims": list(NON_CLAIMS),
