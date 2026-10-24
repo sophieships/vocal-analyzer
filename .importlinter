@@ -1,0 +1,116 @@
+# Python import contracts (ADR 0002 layering, ADR 0009 benchmark boundaries). `make fitness`
+# runs them with PYTHONPATH=src:. so both root packages resolve.
+#
+# Each `ignore_imports` entry under "Known violations" is an import that breaks its contract
+# on main today. import-linter fails a contract whose ignore entry no longer matches an
+# import, so the PR that removes an import must also delete its entry, and the lists can only
+# shrink. ADR 0006 explains the mechanism; until it lands in docs/adr/, it is at
+# <agent notes>
+# Entries outside a "Known violations" block are permanent exemptions.
+#
+# `cli` sits above `web` because `serve` is a CLI command. `cli.config` is config loading
+# that belongs in an application module. `capabilities` reports what is installed and is
+# read by web and cli.
+
+[importlinter]
+root_packages =
+    vocal_analyzer
+    benchmarks
+include_external_packages = False
+
+# Shells (cli, web) import services; services import the engine; the engine imports models.
+[importlinter:contract:layers]
+name = Shells above services above the engine above the models
+type = layers
+layers =
+    vocal_analyzer.cli
+    vocal_analyzer.web
+    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities
+    vocal_analyzer.engine : vocal_analyzer.perception
+    vocal_analyzer.models
+ignore_imports =
+    # Known violations
+    vocal_analyzer.engine.native_inference -> vocal_analyzer.storage.enrollments
+    vocal_analyzer.models.results -> vocal_analyzer.engine.voice_quality
+    vocal_analyzer.web.analysis_runtime -> vocal_analyzer.cli.config
+    vocal_analyzer.web.api -> vocal_analyzer.cli.config
+    vocal_analyzer.web.references_api -> vocal_analyzer.cli.enrollment_cmd
+    vocal_analyzer.web.results_view -> vocal_analyzer.cli.config
+
+# Storage owns the on-disk document formats; computing summaries or features is not its job.
+[importlinter:contract:storage-owns-formats]
+name = Storage reads and writes documents; it does not compute summaries
+type = forbidden
+source_modules =
+    vocal_analyzer.storage
+forbidden_modules =
+    vocal_analyzer.summaries
+    vocal_analyzer.engine
+    vocal_analyzer.web
+    vocal_analyzer.cli
+ignore_imports =
+    # Known violations
+    vocal_analyzer.storage.enrollments -> vocal_analyzer.engine.neural.manifest
+    vocal_analyzer.storage.jobs -> vocal_analyzer.summaries.evidence_tiers
+    vocal_analyzer.storage.session_embeddings -> vocal_analyzer.engine.neural.manifest
+
+# The application reaches the benchmark harness through one web adapter.
+[importlinter:contract:benchmarks-enter-through-one-adapter]
+name = Only web.benchmark_api imports the benchmark harness
+type = forbidden
+source_modules =
+    vocal_analyzer
+forbidden_modules =
+    benchmarks
+ignore_imports =
+    vocal_analyzer.web.benchmark_api -> benchmarks.**
+
+# Benchmarks measure the engine; only the realtime websocket perf probe drives the server.
+[importlinter:contract:benchmarks-below-the-shells]
+name = The benchmark harness drives the engine, never the server or the stores
+type = forbidden
+source_modules =
+    benchmarks
+forbidden_modules =
+    vocal_analyzer.web
+    vocal_analyzer.cli
+    vocal_analyzer.storage
+ignore_imports =
+    benchmarks.perf.realtime_websocket -> vocal_analyzer.web.**
+    benchmarks.perf.realtime_websocket -> vocal_analyzer.storage.**
+    # Known violations: breaks the chain benchmarks -> engine.analyzer -> native_inference ->
+    # storage.enrollments; engine-core-below-native-adapter lists the same edge.
+    vocal_analyzer.engine.analyzer -> vocal_analyzer.engine.native_inference
+
+# Native inference (model loading, enrollments) wraps the analyzer, which does not import it.
+[importlinter:contract:engine-core-below-native-adapter]
+name = The native inference adapter sits above the analyzer, never inside it
+type = layers
+layers =
+    vocal_analyzer.engine.native_inference
+    vocal_analyzer.engine.analyzer
+ignore_imports =
+    # Known violations
+    vocal_analyzer.engine.analyzer -> vocal_analyzer.engine.native_inference
+
+# Preferences validate layouts against the UI catalog, so the catalog cannot import them.
+[importlinter:contract:catalog-below-preferences]
+name = The UI catalog is data the preferences store validates against
+type = layers
+layers =
+    vocal_analyzer.web.preferences
+    vocal_analyzer.web.ui_catalog
+ignore_imports =
+    # Known violations
+    vocal_analyzer.web.ui_catalog -> vocal_analyzer.web.preferences
+
+# benchmarks.paths only names directories, so every suite can import it without cycles.
+[importlinter:contract:benchmark-paths-are-a-leaf]
+name = benchmarks.paths names directories and imports no suite logic
+type = layers
+layers =
+    benchmarks.suites : benchmarks.reporting : benchmarks.manifest_gold_standard : benchmarks.manifest_klattwerk_anchors : benchmarks.manifest_private_local
+    benchmarks.paths
+ignore_imports =
+    # Known violations
+    benchmarks.paths -> benchmarks.suites
