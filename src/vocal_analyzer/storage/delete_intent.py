@@ -6,6 +6,11 @@ that commit and the directory's removal still leaves positive evidence that a
 delete produced the rowless directory. The sweep reclaims a rowless directory
 only when it carries the marker; a lost index leaves unmarked directories,
 which are never swept.
+
+A delete that cannot write the marker raises :class:`DeleteIntentError` before
+its row commit and leaves the job intact: without the marker, a crash or a
+failed rename after the commit would strand the recording's audio in a
+directory no sweep may reclaim.
 """
 
 from __future__ import annotations
@@ -16,14 +21,31 @@ from pathlib import Path
 DELETE_INTENT_FILENAME = ".delete-intent"
 
 
+class DeleteIntentError(OSError):
+    """A delete could not write its marker and did not run."""
+
+    def __init__(self, job_id: str, path: Path, cause: OSError) -> None:
+        super().__init__(
+            f"Could not write the delete-intent marker {path} for job {job_id!r}: {cause}"
+        )
+        self.job_id = job_id
+        self.path = path
+
+
 def mark_delete_intent(job_dir: Path) -> None:
     """Touch the marker before a delete's row commit.
 
     Every failure path of the delete clears it again (:func:`clear_delete_intent`)
-    so an aborted delete cannot pre-doom a live job.
+    so an aborted delete cannot pre-doom a live job. A missing directory has
+    nothing on disk to strand, so it needs no marker.
     """
-    with contextlib.suppress(OSError):
-        (job_dir / DELETE_INTENT_FILENAME).touch()
+    marker = job_dir / DELETE_INTENT_FILENAME
+    try:
+        marker.touch()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise DeleteIntentError(job_dir.name, marker, exc) from exc
 
 
 def clear_delete_intent(job_dir: Path) -> None:
