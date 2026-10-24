@@ -4,13 +4,11 @@
 # Each `ignore_imports` entry under "Known violations" is an import that breaks its contract
 # on main today. import-linter fails a contract whose ignore entry no longer matches an
 # import, so the PR that removes an import must also delete its entry, and the lists can only
-# shrink. ADR 0006 explains the mechanism; until it lands in docs/adr/, it is at
-# <agent notes>
+# shrink. docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
 # Entries outside a "Known violations" block are permanent exemptions.
 #
-# `cli` sits above `web` because `serve` is a CLI command. `cli.config` is config loading
-# that belongs in an application module. `capabilities` reports what is installed and is
-# read by web and cli.
+# `cli` sits above `web` because `serve` is a CLI command. `capabilities` reports what is
+# installed and is read by web and cli.
 
 [importlinter]
 root_packages =
@@ -25,16 +23,13 @@ type = layers
 layers =
     vocal_analyzer.cli
     vocal_analyzer.web
-    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities
+    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config
     vocal_analyzer.engine : vocal_analyzer.perception
     vocal_analyzer.models
 ignore_imports =
     # Known violations
     vocal_analyzer.engine.native_inference -> vocal_analyzer.storage.enrollments
-    vocal_analyzer.web.analysis_runtime -> vocal_analyzer.cli.config
-    vocal_analyzer.web.api -> vocal_analyzer.cli.config
     vocal_analyzer.web.references_api -> vocal_analyzer.cli.enrollment_cmd
-    vocal_analyzer.web.results_view -> vocal_analyzer.cli.config
 
 # Storage owns the on-disk document formats; computing summaries or features is not its job.
 [importlinter:contract:storage-owns-formats]
@@ -57,7 +52,14 @@ source_modules =
 forbidden_modules =
     benchmarks
 ignore_imports =
-    vocal_analyzer.web.benchmark_api -> benchmarks.**
+    vocal_analyzer.web.benchmark_api -> benchmarks.compare
+    vocal_analyzer.web.benchmark_api -> benchmarks.history
+    vocal_analyzer.web.benchmark_api -> benchmarks.metric_lookup
+    vocal_analyzer.web.benchmark_api -> benchmarks.paths
+    vocal_analyzer.web.benchmark_api -> benchmarks.perf.history
+    vocal_analyzer.web.benchmark_api -> benchmarks.perf.paths
+    vocal_analyzer.web.benchmark_api -> benchmarks.suites
+    vocal_analyzer.web.benchmark_api -> benchmarks.tolerances
 
 # Benchmarks measure the engine; only the realtime websocket perf probe drives the server.
 [importlinter:contract:benchmarks-below-the-shells]

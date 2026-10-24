@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from vocal_analyzer.cli.config import load_config
+from vocal_analyzer.config import load_config
 from vocal_analyzer.models.profiles import (
     BandOverride,
     VoiceGoalProfile,

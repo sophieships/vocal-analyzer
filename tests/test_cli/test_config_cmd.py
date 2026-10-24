@@ -8,7 +8,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
-from vocal_analyzer.cli.config import UserConfig, load_config, save_config
+from vocal_analyzer.config import UserConfig, load_config, save_config
 from vocal_analyzer.engine.transcription import DEFAULT_MODEL
 
 runner = CliRunner()

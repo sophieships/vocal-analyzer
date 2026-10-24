@@ -1,6 +1,6 @@
 """Web-only structured user preferences (`preferences.json`).
 
-A companion to ``cli/config.py``. Where ``config.toml`` holds engine/CLI-shared
+A companion to ``config.py``. Where ``config.toml`` holds engine/CLI-shared
 *scalars* (whisper model, goal profile, the gender-coding toggle), this file
 holds the redesign's *structured* presentation prefs: editable target-band
 overrides, per-surface layout descriptors, and display preferences (resonance
@@ -8,7 +8,7 @@ unit, default timeline zoom). TOML is poor at the arrays-of-objects that layout
 descriptors are, so this gets its own JSON document with a ``schema_version``
 and migrate-on-load.
 
-It follows the same tolerant **load → merge → save** shape as ``cli/config.py``,
+It follows the same tolerant **load → merge → save** shape as ``config.py``,
 lock-guarded for read-modify-write, and lives beside ``config.toml`` in the
 platform config dir. A missing or malformed file yields defaults (logged), so a
 hand-edit can never brick the web UI.

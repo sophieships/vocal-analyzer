@@ -8,8 +8,8 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS
 
 # engine.transcription is import-light (no parselmouth) and its SUPPORTED_*

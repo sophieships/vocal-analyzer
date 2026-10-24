@@ -9,9 +9,9 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
 from vocal_analyzer.cli.presentation import load_presentation_profile
+from vocal_analyzer.config import load_config
 
 # Only the light, always-needed names are imported at module scope: the typer
 # option literals (typer resolves these annotations at registration) and the

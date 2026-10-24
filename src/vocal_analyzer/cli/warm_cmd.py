@@ -11,8 +11,8 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.config import load_config
 from vocal_analyzer.cli.display import console
+from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.engine.transcription import (
     DEFAULT_MODEL,

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import JSONResponse
 
 from vocal_analyzer.capabilities import capabilities
-from vocal_analyzer.cli.config import UserConfig, load_config, persist_config_update
+from vocal_analyzer.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import present_exercise_library
 from vocal_analyzer.models.profiles import (

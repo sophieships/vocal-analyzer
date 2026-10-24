@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.cli.config import get_config_path
+from vocal_analyzer.config import get_config_path
 from vocal_analyzer.storage import paths
 from vocal_analyzer.web.preferences import get_preferences_path
 

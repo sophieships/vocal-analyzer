@@ -6,7 +6,7 @@ previously duplicated (or missing) across the codebase:
 - :func:`atomic_write_text` — write a whole file so a crash or full disk
   mid-write can never leave a truncated/unparsable file in place, and an OS
   crash after it returns keeps the rename. Callers in
-  ``cli/config.py`` and ``web/preferences.py`` route their saves through it; the
+  ``config.py`` and ``web/preferences.py`` route their saves through it; the
   same tmp-file + ``os.replace`` pattern was already open-coded in
   ``storage/jobs.py`` and ``storage/enrollments.py``.
 - :func:`fsync_directory` and :func:`mkdir_durable` — make a rename or a new

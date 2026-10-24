@@ -6,7 +6,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from vocal_analyzer.cli.config import UserConfig
+from vocal_analyzer.config import UserConfig
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile

@@ -73,7 +73,7 @@ def client(tmp_path, monkeypatch):
     # reads the developer's real files — toggling gender coding in the app
     # broke three upload tests. Tests that need their own path re-monkeypatch.
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: tmp_path / "config.toml",
     )
     monkeypatch.setattr(
