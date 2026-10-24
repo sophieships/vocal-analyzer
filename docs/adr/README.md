@@ -4,7 +4,7 @@ An architecture decision record (ADR) here records one choice between mechanisms
 for it; the documents in `docs/design/` describe the mechanisms themselves. Each record is one file
 `NNNN-<slug>.md` in the MADR shape: status, context, decision, alternatives considered, scenario
 scoring against the quality-attribute scenarios S1–S14 of the utility tree
-(`<agent notes>`), sensitivity
+([`0000-utility-tree.md`](0000-utility-tree.md)), sensitivity
 and tradeoff points, risks and non-risks, assumptions, a falsifiable prediction, a revisit trigger,
 and evidence as `file:line`. A new ADR takes the next unused number. A decision that replaces an
 earlier one is a new ADR; the earlier file keeps its number and its status becomes
@@ -12,6 +12,7 @@ earlier one is a new ADR; the earlier file keeps its number and its status becom
 
 | ADR | Title | Status | Scenarios |
 |---|---|---|---|
+| [0000](0000-utility-tree.md) | Utility tree: quality-attribute scenarios S1–S14, the scale every scoring row uses | reference | S1–S14 |
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions as MADRs under `docs/adr/` | accepted | S5, S6 |
 | [0002](0002-target-layering.md) | Target layering: shells over services over the engine over the models, in both languages | accepted | S5, S6, S11, S4, S7 |
 | [0003](0003-durable-formats-and-migrations.md) | Durable formats have one owner, an explicit version, numbered migrations and real-data fixtures | accepted | S1, S3, S7, S8, S12 |
