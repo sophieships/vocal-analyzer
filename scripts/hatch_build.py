@@ -1,7 +1,9 @@
-"""Package the frontend and render documentation for Python installations."""
+"""Package the frontend, render documentation and stamp the source revision."""
 
+import os
 import runpy
 import subprocess
+import tempfile
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
@@ -20,11 +22,34 @@ def _node_modules_current(root):
     return installed.is_file() and installed.stat().st_mtime >= lock.stat().st_mtime
 
 
+def _build_revision(root):
+    """The revision to stamp: the Docker build argument, the checkout's HEAD, or
+    the stamp an unpacked sdist carries; None when there is none."""
+    if os.environ.get("VOCAL_ANALYZER_REVISION"):
+        return os.environ["VOCAL_ANALYZER_REVISION"]
+    if (root / ".git").exists():
+        return subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+        ).stdout.strip()
+    sdist_stamp = root / "src/vocal_analyzer/_build.py"
+    if sdist_stamp.is_file():
+        return runpy.run_path(str(sdist_stamp))["REVISION"]
+    return None
+
+
 class CustomBuildHook(BuildHookInterface):
     def initialize(self, version, build_data):
+        root = Path(self.root)
+        # The stamp is written outside src/, so an editable install of the same
+        # checkout never finds a stale one and reads git instead.
+        revision = None if version == "editable" else _build_revision(root)
+        if revision:
+            stamp = Path(tempfile.mkdtemp()) / "_build.py"
+            stamp.write_text(f'"""Written by hatch_build.py."""\n\nREVISION = {revision!r}\n')
+            packaged = "vocal_analyzer" if self.target_name == "wheel" else "src/vocal_analyzer"
+            build_data["force_include"][str(stamp)] = f"{packaged}/_build.py"
         if self.target_name != "wheel":
             return
-        root = Path(self.root)
         frontend = root / "src/vocal_analyzer/web/build"
         if version != "editable":
             # A checkout or an unpacked sdist builds the bundle; a Docker

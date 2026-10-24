@@ -49,6 +49,9 @@ COPY benchmarks ./benchmarks
 COPY scripts/build_docs.py scripts/hatch_build.py ./scripts/
 COPY docs/user ./docs/user
 
+# The builder has no .git; scripts/hatch_build.py stamps this revision into the wheel.
+ARG VOCAL_ANALYZER_REVISION=""
+
 RUN --mount=type=cache,target=/root/.cache/uv \
     EXTRA_FLAGS=$(printf -- '--extra %s ' $(echo "$EXTRAS" | tr ',' ' ')) \
     && uv sync --frozen --no-dev --no-editable --inexact --only-install-project $EXTRA_FLAGS

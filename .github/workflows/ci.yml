@@ -249,6 +249,7 @@ jobs:
     env:
       COMPOSE_PROJECT_NAME: smoke-${{ github.run_id }}-${{ github.run_attempt }}
       COMPOSE_FILE: compose.yml:compose.ci.yml
+      VOCAL_ANALYZER_REVISION: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v6
       - run: docker compose up -d --build
