@@ -98,3 +98,11 @@ def silence() -> parselmouth.Sound:
     duration = 2.0
     samples = np.zeros(int(sr * duration))
     return parselmouth.Sound(samples, sampling_frequency=sr)
+
+
+@pytest.fixture(scope="session")
+def cmu_slt_flac(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """FLAC encoding of spikes/fixtures/cmu-slt-a0001.wav; fails when ffmpeg is missing."""
+    from scripts.encode_flac_fixture import encode_flac_fixture
+
+    return encode_flac_fixture(tmp_path_factory.mktemp("flac") / "cmu-slt-a0001.flac")

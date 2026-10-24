@@ -1,10 +1,7 @@
 """The installed server stamps each stored report with the input hash (ADR 0004).
 
-``tests/fixtures/audio/cmu-slt-a0001.flac`` is a FLAC encoding of
-``spikes/fixtures/cmu-slt-a0001.wav``, made with ffmpeg 9.0.2:
-
-    ffmpeg -i spikes/fixtures/cmu-slt-a0001.wav -c:a flac -fflags +bitexact \
-        -map_metadata -1 tests/fixtures/audio/cmu-slt-a0001.flac
+The FLAC case uses the ``cmu_slt_flac`` fixture, which encodes
+``spikes/fixtures/cmu-slt-a0001.wav`` with ``scripts/encode_flac_fixture.py``.
 """
 
 import hashlib
@@ -19,7 +16,6 @@ from vocal_analyzer.web import analysis_runtime
 
 REPO = Path(__file__).resolve().parents[2]
 WAV = REPO / "spikes/fixtures/cmu-slt-a0001.wav"
-FLAC = REPO / "tests/fixtures/audio/cmu-slt-a0001.flac"
 
 
 def _stored_provenance(job_id: str) -> dict:
@@ -41,9 +37,10 @@ def _upload(client, path: Path, content_type: str, **data: str) -> str:
 
 
 @pytest.mark.parametrize(
-    ("path", "content_type"), [(WAV, "audio/wav"), (FLAC, "audio/flac")], ids=["wav", "flac"]
+    ("audio", "content_type"), [("wav", "audio/wav"), ("flac", "audio/flac")], ids=["wav", "flac"]
 )
-def test_upload_records_the_hash_of_the_uploaded_bytes(client, path, content_type):
+def test_upload_records_the_hash_of_the_uploaded_bytes(client, cmu_slt_flac, audio, content_type):
+    path = WAV if audio == "wav" else cmu_slt_flac
     expected = hashlib.sha256(path.read_bytes()).hexdigest()
 
     job_id = _upload(client, path, content_type)
@@ -73,9 +70,9 @@ def test_held_take_records_the_hash_when_it_is_analysed(client):
     assert _stored_provenance(job_id)["input_sha256"] == expected
 
 
-def test_rerun_keeps_the_original_hash_and_names_the_original(client):
-    expected = hashlib.sha256(FLAC.read_bytes()).hexdigest()
-    original = _upload(client, FLAC, "audio/flac")
+def test_rerun_keeps_the_original_hash_and_names_the_original(client, cmu_slt_flac):
+    expected = hashlib.sha256(cmu_slt_flac.read_bytes()).hexdigest()
+    original = _upload(client, cmu_slt_flac, "audio/flac")
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)

@@ -54,8 +54,6 @@ tmp/
 !spikes/fixtures/cmu-slt-a0001-mono.mp3
 !spikes/fixtures/cmu-slt-a0001-stereo-44100.mp3
 *.flac
-# FLAC encoding of spikes/fixtures/cmu-slt-a0001.wav for the provenance hash tests
-!tests/fixtures/audio/cmu-slt-a0001.flac
 *.ogg
 *.m4a
 

@@ -37,7 +37,6 @@ web/browser-speech/*-LICENSE linguist-vendored
 # Binary files.
 *.wav binary
 *.mp3 binary
-*.flac binary
 *.woff2 binary
 *.png binary
 *.ico binary
