@@ -1,4 +1,4 @@
-import { runtimeDownloadStatus } from './device-logic';
+import { runtimeDownloadStatus } from './packages/device-logic';
 import type { DeviceOperations } from './application/device';
 
 /**
