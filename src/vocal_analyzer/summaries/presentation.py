@@ -17,7 +17,8 @@ from vocal_analyzer.models.ranges import (
     MetricRanges,
 )
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS, SESSION_HEADLINE_KEYS
+from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
+from vocal_analyzer.summaries.evidence_tiers import DISPLAY_METRIC_PATHS
 from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.summaries.metric_registry import (
     build_evidence_status,

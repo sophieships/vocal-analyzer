@@ -24,6 +24,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Final, Literal
 
+from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage import atomic
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.delete_intent import (
@@ -33,7 +34,6 @@ from vocal_analyzer.storage.delete_intent import (
 )
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
-from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 
 SCHEMA_VERSION = "2"
 # Compatibility alias: callers may still import/patch DEFAULT_ROOT, while the
@@ -94,7 +94,7 @@ def _dir_entries(directory: Path) -> tuple[Path, ...]:
 
 # Denormalized session-listing headline scalars, cached on each row so the web
 # session list can skip reading + json-parsing result.json per session.
-# SESSION_HEADLINE_KEYS (summaries.evidence_tiers) names the metrics in a listing
+# SESSION_HEADLINE_KEYS (models.session) names the metrics in a listing
 # item's "headlines" dict; duration_seconds rides along as a fourth cached scalar but is a top-level
 # listing field, not a headline. The metric keys and the columns line up
 # positionally. Values are floats end-to-end (MetricDisplay.value is

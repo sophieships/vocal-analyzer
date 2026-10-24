@@ -10,7 +10,6 @@ PVQD-internal speaker-grouped held-out evidence, not cross-corpus validation.
 Residual H1 remains experimental; a tolerance never establishes an evidence tier.
 """
 
-from typing import Final
 
 EVIDENCE_TIERS: dict[str, str] = {
     "f0": "externally anchored",
@@ -49,11 +48,6 @@ EVIDENCE_TIERS: dict[str, str] = {
     "per_vowel_formants": "continuity-tested",
     "intensity": "continuity-tested",
 }
-
-# The metrics a session listing carries as headlines, in display order. Every
-# surface that lists or trends sessions (Home, Studio history and Compare, the
-# browser catalog) reads this set.
-SESSION_HEADLINE_KEYS: Final = ("f0", "formant_dispersion", "pitch_expressiveness")
 
 DISPLAY_METRIC_PATHS: dict[str, tuple[str, ...]] = {
     "f0": ("pitch.median", "pitch.mean", "pitch.min", "pitch.max"),
