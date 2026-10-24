@@ -2,6 +2,7 @@ import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
+import { jobProvenance } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import { audioArtifact, sketchResult } from './operations';
@@ -134,13 +135,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const {store, identity, models, requestPersistence} = await contextForUse();
     const file = await analyzableFile(upload);
     await checkAnalysisLength(file);
-    const config = await operations.getConfig();
-    const profile = defaults.profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
-    if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
+    const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? []);
     const id = crypto.randomUUID();
     const timestamp = new Date().toISOString();
-    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {})}, error: null}, file,
-      {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences: (await readPreferences()).value}, runtime: identity, models: models ?? []});
+    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {})}, error: null}, file, provenance);
     // A failed request leaves storage best-effort; the recording is already saved.
     if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
     if (mode === 'queued' && accepted === id) void run(id);
