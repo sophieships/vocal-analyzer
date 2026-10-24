@@ -3,7 +3,9 @@ import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
 import { EMBEDDINGS_KEY, REFERENCES_KEY, mergePreferences, mergeSetting } from './import-merge';
-import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
+import { currentSessionRow } from './session-provenance';
+import type { LegacySessionRow } from './session-provenance';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateModels, validateProvenance } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -15,7 +17,7 @@ interface Manifest {
   format: 'vocal-analyzer-backup';
   /** Version 2 added `jobs`; a version-1 backup has none. */
   version: 1 | 2;
-  sessions: StoredSession[];
+  sessions: LegacySessionRow[];
   jobs?: ArchivedJob[];
   preferences: PreferencesSnapshot['value'];
   settings: Array<{ key: string; value: unknown }>;
@@ -68,9 +70,8 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
   for (const row of snapshot.sessions) validate('Session', row.session);
-  for (const row of snapshot.jobs) validate('Job', row.job);
+  for (const row of snapshot.jobs) { validate('Job', row.job); validateProvenance(row.provenance); }
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
-    validateProvenance(row.provenance);
     if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
     const blob = await store.blobs.get(row.audioId);
     if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A recording exceeds the archive artifact limit.');
@@ -131,7 +132,10 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   const used = new Set<string>();
   for (const row of manifest.sessions) {
     if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
-    validate('Session', row.session); validateProvenance(row.provenance);
+    validate('Session', row.session);
+    // A backup written before ADR 0004 keeps the session's provenance beside its report.
+    if (row.provenance !== undefined) validateProvenance(row.provenance);
+    else validateModels(row.models);
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);
     if ((row.audioId === null ? row.audioType !== null : typeof row.audioType !== 'string' || row.audioType.length > 200)
@@ -199,7 +203,7 @@ export async function importArchive(
         }
         return true;
       };
-      const accepted: StoredSession[] = [];
+      const accepted: LegacySessionRow[] = [];
       for (const row of manifest.sessions) if (await acceptable(row.session.id)) accepted.push(row);
       const acceptedJobs: ArchivedJob[] = [];
       for (const row of manifest.jobs!) if (await acceptable(row.sessionId, row.job.id)) acceptedJobs.push(row);
@@ -209,7 +213,7 @@ export async function importArchive(
       const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
       await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
       for (const row of accepted) {
-        await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+        await request(sessions.add({ ...currentSessionRow(row), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
         await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
       // No analysis runs for a restored job. One that was queued, running or held comes back as an

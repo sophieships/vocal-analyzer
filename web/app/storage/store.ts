@@ -225,7 +225,7 @@ export class BrowserStore implements StoreMembers {
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
+      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;
@@ -296,7 +296,7 @@ export class BrowserStore implements StoreMembers {
   }
   async getSessionRecord(id: string): Promise<StoredSession> {
     const row = await this.read<StoredSession>('sessions', id) ?? missing('Session', id);
-    validate('Session', row.session); validateProvenance(row.provenance);
+    validate('Session', row.session);
     return row;
   }
   async getSession(id: string): Promise<Contracts['Session']> { return (await this.getSessionRecord(id)).session; }

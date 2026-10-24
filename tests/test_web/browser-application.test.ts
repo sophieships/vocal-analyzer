@@ -251,7 +251,7 @@ test('the saved session records the models the analysis used', async () => {
   const app = createBrowserApplication(context);
   const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
   assert.equal(await terminal(app, id), 'done');
-  assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models, models);
+  assert.deepEqual((await context.store.getSessionRecord(id)).models, models);
   app.dispose(); context.store.close();
 });
 

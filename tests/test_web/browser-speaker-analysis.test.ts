@@ -59,7 +59,7 @@ test('analyses queued together each get a speaker embedding', () => withWorkerGl
     assert.deepEqual(await outcomes, ['done', 'done']);
     assert.deepEqual(speaker.analyzed.sort(), [...ids].sort());
     for (const id of ids) {
-      assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models.map(model => model.id), [SPEAKER_IDENTITY.model_name, 'wespeaker-preprocessing']);
+      assert.deepEqual((await context.store.getSessionRecord(id)).models.map(model => model.id), [SPEAKER_IDENTITY.model_name, 'wespeaker-preprocessing']);
     }
     const saved = await context.store.getSetting<Array<{session_id: string}>>('speaker-embeddings');
     assert.deepEqual(saved?.map(row => row.session_id).sort(), [...ids].sort());
