@@ -84,3 +84,20 @@ test('a rerun of a session saved before inputs were hashed records a null input 
   assert.deepEqual([again.input_sha256, again.stored_sha256, again.rerun_of], [null, SOURCE_SHA256, id]);
   app.dispose(); context.store.close();
 });
+
+test('the analysis task carries the job hashes and runtime identity to the worker', async () => {
+  const {context} = await setup();
+  const sent: unknown[] = [];
+  context.runtime.analyze = async task => { sent.push(task.provenance); return report; };
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  assert.equal(await terminal(app, id), 'done');
+  const {job_id: rerun} = await app.rerunSession(id, {});
+  assert.equal(await terminal(app, rerun), 'done');
+  const runtime = {kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: '1'};
+  assert.deepEqual(sent, [
+    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: null, runtime},
+    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: id, runtime},
+  ]);
+  app.dispose(); context.store.close();
+});

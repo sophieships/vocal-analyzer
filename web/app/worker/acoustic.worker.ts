@@ -103,7 +103,8 @@ async function handle(data: unknown): Promise<void> {
       envelope.bytes = undefined;
       py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config: request.config, preferences: request.preferences,
         speakerEmbedding: request.speakerEmbedding, referenceEmbedding: request.referenceEmbedding,
-        speakerUnavailableReason: request.speakerUnavailableReason }));
+        speakerUnavailableReason: request.speakerUnavailableReason,
+        provenance: { ...request.provenance, runtime: { ...request.provenance.runtime, application_sha256: loadedApplicationSha256() } } }));
       py.globals.set('_browser_progress', progress);
       py.globals.set('_browser_cancelled', () => cancelled);
       const encoded = await py.runPythonAsync(`

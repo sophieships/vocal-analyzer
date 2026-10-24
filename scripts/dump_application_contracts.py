@@ -359,6 +359,18 @@ def build_schema() -> dict:
                     "speakerEmbedding": embedding,
                     "referenceEmbedding": embedding,
                     "speakerUnavailableReason": string,
+                    # What the job knows about the analysis's origin; the worker adds the
+                    # application package's hash and the pipeline writes the report's block.
+                    "provenance": obj({
+                        "input_sha256": nullable(sha256),
+                        "stored_sha256": nullable(sha256),
+                        "rerun_of": nullable(string),
+                        "runtime": obj({
+                            "kind": {"const": "browser"},
+                            "runtime_id": string,
+                            "runtime_manifest_sha256": sha256,
+                        }),
+                    }),
                     "settings": settings,
                     "config": {"$ref": "#/$defs/AppConfig"},
                     "preferences": {"$ref": "#/$defs/Preferences"},

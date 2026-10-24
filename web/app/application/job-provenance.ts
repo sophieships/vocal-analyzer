@@ -27,6 +27,12 @@ export function analysisTask(
     settings: claim.provenance.settings,
     config: validate('AppConfig', claim.provenance.config),
     preferences: validate('Preferences', claim.provenance.profile.preferences),
+    // A job saved before its input was hashed has no hash fields.
+    provenance: {
+      input_sha256: claim.provenance.input_sha256 ?? null, stored_sha256: claim.provenance.stored_sha256 ?? null,
+      rerun_of: claim.provenance.rerun_of ?? null,
+      runtime: {kind: 'browser', runtime_id: claim.provenance.runtime.id, runtime_manifest_sha256: claim.provenance.runtime.version},
+    },
   };
 }
 

@@ -24,6 +24,9 @@ export const report = {
     formants: {}, harmonicity: { mean_hnr_db: null },
   },
 };
+/** What a job passes to the worker about its input and runtime. */
+export const taskProvenance: AnalysisTask['provenance'] = { input_sha256: 'e'.repeat(64), stored_sha256: null, rerun_of: null,
+  runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'f'.repeat(64) } };
 export function task(jobId: string): AnalysisTask {
   return {
     jobId, requestId: `request-${jobId}`, generation: 1,
@@ -31,6 +34,7 @@ export function task(jobId: string): AnalysisTask {
     preferences: { schema_version: 2 },
     config: { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', goal_profile_chosen: true, show_classification: true,
       supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' },
+    provenance: taskProvenance,
   };
 }
 export function setup() {

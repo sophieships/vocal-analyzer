@@ -19,6 +19,7 @@ from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import (
     PipelineCancelledError,
     PipelineCapabilities,
+    ProvenanceInput,
     analysis_settings_payload,
     resolve_analysis_config,
     run_analysis_pipeline,
@@ -29,12 +30,30 @@ from vocal_analyzer.synthesis.service import synthesize_sketch
 from vocal_analyzer.synthesis.sketch import DEFAULT_DURATION_S
 
 
-def _profile(key, preferences):
-    overrides = {
+def _overrides(preferences):
+    return {
         name: BandOverride(low=value.get("low"), high=value.get("high"))
         for name, value in preferences.get("target_overrides", {}).items()
     }
-    return resolve_effective_profile(get_profile(key), overrides, show_classification=True)
+
+
+def _profile(key, preferences):
+    return resolve_effective_profile(
+        get_profile(key), _overrides(preferences), show_classification=True
+    )
+
+
+def _provenance(value, preferences):
+    """The job's hashes and runtime identity; absent when a caller other than the worker analyses."""
+    if value is None:
+        return None
+    return ProvenanceInput(
+        runtime=value["runtime"],
+        input_sha256=value["input_sha256"],
+        stored_sha256=value["stored_sha256"],
+        profile_overrides=_overrides(preferences),
+        rerun_of=value["rerun_of"],
+    )
 
 
 def present_json(encoded):
@@ -94,6 +113,7 @@ def analyze_json(encoded, progress, cancelled):
             alignment_language=alignment_language,
             progress=progress,
             checkpoint=checkpoint,
+            provenance=_provenance(request.get("provenance"), request["preferences"]),
         )
         return json.dumps({"report": output.report}, allow_nan=False)
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as error:

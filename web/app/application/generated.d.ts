@@ -864,6 +864,16 @@ export type WorkerRequest =
       generation: number;
       jobId: string;
       preferences: Preferences;
+      provenance: {
+        input_sha256: string | null;
+        rerun_of: string | null;
+        runtime: {
+          kind: "browser";
+          runtime_id: string;
+          runtime_manifest_sha256: string;
+        };
+        stored_sha256: string | null;
+      };
       /**
        * @minItems 3
        * @maxItems 3

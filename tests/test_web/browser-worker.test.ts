@@ -304,6 +304,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
   const events: any[] = [];
   const files = new Map<string, Uint8Array>();
   const globals = new Map<string, unknown>();
+  const inputs: any[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
     ArrayBuffer, Uint8Array, URL, crypto,
@@ -312,7 +313,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
       globals,
       _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) => code.includes('gc.collect')
-        ? new Promise<void>(resolve => { finishCleanup = resolve; }) : JSON.stringify({ report }),
+        ? new Promise<void>(resolve => { finishCleanup = resolve; })
+        : (inputs.push(JSON.parse(globals.get('_browser_input') as string)), JSON.stringify({ report })),
     },
     postMessage: (event: unknown) => events.push(event),
   };
@@ -337,6 +339,9 @@ test('worker publishes terminal result only after async Python cleanup permits t
   await flush();
   assert.equal(events.filter(event => event.type === 'error').length, 0);
   assert.equal(events.filter(event => event.type === 'result').length, 2);
+  // The pipeline receives the job's hashes and runtime identity with the loaded application package's hash.
+  assert.deepEqual(inputs[0].provenance, { input_sha256: 'e'.repeat(64), stored_sha256: null, rerun_of: null,
+    runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'f'.repeat(64), application_sha256: 'a'.repeat(64) } });
   // Browser reports name the application package that produced them.
   assert.ok(events.filter(event => event.type === 'result').every(event => event.result.runtime_sha256 === 'a'.repeat(64)));
   // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.

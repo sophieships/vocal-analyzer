@@ -32,8 +32,10 @@ export interface AnalysisTask {
   referenceEmbedding?: AnalyzeRequest['referenceEmbedding'];
   speakerUnavailableReason?: string;
   modelProvenance?: AnalysisProvenance['models'];
+  /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
+  provenance: AnalyzeRequest['provenance'];
 }
-type PresentationTask = Omit<AnalysisTask, 'file' | 'settings'> & { report: AnalysisReport };
+type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport };
 type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
 /** `report` is the saved session's report, which a take sketch maps. */
 type SynthesisTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { sketch: Contracts['SketchRequest']; report?: AnalysisReport };
@@ -273,7 +275,7 @@ export class BrowserAnalysisRuntime {
       const { jobId, requestId, generation } = pending.task;
       const identity = { version: WORKER_PROTOCOL_VERSION, jobId, requestId, generation } as const;
       const request: WorkerRequest = 'file' in pending.task ? {
-        ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name,
+        ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'analyze', settings: pending.task.settings, filename: pending.task.file.name, provenance: pending.task.provenance,
         audio: { id: jobId, kind: 'audio', byteLength: bytes!.byteLength, mediaType: pending.task.file.type },
         ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
         ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
