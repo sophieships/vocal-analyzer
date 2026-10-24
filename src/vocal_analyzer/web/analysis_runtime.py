@@ -26,7 +26,6 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
 from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.native_inference import (
     try_compute_speaker_embedding,
@@ -36,10 +35,6 @@ from vocal_analyzer.pipeline import PipelineCancelledError
 from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
-from vocal_analyzer.storage.session_embeddings import (
-    SessionEmbedding,
-    save_session_embedding,
-)
 from vocal_analyzer.web import uploads
 from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix
@@ -57,6 +52,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 from vocal_analyzer.web.report_stage import run_report_stage
+from vocal_analyzer.web.session_embedding_sidecar import save_job_session_embedding
 from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 
 logger = logging.getLogger(__name__)
@@ -537,6 +533,9 @@ class _AnalysisPlan:
     whisper_backend: str
     alignment_backend: str
     alignment_language: str
+    # A rerun keeps the original session's input hash (ADR 0004).
+    rerun_of: str | None = None
+    input_sha256: str | None = None
 
 
 def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
@@ -571,7 +570,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
         _executor.submit(
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
-            attempt=job.attempt,
+            attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
         )
     except Exception as exc:
         _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
@@ -671,7 +670,7 @@ def _run_analysis(
     whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
-    *, attempt: int,
+    *, attempt: int, rerun_of: str | None = None, input_sha256: str | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -731,41 +730,22 @@ def _run_analysis(
             )
 
         output = run_report_stage(
-            sound, config=config,
+            sound, audio_path, config=config,
             show_classification=user_config.show_classification,
             model=effective_model, backend=effective_backend,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
             transcript=transcript, transcript_status=transcript_status,
             resolve_speaker=resolve_speaker, progress=progress,
+            rerun_of=rerun_of, input_sha256=input_sha256,
         )
         session_embedding = output.speaker_embedding
         web_result_blob = output.report
 
-        if session_embedding is not None:
-            vector, model_name, model_version = session_embedding
-            store = _get_job_store()
-            try:
-                # The attempt check is a plain read, so a retry can fence this
-                # worker in the moment before the write lands. The sidecar is
-                # optional and a stale one beside a fenced row is ignored by
-                # every reader.
-                if not store.attempt_is_current(job_id, attempt):
-                    return
-                save_session_embedding(
-                    store.session_embedding_path(job_id),
-                    SessionEmbedding(
-                        embedding=tuple(float(value) for value in vector),
-                        model_name=model_name,
-                        model_version=model_version,
-                        artifact_sha256=WESPEAKER_EMBEDDING_IDENTITY.artifact_sha256,
-                        preprocessing_id=WESPEAKER_EMBEDDING_IDENTITY.preprocessing_id,
-                    ),
-                )
-            except (OSError, TypeError, ValueError, sqlite3.Error):
-                # The optional trajectory must never turn an otherwise valid
-                # acoustic analysis into an errored job.
-                logger.exception("Failed to persist session embedding for job %s.", job_id)
+        if session_embedding is not None and not save_job_session_embedding(
+            _get_job_store(), job_id, attempt=attempt, embedding=session_embedding,
+        ):
+            return
 
         _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
 

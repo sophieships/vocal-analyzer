@@ -63,7 +63,10 @@ def test_session_embedding_write_failure_does_not_fail_analysis(client):
             )
         )
         stack.enter_context(
-            patch(f"{WEB_RUNTIME}.save_session_embedding", side_effect=OSError("disk full"))
+            patch(
+                "vocal_analyzer.web.session_embedding_sidecar.save_session_embedding",
+                side_effect=OSError("disk full"),
+            )
         )
         resp = _upload(client)
 

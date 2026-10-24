@@ -219,7 +219,7 @@ def test_rerun_session_threads_alignment_settings_to_worker(client):
         whisper_backend,
         alignment_backend,
         alignment_language,
-        *, attempt,
+        *, attempt, rerun_of, input_sha256,
     ):
         captured["job_id"] = job_id
         captured["audio_path"] = audio_path
