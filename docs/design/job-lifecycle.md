@@ -64,3 +64,11 @@ the managed job directory and the legacy `sessions/<id>` directory. Audio
 routes resolve paths and serve only files contained in the configured data
 root. CLI analysis keeps a managed copy by default; `--no-save-audio` stores no
 audio reference.
+
+Durability scope: a process crash at any step converges as described above.
+Every atomic write and directory creation in `storage/` also fsyncs the parent
+directory (`fsync_directory` in `storage/atomic.py`), so after a kernel panic or
+power loss a rename or new job directory survives once that fsync has returned.
+Losing a write still inside the operating system's flush window is out of scope:
+on macOS a plain `fsync` does not flush the drive cache, and the store does not
+use `F_FULLFSYNC`.

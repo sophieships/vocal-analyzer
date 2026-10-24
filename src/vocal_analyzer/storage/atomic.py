@@ -4,10 +4,13 @@ The public helpers here are the single home for patterns that were
 previously duplicated (or missing) across the codebase:
 
 - :func:`atomic_write_text` — write a whole file so a crash or full disk
-  mid-write can never leave a truncated/unparsable file in place. Callers in
+  mid-write can never leave a truncated/unparsable file in place, and an OS
+  crash after it returns keeps the rename. Callers in
   ``cli/config.py`` and ``web/preferences.py`` route their saves through it; the
   same tmp-file + ``os.replace`` pattern was already open-coded in
   ``storage/jobs.py`` and ``storage/enrollments.py``.
+- :func:`fsync_directory` and :func:`mkdir_durable` — make a rename or a new
+  directory entry durable by fsyncing the directory that holds it.
 - :func:`locked_file` — a process-local and OS-level advisory lock for the
   read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
   a Windows (``msvcrt``) implementation so concurrent writers are serialised on
@@ -20,6 +23,7 @@ previously duplicated (or missing) across the codebase:
 from __future__ import annotations
 
 import contextlib
+import errno
 import json
 import logging
 import os
@@ -41,6 +45,47 @@ _JsonT = TypeVar("_JsonT", list[Any], dict[str, Any])
 # not block a second thread in the same process that opens the lock file again.
 _PROCESS_LOCK = Lock()
 
+# Filesystems that cannot fsync a directory are warned about once per process.
+_directory_fsync_warned = False
+
+
+def fsync_directory(path: Path) -> None:
+    """Flush ``path``'s entries, so a rename or creation inside it survives an OS crash.
+
+    Directory fsync is unsupported on Windows (a directory cannot be opened as a
+    file) and on some filesystems (``EINVAL``/``EBADF``). The write it follows has
+    already succeeded there, so that case logs one warning per process.
+    """
+    global _directory_fsync_warned
+    if os.name == "nt":  # pragma: no cover - exercised only on Windows runners
+        return
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.EBADF):
+            raise
+        if not _directory_fsync_warned:
+            _directory_fsync_warned = True
+            logger.warning(
+                "This filesystem cannot fsync directories (%s); renames and new "
+                "directories under %s may not survive an OS crash.", exc, path,
+            )
+    finally:
+        os.close(fd)
+
+
+def mkdir_durable(path: Path) -> None:
+    """Create ``path`` and missing parents, fsyncing the parent of each one created."""
+    missing: list[Path] = []
+    level = path
+    while not level.is_dir():
+        missing.append(level)
+        level = level.parent
+    path.mkdir(parents=True, exist_ok=True)
+    for created in reversed(missing):
+        fsync_directory(created.parent)
+
 
 def atomic_write_text(
     path: Path,
@@ -54,8 +99,9 @@ def atomic_write_text(
 
     Writes to a sibling temp file in the *same directory* (so ``os.replace`` is a
     same-filesystem rename, which is atomic), flushes and ``fsync``s it, then
-    replaces ``path`` in one step. A crash or full disk before the replace leaves
-    the previous ``path`` untouched; the temp file is removed on any failure.
+    replaces ``path`` in one step and fsyncs the parent directory so the rename is
+    durable. A crash or full disk before the replace leaves the previous ``path``
+    untouched; the temp file is removed on any failure.
 
     The temp file lives beside the target (``<name>.tmp``) rather than in a
     system temp dir precisely so the final rename stays on one filesystem.
@@ -65,7 +111,7 @@ def atomic_write_text(
     callers preserve an existing target's mode or use normal umask creation.
     """
     if create_parent:
-        path.parent.mkdir(parents=True, exist_ok=True)
+        mkdir_durable(path.parent)
     elif not path.parent.is_dir():
         raise FileNotFoundError(path.parent)
     tmp = path.with_name(path.name + ".tmp")
@@ -116,6 +162,7 @@ def atomic_write_text(
             # Path chmod is cross-platform unlike fchmod.
             tmp.chmod(existing_mode)
         os.replace(tmp, path)
+        fsync_directory(path.parent)
     except BaseException:
         # A truncated temp file (or a failed replace) must not linger as a stale
         # ``<name>.tmp``. Suppress any error from the cleanup so it can never
@@ -199,5 +246,6 @@ def move_aside_unparseable(path: Path) -> Path:
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     aside = path.with_name(f"{path.name}.corrupt-{stamp}")
     os.replace(path, aside)
+    fsync_directory(path.parent)
     logger.warning("Could not parse %s; moved it to %s.", path, aside)
     return aside
