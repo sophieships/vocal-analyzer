@@ -488,13 +488,8 @@ function bandRow(metric: typeof METRICS[number], defaultBand: L.Band) {
     on: { change: function (e) { onBandEdit(metric.key, "high", this.value); } } });
 
   var help = el("div", { class: "set-help", text: metric.help });
-  if (metric.vtl) {
-    var lo = L.vtlCm(band.high), hi = L.vtlCm(band.low); // higher Hz -> shorter tract
-    if (lo != null && hi != null) {
-      help.appendChild(el("span", { class: "block mono text-fog2 mt-1",
-        text: "≈ " + lo + "–" + hi + " cm vocal tract" }));
-    }
-  }
+  var vtlHint = metric.vtl ? L.vtlBandHint(band) : null;
+  if (vtlHint) help.appendChild(el("span", { class: "block mono text-fog2 mt-1", text: vtlHint }));
 
   var valid = L.validateBand(band.low, band.high);
   var unit = (L.DOMAINS[metric.key] && L.DOMAINS[metric.key].unit) || "Hz";

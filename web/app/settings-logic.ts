@@ -122,6 +122,14 @@ export function resonanceBand(band: OptionalBand | null | undefined, unit?: stri
   return { low: band.low, high: band.high };
 }
 
+// The Settings help line under a dispersion band: the band as vocal-tract
+// lengths, endpoints swapped (a higher dispersion is a shorter tract), one
+// decimal like every other cm readout. Null when the band can't convert.
+export function vtlBandHint(band: OptionalBand | null | undefined) {
+  var cm = resonanceBand(band, "vtl_cm");
+  return cm ? "≈ " + cm.low.toFixed(1) + "–" + cm.high.toFixed(1) + " cm vocal tract" : null;
+}
+
 export function bandsEqual(a: OptionalBand | null | undefined, b: OptionalBand | null | undefined) {
   if (!a || !b) return a === b; // both null-ish counts as equal
   return a.low === b.low && a.high === b.high;
