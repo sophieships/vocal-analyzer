@@ -1,6 +1,6 @@
-"""Speaker reference identifiers shared by adapters and analysis settings."""
+"""Speaker reference names and embedding identities shared by adapters, storage and analysis."""
 
-from typing import Final
+from typing import Final, NamedTuple
 
 _MAX_NAME_LENGTH: Final[int] = 64
 _ALLOWED_NAME_CHARS: Final[frozenset[str]] = frozenset("abcdefghijklmnopqrstuvwxyz0123456789-_")
@@ -39,3 +39,16 @@ def sanitize_name(name: str) -> str:
                 f"hyphens, and underscores; got {ch!r}"
             )
     return lowered
+
+
+class SpeakerEmbeddingIdentity(NamedTuple):
+    """Everything that must match for two speaker embeddings to be compared.
+
+    Records written before the artifact and preprocessing fields existed carry
+    ``None`` there, so they never equal a current identity.
+    """
+
+    model_name: str
+    model_version: str
+    artifact_sha256: str | None
+    preprocessing_id: str | None

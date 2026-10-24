@@ -32,8 +32,7 @@ from math import isfinite
 from pathlib import Path
 from typing import Final
 
-from vocal_analyzer.engine.neural.manifest import SpeakerEmbeddingIdentity
-from vocal_analyzer.models.speaker import sanitize_name
+from vocal_analyzer.models.speaker import SpeakerEmbeddingIdentity, sanitize_name
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
