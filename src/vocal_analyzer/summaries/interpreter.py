@@ -22,6 +22,11 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.metric_registry import render_reasons
+from vocal_analyzer.summaries.voice_quality_headline import (
+    active_voice_quality_metric,
+    median_f0_above_suppression,
+    preferred_voice_quality_value,
+)
 
 
 def _confidence_suffix(evidence: MetricEvidence | None) -> str:
@@ -87,27 +92,6 @@ def _tracking_only_lead(result: AnalysisResult) -> str:
     return " ".join(sentences)
 
 
-def _voice_quality_metric_label(result: AnalysisResult) -> str:
-    """Return the display label for the active voice-quality metric."""
-    vq = result.voice_quality
-    if vq is None:
-        return "raw H1-H2"
-    if vq.preferred_metric is not None and vq.preferred_metric != "residual_h1":
-        return _VOICE_QUALITY_LABELS[vq.preferred_metric]
-    if vq.h1_a3_db is not None:
-        return _VOICE_QUALITY_LABELS["h1_a3"]
-    if vq.corrected_h1_h2_db is not None:
-        return _VOICE_QUALITY_LABELS["corrected_h1_h2"]
-    return _VOICE_QUALITY_LABELS["raw_h1_h2"]
-
-
-def _voice_quality_value(result: AnalysisResult) -> float | None:
-    """Return the preferred voice-quality value, or ``None`` when unavailable."""
-    if result.voice_quality is not None:
-        return result.voice_quality.preferred_value()
-    return None
-
-
 def _voice_quality_is_suppressed(result: AnalysisResult) -> bool:
     return bool(
         result.voice_quality is not None and result.voice_quality.raw_h1_h2_suppressed_at_high_f0
@@ -120,7 +104,7 @@ def _voice_quality_correction_failed(result: AnalysisResult) -> bool:
 
 def _voice_quality_summary_note(result: AnalysisResult) -> str:
     """Return one brief voice-quality note for the overall summary."""
-    value = _voice_quality_value(result)
+    value = preferred_voice_quality_value(result)
     failed = _voice_quality_correction_failed(result)
     if _voice_quality_is_suppressed(result):
         raw_value = result.voice_quality.raw_h1_h2_db if result.voice_quality is not None else None
@@ -156,10 +140,9 @@ def _voice_quality_summary_note(result: AnalysisResult) -> str:
             "Voice-quality detail is unavailable for this result because no usable "
             "H1/H2-based measure could be extracted."
         )
-    note = (
-        f"Voice quality is described with {_voice_quality_metric_label(result)} at {value:.1f} dB."
-    )
-    if result.pitch.median > HIGH_F0_SUPPRESSION_HZ:
+    label = _VOICE_QUALITY_LABELS[active_voice_quality_metric(result)]
+    note = f"Voice quality is described with {label} at {value:.1f} dB."
+    if median_f0_above_suppression(result):
         note += (
             f" Because median F0 is above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, treat "
             "that value cautiously as a descriptive measure rather than a strong "
