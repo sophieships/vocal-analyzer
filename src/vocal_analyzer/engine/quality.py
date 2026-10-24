@@ -23,7 +23,7 @@ SNR_WARNING_THRESHOLD_DB = 30.0
 # broadband harmonic distortion that biases spectral/voice-quality estimates;
 # the threshold is deliberately sensitive rather than derived from a source.
 # The warn/no-warn boundary is pinned (by symbol, not literal) by
-# test_engine/test_analyzer.py::test_build_measurement_warnings_flags_clipping
+# test_engine/test_measurement_warnings.py::test_build_measurement_warnings_flags_clipping
 # and exercised on a clipped fixture by test_engine/test_quality.py. Listed in
 # docs/validation.md among the uncited-but-tested thresholds.
 CLIPPING_WARNING_FRACTION = 0.001

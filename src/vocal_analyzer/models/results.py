@@ -403,7 +403,7 @@ class AudioInfo:
     # because (a) older stored payloads don't have it, and (b) the
     # estimator returns None for degenerate inputs (silent / very
     # short / single-frame). Used to drive the ≥30 dB warning in
-    # ``_build_measurement_warnings``; never gates any metric.
+    # ``build_measurement_warnings``; never gates any metric.
     estimated_snr_db: float | None = None
 
     def to_dict(self) -> dict:
@@ -1292,7 +1292,7 @@ class AnalysisResult:
     # Structured per-metric confidence — parallel to
     # ``measurement_warnings``, keyed by metric name (``"pitch"``,
     # ``"resonance"``, ``"voice_quality"``, ...). Populated by the
-    # engine via ``_build_metric_evidence``. Optional / default-empty
+    # engine via ``build_metric_evidence``. Optional / default-empty
     # so legacy payloads without this field deserialize cleanly.
     metric_evidence: dict[str, MetricEvidence] = field(default_factory=dict)
     # Goal profile (`vocal_analyzer.models.profiles`) the renderer

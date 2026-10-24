@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from vocal_analyzer.engine.measurement_warnings import build_measurement_warnings
 from vocal_analyzer.models.results import (
     AnalysisResult,
     AudioInfo,
@@ -591,8 +592,6 @@ def test_recording_quality_warnings_carry_their_reason(
     conditions: dict[str, float], reason: str
 ) -> None:
     """Each recording-quality warning the analyzer writes is tagged with its reason code."""
-    from vocal_analyzer.engine.analyzer import _build_measurement_warnings
-
     arguments: dict = {
         "pitch_median_hz": 150.0,
         "f1_median_hz": 500.0,
@@ -600,7 +599,7 @@ def test_recording_quality_warnings_carry_their_reason(
         "sample_rate_hz": 44_100,
         **conditions,
     }
-    warnings = _build_measurement_warnings(**arguments)
+    warnings = build_measurement_warnings(**arguments)
     rows = metrics_by_category(
         build_metric_displays(_make_result(measurement_warnings=warnings)),
         MetricCategory.WARNING,
@@ -611,9 +610,7 @@ def test_recording_quality_warnings_carry_their_reason(
 
 def test_other_warnings_carry_no_reason() -> None:
     """Warnings outside the recording-quality set stay untagged."""
-    from vocal_analyzer.engine.analyzer import _build_measurement_warnings
-
-    warnings = _build_measurement_warnings(
+    warnings = build_measurement_warnings(
         pitch_median_hz=190.0,
         f1_median_hz=220.0,
         has_voice_quality=True,

@@ -93,7 +93,7 @@ def _normalized_result_payload(row: BenchmarkResultRow) -> BenchmarkResultRow:
     # Strip raw segment detail from stability comparisons while keeping the
     # aggregate per-vowel metrics that we explicitly benchmark. Also strip
     # the structured per-metric confidence records added by
-    # ``_build_metric_evidence`` and the per-vowel coverage evidence:
+    # ``build_metric_evidence`` and the per-vowel coverage evidence:
     # both are descriptive-only (they do not gate anything) and carry
     # fields like mean_stability that move with the segment selection
     # each run, so including them in exact comparisons would turn every

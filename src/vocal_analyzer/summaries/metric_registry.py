@@ -443,7 +443,7 @@ def _evidence_extras(
 
 
 # Display strings for the token reason codes emitted by
-# ``_build_metric_evidence``. These are the same short phrases used in
+# ``build_metric_evidence``. These are the same short phrases used in
 # summary-suffix rendering and CLI badges so all surfaces agree on how a
 # reason reads. New reason codes default to a readable slug; only
 # override here when the default is awkward.
