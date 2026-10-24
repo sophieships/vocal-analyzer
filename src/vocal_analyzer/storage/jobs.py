@@ -25,6 +25,11 @@ from pathlib import Path
 from typing import Any, Final, Literal
 
 from vocal_analyzer.storage.atomic import atomic_write_text
+from vocal_analyzer.storage.delete_intent import (
+    DELETE_INTENT_FILENAME,
+    clear_delete_intent,
+    mark_delete_intent,
+)
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
 from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
@@ -45,7 +50,6 @@ logger = logging.getLogger(__name__)
 # redesign, reclaimed restore-aware on upgrade.
 _TRASH_INFIX = ".deleting-"
 _TRASH_SUFFIX_RE = re.compile(r"\.deleting-[0-9a-f]{8}$")
-_DELETE_INTENT_FILENAME = ".delete-intent"
 _LEGACY_TOMBSTONE_DIRNAME = ".delete-tombstones"
 
 
@@ -592,7 +596,7 @@ class JobStore:
         directory is only touched for a job this call actually deleted.
         """
         job_dir = self._job_dir(job_id)
-        self._mark_delete_intent(job_dir)
+        mark_delete_intent(job_dir)
         try:
             with self._transaction() as conn:
                 deleted = conn.execute(
@@ -604,10 +608,10 @@ class JobStore:
                     receipt.parent.mkdir(parents=True, exist_ok=True)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
-            self._clear_delete_intent(job_dir)
+            clear_delete_intent(job_dir)
             raise
         if deleted == 0:
-            self._clear_delete_intent(job_dir)
+            clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
         self._remove_legacy_session_dir(job_id)
@@ -899,7 +903,7 @@ class JobStore:
         the job fully intact.
         """
         job_dir = self._job_dir(job_id)
-        self._mark_delete_intent(job_dir)
+        mark_delete_intent(job_dir)
         try:
             with self._transaction() as conn:
                 deleted = conn.execute(
@@ -910,13 +914,13 @@ class JobStore:
                     receipt.parent.mkdir(parents=True, exist_ok=True)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
-            self._clear_delete_intent(job_dir)
+            clear_delete_intent(job_dir)
             raise
         if deleted == 0:
             # No row: nothing was deleted. A leftover orphan directory (crash
             # residue) is the sweep's job — never destroy artifacts for a job
             # this call did not delete.
-            self._clear_delete_intent(job_dir)
+            clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
         self._remove_legacy_session_dir(job_id)
@@ -935,19 +939,6 @@ class JobStore:
         legacy_dir = self.root / "sessions" / job_id
         if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
             self._remove_job_dir(legacy_dir)
-
-    def _mark_delete_intent(self, job_dir: Path) -> None:
-        # Positive evidence for the sweep: only a directory a delete actually
-        # touched may ever be reclaimed rowless. Written before the row
-        # commit so the crash window between commit and rename still leaves
-        # the marker; cleared again on every failure path so an aborted
-        # delete cannot pre-doom a live job.
-        with contextlib.suppress(OSError):
-            (job_dir / _DELETE_INTENT_FILENAME).touch()
-
-    def _clear_delete_intent(self, job_dir: Path) -> None:
-        with contextlib.suppress(OSError):
-            (job_dir / _DELETE_INTENT_FILENAME).unlink(missing_ok=True)
 
     def _remove_job_dir(self, job_dir: Path) -> None:
         """Move a reclaimed directory aside, re-check the row, then remove it.
@@ -987,7 +978,7 @@ class JobStore:
             # the moved copy is stale trash for the sweep.
             try:
                 trash.rename(job_dir)
-                self._clear_delete_intent(job_dir)
+                clear_delete_intent(job_dir)
             except OSError:
                 logger.warning(
                     "Job %s was recreated mid-cleanup; leaving the stale copy "
@@ -1066,7 +1057,7 @@ class JobStore:
                 if path.is_dir()
                 and not _TRASH_SUFFIX_RE.search(path.name)
                 and path.name != _LEGACY_TOMBSTONE_DIRNAME
-                and (path / _DELETE_INTENT_FILENAME).exists()
+                and (path / DELETE_INTENT_FILENAME).exists()
                 and conn.execute(
                     "SELECT 1 FROM jobs WHERE id = ?", (path.name,)
                 ).fetchone()
