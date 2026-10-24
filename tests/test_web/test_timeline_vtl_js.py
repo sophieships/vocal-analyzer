@@ -124,16 +124,26 @@ drawn.length = 0;
 assert.doesNotThrow(() => trLow.render());
 const lowLane = resonanceLane(trLow);
 assert.deepStrictEqual(lowLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
-assert.ok(lowLane.labels.length > 0, 'the cm axis is labelled');
-assert.ok(lowLane.labels.every(Number.isFinite), `cm labels are numbers: ${lowLane.labels}`);
 assert.ok(lowLane.labels.some((cm) => cm > 25), `a cm label past 25 cm: ${lowLane.labels}`);
+// The converted contour: every sampled frame is a number, and the two stretches
+// convert to 29.17 cm (600 Hz) and 17.5 cm (1000 Hz).
+const cmFrames = trLow.sampled.full.dispCm.values.filter((v) => v != null);
+assert.ok(cmFrames.length > 10 && cmFrames.every(Number.isFinite), `cm frames: ${cmFrames}`);
+assert.strictEqual(Math.max(...cmFrames), 29.17, '600 Hz -> 29.17 cm');
+assert.strictEqual(Math.min(...cmFrames), 17.5, '1000 Hz -> 17.5 cm');
+// The lane bounds: both stretches land where a 12.2032..30.4268 cm scale puts
+// them. Two known values on a linear scale fix both bounds, so a lane stretched
+// toward 0 cm (a null extent read as 0 by Math.min) fails here.
 const lowLo = 12.2032, lowHi = 30.4268;
-const lowY = trLow.tracks.disp.y + trLow.tracks.disp.h
-  - ((29.17 - lowLo) / (lowHi - lowLo)) * trLow.tracks.disp.h;
-assert.ok(
-  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - lowY) < 1e-6).length > 1,
-  'the 600 Hz stretch is plotted at 29.17 cm'
-);
+const lane = trLow.tracks.disp;
+const yAt = (cm) => lane.y + lane.h - ((cm - lowLo) / (lowHi - lowLo)) * lane.h;
+const contourY = drawn.filter(([n]) => n === 'quadraticCurveTo').map(([, a]) => a[3]);
+for (const cm of [29.17, 17.5]) {
+  assert.ok(
+    contourY.filter((y) => Math.abs(y - yAt(cm)) < 1e-6).length > 1,
+    `the contour is plotted at ${cm} cm on the 12.2032..30.4268 cm lane`
+  );
+}
 prefs.get = originalPrefsGet;
 
 console.log('OK');
