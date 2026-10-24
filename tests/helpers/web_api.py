@@ -37,6 +37,10 @@ PRESENTATION = "vocal_analyzer.summaries.presentation"
 WEB_RUN_WORKSPACE_ANALYSIS = "vocal_analyzer.pipeline.analyze_workspace"
 WEB_EXTRACT_TIMELINE = "vocal_analyzer.pipeline.extract_timeline_from_workspace"
 
+# Identity of the WeSpeaker model artifact the speaker-embedding sidecars carry.
+_WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
+_WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
+
 
 class _FakeAnalysisResult:
     def __init__(self) -> None:
@@ -416,3 +420,19 @@ def _corrupt_job_result(job_id: str) -> None:
 def _session_items(client: TestClient) -> list[dict]:
     payload = client.get("/api/v1/sessions").json()
     return payload["items"]
+
+
+def _upload_with_analysis(client):
+    """Upload a file through the full mocked analysis pipeline, return job_id."""
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = _upload(client)
+    assert resp.status_code == 200
+    return resp.json()["job_id"]

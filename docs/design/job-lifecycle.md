@@ -50,7 +50,11 @@ complete newer one, never a truncated file. A crash between the blob write and
 the row commit leaves a newer blob under an older row; `migrate --rebuild-index`
 reconstructs the row from the blob. Deletes are the other way round: the row
 commits before any filesystem work, so the residue is a directory with no row,
-invisible to readers and reclaimed by the orphan sweep.
+invisible to readers and reclaimed by the orphan sweep. The sweep reclaims a
+rowless directory only when it carries the `.delete-intent` marker that the
+delete writes before its row commit. A delete that cannot write the marker
+fails before the commit and leaves the job intact; the sessions API reports it
+as `session_delete_failed`.
 
 Migration prefers existing job blobs over legacy history rows and retires
 `history.json` to `history.json.retired` only after a successful index rebuild.

@@ -10,40 +10,25 @@ import sqlite3
 import uuid
 from typing import Annotated, Final
 
-import numpy as np
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from starlette.responses import Response
 
-from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
-from vocal_analyzer.engine.neural.speaker_similarity import cosine_similarity
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
-from vocal_analyzer.models.speaker import sanitize_name
-from vocal_analyzer.storage.enrollments import (
-    EnrollmentNotFoundError,
-    load_enrollment,
-)
-from vocal_analyzer.storage.jobs import Job, SessionHeadline
+from vocal_analyzer.storage.delete_intent import DeleteIntentError
+from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
-from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
-from vocal_analyzer.web import analysis_runtime, jobs_api, results_view
+from vocal_analyzer.web import analysis_runtime, jobs_api, results_view, similarity_trajectory
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
-from vocal_analyzer.web.dto.similarity_trajectory import (
-    SimilarityTrajectoryPointView,
-    SimilarityTrajectoryReferenceView,
-    SimilarityTrajectoryView,
-)
+from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
-    CODE_EMBEDDING_MODEL_MISMATCH,
-    CODE_INVALID_NAME,
-    CODE_REFERENCE_NOT_FOUND,
     CODE_SCHEMA_UNSUPPORTED,
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_READ_FAILED,
@@ -203,192 +188,7 @@ async def get_similarity_trajectory(
     the same identity. Only cosine scores and descriptive metadata leave the
     server; raw embeddings remain in their private storage sidecars.
     """
-    return await asyncio.to_thread(_similarity_trajectory_sync, reference)
-
-
-def _load_trajectory_sessions() -> list[SessionHeadline]:
-    """Load saved-session headlines in chronological order."""
-    sessions: list[SessionHeadline] = []
-    cursor: str | None = None
-    try:
-        while True:
-            page, next_cursor = analysis_runtime._get_job_store().list_session_headlines(
-                kind="analyze",
-                status="done",
-                label_set=True,
-                limit=500,
-                cursor=cursor,
-                skip_read_errors=True,
-            )
-            sessions.extend(page)
-            if next_cursor is None:
-                break
-            cursor = next_cursor
-    except (JobSchemaError, ValueError, OSError) as exc:
-        logger.exception("Failed to list sessions for similarity trajectory.")
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to load the similarity trajectory.",
-                status=500,
-            ),
-        ) from exc
-    return list(reversed(sessions))
-
-
-def _read_session_embeddings(
-    sessions: list[SessionHeadline],
-) -> tuple[list[tuple[SessionHeadline, SessionEmbedding]], int]:
-    """Read current-identity private sidecars, counting every other session.
-
-    Absent, malformed, legacy (schema 1) and other-identity sidecars all count
-    as unavailable.
-    """
-    store = analysis_runtime._get_job_store()
-    available: list[tuple[SessionHeadline, SessionEmbedding]] = []
-    unavailable = 0
-    for session in sessions:
-        try:
-            embedding = load_session_embedding(store.session_embedding_path(session.id))
-        except FileNotFoundError:
-            unavailable += 1
-            continue
-        except (OSError, TypeError, ValueError):
-            unavailable += 1
-            logger.warning(
-                "Skipping unreadable session embedding for %s.",
-                session.id,
-                exc_info=True,
-            )
-            continue
-        if embedding.identity != WESPEAKER_EMBEDDING_IDENTITY:
-            unavailable += 1
-            continue
-        available.append((session, embedding))
-    return available, unavailable
-
-
-def _named_trajectory_reference(
-    name: str,
-) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView]:
-    try:
-        normalized_name = sanitize_name(name)
-    except ValueError as exc:
-        raise RaisedApiError(
-            ApiError(code=CODE_INVALID_NAME, message=str(exc), status=422),
-        ) from exc
-    try:
-        enrollment = load_enrollment(normalized_name)
-    except EnrollmentNotFoundError as exc:
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_REFERENCE_NOT_FOUND,
-                message="Reference not found",
-                status=404,
-            ),
-        ) from exc
-    except (OSError, TypeError, ValueError, KeyError) as exc:
-        logger.exception("Failed to load speaker reference %s.", normalized_name)
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_SESSION_READ_FAILED,
-                message="Failed to load the similarity trajectory.",
-                status=500,
-            ),
-        ) from exc
-    if enrollment.identity != WESPEAKER_EMBEDDING_IDENTITY:
-        raise RaisedApiError(
-            ApiError(
-                code=CODE_EMBEDDING_MODEL_MISMATCH,
-                message=(
-                    "This reference was enrolled with a different speaker model. "
-                    "Enroll it again to compare sessions with it."
-                ),
-                status=409,
-            ),
-        )
-    return (
-        np.asarray(enrollment.embedding, dtype=np.float64),
-        SimilarityTrajectoryReferenceView(
-            kind="speaker_reference",
-            id=enrollment.name,
-            label=enrollment.name,
-            created_at=enrollment.created_at,
-            embedding_model_name=enrollment.embedding_model_name,
-            embedding_model_version=enrollment.embedding_model_version,
-        ),
-    )
-
-
-def _earliest_current_model_reference(
-    available: list[tuple[SessionHeadline, SessionEmbedding]],
-) -> tuple[np.ndarray, SimilarityTrajectoryReferenceView] | None:
-    """Anchor on the earliest session of the current-identity cohort.
-
-    ``available`` holds only current-identity sidecars, oldest first.
-    """
-    if not available:
-        return None
-    session, embedding = available[0]
-    return (
-        np.asarray(embedding.embedding, dtype=np.float64),
-        SimilarityTrajectoryReferenceView(
-            kind="earliest_session",
-            id=session.id,
-            label=session.label or session.filename or "Earliest session",
-            created_at=session.created_at,
-            embedding_model_name=embedding.model_name,
-            embedding_model_version=embedding.model_version,
-        ),
-    )
-
-
-def _similarity_trajectory_sync(reference: str) -> SimilarityTrajectoryView:
-    sessions = _load_trajectory_sessions()
-    available, unavailable = _read_session_embeddings(sessions)
-
-    selected = (
-        _earliest_current_model_reference(available)
-        if reference == "earliest"
-        else _named_trajectory_reference(reference)
-    )
-    if selected is None:
-        return SimilarityTrajectoryView(
-            reference=None,
-            points=(),
-            unavailable_session_count=unavailable,
-        )
-    reference_vector, reference_view = selected
-
-    points: list[SimilarityTrajectoryPointView] = []
-    for session, embedding in available:
-        try:
-            score = cosine_similarity(
-                reference_vector,
-                np.asarray(embedding.embedding, dtype=np.float64),
-            )
-        except ValueError:
-            unavailable += 1
-            logger.warning(
-                "Skipping incompatible session embedding for %s.",
-                session.id,
-                exc_info=True,
-            )
-            continue
-        points.append(
-            SimilarityTrajectoryPointView(
-                session_id=session.id,
-                label=session.label or session.filename or "Saved session",
-                timestamp=session.created_at,
-                similarity=score,
-            )
-        )
-
-    return SimilarityTrajectoryView(
-        reference=reference_view,
-        points=tuple(points),
-        unavailable_session_count=unavailable,
-    )
+    return await asyncio.to_thread(similarity_trajectory.build_similarity_trajectory, reference)
 
 
 @sessions_router.get("/sessions/{session_id}")
@@ -526,6 +326,21 @@ async def delete_session(session_id: str) -> Response:
 
     try:
         analysis_runtime._get_job_store().delete(session.id)
+    except DeleteIntentError as exc:
+        # The delete stopped before its row commit: the session is intact.
+        logger.exception(
+            "Failed to delete session %s; its delete-intent marker could not be written.",
+            session.id,
+        )
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_SESSION_DELETE_FAILED,
+                message="Session could not be deleted because its delete-intent "
+                "marker could not be written; the session was retained so you "
+                "can retry.",
+                status=500,
+            ),
+        ) from exc
     except sqlite3.Error as exc:
         # Row-first delete: a database failure means nothing was deleted and
         # the session remains fully intact. (A failed artifact rmtree after the
