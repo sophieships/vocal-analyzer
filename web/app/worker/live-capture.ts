@@ -1,7 +1,7 @@
 import { ANALYSIS_MAX_SECONDS, durationText } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
-import { practiceRecord, submitPracticeAnalysis } from '../practice/take-context';
+import { practiceRecord, submitPracticeAnalysis } from '../application/take-records';
 import type { ApplicationOperations, LiveCapture, LiveEvent } from '../application/operations';
 import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
 import { ARCHIVE_LIMITS } from '../storage/interchange';

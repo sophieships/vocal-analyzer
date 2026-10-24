@@ -12,7 +12,7 @@ import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
 import { registry } from './registry';
-import { contextFields } from './take-context';
+import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
 
 export interface RecapDecisionHost {

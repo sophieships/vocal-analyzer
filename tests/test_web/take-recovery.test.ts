@@ -4,7 +4,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openTakeLog } from '../../web/app/storage/takes';
 import { createTakeRecovery } from '../../web/app/worker/live-capture';
-import { practiceRecord } from '../../web/app/practice/take-context';
+import { practiceRecord } from '../../web/app/application/take-records';
 import { deletePracticeChain } from '../../web/app/home-logic';
 import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';

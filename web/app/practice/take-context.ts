@@ -1,7 +1,5 @@
-import { ApplicationError, validate, type Contracts } from '../application/contracts';
+import { validate, type Contracts } from '../application/contracts';
 import { definitionDigest, effectiveGoalFingerprint } from '../application/targets';
-import type { ApplicationOperations } from '../application/operations';
-import type { PracticeRecordCreate2 } from '../application/generated';
 import type { SegmentOptions } from './segments-logic';
 import { createSegmentMachine } from './segments-logic';
 
@@ -48,21 +46,6 @@ export function copyExposure(context: TakeContext, machine: SegmentMachine) {
     (context.supplied.text_ids ??= []).push(segment.id);
 }
 
-export function practiceRecord(context: TakeContext, duration: number,
-  values: Partial<PracticeRecordCreate2> = {}): Contracts['PracticeRecordCreate'] {
-  return {
-    duration_seconds: duration, percent_in_target: null, median_pitch_hz: null, median_dispersion_hz: null,
-    exercise_adherence: null, median_offset: null, offset_iqr: null, scored_seconds: null, segment_scores: null,
-    ...values, ...contextFields(context),
-  } as Contracts['PracticeRecordCreate'];
-}
-
-/** The record fields the take context sets, over any the take log's row holds. */
-export function contextFields(context: TakeContext) {
-  return { record_id: context.record_id, context, exercise_id: context.exercise?.id ?? null,
-    chain_vowel: context.supplied.chain_vowel, chain_index: context.supplied.chain_index, chain_step: context.supplied.chain_step };
-}
-
 export function comparableContexts(a: TakeContext | null | undefined, b: TakeContext | null | undefined): boolean {
   if (!a || !b) return false;
   const identity = (ctx: TakeContext) => JSON.stringify([
@@ -75,22 +58,4 @@ export function comparableContexts(a: TakeContext | null | undefined, b: TakeCon
     ctx.feedback.intervals.length ? null : ctx.feedback.saved_mode,
   ]);
   return identity(a) === identity(b);
-}
-
-export async function submitPracticeAnalysis(application: Pick<ApplicationOperations, 'submitHeldJob'>, id: string | null) {
-  if (!id) return { linked: false, expired: false };
-  try {
-    await application.submitHeldJob(id);
-    return { linked: true, expired: false };
-  } catch (error) {
-    if (error instanceof ApplicationError) {
-      if (error.status === 404) return { linked: false, expired: true };
-      if (error.status === 409) {
-        const status = error.details?.status;
-        return typeof status === 'string' && ['queued', 'transcribing', 'analyzing', 'done'].includes(status)
-          ? { linked: true, expired: false } : { linked: false, expired: true };
-      }
-    }
-    throw error;
-  }
 }
