@@ -18,6 +18,7 @@ from base64 import urlsafe_b64decode
 from collections.abc import Callable
 from pathlib import Path
 
+from vocal_analyzer.storage.atomic import fsync_directory
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
 
 logger = logging.getLogger(__name__)
@@ -50,7 +51,8 @@ def remove_job_dir(job_dir: Path, row_exists: Callable[[str], bool]) -> None:
             exc_info=True,
         )
         return
-    if row_exists(job_dir.name):
+    recreated = row_exists(job_dir.name)
+    if recreated:
         # The id was re-created between the row delete and the rename.
         # Hand the directory back (and clear the intent marker so an
         # aborted delete cannot pre-doom the recreated job); if the new
@@ -66,8 +68,10 @@ def remove_job_dir(job_dir: Path, row_exists: Callable[[str], bool]) -> None:
                 job_dir.name,
                 trash,
             )
-        return
-    remove_trash(trash)
+    # After the re-check, so an fsync error cannot skip a hand-back.
+    fsync_directory(job_dir.parent)
+    if not recreated:
+        remove_trash(trash)
 
 
 def remove_trash(path: Path) -> None:
@@ -125,12 +129,6 @@ def reclaim_legacy_tombstones(
             if row_exists(job_id) and not job_dir.exists():
                 try:
                     path.rename(job_dir)
-                    logger.warning(
-                        "Restored job %s from the retired deletion queue "
-                        "(a pre-upgrade delete never committed).",
-                        job_id,
-                    )
-                    continue
                 except OSError:
                     logger.warning(
                         "Could not restore %s from the retired deletion "
@@ -139,6 +137,14 @@ def reclaim_legacy_tombstones(
                         exc_info=True,
                     )
                     continue
+                fsync_directory(jobs_dir)
+                fsync_directory(queue)
+                logger.warning(
+                    "Restored job %s from the retired deletion queue "
+                    "(a pre-upgrade delete never committed).",
+                    job_id,
+                )
+                continue
         remove_trash(path)
     with contextlib.suppress(OSError):
         queue.rmdir()
