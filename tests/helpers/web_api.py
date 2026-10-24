@@ -420,3 +420,19 @@ def _corrupt_job_result(job_id: str) -> None:
 def _session_items(client: TestClient) -> list[dict]:
     payload = client.get("/api/v1/sessions").json()
     return payload["items"]
+
+
+def _upload_with_analysis(client):
+    """Upload a file through the full mocked analysis pipeline, return job_id."""
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
+        stack.enter_context(
+            patch(
+                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
+                return_value=[],
+            )
+        )
+        resp = _upload(client)
+    assert resp.status_code == 200
+    return resp.json()["job_id"]
