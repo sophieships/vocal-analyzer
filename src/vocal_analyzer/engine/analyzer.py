@@ -46,6 +46,7 @@ from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
 from vocal_analyzer.engine.measurement_warnings import build_measurement_warnings
+from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
 from vocal_analyzer.engine.perception_stage import attach_voice_quality_perception
 from vocal_analyzer.engine.pitch import (
@@ -387,26 +388,18 @@ def analyze_workspace(
     if intensity_result.mean_db is None:
         measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
 
-    from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
-
-    method_versions = dict(ANALYSIS_METHOD_VERSIONS)
-    # The ceiling search's plausibility floor and identity cost (#484) change
-    # formants measured at a searched ceiling only; a fixed max_formant or the
-    # pitch heuristic keeps method 1. Below the formant sample-rate floor there
-    # is no formant analysis, so the stamp follows the config.
-    ceiling_search_ran = (
-        workspace.formant_analysis.ceiling_search_ran
-        if workspace.formant_analysis is not None
-        else config.optimize_formant_ceiling
+    # Below the formant sample-rate floor there is no formant analysis, so the
+    # ceiling-search stamp follows the config.
+    method_versions = analysis_method_versions(
+        ceiling_search_ran=(
+            workspace.formant_analysis.ceiling_search_ran
+            if workspace.formant_analysis is not None
+            else config.optimize_formant_ceiling
+        ),
+        per_vowel_only=(
+            formant_result.whole_recording is None and formant_result.per_vowel is not None
+        ),
     )
-    if ceiling_search_ran:
-        method_versions.update({
-            "formants.formant_dispersion_hz": "2",
-            "formants.vtl_cm": "2",
-            **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
-        })
-    if formant_result.whole_recording is None and formant_result.per_vowel is not None:
-        method_versions.update({f"formants.f{i}_median": "4" for i in (1, 2, 3)})
     result = AnalysisResult(
         analysis_method_version=method_versions,
         audio_info=audio_info,
