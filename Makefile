@@ -244,23 +244,13 @@ metrics-baseline: ## Move the metrics baseline to every metric that improved at 
 	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
 
 # Import contracts with known-violation lists: .importlinter's ignore_imports for Python
-# (import-linter fails on an entry that no longer matches) and DEPCRUISE_KNOWN for web/app.
-# dependency-cruiser ignores a fixed entry, so the last step fails unless the file equals
-# the current violations; the PR that fixes one regenerates it with `--output-type baseline`.
-DEPCRUISE := node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json
-DEPCRUISE_KNOWN := web/.dependency-cruiser-known-violations.json
-
+# (import-linter fails on an entry that no longer matches) and the dependency-cruiser
+# baseline for web/app (its config makes a stale entry an error). Both lists can only shrink.
 .PHONY: fitness
 fitness: $(NODE_DEPS) ## Check the Python and TypeScript import contracts against their known violations
 	PYTHONPATH=src:. uv run lint-imports
-	$(DEPCRUISE) --ignore-known $(DEPCRUISE_KNOWN) --output-type err-long web/app
-	@tmp=$$(mktemp) && \
-	trap 'rm -f "$$tmp"' EXIT && \
-	$(DEPCRUISE) --output-type baseline --output-to "$$tmp" web/app 2>/dev/null && \
-	if ! diff -u $(DEPCRUISE_KNOWN) "$$tmp"; then \
-		echo "fitness: $(DEPCRUISE_KNOWN) lists a violation that is fixed; delete its entry." >&2; \
-		exit 1; \
-	fi
+	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
+		--ignore-known web/.dependency-cruiser-known-violations.json --output-type err-long web/app
 
 .PHONY: verify
 verify: check-hooks gates lint typecheck fitness web-typecheck web-build web-test check-contracts test ## Run standard local verification
