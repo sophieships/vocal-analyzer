@@ -349,6 +349,34 @@ const silent = { surface_display: { practice: { feedback_mode: 'silent' } } };
     assert.deepStrictEqual(store.get(), withMode('guide'), 'both failed: the loaded body');
   }
 
+  // Two quick changes on one page (Blind, then Guide) are both saved. Like the application, the
+  // backend refuses a write whose revision is not the one it last answered.
+  {
+    let revision = 0;
+    let stored = withMode('guide');
+    const store = makeStore({ operations: {
+      getPreferences: async () => stored,
+      patchPreferences: async (body) => {
+        const expected = revision;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (revision !== expected) {
+          throw new ApplicationError('PREFERENCES_CONFLICT', 'changed in another tab', 409);
+        }
+        revision += 1;
+        stored = withMode(body.surface_display.practice.feedback_mode);
+        return stored;
+      },
+    } });
+    await store.load();
+    const blind = patchSurfaceDisplays(store, { practice: { feedback_mode: 'blind' } });
+    const guide = patchSurfaceDisplays(store, { practice: { feedback_mode: 'guide' } });
+    assert.deepStrictEqual(store.get(), withMode('guide'), 'the second change shows at once');
+    assert.deepStrictEqual(await blind, withMode('blind'), 'the first change is saved');
+    assert.deepStrictEqual(await guide, withMode('guide'), 'the second change is saved after it');
+    assert.deepStrictEqual(store.get(), withMode('guide'), 'the store keeps the second change');
+    assert.strictEqual(revision, 2, 'both writes were accepted');
+  }
+
   console.log('OK');
 })().catch((e) => {
   console.error((e && e.stack) || e);
