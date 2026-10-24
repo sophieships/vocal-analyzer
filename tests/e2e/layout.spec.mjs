@@ -15,6 +15,11 @@ async function openPractice(page) {
 }
 
 test('blind feedback hides the live trace and session scores, and guide shows them again', async ({ page }) => {
+  // When a click's first attempt fails, for example while the Practice sections still slide in,
+  // Playwright retries it after scrollIntoView, which the page's smooth scrolling animates. The
+  // mouse events then land while the page moves, and in Firefox the mouseup and the click reach
+  // the control's container instead of the button. Reduced motion stops both.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await skipWithoutFileSystem(page);
   await openPractice(page);
   const trace = page.locator('#practice-view section[data-block="trace"]');
