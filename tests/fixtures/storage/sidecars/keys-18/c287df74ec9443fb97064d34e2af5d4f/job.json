@@ -1,0 +1,17 @@
+{
+  "attempt": 1,
+  "audio_path": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+  "created_at": "2020-07-25T02:29:59.027629+00:00",
+  "error": null,
+  "filename": "xxxxxxx",
+  "id": "c287df74ec9443fb97064d34e2af5d4f",
+  "input": {},
+  "kind": "analyze",
+  "label": "xxxxxxx",
+  "message": "xxxxxxxx",
+  "phase": "done",
+  "result_path": "result.json",
+  "schema_version": "2",
+  "status": "done",
+  "updated_at": "2020-07-25T02:30:00.975766+00:00"
+}

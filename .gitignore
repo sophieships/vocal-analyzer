@@ -60,6 +60,8 @@ tmp/
 !pyproject.toml
 # Web DOM-test fixtures are committed JSON scenarios, not analysis output.
 !tests/fixtures/web/**/*.json
+# Redacted job blobs that pin the storage readers (scripts/redact_sidecars.py).
+!tests/fixtures/storage/sidecars/**/*.json
 # The PWA manifest is a committed static asset, not analysis output.
 !src/vocal_analyzer/web/static/manifest.json
 # The product knip config the metrics ratchet measures with, and its baseline.

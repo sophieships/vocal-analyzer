@@ -41,6 +41,8 @@ web/browser-speech/*-LICENSE linguist-vendored
 *.png binary
 *.ico binary
 *.whl binary
+# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes.
+*.xz binary
 
 # Size classes for repo-gates size.
 # The docs-site page template that scripts/build_docs.py renders into the served help pages.
