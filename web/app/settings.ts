@@ -8,6 +8,7 @@ import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
 import { buildReferencesSection, refreshReferences } from './settings-references';
 import { buildDeviceSections, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
+import { buildMoreSection } from './settings-more';
 import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
 import { METRICS } from './settings-metrics';
 import { populateBackendOptions } from './settings-whisper-backend';
@@ -239,7 +240,6 @@ function build() {
   var main = el("main", { class: "va-settings max-w-[1040px] mx-auto px-6", attrs: { hidden: true } });
 
   main.appendChild(el("section", { class: "reveal pt-9 pb-2", children: [
-    el("a", { class: "nav-link inline-flex items-center gap-1.5 mb-4", text: "Back", attrs: { href: "#home" } }),
     el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
     el("p", { class: "text-fog mt-1.5", text:
       "Most changes apply across Studio, Practice, and Home when you press Save below. "
@@ -353,6 +353,8 @@ function build() {
       "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
       el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
   ] }));
+
+  buildMoreSection(main);
 
   // Save bar
   main.appendChild(el("section", { class: "reveal rule pt-6 pb-16", children: [

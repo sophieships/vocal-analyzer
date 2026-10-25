@@ -166,6 +166,9 @@ async function render(scenario) {
     deviceLog,
     browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
       .every(node => node.hidden),
+    helpLinks: Array.from(window.document.querySelectorAll('a'))
+      .filter(node => node.textContent === 'Open the user guide' && !node.closest('[hidden]'))
+      .map(node => node.getAttribute('href')),
     nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
       .every(node => node.hidden),
     globalCalls,
