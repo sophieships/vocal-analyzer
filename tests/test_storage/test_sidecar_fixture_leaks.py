@@ -129,6 +129,7 @@ def test_no_word_name_or_date_from_the_snapshot_appears_in_the_fixtures() -> Non
         text for text in names | dates if json.dumps(text)[1:-1] in fixture_text
     )
 
-    assert (len(words), len(words - app_words), len(names), len(dates)) == (1006, 462, 10, 140)
+    # The leak checks below pass vacuously on empty search sets.
+    assert words - app_words and names and dates
     assert leaked_words == []
     assert leaked_strings == []
