@@ -143,20 +143,6 @@
   },
   {
     "type": "dependency",
-    "from": "web/app/worker/acoustic.worker.ts",
-    "to": "web/app/inference/speaker-feature-worker.ts",
-    "unresolvedTo": "../inference/speaker-feature-worker",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "worker-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "web/app/worker/live-capture.ts",
     "to": "web/app/practice/take-context.ts",
     "unresolvedTo": "../practice/take-context",

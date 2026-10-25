@@ -4,8 +4,8 @@ import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol'
 import { getRuntime, installSynthesis, loadedApplicationSha256 } from './runtime';
 import { mappedError } from './errors';
 import { handleLiveRequest } from './live-worker';
-import { handleSpeakerFeatures } from '../inference/speaker-feature-worker';
-import type { SpeakerFeatureRequest } from '../inference/speaker-feature-worker';
+import { handleSpeakerFeatures } from './speaker-feature-worker';
+import type { SpeakerFeatureRequest } from './speaker-feature-worker';
 
 const scope = globalThis as unknown as {
   onmessage: (event: MessageEvent<unknown>) => void;

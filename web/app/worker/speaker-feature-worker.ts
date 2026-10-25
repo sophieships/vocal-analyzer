@@ -1,4 +1,4 @@
-import { getRuntime } from '../worker/runtime';
+import { getRuntime } from './runtime';
 
 export interface SpeakerFeatureRequest {
   kind: 'speaker-features' | 'speaker-compare';

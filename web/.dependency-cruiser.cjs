@@ -2,9 +2,7 @@
 // --ignore-known web/.dependency-cruiser-known-violations.json, the edges that break a rule on
 // main today. A new violation fails, and so does a listed one that no longer occurs
 // (options.baseline.staleEntriesSeverity), so the PR that fixes one must delete its entry.
-// ADR 0006 explains the
-// mechanism; until it lands in docs/adr/, it is at
-// <agent notes>
+// docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
 //
 // Layers, bottom to top:
 //   application/ kernel (contracts, generated types, validators, targets, headlines, catalog)
