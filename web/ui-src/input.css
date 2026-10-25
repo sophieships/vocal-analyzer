@@ -20,6 +20,7 @@
 @import "./job-rows.css";
 @import "./compare.css";
 @import "./shell.css";
+@import "./settings-rows.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -705,24 +706,6 @@
        is wider than a phone. */
     max-width: 100%;
   }
-  .set-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.2rem 0;
-    border-top: 1px solid var(--line);
-  }
-  .set-label {
-    font-weight: 600;
-  }
-  .set-help {
-    font-size: 0.78rem;
-    color: var(--fog-2);
-    margin-top: 0.2rem;
-    max-width: 34rem;
-    line-height: 1.45;
-  }
   /* Text that fills in later, in a box as large as the longest text it can show: the text and
      an invisible copy of each candidate (data-size) share one grid cell. */
   .text-reserve {
@@ -737,28 +720,6 @@
   .text-reserve > [data-size]::before {
     content: attr(data-size);
     visibility: hidden;
-  }
-  .num {
-    appearance: none;
-    width: 5.4rem;
-    background: var(--raise);
-    border: 1px solid var(--line-2);
-    color: var(--chalk);
-    font-family: var(--font-mono);
-    font-weight: 600;
-    font-size: 0.95rem;
-    border-radius: 0.5rem;
-    padding: 0.42rem 0.6rem;
-    text-align: right;
-  }
-  .num:focus {
-    outline: none;
-    border-color: var(--amber-fill);
-  }
-  .to {
-    color: var(--fog-2);
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
   }
   .switch {
     position: relative;
@@ -1365,16 +1326,6 @@
       border-radius: 0.75rem;
     }
   }
-  .reset-link {
-    font-size: 0.72rem;
-    color: var(--fog-2);
-    cursor: pointer;
-    text-decoration: none;
-  }
-  .reset-link:hover {
-    color: var(--amber-ink);
-  }
-
   /* — editability affordances (gender pill, edit pencil, customize mode) — */
   .mini-toggle {
     display: inline-flex;
@@ -1618,16 +1569,6 @@
     }
     .gauge-controls {
       margin: 1.25rem 0 0;
-    }
-  }
-
-  @media (max-width: 760px) {
-    .set-row {
-      flex-direction: column;
-      align-items: stretch;
-    }
-    .set-row > .flex {
-      flex-wrap: wrap;
     }
   }
 }
