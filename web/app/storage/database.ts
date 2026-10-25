@@ -76,7 +76,10 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
       if (blocked) opening.result.close();
       else resolve(opening.result);
     };
-    opening.onerror = () => reject(opening.error);
+    // A newer build has upgraded the database past the version this page knows; opening it changes nothing.
+    opening.onerror = () => reject(opening.error?.name === 'VersionError'
+      ? new ApplicationError('STORAGE_NEWER', 'This page is older than your saved data. Reload to get the current version.')
+      : opening.error);
     opening.onblocked = () => {
       blocked = true;
       reject(new ApplicationError('STORAGE_BLOCKED', 'Close other Vocal Analyzer tabs, then reload to upgrade storage.'));

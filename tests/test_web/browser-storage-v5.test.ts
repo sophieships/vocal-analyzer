@@ -99,3 +99,23 @@ test('a backup session row with malformed provenance is rejected', async () => {
   await assert.rejects(target.store.importArchive(archive), { code: 'PROVENANCE_INVALID' });
   source.store.close(); target.store.close();
 });
+
+test('a database a newer build upgraded past version 5 is refused and keeps its version and rows', async () => {
+  const indexedDB = new IDBFactory();
+  const v6 = indexedDB.open('vocal-analyzer', 6);
+  v6.onupgradeneeded = () => { v6.result.createObjectStore('sessions').put({ newer: true }, 'kept'); };
+  await new Promise<void>((resolve, reject) => {
+    v6.onsuccess = () => { v6.result.close(); resolve(); };
+    v6.onerror = () => reject(v6.error);
+  });
+  await assert.rejects(openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() }),
+    { code: 'STORAGE_NEWER', message: 'This page is older than your saved data. Reload to get the current version.' });
+  const reopened = indexedDB.open('vocal-analyzer');
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    reopened.onsuccess = () => resolve(reopened.result);
+    reopened.onerror = () => reject(reopened.error);
+  });
+  assert.equal(db.version, 6);
+  assert.deepEqual(await request(db.transaction('sessions').objectStore('sessions').get('kept')), { newer: true });
+  db.close();
+});
