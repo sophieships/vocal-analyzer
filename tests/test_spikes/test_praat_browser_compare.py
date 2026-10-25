@@ -279,3 +279,77 @@ def test_command_writes_the_gate_and_exits_with_its_result(
     gate = json.loads(capsys.readouterr().out)["gate"]
     assert status == exit_code
     assert gate["passed"] is (exit_code == 0)
+
+
+def stamp(report: dict, runtime: dict) -> None:
+    report["provenance"] = {
+        "method_versions": {"center_of_gravity_hz": "4", "formants.vtl_cm": "2"},
+        "analysis_settings": {"formant_mode": "whole"},
+        "input_sha256": "d" * 64,
+        "stored_sha256": None,
+        "runtime": runtime,
+        "profile": {"key": "feminine_reference", "target_bands": {},
+                    "target_directions": {}, "overrides": {}},
+    }
+
+
+def stamped_suites() -> tuple[dict, dict]:
+    native, browser = suites()
+    stamp(native["results"]["speech.wav"]["report"],
+          {"kind": "installed", "package_version": "0.2.0",
+           "revision": "a" * 40, "revision_source": "build"})
+    stamp(browser_report(browser),
+          {"kind": "browser", "runtime_id": "runtime-1",
+           "runtime_manifest_sha256": "b" * 64, "application_sha256": "c" * 64})
+    return native, browser
+
+
+def test_provenance_blocks_that_differ_only_in_runtime_pass() -> None:
+    native, browser = stamped_suites()
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["passed"] is True
+
+
+def test_method_versions_are_read_from_the_provenance_block() -> None:
+    native, browser = stamped_suites()
+    browser_report(browser)["provenance"]["method_versions"]["formants.vtl_cm"] = "1"
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [
+        "speech.wav: method_versions_equal failed",
+        "speech.wav: provenance_equal failed",
+    ]
+
+
+def test_settings_are_read_from_the_provenance_block() -> None:
+    native, browser = stamped_suites()
+    browser_report(browser)["provenance"]["analysis_settings"]["formant_mode"] = "both"
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == [
+        "speech.wav: settings_equal failed",
+        "speech.wav: provenance_equal failed",
+    ]
+
+
+def test_input_hash_mismatch_fails_the_provenance_comparison() -> None:
+    native, browser = stamped_suites()
+    browser_report(browser)["provenance"]["input_sha256"] = "e" * 64
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["failures"] == ["speech.wav: provenance_equal failed"]
+
+
+def test_report_missing_the_block_on_one_side_fails() -> None:
+    native, browser = stamped_suites()
+    del browser_report(browser)["provenance"]
+
+    gate = compare.compare(native, browser, "x86_64")["gate"]
+
+    assert gate["passed"] is False
+    assert "speech.wav: provenance_equal failed" in gate["failures"]

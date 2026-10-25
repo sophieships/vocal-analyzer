@@ -128,7 +128,9 @@ cancellation, storage, offline installation and optional inference extend this
 proof as their owning product issues land. The comparator rejects mismatched
 versions, aggregate regressions, structural/missingness differences, frame timestamps
 and track values outside the track tolerances, and changed displayed metrics,
-evidence, warnings, summaries, settings or method versions. It
+evidence, warnings, summaries, settings or method versions (read from the report's
+`provenance` block when it has one), or a provenance block that differs apart from
+its `runtime`. It
 also rejects a native oracle that does not run on the reference architecture declared
 in `web/browser-runtime/runtime.lock.json`, so a comparison run on an arm64 Mac
 records its deltas but fails, and it rejects a runtime whose `application.zip` was

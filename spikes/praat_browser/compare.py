@@ -3,7 +3,8 @@
 Aggregate metrics use the repository's existing tolerances, and frame timestamps and
 track values use ``TRACK_TOLERANCES``. Displayed metrics, missingness (including the
 voicing pattern of the pitch and formant tracks), evidence, summaries, warnings,
-settings and method versions must match exactly, and the native oracle must run on
+settings, method versions and the provenance block without its runtime must match
+exactly (ADR 0007 decision 3), and the native oracle must run on
 the reference architecture declared in ``web/browser-runtime/runtime.lock.json``.
 Both runs must use the same prepared site, and its runtime application must be built
 from the harness commit.
@@ -25,6 +26,7 @@ EXACT_FIELDS = (
     "warnings_equal",
     "settings_equal",
     "method_versions_equal",
+    "provenance_equal",
 )
 
 
@@ -73,6 +75,17 @@ def compare_tracks(a, b):
     return tracks
 
 
+def stamped(report, field, fallback):
+    """``field`` of the report's provenance block, or its older location without one."""
+    block = report.get("provenance")
+    return block[field] if block is not None else report[fallback]
+
+
+def provenance_without_runtime(report):
+    block = report.get("provenance")
+    return None if block is None else {k: v for k, v in block.items() if k != "runtime"}
+
+
 def compare_report(a, b):
     metrics = {}
     for name, tolerance in METRIC_TOLERANCES.items():
@@ -97,8 +110,11 @@ def compare_report(a, b):
         "summary_equal": a["summary"] == b["summary"],
         "warnings_equal": a["analysis"].get("measurement_warnings")
         == b["analysis"].get("measurement_warnings"),
-        "settings_equal": a["analysis_settings"] == b["analysis_settings"],
-        "method_versions_equal": a["method_versions"] == b["method_versions"],
+        "settings_equal": stamped(a, "analysis_settings", "analysis_settings")
+        == stamped(b, "analysis_settings", "analysis_settings"),
+        "method_versions_equal": stamped(a, "method_versions", "method_versions")
+        == stamped(b, "method_versions", "method_versions"),
+        "provenance_equal": provenance_without_runtime(a) == provenance_without_runtime(b),
     }
 
 
