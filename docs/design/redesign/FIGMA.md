@@ -31,7 +31,7 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 
 ## Conventions in the files
 
-- Colours, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is the CSS name in `src/vocal_analyzer/web/static/tokens.css` (for example `var(--status-in-fill)`), except the three names that file prefixes (README.md, "Token names that differ from Figma").
+- Colours, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is its CSS name in `src/vocal_analyzer/web/static/tokens.css` (for example `var(--status-in-fill)`), including the `va-` names that file uses where Figma's name collides (README.md, "Token names that differ from Figma"): `line` is `var(--va-line)`, `radius/sm` is `var(--va-radius-sm)` and `radius/xs` is `var(--va-radius-xs)`.
 - A frame switches theme by changing its variable mode (select the frame, then Layer panel → Apply variable mode). Screens are drawn once in Dark and copied into Light, never redrawn.
 - Components are named as in the component → class table in `README.md`, and each description names its CSS class. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
 - Text is set with text styles (Atkinson Hyperlegible Next) and never by hand.
