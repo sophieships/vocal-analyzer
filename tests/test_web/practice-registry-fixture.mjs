@@ -14,7 +14,7 @@ export function deferred() {
 
 export async function storedTake(window, id) {
   const request = req => new Promise((resolve, reject) => { req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
-  const db = await request(window.indexedDB.open('vocal-analyzer-practice-takes', 1));
+  const db = await request(window.indexedDB.open('vocal-analyzer-takes', 2));
   try { return await request(db.transaction('takes').objectStore('takes').get(id)); } finally { db.close(); }
 }
 
@@ -31,7 +31,8 @@ process.on('exit', () => {
   }
 });
 
-export async function boot(t, locks) {
+// `blockStorage` makes every IndexedDB open throw, as a browser that blocks site storage does.
+export async function boot(t, locks, { blockStorage = false } = {}) {
   const bodies = defaultBootBodies();
   bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
   const clock = { now: 100_000 };
@@ -39,6 +40,7 @@ export async function boot(t, locks) {
   const dom = await bootAppShell({ beforeParse(window) {
     installClock(window, () => clock.now);
     if (locks) Object.defineProperty(window.navigator, 'locks', {value: locks});
+    if (blockStorage) window.indexedDB = { open() { throw new window.DOMException('blocked', 'SecurityError'); } };
     window.structuredClone = structuredClone;
     window.EventSource = class { addEventListener() {} close() {} };
     phone = new window.EventTarget();
@@ -76,7 +78,7 @@ export async function boot(t, locks) {
   });
   M.realtimeClient.create = cb => {
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
-      start: async options => { client.options = options; client.storedAtStart = await storedTake(window, hooks.state.take.record_id); },
+      start: async options => { client.options = options; client.storedAtStart = blockStorage ? null : await storedTake(window, hooks.state.take.record_id); },
       stop() {}, discard() {} };
     clients.push(client);
     return client;

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { IDBObjectStore } from 'fake-indexeddb';
+import { IDBObjectStore, IDBKeyRange } from 'fake-indexeddb';
+import { openTakeLog } from '../../web/app/storage/takes.ts';
+import { context } from './take-context-fixture.ts';
 import { drain, deferred, boot, storedTake, conflictingStore, alertsAdded } from './practice-registry-fixture.mjs';
 
 test('Discard synchronously locks every recap decision until deletion settles', async t => {
@@ -230,6 +232,25 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
   assert.equal(c.hooks.ui.status.textContent, 'The recording could not be written to browser storage. QuotaExceededError The take up to that point was kept — save or discard it.');
   await c.click(c.hooks.ui.discardBtn);
+});
+
+test('a confirmed practice deletion on Home also removes that record\'s unsaved take from the take log', async t => {
+  const c = await boot(t);
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
+  Object.assign(c.bodies, fixture.fetch);
+  Object.assign(globalThis, {IDBKeyRange});
+  const log = await openTakeLog({indexedDB: c.window.indexedDB, locks: null});
+  const writer = await log.open({...context(), record_id: 'p-linked'}, {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  writer.append(new ArrayBuffer(16000)); await writer.close(); log.close();
+  assert.equal((await storedTake(c.window, 'p-linked')).owner, 'practice');
+  c.window.confirm = () => true;
+  c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
+  c.M.application.deleteSession = async id => { c.deletes.push(id); };
+  c.M.home.activate(); await drain();
+  await c.click(c.window.document.querySelector('button[aria-label="Delete Linked humming"]'));
+  await drain();
+  assert.deepEqual(c.deletes, ['p-linked', 's-linked']);
+  assert.equal(await storedTake(c.window, 'p-linked'), undefined);
 });
 
 test('cancelling a practice deletion keeps the row and sends no create or delete calls', async t => {

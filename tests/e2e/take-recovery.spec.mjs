@@ -38,7 +38,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await offer.getByRole('button', { name: 'Remove from this browser' }).click();
     await expect(offer).toBeHidden();
     const logged = await reopened.evaluate(() => new Promise((resolve, reject) => {
-      const opening = indexedDB.open('vocal-analyzer-practice-takes');
+      const opening = indexedDB.open('vocal-analyzer-takes');
       opening.onerror = () => reject(opening.error);
       opening.onsuccess = () => {
         const count = opening.result.transaction('chunks').objectStore('chunks').count();

@@ -1,6 +1,7 @@
 import * as D from './descriptors';
 import * as M from './home-math';
 import * as HL from './home-logic';
+import { ledMeter } from './led-meter';
 import * as F from './recordings-format';
 import * as SL from './settings-logic';
 import { CHANNELS, SIMILARITY_CHANNEL, channelByKey, fmt, type Channel } from './home-channels';
@@ -19,6 +20,7 @@ import * as compareLogic from './studio/compare-logic';
 import { app } from './studio/app';
 import { studioLibrary } from './studio/studio-library';
 import * as J from './job-rows';
+import { forgetTake } from './practice-take-log';
 import { uploadQueue, batchSummaryText, type UploadEntry } from './upload-queue';
 type Session = Contracts['SessionList']['items'][number];
 interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
@@ -133,26 +135,6 @@ function targetDistance(value: number | null | undefined, band: M.Range | null, 
   if (value < band[0]) return fmt(band[0] - value, digits) + " " + unit + " below target";
   if (value > band[1]) return fmt(value - band[1], digits) + " " + unit + " above target";
   return "in the target band";
-}
-
-// ── segmented LED meter (value within a target band) ──────────────────────
-function ledMeter(min: number, max: number, value: number | null | undefined, bandLo: number | null, bandHi: number | null, segs?: number) {
-  segs = segs || 24;
-  var meter = el("div", { class: "led mt-3" });
-  var filled = Math.round(M.ledFraction(value, min, max) * segs);
-  for (var i = 0; i < segs; i++) {
-    var segVal = min + ((i + 0.5) / segs) * (max - min);
-    var inBand = bandLo != null && bandHi != null && segVal >= bandLo && segVal <= bandHi;
-    var seg = el("span", { class: "seg" + (inBand ? " band" : "") + (i < filled ? " on" : "") });
-    seg.style.transitionDelay = i * 16 + "ms";
-    meter.appendChild(seg);
-  }
-  requestAnimationFrame(function () {
-    requestAnimationFrame(function () {
-      meter.classList.add("go");
-    });
-  });
-  return meter;
 }
 
 // The server-resolved band (overrides applied) wins; a channel's static
@@ -715,6 +697,7 @@ function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null) {
       // Server confirmed both legs: drop the record + its linked session now
       // so a failed refresh can't leave the row lingering (#347).
       pruneDeleted(rec.id, sessionId);
+      void forgetTake(rec.id);
       refreshStudioRail(); // may have deleted a linked session — same deduped request
       return refresh();
     })

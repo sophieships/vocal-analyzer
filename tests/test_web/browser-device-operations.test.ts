@@ -6,10 +6,9 @@ import { saved, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { createDeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
-import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 
 function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
-  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery,
+  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {},
     release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), noticesUrl: '/n', sourcesUrl: '/s' } });
 }
 

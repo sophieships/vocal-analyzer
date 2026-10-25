@@ -10,6 +10,8 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- Deleting a practice record on Home also removes the browser's unsaved copy of its take, and the unsaved-recordings list no longer offers a take whose record was deleted. In the browser version, an interrupted Practice take and an interrupted recording are each offered once.
+- When the browser blocks site storage, the installed app's Practice still records and saves takes and says **This browser blocks site storage. An unsaved take is lost if the page closes.**
 - Recordings analyzed before September 19 no longer show **Residual H1\* (experimental)**. The app stopped computing it then, and its numbers weren't comparable with current ones.
 - In Practice's take recap, picking a self-rating only selects it. **Show results** shows the numbers and **Skip rating** shows them without a rating; either one locks the rating. The headline's band percentage, the **This session** figures, duration, voiced time and input level beside the recap, and the **Live pitch trace** now also wait for the numbers.
 - **Phrase — read a line** is scored on the target band only. A steady voice no longer scores as following its rise and fall: the recap shows pitch in the target band and no exercise adherence, and the strip draws the band in place of the target line. A Phrase recap compares the take only with Phrase takes from after this change.

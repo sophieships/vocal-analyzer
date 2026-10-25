@@ -12,7 +12,6 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
-import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#studio' });
@@ -62,7 +61,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
   installApplication(application);
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery,
+    watchRuntimeDownload: () => () => {},
   }));
 
   studioLibrary.init({});
@@ -112,7 +111,7 @@ test('an analysis that fails in another tab joins Needs attention, and other job
   installApplication({ ...application, listSessions() { loads += 1; return application.listSessions(); } });
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery,
+    watchRuntimeDownload: () => () => {},
   }));
   const settle = () => new Promise(r => setTimeout(r, 400));
 

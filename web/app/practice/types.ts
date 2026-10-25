@@ -46,6 +46,8 @@ export interface PracticeUI {
   transportBtn: HTMLButtonElement;
   transportLabel: HTMLSpanElement;
   status: HTMLSpanElement;
+  /** Says that Practice keeps its takes in memory because the browser blocks site storage. */
+  storageNotice: HTMLParagraphElement;
   liveDot: HTMLSpanElement;
   exerciseSelect: HTMLSelectElement;
   exerciseTitle: HTMLHeadingElement;

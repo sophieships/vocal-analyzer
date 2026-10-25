@@ -14,6 +14,8 @@ type TakeStore = typeof TAKE_STORES[number];
 /** What the log records about the live take that writes it. */
 export interface TakeLogRecord {
   version: 1;
+  /** `practice` for a Practice take, logged under its record id with its context; `recording` for a browser-release recording. */
+  owner: 'practice' | 'recording';
   id: string;
   startedAt: string;
   sampleRate: number;
@@ -51,18 +53,69 @@ export interface TakeWriter {
   remove(): Promise<void>;
 }
 
+/** The take log's operations that do not depend on IndexedDB, which the memory take log also has. */
+export type TakeLogOperations = Pick<TakeLog, 'open' | 'list' | 'read' | 'update' | 'withLock' | 'remove' | 'forget'>;
+
+/**
+ * Opens the one take log of Practice takes and browser-release recordings. Version 2 added each
+ * row's `owner`: the version 1 rows were browser-release recordings. Practice takes logged in the
+ * former `<name>-practice-takes` database move in on open, and that database is then deleted.
+ */
 export async function openTakeLog(options: { indexedDB?: IDBFactory; name?: string; locks?: LockManager | null } = {}): Promise<TakeLog> {
   const factory = options.indexedDB ?? globalThis.indexedDB;
   if (!factory) throw new ApplicationError('STORAGE_UNAVAILABLE', 'This browser needs IndexedDB support.');
-  const opening = factory.open(`${options.name ?? 'vocal-analyzer'}-takes`, 1);
-  opening.onupgradeneeded = () => {
+  const prefix = options.name ?? 'vocal-analyzer';
+  const opening = factory.open(`${prefix}-takes`, 2);
+  opening.onupgradeneeded = event => {
     for (const store of TAKE_STORES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
+    }
+    if (event.oldVersion === 1) {
+      const cursor = opening.transaction!.objectStore('takes').openCursor();
+      cursor.onsuccess = () => {
+        const entry = cursor.result;
+        if (!entry) return;
+        if (entry.value && typeof entry.value === 'object') entry.update({ ...entry.value, owner: 'recording' });
+        entry.continue();
+      };
     }
   };
   const db = await request(opening).catch(storageError);
   db.onversionchange = () => db.close();
+  try { await movePracticeTakes(factory, `${prefix}-practice-takes`, db); } catch (error) { db.close(); throw error; }
   return new TakeLog(db, options.locks === undefined ? globalThis.navigator?.locks ?? null : options.locks);
+}
+
+/**
+ * Copies the rows of the former Practice take log that are not in `into` yet, then deletes it. A
+ * crash before the delete leaves both copies, and the next open copies nothing twice.
+ */
+async function movePracticeTakes(factory: IDBFactory, name: string, into: IDBDatabase): Promise<void> {
+  let absent = false;
+  const opening = factory.open(name);
+  // Opening a database that does not exist creates it; aborting that creation leaves nothing behind.
+  opening.onupgradeneeded = () => { absent = true; opening.transaction!.abort(); };
+  const legacy = await request(opening).catch(error => { if (absent) return null; return storageError(error); });
+  if (!legacy) return;
+  if (TAKE_STORES.every(store => legacy.objectStoreNames.contains(store))) {
+    const rows = await transaction<Record<TakeStore, [IDBValidKey[], unknown[]]>, TakeStore>(legacy, [...TAKE_STORES], 'readonly', async tx => {
+      const read = async (store: TakeStore): Promise<[IDBValidKey[], unknown[]]> =>
+        [await request(tx.objectStore(store).getAllKeys()), await request(tx.objectStore(store).getAll())];
+      return { takes: await read('takes'), chunks: await read('chunks') };
+    });
+    await transaction<void, TakeStore>(into, [...TAKE_STORES], 'readwrite', async tx => {
+      for (const store of TAKE_STORES) {
+        const [keys, values] = rows[store];
+        for (const [index, key] of keys.entries()) {
+          if (await request(tx.objectStore(store).getKey(key)) !== undefined) continue;
+          const value = values[index];
+          await request(tx.objectStore(store).add(store === 'takes' && value && typeof value === 'object' ? { ...value, owner: 'practice' } : value, key));
+        }
+      }
+    });
+  }
+  legacy.close();
+  await request(factory.deleteDatabase(name));
 }
 
 function readable(value: unknown): TakeLogRecord | null {
@@ -70,7 +123,8 @@ function readable(value: unknown): TakeLogRecord | null {
   if (!row || row.version !== 1 || typeof row.id !== 'string' || typeof row.startedAt !== 'string'
     || !Number.isInteger(row.sampleRate) || row.sampleRate! <= 0
     || !Number.isInteger(row.maxSamples) || !Number.isInteger(row.sampleCount) || !Number.isInteger(row.chunkCount)
-    || !row.settings || typeof row.settings !== 'object' || !(row.label === null || typeof row.label === 'string')) return null;
+    || !row.settings || typeof row.settings !== 'object' || !(row.label === null || typeof row.label === 'string')
+    || !(row.owner === 'recording' || (row.owner === 'practice' && row.context))) return null;
   return row as TakeLogRecord;
 }
 const chunkRange = (id: string) => IDBKeyRange.bound([id], [id, []]);
@@ -129,7 +183,7 @@ export class TakeLog {
       const takes = tx.objectStore('takes');
       const chunks = tx.objectStore('chunks');
       const stored: TakeLogRecord | undefined = await request(takes.get(id));
-      const row: TakeLogRecord = stored ?? { version: 1, id, startedAt, ...take, context, sampleCount: 0, chunkCount: 0 };
+      const row: TakeLogRecord = stored ?? { version: 1, owner: context ? 'practice' : 'recording', id, startedAt, ...take, context, sampleCount: 0, chunkCount: 0 };
       const samples = batch.reduce((total, chunk) => total + chunk.byteLength / 2, 0);
       if (row.sampleCount + samples > row.maxSamples) throw new ApplicationError('RESOURCE_EXHAUSTED', 'The recording is longer than its recording limit.');
       for (const chunk of batch) await request(chunks.add(chunk, [id, row.chunkCount++]));
@@ -271,6 +325,14 @@ export class TakeLog {
     await this.withLock(id, remove => remove());
   }
 
+  /**
+   * Deletes the Practice take of a deleted record. A take that a tab is saving now stays; that
+   * save finds the record deleted.
+   */
+  async forget(recordId: string): Promise<void> {
+    await this.remove(recordId).catch(error => { if (!(error instanceof ApplicationError && error.code === 'TAKE_BUSY')) throw error; });
+  }
+
   private async deleteRows(id: string): Promise<void> {
     await this.run('readwrite', async tx => {
       await request(tx.objectStore('chunks').delete(chunkRange(id)));
@@ -279,9 +341,3 @@ export class TakeLog {
   }
 }
 
-let practiceLog: Promise<TakeLog> | undefined;
-/** The page's practice take log. A failed open is not kept, so the next caller opens it again. */
-export const practiceTakeLog = () => practiceLog ??= openTakeLog({ name: 'vocal-analyzer-practice' }).catch(error => {
-  practiceLog = undefined;
-  throw error;
-});

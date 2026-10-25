@@ -42,11 +42,8 @@ test('installed app: saving a recovered take whose record was deleted leaves no 
   assert.equal(requests[0], 'POST /api/v1/jobs');
   assert.equal(requests[1], 'POST /api/v1/practice-records');
   assert.match(requests[2], /^DELETE \/api\/v1\/sessions\/[^/]+$/);
-  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c', true, true]]);
-  assert.equal((await recovery.file('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).size, 48044);
-
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), { code: 'practice_record_deleted' });
-  assert.equal(requests.length, 3);
-  await recovery.discard('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
-  assert.equal((await recovery.list()).length, 0);
+  // The server lists the record's id as deleted, so recovery offers nothing and removes the take's rows.
+  assert.deepEqual(await recovery.list(), []);
+  assert.equal(requests[3], 'GET /api/v1/practice-records');
+  assert.deepEqual(await log.list(true), []);
 });

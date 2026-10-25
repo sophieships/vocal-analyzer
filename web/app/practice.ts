@@ -3,7 +3,8 @@ import { ApplicationError, type Contracts } from './application/contracts';
 import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
 import { createTakeContext, segmentMachine, copyExposure, type TakeContext, type SegmentMachine } from './practice/take-context';
-import { practiceTakeLog, type TakeWriter } from './storage/takes';
+import type { TakeWriter } from './storage/takes';
+import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from './practice-take-log';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
@@ -29,6 +30,7 @@ import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import { icon } from './components/icons';
 import { shell } from './shell';
+import { infoIcon, stopIcon } from './practice/icons';
 import { takeActivity } from './take-activity';
 import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
@@ -651,23 +653,6 @@ function practiceLayoutBlocks(prefs: Preferences | null) {
   });
 }
 
-// Lower-case "i" in a circle for the gauge info affordance — createElementNS
-// only (no innerHTML). currentColor so the button's :hover state tints it.
-function infoIcon() {
-  var svg = svgEl("svg", { width: "15", height: "15", viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
-  svg.appendChild(svgEl("circle", { cx: "12", cy: "12", r: "9", stroke: "currentColor", "stroke-width": "1.6" }));
-  svg.appendChild(svgEl("line", { x1: "12", y1: "11", x2: "12", y2: "16.5", stroke: "currentColor", "stroke-width": "1.6", "stroke-linecap": "round" }));
-  svg.appendChild(svgEl("circle", { cx: "12", cy: "7.75", r: "1.05", fill: "currentColor" }));
-  return svg;
-}
-
-// Square glyph for the transport button while it reads Stop.
-function stopIcon() {
-  var svg = svgEl("svg", { width: "14", height: "14", viewBox: "0 0 24 24", "aria-hidden": "true" });
-  svg.appendChild(svgEl("rect", { x: "6", y: "6", width: "12", height: "12", rx: "2", fill: "currentColor" }));
-  return svg;
-}
-
 // Phones show the guided-session controls on a row under Start/Stop and the
 // gauge and feedback pickers under the gauges. Both move in the DOM, not by
 // CSS `order`, so Tab follows the order on screen (#721).
@@ -927,6 +912,7 @@ function build() {
         ] }),
         ui.transportBtn,
       ] }),
+      ui.storageNotice = el("p", { class: "text-xs text-fog2 w-full", attrs: { role: "status", hidden: "" } }),
     ] }),
   ] });
   view.appendChild(ui.bar);
@@ -1551,6 +1537,7 @@ function startTake() {
   freezing.then(async function () {
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
     const log = await practiceTakeLog();
+    if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
     writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
       settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }

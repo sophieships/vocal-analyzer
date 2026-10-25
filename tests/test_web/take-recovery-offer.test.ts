@@ -14,14 +14,15 @@ const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/pack
 const { window } = new JSDOM('<body><header></header></body>', { url: 'https://app.test/' });
 Object.assign(globalThis, { window, document: window.document, indexedDB: new IDBFactory() });
 
-test('a Practice take whose log never got its job id is offered once', async t => {
+test('an interrupted Practice take whose log never got its job id and an interrupted recording give exactly two offers', async t => {
   const { installApplication, installDevice } = await import('../../web/app/application/bootstrap');
-  const { practiceTakeLog } = await import('../../web/app/storage/takes');
+  const { practiceTakeLog } = await import('../../web/app/practice-take-log');
+  const { TakeLog } = await import('../../web/app/storage/takes');
   const { store, app } = await storage(t);
   installApplication(app);
   installDevice(createDeviceOperations({
     store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {},
-    takes: { list: async () => [] } as unknown as TakeRecovery, locks: null, now: () => Date.now() + 11 * 60_000,
+    locks: null, now: () => Date.now() + 11 * 60_000,
   }));
   // Practice logs the take, the worker holds its recording under the take's record id, and the
   // tab closes before the log learns the job id.
@@ -31,14 +32,20 @@ test('a Practice take whose log never got its job id is offered once', async t =
   writer.append(new ArrayBuffer(3 * 8000 * 2));
   await app.finalizeRecording(recordingFile([new ArrayBuffer(3 * 8000 * 2)], 3 * 8000, 8000, 'realtime-session.wav'), {}, 'hold', 'Practice — Pitch Glide', take.record_id);
   await writer.close();
+  // A browser-release recording in the same log, whose tab closed while it recorded.
+  assert.ok(log instanceof TakeLog);
+  const recording = log.begin({ sampleRate: 8000, maxSamples: 800_000, settings: {}, label: null }, () => {});
+  recording.append(new ArrayBuffer(2 * 8000 * 2));
+  await recording.close();
 
   await import('../../web/app/take-recovery');
   for (let i = 0; i < 200 && !document.querySelector('[aria-label="Unsaved recordings"]'); i += 1) await new Promise(r => setTimeout(r, 10));
   const region = document.querySelector('[aria-label="Unsaved recordings"]');
   assert.ok(region, 'the unsaved take is offered');
-  assert.equal(region.firstElementChild!.childElementCount, 1);
-  assert.match(region.textContent!, /was recorded but not saved\./);
-  log.close();
+  const rows = [...region.firstElementChild!.children].map(row => row.querySelector('p')!.textContent!);
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /^A live take \(Practice — Pitch Glide\) from .+, 0:03 long, was recorded but not saved\.$/);
+  assert.match(rows[1], /^A live take from .+, 0:02 long, was recorded but not saved\.$/);
 });
 
 test('a take whose record was deleted is offered for Download and Discard only', async () => {

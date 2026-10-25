@@ -13,7 +13,6 @@ import type { BlobRepository } from '../../web/app/storage/blobs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { heldRecapLock, holdLock } from '../../web/app/shared/web-locks';
-import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const { window } = new JSDOM('<body></body>', { url: 'https://app.test/' });
@@ -52,7 +51,7 @@ async function browser(t: TestContext, locks: LockManager | null) {
   t.after(() => { application.dispose(); store.close(); });
   const device = createDeviceOperations({
     store, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, takes: {} as TakeRecovery, locks, now: () => NOW,
+    watchRuntimeDownload: () => () => {}, locks, now: () => NOW,
   });
   const hold = (id: string, createdAt: string, label: string | null = null) => store.createJob(
     { id, status: 'held', kind: 'analyze', label, created_at: createdAt, timestamp: createdAt }, threeSeconds(), provenance);

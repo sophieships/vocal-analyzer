@@ -2,7 +2,6 @@ import { ApplicationError } from './contracts';
 import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
-import type { TakeRecovery } from '../worker/take-recovery';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
 
@@ -51,8 +50,6 @@ export interface DeviceOperations {
   unindexedFiles(): string[];
   readUnindexedFile(id: string): Promise<Blob>;
   removeUnindexedFiles(ids: string[]): Promise<void>;
-  /** Live takes whose tab closed before they were saved. */
-  takes: TakeRecovery;
   /** Held takes that no open Practice recap holds, so nothing else offers them. */
   heldTakes(): Promise<HeldTake[]>;
 }
@@ -62,7 +59,6 @@ export function createDeviceOperations(options: {
   packages: PackageInstaller;
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
-  takes: TakeRecovery;
   /** The default is `navigator.locks` when the browser has it. */
   locks?: LockManager | null;
   now?: () => number;
@@ -111,7 +107,6 @@ export function createDeviceOperations(options: {
       return store.blobs.get(id);
     },
     removeUnindexedFiles: ids => store.removeUnindexedFiles(ids),
-    takes: options.takes,
     async heldTakes() {
       const held = locks ? new Set(((await locks.query()).held ?? []).map(lock => lock.name)) : null;
       const jobs = (await store.listJobs()).filter(job => job.status === 'held' && (held

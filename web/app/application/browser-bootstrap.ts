@@ -4,7 +4,6 @@ import type { AnalysisSettings } from './contracts';
 import { openBrowserStore } from '../storage/store';
 import { BrowserAnalysisRuntime } from '../worker/scheduler';
 import { createBrowserLiveRuntime } from '../worker/live-capture';
-import { createTakeRecovery } from '../worker/take-recovery';
 import { openTakeLog } from '../storage/takes';
 import { PackageDamagedError, PackageInstaller, PackageNotInstalledError } from '../packages/installer';
 import type { InstallProgress, PackageLease } from '../packages/installer';
@@ -177,7 +176,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     exercises: (reports, context) => withRuntime(runtime => runtime.exercises(reports, context)),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
     requestPersistence: () => storageUsage(true),
-    device: createDeviceOperations({store, packages, release, takes: createTakeRecovery(takes, finalize), watchRuntimeDownload: listener => {
+    device: createDeviceOperations({store, packages, release, watchRuntimeDownload: listener => {
       downloadListeners.add(listener);
       return () => downloadListeners.delete(listener);
     }}),
