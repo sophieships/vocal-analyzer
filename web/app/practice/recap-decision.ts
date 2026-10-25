@@ -183,25 +183,35 @@ export function createRecapDecision(host: RecapDecisionHost) {
     catch (error) { console.warn("Practice records could not be listed after a 409", error); return false; }
   }
 
-  // Discard keeps the active rung: the user discards a take to do it again.
-  async function discardSummary() {
+  // Discard keeps the active rung: the user discards a take to do it again. A failure to
+  // discard the take reports under the recap's buttons, in the alert Save failures use, and
+  // gives focus back to the button pressed: Discard, or Try again, which discards first. The
+  // teardown after it is the page's own work: a throw there is a page bug, left uncaught.
+  async function discardSummary(pressed: HTMLButtonElement = ui.discardBtn) {
     if (deciding || !state.lastSummary) return false;
+    const heldJobId = state.lastSummary.heldJobId;
     lockRecapDecision(true);
-    try {
+    ui.saveError.style.display = "none";
+    const failure = await (async () => {
       const writer = host.writer();
-      if (writer) {
-        const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
-        await recovery.discardOwned(writer, state.lastSummary.heldJobId);
-        host.releaseWriter();
-      }
-      registry.call('onDiscard', state.take, state);
-      state.lastSummary = null;
-      veilTakeNumbers(false);
-      host.clearSessionPanel();
-      host.showGauges();
-      return true;
-    } catch (error) { setStatus(errorMessage(error)); return false; }
-    finally { lockRecapDecision(false); }
+      if (!writer) return;
+      const recovery = createTakeRecovery(await practiceTakeLog(), (...args) => application.finalizeRecording(...args), application);
+      await recovery.discardOwned(writer, heldJobId);
+      host.releaseWriter();
+    })().then(() => null, (error: unknown) => "Couldn't discard — " + errorMessage(error));
+    lockRecapDecision(false);
+    if (failure !== null) {
+      // Focus first, as Save does, then the alert.
+      pressed.focus();
+      ui.saveError = showAlert(ui.saveError, failure);
+      return false;
+    }
+    registry.call('onDiscard', state.take, state);
+    state.lastSummary = null;
+    veilTakeNumbers(false);
+    host.clearSessionPanel();
+    host.showGauges();
+    return true;
   }
 
   function saveSummary() {
@@ -210,7 +220,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
     lockRecapDecision(true);
     ui.saveError.style.display = "none";
     // A failed rating write reports beside the rating, as it does from Show results; any other
-    // failure reports under Save. Either gives focus back to Save once Save is enabled again.
+    // failure reports under Save. Either gives focus back to Save once Save is enabled again, or
+    // to Discard when the failure leaves Save disabled.
     let ratingFailed = false, failure: string | null = null;
     (async () => {
       await showNumbers(picked, null).catch(error => { ratingFailed = true; throw error; });
@@ -272,7 +283,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
       lockRecapDecision(false);
       if (failure === null) return;
       // Focus first, as Show results does: a focus change cuts off speech already under way.
-      ui.saveBtn.focus();
+      // When Save stays disabled, Discard is the one action left.
+      (saveClosed ? ui.discardBtn : ui.saveBtn).focus();
       if (ratingFailed) ratingError = showAlert(ratingError, failure);
       else ui.saveError = showAlert(ui.saveError, failure);
     });

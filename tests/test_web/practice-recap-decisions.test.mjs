@@ -111,10 +111,13 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
   stored.set(id, { record_id: id, id, session_id: 'held-1', self_rating: 5 });
+  c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, 'Already saved — this take is in your practice log.');
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  // Save stays disabled, so focus moves to Discard, the one action left.
+  assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   await c.click(c.hooks.ui.discardBtn);
   assert.deepEqual(c.deletes, []);
   assert.equal(c.hooks.state.lastSummary, null);
@@ -129,10 +132,12 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   c.M.application.listPracticeRecords = async () => ({ items: [] });
   await c.start(); await c.stop('held-1');
   const id = c.hooks.state.take.record_id;
+  c.window.document.activeElement.blur();
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.hooks.ui.saveError.textContent, "This take's record was deleted — it can't be saved again.");
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
   assert.deepEqual(c.deletes, ['held-1']);
   assert.equal((await storedTake(c.window, id)).deleted, true);
   await c.click(c.hooks.ui.saveBtn);
@@ -140,6 +145,68 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   await c.click(c.hooks.ui.discardBtn);
   assert.equal(c.hooks.state.lastSummary, null);
   assert.equal(await storedTake(c.window, id), undefined);
+});
+
+test('each failed Discard is announced under the recap buttons and focus returns to Discard', async t => {
+  const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
+  const writer = c.clients.at(-1).options.take, remove = writer.remove.bind(writer);
+  writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
+  const alerts = alertsAdded(c);
+  // Whether the failure was already showing when Discard took focus.
+  const shownAtFocus = [];
+  c.hooks.ui.discardBtn.addEventListener('focus', () => shownAtFocus.push(c.hooks.ui.saveError.style.display !== 'none'));
+  for (const attempt of [1, 2]) {
+    c.window.document.activeElement.blur();
+    await c.click(c.hooks.ui.discardBtn);
+    assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
+    assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
+  }
+  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
+  assert.deepEqual(shownAtFocus, [false, false]);
+  assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
+  assert.notEqual(c.hooks.state.lastSummary, null);
+  writer.remove = remove;
+  await c.click(c.hooks.ui.discardBtn);
+  assert.equal(c.hooks.state.lastSummary, null);
+});
+
+test('a failed Try again is announced, gives focus back to Try again and starts no take', async t => {
+  const c = await boot(t); await c.activate(); await c.start();
+  const writer = c.clients.at(-1).options.take;
+  // A few voiced frames in a five-second take: mostly silence, so the recap offers Try again first.
+  for (let i = 0; i < 5; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
+  await drain();
+  await c.stop('held');
+  assert.equal(c.hooks.ui.tryAgainBtn.style.display, '');
+  writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
+  const alerts = alertsAdded(c);
+  c.window.document.activeElement.blur();
+  await c.click(c.hooks.ui.tryAgainBtn);
+  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked."]);
+  assert.equal(c.window.document.activeElement, c.hooks.ui.tryAgainBtn);
+  assert.equal(c.clients.length, 1);
+  assert.notEqual(c.hooks.state.lastSummary, null);
+});
+
+test('a page error after the take is discarded is thrown out of the click, not shown as a Discard failure', async t => {
+  const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
+  // The gauges fail to render once the recap is hidden.
+  const sketch = c.hooks.ui.sketchButtons.a.classList, toggle = sketch.toggle.bind(sketch);
+  sketch.toggle = (...args) => {
+    if (c.hooks.ui.recapPanel.style.display === 'none') throw new c.window.Error('gauge render failed');
+    return toggle(...args);
+  };
+  // Catch the click's rejection here instead of in the test runner, which fails the test on it.
+  const runner = process.listeners('unhandledRejection'), uncaught = [];
+  process.removeAllListeners('unhandledRejection');
+  process.on('unhandledRejection', error => uncaught.push(error.message));
+  t.after(() => { process.removeAllListeners('unhandledRejection'); runner.forEach(l => process.on('unhandledRejection', l)); });
+  const alerts = alertsAdded(c);
+  await c.click(c.hooks.ui.discardBtn);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(uncaught, ['gauge render failed']);
+  assert.deepEqual(alerts(), []);
+  assert.equal(c.hooks.state.lastSummary, null);
 });
 
 test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {

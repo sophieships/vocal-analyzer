@@ -6,7 +6,7 @@ import { el } from '../shared/dom-helpers';
 import type { createRecapDecision } from './recap-decision';
 import type { PracticeUI } from './types';
 
-export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRecapDecision>, retryTake: () => void) {
+export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRecapDecision>, startTake: () => void) {
   ui.summaryHeadline = el("p", { class: "text-xl font-700 leading-snug mt-2", text: "" });
   // Why a poor take was poor, shown above the blurred numbers so it reads
   // before the decision.
@@ -43,14 +43,16 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
     ui.recapNumbers = el("div", { class: "w-full" }),
   ] });
   ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 min-h-10 py-2 text-sm", text: "Save and analyze", attrs: { type: "button" }, on: { click: decision.save } });
-  ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-10 py-2 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: decision.discard } });
-  ui.tryAgainBtn = el("button", { class: "btn-amber rounded-xl px-5 min-h-10 py-2 text-sm", text: "Try again", attrs: { type: "button" }, style: "display:none", on: { click: retryTake } });
+  ui.discardBtn = el("button", { class: "btn-ghost rounded-xl px-4 min-h-10 py-2 text-sm", text: "Discard", attrs: { type: "button" }, on: { click: () => decision.discard() } });
+  // Try again discards the take, then starts the next one.
+  ui.tryAgainBtn = el("button", { class: "btn-amber rounded-xl px-5 min-h-10 py-2 text-sm", text: "Try again", attrs: { type: "button" }, style: "display:none",
+    on: { click: async () => { if (await decision.discard(ui.tryAgainBtn)) startTake(); } } });
   // The row wraps and each button grows with its label, so a large text size never pushes a
   // label out of its button.
   ui.summaryActions = el("div", { class: "flex flex-wrap items-center justify-center gap-3 mt-8", children: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn] });
   // Saving a take in a guided session also advances the ladder; say so.
   ui.saveHint = el("p", { class: "text-fog2 text-xs mt-3", style: "display:none", text: "Saving files this take and moves you to the next stage." });
-  // Save failures report here, under the button the user just clicked —
+  // Save and Discard failures report here, under the buttons the user just clicked —
   // the top-bar status line is across the page and easy to miss. An alert, so it is announced.
   ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
   return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [

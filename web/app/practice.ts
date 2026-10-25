@@ -851,7 +851,7 @@ function build() {
     ui.blindCard,
     ui.cueCard,
   ] });
-  ui.recapPanel = buildRecap(ui, decision, retryTake);
+  ui.recapPanel = buildRecap(ui, decision, start);
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
   ui.retentionNote = el("span", { attrs: { role: "status" } });
@@ -1986,10 +1986,6 @@ function deleteHeldJob(jobId: string) {
   application.deleteSession(jobId).catch(function (err) {
     console.error("Practice discard failed to delete the held take", err);
   });
-}
-
-async function retryTake() {
-  if (await decision.discard()) start();
 }
 
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
