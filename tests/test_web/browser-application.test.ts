@@ -1,17 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { report, setup, terminal } from './browser-application-fixture';
+import { agree, report, setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 import type { AnalysisReport } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
-import ruleCases from '../fixtures/web/contract_rule_cases.json';
 import { recordingFile } from '../../web/app/application/wav';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
 
-const agree = async () => true;
 
 test('upload saves original audio and report, reload plays, rerun compares, export and delete persist', async () => {
   const {context, options} = await setup();
@@ -165,22 +163,6 @@ test('an M4A or FLAC upload is decoded to a mono WAV before it is stored and ana
   }
 });
 
-test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {
-  const {context} = await setup();
-  const first = createBrowserApplication(context), second = createBrowserApplication(context);
-  await first.getPreferences(); await second.getPreferences();
-  await first.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
-  await assert.rejects(second.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
-  await assert.rejects(first.patchPreferences({layout: {studio: [{id: 'x', type: 'unknown'}]}}));
-  const record = {duration_seconds: 3, record_id: 'stable'};
-  assert.equal((await first.createPracticeRecord(record)).id, 'stable');
-  await first.createPracticeRecord(record);
-  assert.equal((await first.listPracticeRecords()).items.length, 1);
-  await first.deletePracticeRecord('stable');
-  assert.equal((await first.listPracticeRecords()).items.length, 0);
-  first.dispose(); second.dispose(); context.store.close();
-});
-
 test('an analysis whose lease lapsed without a takeover saves its result', async () => {
   const {context, advance} = await setup();
   context.runtime.analyze = async () => { advance(10 * 60_000); return report; };
@@ -274,37 +256,6 @@ test('startup failures are logged and later operations report the storage error'
   const app = createBrowserApplication(context);
   await logged(errors, 2);
   assert.equal(errors.mock.calls[1]?.arguments[1], broken);
-  app.dispose(); context.store.close();
-});
-
-test('reading targets or exercises does not make a stale preference edit current', async () => {
-  const {context, options} = await setup();
-  const tab = createBrowserApplication(context);
-  const store = await openBrowserStore(options);
-  const other = createBrowserApplication({...context, store});
-  await tab.getPreferences();
-  await other.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
-  await tab.getTargets();
-  await tab.getExercises(agree);
-  await assert.rejects(tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
-  assert.equal((await tab.getPreferences()).display?.resonance_unit, 'vtl_cm');
-  assert.equal((await tab.patchPreferences({display: {resonance_unit: 'dispersion_hz'}})).display?.resonance_unit, 'dispersion_hz');
-  tab.dispose(); other.dispose(); context.store.close(); store.close();
-});
-
-test('browser preference and practice-record rules accept and reject the same inputs as the Python API', async () => {
-  const {context} = await setup();
-  const app = createBrowserApplication(context);
-  const verdict = (attempt: Promise<unknown>) => attempt.then(() => true, (error: unknown) => {
-    assert.ok(error instanceof ApplicationError, String(error));
-    return false;
-  });
-  for (const {name, patch, valid} of ruleCases.preferences_patch) {
-    assert.equal(await verdict(app.patchPreferences(patch as never)), valid, name);
-  }
-  for (const {name, record, valid} of ruleCases.practice_record_create) {
-    assert.equal(await verdict(app.createPracticeRecord(record as never)), valid, name);
-  }
   app.dispose(); context.store.close();
 });
 
