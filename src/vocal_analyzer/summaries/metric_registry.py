@@ -105,7 +105,6 @@ _METRIC_FAMILIES: Final[dict[str, MetricFamily]] = {
     "hnr_db": MetricFamily.WEIGHT_QUALITY,
     "cpps_db": MetricFamily.WEIGHT_QUALITY,
     "voice_quality": MetricFamily.WEIGHT_QUALITY,
-    "residual_h1_db": MetricFamily.WEIGHT_QUALITY,
     "voice_quality_perception": MetricFamily.WEIGHT_QUALITY,
     "jitter_local": MetricFamily.WEIGHT_QUALITY,
     "shimmer_local": MetricFamily.WEIGHT_QUALITY,
@@ -390,7 +389,6 @@ def build_evidence_status_catalog() -> dict[str, object]:
 # ``voice_quality_headline.active_voice_quality_metric`` picks.
 
 _VOICE_QUALITY_LABELS = {
-    "residual_h1": "Residual H1*",
     "h1_a3": "H1*-A3*",
     "corrected_h1_h2": "Corrected H1*-H2*",
     "raw_h1_h2": "Raw H1-H2",
@@ -703,19 +701,6 @@ def build_metric_displays(
                 formatted_value=f"{voice_quality_value:.1f} dB",
                 tooltip=tooltip,
                 extras=vq_extras,
-            )
-        )
-
-    if result.voice_quality is not None and result.voice_quality.residual_h1_db is not None:
-        displays.append(
-            MetricDisplay(
-                key="residual_h1_db",
-                label="Residual H1* (experimental)",
-                category=MetricCategory.DETAIL,
-                value=result.voice_quality.residual_h1_db,
-                unit="dB",
-                formatted_value=f"{result.voice_quality.residual_h1_db:.1f} dB",
-                tooltip="Experimental within-recording residual; not a voice-quality level.",
             )
         )
 

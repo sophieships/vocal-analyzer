@@ -7,7 +7,6 @@ comparator is analyzer-derived, so it is NOT an independent external anchor.
 F1/F2/F3 have known-resonance synthetic checks; reviewed SpAA medians alone are
 reproducibility references, not independent measurements. PVQD perception is
 PVQD-internal speaker-grouped held-out evidence, not cross-corpus validation.
-Residual H1 remains experimental; a tolerance never establishes an evidence tier.
 """
 
 
@@ -44,7 +43,6 @@ EVIDENCE_TIERS: dict[str, str] = {
     "duration_seconds": "descriptive only",
     "sample_rate": "descriptive only",
     "speaker_similarity": "experimental",
-    "residual_h1_db": "experimental",
     "per_vowel_formants": "continuity-tested",
     "intensity": "continuity-tested",
 }
@@ -62,7 +60,6 @@ DISPLAY_METRIC_PATHS: dict[str, tuple[str, ...]] = {
         "voice_quality.raw_h1_h2_db",
         "voice_quality.corrected_h1_h2_db",
     ),
-    "residual_h1_db": ("voice_quality.residual_h1_db",),
     "voice_quality_perception": (
         "voice_quality_perception.severity",
         "voice_quality_perception.roughness",

@@ -160,7 +160,6 @@ class VoiceQualityPayload(TypedDict, total=False):
     h1_a3_db: float
     preferred_metric: PreferredMetricName
     raw_h1_h2_suppressed_at_high_f0: bool
-    residual_h1_db: float
     cpps_db: float
     jitter_local_percent: float
     shimmer_local_percent: float

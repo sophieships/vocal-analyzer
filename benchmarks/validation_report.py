@@ -33,7 +33,6 @@ LIMITS_OF_AGREEMENT_MIN_N = 10
 VOICE_QUALITY_METRIC_PATHS: tuple[str, ...] = (
     "voice_quality.cpps_db",
     "harmonicity.mean_hnr_db",
-    "voice_quality.residual_h1_db",
     "voice_quality.corrected_h1_h2_db",
     "voice_quality.raw_h1_h2_db",
     "voice_quality.h1_a3_db",

@@ -39,7 +39,6 @@ def _confidence_suffix(evidence: MetricEvidence | None) -> str:
 
 
 _VOICE_QUALITY_LABELS = {
-    "residual_h1": "residual H1*",
     "h1_a3": "H1*-A3*",
     "corrected_h1_h2": "corrected H1*-H2*",
     "raw_h1_h2": "raw H1-H2",

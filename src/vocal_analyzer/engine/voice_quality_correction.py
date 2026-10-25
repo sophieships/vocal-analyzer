@@ -1,8 +1,6 @@
 """Formant-corrected harmonic differences and preferred-metric selection.
 
-The correction primitives come from ``voice_quality_primitives``. Residual H1* is retired:
-there are no validated population coefficients, and a within-recording refit
-cannot preserve the source-level information the original measure requires.
+The correction primitives come from ``voice_quality_primitives``.
 
 The Iseli resonator gain depends on the sample rate it is evaluated at, so the
 correction always uses ``PREPROCESS_TARGET_HZ``. At a recording's own rate,

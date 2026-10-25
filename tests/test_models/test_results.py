@@ -943,7 +943,6 @@ def test_voice_quality_from_dict_sanitizes_unknown_preferred_metric(
 @pytest.mark.parametrize(
     ("metric", "field_name"),
     [
-        ("residual_h1", "residual_h1_db"),
         ("h1_a3", "h1_a3_db"),
         ("corrected_h1_h2", "corrected_h1_h2_db"),
         ("raw_h1_h2", "raw_h1_h2_db"),
@@ -1096,77 +1095,25 @@ def test_voice_quality_result_rejects_preferred_metric_when_suppressed() -> None
         )
 
 
-# ── Residual H1* model tests ────────────────────────────────────────────
+# ── Stored results from before residual H1* was retired ───────────────
 
 
-def test_voice_quality_round_trip_with_residual_h1_db() -> None:
-    original = VoiceQualityResult(
-        raw_h1_h2_db=4.8,
-        corrected_h1_h2_db=3.9,
-        h1_a3_db=2.7,
-        residual_h1_db=1.3,
-        preferred_metric="residual_h1",
-    )
+def test_voice_quality_from_dict_reads_a_stored_residual_h1_payload(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    data = {
+        "raw_h1_h2_db": 4.8,
+        "h1_a3_db": 2.7,
+        "residual_h1_db": 1.3,
+        "preferred_metric": "residual_h1",
+    }
+    with caplog.at_level(logging.WARNING):
+        result = VoiceQualityResult.from_dict(data)
 
-    data = original.to_dict()
-    assert data["residual_h1_db"] == 1.3
-
-    restored = VoiceQualityResult.from_dict(data)
-    assert restored == original
-
-
-def test_voice_quality_preferred_value_ladder_with_residual_h1() -> None:
-    # Residual H1* is descriptive only, even in legacy preferred payloads
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=2.7,
-            residual_h1_db=1.3,
-        ).preferred_value()
-        == 2.7
-    )
-    # When residual is None, falls through to h1_a3
-    assert (
-        VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=2.7,
-            residual_h1_db=None,
-        ).preferred_value()
-        == 2.7
-    )
-
-
-def test_voice_quality_preferred_value_dispatches_on_residual_h1() -> None:
-    assert (
-        VoiceQualityResult(
-            residual_h1_db=1.3,
-            h1_a3_db=2.7,
-            preferred_metric="residual_h1",
-        ).preferred_value()
-        == 2.7
-    )
-
-
-def test_voice_quality_from_dict_backward_compat_without_residual() -> None:
-    """Old payloads without residual_h1_db deserialize cleanly."""
-    data = {"raw_h1_h2_db": 4.8, "h1_a3_db": 2.7, "preferred_metric": "h1_a3"}
-    result = VoiceQualityResult.from_dict(data)
-
-    assert result.residual_h1_db is None
-    assert result.preferred_metric == "h1_a3"
+    assert result.preferred_metric is None
     assert result.preferred_value() == 2.7
-
-
-def test_voice_quality_result_rejects_non_finite_residual_h1_db() -> None:
-    with pytest.raises(ValueError, match="must be finite"):
-        VoiceQualityResult(residual_h1_db=float("nan"))
-
-
-def test_voice_quality_result_rejects_preferred_residual_h1_when_field_none() -> None:
-    with pytest.raises(ValueError, match="that field is None"):
-        VoiceQualityResult(h1_a3_db=2.7, preferred_metric="residual_h1")
+    assert result.to_dict() == {"raw_h1_h2_db": 4.8, "h1_a3_db": 2.7}
+    assert caplog.text == ""
 
 
 # ── CPPS model tests ──────────────────────────────────────────────────

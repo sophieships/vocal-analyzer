@@ -36,13 +36,11 @@ VALID_VOWEL_CLASS_NAMES: tuple[VowelClassName, ...] = (
     "mid-central",
 )
 PreferredMetricName: TypeAlias = Literal[
-    "residual_h1",
     "h1_a3",
     "corrected_h1_h2",
     "raw_h1_h2",
 ]
 VALID_PREFERRED_METRICS: tuple[PreferredMetricName, ...] = (
-    "residual_h1",
     "h1_a3",
     "corrected_h1_h2",
     "raw_h1_h2",
@@ -732,7 +730,6 @@ class VoiceQualityResult:
     raw_h1_h2_db: float | None = None
     corrected_h1_h2_db: float | None = None
     h1_a3_db: float | None = None
-    residual_h1_db: float | None = None
     cpps_db: float | None = None
     jitter_local_percent: float | None = None
     shimmer_local_percent: float | None = None
@@ -749,7 +746,6 @@ class VoiceQualityResult:
             "raw_h1_h2_db": self.raw_h1_h2_db,
             "corrected_h1_h2_db": self.corrected_h1_h2_db,
             "h1_a3_db": self.h1_a3_db,
-            "residual_h1_db": self.residual_h1_db,
             "cpps_db": self.cpps_db,
             "jitter_local_percent": self.jitter_local_percent,
             "shimmer_local_percent": self.shimmer_local_percent,
@@ -772,7 +768,6 @@ class VoiceQualityResult:
                 + ", ".join(repr(m) for m in VALID_PREFERRED_METRICS)
             )
         _metric_field_map = {
-            "residual_h1": self.residual_h1_db,
             "h1_a3": self.h1_a3_db,
             "corrected_h1_h2": self.corrected_h1_h2_db,
             "raw_h1_h2": self.raw_h1_h2_db,
@@ -802,7 +797,7 @@ class VoiceQualityResult:
         """
         if self.raw_h1_h2_suppressed_at_high_f0:
             return None
-        if self.preferred_metric is not None and self.preferred_metric != "residual_h1":
+        if self.preferred_metric is not None:
             return {
                 "h1_a3": self.h1_a3_db,
                 "corrected_h1_h2": self.corrected_h1_h2_db,
@@ -822,8 +817,6 @@ class VoiceQualityResult:
             result["corrected_h1_h2_db"] = self.corrected_h1_h2_db
         if self.h1_a3_db is not None:
             result["h1_a3_db"] = self.h1_a3_db
-        if self.residual_h1_db is not None:
-            result["residual_h1_db"] = self.residual_h1_db
         if self.cpps_db is not None:
             result["cpps_db"] = self.cpps_db
         if self.jitter_local_percent is not None:
@@ -848,6 +841,10 @@ class VoiceQualityResult:
     def from_dict(cls, data: dict) -> VoiceQualityResult:
         valid_metrics = (None, *VALID_PREFERRED_METRICS)
         raw_preferred = data.get("preferred_metric")
+        # Results saved before 2026-09-19 can name residual H1*, which preferred_value()
+        # never returned; they read as None, so the h1_a3 ladder applies as before.
+        if raw_preferred == "residual_h1":
+            raw_preferred = None
         if raw_preferred not in valid_metrics:
             logger.warning(
                 "Ignoring unrecognised preferred_metric %r during "
@@ -860,7 +857,6 @@ class VoiceQualityResult:
         raw_h1_h2_db = _deserialize_optional_finite(data.get("raw_h1_h2_db"))
         corrected_h1_h2_db = _deserialize_optional_finite(data.get("corrected_h1_h2_db"))
         h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
-        residual_h1_db = _deserialize_optional_finite(data.get("residual_h1_db"))
         cpps_db = _deserialize_optional_finite(data.get("cpps_db"))
         jitter_local_percent = _deserialize_optional_finite(data.get("jitter_local_percent"))
         shimmer_local_percent = _deserialize_optional_finite(data.get("shimmer_local_percent"))
@@ -874,7 +870,6 @@ class VoiceQualityResult:
 
         if preferred_metric is not None:
             backing = {
-                "residual_h1": residual_h1_db,
                 "h1_a3": h1_a3_db,
                 "corrected_h1_h2": corrected_h1_h2_db,
                 "raw_h1_h2": raw_h1_h2_db,
@@ -903,7 +898,6 @@ class VoiceQualityResult:
             raw_h1_h2_db=raw_h1_h2_db,
             corrected_h1_h2_db=corrected_h1_h2_db,
             h1_a3_db=h1_a3_db,
-            residual_h1_db=residual_h1_db,
             cpps_db=cpps_db,
             jitter_local_percent=jitter_local_percent,
             shimmer_local_percent=shimmer_local_percent,

@@ -7582,7 +7582,6 @@
           "anyOf": [
             {
               "enum": [
-                "residual_h1",
                 "h1_a3",
                 "corrected_h1_h2",
                 "raw_h1_h2"
@@ -7612,18 +7611,6 @@
           "default": false,
           "title": "Raw H1 H2 Suppressed At High F0",
           "type": "boolean"
-        },
-        "residual_h1_db": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Residual H1 Db"
         },
         "shimmer_local_percent": {
           "anyOf": [

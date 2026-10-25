@@ -107,7 +107,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   population robustness.
 - Project-generated seeded-noise KlattGrid voice-quality rows check that CPPS
   and HNR move in the expected direction from clean to breathy/rough acoustic
-  variants. Validation reports aggregate CPPS, HNR, historical residual H1*, corrected/raw
+  variants. Validation reports aggregate CPPS, HNR, corrected/raw
   H1-H2, H1-A3, alpha ratio, Hammarberg index, spectral slope, local
   jitter/shimmer, evidence tiers, confidence counts, warning counts, and
   missing rates for those rows. These are seeded-noise smoke checks, not
@@ -168,11 +168,8 @@ the Praat version or any of these settings is a method change (see below).
 
 | Metric key | Evidence tier |
 | --- | --- |
-| `residual_h1_db` | experimental |
 | `speaker_similarity` | experimental |
 
-- Residual H1 is an experimental descriptive cue; a drift tolerance does not
-  establish external validity.
 - Speaker similarity is a user-enrolled tracking cue, not speaker verification.
   It is surfaced as experimental because it depends on an optional neural
   embedding model and a user-provided reference, not on the acoustic benchmark
@@ -276,9 +273,6 @@ with clean provenance and a fresh-run compare gate.
   rate (#526). Tests check it against an independent polynomial transfer function
   at 16, 22.05, 44.1 and 48 kHz; that validates the correction arithmetic, not the
   formant estimates it uses.
-- Residual H1* is retired for new analyses (#527): a within-recording fit removes
-  every level shift, and no validated population coefficients exist. Historical
-  values stay readable.
 - The PVQD perception model was retrained on method-2 features as
   `pvqd-perception-v2` (#560). The feature vector (`perception-feature-vector-v2`)
   drops residual H1*, which is no longer measured. Training features come from
@@ -315,8 +309,8 @@ Vocal Analyzer does not claim:
 - Pronunciation scoring, accent assessment or phone-level correctness from the
   optional alignment layers.
 
-Residual H1* is never the preferred voice-quality value; the preferred ladder is
-H1*-A3*, then corrected H1*-H2*, then eligible raw H1-H2. Undefined harmonicity is
+The preferred voice-quality ladder is H1*-A3*, then corrected H1*-H2*, then
+eligible raw H1-H2. Undefined harmonicity is
 unavailable (`null`), not 0 dB.
 
 ### Uncited-but-tested thresholds

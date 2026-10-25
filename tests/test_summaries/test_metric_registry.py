@@ -934,21 +934,3 @@ def test_metric_display_to_dict_carries_family_fields():
     assert payload["family"] == "Resonance"
     assert payload["is_family_default"] is True
 
-
-def test_residual_h1_is_experimental_detail_only():
-    result = _make_result(
-        voice_quality=VoiceQualityResult(
-            raw_h1_h2_db=4.8,
-            corrected_h1_h2_db=3.9,
-            h1_a3_db=2.7,
-            residual_h1_db=1.3,
-            preferred_metric="residual_h1",
-        )
-    )
-    metrics = {m.key: m for m in build_metric_displays(result)}
-    assert metrics["voice_quality"].value == 2.7
-    assert metrics["residual_h1_db"].value == 1.3
-    assert (
-        metric_display_to_dict(metrics["residual_h1_db"])["extras"]["evidence_status"]["tier"]
-        == "experimental"
-    )
