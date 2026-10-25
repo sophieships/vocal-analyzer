@@ -28,13 +28,13 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
-from vocal_analyzer.engine.native_inference import (
-    try_compute_speaker_embedding,
-    try_compute_speaker_similarity,
-)
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
 from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 from vocal_analyzer.models.results import SpeakerSimilarityResult
+from vocal_analyzer.native_inference import (
+    try_compute_speaker_embedding,
+    try_compute_speaker_similarity,
+)
 from vocal_analyzer.pipeline import (
     PipelineCancelledError,
     PipelineCapabilities,

@@ -9,7 +9,6 @@ import parselmouth
 import pytest
 
 import vocal_analyzer.engine.analyzer as analyzer_module
-import vocal_analyzer.engine.native_inference as native_inference
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     analyze_file,
@@ -22,7 +21,6 @@ from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
 from vocal_analyzer.engine.formant_analysis import PreparedFormantAnalysis
 from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
 from vocal_analyzer.engine.pitch import PitchFrameTrack, VoicedFrameInfo
-from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
 from vocal_analyzer.engine.voice_quality_correction import harmonic_skip_reason
 from vocal_analyzer.models.results import (
     AudioInfo,
@@ -30,14 +28,10 @@ from vocal_analyzer.models.results import (
     HarmonicityResult,
     IntensityResult,
     PitchResult,
-    SibilantResult,
-    VoiceQualityPerceptionResult,
+    SpeakerSimilarityResult,
     VoiceQualityResult,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.models.timeline import PhoneSegment
-from vocal_analyzer.models.transcription import TranscriptSegment
-from vocal_analyzer.perception.pvqd_voice_quality import PVQDArtifactError
 
 HIGH_PITCH_OPENING = RECORDING_QUALITY_WARNING_OPENINGS["high_f0_burg_instability"]
 
@@ -116,244 +110,9 @@ def test_prepared_workspace_matches_public_analyze_sound_output(
     json.dumps(prepared_payload)
 
 
-def test_analyze_workspace_skips_voice_quality_perception_when_disabled(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(
-        adaptive_pitch=False,
-        optimize_formant_ceiling=False,
-        enable_voice_quality_perception=False,
-    )
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    def fail_predict(_result):
-        raise AssertionError("voice-quality perception should be gated off")
-
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fail_predict)
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-
-
-def test_analyze_workspace_isolates_voice_quality_perception_failure(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    def fail_predict(_result):
-        raise ValueError("schema mismatch")
-
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", fail_predict)
-
-    with caplog.at_level("ERROR"):
-        result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-    # A runtime domain prediction failure is surfaced distinctly, with file
-    # context in the log, rather than being indistinguishable from "no model".
-    assert "PVQD voice-quality perception prediction failed for test.wav" in caplog.text
-    evidence = result.metric_evidence["voice_quality_perception"]
-    assert evidence.confidence == "unavailable"
-    assert evidence.reasons == ("perception_prediction_failed",)
-    # The failure is also surfaced as a user-facing measurement warning, not
-    # just a structured evidence reason, so CLI/web render it.
-    assert analyzer_module.VOICE_QUALITY_PERCEPTION_FAILED_WARNING in result.measurement_warnings
-
-
-def test_analyze_workspace_flags_missing_voice_quality_perception_artifact(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    # ``predict_pvqd_voice_quality`` returns None when no artifact is installed.
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", lambda _result: None)
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-    evidence = result.metric_evidence["voice_quality_perception"]
-    assert evidence.confidence == "unavailable"
-    assert evidence.reasons == ("perception_artifact_missing",)
-    # A missing artifact is a benign, expected configuration — not a runtime
-    # failure — so it must NOT raise a user-facing measurement warning.
-    assert (
-        analyzer_module.VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
-    )
-
-
-def test_analyze_workspace_flags_invalid_voice_quality_perception_artifact(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="bad.wav")
-
-    def raise_artifact_error(_result):
-        raise PVQDArtifactError("corrupt artifact")
-
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", raise_artifact_error)
-
-    with caplog.at_level("ERROR"):
-        result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-    assert "PVQD voice-quality perception artifact is invalid for bad.wav" in caplog.text
-    evidence = result.metric_evidence["voice_quality_perception"]
-    assert evidence.confidence == "unavailable"
-    assert evidence.reasons == ("perception_artifact_invalid",)
-    # A present-but-corrupt artifact is a runtime failure too, so it also adds
-    # the user-facing measurement warning.
-    assert analyzer_module.VOICE_QUALITY_PERCEPTION_FAILED_WARNING in result.measurement_warnings
-
-
-def test_analyze_workspace_flags_disabled_voice_quality_perception(
-    sine_200hz: parselmouth.Sound,
-) -> None:
-    config = AnalysisConfig(
-        adaptive_pitch=False,
-        optimize_formant_ceiling=False,
-        enable_voice_quality_perception=False,
-    )
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is None
-    evidence = result.metric_evidence["voice_quality_perception"]
-    assert evidence.confidence == "unavailable"
-    assert evidence.reasons == ("perception_disabled",)
-    # Perception being disabled is a benign configuration, not a runtime
-    # failure, so it must NOT raise a user-facing measurement warning.
-    assert (
-        analyzer_module.VOICE_QUALITY_PERCEPTION_FAILED_WARNING not in result.measurement_warnings
-    )
-
-
-def test_analyze_workspace_omits_perception_evidence_on_success(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # A successful prediction carries its own metadata; no unavailable signal
-    # is recorded, so an absent evidence entry unambiguously means "available".
-    config = AnalysisConfig(adaptive_pitch=False, optimize_formant_ceiling=False)
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    expected = VoiceQualityPerceptionResult(
-        severity=12.0,
-        roughness=13.0,
-        breathiness=14.0,
-        strain=15.0,
-        uncertainty_mae=6.0,
-        model_name="pvqd-voice-quality",
-        model_version="pvqd-perception-v1",
-    )
-    monkeypatch.setattr(analyzer_module, "predict_pvqd_voice_quality", lambda _result: expected)
-
-    result = analyze_workspace(workspace, config=config)
-
-    assert result.voice_quality_perception is expected
-    assert "voice_quality_perception" not in result.metric_evidence
-
-
 def test_analysis_config_rejects_unknown_sibilant_method() -> None:
     with pytest.raises(ValueError, match="sibilant_method must be one of"):
         AnalysisConfig(sibilant_method="allosaurus")
-
-
-def test_analyze_workspace_prefers_phone_gated_sibilants_when_available(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(sibilant_method="word_gated")
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-    phone_result = SibilantResult(
-        center_of_gravity_hz=6500.0,
-        spread_hz=700.0,
-        skewness=0.1,
-        kurtosis=2.5,
-        segment_count=3,
-        total_duration_s=0.12,
-        method="phone_gated",
-    )
-
-    def fake_phone_gated(*_args, **_kwargs):
-        return WordGatedSibilantOutcome(phone_result, "ok")
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_sibilant_moments_phone_gated",
-        fake_phone_gated,
-    )
-
-    result = analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=[],
-        aligned_phone_segments=[PhoneSegment(label="S", start=0.1, end=0.2)],
-    )
-
-    assert result.sibilants is phone_result
-    assert result.metric_evidence["sibilants"].confidence == "high"
-    assert result.metric_evidence["sibilants"].reasons == ("phone_gated",)
-
-
-def test_analyze_workspace_empty_aligned_phones_falls_back_to_word_gated(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    config = AnalysisConfig(sibilant_method="word_gated")
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    def fail_phone_gated(*_args, **_kwargs):
-        raise AssertionError("empty aligned_phone_segments should not dispatch")
-
-    def fake_word_gated(*_args, **_kwargs):
-        return WordGatedSibilantOutcome(None, "no_sibilant_words")
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_sibilant_moments_phone_gated",
-        fail_phone_gated,
-    )
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_sibilant_moments_word_gated",
-        fake_word_gated,
-    )
-
-    result = analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=[TranscriptSegment(text="cat", start=0.1, end=0.2)],
-        aligned_phone_segments=[],
-    )
-
-    assert result.sibilants is None
-    assert result.metric_evidence["sibilants"].reasons == ("no_sibilant_words_in_transcript",)
-
-
-def test_analyze_workspace_nonempty_aligned_phones_take_precedence(
-    sine_200hz: parselmouth.Sound,
-) -> None:
-    config = AnalysisConfig(sibilant_method="word_gated")
-    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
-
-    result = analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=[TranscriptSegment(text="see", start=0.1, end=0.2)],
-        aligned_phone_segments=[PhoneSegment(label="AA", start=0.1, end=0.2)],
-    )
-
-    assert result.sibilants is None
-    assert result.metric_evidence["sibilants"].reasons == ("no_sibilant_phones_in_alignment",)
 
 
 def test_analysis_config_rejects_unknown_speaker_similarity_method() -> None:
@@ -417,137 +176,6 @@ def test_analyze_workspace_names_above_nyquist_in_measurement_warning(
         "Harmonic voice-quality measures were not taken: twice the median pitch is above "
         "the highest frequency the analysis keeps."
     ) in result.measurement_warnings
-
-
-def test_analyze_sound_wires_default_sibilant_extraction(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    captured = {}
-    expected = SibilantResult(
-        center_of_gravity_hz=7200.0,
-        spread_hz=900.0,
-        skewness=0.1,
-        kurtosis=2.5,
-        segment_count=2,
-        total_duration_s=0.2,
-    )
-
-    def fake_extract(sound, voiced_info):
-        captured["sample_rate"] = sound.sampling_frequency
-        captured["voiced_count"] = len(voiced_info.voiced_times)
-        return expected
-
-    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", fake_extract)
-
-    result = analyze_sound(sine_200hz)
-
-    assert result.sibilants == expected
-    assert captured["voiced_count"] > 0
-
-
-def test_analyze_sound_skips_sibilants_when_method_off(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def should_not_run(*_args, **_kwargs):
-        raise AssertionError("sibilant extraction should be disabled")
-
-    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
-
-    result = analyze_sound(sine_200hz, config=AnalysisConfig(sibilant_method="off"))
-
-    assert result.sibilants is None
-
-
-def test_analyze_sound_word_gated_dispatches_when_transcript_present(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.sibilants import WordGatedSibilantOutcome
-    from vocal_analyzer.models.transcription import TranscriptSegment
-
-    captured: dict = {}
-
-    def fake_word_gated(sound, voiced_info, word_intervals):
-        captured["words"] = [seg.text for seg in word_intervals]
-        return WordGatedSibilantOutcome(
-            result=SibilantResult(
-                center_of_gravity_hz=7200.0,
-                spread_hz=900.0,
-                skewness=0.1,
-                kurtosis=2.5,
-                segment_count=4,
-                total_duration_s=0.3,
-                method="word_gated",
-            ),
-            reason="ok",
-        )
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_sibilant_moments_word_gated",
-        fake_word_gated,
-    )
-
-    segments = [
-        TranscriptSegment(text="sass", start=0.1, end=0.3),
-        TranscriptSegment(text="cat", start=0.4, end=0.6),
-    ]
-    result = analyze_sound(
-        sine_200hz,
-        config=AnalysisConfig(sibilant_method="word_gated"),
-        transcript_segments=segments,
-    )
-
-    assert captured["words"] == ["sass", "cat"]
-    assert result.sibilants is not None
-    assert result.sibilants.method == "word_gated"
-    assert result.metric_evidence["sibilants"].confidence == "high"
-    assert result.metric_evidence["sibilants"].reasons == ("word_gated",)
-
-
-def test_analyze_sound_word_gated_without_transcript_is_unavailable(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def should_not_run(*_args, **_kwargs):
-        raise AssertionError("word-gated extractor should not run without transcript")
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_sibilant_moments_word_gated",
-        should_not_run,
-    )
-
-    result = analyze_sound(
-        sine_200hz,
-        config=AnalysisConfig(sibilant_method="word_gated"),
-    )
-
-    assert result.sibilants is None
-    assert result.metric_evidence["sibilants"].confidence == "unavailable"
-    assert result.metric_evidence["sibilants"].reasons == ("transcript_unavailable",)
-
-
-def test_analyze_sound_skips_sibilants_below_sample_rate_guard(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    sample_rate = 12_000
-    t = np.arange(sample_rate * 2) / sample_rate
-    sound = parselmouth.Sound(
-        0.2 * np.sin(2 * np.pi * 200 * t),
-        sampling_frequency=sample_rate,
-    )
-
-    def should_not_run(*_args, **_kwargs):
-        raise AssertionError("low sample rate should skip sibilant extraction")
-
-    monkeypatch.setattr(analyzer_module, "extract_sibilant_moments", should_not_run)
-
-    result = analyze_sound(sound, config=AnalysisConfig(preprocess=False))
-
-    assert result.sibilants is None
 
 
 def test_analyze_sound_populates_metric_evidence(default_sine_result) -> None:
@@ -942,86 +570,6 @@ def test_analyze_sound_omits_f0_tilt_coherence_when_voice_quality_unusable(
     assert result.f0_tilt_coherence is None
 
 
-def test_analyze_sound_leaves_ltas_fields_none_when_helper_returns_none(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """If extract_ltas_measures fails, voice_quality keeps the LTAS fields
-    as None and the rest of the result is unaffected."""
-    monkeypatch.setattr(analyzer_module, "extract_ltas_measures", lambda *_args, **_kwargs: None)
-    result = analyze_sound(sine_200hz, file_path="test.wav")
-    assert result.voice_quality is not None
-    assert result.voice_quality.alpha_ratio_db is None
-    assert result.voice_quality.hammarberg_index_db is None
-    assert result.voice_quality.spectral_slope_db_per_oct is None
-    # Other voice_quality fields still populated.
-    assert result.voice_quality.raw_h1_h2_db is not None or (
-        result.voice_quality.corrected_h1_h2_db is not None
-    )
-
-
-def test_analyze_sound_marks_perturbation_unavailable_when_helper_returns_none(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(
-        analyzer_module, "extract_perturbation_measures", lambda *_args, **_kwargs: None
-    )
-    result = analyze_sound(sine_200hz, file_path="test.wav")
-
-    assert result.voice_quality is not None
-    assert result.voice_quality.jitter_local_percent is None
-    assert result.voice_quality.shimmer_local_percent is None
-    assert "perturbation_unavailable" in result.metric_evidence["voice_quality"].reasons
-
-
-def test_analyze_sound_omits_perturbation_reason_when_partial_value_exists(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.voice_quality import PerturbationMeasures
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_perturbation_measures",
-        lambda *_args, **_kwargs: PerturbationMeasures(
-            jitter_local_percent=0.42,
-            shimmer_local_percent=None,
-        ),
-    )
-    result = analyze_sound(sine_200hz, file_path="test.wav")
-
-    assert result.voice_quality is not None
-    assert result.voice_quality.jitter_local_percent == 0.42
-    assert result.voice_quality.shimmer_local_percent is None
-    assert "perturbation_unavailable" not in result.metric_evidence["voice_quality"].reasons
-
-
-def test_analyze_sound_omits_ltas_unavailable_when_partial_ltas_populated(
-    sine_200hz: parselmouth.Sound,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """When LTAS extraction yields a slope but no alpha/Hammarberg
-    (e.g., sample-rate-driven Nyquist clipping in the band helpers),
-    the orchestrator must NOT add ltas_unavailable. The token only
-    fires when all three fields end up None."""
-    from vocal_analyzer.engine.voice_quality import LtasMeasures
-
-    monkeypatch.setattr(
-        analyzer_module,
-        "extract_ltas_measures",
-        lambda *_args, **_kwargs: LtasMeasures(
-            alpha_ratio_db=None,
-            hammarberg_index_db=None,
-            spectral_slope_db_per_oct=-7.3,
-        ),
-    )
-    result = analyze_sound(sine_200hz, file_path="test.wav")
-    assert result.voice_quality is not None
-    assert result.voice_quality.spectral_slope_db_per_oct == -7.3
-    assert "ltas_unavailable" not in result.metric_evidence["voice_quality"].reasons
-
-
 def test_analyze_sound_propagates_spectral_tilt(
     sine_200hz: parselmouth.Sound,
     monkeypatch: pytest.MonkeyPatch,
@@ -1268,515 +816,62 @@ def test_analyze_sound_estimates_clipping_before_preprocess(
 
 
 # ---------------------------------------------------------------------------
-# Speaker-similarity wiring
+# Speaker similarity in the engine: native inference supplies the outcome
 # ---------------------------------------------------------------------------
-
-
-def _fake_enrollment(
-    *,
-    name: str = "my_target",
-    model_name: str = "wespeaker_voxceleb_resnet34",
-    model_version: str = "LM",
-    artifact_sha256: str | None = (
-        "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
-    ),
-    preprocessing_id: str | None = (
-        "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54ff1a998312dce3d5"
-    ),
-):
-    from vocal_analyzer.storage.enrollments import Enrollment
-
-    return Enrollment(
-        name=name,
-        embedding=(0.6, 0.8) + (0.0,) * 254,
-        embedding_model_name=model_name,
-        embedding_model_version=model_version,
-        source_path="/tmp/x.wav",
-        source_sha256="sha",
-        created_at="2026-04-18T00:00:00+00:00",
-        artifact_sha256=artifact_sha256,
-        preprocessing_id=preprocessing_id,
-    )
-
-
-def _wire_similarity_stubs(
-    monkeypatch: pytest.MonkeyPatch,
-    *,
-    runtime_available: bool = True,
-    model_exists: bool = True,
-    enrollment=None,
-    embedding: np.ndarray | None = None,
-    embedding_raises: Exception | None = None,
-    enrollment_raises: Exception | None = None,
-) -> None:
-    from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
-
-    monkeypatch.setattr(
-        native_inference.neural,
-        "is_available",
-        lambda: runtime_available,
-    )
-
-    class _FakeModelPath:
-        def __init__(self, exists: bool) -> None:
-            self._exists = exists
-
-        def exists(self) -> bool:
-            return self._exists
-
-    monkeypatch.setattr(
-        native_inference,
-        "resolve_model_path",
-        lambda *_a, **_kw: _FakeModelPath(model_exists),
-    )
-
-    if enrollment_raises is not None:
-
-        def raise_enrollment(_name: str):
-            raise enrollment_raises
-
-        monkeypatch.setattr(native_inference, "load_enrollment", raise_enrollment)
-    else:
-        resolved = enrollment or _fake_enrollment()
-        monkeypatch.setattr(
-            native_inference,
-            "load_enrollment",
-            lambda _name: resolved,
-        )
-
-    if embedding_raises is not None:
-
-        def raise_emb(*_a, **_kw):
-            raise embedding_raises
-
-        monkeypatch.setattr(
-            native_inference,
-            "compute_speaker_embedding",
-            raise_emb,
-        )
-    else:
-        vec = (
-            embedding
-            if embedding is not None
-            else np.array(
-                [0.6, 0.8] + [0.0] * 254,
-                dtype=np.float32,
-            )
-        )
-        monkeypatch.setattr(
-            native_inference,
-            "compute_speaker_embedding",
-            lambda *_a, **_kw: (vec, "wespeaker_voxceleb_resnet34", "LM"),
-        )
-
-    # Marker imports to avoid "unused" lints on the error types.
-    _ = EnrollmentNotFoundError
-
-
-def test_analyze_sound_off_skips_speaker_similarity(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    def should_not_call(*_a, **_kw):
-        raise AssertionError("speaker-similarity pipeline must not run")
-
-    monkeypatch.setattr(
-        native_inference,
-        "compute_speaker_embedding",
-        should_not_call,
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=AnalysisConfig())
-
-    assert result.speaker_similarity is None
-
-
-def test_analyze_sound_attaches_speaker_similarity_on_happy_path(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert result.speaker_similarity is not None
-    assert result.speaker_similarity.reference_name == "my_target"
-    # (0.6, 0.8, 0, ...) dotted with itself normalised = 1.0
-    assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
-    assert result.speaker_similarity.embedding_model_name == ("wespeaker_voxceleb_resnet34")
-    assert result.speaker_similarity.embedding_model_version == "LM"
-
-
-def test_precomputed_embedding_is_reused_for_similarity(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch)
-
-    def should_not_infer(*_a, **_kw):
-        raise AssertionError("precomputed embedding must avoid duplicate inference")
-
-    monkeypatch.setattr(native_inference, "compute_speaker_embedding", should_not_infer)
-    embedding = np.array([0.6, 0.8] + [0.0] * 254, dtype=np.float32)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(
-        sine_200hz_workspace,
-        config=config,
-        speaker_embedding=(embedding, "wespeaker_voxceleb_resnet34", "LM"),
-    )
-
-    assert result.speaker_similarity is not None
-    assert result.speaker_similarity.cosine_similarity == pytest.approx(1.0)
-
-
-def test_try_compute_speaker_embedding_is_optional(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    monkeypatch.setattr(native_inference.neural, "is_available", lambda: False)
-
-    embedding, reason = native_inference.try_compute_speaker_embedding(
-        sine_200hz_workspace.sound,
-        sine_200hz_workspace.audio_info.sample_rate,
-    )
-
-    assert embedding is None
-    assert reason == "onnxruntime_not_available"
-
-
-# ---------------------------------------------------------------------------
-# End-to-end gate → evidence-reason coverage.
-#
-# The gate chain's value is that callers and the UI can trust the
-# emitted reason code to match the actual failure. Each test below
-# triggers exactly one gate and then pins the evidence reason on the
-# final AnalysisResult, not just the nested helper output. A refactor
-# that swapped two reason codes would get caught here even if the
-# build_metric_evidence unit tests still passed.
-# ---------------------------------------------------------------------------
-
-
-def _reason_for(result) -> str:
-    evidence = result.metric_evidence["speaker_similarity"]
-    assert evidence.confidence == "unavailable"
-    assert len(evidence.reasons) == 1
-    return evidence.reasons[0]
-
-
-def test_evidence_reason_speaker_similarity_disabled(default_sine_result) -> None:
-    assert _reason_for(default_sine_result) == "speaker_similarity_disabled"
-
-
-def test_evidence_reason_no_reference(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch)
-    config = AnalysisConfig(speaker_similarity_method="cosine")
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "no_reference"
-
-
-def test_evidence_reason_enrollment_not_found(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment_raises=EnrollmentNotFoundError("ghost"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "enrollment_not_found"
-
-
-def test_evidence_reason_enrollment_malformed(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment_raises=ValueError("bad JSON in enrollment"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "enrollment_malformed"
-
-
-def test_evidence_reason_sample_rate_below_16khz(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # 8 kHz sine — below the neural gate's 16 kHz minimum. The analyzer
-    # must skip at the sample-rate gate before it even tries to open
-    # the ONNX session.
-    sr = 8_000
-    t = np.linspace(0, 3.0, sr * 3, endpoint=False)
-    low_rate = parselmouth.Sound(np.sin(2 * np.pi * 200 * t), sampling_frequency=sr)
-
-    def should_not_call(*_a, **_kw):
-        raise AssertionError("pipeline must not open the session at <16kHz")
-
-    _wire_similarity_stubs(monkeypatch)
-    monkeypatch.setattr(
-        native_inference,
-        "compute_speaker_embedding",
-        should_not_call,
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_sound(low_rate, config=config)
-
-    assert _reason_for(result) == "sample_rate_below_16khz"
-
-
-def test_evidence_reason_onnxruntime_not_available(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch, runtime_available=False)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "onnxruntime_not_available"
-
-
-def test_evidence_reason_model_not_downloaded(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch, model_exists=False)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "model_not_downloaded"
 
 
 @pytest.mark.parametrize(
-    "enrollment",
+    ("config", "reason"),
     [
-        pytest.param(_fake_enrollment(model_name="other", model_version="v1"), id="other-model"),
-        pytest.param(
-            _fake_enrollment(artifact_sha256=None, preprocessing_id=None), id="legacy"
+        (AnalysisConfig(), "speaker_similarity_disabled"),
+        (AnalysisConfig(speaker_similarity_method="cosine"), "no_reference"),
+        (
+            AnalysisConfig(speaker_similarity_method="cosine", speaker_reference_name="my_target"),
+            "native_inference_not_loaded",
         ),
-        pytest.param(_fake_enrollment(artifact_sha256="c" * 64), id="other-artifact"),
-        pytest.param(_fake_enrollment(preprocessing_id="d" * 64), id="other-preprocessing"),
     ],
 )
-def test_evidence_reason_embedding_model_mismatch(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-    enrollment,
+def test_engine_without_speaker_outcome_records_the_gate_that_stopped(
+    sine_200hz_workspace, config, reason
 ) -> None:
-    _wire_similarity_stubs(monkeypatch, enrollment=enrollment)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
     result = analyze_workspace(sine_200hz_workspace, config=config)
 
-    assert _reason_for(result) == "embedding_model_mismatch"
-
-
-def test_evidence_reason_model_integrity_mismatch(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.neural.manifest import ModelIntegrityError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=ModelIntegrityError("sha mismatch"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "model_integrity_mismatch"
-
-
-def test_evidence_reason_audio_too_short(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=AudioTooShortError("too short"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "audio_too_short"
-
-
-def test_evidence_reason_embedding_unusable(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.neural.speaker_embedding import EmbeddingUnusableError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=EmbeddingUnusableError("zero norm"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "embedding_unusable"
-
-
-def test_evidence_reason_inference_failed(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.engine.neural.speaker_embedding import InferenceFailedError
-
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=InferenceFailedError("provider crashed"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "inference_failed"
-
-
-def test_evidence_reason_happy_path_is_descriptive_cue(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    _wire_similarity_stubs(monkeypatch)
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
+    assert result.speaker_similarity is None
     evidence = result.metric_evidence["speaker_similarity"]
-    assert evidence.confidence == "moderate"
-    assert evidence.reasons == ("descriptive_cue",)
+    assert evidence.confidence == "unavailable"
+    assert evidence.reasons == (reason,)
 
 
-def test_evidence_reason_onnxruntime_disappears_mid_run(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
+def test_analyze_sound_records_the_supplied_speaker_outcome(
+    sine_200hz: parselmouth.Sound,
 ) -> None:
-    # is_available() said yes, but compute_speaker_embedding later
-    # raised OnnxRuntimeNotAvailableError (unlikely in practice, but
-    # the analyzer has a dedicated branch for it at the session-open
-    # site). That branch must still emit onnxruntime_not_available
-    # and not let the raise escape.
-    _wire_similarity_stubs(
-        monkeypatch,
-        embedding_raises=native_inference.neural.OnnxRuntimeNotAvailableError(
-            "runtime vanished",
-        ),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
+    supplied = SpeakerSimilarityResult(
+        cosine_similarity=0.25,
+        reference_name="my_target",
+        embedding_model_name="wespeaker_voxceleb_resnet34",
+        embedding_model_version="LM",
+        reference_model_name="wespeaker_voxceleb_resnet34",
+        reference_model_version="LM",
     )
 
-    result = analyze_workspace(sine_200hz_workspace, config=config)
+    result = analyze_sound(sine_200hz, speaker_similarity_outcome=(supplied, None))
 
-    assert _reason_for(result) == "onnxruntime_not_available"
+    assert result.speaker_similarity is supplied
+    assert result.metric_evidence["speaker_similarity"].reasons == ("descriptive_cue",)
 
 
-def test_evidence_reason_embedding_unusable_on_dim_mismatch(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
+def test_analyze_file_records_the_supplied_speaker_reason(
+    sine_200hz: parselmouth.Sound, tmp_path: Path
 ) -> None:
-    # Enrollment stores a 256-d vector (the pinned manifest's output
-    # dimensionality), but a hand-tampered JSON or an upstream model
-    # that silently changed its output dim could produce a different
-    # size on the live recording. cosine_similarity then raises
-    # ValueError ("shape mismatch"), and the analyzer must route that
-    # through the gate chain instead of crashing analyze_sound.
-    _wire_similarity_stubs(
-        monkeypatch,
-        # Live embedding has a different length than the enrollment's 256.
-        embedding=np.array([0.6, 0.8, 0.0, 0.0], dtype=np.float32),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
+    path = tmp_path / "sine.wav"
+    parselmouth.Sound(0.5 * sine_200hz.values, sine_200hz.sampling_frequency).save(
+        str(path), "WAV"
     )
 
-    result = analyze_workspace(sine_200hz_workspace, config=config)
+    result = analyze_file(path, speaker_similarity_outcome=(None, "model_not_installed"))
 
-    assert _reason_for(result) == "embedding_unusable"
-
-
-def test_evidence_reason_enrollment_malformed_handles_non_dict_json(
-    sine_200hz_workspace,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # A hand-edited enrollment file containing a JSON list or null
-    # raises TypeError inside Enrollment.from_dict. The analyzer must
-    # catch it as enrollment_malformed rather than propagating.
-    _wire_similarity_stubs(
-        monkeypatch,
-        enrollment_raises=TypeError("'list' object is not subscriptable"),
-    )
-    config = AnalysisConfig(
-        speaker_similarity_method="cosine",
-        speaker_reference_name="my_target",
-    )
-
-    result = analyze_workspace(sine_200hz_workspace, config=config)
-
-    assert _reason_for(result) == "enrollment_malformed"
+    assert result.speaker_similarity is None
+    assert result.metric_evidence["speaker_similarity"].reasons == ("model_not_installed",)
 
 
 # ---------------------------------------------------------------------------
@@ -1824,22 +919,6 @@ def test_complements_survive_invalid_harmonic_pitch(
         assert result.analysis_method_version[field] == ANALYSIS_METHOD_VERSIONS[field]
 
 
-def test_complements_keep_individual_failures_missing(sine_200hz_workspace, monkeypatch) -> None:
-    workspace = replace(
-        sine_200hz_workspace,
-        pitch_result=replace(sine_200hz_workspace.pitch_result, median=0.0),
-        effective_pitch_ceiling_hz=sine_200hz_workspace.effective_pitch_floor_hz,
-    )
-    monkeypatch.setattr(analyzer_module, "extract_cpps", lambda *_: None)
-    result = analyze_workspace(workspace)
-    quality = result.voice_quality
-    assert quality is not None
-    assert quality.cpps_db is None
-    assert quality.jitter_local_percent is None
-    assert quality.shimmer_local_percent is None
-    assert quality.alpha_ratio_db is not None
-
-
 @pytest.mark.parametrize(
     "field,value",
     [
@@ -1860,17 +939,6 @@ def test_config_rejects_unsupported_pitch_bounds(field, value):
 def test_config_rejects_inverted_pitch_window():
     with pytest.raises(ValueError, match="greater than"):
         AnalysisConfig(pitch_floor=300, pitch_ceiling=300)
-
-
-def test_completely_unavailable_voice_quality_stays_missing(sine_200hz_workspace, monkeypatch):
-    for name in (
-        "extract_corrected_voice_quality",
-        "extract_cpps",
-        "extract_ltas_measures",
-        "extract_perturbation_measures",
-    ):
-        monkeypatch.setattr(analyzer_module, name, lambda *args, **kwargs: None)
-    assert analyze_workspace(sine_200hz_workspace).voice_quality is None
 
 
 def test_unavailable_hnr_survives_all_output_surfaces(sine_200hz, monkeypatch):

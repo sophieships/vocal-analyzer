@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, TypeAlias
+from typing import Final, TypeAlias, TypedDict, Unpack
 
 import numpy as np
 import parselmouth
@@ -45,8 +45,17 @@ from vocal_analyzer.engine.formant_analysis import (
 from vocal_analyzer.engine.formants import FormantAnalysisMode, extract_formants
 from vocal_analyzer.engine.harmonicity import extract_hnr
 from vocal_analyzer.engine.intensity import extract_intensity
-from vocal_analyzer.engine.measurement_warnings import build_measurement_warnings
+from vocal_analyzer.engine.measurement_warnings import (
+    build_measurement_warnings,
+    extraction_failure_warnings,
+)
+from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.engine.metric_evidence import build_metric_evidence
+from vocal_analyzer.engine.neural.speaker_similarity import (
+    SpeakerOutcome,
+    resolve_without_native_inference,
+)
+from vocal_analyzer.engine.perception_stage import attach_voice_quality_perception
 from vocal_analyzer.engine.pitch import (
     PitchFrameTrack,
     VoicedFrameInfo,
@@ -57,18 +66,9 @@ from vocal_analyzer.engine.quality import (
     estimate_clipping_fraction,
     estimate_snr_db,
 )
-from vocal_analyzer.engine.sibilants import (
-    WordGatedReason,
-    extract_sibilant_moments,
-    extract_sibilant_moments_phone_gated,
-    extract_sibilant_moments_word_gated,
-)
-from vocal_analyzer.engine.voice_quality import (
-    extract_corrected_voice_quality,
-    extract_cpps,
-    extract_ltas_measures,
-    extract_perturbation_measures,
-)
+from vocal_analyzer.engine.sibilant_stage import select_sibilants
+from vocal_analyzer.engine.voice_quality import extract_corrected_voice_quality
+from vocal_analyzer.engine.voice_quality_complements import add_complement_measures
 from vocal_analyzer.engine.voice_quality_correction import (
     HarmonicSkipReason,
     harmonic_skip_reason,
@@ -84,16 +84,10 @@ from vocal_analyzer.models.results import (
     FormantResult,
     MetricEvidence,
     PitchResult,
-    SpeakerSimilarityResult,
-    VoiceQualityResult,
 )
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.models.timeline import AlignedVowelSegment, PhoneSegment
 from vocal_analyzer.models.transcription import TranscriptSegment
-from vocal_analyzer.perception.pvqd_voice_quality import (
-    PVQDArtifactError,
-    predict_pvqd_voice_quality,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -102,15 +96,6 @@ logger = logging.getLogger(__name__)
 # it without dragging the acoustics stack. See engine/constants.py.
 
 # Stable, user-facing warning appended to ``measurement_warnings`` whenever the
-# PVQD voice-quality perception step fails at runtime (a corrupt/unreadable
-# artifact or a domain prediction failure). The detailed reason code still lives
-# in ``metric_evidence["voice_quality_perception"]``; this string makes the
-# failure visible to CLI/web surfaces that render ``measurement_warnings`` so it
-# is no longer a silent gap. Benign cases (no artifact installed, perception
-# disabled) intentionally do NOT add this warning.
-VOICE_QUALITY_PERCEPTION_FAILED_WARNING: Final[str] = (
-    "Voice-quality perception was unsuccessful for this recording."
-)
 VALID_SIBILANT_ANALYSIS_METHODS: Final[tuple[SibilantAnalysisMethod, ...]] = (
     "off",
     "energy",
@@ -272,8 +257,7 @@ def analyze_workspace(
     transcript_segments: list[TranscriptSegment] | None = None,
     aligned_phone_segments: list[PhoneSegment] | None = None,
     aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
-    speaker_embedding: SpeakerEmbeddingData | None = None,
-    speaker_similarity_outcome: tuple[SpeakerSimilarityResult | None, str | None] | None = None,
+    speaker_similarity_outcome: SpeakerOutcome | None = None,
 ) -> AnalysisResult:
     """Build an ``AnalysisResult`` from a prepared acoustic workspace.
 
@@ -326,73 +310,23 @@ def analyze_workspace(
             voiced_times=voiced_info.voiced_times,
         )
     has_harmonic_quality = voice_quality is not None
-    # Complement extractors validate their own inputs independently of H1-H2.
-    voice_quality = voice_quality or VoiceQualityResult()
-    cpps_db = extract_cpps(sound)
-    if cpps_db is not None:
-        voice_quality = replace(voice_quality, cpps_db=cpps_db)
-    ltas_measures = extract_ltas_measures(sound)
-    if ltas_measures is not None:
-        voice_quality = replace(
-            voice_quality,
-            alpha_ratio_db=ltas_measures.alpha_ratio_db,
-            hammarberg_index_db=ltas_measures.hammarberg_index_db,
-            spectral_slope_db_per_oct=ltas_measures.spectral_slope_db_per_oct,
-        )
-    perturbation_measures = extract_perturbation_measures(
+    voice_quality = add_complement_measures(
         sound,
+        voice_quality,
         pitch_floor_hz=workspace.effective_pitch_floor_hz,
         pitch_ceiling_hz=workspace.effective_pitch_ceiling_hz,
     )
-    if perturbation_measures is not None:
-        voice_quality = replace(
-            voice_quality,
-            jitter_local_percent=perturbation_measures.jitter_local_percent,
-            shimmer_local_percent=perturbation_measures.shimmer_local_percent,
-        )
-    if not has_harmonic_quality and all(
-        value is None
-        for value in (
-            voice_quality.cpps_db,
-            voice_quality.alpha_ratio_db,
-            voice_quality.hammarberg_index_db,
-            voice_quality.spectral_slope_db_per_oct,
-            voice_quality.jitter_local_percent,
-            voice_quality.shimmer_local_percent,
-        )
-    ):
-        voice_quality = None
-    sibilants = None
-    sibilant_word_gated_reason: WordGatedReason | None = None
-    if audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        if config.sibilant_method == "energy":
-            sibilants = extract_sibilant_moments(sound, voiced_info)
-        elif config.sibilant_method == "word_gated":
-            if aligned_phone_segments:
-                outcome = extract_sibilant_moments_phone_gated(
-                    sound,
-                    voiced_info,
-                    aligned_phone_segments,
-                )
-                sibilants = outcome.result
-                sibilant_word_gated_reason = outcome.reason
-            elif transcript_segments is None:
-                sibilant_word_gated_reason = "transcript_unavailable"
-            else:
-                outcome = extract_sibilant_moments_word_gated(
-                    sound,
-                    voiced_info,
-                    transcript_segments,
-                )
-                sibilants = outcome.result
-                sibilant_word_gated_reason = outcome.reason
+    sibilants, sibilant_word_gated_reason = select_sibilants(
+        sound,
+        voiced_info,
+        method=config.sibilant_method,
+        sample_rate_hz=audio_info.sample_rate,
+        transcript_segments=transcript_segments,
+        aligned_phone_segments=aligned_phone_segments,
+    )
     if speaker_similarity_outcome is None:
-        # native_inference loads enrollments and ONNX models, so it is left out
-        # of the browser bundle; browser callers always pass an outcome.
-        from vocal_analyzer.engine.native_inference import try_compute_speaker_similarity
-
-        speaker_similarity_outcome = try_compute_speaker_similarity(
-            sound, audio_info.sample_rate, config, speaker_embedding=speaker_embedding,
+        speaker_similarity_outcome = resolve_without_native_inference(
+            config.speaker_similarity_method, config.speaker_reference_name, audio_info.sample_rate
         )
     speaker_similarity, speaker_similarity_reason = speaker_similarity_outcome
     effective_pitch_floor = workspace.effective_pitch_floor_hz
@@ -442,39 +376,25 @@ def analyze_workspace(
         has_speaker_similarity=speaker_similarity is not None,
         speaker_similarity_reason=speaker_similarity_reason,
     )
-    if not has_harmonic_quality and audio_info.sample_rate >= LOW_SAMPLE_RATE_SKIP_HZ:
-        if voice_quality_skip_reason == "harmonics_above_nyquist":
-            measurement_warnings.append(
-                "Harmonic voice-quality measures were not taken: twice the median pitch "
-                "is above the highest frequency the analysis keeps."
-            )
-        elif voice_quality_skip_reason is None:
-            measurement_warnings.append(
-                "Harmonic voice-quality extraction was unsuccessful for this recording."
-            )
-    if intensity_result.mean_db is None:
-        measurement_warnings.append("Intensity measurement was unsuccessful for this recording.")
-
-    from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
-
-    method_versions = dict(ANALYSIS_METHOD_VERSIONS)
-    # The ceiling search's plausibility floor and identity cost (#484) change
-    # formants measured at a searched ceiling only; a fixed max_formant or the
-    # pitch heuristic keeps method 1. Below the formant sample-rate floor there
-    # is no formant analysis, so the stamp follows the config.
-    ceiling_search_ran = (
-        workspace.formant_analysis.ceiling_search_ran
-        if workspace.formant_analysis is not None
-        else config.optimize_formant_ceiling
+    measurement_warnings += extraction_failure_warnings(
+        has_voice_quality=has_harmonic_quality,
+        sample_rate_hz=audio_info.sample_rate,
+        voice_quality_skip_reason=voice_quality_skip_reason,
+        intensity_measured=intensity_result.mean_db is not None,
     )
-    if ceiling_search_ran:
-        method_versions.update({
-            "formants.formant_dispersion_hz": "2",
-            "formants.vtl_cm": "2",
-            **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
-        })
-    if formant_result.whole_recording is None and formant_result.per_vowel is not None:
-        method_versions.update({f"formants.f{i}_median": "4" for i in (1, 2, 3)})
+
+    # Below the formant sample-rate floor there is no formant analysis, so the
+    # ceiling-search stamp follows the config.
+    method_versions = analysis_method_versions(
+        ceiling_search_ran=(
+            workspace.formant_analysis.ceiling_search_ran
+            if workspace.formant_analysis is not None
+            else config.optimize_formant_ceiling
+        ),
+        per_vowel_only=(
+            formant_result.whole_recording is None and formant_result.per_vowel is not None
+        ),
+    )
     result = AnalysisResult(
         analysis_method_version=method_versions,
         audio_info=audio_info,
@@ -500,80 +420,26 @@ def analyze_workspace(
         confidence="high" if hnr_result.mean_hnr_db is not None else "unavailable",
         reasons=() if hnr_result.mean_hnr_db is not None else ("no_valid_harmonicity_frames",),
     )
-    _attach_voice_quality_perception(result, config, audio_info.file_path)
+    attach_voice_quality_perception(
+        result, enabled=config.enable_voice_quality_perception, file_path=audio_info.file_path
+    )
     return result
 
 
-def _attach_voice_quality_perception(
-    result: AnalysisResult,
-    config: AnalysisConfig,
-    file_path: str,
-) -> None:
-    """Attach the PVQD perception prediction, or a structured unavailable signal.
+class WorkspaceInputs(TypedDict, total=False):
+    """The keyword inputs :func:`analyze_workspace` takes besides the workspace."""
 
-    Runtime perception failures must never crash analysis, but degrading every
-    failure to ``voice_quality_perception=None`` hides *why* it is missing from
-    UI/API clients. This records a ``metric_evidence["voice_quality_perception"]``
-    reason code so clients can distinguish a disabled model, a missing artifact,
-    a corrupt/schema-drifted artifact, and a runtime prediction failure. The
-    successful path leaves no evidence entry: the prediction itself carries its
-    metadata, and an absent entry means "available".
-    """
-    if not config.enable_voice_quality_perception:
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_disabled",),
-        )
-        return
-    try:
-        prediction = predict_pvqd_voice_quality(result)
-    except PVQDArtifactError:
-        # Present-but-corrupt artifact: an environment defect, not a benign
-        # missing model. Surface it distinctly from a domain prediction failure.
-        logger.exception(
-            "PVQD voice-quality perception artifact is invalid for %s; continuing without it.",
-            file_path,
-        )
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_artifact_invalid",),
-        )
-        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
-        return
-    except Exception:
-        # Domain prediction failure (e.g. feature schema mismatch, model
-        # arithmetic). Isolated so analysis still returns, but flagged.
-        logger.exception(
-            "PVQD voice-quality perception prediction failed for %s; continuing without it.",
-            file_path,
-        )
-        result.metric_evidence["voice_quality_perception"] = MetricEvidence(
-            confidence="unavailable",
-            reasons=("perception_prediction_failed",),
-        )
-        result.measurement_warnings.append(VOICE_QUALITY_PERCEPTION_FAILED_WARNING)
-        return
-    if prediction is None:
-        # Preserve specific eligibility refusals from the predictor.
-        result.metric_evidence.setdefault(
-            "voice_quality_perception",
-            MetricEvidence(
-                confidence="unavailable",
-                reasons=("perception_artifact_missing",),
-            ),
-        )
-        return
-    result.voice_quality_perception = prediction
+    transcript_segments: list[TranscriptSegment] | None
+    aligned_phone_segments: list[PhoneSegment] | None
+    aligned_vowel_segments: list[AlignedVowelSegment] | None
+    speaker_similarity_outcome: SpeakerOutcome | None
 
 
 def analyze_sound(
     sound: parselmouth.Sound,
     config: AnalysisConfig | None = None,
     file_path: str = "<unknown>",
-    *,
-    transcript_segments: list[TranscriptSegment] | None = None,
-    aligned_phone_segments: list[PhoneSegment] | None = None,
-    aligned_vowel_segments: list[AlignedVowelSegment] | None = None,
+    **inputs: Unpack[WorkspaceInputs],
 ) -> AnalysisResult:
     """Run full analysis on an already-loaded Sound object.
 
@@ -592,22 +458,22 @@ def analyze_sound(
     """
     config = config or AnalysisConfig()
     workspace = prepare_analysis_workspace(sound, config=config, file_path=file_path)
-    return analyze_workspace(
-        workspace,
-        config=config,
-        transcript_segments=transcript_segments,
-        aligned_phone_segments=aligned_phone_segments,
-        aligned_vowel_segments=aligned_vowel_segments,
-    )
+    return analyze_workspace(workspace, config=config, **inputs)
 
 
 def analyze_file(
     file_path: Path,
     config: AnalysisConfig | None = None,
+    speaker_similarity_outcome: SpeakerOutcome | None = None,
 ) -> AnalysisResult:
     """Load an audio file and run full analysis.
 
-    This is the main entry point for file-based analysis.
+    ``vocal_analyzer.native_inference.analyze_file`` supplies the speaker outcome.
     """
     sound = load_audio(file_path)
-    return analyze_sound(sound, config=config, file_path=str(file_path))
+    return analyze_sound(
+        sound,
+        config=config,
+        file_path=str(file_path),
+        speaker_similarity_outcome=speaker_similarity_outcome,
+    )

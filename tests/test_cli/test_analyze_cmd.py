@@ -32,7 +32,7 @@ def _stub_analyze_ok(monkeypatch, result=None):
     """
     analysis = result if result is not None else make_analysis_result()
     monkeypatch.setattr(
-        "vocal_analyzer.engine.analyzer.analyze_file",
+        "vocal_analyzer.native_inference.analyze_file",
         lambda _path, config=None: analysis,
     )
     return analysis
@@ -56,7 +56,7 @@ def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
         captured_config["preprocess"] = config.preprocess
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture_config)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture_config)
 
     runner.invoke(app, ["analyze", "test.wav", "--no-preprocess"])
     assert captured_config["preprocess"] is False
@@ -91,11 +91,7 @@ def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> N
         captured["backend"] = backend
         return transcript
 
-    def fake_load_audio(_path):
-        captured["load_audio_called"] = True
-        return object()
-
-    def fake_analyze_sound(_sound, *, config, file_path, transcript_segments=None):
+    def fake_analyze_file(_path, config, transcript_segments=None):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
         raise UnusableAudioError("stop early")
@@ -106,15 +102,13 @@ def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> N
         "load_config",
         lambda: UserConfig(whisper_model="base", whisper_backend="faster-whisper"),
     )
-    monkeypatch.setattr("vocal_analyzer.engine.audio.load_audio", fake_load_audio)
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_sound", fake_analyze_sound)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", fake_analyze_file)
 
     runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "word_gated"])
 
     assert captured["transcribe_called"] is True
     assert captured["model_name"] == "base"
     assert captured["backend"] == "faster-whisper"
-    assert captured["load_audio_called"] is True
     assert captured["sibilant_method"] == "word_gated"
     assert captured["segments_text"] == ["sass"]
 
@@ -131,9 +125,9 @@ def test_analyze_command_word_gated_surfaces_install_hint_when_whisper_missing(
     monkeypatch.setattr(transcription_module, "transcribe_audio", raise_missing)
 
     def should_not_run(*_args, **_kwargs):
-        raise AssertionError("analyze_sound must not run when whisper is missing")
+        raise AssertionError("analyze_file must not run when whisper is missing")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_sound", should_not_run)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", should_not_run)
 
     result = runner.invoke(
         app,
@@ -159,7 +153,7 @@ def test_analyze_command_default_speaker_similarity_is_off(monkeypatch) -> None:
         captured["reference"] = config.speaker_reference_name
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
 
     runner.invoke(app, ["analyze", "test.wav"])
 
@@ -175,7 +169,7 @@ def test_analyze_command_speaker_reference_implies_cosine(monkeypatch) -> None:
         captured["reference"] = config.speaker_reference_name
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
 
     runner.invoke(
         app,
@@ -196,7 +190,7 @@ def test_analyze_command_explicit_method_overrides_reference(monkeypatch) -> Non
         captured["reference"] = config.speaker_reference_name
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
 
     runner.invoke(
         app,
@@ -237,7 +231,7 @@ def test_analyze_command_falls_back_to_user_config_goal_profile(monkeypatch) -> 
         captured["goal_profile"] = config.goal_profile
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
     monkeypatch.setattr(
         analyze_cmd,
         "load_config",
@@ -263,7 +257,7 @@ def test_analyze_command_flag_overrides_persisted_user_config(monkeypatch) -> No
         captured["goal_profile"] = config.goal_profile
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
     monkeypatch.setattr(
         analyze_cmd,
         "load_config",
@@ -286,7 +280,7 @@ def _capture_analysis_defaults(monkeypatch, saved: UserConfig) -> dict[str, obje
         )
         raise UnusableAudioError("stop early")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", capture)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
     monkeypatch.setattr(analyze_cmd, "load_config", lambda: saved)
     return captured
 
@@ -340,7 +334,7 @@ def test_analyze_command_rejects_unknown_goal_profile(monkeypatch) -> None:
     def should_not_be_called(_path: Path, config=None):
         raise AssertionError("analyze_file should not run when validation fails")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", should_not_be_called)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", should_not_be_called)
 
     result = runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "bogus"])
     assert result.exit_code == 1
@@ -461,7 +455,7 @@ def test_analyze_output_rejected_without_md_or_html(monkeypatch) -> None:
     def should_not_run(_path, config=None):
         raise AssertionError("analyze_file must not run when --output is rejected")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", should_not_run)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", should_not_run)
 
     result = runner.invoke(app, ["analyze", "test.wav", "--output", "out.md", "--format", "json"])
 
@@ -475,7 +469,7 @@ def test_analyze_audio_load_error_exits_cleanly(monkeypatch) -> None:
     def raise_load_error(_path, config=None):
         raise AudioLoadError("Could not read codec.")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", raise_load_error)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", raise_load_error)
 
     result = runner.invoke(app, ["analyze", "bad.wav"])
 
@@ -490,7 +484,7 @@ def test_analyze_audio_too_short_error_exits_cleanly(monkeypatch) -> None:
     def raise_too_short(_path, config=None):
         raise AudioTooShortError("Recording is too short to analyze.")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", raise_too_short)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", raise_too_short)
 
     result = runner.invoke(app, ["analyze", "short.wav"])
 
@@ -505,7 +499,7 @@ def test_analyze_unusable_audio_error_exits_cleanly(monkeypatch) -> None:
     def raise_unusable(_path, config=None):
         raise UnusableAudioError("Recording contains no voiced audio.")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", raise_unusable)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", raise_unusable)
 
     result = runner.invoke(app, ["analyze", "silent.wav"])
 
@@ -652,8 +646,7 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     def should_not_run(*_args, **_kwargs):
         raise AssertionError("analysis must not run when the transcribe extra is missing")
 
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_sound", should_not_run)
-    monkeypatch.setattr("vocal_analyzer.engine.analyzer.analyze_file", should_not_run)
+    monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", should_not_run)
     monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
 
     result = runner.invoke(app, ["analyze", "test.wav", "--sibilant-method", "word_gated"])

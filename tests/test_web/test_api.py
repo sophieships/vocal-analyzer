@@ -153,16 +153,9 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
 
 def test_upload_persists_private_session_embedding(client):
     vector = np.array([0.6, 0.8], dtype=np.float32)
-    captured: dict[str, object] = {}
-
-    def fake_analysis(workspace, *, config, transcript_segments=None, speaker_embedding=None,
-                      speaker_similarity_outcome=None):
-        captured["speaker_embedding"] = speaker_embedding
-        return _FakeAnalysisResult()
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
-        stack.enter_context(patch(WEB_RUN_WORKSPACE_ANALYSIS, side_effect=fake_analysis))
         stack.enter_context(
             patch(
                 f"{WEB_RUNTIME}.try_compute_speaker_embedding",
@@ -180,7 +173,6 @@ def test_upload_persists_private_session_embedding(client):
     assert stored.model_name == "wespeaker_voxceleb_resnet34"
     assert stored.artifact_sha256 == _WESPEAKER_ARTIFACT_SHA256
     assert stored.preprocessing_id == _WESPEAKER_PREPROCESSING_ID
-    assert captured["speaker_embedding"] is not None
     # Sensitive vectors stay out of both public payloads.
     assert "speaker_embedding" not in client.get(f"/api/v1/jobs/{job_id}").text
     assert "speaker_embedding" not in client.get(f"/api/v1/sessions/{job_id}").text

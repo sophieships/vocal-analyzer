@@ -19,6 +19,26 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
 }
 
 
+
+def analysis_method_versions(*, ceiling_search_ran: bool, per_vowel_only: bool) -> dict[str, str]:
+    """Return the method versions an analysis stamps on its result.
+
+    The ceiling search's plausibility floor and identity cost (#484) change
+    formants measured at a searched ceiling only; a fixed max_formant or the
+    pitch heuristic keeps method 1. Formant medians taken from per-vowel
+    segments alone, with no whole-recording track, are method 4.
+    """
+    method_versions = dict(ANALYSIS_METHOD_VERSIONS)
+    if ceiling_search_ran:
+        method_versions.update({
+            "formants.formant_dispersion_hz": "2",
+            "formants.vtl_cm": "2",
+            **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
+        })
+    if per_vowel_only:
+        method_versions.update({f"formants.f{i}_median": "4" for i in (1, 2, 3)})
+    return method_versions
+
 def method_version(value: str | dict[str, str] | None, field: str) -> str:
     """Resolve a measurement's version; pre-versioning results use method 1."""
     if isinstance(value, dict):

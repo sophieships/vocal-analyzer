@@ -9,7 +9,13 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine import neural
-from vocal_analyzer.engine.analyzer import AnalysisConfig, SpeakerEmbeddingData
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    SpeakerEmbeddingData,
+    analyze_workspace,
+    prepare_analysis_workspace,
+)
+from vocal_analyzer.engine.audio import load_audio
 from vocal_analyzer.engine.constants import LOW_SAMPLE_RATE_SKIP_HZ
 from vocal_analyzer.engine.neural.cache import resolve_model_path
 from vocal_analyzer.engine.neural.manifest import (
@@ -28,6 +34,8 @@ from vocal_analyzer.engine.neural.speaker_similarity import (
     SpeakerReference,
     resolve_speaker_similarity,
 )
+from vocal_analyzer.models.results import AnalysisResult
+from vocal_analyzer.models.transcription import TranscriptSegment
 from vocal_analyzer.storage.enrollments import EnrollmentNotFoundError, load_enrollment
 
 logger = logging.getLogger(__name__)
@@ -145,3 +153,26 @@ def _load_reference(name: str) -> tuple[SpeakerReference | None, str | None]:
             enrollment.embedding_model_version,
         ),
     ), None
+
+
+def analyze_file(
+    path: Path,
+    config: AnalysisConfig | None = None,
+    transcript_segments: list[TranscriptSegment] | None = None,
+) -> AnalysisResult:
+    """Analyze an audio file, with speaker similarity against the configured enrollment.
+
+    The speaker embedding runs on the same preprocessed sound the acoustic
+    measures use, then the engine builds the result with that outcome.
+    """
+    config = config or AnalysisConfig()
+    workspace = prepare_analysis_workspace(load_audio(path), config=config, file_path=str(path))
+    outcome = try_compute_speaker_similarity(
+        workspace.sound, workspace.audio_info.sample_rate, config
+    )
+    return analyze_workspace(
+        workspace,
+        config=config,
+        transcript_segments=transcript_segments,
+        speaker_similarity_outcome=outcome,
+    )
