@@ -198,7 +198,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     },
     listSessions: (cursor) =>
       json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
-    getSession: (id) => json('/sessions/' + segment(id), 'Session'),
+    getSession: (id, options) => json('/sessions/' + segment(id) + (options?.profile ? '?profile=' + options.profile : ''), 'Session'),
     async deleteSession(id) {
       try {
         await request('/sessions/' + segment(id), { method: 'DELETE' });
