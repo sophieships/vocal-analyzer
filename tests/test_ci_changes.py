@@ -19,21 +19,39 @@ from scripts.ci_changes import (
         "src/vocal_analyzer/exercises/library.py",
         "src/vocal_analyzer/realtime/session.py",
         "src/vocal_analyzer/synthesis/klatt.py",
-        "web/app/worker/live-capture.ts",
-        "web/app/practice/session.ts",
-        "web/app/practice.ts",
-        "web/app/practice-logic.ts",
-        "web/app/realtime-client.ts",
-        "web/app/mic-capture-worklet.ts",
-        "web/app/application/catalog.json",
-        "tests/e2e/runtime/practice.spec.mjs",
-        "tests/e2e/runtime-on-demand.spec.mjs",
+        "web/browser-runtime/operations.py",
+        "web/browser-runtime/build.py",
+        "spikes/praat_browser/compare.py",
         "tests/helpers/streaming_audio.py",
         "spikes/fixtures/cmu-slt-a0001.wav",
+        "web/app/application/catalog.json",
+        "web/app/application/audio-length.ts",
+        "benchmarks/tolerances.py",
+        ".github/workflows/browser-runtime.yml",
     ],
 )
 def test_runtime_changes_select_browser_runtime(path: str) -> None:
     assert needs_browser_runtime([path])
+
+
+# The workflow runs the parity matrix and no runtime e2e spec, so application code
+# the matrix does not read leaves the check out.
+@pytest.mark.parametrize(
+    "path",
+    [
+        "web/app/home.ts",
+        "web/app/worker/live-capture.ts",
+        "web/app/practice/library-loader.ts",
+        "web/app/realtime-client.ts",
+        "web/app/application/browser.ts",
+        "tests/e2e/runtime/practice.spec.mjs",
+        "tests/e2e/runtime-on-demand.spec.mjs",
+        "package-lock.json",
+        "scripts/ci_changes.py",
+    ],
+)
+def test_changes_the_parity_matrix_does_not_read_skip_browser_runtime(path: str) -> None:
+    assert not needs_browser_runtime([path])
 
 
 def test_practice_docs_only_skips_browser_runtime() -> None:

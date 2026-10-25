@@ -70,12 +70,17 @@ BROWSER_E2E_PATHS = (
     "scripts/build_docs.py",
 )
 
+# The browser-runtime workflow builds the runtime and runs the parity matrix, and
+# nothing else, so the selection is what that build and matrix read.
 BROWSER_RUNTIME_PATHS = (
     "web/browser-runtime/**",
     "spikes/praat_browser/**",
-    # The parity fixtures: generated signals and the recorded CMU sample.
+    # The parity fixtures: generated signals, the recorded CMU sample, and the request
+    # defaults and audio-length limits the oracle reads from the application.
     "tests/helpers/streaming_audio.py",
     "spikes/fixtures/**",
+    "web/app/application/catalog.json",
+    "web/app/application/audio-length.ts",
     "src/vocal_analyzer/__init__.py",
     "src/vocal_analyzer/pipeline.py",
     "src/vocal_analyzer/engine/**",
@@ -89,11 +94,6 @@ BROWSER_RUNTIME_PATHS = (
     "benchmarks/metric_lookup.py",
     "benchmarks/tolerances.py",
     ".github/workflows/browser-runtime.yml",
-    "scripts/ci_changes.py",
-    "tests/test_ci_changes.py",
-    "tests/e2e/runtime/**",
-    "tests/e2e/runtime*.spec.mjs",
-    *FRONTEND_PATHS,
 )
 
 
