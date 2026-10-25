@@ -3,7 +3,7 @@ import type { Contracts, ErrorInfo } from '../application/contracts';
 import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
-import { validatePreferences, validatePreferencesPatch } from './preferences';
+import { applyPreferencesPatch, validatePreferences, validatePreferencesPatch } from './preferences';
 import { isCurrentSummary, missing, summaryOf, validateProvenance } from './types';
 import { repairSummaries, summaryFor } from './session-summaries';
 import { speakerSettingToStore } from './speaker-settings';
@@ -216,7 +216,7 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
   }
-  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models']): Promise<boolean> {
+  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null): Promise<boolean> {
     session = structuredClone(validate('Session', session));
     const saved = await transaction(this.database, ['jobs', 'sessions', 'session_summaries', 'tombstones'], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
@@ -227,7 +227,7 @@ export class BrowserStore implements StoreMembers {
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, provenance: row.provenance } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
-      row.job = { ...row.job, status: 'done', result: session.result };
+      row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;
       await request(jobs.put(row, id));
       return true;
@@ -340,19 +340,7 @@ export class BrowserStore implements StoreMembers {
       const prefs = tx.objectStore('preferences');
       const snapshot: PreferencesSnapshot = await request(prefs.get('current')) ?? defaults();
       if (snapshot.revision !== expectedRevision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed in another tab. Reload them before saving.', 409, { revision: snapshot.revision });
-      const value = structuredClone(snapshot.value);
-      if (patch.display != null) value.display = { ...value.display, ...patch.display };
-      if (patch.layout) value.layout = { ...value.layout, ...patch.layout };
-      for (const section of ['surface_display', 'target_overrides'] as const) {
-        const updates = patch[section];
-        if (!updates) continue;
-        const target = { ...value[section] } as Record<string, Record<string, unknown>>;
-        for (const [key, update] of Object.entries(updates)) {
-          if (update === null) delete target[key];
-          else target[key] = section === 'surface_display' ? { ...target[key], ...update } : { ...update };
-        }
-        Object.assign(value, { [section]: target });
-      }
+      const value = applyPreferencesPatch(snapshot.value, patch);
       validatePreferences(value);
       const next = { revision: snapshot.revision + 1, value };
       await request(prefs.put(next, 'current'));

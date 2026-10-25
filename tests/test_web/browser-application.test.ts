@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { report, setup } from './browser-application-fixture';
+import { report, setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
@@ -8,23 +8,10 @@ import { request, transaction } from '../../web/app/storage/database';
 import type { AnalysisReport } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import ruleCases from '../fixtures/web/contract_rule_cases.json';
-import { BrowserSpeakerInference } from '../../web/app/inference/speaker';
-import { speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
-import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
-import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
-import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import { recordingFile } from '../../web/app/application/wav';
 import { ANALYSIS_MAX_SECONDS, audioDurationSeconds, startAnalysisWithinCap } from '../../web/app/application/audio-length';
-import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
 
 const agree = async () => true;
-function terminal(app: ReturnType<typeof createBrowserApplication>, id: string): Promise<string> {
-  return new Promise(resolve => {
-    const subscription = app.watchJob(id, event => {
-      if (event.type === 'done' || event.type === 'error') {subscription.close(); resolve(event.type);}
-    });
-  });
-}
 
 test('upload saves original audio and report, reload plays, rerun compares, export and delete persist', async () => {
   const {context, options} = await setup();
@@ -267,105 +254,6 @@ test('the saved session records the models the analysis used', async () => {
   assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models, models);
   app.dispose(); context.store.close();
 });
-
-test('a failure saving session data fails the job, keeps the recording and succeeds on retry', async () => {
-  const {context} = await setup();
-  const saved: string[] = [];
-  let fail = true;
-  context.beforeSessionSaved = async session => {
-    if (fail) throw new ApplicationError('STORAGE_FAILURE', 'Speaker history could not be saved.');
-    saved.push(session.id);
-  };
-  const app = createBrowserApplication(context);
-  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
-  assert.equal(await terminal(app, id), 'error');
-  const {error} = await app.getJob(id);
-  assert.equal(error?.code, 'STORAGE_FAILURE');
-  assert.equal(error?.message, 'Speaker history could not be saved.');
-  assert.equal((await app.listSessions()).items.length, 0);
-  assert.equal(await (await context.store.jobAudio(id)).text(), 'source');
-  fail = false;
-  await app.submitHeldJob(id);
-  assert.equal(await terminal(app, id), 'done');
-  assert.deepEqual(saved, [id]);
-  assert.equal((await app.listSessions()).items.length, 1);
-  app.dispose(); context.store.close();
-});
-
-/** Speaker hooks over the real scheduler's live reservations; `hold` keeps each speaker model inference running until released. */
-function withSpeaker(context: BrowserContext, hold = false) {
-  const acoustic = new BrowserAnalysisRuntime({manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    createWorker: () => new FakeWorker(worker => setImmediate(() => worker.reply({kind: 'speaker-features', frames: 1, features: new Float32Array(80)})))});
-  const held: Array<() => void> = [];
-  let reservations = 0;
-  const speaker = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: {reserveLive: signal => { reservations += 1; return acoustic.reserveLive(signal); }},
-    packages: {
-      async status() { return {manifest}; },
-      async acquire() { return {manifest: manifest as any, readAsset: async () => new Uint8Array([1]), release() {}}; },
-      async remove() {},
-    },
-    createWorker: () => new FakeWorker(worker => {
-      const reply = () => worker.reply({type: 'complete', embedding});
-      if (hold) held.push(reply); else setImmediate(reply);
-    }),
-  });
-  const analyzed: string[] = [];
-  context.runtime.analyze = async task => {
-    if (task.speakerEmbedding) analyzed.push(task.jobId);
-    return report;
-  };
-  Object.assign(context, speakerAnalysisHooks(speaker, new BrowserSpeakerHistory(context.store, speaker)));
-  return {analyzed, held, reservations: () => reservations, dispose: () => acoustic.dispose()};
-}
-async function until(condition: () => boolean) {
-  for (let turn = 0; turn < 1000 && !condition(); turn++) await new Promise(resolve => setImmediate(resolve));
-  assert.ok(condition());
-}
-
-test('analyses queued together each get a speaker embedding', () => withWorkerGlobal(async () => {
-  const {context} = await setup();
-  const speaker = withSpeaker(context, true);
-  const app = createBrowserApplication(context);
-  try {
-    const ids = await Promise.all(['one.wav', 'two.wav'].map(async name => (await app.startAnalysis(new File(['source'], name), {})).job_id));
-    const outcomes = Promise.all(ids.map(id => terminal(app, id)));
-    // The second analysis asks for the worker while the first speaker inference still holds it.
-    await until(() => speaker.held.length === 1 && speaker.reservations() === 2);
-    speaker.held[0]();
-    await until(() => speaker.held.length === 2);
-    speaker.held[1]();
-    assert.deepEqual(await outcomes, ['done', 'done']);
-    assert.deepEqual(speaker.analyzed.sort(), [...ids].sort());
-    for (const id of ids) {
-      assert.deepEqual((await context.store.getSessionRecord(id)).provenance.models.map(model => model.id), [SPEAKER_IDENTITY.model_name, 'wespeaker-preprocessing']);
-    }
-    const saved = await context.store.getSetting<Array<{session_id: string}>>('speaker-embeddings');
-    assert.deepEqual(saved?.map(row => row.session_id).sort(), [...ids].sort());
-  } finally { app.dispose(); speaker.dispose(); context.store.close(); }
-}));
-
-test('cancelling an analysis waiting for the speaker model ends it as cancelled', () => withWorkerGlobal(async () => {
-  const {context} = await setup();
-  const speaker = withSpeaker(context, true);
-  const app = createBrowserApplication(context);
-  try {
-    const first = (await app.startAnalysis(new File(['source'], 'one.wav'), {})).job_id;
-    await until(() => speaker.held.length === 1);
-    const second = (await app.startAnalysis(new File(['source'], 'two.wav'), {})).job_id;
-    await until(() => speaker.reservations() === 2);
-    const cancelled = terminal(app, second);
-    await app.cancelJob(second);
-    assert.equal(await cancelled, 'error');
-    assert.equal((await app.getJob(second)).error?.code, 'CANCELLED');
-    const done = terminal(app, first);
-    speaker.held[0]();
-    assert.equal(await done, 'done');
-    assert.deepEqual(speaker.analyzed, [first]);
-    assert.equal(speaker.held.length, 1);
-  } finally { app.dispose(); speaker.dispose(); context.store.close(); }
-}));
 
 async function logged(errors: {mock: {callCount(): number}}, count: number) {
   for (let turn = 0; turn < 100 && errors.mock.callCount() < count; turn++) await new Promise(resolve => setTimeout(resolve, 1));

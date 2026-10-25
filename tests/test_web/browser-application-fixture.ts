@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import type { BrowserContext } from '../../web/app/application/browser';
+import type { BrowserApplication, BrowserContext } from '../../web/app/application/browser';
 import { validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { BlobRepository } from '../../web/app/storage/blobs';
@@ -28,4 +28,11 @@ export async function setup(locks: LockManager | null = memoryLocks()) {
     async synthesize() {assert.fail('No sketch was requested.');},
   }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
   return {context, options, files, advance: (delta: number) => { now += delta; }};
+}
+export function terminal(app: Pick<BrowserApplication, 'watchJob'>, id: string): Promise<string> {
+  return new Promise(resolve => {
+    const subscription = app.watchJob(id, event => {
+      if (event.type === 'done' || event.type === 'error') {subscription.close(); resolve(event.type);}
+    });
+  });
 }

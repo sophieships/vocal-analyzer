@@ -10,7 +10,7 @@ import type { InstallProgress, PackageLease } from '../packages/installer';
 import type { LiveLease } from '../worker/scheduler';
 import { registerPackageWorker } from '../packages/register';
 import { BrowserSpeakerInference } from '../inference/speaker';
-import { speakerAnalysisHooks } from '../inference/speaker-analysis';
+import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../inference/speaker-history';
 import { showReleaseLinks } from './release-links';
 import { storageUsage } from '../storage/blobs';
@@ -168,7 +168,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
         return { name: reference.name, created_at: reference.created_at, embedding_model_name: reference.speaker.model_name, embedding_model_version: reference.speaker.model_version };
       },
       deleteReference: name => history.deleteReference(name),
-      similarityTrajectory: async reference => history.trajectory(await store.listSessionIds(), reference),
+      similarityTrajectory: async reference => {
+        await recomputeFailedSpeakerVectors(store, speaker, history);
+        return history.trajectory(await store.listSessionIds(), reference);
+      },
     },
     exercises: (reports, context) => withRuntime(runtime => runtime.exercises(reports, context)),
     // Asked when a recording is saved, because the browser may otherwise delete stored recordings.
