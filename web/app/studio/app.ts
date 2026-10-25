@@ -1,5 +1,6 @@
 import {SyncTranscript} from './transcript';
 import {AudioController} from './audio';
+import {bindTransportKeys} from './transport-keys';
 import {TimelineRenderer} from './timeline';
 import {studio} from './studio';
 import {sketchPanel} from './sketch-panel';
@@ -13,7 +14,6 @@ import * as recFormat from '../recordings-format';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
 import {theme} from '../theme';
-import {home} from '../home';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
@@ -37,6 +37,9 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 let studioLoadGeneration = 0;
+// Home's callbacks: main.ts passes them in before the boot route runs.
+interface HomeHandlers {reload(): void}
+let homeHandlers: HomeHandlers = {reload() {}};
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
  * and summary together.
@@ -552,9 +555,7 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
     onDone: async () => {
       watcher?.close();
       if (studioLibrary) studioLibrary.refresh();
-      if (home && typeof home.reload === 'function') {
-        home.reload();
-      }
+      homeHandlers.reload();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
       setStatus('Analysis finished.');
@@ -1040,6 +1041,7 @@ export const app = {
   getRealtimeConfig,
   openSession,
   setStatus,
+  setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
 studio.setStatusHandler(setStatus);
@@ -1059,23 +1061,7 @@ function isAnalyzerActive() {
   return !analyzerView || !analyzerView.classList.contains('hidden');
 }
 
-document.addEventListener('keydown', (e) => {
-  if (e.target instanceof Element && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
-  if (!isAnalyzerActive()) return;
-  // The sketch panel's buttons and audio controls take their own keys.
-  if (e.target instanceof Element && e.target.closest('#studio-sketch')) return;
-
-  if (e.code === 'Space') {
-    e.preventDefault();
-    playBtn.click();
-  } else if (e.code === 'ArrowLeft') {
-    e.preventDefault();
-    audio.seek(audio.currentTime - 5);
-  } else if (e.code === 'ArrowRight') {
-    e.preventDefault();
-    audio.seek(audio.currentTime + 5);
-  }
-});
+bindTransportKeys(isAnalyzerActive, playBtn, audio);
 
 
 function setStatus(msg: string, isError = false) {

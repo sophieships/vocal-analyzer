@@ -67,8 +67,6 @@ tmp/
 # The product knip config the metrics ratchet measures with, and its baseline.
 !web/knip.json
 !scripts/metrics-baseline.json
-# The web/app import contracts' known violations (make fitness).
-!web/.dependency-cruiser-known-violations.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/
