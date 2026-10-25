@@ -1,7 +1,6 @@
 """Formant-corrected harmonic differences and preferred-metric selection.
 
-Correction primitives are resolved lazily from voice_quality to avoid a circular
-import and keep the established test patch points. Residual H1* is retired:
+The correction primitives come from ``voice_quality_primitives``. Residual H1* is retired:
 there are no validated population coefficients, and a within-recording refit
 cannot preserve the source-level information the original measure requires.
 
@@ -21,6 +20,15 @@ import numpy as np
 import parselmouth
 
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
+from vocal_analyzer.engine.voice_quality_primitives import (
+    _MIN_SEARCH_RADIUS_HZ,
+    _SEARCH_RADIUS_RATIO,
+    _correct_harmonic_amplitude,
+    _extract_median_bandwidths,
+    _extract_median_formants,
+    _peak_amplitude_db,
+)
+from vocal_analyzer.models.acoustics import HIGH_F0_SUPPRESSION_HZ
 from vocal_analyzer.models.results import PreferredMetricName, VoiceQualityResult
 
 logger = logging.getLogger(__name__)
@@ -39,13 +47,6 @@ def _extract_raw_h1_h2(
     Returns ``(spectrum, search_radius_hz, raw_h1_db, raw_h2_db, raw_h1_h2_db)``.
     Propagates ``parselmouth.PraatError`` when the spectrum cannot be computed.
     """
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import (
-        _MIN_SEARCH_RADIUS_HZ,
-        _SEARCH_RADIUS_RATIO,
-        _peak_amplitude_db,
-    )
-
     spectrum = sound.to_spectrum()
     search_radius_hz = max(_MIN_SEARCH_RADIUS_HZ, pitch_median_hz * _SEARCH_RADIUS_RATIO)
     raw_h1_amplitude_db = _peak_amplitude_db(
@@ -79,9 +80,6 @@ def _compute_h1_a3(
     search_radius_hz: float,
 ) -> float | None:
     """Return corrected H1-A3 (dB), or None when A3 is out of band or unmeasurable."""
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import _correct_harmonic_amplitude, _peak_amplitude_db
-
     f1_median, f2_median, f3_median = formant_medians
     b1_median, b2_median, b3_median = bandwidth_medians
     h1_a3_db = None
@@ -130,13 +128,6 @@ def _compute_corrected_h1_h2_and_h1_a3(
     Returns ``(corrected_h1_h2_db, h1_a3_db)``. Propagates
     ``parselmouth.PraatError`` from the underlying Praat formant/spectrum calls.
     """
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import (
-        _correct_harmonic_amplitude,
-        _extract_median_bandwidths,
-        _extract_median_formants,
-    )
-
     f1_median, f2_median, f3_median = _extract_median_formants(formant, voiced_times)
     b1_median, b2_median, b3_median = _extract_median_bandwidths(formant, voiced_times)
     formant_pairs = [(f1_median, b1_median), (f2_median, b2_median)]
@@ -182,9 +173,6 @@ def _raw_only_result(
     Used both for the fast path (no formant / no voiced frames) and for the
     Praat-error fallback, which additionally flags ``correction_failed``.
     """
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
-
     if raw_h1_h2_db is None:
         return None
     if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ:
@@ -212,9 +200,6 @@ def _assemble_corrected_result(
     Preference ladder: ``h1_a3`` -> ``corrected_h1_h2`` ->
     ``raw_h1_h2`` (the last only at or below the high-F0 suppression threshold).
     """
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import HIGH_F0_SUPPRESSION_HZ
-
     preferred_metric: PreferredMetricName | None = None
     if h1_a3_db is not None:
         preferred_metric = "h1_a3"

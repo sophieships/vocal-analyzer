@@ -34,7 +34,7 @@ from vocal_analyzer.models.ranges import (
 )
 
 # Canonical metric keys used by profiles. Matches the keys that
-# `_build_metric_evidence` and `build_metric_displays` already use,
+# `build_metric_evidence` and `build_metric_displays` already use,
 # so renderers can cross-reference profile data and evidence data
 # without translation tables.
 PITCH_METRIC = "pitch"

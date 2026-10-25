@@ -2,28 +2,13 @@
 
 Long-Term Average Spectrum (LTAS) alpha ratio / Hammarberg index plus Praat
 jitter/shimmer perturbation measures live here, split out of
-:mod:`voice_quality` to keep that module focused on the low-level
-harmonic-correction/FFT-peak primitives, CPPS, and whole-recording spectral
-tilt. All measures here are descriptive timbre and cycle-to-cycle
+:mod:`voice_quality`, which keeps CPPS. All measures here are descriptive timbre and cycle-to-cycle
 complements; none participates in the H1-H2 / CPPS preferred-metric ladder on
 ``VoiceQualityResult``.
 
-``_ltas_spectral_slope`` (and its ``_MIN_SLOPE_BINS`` floor) stays in
-:mod:`voice_quality`; ``extract_ltas_measures`` below calls it via a lazy,
-function-body-local import. That lazy edge is load-bearing for two reasons.
-Structurally it avoids an import-time cycle: :mod:`voice_quality` eagerly
-imports this module, so a top-level import back would be circular (the same
-reason :mod:`voice_quality_spectra` imports lazily). Additionally, the test
-suite monkeypatches the ``_MIN_SLOPE_BINS`` floor by string target directly
-on the ``voice_quality`` module object, so resolving ``_ltas_spectral_slope``
-lazily against that module at call time keeps the patch observable regardless
-of which module the caller lives in.
-
-:mod:`voice_quality` imports this module normally (higher-level -> helpers)
-and re-imports the public names below to keep its own import surface
-unchanged. This module's only reference back to :mod:`voice_quality` is the
-lazy import described above, so the import edge stays one-directional at
-load time.
+``extract_ltas_measures`` fits the spectral slope with
+``voice_quality_primitives._ltas_spectral_slope``. :mod:`voice_quality`
+imports this module and re-exports its public names.
 """
 
 from __future__ import annotations
@@ -38,6 +23,7 @@ from typing import Final
 import parselmouth
 from parselmouth import praat
 
+from vocal_analyzer.engine.voice_quality_primitives import _ltas_spectral_slope
 from vocal_analyzer.engine.voice_quality_spectra import _ltas_band_max, _ltas_band_mean
 
 logger = logging.getLogger(__name__)
@@ -93,9 +79,6 @@ def extract_ltas_measures(sound: parselmouth.Sound) -> LtasMeasures | None:
     when their target band exceeds Nyquist on a low-sample-rate
     recording or when an inner band/bin call fails.
     """
-    # Imported lazily; see module docstring.
-    from vocal_analyzer.engine.voice_quality import _ltas_spectral_slope
-
     nyquist_hz = sound.sampling_frequency / 2.0
     try:
         ltas = praat.call(sound, "To Ltas", _LTAS_BANDWIDTH_HZ)

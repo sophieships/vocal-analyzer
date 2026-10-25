@@ -19,10 +19,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Final
 
-from vocal_analyzer.engine.constants import (
-    HIGH_F0_SUPPRESSION_HZ,
-    RECORDING_QUALITY_WARNING_OPENINGS,
-)
+from vocal_analyzer.engine.constants import RECORDING_QUALITY_WARNING_OPENINGS
 from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
@@ -32,6 +29,11 @@ from vocal_analyzer.models.profiles import (
 from vocal_analyzer.models.results import AnalysisResult, MetricEvidence
 from vocal_analyzer.summaries.evidence_tiers import EVIDENCE_TIERS as _DISPLAY_METRIC_EVIDENCE_TIERS
 from vocal_analyzer.summaries.tooltips import TOOLTIPS
+from vocal_analyzer.summaries.voice_quality_headline import (
+    active_voice_quality_metric,
+    median_f0_above_suppression,
+    preferred_voice_quality_value,
+)
 
 
 class MetricCategory(StrEnum):
@@ -379,12 +381,13 @@ def build_evidence_status_catalog() -> dict[str, object]:
     }
 
 
-# --- Voice-quality helpers ---------------------------------------------------
+# --- Voice-quality labels ----------------------------------------------------
 #
 # Voice quality is the most variable secondary metric: depending on the
 # recording, the active value can be H1*-A3*, corrected H1*-H2*, or raw
 # H1-H2. We hide that complexity from renderers by collapsing it into a
-# single MetricDisplay with the right label and value.
+# single MetricDisplay with the label of the measure that
+# ``voice_quality_headline.active_voice_quality_metric`` picks.
 
 _VOICE_QUALITY_LABELS = {
     "residual_h1": "Residual H1*",
@@ -392,28 +395,6 @@ _VOICE_QUALITY_LABELS = {
     "corrected_h1_h2": "Corrected H1*-H2*",
     "raw_h1_h2": "Raw H1-H2",
 }
-
-
-def _voice_quality_label(result: AnalysisResult) -> str:
-    """Return the metric label for the active voice-quality measure."""
-    vq = result.voice_quality
-    if vq is None:
-        return _VOICE_QUALITY_LABELS["raw_h1_h2"]
-    if vq.preferred_metric is not None and vq.preferred_metric != "residual_h1":
-        return _VOICE_QUALITY_LABELS[vq.preferred_metric]
-    if vq.h1_a3_db is not None:
-        return _VOICE_QUALITY_LABELS["h1_a3"]
-    if vq.corrected_h1_h2_db is not None:
-        return _VOICE_QUALITY_LABELS["corrected_h1_h2"]
-    return _VOICE_QUALITY_LABELS["raw_h1_h2"]
-
-
-def _voice_quality_value(result: AnalysisResult) -> float | None:
-    """Return the preferred voice-quality value, or ``None`` if unavailable."""
-    vq = result.voice_quality
-    if vq is None:
-        return None
-    return vq.preferred_value()
 
 
 # --- Evidence helpers --------------------------------------------------------
@@ -443,7 +424,7 @@ def _evidence_extras(
 
 
 # Display strings for the token reason codes emitted by
-# ``_build_metric_evidence``. These are the same short phrases used in
+# ``build_metric_evidence``. These are the same short phrases used in
 # summary-suffix rendering and CLI badges so all surfaces agree on how a
 # reason reads. New reason codes default to a readable slug; only
 # override here when the default is awkward.
@@ -702,12 +683,12 @@ def build_metric_displays(
         )
     )
 
-    voice_quality_value = _voice_quality_value(result)
+    voice_quality_value = preferred_voice_quality_value(result)
     if voice_quality_value is not None:
-        vq_label = _voice_quality_label(result)
+        vq_label = _VOICE_QUALITY_LABELS[active_voice_quality_metric(result)]
         tooltip = (
             TOOLTIPS["voice_quality_high_f0"]
-            if result.pitch.median > HIGH_F0_SUPPRESSION_HZ
+            if median_f0_above_suppression(result)
             else TOOLTIPS["voice_quality"]
         )
         vq_extras: dict[str, object] = {"variant": vq_label}

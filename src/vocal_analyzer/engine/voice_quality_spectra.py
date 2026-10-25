@@ -1,17 +1,9 @@
 """Spectral helpers for voice-quality extraction.
 
-Experimental per-frame corrected H1* measurements plus the
-LTAS band-stat helpers live here, split out of :mod:`voice_quality` to keep
-that module focused on the public extraction API and preferred-metric
-assembly. (``_ltas_spectral_slope`` stays in :mod:`voice_quality` because its
-``_MIN_SLOPE_BINS`` floor is monkeypatched there by the test suite.)
-
-:mod:`voice_quality` imports this module normally (higher-level -> helpers).
-The low-level harmonic-correction and FFT-peak primitives stay in
-:mod:`voice_quality`; the single helper that needs them imports them lazily
-inside its body so this module has no import-time dependency on
-:mod:`voice_quality`, keeping the import edge one-directional and load-order
-independent.
+Experimental per-frame corrected H1* measurements plus the LTAS band-stat
+helpers, split out of :mod:`voice_quality`, which imports this module. The
+harmonic-correction and FFT-peak primitives come from
+:mod:`voice_quality_primitives`.
 """
 
 from __future__ import annotations
@@ -23,6 +15,14 @@ from math import isfinite, log10
 import numpy as np
 import parselmouth
 from parselmouth import praat
+
+from vocal_analyzer.engine.voice_quality_primitives import (
+    _MIN_AMPLITUDE,
+    _MIN_SEARCH_RADIUS_HZ,
+    _SEARCH_RADIUS_RATIO,
+    _correct_harmonic_amplitude,
+    _peak_amplitude_db_from_fft,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -63,16 +63,6 @@ def _extract_per_frame_h1_star_and_rms(
     """
     if len(frame_f0_hz) != len(voiced_times):
         raise ValueError("frame F0 and time arrays must have equal length")
-    # Imported lazily to avoid an import-time cycle: ``voice_quality`` imports
-    # this module at load time, and these primitives live there.
-    from vocal_analyzer.engine.voice_quality import (
-        _MIN_AMPLITUDE,
-        _MIN_SEARCH_RADIUS_HZ,
-        _SEARCH_RADIUS_RATIO,
-        _correct_harmonic_amplitude,
-        _peak_amplitude_db_from_fft,
-    )
-
     samples = sound.values[0]
     sr = sound.sampling_frequency
     t_start = sound.xmin

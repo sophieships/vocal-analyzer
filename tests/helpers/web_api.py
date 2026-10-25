@@ -123,7 +123,7 @@ class _FakeAnalysisResult:
         Mirrors the analyzer's wiring: voice_quality evidence carries the
         ``ltas_unavailable`` reason and f0_tilt_coherence evidence
         inherits it through the same union path
-        ``_build_metric_evidence`` uses in production.
+        ``build_metric_evidence`` uses in production.
         """
 
         self._result.voice_quality = VoiceQualityResult(
