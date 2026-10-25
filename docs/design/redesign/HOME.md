@@ -1,6 +1,6 @@
 # Vocal Analyzer — Home (Session 1)
 
-Canvas: Design artifact "Vocal Analyzer — Home" (33 frames: history, row menu/undo, 40-recording import, drop-anywhere, first visit, one recording, tracking only, customize, loading, preferences error; desktop 1280 and phone 390, dark and light). Built on the Session 0 system (tokens.css, bundle.css, `va-` classes); page-level classes are `hm-` in the canvas's `home.css`. Revision 1 (critique, same day) is folded in below and summarised at the end.
+Canvas: Design artifact "Vocal Analyzer — Home" (33 frames: history, row menu/undo, 40-recording import, drop-anywhere, first visit, one recording, tracking only, customize, loading, preferences error; desktop 1280 and phone 390, dark and light). Built on the Session 0 system (tokens.css and the Design System component stylesheet, `va-` classes; see the class table in `README.md`); page-level classes are `hm-` in the canvas's `home.css`. Revision 1 (critique, same day) is folded in below and summarised at the end.
 
 ## Hierarchy (top to bottom)
 

@@ -1,6 +1,6 @@
 # Vocal Analyzer — system states (Session 5)
 
-The canvas "Vocal Analyzer — system states" draws every moment below at phone (390) and desktop (1280), dark and light. This file holds the rules behind it, for the implementation session. Everything is built from Session 0 components: Notice, UndoBar, ConfirmSheet, ExplainSheet, EmptyState, ListRow, BandScale, TabBar, Header. Revision 1 (same day) applies the critique at the end, and aligns with `design/HOME.md`, `design/PRACTICE.md` and `design/SETTINGS.md`.
+The canvas "Vocal Analyzer — system states" draws every moment below at phone (390) and desktop (1280), dark and light. This file holds the rules behind it, for the implementation session. Everything is built from Session 0 components: Notice, UndoBar, ConfirmSheet, ExplainSheet, EmptyState, ListRow, BandScale, TabBar, Header. Revision 1 (same day) applies the critique at the end, and aligns with `HOME.md`, `PRACTICE.md` and `SETTINGS.md`.
 
 ## 1. One family, three patterns
 - **Notice: one anatomy.**

@@ -1,6 +1,6 @@
 # Settings and first run — Session 4 decisions
 
-Canvas: "Vocal Analyzer — Settings and first run" (https://claude.ai/artifact/FbazbeCoKqRb6RZ1HDdYJY). Built on the Session 0 system (installed on the canvas as `ds/vocal-analyzer`); new classes are `st-*` (settings) and `fr-*` (first run) in `project/va.css`, all on tokens. Revision 1 (same day) applied the self-critique below.
+Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Built on the Session 0 system (installed on the canvas as `ds/vocal-analyzer`); new classes are `st-*` (settings) and `fr-*` (first run) in `project/va.css`, all on tokens. Revision 1 (same day) applied the self-critique below.
 
 ## Save model: auto-save, confirmed beside the control
 - Every control saves on commit: a switch, segment or radio on change, a band edge on drag end, key-up (400 ms settle) or field blur, an access key on paste. No Save button, no save bar, no "Check" buttons.

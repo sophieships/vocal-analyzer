@@ -8,7 +8,7 @@ Folder: the maintainer's Figma folder (not public). Everything design-related in
 | Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. | (not public) |
 | Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. | (not public) |
 
-Source of truth: the decisions in `design/*.md` and `design/tokens.css` win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
+Source of truth: the spec in `docs/design/redesign/` (its `*.md` files and `tokens.css`) wins over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
 
 ## How the folder is organised, and why
 
@@ -33,7 +33,7 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 
 - Colours, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is the CSS name in `tokens.css` (for example `var(--status-in-fill)`).
 - A frame switches theme by changing its variable mode (select the frame, then Layer panel → Apply variable mode). Screens are drawn once in Dark and copied into Light, never redrawn.
-- Components are named as in `bundle.css`, and each description names its CSS class. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
+- Components are named as in the component → class table in `README.md`, and each description names its CSS class. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
 - Text is set with text styles (Atkinson Hyperlegible Next) and never by hand.
 - Band-scales: to place a value on an instance, set padding on its rows (Design panel → Auto layout). Band row: left = where the band starts, right = the space after it ends. Dot row: left = the value minus half the dot. Connector row: from the dot to the nearest band edge. Figma can't resize layers inside an instance, which is why it's padding. In the App file each band-scale's layer name records its values ("Band-scale · band 0.333–0.667 · dot 0.548").
 - Don't detach instances. If a component can't do something, change the component in the library, or note it on the library's Parking lot page.

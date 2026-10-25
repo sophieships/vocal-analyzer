@@ -1,6 +1,6 @@
 # Studio (Session 2) — design decisions
 
-Canvas: "Studio redesign" (Design artifact), built on the Session 0 design system (tokens.css + bundle.css, copied into the canvas under ds/vocal-analyzer). Revised once against the Session 2 critique checklist (see "Revision 2" at the end).
+Canvas: "Studio redesign" (Design artifact), built on the Session 0 design system (tokens.css and the Design System component stylesheet, copied into the canvas under ds/vocal-analyzer; classes in `README.md`). Revised once against the Session 2 critique checklist (see "Revision 2" at the end).
 
 ## Library
 - Grouped by week (This week / Last week / Earlier), newest first, day in each row.
