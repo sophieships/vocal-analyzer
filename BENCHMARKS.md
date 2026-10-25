@@ -230,6 +230,12 @@ counts and artifact directory.
   audio are never committed.
 - Review comparison output before changing tolerances or baselines, and rebless in a dedicated
   commit.
+- `METRIC_TOLERANCES` in `benchmarks/tolerances.py` is the one tolerance table; baseline
+  comparison, validation reports and the browser parity gate (`spikes/praat_browser/compare.py`)
+  all read it. A metric's allowed delta is the larger of its absolute term and its relative term
+  times the baseline value. `voice_quality.alpha_ratio_db` and `voice_quality.hammarberg_index_db`
+  use 1.0 dB and 0.1, as H1-H2 and H1-A3 do; `voice_quality.spectral_slope_db_per_oct` uses
+  2.0 dB/oct and 0.1, as CPPS uses 2.0 dB and 0.1.
 - Gold-standard comparisons check `metadata.expected_values` and emit `gold_standard_deviation`
   findings. `pvqd-pilot` uses the global tolerances unchanged.
 - Registry-pinned bundles also carry `validation-report.json` and `validation-report.md`.
