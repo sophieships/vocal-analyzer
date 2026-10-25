@@ -3,7 +3,12 @@ show_classification setting (GitHub #309)."""
 
 from __future__ import annotations
 
-from tests.test_cli.test_analyze_cmd import _redirect_store, _stub_analyze_ok, runner
+from tests.test_cli.test_analyze_cmd import (
+    _recording_in_cwd,  # noqa: F401  # autouse: the command hashes test.wav
+    _redirect_store,
+    _stub_analyze_ok,
+    runner,
+)
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.config import UserConfig
@@ -29,9 +34,7 @@ def test_analyze_markdown_shows_classification_when_enabled(tmp_path, monkeypatc
     monkeypatch.setattr(
         analyze_cmd,
         "settle_unchosen_goal_profile",
-        lambda _sessions: UserConfig(
-            goal_profile="feminine_reference", show_classification=True
-        ),
+        lambda _sessions: UserConfig(goal_profile="feminine_reference", show_classification=True),
     )
     out_path = tmp_path / "report.md"
 
@@ -52,9 +55,7 @@ def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypat
     monkeypatch.setattr(
         analyze_cmd,
         "settle_unchosen_goal_profile",
-        lambda _sessions: UserConfig(
-            goal_profile="feminine_reference", show_classification=False
-        ),
+        lambda _sessions: UserConfig(goal_profile="feminine_reference", show_classification=False),
     )
     out_path = tmp_path / "report.md"
 
