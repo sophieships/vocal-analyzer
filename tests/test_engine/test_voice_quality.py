@@ -10,7 +10,6 @@ import pytest
 
 from tests.helpers.resonator import reference_resonator_db
 from vocal_analyzer.engine.voice_quality import (
-    _extract_per_frame_h1_star_and_rms,
     extract_cpps,
     extract_perturbation_measures,
 )
@@ -18,7 +17,6 @@ from vocal_analyzer.engine.voice_quality_primitives import (
     _correct_harmonic_amplitude,
     _extract_median_bandwidths,
     _formant_correction_db,
-    _peak_amplitude_db_from_fft,
 )
 
 
@@ -115,82 +113,6 @@ def test_extract_median_bandwidths_returns_none_when_all_values_invalid() -> Non
         None,
         None,
     )
-
-
-# ── _peak_amplitude_db_from_fft ─────────────────────────────────────────
-
-
-def test_peak_amplitude_db_from_fft_finds_peak_in_search_window() -> None:
-    freqs = np.array([0.0, 100.0, 200.0, 300.0, 400.0])
-    magnitudes = np.array([0.0, 0.5, 1.0, 0.3, 0.1])
-
-    result = _peak_amplitude_db_from_fft(magnitudes, freqs, 200.0, 50.0)
-
-    assert result == pytest.approx(0.0, abs=0.01)  # 20*log10(1.0) = 0
-
-
-def test_peak_amplitude_db_from_fft_returns_none_when_no_bins_in_window() -> None:
-    freqs = np.array([0.0, 100.0, 200.0])
-    magnitudes = np.array([0.0, 0.5, 1.0])
-
-    assert _peak_amplitude_db_from_fft(magnitudes, freqs, 500.0, 10.0) is None
-
-
-def test_peak_amplitude_db_from_fft_returns_none_for_silent_region() -> None:
-    freqs = np.array([0.0, 100.0, 200.0])
-    magnitudes = np.array([0.0, 0.0, 0.0])
-
-    assert _peak_amplitude_db_from_fft(magnitudes, freqs, 100.0, 50.0) is None
-
-
-# ── _extract_per_frame_h1_star_and_rms ──────────────────────────────────
-
-
-def test_extract_per_frame_h1_star_and_rms_on_tonal_signal() -> None:
-    """A pure tone at f0 should produce finite per-frame H1* and RMS values."""
-    sr = 44_100
-    duration = 0.5
-    f0 = 200.0
-    t = np.linspace(0, duration, int(sr * duration), endpoint=False)
-    samples = np.sin(2 * np.pi * f0 * t)
-    sound = parselmouth.Sound(samples, sampling_frequency=sr)
-    voiced_times = np.arange(0.05, 0.45, 0.01)
-
-    frames = _extract_per_frame_h1_star_and_rms(
-        sound,
-        np.full(len(voiced_times), f0),
-        voiced_times,
-        [(500.0, 100.0), (1500.0, 120.0)],
-    )
-
-    h1_star, rms_db = frames.h1_star_db, frames.rms_db
-    assert len(h1_star) > 0
-    assert len(h1_star) == len(rms_db)
-    assert np.all(np.isfinite(h1_star))
-    assert np.all(np.isfinite(rms_db))
-
-
-def test_extract_per_frame_h1_star_and_rms_on_silence() -> None:
-    """Silent audio should yield empty arrays."""
-    sr = 44_100
-    sound = parselmouth.Sound(np.zeros(sr), sampling_frequency=sr)
-
-    frames = _extract_per_frame_h1_star_and_rms(
-        sound,
-        np.full(3, 200.0),
-        np.array([0.1, 0.2, 0.3]),
-        [(500.0, 100.0)],
-    )
-
-    h1_star, rms_db = frames.h1_star_db, frames.rms_db
-    assert len(h1_star) == 0
-    assert len(rms_db) == 0
-
-
-# ── _compute_residual_h1_star ───────────────────────────────────────────
-
-
-# ── Residual H1* in the extraction pipeline ─────────────────────────────
 
 
 # ── extract_cpps ──────────────────────────────────────────────────────
@@ -351,66 +273,6 @@ def test_extract_perturbation_measures_pins_fraction_to_percent_conversion(
 
 
 # ── extract_ltas_measures ─────────────────────────────────────────────
-
-
-def test_per_frame_glide_uses_own_f0_and_formants(monkeypatch):
-    sr = 16000
-    times = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
-    f0 = np.array([100.0, 0.0, 200.0, np.nan, 400.0, 600.0])
-    t = np.arange(sr) / sr
-    sound = parselmouth.Sound(np.sin(2 * np.pi * (100 * t + 250 * t * t)), sampling_frequency=sr)
-    targets = []
-    pairs_used = []
-
-    def peak(_magnitudes, _frequencies, target, radius):
-        targets.append((target, radius))
-        return 20.0
-
-    def correct(raw, target, pairs, sample_rate_hz):
-        pairs_used.append(pairs)
-        return raw
-
-    class Formant:
-        def get_value_at_time(self, index, time):
-            return 500 * index + time * 100
-
-        def get_bandwidth_at_time(self, index, time):
-            return 100 * index + time * 10
-
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_spectra._peak_amplitude_db_from_fft", peak
-    )
-    monkeypatch.setattr(
-        "vocal_analyzer.engine.voice_quality_spectra._correct_harmonic_amplitude", correct
-    )
-    frames = _extract_per_frame_h1_star_and_rms(sound, f0, times, [(500, 100)], formant=Formant())
-    assert targets == [(100, 25), (200, 50), (400, 100), (600, 150)]
-    assert pairs_used == [[(510, 101)], [(530, 103)], [(550, 105)], [(560, 106)]]
-    assert frames.f0_hz.tolist() == [100, 200, 400, 600]
-    assert frames.formant_sources == ("frame",) * 4
-
-
-def test_per_frame_steady_pitch_matches_median_formants():
-    sr = 16000
-    t = np.arange(sr) / sr
-    sound = parselmouth.Sound(np.sin(2 * np.pi * 200 * t), sampling_frequency=sr)
-    times = np.arange(0.1, 0.9, 0.1)
-
-    class Formant:
-        def get_value_at_time(self, index, time):
-            return 500.0
-
-        def get_bandwidth_at_time(self, index, time):
-            return 100.0
-
-    median = _extract_per_frame_h1_star_and_rms(
-        sound, np.full(len(times), 200), times, [(500, 100)]
-    )
-    frame = _extract_per_frame_h1_star_and_rms(
-        sound, np.full(len(times), 200), times, [(500, 100)], formant=Formant()
-    )
-    assert frame.h1_star_db == pytest.approx(median.h1_star_db, abs=0.01)
-    assert median.formant_sources == ("median",) * len(times)
 
 
 @pytest.mark.parametrize("sample_rate", [16000, 22050, 44100, 48000])

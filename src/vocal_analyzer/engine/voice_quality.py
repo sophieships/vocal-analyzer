@@ -11,11 +11,10 @@ Voice Consortium, Awan et al. 2024).
 
 The correction-stage assembly (formant-corrected H1-H2/H1-A3,
 preferred-metric selection) is in ``voice_quality_correction``; the LTAS and
-perturbation measures are in ``voice_quality_perturbation``; the experimental
-per-frame H1* helper is in ``voice_quality_spectra``. The low-level
-harmonic-correction, FFT-peak and LTAS-slope primitives all three use are in
-``voice_quality_primitives``. This module keeps CPPS and re-exports the
-public entry points of the sibling modules.
+perturbation measures are in ``voice_quality_perturbation``, with the LTAS
+band helpers in ``voice_quality_spectra``. The low-level harmonic-correction
+and LTAS-slope primitives they use are in ``voice_quality_primitives``. This
+module keeps CPPS and re-exports the public entry points of the sibling modules.
 """
 
 from __future__ import annotations
@@ -34,18 +33,13 @@ from vocal_analyzer.engine.voice_quality_perturbation import (
     extract_ltas_measures,
     extract_perturbation_measures,
 )
-from vocal_analyzer.engine.voice_quality_spectra import (
-    _extract_per_frame_h1_star_and_rms,
-)
 
 # ``__all__`` lists the locally defined ``extract_cpps`` and the names
 # re-exported from the sibling modules, which marks those imports as
-# intentional re-exports. ``_extract_per_frame_h1_star_and_rms`` is included
-# because the test suite imports and patches it here.
+# intentional re-exports.
 __all__ = [
     "LtasMeasures",
     "PerturbationMeasures",
-    "_extract_per_frame_h1_star_and_rms",
     "extract_corrected_voice_quality",
     "extract_cpps",
     "extract_ltas_measures",
