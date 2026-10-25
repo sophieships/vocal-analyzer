@@ -17,7 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -313,6 +312,7 @@ def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
 
 def append_practice_record(
     *,
+    record_id: str,
     duration_seconds: float,
     percent_in_target: float | None,
     exercise: str | None = None,
@@ -340,7 +340,6 @@ def append_practice_record(
     context: TakeContext | None = None,
     timestamp: str,
     path: Path | None = None,
-    record_id: str | None = None,
     get_job: Callable[[str], Job | None] | None = None,
 ) -> tuple[PracticeRecord, bool]:
     """Return (stored record, created) after an append capped at MAX_RECORDS.
@@ -349,15 +348,12 @@ def append_practice_record(
     with an existing analysis for the same take while holding the record write lock.
     """
     records_path = path or get_practice_path()
-    # A take context names the record it belongs to, so it supplies a missing id.
-    if context is not None:
-        if record_id and record_id != context.record_id:
-            raise ValueError(
-                f"record_id {record_id} does not match context.record_id {context.record_id}"
-            )
-        record_id = context.record_id
+    if context is not None and record_id != context.record_id:
+        raise ValueError(
+            f"record_id {record_id} does not match context.record_id {context.record_id}"
+        )
     record = PracticeRecord(
-        id=record_id or uuid.uuid4().hex[:12],
+        id=record_id,
         timestamp=timestamp,
         duration_seconds=float(duration_seconds),
         percent_in_target=None if percent_in_target is None else float(percent_in_target),
@@ -392,36 +388,32 @@ def append_practice_record(
         existing = _stored_rows(read_json_list_for_write(records_path), records_path)
         # Dedupe inside the lock so the existence check and the write are one
         # atomic step — two concurrent retries can't both miss and both write.
-        # Guard on truthiness (not `is not None`) so an empty id falls through to
-        # the server-minted path above rather than scanning for an id that the
-        # `record_id or uuid...` fallback never actually stored.
-        if record_id:
-            for stored in (row.record for row in existing):
-                if stored.id == record_id:
-                    # A retry of a lost response carries the same take; a different
-                    # take under the same id is a second take that would vanish.
-                    if not _same_take(stored, record):
-                        raise PracticeRecordConflictError(record_id)
-                    if session_id is None or session_id == stored.session_id:
-                        return stored, False
-                    if not _analysis_of(stored, session_id, get_job):
-                        raise PracticeRecordConflictError(record_id)
-                    # The stored link wins while its analysis exists; a retry
-                    # repairs only a dead link.
-                    if stored.session_id and get_job and get_job(stored.session_id):
-                        return stored, False
-                    repaired = replace(stored, session_id=session_id)
-                    # Only the link changes: every stored entry is written back as read.
-                    _persist_entries(
-                        records_path,
-                        [
-                            {**row.writable_entry(), "session_id": session_id}
-                            if row.record.id == record_id
-                            else row.writable_entry()
-                            for row in existing
-                        ],
-                    )
-                    return repaired, False
+        for stored in (row.record for row in existing):
+            if stored.id == record_id:
+                # A retry of a lost response carries the same take; a different
+                # take under the same id is a second take that would vanish.
+                if not _same_take(stored, record):
+                    raise PracticeRecordConflictError(record_id)
+                if session_id is None or session_id == stored.session_id:
+                    return stored, False
+                if not _analysis_of(stored, session_id, get_job):
+                    raise PracticeRecordConflictError(record_id)
+                # The stored link wins while its analysis exists; a retry
+                # repairs only a dead link.
+                if stored.session_id and get_job and get_job(stored.session_id):
+                    return stored, False
+                repaired = replace(stored, session_id=session_id)
+                # Only the link changes: every stored entry is written back as read.
+                _persist_entries(
+                    records_path,
+                    [
+                        {**row.writable_entry(), "session_id": session_id}
+                        if row.record.id == record_id
+                        else row.writable_entry()
+                        for row in existing
+                    ],
+                )
+                return repaired, False
         dropped = max(0, len(existing) + 1 - MAX_RECORDS)
         if dropped:
             logger.warning(

@@ -22,15 +22,15 @@ for (const stopped of [false, true]) test(`reload ${stopped ? 'after Stop' : 'mi
   const {store, app} = await storage(t, factory);
   const file = new File([new ArrayBuffer(48044)], 'take.wav', {type: 'audio/wav'});
   const provenance = { settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: [] };
-  if (stopped) await store.createJob({id: 'held-before-reload', status: 'held', input: {record_id: 'frozen-take'}}, file, provenance);
+  if (stopped) await store.createJob({id: 'held-before-reload', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, file, provenance);
   const recovery = createTakeRecovery(reopened, async () => {
-    await store.createJob({id: 'recovered-analysis', status: 'held', input: {record_id: 'frozen-take'}}, file, provenance);
+    await store.createJob({id: 'recovered-analysis', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, file, provenance);
     return {job_id: 'recovered-analysis'};
   }, { ...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; } });
-  await recovery.save('frozen-take');
+  await recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   const records = await store.listPracticeRecords();
   assert.equal(records.length, 1);
-  assert.equal(records[0].id, 'frozen-take');
+  assert.equal(records[0].id, '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   assert.equal(records[0].chain_vowel, 'oo');
   assert.equal(records[0].chain_index, 2);
   assert.equal(records[0].chain_step, 4);
@@ -51,7 +51,7 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
   let finalized = 0, mode = 'refused';
   const recovery = createTakeRecovery(log, async () => {
     finalized++;
-    await store.createJob({id: 'linked-analysis', status: 'held', input: {record_id: 'frozen-take'}}, new Blob(['audio']),
+    await store.createJob({id: 'linked-analysis', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: 'linked-analysis'};
   }, {
@@ -64,12 +64,12 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
       return saved;
     },
   });
-  await assert.rejects(recovery.save('frozen-take'), {status: 422});
-  assert.equal((await log.read('frozen-take')).chunks[0].byteLength, 48000);
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {status: 422});
+  assert.equal((await log.read('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).chunks[0].byteLength, 48000);
   mode = 'lost';
-  await assert.rejects(recovery.save('frozen-take'), {code: 'NETWORK_ERROR'});
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'NETWORK_ERROR'});
   assert.equal((await recovery.list()).length, 1);
-  mode = 'saved'; await recovery.save('frozen-take');
+  mode = 'saved'; await recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   assert.equal(finalized, 1);
   assert.equal((await store.listPracticeRecords()).length, 1);
   assert.equal((await store.listPracticeRecords())[0].session_id, 'linked-analysis');
@@ -90,7 +90,7 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
   await assert.rejects(recovery.save(writer.id), /upload offline/);
   assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
   fail = false; await recovery.save(writer.id);
-  assert.deepEqual(calls, [['hold', 'Held label', 'frozen-take'], ['hold', 'Held label', 'frozen-take']]);
+  assert.deepEqual(calls, [['hold', 'Held label', '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'], ['hold', 'Held label', '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c']]);
   assert.deepEqual(records.map(body => body.session_id), ['expired', 'expired', 'replacement']);
   assert.equal((await log.list()).length, 0);
 });
@@ -130,7 +130,7 @@ test('recovery repairs a deleted analysis link and keeps the log if the returned
   await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted', self_rating: 4}));
   let stale = true;
   const recovery = createTakeRecovery(log, async () => {
-    await store.createJob({id: 'replacement', status: 'held', input: {record_id: 'frozen-take'}}, new Blob(['audio']),
+    await store.createJob({id: 'replacement', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: 'replacement'};
   }, {...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
@@ -158,7 +158,7 @@ test('owned discard uses the recap job and accepts an already deleted job', asyn
 
 test('recovery accepts the completed session and practice record restored from backup', async t => {
   const source = await storage(t), target = await storage(t);
-  await source.store.createJob({id: 'restored', status: 'queued', input: {record_id: 'frozen-take'}}, new Blob(['audio']),
+  await source.store.createJob({id: 'restored', status: 'queued', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
     {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
   const claim = await source.store.claimJob('restored', 'source');
   await source.store.completeJob('restored', claim!.generation, 'source', {
@@ -212,24 +212,24 @@ for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take who
     }});
   // The create lands but its response is lost, so the take stays offered with its held analysis;
   // the user then deletes the record on Home.
-  await assert.rejects(recovery.save('frozen-take'), {code: 'NETWORK_ERROR'});
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'NETWORK_ERROR'});
   lose = false;
   assert.deepEqual((await store.listJobs()).map(job => [job.id, job.status]), [['first-analysis', 'held']]);
   const [saved] = await store.listPracticeRecords();
   await deletePracticeChain(app, saved, saved.session_id);
 
-  await assert.rejects(recovery.save('frozen-take'),
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'),
     {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again."});
   assert.deepEqual(finalized, ['first-analysis']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);
-  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['frozen-take', true, true]]);
-  assert.equal((await recovery.file('frozen-take')).size, 48044);
+  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c', true, true]]);
+  assert.equal((await recovery.file('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).size, 48044);
 
-  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'practice_record_deleted'});
   assert.equal(finalized.length, 1);
   assert.equal((await store.listJobs()).length, 0);
-  await recovery.discard('frozen-take');
+  await recovery.discard('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   assert.equal((await recovery.list()).length, 0);
 });
 
@@ -239,7 +239,7 @@ test('a recovered take whose record was deleted before its first save leaves no 
   const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
   writer.append(new ArrayBuffer(48000)); await writer.close();
   await app.createPracticeRecord(practiceRecord(context(), 3));
-  await app.deletePracticeRecord('frozen-take');
+  await app.deletePracticeRecord('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   const requests: string[] = [];
   const recovery = createTakeRecovery(log, async (_file, _settings, mode, _label, recordId) => {
     requests.push('finalize ' + mode);
@@ -249,10 +249,10 @@ test('a recovered take whose record was deleted before its first save leaves no 
   }, {...app, deleteSession: deletes.http(app, store),
     async submitHeldJob(id) { requests.push('submit'); return app.submitHeldJob(id); },
     async createPracticeRecord(value) { requests.push('create'); return app.createPracticeRecord(value); }});
-  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'practice_record_deleted'});
   assert.deepEqual(requests, ['finalize hold', 'create']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);
-  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'practice_record_deleted'});
   assert.equal(requests.length, 2);
 });

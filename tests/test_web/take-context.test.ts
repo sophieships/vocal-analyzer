@@ -65,10 +65,10 @@ test('a served separation policy leaves the definition digest at its pre-policy 
 test('lost finalization response and concurrent retries reuse one browser analysis identity', async t => {
   const {store, app} = await storage(t);
   const file = recordingFile([new ArrayBuffer(48000)], 24000, 8000, 'take.wav');
-  await app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take');
-  await Promise.all([app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take'), app.finalizeRecording(file, {}, 'hold', 'Take label', 'same-take')]);
+  await app.finalizeRecording(file, {}, 'hold', 'Take label', '5a1e7a6e-0000-4000-8000-000000000001');
+  await Promise.all([app.finalizeRecording(file, {}, 'hold', 'Take label', '5a1e7a6e-0000-4000-8000-000000000001'), app.finalizeRecording(file, {}, 'hold', 'Take label', '5a1e7a6e-0000-4000-8000-000000000001')]);
   const jobs = await store.listJobs();
-  assert.equal(jobs.length, 1); assert.equal(jobs[0].label, 'Take label'); assert.equal(jobs[0].input!.record_id, 'same-take');
+  assert.equal(jobs.length, 1); assert.equal(jobs[0].label, 'Take label'); assert.equal(jobs[0].input!.record_id, '5a1e7a6e-0000-4000-8000-000000000001');
 });
 
 for (const record_id of [null, 'different-take']) test(`link repair refuses an analysis tagged ${record_id}`, async t => {
@@ -85,7 +85,7 @@ for (const record_id of [null, 'different-take']) test(`link repair refuses an a
 test('a retry carrying a different take under the stored id is refused even with a repairable link', async t => {
   const {store, app} = await storage(t);
   await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted', self_rating: 4}));
-  await store.createJob({id: 'replacement', status: 'held', input: {record_id: 'frozen-take'}}, new Blob(['audio']),
+  await store.createJob({id: 'replacement', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
     {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
   await assert.rejects(app.createPracticeRecord(practiceRecord(context(), 9, {session_id: 'replacement', self_rating: 4})), {status: 409});
   const rows = await store.listPracticeRecords();
@@ -93,13 +93,18 @@ test('a retry carrying a different take under the stored id is refused even with
   assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
 });
 
-test('a practice record whose context names another record is refused; one without an id takes the context id', async t => {
+test('a practice record whose context names another record, or that names none, is refused', async t => {
   const {store, app} = await storage(t);
-  await assert.rejects(app.createPracticeRecord({...practiceRecord(context(), 3), record_id: 'body-says-this'}),
+  await assert.rejects(app.createPracticeRecord({...practiceRecord(context(), 3), record_id: '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'}),
     {code: 'CONTRACT_INVALID', status: 422});
-  assert.deepEqual(await store.listPracticeRecords(), []);
   const {record_id: _, ...unnamed} = practiceRecord(context(), 3);
-  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
-  assert.equal((await app.createPracticeRecord(unnamed)).id, 'frozen-take');
-  assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['frozen-take']);
+  await assert.rejects(app.createPracticeRecord(unnamed as never), {code: 'CONTRACT_INVALID'});
+  assert.deepEqual(await store.listPracticeRecords(), []);
+});
+
+for (const recordId of ['0123456789ab', 'Same-Take', '00000000-0000-4000-8000-00000000000A']) test(`an analysis held under record id ${recordId} is refused before it is stored`, async t => {
+  const {store, app} = await storage(t);
+  const file = recordingFile([new ArrayBuffer(48000)], 24000, 8000, 'take.wav');
+  await assert.rejects(app.finalizeRecording(file, {}, 'hold', 'Take label', recordId), {code: 'CONTRACT_INVALID'});
+  assert.deepEqual(await store.listJobs(), []);
 });

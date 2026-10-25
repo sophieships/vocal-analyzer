@@ -43,7 +43,11 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
             {
                 "type": "start",
                 "config": config.to_dict(),
-                "finalize": {"mode": "hold", "label": "Pitch glide", "record_id": "take-921"},
+                "finalize": {
+                    "mode": "hold",
+                    "label": "Pitch glide",
+                    "record_id": "7a4e0921-0000-4000-8000-000000000921",
+                },
             }
         )
         assert websocket.receive_json()["type"] == "started"
@@ -63,7 +67,7 @@ def test_realtime_stop_with_hold_finalizes_audio_without_submitting(tmp_path, mo
         assert job is not None
         assert job.status == "held"
         assert job.label == "Pitch glide"
-        assert job.input["record_id"] == "take-921"
+        assert job.input["record_id"] == "7a4e0921-0000-4000-8000-000000000921"
         assert store.resolve_audio_path(job.id, job.audio_path) is not None
         assert submitted == []  # analysis waits for the Save decision
 

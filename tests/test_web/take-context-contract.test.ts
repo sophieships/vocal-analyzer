@@ -15,9 +15,12 @@ test('take context is a standalone contract and rejects nested unknown fields', 
   }
 });
 
-test('take context rejects an empty record id, a negative interval and an out-of-range chain step', () => {
+test('take context rejects a record id that is neither a lowercase UUID nor a stored 12-hex id, a negative interval and an out-of-range chain step', () => {
   const context = JSON.parse(readFileSync('tests/fixtures/web/take_context.json', 'utf8'));
-  assert.throws(() => validate('TakeContext', {...context, record_id: ''}), ApplicationError);
+  for (const record_id of ['', 'take-1', '0F6C7E2A-3B1D-4C5E-9A8B-7D6E5F4A3B2C', '0123456789abc'])
+    assert.throws(() => validate('TakeContext', {...context, record_id}), ApplicationError);
+  assert.throws(() => validate('TakeContext', {...context, target: {...context.target, anchor_source_record_id: 'take-1'}}), ApplicationError);
+  assert.doesNotThrow(() => validate('TakeContext', {...context, record_id: '0123456789ab', target: {...context.target, anchor_source_record_id: '0123456789ab'}}));
   assert.throws(() => validate('TakeContext', {...context, supplied: {...context.supplied, chain_step: 6}}), ApplicationError);
   const feedback = {...context.feedback, intervals: [{...context.feedback.intervals[0], start_s: -1}]};
   assert.throws(() => validate('TakeContext', {...context, feedback}), ApplicationError);

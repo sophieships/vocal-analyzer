@@ -51,8 +51,12 @@ def test_upload_records_the_hash_of_the_uploaded_bytes(client, cmu_slt_flac, aud
     assert provenance["stored_sha256"] is None
     assert provenance["runtime"]["kind"] == "installed"
     assert set(provenance) == {
-        "method_versions", "analysis_settings", "input_sha256",
-        "stored_sha256", "runtime", "profile",
+        "method_versions",
+        "analysis_settings",
+        "input_sha256",
+        "stored_sha256",
+        "runtime",
+        "profile",
     }
     session = client.get(f"/api/v1/sessions/{job_id}").json()
     assert session["result"]["provenance"]["input_sha256"] == expected
@@ -60,7 +64,9 @@ def test_upload_records_the_hash_of_the_uploaded_bytes(client, cmu_slt_flac, aud
 
 def test_held_take_records_the_hash_when_it_is_analysed(client):
     expected = hashlib.sha256(WAV.read_bytes()).hexdigest()
-    job_id = _upload(client, WAV, "audio/wav", mode="hold", record_id="provenance-take")
+    job_id = _upload(
+        client, WAV, "audio/wav", mode="hold", record_id="7a1c2e3d-4b5f-4a6e-8c9d-0e1f2a3b4c5d"
+    )
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)

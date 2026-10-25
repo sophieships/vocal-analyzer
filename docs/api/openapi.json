@@ -413,8 +413,7 @@
           "record_id": {
             "anyOf": [
               {
-                "maxLength": 64,
-                "minLength": 1,
+                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
                 "type": "string"
               },
               {
@@ -1241,16 +1240,9 @@
             "title": "Plan Id"
           },
           "record_id": {
-            "anyOf": [
-              {
-                "maxLength": 64,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Record Id"
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Record Id",
+            "type": "string"
           },
           "scored_seconds": {
             "anyOf": [
@@ -1340,7 +1332,8 @@
           }
         },
         "required": [
-          "duration_seconds"
+          "duration_seconds",
+          "record_id"
         ],
         "title": "PracticeRecordCreate",
         "type": "object"
@@ -2638,8 +2631,7 @@
           "assessment_id": {
             "anyOf": [
               {
-                "maxLength": 64,
-                "minLength": 1,
+                "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{12})$",
                 "type": "string"
               },
               {
@@ -2668,8 +2660,7 @@
             "$ref": "#/components/schemas/TakeFeedback"
           },
           "record_id": {
-            "maxLength": 64,
-            "minLength": 1,
+            "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{12})$",
             "title": "Record Id",
             "type": "string"
           },
@@ -2701,8 +2692,7 @@
           "snapshot_source_record_id": {
             "anyOf": [
               {
-                "maxLength": 64,
-                "minLength": 1,
+                "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{12})$",
                 "type": "string"
               },
               {
@@ -2986,8 +2976,7 @@
           "anchor_source_record_id": {
             "anyOf": [
               {
-                "maxLength": 64,
-                "minLength": 1,
+                "pattern": "^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{12})$",
                 "type": "string"
               },
               {

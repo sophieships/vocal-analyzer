@@ -15,11 +15,11 @@ test('browser preferences enforce catalog rules and revision conflicts; practice
   await first.patchPreferences({display: {resonance_unit: 'vtl_cm'}});
   await assert.rejects(second.patchPreferences({display: {resonance_unit: 'dispersion_hz'}}), {code: 'PREFERENCES_CONFLICT'});
   await assert.rejects(first.patchPreferences({layout: {studio: [{id: 'x', type: 'unknown'}]}}));
-  const record = {duration_seconds: 3, record_id: 'stable'};
-  assert.equal((await first.createPracticeRecord(record)).id, 'stable');
+  const record = {duration_seconds: 3, record_id: '57ab1e00-0000-4000-8000-000000000001'};
+  assert.equal((await first.createPracticeRecord(record)).id, '57ab1e00-0000-4000-8000-000000000001');
   await first.createPracticeRecord(record);
   assert.equal((await first.listPracticeRecords()).items.length, 1);
-  await first.deletePracticeRecord('stable');
+  await first.deletePracticeRecord('57ab1e00-0000-4000-8000-000000000001');
   assert.equal((await first.listPracticeRecords()).items.length, 0);
   first.dispose(); second.dispose(); context.store.close();
 });

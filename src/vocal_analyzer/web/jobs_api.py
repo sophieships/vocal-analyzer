@@ -20,6 +20,7 @@ from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web import analysis_runtime, uploads
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.take_context import RecordId
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
     CODE_JOB_NOT_COMPLETE,
@@ -100,7 +101,7 @@ def _analysis_settings_form(
 async def upload_audio(
     file: UploadFile,
     settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
-    record_id: Annotated[str | None, Form(min_length=1, max_length=64)] = None,
+    record_id: Annotated[RecordId | None, Form()] = None,
     label: Annotated[str | None, Form()] = None,
     mode: Annotated[Literal["hold", "analyze"], Form()] = "analyze",
 ) -> JSONResponse:

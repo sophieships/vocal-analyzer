@@ -22,6 +22,7 @@ def test_load_missing_returns_empty(tmp_path: Path) -> None:
 def test_append_and_load_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     rec, _ = append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000001",
         duration_seconds=134.0,
         percent_in_target=68.0,
         exercise="pitch-slides",
@@ -47,12 +48,15 @@ def test_append_and_load_roundtrip(tmp_path: Path) -> None:
 def test_records_load_newest_first(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000002",
         duration_seconds=10, percent_in_target=50, timestamp="2026-06-01T00:00:00+00:00", path=path
     )
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000003",
         duration_seconds=10, percent_in_target=60, timestamp="2026-06-03T00:00:00+00:00", path=path
     )
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000004",
         duration_seconds=10, percent_in_target=70, timestamp="2026-06-02T00:00:00+00:00", path=path
     )
     pcts = [r.percent_in_target for r in load_practice_records(path)]
@@ -175,6 +179,7 @@ def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
     """self_rating / feedback_mode / stage_kind / plan_id persist across a save."""
     path = tmp_path / "practice_records.json"
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000005",
         duration_seconds=42.0,
         percent_in_target=71.0,
         self_rating=4,
@@ -253,6 +258,7 @@ def test_non_finite_self_rating_does_not_brick_the_store(tmp_path: Path) -> None
     assert all(r.self_rating is None for r in loaded)
     # The store still accepts new writes (the append path loads under its lock).
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000006",
         duration_seconds=10.0,
         percent_in_target=50.0,
         self_rating=2,
@@ -330,6 +336,7 @@ def test_session_id_roundtrips(tmp_path):
     """A record saved with its full-analysis session id keeps it on load."""
     path = tmp_path / "practice_records.json"
     append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000007",
         duration_seconds=30.0,
         percent_in_target=80.0,
         session_id="abc12345",
@@ -363,6 +370,7 @@ def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
     never a fabricated 0%."""
     path = tmp_path / "practice.json"
     rec, _ = append_practice_record(
+        record_id="7ec0bd00-0000-4000-8000-000000000008",
         duration_seconds=90.0,
         percent_in_target=None,
         exercise="free practice",
