@@ -17,6 +17,8 @@
 @import "./practice.css";
 @import "./benchmarks.css";
 @import "./fonts.css";
+@import "./job-rows.css";
+@import "./compare.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -1097,57 +1099,6 @@
     cursor: default;
     padding: 0.55rem 0.7rem;
   }
-  /* A job row's state (Queued, Analyzing, Couldn't finish, Cancelled) in words. */
-  .lib-row-state {
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--fog);
-  }
-  .lib-row-errored .lib-row-state {
-    color: var(--rust);
-  }
-  /* A list Notice (job-rows.ts createListNotice): one line of news above a list,
-     with its actions. Empty, it takes no space but stays in the page so its
-     status role announces the next Notice. */
-  .list-notice.is-shown {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid color-mix(in srgb, var(--rust) 40%, transparent);
-    border-radius: 0.6rem;
-    background: color-mix(in srgb, var(--rust) 8%, transparent);
-    font-size: 0.8rem;
-  }
-  .list-notice-text {
-    flex: 1 1 12rem;
-    margin: 0;
-  }
-  .list-notice-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-  }
-  .list-notice-action,
-  .list-notice-dismiss {
-    min-height: 2rem;
-    padding: 0 0.6rem;
-    border: 1px solid var(--fog-2);
-    border-radius: 0.4rem;
-    background: transparent;
-    color: var(--chalk);
-    font: inherit;
-    cursor: pointer;
-  }
-  .list-notice-action:hover,
-  .list-notice-action:focus-visible,
-  .list-notice-dismiss:hover,
-  .list-notice-dismiss:focus-visible {
-    border-color: var(--amber-fill);
-  }
   .lib-row-errmsg {
     font-size: 0.75rem;
     line-height: 1.2;
@@ -1403,103 +1354,6 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  /* — Studio A/B compare view (studio/compare.ts) — */
-  .studio-compare {
-    border: 1px solid var(--line);
-    border-radius: 0.9rem;
-    background: color-mix(in srgb, var(--raise) 60%, transparent);
-    padding: 1.25rem 1.5rem;
-  }
-  .cmp-transport {
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--ink) 40%, transparent);
-    padding: 0.6rem 0.9rem;
-  }
-  .cmp-take {
-    border: 1px solid var(--line);
-    border-radius: 0.6rem;
-    padding: 0.75rem 0.9rem;
-    background: color-mix(in srgb, var(--raise) 40%, transparent);
-  }
-  .cmp-overlay-panel {
-    border: 1px solid var(--line);
-    border-radius: 0.75rem;
-    padding: 0.9rem;
-    background: color-mix(in srgb, var(--ink) 38%, transparent);
-  }
-  .cmp-overlay-canvas {
-    display: block;
-    min-height: 252px;
-    border: 1px solid var(--line-2);
-    border-radius: 0.55rem;
-    background: var(--ink);
-  }
-  .cmp-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--fog);
-  }
-  .cmp-legend-item i {
-    width: 1rem;
-    height: 2px;
-    border-radius: 999px;
-  }
-  .cmp-legend-item i.take-a {
-    background: var(--amber-ink);
-  }
-  .cmp-legend-item i.take-b {
-    background: var(--azure);
-  }
-  .cmp-target-note::before {
-    content: "";
-    display: inline-block;
-    width: 0.7rem;
-    height: 0.7rem;
-    margin-right: 0.35rem;
-    border: 1px dashed color-mix(in srgb, var(--mint) 45%, transparent);
-    background: color-mix(in srgb, var(--mint) 10%, transparent);
-    vertical-align: -0.08rem;
-  }
-  .cmp-table {
-    border-collapse: collapse;
-    font-size: 0.86rem;
-  }
-  .cmp-table th,
-  .cmp-table td {
-    padding: 0.5rem 0.6rem;
-    border-top: 1px solid var(--line);
-    text-align: left;
-  }
-  .cmp-table thead th {
-    border-top: 0;
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--fog-2);
-    font-weight: 600;
-  }
-  .cmp-table .cmp-num {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  .cmp-table .cmp-metric {
-    font-weight: 500;
-  }
-  @media (max-width: 639px) {
-    .studio-compare {
-      padding-inline: 1rem;
-    }
-    .cmp-overlay > .flex {
-      align-items: flex-start;
-      flex-direction: column;
-    }
-    .cmp-overlay-panel {
-      padding: 0.55rem;
-    }
-  }
-
   /* — phrase-consistency chips over the transcript (studio/phrase-consistency.ts) — */
   .pc-chip {
     display: inline-flex;
