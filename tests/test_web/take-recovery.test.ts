@@ -89,10 +89,9 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
     async createPracticeRecord(body) { records.push(body); return {...body, id: body.record_id} as any; }, async deleteSession() {} });
   await assert.rejects(recovery.save(writer.id), /upload offline/);
   assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
-  assert.equal(records.length, 0);
   fail = false; await recovery.save(writer.id);
-  assert.deepEqual(calls, [['analyze', 'Held label', 'frozen-take'], ['analyze', 'Held label', 'frozen-take']]);
-  assert.equal(records[0].session_id, 'replacement');
+  assert.deepEqual(calls, [['hold', 'Held label', 'frozen-take'], ['hold', 'Held label', 'frozen-take']]);
+  assert.deepEqual(records.map(body => body.session_id), ['expired', 'expired', 'replacement']);
   assert.equal((await log.list()).length, 0);
 });
 
@@ -181,43 +180,79 @@ test('recovery accepts the completed session and practice record restored from b
   assert.equal((await log.list()).length, 0);
 });
 
-test('a take whose saved record the user deleted deletes the analysis its save queued and is no longer savable', async t => {
+// The installed app's DELETE /sessions/{id} answers 404 for a queued or running analysis; the
+// browser store deletes any.
+const deletes = {
+  browser: (app: Awaited<ReturnType<typeof storage>>['app']) => app.deleteSession,
+  http: (app: Awaited<ReturnType<typeof storage>>['app'], store: Awaited<ReturnType<typeof storage>>['store']) => async (id: string) => {
+    const status = (await store.listJobs()).find(job => job.id === id)?.status;
+    if (status && !['held', 'done', 'error'].includes(status)) throw new ApplicationError('session_not_found', 'Session not found', 404);
+    await app.deleteSession(id);
+  },
+};
+
+for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take whose saved record the user deleted deletes its held analysis and is no longer savable`, async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
   const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
   writer.append(new ArrayBuffer(48000)); await writer.close();
   const finalized: string[] = []; let lose = true;
-  const recovery = createTakeRecovery(log, async (_file, _settings, _mode, _label, recordId) => {
+  const recovery = createTakeRecovery(log, async (_file, _settings, mode, _label, recordId) => {
     const id = ['first-analysis', 'second-analysis'][finalized.length];
     finalized.push(id);
-    await store.createJob({id, status: 'queued', input: {record_id: recordId}}, new Blob(['audio']),
+    await store.createJob({id, status: mode === 'hold' ? 'held' : 'queued', input: {record_id: recordId}}, new Blob(['audio']),
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: id};
-  }, {...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
+  }, {...app, deleteSession: runtime === 'http' ? deletes.http(app, store) : deletes.browser(app),
+    async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
     async createPracticeRecord(value) {
       const saved = await app.createPracticeRecord(value);
       if (lose) throw new ApplicationError('NETWORK_ERROR', 'response lost');
       return saved;
     }});
-  // The save lands but its response is lost, so the take stays offered; the user then deletes the
-  // record and its analysis on Home.
+  // The create lands but its response is lost, so the take stays offered with its held analysis;
+  // the user then deletes the record on Home.
   await assert.rejects(recovery.save('frozen-take'), {code: 'NETWORK_ERROR'});
   lose = false;
+  assert.deepEqual((await store.listJobs()).map(job => [job.id, job.status]), [['first-analysis', 'held']]);
   const [saved] = await store.listPracticeRecords();
-  await deletePracticeChain(app, saved, 'first-analysis');
-  assert.equal((await store.listJobs()).length, 0);
+  await deletePracticeChain(app, saved, saved.session_id);
 
   await assert.rejects(recovery.save('frozen-take'),
     {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again."});
-  assert.deepEqual(finalized, ['first-analysis', 'second-analysis']);
+  assert.deepEqual(finalized, ['first-analysis']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);
   assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['frozen-take', true, true]]);
-  assert.equal((await log.read('frozen-take')).chunks[0].byteLength, 48000);
+  assert.equal((await recovery.file('frozen-take')).size, 48044);
 
   await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
-  assert.equal(finalized.length, 2);
+  assert.equal(finalized.length, 1);
   assert.equal((await store.listJobs()).length, 0);
   await recovery.discard('frozen-take');
   assert.equal((await recovery.list()).length, 0);
+});
+
+test('a recovered take whose record was deleted before its first save leaves no analysis', async t => {
+  const {store, app} = await storage(t);
+  const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
+  const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
+  writer.append(new ArrayBuffer(48000)); await writer.close();
+  await app.createPracticeRecord(practiceRecord(context(), 3));
+  await app.deletePracticeRecord('frozen-take');
+  const requests: string[] = [];
+  const recovery = createTakeRecovery(log, async (_file, _settings, mode, _label, recordId) => {
+    requests.push('finalize ' + mode);
+    await store.createJob({id: 'held-analysis', status: mode === 'hold' ? 'held' : 'queued', input: {record_id: recordId}}, new Blob(['audio']),
+      {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
+    return {job_id: 'held-analysis'};
+  }, {...app, deleteSession: deletes.http(app, store),
+    async submitHeldJob(id) { requests.push('submit'); return app.submitHeldJob(id); },
+    async createPracticeRecord(value) { requests.push('create'); return app.createPracticeRecord(value); }});
+  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  assert.deepEqual(requests, ['finalize hold', 'create']);
+  assert.equal((await store.listJobs()).length, 0);
+  assert.equal((await store.listPracticeRecords()).length, 0);
+  await assert.rejects(recovery.save('frozen-take'), {code: 'practice_record_deleted'});
+  assert.equal(requests.length, 2);
 });

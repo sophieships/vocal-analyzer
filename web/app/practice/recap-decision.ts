@@ -1,6 +1,6 @@
 /*
  * The recap's one decision about a finished take: the ear-first self-rating, then Save or
- * Discard. Save submits the held analysis and creates the practice record from the take log;
+ * Discard. Save creates the practice record from the take log, then submits the held analysis;
  * Discard deletes both.
  */
 import { application } from '../application/bootstrap';

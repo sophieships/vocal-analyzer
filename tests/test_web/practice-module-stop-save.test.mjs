@@ -93,7 +93,7 @@ test('a module that stops after the rating keeps the rating in the take log and 
   assert.equal(held.practice.phrase_text, null);
 });
 
-test('a module that stops while Save submits the analysis saves its fields as null', async t => {
+test('a module that stops after Save was pressed saves its fields as null', async t => {
   const c = await boot(t);
   c.expectModuleError('phrase-lines');
   const records = deferred();
@@ -103,8 +103,9 @@ test('a module that stops while Save submits the analysis saves its fields as nu
   await c.activate();
   await c.start();
   await c.stop('held-submit');
-  c.M.application.submitHeldJob = async id => { records.resolve({ items: [] }); await drain(); return { job_id: id }; };
-  await c.click(c.hooks.ui.saveBtn);
+  const saving = c.click(c.hooks.ui.saveBtn);
+  records.resolve({ items: [] });
+  await saving;
   await drain();
 
   assert.equal(c.creates.length, 1);

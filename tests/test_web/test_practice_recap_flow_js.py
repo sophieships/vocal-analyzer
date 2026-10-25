@@ -131,7 +131,9 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
 
 
 def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
-    """Expired held jobs are reconstructed from the log and saved with an analysis link."""
+    """Expired held jobs are reconstructed from the log and saved with an analysis link.
+    The record is created before the held analysis is submitted, so a failed submit
+    leaves the record linked to the held take and the recap open for another Save."""
     outcomes = flow["save_submit_outcomes"]
     for name in ("not_found", "conflict_error"):
         assert outcomes[name]["recordSessionId"] == "recovered-job", name
@@ -144,7 +146,7 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     assert linked["after"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
     assert linked["watched"] == ["job-9"]
     failed = outcomes["server_error"]
-    assert failed["recordSessionId"] == "no record"
+    assert failed["recordSessionId"] == "job-9"
     assert failed["after"]["recapShown"] is True
     assert failed["after"]["saveDisabled"] is False
     assert failed["after"]["discardDisabled"] is False
@@ -185,19 +187,20 @@ def test_a_save_refused_by_the_upgraded_browser_store_says_to_reload(flow) -> No
     assert case["saveDisabled"] is False
 
 
-def test_a_save_retried_after_the_analysis_started_links_it_in_the_browser_build(flow) -> None:
-    """The first Save submits the held take, which the browser build then
-    analyzes, and its record write fails. Save again finds the take already
-    submitted and saves the record linked to that analysis, so Discard is not
-    the only way out of the recap."""
-    case = flow["save_retry_after_the_analysis_started"]
+def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_the_browser_build(
+    flow,
+) -> None:
+    """The first Save's record write fails before the held take is submitted. Save
+    again writes the record linked to the held take and submits it, which the browser
+    build then analyzes, so Discard is not the only way out of the recap."""
+    case = flow["save_retry_after_the_record_write_failed"]
     assert case["failed"]["saveError"] == (
         "Couldn't save — Storage is full. Export recordings, then delete recordings"
         " or downloaded models to free space."
     )
     assert case["failed"]["recapShown"] is True
     held = case["heldJobId"]
-    assert case["submitted"] == 2
+    assert case["submitted"] == 1
     assert case["recordSessionIds"] == [held, held]
     saved = case["saved"]
     assert saved["recapShown"] is False

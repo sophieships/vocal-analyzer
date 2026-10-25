@@ -47,35 +47,45 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
     if (!record) throw new ApplicationError('TAKE_UNREADABLE', 'This recording was stored by another version of Vocal Analyzer. Download it or discard it.');
     if (record.deleted) throw recordDeleted();
     const { exercise, ...settings } = record.settings;
-    let jobId = record.jobId;
-    const linked = application && jobId && (await submitPracticeAnalysis(application, jobId)).linked;
-    if (!linked) {
-      if (sampleCount! < record.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
-      jobId = (await finalize(file, settings, 'analyze', record.label ?? undefined, record.context?.record_id)).job_id;
+    async function upload(mode: 'hold' | 'analyze') {
+      if (sampleCount! < record!.sampleRate) throw new ApplicationError('AUDIO_TOO_SHORT', 'Less than one second was recorded, so the take cannot be analyzed. Download it or discard it.');
+      const jobId = (await finalize(file, settings, mode, record!.label ?? undefined, record!.context?.record_id)).job_id;
       await takes.update(id, { jobId });
+      return jobId;
     }
-    let practice: Contracts['PracticeRecord'] | undefined;
-    if (record.context) {
-      if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
-      if (!linked && !(await submitPracticeAnalysis(application, jobId!)).linked)
-        throw new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
+    if (!record.context) {
+      let jobId = record.jobId;
+      if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked)) jobId = await upload('analyze');
+      await remove();
+      return { job_id: jobId! };
+    }
+    if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
+    const context = record.context;
+    // The record is created while its analysis is held, and only the analysis it links is submitted:
+    // a save refused because the record was deleted leaves no analysis behind.
+    async function link(jobId: string): Promise<Contracts['PracticeRecord'] | null> {
+      let practice: Contracts['PracticeRecord'];
       try {
-        practice = await application.createPracticeRecord(practiceRecord(record.context, sampleCount! / record.sampleRate, {
-          exercise: exercise?.title ?? null, ...record.practice, session_id: jobId!,
+        practice = await application!.createPracticeRecord(practiceRecord(context, sampleCount! / record!.sampleRate, {
+          exercise: exercise?.title ?? null, ...record!.practice, session_id: jobId,
         }));
       } catch (error) {
         if (!(error instanceof ApplicationError && error.code === 'practice_record_deleted')) throw error;
-        // The user deleted this take's record: no record links the analysis this save made.
-        await deleteAnalysis(jobId!);
+        await deleteAnalysis(jobId);
         await takes.update(id, { deleted: true });
         throw recordDeleted();
       }
-      if (!practice.session_id || !await application.hasAnalysis(practice.session_id))
+      if (practice.session_id === jobId) return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
+      if (!practice.session_id || !await application!.hasAnalysis(practice.session_id))
         throw new ApplicationError('NOT_FOUND', 'The saved practice record has no available analysis. Save again to retry.', 404);
-      jobId = practice.session_id;
+      // The record links another analysis of this take, so the held one is not needed.
+      await deleteAnalysis(jobId);
+      return practice;
     }
+    const practice = await link(record.jobId ?? await upload('hold')) ?? await link(await upload('hold'));
+    if (!practice) throw new ApplicationError('NOT_FOUND', 'The analysis is unavailable. Save again to retry.', 404);
     await remove();
-    return { job_id: jobId!, practice };
+    return { job_id: practice.session_id!, practice };
   }
   async function deleteAnalysis(jobId: string) {
     try { await application!.deleteSession(jobId); }

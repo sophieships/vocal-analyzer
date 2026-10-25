@@ -218,9 +218,9 @@ const CASES = {
   },
 
   // The browser build with the real browser application and store behind
-  // Save's submit: the first Save starts the analysis and its record write
-  // fails, so the second Save's submit finds the take already submitted.
-  async save_retry_after_the_analysis_started() {
+  // Save's submit: the first Save's record write fails before the held take is
+  // submitted, so the second Save writes the record and submits the take.
+  async save_retry_after_the_record_write_failed() {
     let heldJobId = null;
     let submitHeldJob = null;
     let getJob = null;
