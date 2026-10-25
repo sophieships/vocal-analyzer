@@ -1,0 +1,92 @@
+/*
+ * Self-hosted fonts, imported by input.css. Files are copied out of @fontsource
+ * by `make fonts` (web/ui-src/copy-fonts.mjs) into static/fonts/ and committed.
+ * url() is resolved relative to the served bundle at /dist/app.css, hence
+ * ../fonts/. Keep this weight list in sync with copy-fonts.mjs.
+ *
+ * `font-display: optional` (not swap): swap renders fallback text first and
+ * swaps the real font in once it loads, reflowing every metric and heading a
+ * beat after paint — the "fonts shift shortly after load" jank. optional is
+ * the one display strategy that never swaps: the prominent above-the-fold
+ * weights are preloaded in index.html so they win optional's short block
+ * period and paint correct from the first frame; any weight that misses it
+ * keeps the fallback for that load (no shift) and is cached for the next.
+ */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url("../fonts/archivo-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 500;
+  font-display: optional;
+  src: url("../fonts/archivo-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 600;
+  font-display: optional;
+  src: url("../fonts/archivo-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url("../fonts/archivo-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 800;
+  font-display: optional;
+  src: url("../fonts/archivo-latin-800-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url("../fonts/martian-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 500;
+  font-display: optional;
+  src: url("../fonts/martian-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 600;
+  font-display: optional;
+  src: url("../fonts/martian-mono-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Martian Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url("../fonts/martian-mono-latin-700-normal.woff2") format("woff2");
+}
+
+/* The redesign's one family, a variable font covering weights 200 to 800. It
+   applies only inside redesigned surface roots until the last surface ships. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: optional;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+}
+@layer components {
+  :where(.va-home, .va-studio, .va-practice, .va-settings) {
+    font-family: var(--va-font-sans);
+  }
+}
