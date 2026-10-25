@@ -2,7 +2,7 @@ import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
-import { inputHashes, jobProvenance } from './job-provenance';
+import { analysisTask, inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
@@ -104,13 +104,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
           if (!owned) controller.abort();
         }, () => controller.abort());
       }, 20_000);
-      let task: AnalysisTask = {
-        jobId: id, requestId: crypto.randomUUID(), generation,
-        file: new File([claim.audio], claim.job.filename ?? 'recording.wav', {type: claim.audio.type}),
-        settings: claim.provenance.settings,
-        config: validate('AppConfig', claim.provenance.config),
-        preferences: validate('Preferences', claim.provenance.profile.preferences),
-      };
+      let task = analysisTask(id, claim);
       if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
       const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
       const session: Contracts['Session'] = {

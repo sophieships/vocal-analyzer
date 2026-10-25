@@ -95,8 +95,11 @@ test('worker variants fence stale generations and reject malformed input', () =>
     config: defaults.config,
     preferences: defaults.preferences,
     settings: {},
+    provenance: { input_sha256: null, stored_sha256: null, rerun_of: null,
+      runtime: { kind: 'browser', runtime_id: 'runtime', runtime_manifest_sha256: 'f'.repeat(64) } },
   };
   assert.equal(parseWorkerRequest(request).type, 'analyze');
+  assert.throws(() => parseWorkerRequest({ ...request, provenance: { ...request.provenance, input_sha256: 'not-a-hash' } }), ApplicationError);
   const event = parseWorkerEvent({ ...active, version: 1, type: 'cancelled' });
   assert.equal(isCurrentEvent(event, active), true);
   assert.equal(isCurrentEvent(event, { ...active, generation: 3 }), false);

@@ -5,6 +5,7 @@ import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
 import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
 import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { FakeWorker, config, flush, recording, twoSeconds, wavReport } from './browser-live-fixture';
+import { taskProvenance } from './browser-worker-fixture';
 import { LIVE_PROTOCOL, parseLiveRequest } from '../../web/app/worker/live-protocol';
 import type { LiveRequest } from '../../web/app/worker/live-protocol';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
@@ -176,7 +177,7 @@ function practice() {
     finalize: async file => {
       const jobId = crypto.randomUUID();
       analyses.push(scheduler.analyze({ jobId, requestId: jobId, generation: 1, file, settings: {},
-        preferences: { schema_version: 2 }, config: appConfig }));
+        preferences: { schema_version: 2 }, config: appConfig, provenance: taskProvenance }));
       return { job_id: jobId };
     } });
   async function take(end: 'stop' | 'discard') {

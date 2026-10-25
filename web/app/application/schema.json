@@ -8228,6 +8228,69 @@
             "preferences": {
               "$ref": "#/$defs/Preferences"
             },
+            "provenance": {
+              "properties": {
+                "input_sha256": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rerun_of": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "runtime": {
+                  "properties": {
+                    "kind": {
+                      "const": "browser"
+                    },
+                    "runtime_id": {
+                      "type": "string"
+                    },
+                    "runtime_manifest_sha256": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runtime_id",
+                    "runtime_manifest_sha256"
+                  ],
+                  "type": "object"
+                },
+                "stored_sha256": {
+                  "anyOf": [
+                    {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "input_sha256",
+                "stored_sha256",
+                "rerun_of",
+                "runtime"
+              ],
+              "type": "object"
+            },
             "referenceEmbedding": {
               "maxItems": 3,
               "minItems": 3,
@@ -8295,6 +8358,7 @@
             "type",
             "audio",
             "filename",
+            "provenance",
             "settings",
             "config",
             "preferences"

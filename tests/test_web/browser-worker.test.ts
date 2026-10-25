@@ -3,47 +3,9 @@ import test from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
-import type { AnalysisTask, WorkerPort } from '../../web/app/worker/scheduler';
+import type { AnalysisTask } from '../../web/app/worker/scheduler';
+import { FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
 
-class FakeWorker implements WorkerPort {
-  onmessage: WorkerPort['onmessage'] = null;
-  onerror: WorkerPort['onerror'] = null;
-  onmessageerror: WorkerPort['onmessageerror'] = null;
-  terminated = false;
-  messages: any[] = [];
-  postMessage(message: unknown, transfer?: Transferable[]) {
-    this.messages.push(structuredClone(message, { transfer }));
-  }
-  terminate() { this.terminated = true; }
-  event(event: Record<string, unknown>) {
-    const { request } = this.messages.at(-1);
-    this.onmessage?.({ data: { version: 1, jobId: request.jobId, requestId: request.requestId, generation: request.generation, ...event } } as MessageEvent);
-  }
-}
-const flush = () => new Promise<void>(resolve => setImmediate(resolve));
-const report = {
-  analysis: {
-    audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
-    pitch: { mean: 200, median: 200, min: 180, max: 220, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {}, harmonicity: { mean_hnr_db: null },
-  },
-};
-function task(jobId: string): AnalysisTask {
-  return {
-    jobId, requestId: `request-${jobId}`, generation: 1,
-    file: new File(['source'], 'voice.wav', { type: 'audio/wav' }), settings: {},
-    preferences: { schema_version: 2 },
-    config: { analysis_settings: {}, capabilities: {}, goal_profile: 'feminine_reference', goal_profile_chosen: true, show_classification: true,
-      supported_models: ['tiny'], supported_backends: ['auto'], whisper_model: 'tiny', whisper_backend: 'auto' },
-  };
-}
-function setup() {
-  const workers: FakeWorker[] = [];
-  const runtime = new BrowserAnalysisRuntime({ manifestUrl: 'https://example.test/runtime/manifest.json', createWorker: () => {
-    const worker = new FakeWorker(); workers.push(worker); return worker;
-  } });
-  return { runtime, workers };
-}
 /** WebAssembly memory after an analysis of a 10 s take. */
 const heapBytes = 286e6;
 const cancelled = (error: unknown) => error instanceof ApplicationError && error.code === 'CANCELLED';
@@ -342,6 +304,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
   const events: any[] = [];
   const files = new Map<string, Uint8Array>();
   const globals = new Map<string, unknown>();
+  const inputs: any[] = [];
   let finishCleanup: (() => void) | undefined;
   const context: Record<string, any> = {
     ArrayBuffer, Uint8Array, URL, crypto,
@@ -350,7 +313,8 @@ test('worker publishes terminal result only after async Python cleanup permits t
       globals,
       _module: { HEAP8: { length: heapBytes } },
       runPythonAsync: async (code: string) => code.includes('gc.collect')
-        ? new Promise<void>(resolve => { finishCleanup = resolve; }) : JSON.stringify({ report }),
+        ? new Promise<void>(resolve => { finishCleanup = resolve; })
+        : (inputs.push(JSON.parse(globals.get('_browser_input') as string)), JSON.stringify({ report })),
     },
     postMessage: (event: unknown) => events.push(event),
   };
@@ -375,6 +339,9 @@ test('worker publishes terminal result only after async Python cleanup permits t
   await flush();
   assert.equal(events.filter(event => event.type === 'error').length, 0);
   assert.equal(events.filter(event => event.type === 'result').length, 2);
+  // The pipeline receives the job's hashes and runtime identity with the loaded application package's hash.
+  assert.deepEqual(inputs[0].provenance, { input_sha256: 'e'.repeat(64), stored_sha256: null, rerun_of: null,
+    runtime: { kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'f'.repeat(64), application_sha256: 'a'.repeat(64) } });
   // Browser reports name the application package that produced them.
   assert.ok(events.filter(event => event.type === 'result').every(event => event.result.runtime_sha256 === 'a'.repeat(64)));
   // Each result reports the worker's WebAssembly memory, which the scheduler uses to retire it.

@@ -1,6 +1,7 @@
-import { ApplicationError } from './contracts';
+import { ApplicationError, validate } from './contracts';
 import type { AnalysisSettings, Contracts } from './contracts';
 import type { AnalysisProvenance } from '../storage/types';
+import type { AnalysisTask } from '../worker/scheduler';
 
 /**
  * What a browser job records about its analysis when it is created: the settings, the config, the
@@ -14,6 +15,25 @@ export function jobProvenance(
   const profile = profiles.profiles.find(profile => profile.key === (settings.goal_profile ?? config.goal_profile));
   if (!profile) throw new ApplicationError('PROFILE_INVALID', 'Unknown analysis profile.');
   return {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences}, runtime, models, ...input};
+}
+
+/** The worker task for a claimed job, built from the provenance the job saved when it was created. */
+export function analysisTask(
+  jobId: string, claim: { job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance },
+): AnalysisTask {
+  return {
+    jobId, requestId: crypto.randomUUID(), generation: claim.generation,
+    file: new File([claim.audio], claim.job.filename ?? 'recording.wav', {type: claim.audio.type}),
+    settings: claim.provenance.settings,
+    config: validate('AppConfig', claim.provenance.config),
+    preferences: validate('Preferences', claim.provenance.profile.preferences),
+    // A job saved before its input was hashed has no hash fields.
+    provenance: {
+      input_sha256: claim.provenance.input_sha256 ?? null, stored_sha256: claim.provenance.stored_sha256 ?? null,
+      rerun_of: claim.provenance.rerun_of ?? null,
+      runtime: {kind: 'browser', runtime_id: claim.provenance.runtime.id, runtime_manifest_sha256: claim.provenance.runtime.version},
+    },
+  };
 }
 
 export type InputHashes = Required<Pick<AnalysisProvenance, 'input_sha256' | 'stored_sha256' | 'rerun_of'>>;
