@@ -8,7 +8,7 @@ Canvas: Design artifact "Vocal Analyzer — Home" (33 frames: history, row menu/
 2. **Trend beside the Next card** (desktop 8 + 4 columns; phone: Next card first, then trend). The desktop chart is 220 px tall so it never outweighs the standings.
 3. **Recordings and practice** — a notice only for news no visible row carries, then the 8 latest rows, then "See all N in Studio".
 
-Phone first screen (760 px above the tab bar) holds the headline, all three standings and the Next card with its Start button — about 700 px at 100 % text. At 125 % text the Next card may need a short scroll; the standings still fit.
+Phone fold target: the installed app on a 390×844 phone (iPhone 13 Pro), at 100 % and at 125 % text, shows the headline, all three standings and the Next row with its Start button above the tab bar without scrolling. "125 % text" means Safari page zoom at 125 %. In Safari outside the installed app the page may scroll. To fit, the phone uses a compact Standing (about 106 px each, estimated), one "Since last time" line for the deltas, and a 64 px Next row. These budgets are estimated until #1085 measures them.
 
 ## Decisions
 

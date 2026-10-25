@@ -103,4 +103,4 @@ Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line
 
 **Sentence case throughout.** Buttons, labels, chips, tab names, section titles. Product and exercise names keep their capitals ("Vocal Analyzer", "Pitch glide").
 
-**125 % text size.** Labels are at most two words; a value and its unit never break; cards grow rather than clip.
+**125 % text size.** "125 % text" means Safari page zoom at 125 %. Labels are at most two words; a value and its unit never break; cards grow rather than clip.

@@ -21,7 +21,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 6. "Everything measured" entry with jump buttons per family.
 
 ## Phone reading
-- Headline, provenance and all three band-scales fit above the docked player on 390 × 844: headline 20 px, hero track 48 px, title reduced to one line, reference words folded into the honesty line ("shaded light to dark: masculine, androgynous, feminine").
+- Fold target: in the installed app on 390×844 (iPhone 13 Pro), at 100 % and at 125 % text (Safari page zoom at 125 %), the headline, provenance and all three band-scales fit above the docked player. In Safari outside the installed app the page may scroll. Budgets, estimated until #1085 measures them: headline 20 px, the 48 px hero track, the recording name in the header (so the page title is one line), reference words folded into the honesty line ("shaded light to dark: masculine, androgynous, feminine").
 - Timeline: Phrase zoom by default with the playhead fixed in the centre; lanes scroll under it, so a horizontal swipe scrubs and a vertical swipe scrolls the page. Pinch changes the window (≈4 s to the whole take). Edge fades signal more content; the overview strip shows and drags the window. Words readable at ~95 px per second.
 
 ## One tap away: Everything measured
