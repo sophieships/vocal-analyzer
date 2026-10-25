@@ -10,8 +10,8 @@ import { validateJson } from './interchange';
 import type { BrowserStore } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
-/** The client-supplied take, without the id, the stamp, the retention count and the analysis link. */
-function take({ id: _id, timestamp: _timestamp, retention_dropped_count: _dropped, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
+/** The client-supplied take, without the id, the stamp and the analysis link. */
+function take({ id: _id, timestamp: _timestamp, session_id: _session, ...payload }: Contracts['PracticeRecord']): string {
   return canonicalDefinition(payload);
 }
 

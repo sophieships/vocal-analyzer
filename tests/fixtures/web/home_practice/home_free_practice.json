@@ -16,7 +16,6 @@
           "exercise_id": null,
           "exercise_adherence": null,
           "dispersion_estimator": null,
-          "retention_dropped_count": 0,
           "median_dispersion_hz": null,
           "target_low": null,
           "target_high": null,

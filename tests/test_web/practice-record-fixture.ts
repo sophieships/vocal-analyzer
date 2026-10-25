@@ -32,5 +32,5 @@ export function practiceRecord(id: string) {
     median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
     feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
     stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
-    dispersion_estimator: null, retention_dropped_count: 0};
+    dispersion_estimator: null};
 }

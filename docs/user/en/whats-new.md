@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- The installed app keeps every practice record until you delete it; it used to keep the newest 500. Practice records move to `practice.db` in the data folder, and the app copies the older practice files into it when it starts.
 - Deleting a practice record on Home also removes the browser's unsaved copy of its take, and the unsaved-recordings list no longer offers a take whose record was deleted. In the browser version, an interrupted Practice take and an interrupted recording are each offered once.
 - When the browser blocks site storage, the installed app's Practice still records and saves takes and says **This browser blocks site storage. An unsaved take is lost if the page closes.**
 - Pitch exercises are scored in cents, so each tolerance is the same musical distance at any pitch ([How exercises are scored](/docs/exercises)). The recap for a pitch exercise shows the median offset, the spread, the share within tolerance and the scored time.

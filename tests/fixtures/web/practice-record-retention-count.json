@@ -1,0 +1,24 @@
+{
+  "_note": "A practice record as the browser store wrote it under settings key practice-record:<id> before the retention limit was removed: it carries retention_dropped_count.",
+  "key": "practice-record:7ec0bd00-0000-4000-8000-0000000000aa",
+  "value": {
+    "id": "7ec0bd00-0000-4000-8000-0000000000aa",
+    "timestamp": "2026-10-19T00:00:00Z",
+    "duration_seconds": 5,
+    "percent_in_target": 61,
+    "exercise": "Free practice",
+    "exercise_id": null,
+    "exercise_adherence": null,
+    "dispersion_estimator": null,
+    "retention_dropped_count": 2,
+    "median_pitch_hz": 200,
+    "median_dispersion_hz": null,
+    "target_low": 165,
+    "target_high": 255,
+    "session_id": null,
+    "self_rating": 4,
+    "feedback_mode": "guide",
+    "stage_kind": null,
+    "plan_id": null
+  }
+}

@@ -2800,10 +2800,6 @@
           ],
           "title": "Plan Id"
         },
-        "retention_dropped_count": {
-          "title": "Retention Dropped Count",
-          "type": "integer"
-        },
         "scored_seconds": {
           "anyOf": [
             {
@@ -2902,7 +2898,6 @@
         "exercise_id",
         "exercise_adherence",
         "dispersion_estimator",
-        "retention_dropped_count",
         "median_pitch_hz",
         "median_dispersion_hz",
         "target_low",
@@ -3688,10 +3683,6 @@
           ],
           "title": "Plan Id"
         },
-        "retention_dropped_count": {
-          "title": "Retention Dropped Count",
-          "type": "integer"
-        },
         "scored_seconds": {
           "anyOf": [
             {
@@ -3790,7 +3781,6 @@
         "exercise_id",
         "exercise_adherence",
         "dispersion_estimator",
-        "retention_dropped_count",
         "median_pitch_hz",
         "median_dispersion_hz",
         "target_low",
