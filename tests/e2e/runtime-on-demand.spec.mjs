@@ -31,9 +31,9 @@ test('opening Home and Practice requests no runtime file, and Start downloads th
   try {
     await page.goto(server.url);
     await expect(page.locator('#home-view main')).toBeVisible();
-    const footer = page.locator('body > footer');
+    const releaseLinks = page.locator('#release-links');
     for (const [name, url] of [['Source code and licenses', release.sourcesUrl], ['Notices', release.noticesUrl]]) {
-      const link = footer.getByRole('link', { name, exact: true });
+      const link = releaseLinks.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
       await expect(link).toHaveAttribute('href', new URL(url, server.url).href);
     }

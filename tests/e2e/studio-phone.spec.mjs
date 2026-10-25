@@ -48,7 +48,9 @@ const backButton = page => page.getByRole('button', { name: 'Close this recordin
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 // The report page: no library, the report and Back on screen, the player bar docked under the
-// rail and the status region while the report scrolls, and no sideways scrolling.
+// header and the status region while the report scrolls, and no sideways scrolling. Studio has
+// no h1 for the header to collapse past, so the phone header stays at Rest, 56 px, while the
+// report scrolls.
 async function expectReportPage(page, name) {
   await expect(page.locator('#transport-title')).toHaveText(name);
   await expect(library(page)).toBeHidden();
@@ -63,7 +65,8 @@ async function expectReportPage(page, name) {
     const statusBox = await status.boundingBox();
     const barBox = await page.locator('#player-bar').boundingBox();
     return [Math.round(statusBox.y), Math.round(barBox.y - statusBox.y - statusBox.height)];
-  }).toEqual([64, 0]);
+  }).toEqual([56, 0]);
+  await expect(page.locator('body > header.va-header')).toHaveAttribute('data-state', 'rest');
   await expect(backButton(page)).toBeInViewport({ ratio: 1 });
 }
 

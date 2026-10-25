@@ -13,7 +13,6 @@ import * as compareLogic from './compare-logic';
 import * as recFormat from '../recordings-format';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
-import {theme} from '../theme';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
@@ -806,8 +805,7 @@ function formatTime(s: number) {
 
 
 const analyzerView = element<HTMLElement>('analyzer-view');
-const routeLinks = document.querySelectorAll<HTMLElement>('[data-route]');
-const headerCustomizeBtn = element<HTMLButtonElement>('header-customize-btn');
+const homeCustomizeBtn = element<HTMLButtonElement>('home-customize-btn');
 
 function currentRoute() {
   return parseRoute().route;
@@ -833,11 +831,8 @@ function applyRoute(route: string, arg: string | null = null) {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  routeLinks.forEach((link) => {
-    link.classList.toggle('active', link.dataset.route === route);
-  });
-  if (headerCustomizeBtn) {
-    headerCustomizeBtn.classList.toggle('hidden', route !== 'home');
+  if (homeCustomizeBtn) {
+    homeCustomizeBtn.classList.toggle('hidden', route !== 'home');
   }
   if (route === 'studio' && arg) {
     const cmp = compareLogic && compareLogic.parseCompareArg(arg);
@@ -879,11 +874,6 @@ window.addEventListener('hashchange', () => {
   applyRoute(parsed.route, parsed.arg);
 });
 queueMicrotask(() => {const bootRoute = parseRoute(); applyRoute(bootRoute.route, bootRoute.arg);});
-
-const themeToggleBtn = element<HTMLButtonElement>('theme-toggle');
-if (themeToggleBtn && theme) {
-  themeToggleBtn.addEventListener('click', () => theme.toggle());
-}
 
 if (prefs && typeof prefs.load === 'function') {
   prefs.load().catch((err) => {

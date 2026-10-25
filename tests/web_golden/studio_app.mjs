@@ -442,7 +442,7 @@ function hidden(element) {
 async function routesAndCustomize() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  const customize = doc.getElementById("header-customize-btn");
+  const customize = doc.getElementById("home-customize-btn");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0,
     "#studio alone loads no session");
   assert.ok(!hidden(doc.getElementById("empty-state")), "the default state shows");

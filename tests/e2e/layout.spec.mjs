@@ -1,6 +1,6 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
-// Practice blind-mode veil, the footer on Practice, the sticky top rail, disabled ghost buttons,
-// the rail at phone width, and keyboard access to Home's upload control. phone-layout.spec.mjs
+// Practice blind-mode veil, the sticky header and its phone states, the tab bar's circle,
+// disabled ghost buttons, and keyboard access to Home's upload control. phone-layout.spec.mjs
 // covers the phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from '@playwright/test';
 import { chooseGoalIfAsked } from './releases.mjs';
@@ -32,33 +32,26 @@ test('blind feedback hides the live trace and session scores, and guide shows th
   await expect(scores).toBeVisible();
 });
 
-test('the footer is hidden on Practice and shown on Home', async ({ page }) => {
-  const footer = page.locator('body > footer');
-  await openPractice(page);
-  await expect(footer).toBeHidden();
-  await page.goto('/#home');
-  await expect(page.locator('#home-view')).toBeVisible();
-  await expect(footer).toBeVisible();
-});
-
-test('the top rail stays at the top of the viewport while the page scrolls', async ({ page }) => {
+test('the header stays at the top of the viewport while the page scrolls', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1280, height: 360 });
   await page.goto('/#home');
   await expect(page.locator('#home-view [data-block="recordings"]')).toBeVisible();
   await page.mouse.wheel(0, 400);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const top = await page.locator('header.va-rail').evaluate(rail => rail.getBoundingClientRect().top);
-  expect(top).toBe(0);
+  const header = page.locator('body > header.va-header');
+  expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
+  expect((await header.boundingBox()).height).toBe(64);
+  await expect(page.locator('body > nav.va-tabbar')).toBeHidden();
 });
 
 // Runs in every engine, WebKit included: it needs no application store.
 test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
   await page.goto('/#studio');
-  // With no recording open, Studio's Re-analyze is disabled; the rail's Customize, which Studio
+  // With no recording open, Studio's Re-analyze is disabled; Home's Customize, which Studio
   // hides, is enabled. Both are ghost buttons.
   const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
-  const customize = page.locator('header.va-rail').getByRole('button', { name: 'Customize', includeHidden: true });
+  const customize = page.locator('#home-customize-btn');
   await expect(reanalyze).toBeDisabled();
   await expect(customize).toBeEnabled();
   const opacity = button => button.evaluate(node => Number(getComputedStyle(node).opacity));
@@ -100,25 +93,57 @@ test('hovering a disabled ghost button leaves it unlit, while an enabled one lig
   expect(await lit('ghost-disabled')).toEqual({ border: false, background: false });
 });
 
-test('at phone width the rail fits one row without scrolling the page sideways', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
+// At rest the phone header shows the wordmark and the theme toggle. When the page's heading
+// scrolls under it, it collapses to 48 px on surface 1 with the page name, and the bars that
+// dock under it follow.
+test('at phone width the header collapses to the page name once the heading scrolls under it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/#settings');
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  const header = page.locator('body > header.va-header');
+  await expect(header).toHaveAttribute('data-state', 'rest');
+  expect((await header.boundingBox()).height).toBe(56);
+  await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Settings' })).toBeHidden();
+  await page.mouse.wheel(0, 600);
+  await expect(header).toHaveAttribute('data-state', 'scrolled');
+  expect((await header.boundingBox()).height).toBe(48);
+  await expect(header.getByText('Settings', { exact: true })).toBeVisible();
+  await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeHidden();
+  const background = await header.evaluate(node => getComputedStyle(node).backgroundColor);
+  const surface1 = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement('i'));
+    probe.style.background = 'var(--surface-1)';
+    const color = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return color;
+  });
+  expect(background).toBe(surface1);
+  expect(await header.evaluate(node => getComputedStyle(node).borderBottomWidth)).toBe('0px');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(header).toHaveAttribute('data-state', 'rest');
+});
+
+// The circle reads Practice off Practice and opens it ready: the microphone opens only from
+// the page that shows the gauge, after Start.
+test('the tab bar circle opens Practice from Home without starting the microphone', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.e2eMicrophoneRequests = 0;
+    const devices = navigator.mediaDevices;
+    if (!devices) return;
+    const request = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = (...args) => { window.e2eMicrophoneRequests += 1; return request(...args); };
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#home');
   await expect(page.locator('#home-view')).toBeVisible();
-  const rail = page.locator('header.va-rail');
-  const box = await rail.boundingBox();
-  expect(box.height).toBe(64);
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  expect(overflow).toBe(0);
-  // Every rail control is inside the viewport.
-  for (const control of await rail.locator('a, button').all()) {
-    if (!(await control.isVisible())) continue;
-    const { x, width } = await control.boundingBox();
-    expect(x).toBeGreaterThanOrEqual(0);
-    expect(x + width).toBeLessThanOrEqual(375);
-  }
-  // With the wordmark and the mark folded away, the icon-only actions keep their names.
-  await expect(rail.getByRole('button', { name: 'Customize' })).toBeVisible();
-  await expect(rail.getByRole('link', { name: 'Help', exact: true })).toBeVisible();
+  const tabs = page.locator('body > nav.va-tabbar');
+  await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
+  await expect(page).toHaveURL(/#practice$/);
+  await chooseGoalIfAsked(page);
+  await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
+  await expect(tabs.getByRole('button', { name: 'Start a take', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);
 });
 
 test('the page follows the text size set in the browser', async ({ page, browserName }) => {
@@ -126,54 +151,49 @@ test('the page follows the text size set in the browser', async ({ page, browser
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
   await page.goto('/#home');
-  const home = page.locator('header.va-rail nav').getByRole('link', { name: 'Home', exact: true });
-  // The rail's links are 0.9rem.
-  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(18);
+  const home = page.locator('body > header.va-header nav').getByRole('link', { name: 'Home', exact: true });
+  // The header's links are 1rem, up to 20 px.
+  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(20);
 });
 
-// A larger text size widens the full rail, so it compacts at wider windows too (#721).
-test('at tablet width and 125% text the rail shows every control without scrolling', async ({ page }) => {
+// A larger text size widens the header's type; at tablet widths and 125% text every header
+// control stays inside the window, and the current page is underlined.
+test('at tablet width and 125% text the header shows every control without scrolling', async ({ page }) => {
   for (const width of [700, 768]) {
     await page.setViewportSize({ width, height: 740 });
-    await page.goto('/#home');
+    await page.goto('/#studio');
     await page.addStyleTag({ content: ':root { font-size: 125% !important; }' });
-    const rail = page.locator('header.va-rail');
-    const inner = rail.locator('.va-rail-inner');
-    expect(await inner.evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
+    const header = page.locator('body > header.va-header');
+    expect(await header.locator('.va-header__inner').evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
     const controls = [
-      ['Customize', rail.getByRole('button', { name: 'Customize' })],
-      ['Help', rail.getByRole('link', { name: 'Help', exact: true })],
-      ['theme toggle', rail.getByRole('button', { name: 'Toggle light or dark theme' })],
+      ...['Home', 'Studio', 'Practice'].map(name => [name, header.getByRole('link', { name, exact: true })]),
+      ['theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })],
+      ['Settings', header.getByRole('link', { name: 'Settings', exact: true })],
     ];
     for (const [name, control] of controls) {
-      const { x, width: controlWidth } = await control.boundingBox();
+      const { x, width: controlWidth, height } = await control.boundingBox();
       expect(x + controlWidth, `${name} at ${width} px`).toBeLessThanOrEqual(width);
+      expect(height, `${name} at ${width} px`).toBeGreaterThanOrEqual(44);
     }
   }
 });
 
-// At phone width the rail scrolls sideways, so it clips its content at its scrollport. The bar
-// under the current route must be drawn inside it, or the route is not marked (#474).
-test('at phone width the current route indicator is drawn inside the rail', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
-  for (const [hash, name] of [['#home', 'Home'], ['#studio', 'Studio'], ['#practice', 'Practice']]) for (const textSize of [100, 125]) {
+// The current page's link is underlined and marked for assistive technology; on Settings,
+// which the gear opens, no link is current.
+test('at desktop width the header underlines the current page and none on Settings', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const nav = page.locator('body > header.va-header nav');
+  for (const [hash, name] of [['#home', 'Home'], ['#studio', 'Studio'], ['#practice', 'Practice'], ['#settings', null]]) {
     await page.goto(`/${hash}`);
-    await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
-    const link = page.locator('header.va-rail nav').getByRole('link', { name, exact: true });
-    await expect(link).toHaveClass(/\bactive\b/);
-    const { indicatorBottom, scrollportBottom } = await link.evaluate(anchor => {
-      const scroller = anchor.closest('.va-rail-inner');
-      const indicator = getComputedStyle(anchor, '::after');
-      return {
-        indicatorBottom: anchor.getBoundingClientRect().bottom - parseFloat(indicator.bottom),
-        scrollportBottom: scroller.getBoundingClientRect().top + scroller.clientHeight,
-      };
-    });
-    expect(indicatorBottom, `${name} at ${textSize}% text`).toBeLessThanOrEqual(scrollportBottom);
+    await expect(nav.locator('[aria-current="page"]'), hash).toHaveCount(name ? 1 : 0);
+    if (!name) continue;
+    const link = nav.getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    expect(await link.evaluate(node => getComputedStyle(node).textDecorationLine), hash).toBe('underline');
   }
 });
 
-test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
+test('at phone width a running analysis shows its status and Cancel, and the header does not overflow', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#studio');
@@ -194,7 +214,7 @@ test('at phone width a running analysis shows its status and Cancel, and the rai
     expect(x).toBeGreaterThanOrEqual(0);
     expect(x + width).toBeLessThanOrEqual(375);
   }
-  expect((await page.locator('header.va-rail').boundingBox()).height).toBe(64);
+  expect((await page.locator('body > header.va-header').boundingBox()).height).toBe(56);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });

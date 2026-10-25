@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the tests below needs a fake microphone.
@@ -18,7 +19,9 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 // - the sticky bars stack from the top of the viewport without gaps or overlap;
 // - no control reaches into the side padding of the page's <main>;
 // - no text is cut off by its own box or by an ancestor that hides overflow;
-// - Tab reaches every visible control.
+// - Tab reaches every visible control;
+// - every control of the shell (header and tab bar) is at least 44 x 44 px and inside the
+//   viewport, and scrolled to the end, the page's last content sits above the tab bar.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
   // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
@@ -30,14 +33,6 @@ test.describe('phone layout of every route', () => {
 
   const HEIGHTS = { 375: 667, 390: 844 };
 
-  // At phone width the rail drops its Home mark; the Home link beside it leads to the same place.
-  const rail = page => {
-    const header = page.locator('header.va-rail');
-    return [
-      ...['Home', 'Studio', 'Practice', 'Help', 'Settings'].map(name => [`rail ${name}`, header.getByRole('link', { name, exact: true })]),
-      ['rail theme toggle', header.getByRole('button', { name: 'Toggle light or dark theme' })],
-    ];
-  };
   const button = (page, name) => [`${name} button`, page.getByRole('button', { name, exact: true })];
   const link = (page, name) => [`${name} link`, page.getByRole('link', { name, exact: true })];
 
@@ -321,12 +316,15 @@ test.describe('phone layout of every route', () => {
             for (const textSize of route.textSizes) {
               if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
               const at = `${textSize}% text:`;
-              for (const [label, action] of [...rail(page), ...route.actions(page)]) {
+              await scrollToTop(page);
+              for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
+              for (const [label, action] of [...shell(page), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }
               for (const problem of await pageProblems(page)) problems.push(`${at} ${problem}`);
               for (const problem of await route.problems?.(page, textSize) ?? []) problems.push(`${at} ${problem}`);
+              for (const problem of await hiddenUnderTabBar(page)) problems.push(`${at} ${problem}`);
               for (const control of await unreachedControls(page)) problems.push(`${at} Tab never reaches ${control}`);
             }
             expect(problems, `${route.name} at ${width} px, ${colorScheme} theme`).toEqual([]);

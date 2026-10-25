@@ -19,6 +19,7 @@
 @import "./fonts.css";
 @import "./job-rows.css";
 @import "./compare.css";
+@import "./shell.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -42,7 +43,7 @@
 
   body {
     font-family: var(--font-display);
-    background: var(--ink);
+    background: var(--surface-0);
     color: var(--chalk);
     line-height: 1.6;
     min-height: 100vh;
@@ -75,14 +76,14 @@
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
 
-  /* The views and the footer stack above the glow (z-index 0); the grain
-     (z-index 60) stays on top of everything. */
+  /* The views stack above the glow (z-index 0); the grain (z-index 60)
+     stays on top of everything. */
   #home-view,
   #analyzer-view,
   #practice-view,
   #settings-view,
   #benchmark-view,
-  footer {
+  #release-links {
     position: relative;
     z-index: 10;
   }
@@ -164,13 +165,7 @@
     border-left: 1px solid var(--line);
   }
 
-  /* — navigation — */
-  /* The rail's own width, measured in rem by the container queries at the
-     end of this file, decides which form of the rail fits at the text size
-     the browser is set to. */
-  .va-rail {
-    container: va-rail / inline-size;
-  }
+  /* — in-page text links — */
   .nav-link {
     color: var(--fog);
     font-weight: 600;
@@ -178,28 +173,8 @@
     position: relative;
     transition: color 0.2s;
   }
-  .nav-link:hover,
-  .nav-link.active {
+  .nav-link:hover {
     color: var(--chalk);
-  }
-  .nav-link.active::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    /* On the rail's bottom edge: half of the 4rem rail less the link's
-       1.44rem line box, rounded up (21px at 16px text). */
-    bottom: -1.3125rem;
-    height: 2px;
-    background: var(--amber-ink);
-    box-shadow: 0 0 8px var(--glow);
-  }
-  /* theme-toggle icon swap */
-  [data-theme="dark"] .i-sun {
-    display: none;
-  }
-  [data-theme="light"] .i-moon {
-    display: none;
   }
 
   /* — buttons — */
@@ -242,10 +217,6 @@
   .icon-btn:hover {
     color: var(--chalk);
     border-color: var(--fog-2);
-  }
-  .icon-btn.active {
-    color: var(--amber-ink);
-    border-color: color-mix(in srgb, var(--amber-fill) 45%, transparent);
   }
 
   /* — status pills — */
@@ -395,14 +366,14 @@
       0 0 8px rgba(0, 0, 0, 0.5);
   }
 
-  /* — Studio player bar (#player-bar). It docks under the rail and the
+  /* — Studio player bar (#player-bar). It docks under the header and the
      sticky status region, whose height studio/status-region.ts publishes;
      the bottom edge and soft shadow show it as a dock while the report
      scrolls beneath it. The transport buttons and the scrubber are shared
      with the A/B compare transport (studio/compare.ts). — */
   .player-bar {
     position: sticky;
-    top: calc(4rem + var(--studio-status-height, 0px));
+    top: calc(var(--shell-top) + var(--studio-status-height, 0px));
     z-index: 30;
     display: flex;
     align-items: center;
@@ -465,7 +436,7 @@
      the player bar. Below 14rem across (a 375px phone from ~140% text) that
      leaves no room for the clock and the scrubber, so they take a row of
      their own under the buttons, and the clock is as wide as its text. The
-     two-row bar is too tall to dock under the rail and the status region:
+     two-row bar is too tall to dock under the header and the status region:
      together they would cover the middle of a phone screen, so it scrolls
      with the report. */
   @container studio-main (max-width: 14rem) {
@@ -897,12 +868,12 @@
      right. Below the lg breakpoint the rail stacks above the pane as a capped
      scrollable strip. — */
   #analyzer-view {
-    min-height: calc(100vh - 4rem);
+    min-height: calc(100vh - var(--shell-top));
   }
   #analyzer-view .dashboard {
     display: block;
     max-width: 1480px;
-    min-height: calc(100vh - 4rem);
+    min-height: calc(100vh - var(--shell-top));
     margin: 0 auto;
     padding: 0 1.5rem;
     transition: grid-template-columns 200ms ease;
@@ -921,9 +892,9 @@
     }
     #analyzer-view .studio-library {
       position: sticky;
-      top: calc(4rem + var(--studio-status-height, 0px));
+      top: calc(var(--shell-top) + var(--studio-status-height, 0px));
       align-self: start;
-      max-height: calc(100vh - 4rem - var(--studio-status-height, 0px));
+      max-height: calc(100vh - var(--shell-top) - var(--studio-status-height, 0px));
       overflow-y: auto;
       padding: 1.5rem 1.25rem 1.5rem 0;
       border-right: 1px solid var(--line);
@@ -1325,11 +1296,11 @@
     text-shadow: 0 0 8px color-mix(in srgb, var(--fog) 60%, transparent);
     background-color: color-mix(in srgb, var(--fog) 12%, transparent);
   }
-  /* — Studio status region (studio/status-region.ts): docks under the rail so
+  /* — Studio status region (studio/status-region.ts): docks under the header so
      progress, errors and Cancel stay on screen while the page scrolls — */
   .studio-status {
     position: sticky;
-    top: 4rem;
+    top: var(--shell-top);
     z-index: 30;
     display: flex;
     flex-wrap: wrap;
@@ -1569,8 +1540,8 @@
 /* ===================================================================
  * Overrides of the utilities an element carries. These rules restyle
  * elements whose markup also sets the same properties with Tailwind
- * utilities (the rail's `px-6 gap-8`, the Practice ring's `w-full`, the
- * footer's `flex`), so a components-layer rule would lose to them. They
+ * utilities (the Practice ring's `w-full`, the Practice bar's `top-16`),
+ * so a components-layer rule would lose to them. They
  * sit in the utilities layer after the generated utilities, where the
  * later rule wins at equal specificity.
  * =================================================================== */
@@ -1581,54 +1552,6 @@
     display: none !important;
   }
 
-  /* The rail's compaction below follows its own width in rem (47.5rem is
-     760px and 42.5rem is 680px at 16px text), so it also applies to a
-     wider window when the browser's text size is larger: at 125% text the
-     full rail needs ~810px. */
-  @container va-rail (max-width: 47.5rem) {
-    .va-rail-inner {
-      gap: 1rem;
-      /* Live at every width here, but it never hides anything above ~350px:
-         that is where even the compacted rail below runs out of room for a
-         mark, three nav links and three actions on one 4rem row. It must
-         never be what keeps the 375px rail inside the viewport; see the
-         compaction block below. */
-      overflow-x: auto;
-    }
-    /* The rail is a scroll container at these widths (`overflow-x: auto`
-       coerces the `visible` overflow-y to `auto` too), so it clips at its
-       scrollport: the padding box, less whatever a classic scrollbar
-       reserves. The base rule hangs the indicator 21px below the link, on
-       the rail's bottom edge, which is also that clip edge. Measured in
-       Chromium at 375px with the self-hosted fonts:
-
-       - with no horizontal scrollbar the scrollport is the full 64px, the
-         link's bottom sits at 43.5px, and the 2px bar draws at y 62.5-64.5,
-         its bottom 0.5px shaved;
-       - with one, Chromium reserves ~15px of height, the scrollport drops to
-         49px, the centred link's bottom rises to 36px, and the bar draws at
-         y 55-57, past the scrollport. It lands in the rail's scrollable
-         overflow instead, which also grows the rail a vertical scrollbar
-         that eats 15px more width. The current route went unmarked (#474).
-
-       A page with a classic vertical document scrollbar (e.g. Home) reaches
-       the second case at 375px: that leaves a 360px layout viewport, the
-       compacted rail's content measures 369px, and the rail overflows.
-
-       So the indicator rides inside the smaller scrollport instead of
-       reaching for the rail's edge. With Home's 49px scrollport and the
-       active link's bottom at 36px, a 2px bar hung more than 13px below the
-       link starts losing pixels; 6px clears both cases, with margin for the
-       wider (~17px) scrollbars other engines reserve. On overlay-scrollbar
-       engines (most phones) the bar then sits ~14.5px above the rail's
-       bottom edge, an underline under the link. */
-    .nav-link.active::after {
-      bottom: -6px;
-    }
-    .va-rail nav {
-      gap: 1rem;
-    }
-  }
   @media (max-width: 760px) {
     .score > div {
       padding: 0 0 1.15rem;
@@ -1637,97 +1560,6 @@
       border-left: 0;
       border-top: 1px solid var(--line);
       padding-top: 1.15rem;
-    }
-  }
-
-  /* The rail in its full form measures ~652px (wordmark + three nav links +
-     Customize/Help/Settings/theme), so on a 375px viewport it overflowed and
-     the scroller above hid the actions off-screen behind a horizontal scroll
-     nothing signposts (#463). Compact the rail below 680px instead: the full
-     form needs ~663px once fallback font metrics widen it. The waveform mark
-     then keeps the Home link on its own (the anchor is
-     aria-labelled) and Customize keeps its icon plus a screen-reader-only
-     label, so the button keeps its Customize/Done accessible name. Re-measure
-     `.va-rail-inner` at 320-768px, with the fonts both loaded and blocked,
-     if an action is ever added to the cluster. */
-  @container va-rail (max-width: 42.5rem) {
-    .va-rail-inner {
-      gap: 0.75rem;
-      padding-left: 1rem;
-      padding-right: 1rem;
-    }
-    .va-rail nav {
-      gap: 0.75rem;
-    }
-    .va-rail-actions {
-      gap: 0.5rem;
-    }
-    .va-rail-wordmark {
-      display: none;
-    }
-    #header-customize-btn {
-      gap: 0;
-      padding-left: 0.55rem;
-      padding-right: 0.55rem;
-    }
-    /* Visually hidden, still in the accessibility tree (the `.sr-only`
-       recipe). `display: none` would strip the button's Customize/Done
-       accessible name, which is computed from this label. */
-    #header-customize-label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      padding: 0;
-      margin: -1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-      border-width: 0;
-    }
-  }
-
-  /* The compact rail measures ~25.5rem (408px at 16px text, ~413px with
-     fallback fonts), so it does not fit a phone. The Home mark goes, since
-     the Home link beside it leads to the same place, and the spacing and
-     icon buttons take smaller sizes in px that do not grow with the text,
-     while the link labels do: the rail then measures ~332px at 16px text and
-     ~367px at 125% text, so it fits a 375px phone at either size and a
-     360px phone at 100%. */
-  @container va-rail (max-width: 26.5rem) {
-    .va-rail-inner {
-      gap: 12px;
-      padding-left: 8px;
-      padding-right: 8px;
-      /* From ~150% text on a 375px phone the links and the actions no
-         longer fit one row (~472px at 200%), so the actions wrap onto a
-         second row inside the same 4rem rail, which grows with the text.
-         The indicator moves up to 4px below the link so that the 6px row
-         gap clears it and both rows (23 + 6 + 34px) still fit the 64px rail
-         at 100% text on a 320px phone. */
-      flex-wrap: wrap;
-      align-content: center;
-      row-gap: 6px;
-    }
-    .nav-link.active::after {
-      bottom: -4px;
-    }
-    .va-rail-inner > a:first-child {
-      display: none;
-    }
-    .va-rail nav {
-      gap: 10px;
-    }
-    .va-rail-actions {
-      gap: 4px;
-    }
-    .va-rail-actions .icon-btn {
-      width: 34px;
-      height: 34px;
-    }
-    #header-customize-btn {
-      height: 34px;
-      padding-left: 8px;
-      padding-right: 8px;
     }
   }
 
@@ -1751,11 +1583,6 @@
   }
   .practice-ring svg {
     max-width: min(360px, 34vh) !important;
-  }
-  /* A live cockpit needs no footer; on laptop heights it is exactly the
-     difference between fitting the viewport and scrolling. */
-  body:has(#practice-view:not(.hidden)) > footer {
-    display: none;
   }
   @media (max-width: 900px) {
     /* The bar's padding and row gap stop growing past 125% text: at 200% on

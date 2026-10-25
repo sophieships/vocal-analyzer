@@ -27,6 +27,8 @@ import { studioLibrary } from './studio/studio-library';
 import { jobEvents } from './job-events';
 import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
+import { icon } from './components/icons';
+import { shell } from './shell';
 import { takeActivity } from './take-activity';
 import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
@@ -660,20 +662,6 @@ function infoIcon() {
   return svg;
 }
 
-// Mic glyph for the transport button while it reads Start (prototype).
-function micIcon() {
-  var svg = svgEl("svg", { width: "14", height: "14", viewBox: "0 0 24 24", fill: "none", "aria-hidden": "true" });
-  svg.appendChild(svgEl("path", {
-    d: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
-      + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
-    stroke: "currentColor",
-    "stroke-width": "1.7",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-  }));
-  return svg;
-}
-
 // Square glyph for the transport button while it reads Stop.
 function stopIcon() {
   var svg = svgEl("svg", { width: "14", height: "14", viewBox: "0 0 24 24", "aria-hidden": "true" });
@@ -714,8 +702,10 @@ function build() {
       if (!state.running) start();
       else if ((e as MouseEvent).detail < 2) stop();
     } },
-    children: [micIcon(), ui.transportLabel],
+    children: [icon("mic", 14), ui.transportLabel],
   });
+  // The tab bar's circle reads Start here and starts a take as this button does.
+  shell.setActionCircle({ label: "Start", name: "Start a take", icon: "mic", onActivate: function () { const b = ui.transportBtn; if (!state.running && !b.disabled && b.getClientRects().length) b.click(); } });
   ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
   ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
   ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
@@ -926,7 +916,7 @@ function build() {
   // on the left; live status + the Start/Stop button on the right. The
   // sticky bar keeps the button above the fold on every viewport. On phones
   // the setup controls fold away while a take runs (data-take, web/ui-src/input.css).
-  ui.bar = el("div", { class: "practice-bar sticky top-16 z-30 backdrop-blur-md rule", children: [
+  ui.bar = el("div", { class: "practice-bar sticky top-[var(--shell-top)] z-30 backdrop-blur-md rule", children: [
     el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
       el("span", { class: "kicker shrink-0", text: "Live practice" }),
       ui.practiceSetup = el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
@@ -1353,7 +1343,7 @@ function syncTransport() {
   var label = state.running ? "Stop" : "Start";
   if (ui.transportLabel.textContent !== label) {
     ui.transportLabel.textContent = label;
-    btn.replaceChild(state.running ? stopIcon() : micIcon(), btn.firstChild as Node);
+    btn.replaceChild(state.running ? stopIcon() : icon("mic", 14), btn.firstChild as Node);
   }
   var recapPending = !state.running && !!state.lastSummary;
   btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));

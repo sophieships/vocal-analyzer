@@ -1612,7 +1612,7 @@ function renderLoader(main: HTMLElement) {
     main.appendChild(pageOutline("Loading your progress", HOME_OUTLINE));
     return;
   }
-  // Fill the viewport below the rail and centre the message both ways.
+  // Fill the viewport below the header and centre the message both ways.
   main.appendChild(el("div", {
     attrs: { role: "alert", "aria-label": "Preferences unavailable" },
     style: "min-height:calc(100vh - 8rem);display:flex;flex-direction:column;gap:16px;"
@@ -1745,7 +1745,7 @@ function blockLabel(type: string) {
 
 function renderToolbar(bar: HTMLElement) {
   while (bar.firstChild) bar.removeChild(bar.firstChild);
-  syncHeaderCustomize();
+  syncHomeCustomize();
   bar.className = state.editing ? "max-w-[1180px] mx-auto px-6 pt-4 flex flex-wrap items-center gap-2" : "hidden";
   if (!state.editing) return;
   if (state.layoutSaveError) {
@@ -1761,9 +1761,9 @@ function renderToolbar(bar: HTMLElement) {
   bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
 }
 
-function syncHeaderCustomize() {
-  var btn = document.querySelector<HTMLButtonElement>("#header-customize-btn");
-  var label = document.getElementById("header-customize-label");
+function syncHomeCustomize() {
+  var btn = document.querySelector<HTMLButtonElement>("#home-customize-btn");
+  var label = document.getElementById("home-customize-label");
   if (!btn || !label) return;
   // An empty save would silently restore the defaults (reconcile fallback).
   // Set before the route check so leaving Home mid-edit re-enables it.
@@ -1803,9 +1803,9 @@ function cancelEdit() {
   render();
 }
 
-var headerCustomize = document.getElementById("header-customize-btn");
-if (headerCustomize) {
-  headerCustomize.addEventListener("click", function () {
+var homeCustomize = document.getElementById("home-customize-btn");
+if (homeCustomize) {
+  homeCustomize.addEventListener("click", function () {
     if (!isHomeActive()) return;
     if (state.editing) saveLayout();
     else enterEdit();
