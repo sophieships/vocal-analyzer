@@ -193,15 +193,23 @@ async def get_similarity_trajectory(
 
 
 @sessions_router.get("/sessions/{session_id}")
-async def get_session(session_id: str) -> JSONResponse:
+async def get_session(
+    session_id: str, profile: presentation.ProfileBasis = "analysis"
+) -> JSONResponse:
     # Intentionally untyped in #398: result is the dynamic analysis blob.
-    """Return one completed analyze job through the session view."""
+    """Return one completed analyze job through the session view.
+
+    ``profile=current`` re-presents the report against the current goal profile
+    instead of the one it was analysed with.
+    """
     # Reads and JSON-parses the full result blob and re-derives live metrics, so
     # the blocking work runs off the event loop (same rationale as list_sessions).
-    return await asyncio.to_thread(_get_session_sync, session_id)
+    return await asyncio.to_thread(_get_session_sync, session_id, profile)
 
 
-def _get_session_sync(session_id: str) -> JSONResponse:
+def _get_session_sync(
+    session_id: str, basis: presentation.ProfileBasis = "analysis"
+) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = analysis_runtime._load_saved_session(session_id)
 
@@ -211,7 +219,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "label": job.label,
             "timestamp": job.created_at,
             "filename": job.filename,
-            "result": results_view._result_with_live_metrics(job.result, job.id),
+            "result": results_view._result_with_live_metrics(job.result, job.id, basis=basis),
             "has_audio": _job_has_audio(job),
         }
     )

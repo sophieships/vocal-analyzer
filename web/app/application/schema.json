@@ -162,6 +162,40 @@
           },
           "type": "array"
         },
+        "presented_profile": {
+          "properties": {
+            "basis": {
+              "enum": [
+                "analysis",
+                "current"
+              ]
+            },
+            "current_display_name": {
+              "type": "string"
+            },
+            "current_key": {
+              "type": "string"
+            },
+            "display_name": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "matches_current": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "key",
+            "display_name",
+            "basis",
+            "matches_current",
+            "current_key",
+            "current_display_name"
+          ],
+          "type": "object"
+        },
         "provenance": {
           "$ref": "#/$defs/ReportProvenance"
         },

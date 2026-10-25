@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Literal
 
 from vocal_analyzer.engine.method_versions import method_version
 from vocal_analyzer.models.profiles import (
@@ -10,6 +11,8 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
     VoiceGoalProfile,
+    profile_from_snapshot,
+    same_targets,
 )
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -109,6 +112,40 @@ def present_report(
         **stored,
         **present_metrics(result, profile),
         "summary": present_summary(result, profile, show_classification=show_classification),
+    }
+
+
+ProfileBasis = Literal["analysis", "current"]
+
+
+def saved_report_profile(
+    stored: Mapping[str, Any],
+    *,
+    basis: ProfileBasis,
+    analysed: VoiceGoalProfile,
+    current: VoiceGoalProfile,
+) -> tuple[VoiceGoalProfile, dict[str, Any]]:
+    """Choose the profile a saved report is presented against (ADR 0007, point 4).
+
+    The ``analysis`` basis is the profile recorded in the report's provenance, or
+    ``analysed`` (the stored goal profile with the current overrides) for a report
+    without one. The ``current`` basis is ``current``. Also returns the report's
+    ``presented_profile`` field, which says whether the choice differs from
+    ``current``.
+    """
+    profile = current
+    if basis == "analysis":
+        provenance = stored.get("provenance")
+        snapshot = provenance.get("profile") if isinstance(provenance, Mapping) else None
+        recorded = profile_from_snapshot(snapshot) if isinstance(snapshot, Mapping) else None
+        profile = recorded or analysed
+    return profile, {
+        "key": profile.key,
+        "display_name": profile.display_name,
+        "basis": basis,
+        "matches_current": same_targets(profile, current),
+        "current_key": current.key,
+        "current_display_name": current.display_name,
     }
 
 

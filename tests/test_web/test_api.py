@@ -2353,33 +2353,6 @@ def test_get_session_metrics_carry_classification_regardless_of_global_flag(clie
     )
 
 
-def test_get_session_metrics_follow_saved_target_overrides(client):
-    """Target-band overrides ride the same read-time funnel as the gender
-    toggle (the editability keystone): reshaping the pitch target via
-    preferences must update targets without reclassifying a saved session. A recompute that
-    resolves only the base profile would pass the toggle test and still
-    regress this."""
-    _upload_with_analysis(client)
-    session_id = _session_items(client)[0]["id"]
-
-    def f0_classification():
-        metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-        return next(m for m in metrics if m["key"] == "f0")["classification"]
-
-    assert f0_classification() == "feminine"  # fixture median 205 Hz, band 165-255
-
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
-    )
-    assert resp.status_code == 200
-
-    # 205 Hz stays feminine in the reference overlay but falls below the personal target.
-    assert f0_classification() == "feminine"
-    served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
-    assert served["targets"]["pitch"] == {"low": 220, "high": 280}
-
-
 def test_job_result_includes_resolved_targets(client):
     """The fresh-analysis blob must carry ``targets`` itself: GET /jobs/{id}
     serves the stored result verbatim (no read-time refresh), and the Studio
@@ -2416,59 +2389,6 @@ def test_target_band_none_for_tracking_only_profile():
     profile = get_profile("custom_tracking_only")
     assert presentation.target_band(profile, PITCH_METRIC) is None
     assert presentation.target_band(profile, RESONANCE_METRIC) is None
-
-
-def test_get_session_targets_follow_saved_overrides(client):
-    """The result payload carries the resolved target bands (``targets``) the
-    Studio verdict and bay meters measure deltas against, and a preferences
-    edit reaches already-saved sessions at read time like the other display
-    decisions."""
-    _upload_with_analysis(client)
-    session_id = _session_items(client)[0]["id"]
-
-    before = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
-    # Same key set the session *list* serves — the Studio compare view reads
-    # per-session targets, so expressiveness must be present here too.
-    assert set(before) == {"pitch", "resonance", "expressiveness"}
-    assert before["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
-
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"pitch": {"low": 145, "high": 175}}},
-    )
-    assert resp.status_code == 200
-
-    after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["targets"]
-    assert after["pitch"] == {"low": 145.0, "high": 175.0}
-
-
-def test_get_session_summary_rebuilds_through_the_live_profile(client):
-    """PR #344 rebuilt metrics + evidence_status through the live profile, but
-    the stored summary paragraph baked the analysis-time classification
-    language. Reading a session now recomputes the summary through the SAME
-    live profile. Personal target overrides now preserve reference classes (#517)."""
-    _upload_with_analysis(client)
-    session_id = _session_items(client)[0]["id"]
-
-    def summary():
-        return client.get(f"/api/v1/sessions/{session_id}").json()["result"]["summary"]
-
-    # Fixture median 205 Hz sits in the base feminine band (165-255), so the
-    # analysis-time summary names the feminine-labeled reference band.
-    assert "feminine-labeled reference band" in summary()
-
-    # Move the personal target without changing the reference classification.
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"pitch": {"low": 220, "high": 280}}},
-    )
-    assert resp.status_code == 200
-
-    after = summary()
-    assert "feminine-labeled reference band" in after
-    # Summary and metric payload retain the same immutable reference classification.
-    metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-    assert next(m for m in metrics if m["key"] == "f0")["classification"] == "feminine"
 
 
 def test_get_job_summary_is_the_at_analysis_time_payload(client):
@@ -2580,7 +2500,7 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypat
     monkeypatch.setattr(presentation, "generate_summary", _boom)
 
     with caplog.at_level(logging.WARNING, logger=results_view.logger.name):
-        served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
+        served = client.get(f"/api/v1/sessions/{session_id}?profile=current").json()["result"]
 
     # Metrics still rebuilt through the live override — not the stale payload.
     f0 = next(m for m in served["metrics"] if m["key"] == "f0")

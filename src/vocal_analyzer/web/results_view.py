@@ -36,20 +36,34 @@ def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
     )
 
 
-def _current_effective_profile() -> VoiceGoalProfile:
-    """Resolve the effective profile for surfaces with no single result."""
+def _current_effective_profile(*, show_classification: bool | None = None) -> VoiceGoalProfile:
+    """Resolve the current goal profile with the current band overrides.
+
+    ``show_classification`` defaults to the config value. A web payload passes
+    True, because web payloads always carry the classification and the browser
+    applies the display preference.
+    """
     config = load_config()
     return resolve_effective_profile(
         get_profile(config.goal_profile),
         _preference_overrides(),
-        show_classification=config.show_classification,
+        show_classification=(
+            config.show_classification if show_classification is None else show_classification
+        ),
     )
 
 
 def _result_with_live_metrics(
-    stored: dict[str, Any] | None, session_id: str
+    stored: dict[str, Any] | None,
+    session_id: str,
+    *,
+    basis: presentation.ProfileBasis = "analysis",
 ) -> dict[str, Any] | None:
-    """Re-derive stored metric displays through the profile resolved now."""
+    """Re-derive stored metric displays through the profile the basis selects.
+
+    ``analysis`` presents the report against the profile it was analysed with,
+    ``current`` against the current goal profile (ADR 0007, point 4).
+    """
     if not isinstance(stored, dict):
         return stored
     analysis_payload = stored.get("analysis")
@@ -57,9 +71,15 @@ def _result_with_live_metrics(
         return stored
     try:
         result = AnalysisResult.from_dict(analysis_payload)
-        effective_profile = _effective_profile_for_result(result)
+        effective_profile, presented = presentation.saved_report_profile(
+            stored,
+            basis=basis,
+            analysed=_effective_profile_for_result(result),
+            current=_current_effective_profile(show_classification=True),
+        )
         refreshed = dict(stored)
         refreshed.update(presentation.present_metrics(result, effective_profile))
+        refreshed["presented_profile"] = presented
     except Exception:
         # Deliberate stale fallback: the display degrades to the frozen
         # at-analysis-time payload rather than a 500. ERROR, not warning — a
