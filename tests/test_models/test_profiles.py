@@ -97,6 +97,72 @@ def test_resolve_show_classification_off_empties_classify_metrics() -> None:
     assert resolved.metric_targets[PITCH_METRIC] is FEMININE_REFERENCE.metric_targets[PITCH_METRIC]
 
 
+@pytest.mark.parametrize(
+    ("profile", "pitch", "resonance"),
+    [
+        (FEMININE_REFERENCE, (165, 255), (1175, 1300)),
+        (MASCULINE_REFERENCE, (90, 155), (990, 1100)),
+        (ANDROGYNOUS_REFERENCE, (145, 175), (1100, 1175)),
+    ],
+)
+def test_reference_profile_target_bands(profile, pitch, resonance) -> None:
+    bands = profile.target_bands
+    assert (bands[PITCH_METRIC].low, bands[PITCH_METRIC].high) == pitch
+    assert (bands[RESONANCE_METRIC].low, bands[RESONANCE_METRIC].high) == resonance
+    assert (bands[EXPRESSIVENESS_METRIC].low, bands[EXPRESSIVENESS_METRIC].high) == (3.0, 6.0)
+
+
+@pytest.mark.parametrize(
+    ("profile", "value", "expected"),
+    [
+        (ANDROGYNOUS_REFERENCE, 144.9, "below"),
+        (ANDROGYNOUS_REFERENCE, 150.0, "in"),
+        (ANDROGYNOUS_REFERENCE, 170.0, "in"),
+        (ANDROGYNOUS_REFERENCE, 175.1, "above"),
+        (FEMININE_REFERENCE, 150.0, "below"),
+        (FEMININE_REFERENCE, 160.0, "below"),
+        (FEMININE_REFERENCE, 165.0, "in"),
+        (MASCULINE_REFERENCE, 155.0, "in"),
+        (MASCULINE_REFERENCE, 160.0, "above"),
+    ],
+)
+def test_pitch_target_state_by_profile(profile, value, expected) -> None:
+    assert profile.target_state(PITCH_METRIC, value) == expected
+
+
+def test_androgynous_target_is_wider_than_its_classification_bin() -> None:
+    """150 and 170 Hz are in the androgynous target but classify outside the bin."""
+    assert ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 150.0) == "in"
+    assert PITCH_RANGES.classify(150.0) == "masculine"
+    assert ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 170.0) == "in"
+    assert PITCH_RANGES.classify(170.0) == "feminine"
+
+
+def test_custom_profile_without_target_bands_has_no_targets() -> None:
+    profile = VoiceGoalProfile(
+        key="labels_only",
+        display_name="Labels only",
+        description="for tests",
+        metric_targets={PITCH_METRIC: PITCH_RANGES},
+        target_labels={PITCH_METRIC: "feminine"},
+        classify_metrics={PITCH_METRIC},
+    )
+    assert profile.target_state(PITCH_METRIC, 200.0) is None
+
+
+def test_target_bands_must_be_subset_of_target_labels() -> None:
+    with pytest.raises(ValueError, match="target_bands references metrics"):
+        VoiceGoalProfile(
+            key="bad_bands",
+            display_name="Bad bands",
+            description="for tests",
+            metric_targets={PITCH_METRIC: PITCH_RANGES},
+            target_labels={},
+            classify_metrics=frozenset(),
+            target_bands={PITCH_METRIC: PITCH_RANGES.feminine},
+        )
+
+
 def test_resolve_override_reshapes_target_band() -> None:
     resolved = resolve_effective_profile(
         FEMININE_REFERENCE,
@@ -127,7 +193,7 @@ def test_resolve_partial_override_keeps_base_edge() -> None:
     )
     band = resolved.target_bands[PITCH_METRIC]
     assert band.low == 150.0
-    assert band.high == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine.high
+    assert band.high == 255
 
 
 def test_resolve_targets_the_profiles_named_band() -> None:
@@ -149,10 +215,8 @@ def test_resolve_ignores_inverted_override() -> None:
         FEMININE_REFERENCE, {PITCH_METRIC: BandOverride(low=300.0, high=100.0)}
     )
     # Degenerate band is ignored — base band preserved.
-    assert (
-        resolved.target_bands[PITCH_METRIC]
-        == FEMININE_REFERENCE.metric_targets[PITCH_METRIC].feminine
-    )
+    band = resolved.target_bands[PITCH_METRIC]
+    assert (band.low, band.high) == (165, 255)
 
 
 def test_resolve_ignores_unknown_metric_override() -> None:
@@ -169,7 +233,7 @@ def test_resolve_high_only_override_keeps_base_low_edge() -> None:
     )
     band = resolved.target_bands[RESONANCE_METRIC]
     assert band.high == 1400.0
-    assert band.low == FEMININE_REFERENCE.metric_targets[RESONANCE_METRIC].feminine.low
+    assert band.low == 1175
 
 
 def test_resolve_override_on_untargeted_profile_is_noop() -> None:

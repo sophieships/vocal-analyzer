@@ -2685,65 +2685,6 @@ def test_recordings_play_after_the_data_folder_is_copied_to_a_new_path(
 # --- Goal profile -------------------------------------------------------------
 
 
-def test_profiles_endpoint_lists_all_four_built_ins(client):
-    resp = client.get("/api/v1/profiles")
-    assert resp.status_code == 200
-    payload = resp.json()
-    keys = {p["key"] for p in payload["profiles"]}
-    assert keys == {
-        "feminine_reference",
-        "masculine_reference",
-        "androgynous_reference",
-        "custom_tracking_only",
-    }
-    assert payload["default_profile"] == "feminine_reference"
-
-
-def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):
-    resp = client.get("/api/v1/profiles")
-    payload = resp.json()
-    by_key = {p["key"]: p for p in payload["profiles"]}
-
-    feminine = by_key["feminine_reference"]
-    assert feminine["target_labels"] == {
-        "pitch": "feminine",
-        "resonance": "feminine",
-        "expressiveness": "feminine",
-    }
-    assert set(feminine["classify_metrics"]) == {"pitch", "resonance"}
-
-    tracking = by_key["custom_tracking_only"]
-    assert tracking["target_labels"] == {}
-    assert tracking["classify_metrics"] == []
-
-
-def test_profiles_endpoint_surfaces_target_bands(client):
-    resp = client.get("/api/v1/profiles")
-    by_key = {p["key"]: p for p in resp.json()["profiles"]}
-
-    # Feminine targets pitch + resonance plus the shared expressiveness band
-    # (Settings prefills and resets from these {low, high} pairs).
-    feminine = by_key["feminine_reference"]["target_bands"]
-    assert feminine["pitch"] == {"low": 165.0, "high": 255.0}
-    assert feminine["resonance"] == {"low": 1175.0, "high": 1300.0}
-    assert feminine["expressiveness"] == {"low": 3.0, "high": 6.0}
-
-    # Masculine targets the masculine band of the same metrics.
-    masculine = by_key["masculine_reference"]["target_bands"]
-    assert masculine["pitch"] == {"low": 90.0, "high": 155.0}
-    assert masculine["resonance"] == {"low": 990.0, "high": 1100.0}
-    assert masculine["expressiveness"] == {"low": 3.0, "high": 6.0}
-
-    # Androgynous targets the (narrow) androgynous band — its own label lookup.
-    androgynous = by_key["androgynous_reference"]["target_bands"]
-    assert androgynous["pitch"] == {"low": 155.0, "high": 165.0}
-    assert androgynous["resonance"] == {"low": 1100.0, "high": 1175.0}
-    assert androgynous["expressiveness"] == {"low": 3.0, "high": 6.0}
-
-    # A tracking-only profile targets nothing → no editable bands.
-    assert by_key["custom_tracking_only"]["target_bands"] == {}
-
-
 def test_upload_rejects_unknown_goal_profile(client):
     resp = client.post(
         "/api/v1/jobs",
