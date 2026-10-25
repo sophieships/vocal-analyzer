@@ -59,6 +59,8 @@ export async function inputHashes(
 ): Promise<InputHashes> {
   const original = source.original ?? upload;
   const input = source.sha256 !== undefined ? source.sha256 : await sha256(original);
+  // A rerun of a session saved before its input was hashed records neither hash, as the server does.
+  if (input === null) return {input_sha256: null, stored_sha256: null, rerun_of: source.rerunOf ?? null};
   const stored = analysed === original && source.sha256 === undefined ? input : await sha256(analysed);
   return {input_sha256: input, stored_sha256: stored === input ? null : stored, rerun_of: source.rerunOf ?? null};
 }

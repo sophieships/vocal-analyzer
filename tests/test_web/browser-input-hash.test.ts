@@ -79,7 +79,7 @@ test('an over-length upload cut to the cap sends the original file as its input 
   app.dispose(); context.store.close();
 });
 
-test('a rerun of a session whose report has no provenance block sends a null input hash and the analysed file', async () => {
+test('a rerun of a session whose report has no provenance block sends null for both hashes', async () => {
   const {context} = await setup();
   context.runtime.analyze = async () => report;
   const app = createBrowserApplication(context);
@@ -88,7 +88,7 @@ test('a rerun of a session whose report has no provenance block sends a null inp
   const sent = stampingRuntime(context);
   const {job_id: rerun} = await app.rerunSession(id, {});
   assert.equal(await terminal(app, rerun), 'done');
-  assert.deepEqual(sent, [{input_sha256: null, stored_sha256: SOURCE_SHA256, rerun_of: id, runtime}]);
+  assert.deepEqual(sent, [{input_sha256: null, stored_sha256: null, rerun_of: id, runtime}]);
   app.dispose(); context.store.close();
 });
 
