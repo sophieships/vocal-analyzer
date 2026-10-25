@@ -5,8 +5,10 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import os
 import shlex
 import shutil
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -331,6 +333,44 @@ def test_every_bundled_source_file_selects_the_runtime_check(tmp_path: Path) -> 
             f"src/{name}" for name in archive.namelist() if name.startswith("vocal_analyzer/")
         ]
     assert "src/vocal_analyzer/exercises/library.py" in sources
+    assert [path for path in sources if not needs_browser_runtime([path])] == []
+
+
+# The native oracle steps' PYTHONPATH; their scripts run from spikes/praat_browser,
+# which puts that directory on sys.path too.
+ORACLE_PYTHONPATH = "src:.:web/browser-runtime:spikes/praat_browser"
+LOADED_REPO_FILES = """
+import json, sys
+from pathlib import Path
+import compare, fixtures, report, suite
+root = Path.cwd().resolve()
+files = set()
+for module in list(sys.modules.values()):
+    location = Path(getattr(module, "__file__", None) or "/").resolve()
+    if location.is_relative_to(root) and "site-packages" not in location.parts:
+        files.add(location.relative_to(root).as_posix())
+print(json.dumps(sorted(files)))
+"""
+
+
+def test_every_repo_file_the_native_oracle_imports_selects_the_runtime_check() -> None:
+    sources = json.loads(
+        subprocess.run(
+            [sys.executable, "-c", LOADED_REPO_FILES],
+            env={**os.environ, "PYTHONPATH": ORACLE_PYTHONPATH},
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+    )
+
+    assert {
+        "spikes/praat_browser/compare.py",
+        "benchmarks/__init__.py",
+        "tests/__init__.py",
+        "tests/helpers/__init__.py",
+        "tests/helpers/streaming_audio.py",
+    } <= set(sources)
     assert [path for path in sources if not needs_browser_runtime([path])] == []
 
 
