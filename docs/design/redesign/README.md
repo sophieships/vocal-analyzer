@@ -38,6 +38,7 @@ Taken from the Design System's component READMEs and the class names in its comp
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
+| Assessment (Practice) | `.va-assess` (kept from the practice drafts) | | |
 | BandScale | `.va-bs` (`data-metric`, `data-status`) | `--inline`, `--standing`, `--hero`; `--on-page` (on `--surface-0`); `--ref` (standing with reference underlay) | `__track`, `__rail`, `__ref`, `__band`, `__gap`, `__dot`, `__edge`, `__words`; status phrase `.va-bs-status` |
 | Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--circle`, `--dense` | |
 | Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |

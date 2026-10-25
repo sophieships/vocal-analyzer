@@ -63,7 +63,7 @@ Dark ("night ink") and light ("morning paper") are peers with their own values. 
 | status.in.ink / fill | #266A4B / #C4E2D2 | (4.7 on-fill; fill is 1.4 : 1 on white so a 10 px lozenge still reads) | 5.8 | 6.5 | 5.2 |
 | status.near.ink / fill | #66636F / #E4E2E9 | (4.6 on-fill) | 5.2 | 5.9 | 4.8 |
 | status.out.ink / fill | #4F58A6 / #DEE0F4 | (4.9 on-fill) | 5.7 | 6.4 | 5.2 |
-| metric.pitch.ink / line | #0A6C90 / #1F8DB8 | line: 3.4 / 3.8 / 3.1 | 5.3 | 5.9 | 4.8 |
+| metric.pitch.ink / line | #0A6C90 / #1A83AB | line: 3.8 / 4.3 / 3.5, and 3.1 on status.in.fill (the live zone) | 5.3 | 5.9 | 4.8 |
 | metric.resonance.ink / line | #785700 / #A47A05 | line: 3.5 / 3.9 / 3.2 | 5.9 | 6.6 | 5.4 |
 | metric.expressiveness.ink / line | #973C7C / #BB4F9B | line: 4.0 / 4.5 / 3.6 | 5.7 | 6.5 | 5.2 |
 | ref.1 / ref.2 / ref.3 | #1B1A21 at 5 % / 10 % / 16 % | reference-range underlay | | | |
@@ -71,9 +71,24 @@ Dark ("night ink") and light ("morning paper") are peers with their own values. 
 
 Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line is ≥ 3 : 1. Fills (`*.fill`) are only ever behind their own ink or behind text.1.
 
+**Essential graphics.** A trace, marker or boundary edge that carries a reading reaches 3 : 1 against the background it is drawn on, measured after alpha compositing, in both themes. A fill below 3 : 1 (the light in-zone, a band lozenge) carries an edge or a word that does reach it. `tests/test_web/graphic-contrast.test.mjs` composites each named graphic from `tokens.css` and checks it; a graphic added to a component gets a row there.
+
 ### 2.3 Rules
 
 - **One meaning per colour.** Ink as accent: controls (buttons filled; links and quiet buttons underlined with a 1.5 px line offset 3 px; nav underline; focus ring; switch-on; progress bars; the current transcript word at ink 20–25 % because it is a seek control). Because the accent is a neutral, the underline or fill is what says "pressable" — plain ink text is never a control, and a control is never plain ink text. Red: errors. Sage / stone / dusk: the one axis "relation to your band" — inside-or-closer / near-or-unchanged / outside-or-further; used on the band-scale fill and connector, the status word, the delta, and status chips, nowhere else. Sky / straw / plum: the metric, wherever it appears. Destructive buttons are **secondary** buttons with an honest label ("Delete recording"), never red.
+- **Roles.** Each thing on a surface takes its colour from its role:
+
+  | Role | Examples | Colour |
+  |---|---|---|
+  | A measured metric | the reading's number, its chart line and dot, the live trace and marker | the metric hue (sky, straw, plum) |
+  | Relation to the band | band-scale fill and connector, status word, delta, status chips | sage / stone / dusk, always with a word or a position |
+  | Instruction | a prescribed contour or syllable line, a target band, the current prompt and step | text.1–text.3, ref.*, band.lane |
+  | Reference | reference-range underlay, band edge numbers, axes | ref.*, text.3, line |
+  | Progress | progress bars, the on-contour or step count, the undo life line | accent (ink) or text.1 |
+  | Action | buttons, links, the circles, focus | accent (ink) |
+  | Error | error notices and field errors | error.* |
+
+  A prescribed shape fills sage only while the voice is inside it (PRACTICE.md); before and between takes it is neutral. Inside is never colour alone: the lozenge fills and the status word says "inside", or the marker sits within the zone.
 - **Reference ranges** are one neutral at three opacities, ordered along the scale, with the words *masculine · androgynous · feminine* beside them. No hue is attached to any end. They draw for pitch and resonance only: expressiveness gets no reference underlay, because its ranges are not gendered. They draw only when gender coding is on, and Practice's live gauge has its own per-surface default of **off** (the existing per-surface override), because a word at the bottom of a live gauge is not what a nervous person needs while speaking.
 - **Hue is never the only carrier.** Inside = filled lozenge; outside = connector whose length is the distance; practice vs reading on charts = dashed vs solid; A vs B in compare = full vs the same hue at opacity 0.45.
 - **No hairlines between sections.** `line` is for control edges and chart baselines. Separation is surface steps and space.

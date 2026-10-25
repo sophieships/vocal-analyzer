@@ -34,7 +34,11 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
   `--line-2` (hairlines).
 - **Text:** `--chalk` (primary), `--fog` (secondary), `--fog-2` (dim labels).
 - **Signal:** `--amber-fill` / `--amber-ink` / `--amber-deep` (primary action),
-  `--mint*` (on-target), `--rust` (off / error), `--azure`.
+  `--mint*` (on-target), `--rust` (off / error), `--azure`. Traces, markers and
+  band edges drawn on the page use the `-ink` steps (`--amber-ink`,
+  `--mint-ink`) or `--fog-2`, which reach 3:1 on `--ink` in both themes; the
+  `-fill` steps are for fills behind text. Prescribed targets and reference
+  numbers are neutral (`--fog-2`, `--fog`), never mint.
 - **Formant tracks:** `--f1` / `--f2` / `--f3` (timeline + vowel space).
 - **Gender classification:** `--class-masculine` / `--class-androgynous` /
   `--class-feminine` (classification text; AA on `--ink` and `--raise` in both
