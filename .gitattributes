@@ -41,6 +41,10 @@ web/browser-speech/*-LICENSE linguist-vendored
 *.png binary
 *.ico binary
 *.whl binary
+# xz-compressed fixtures: the redacted job results scripts/redact_sidecars.py writes.
+*.xz binary
+# Browser backups (.vab): a binary header, a JSON manifest, then recording bytes.
+*.vab binary
 
 # Size classes for repo-gates size.
 # The docs-site page template that scripts/build_docs.py renders into the served help pages.
