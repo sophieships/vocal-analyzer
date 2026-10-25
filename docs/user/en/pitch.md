@@ -54,7 +54,7 @@ The **Perception spectrum** places your median pitch against these bands, in {{ 
 | Androgynous | {{ pitch_androgynous_low }} | {{ pitch_androgynous_high }} |
 | Feminine | {{ pitch_feminine_low }} | {{ pitch_feminine_high }} |
 
-The masculine and feminine bands are the typical speaking-pitch ranges of adult men and women given in a clinical measurement handbook (Baken 2000, from measurements of young adults by Fitch and Holbrook in 1970). The androgynous band is the gap between those two ranges. It marks the space between typical adult male and female speaking pitch; no study measured it as the range listeners hear as androgynous.
+The masculine and feminine bands are typical speaking-pitch ranges of adult men and women. The androgynous band is the gap between those two ranges. It marks the space between typical adult male and female speaking pitch; no study measured it as the range listeners hear as androgynous.
 
 The edges are approximate. A clinical review gives about 145–175 Hz as a gender-neutral range, and the lowest average pitch reported as heard as female ranges from 155 to 180 Hz depending on the study ([Davies 2015](/docs/sources#davies-2015); [Wolfe 1990](/docs/sources#wolfe-1990)). In one listener study, formants mattered most between 145 and 165 Hz ([Gelfer 2013](/docs/sources#gelfer-2013)). The often-quoted 145–165 Hz ambiguous range ([Schwarz 2023](/docs/sources#schwarz-2023)) was first taken from the overlap between measured male and female pitch ranges, and its authors later found that the range in which listeners disagree is wider ([Dacakis 2007](/docs/sources#dacakis-2007)). The bands have not been tested with listeners; see [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
