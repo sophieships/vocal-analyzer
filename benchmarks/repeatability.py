@@ -1,6 +1,6 @@
 """Measure how far the headline metrics move when one recording is re-encoded.
 
-Each public-seed corpus entry is analysed as its normalized 44.1 kHz WAV (the
+Each public-seed corpus entry is analysed as its normalized 16 kHz WAV (the
 reference), analysed a second time, transcoded to MP3 at two bitrates and
 resampled to three rates. The spread of each variant against the reference is the
 evidence for the band-edge tolerance documented in

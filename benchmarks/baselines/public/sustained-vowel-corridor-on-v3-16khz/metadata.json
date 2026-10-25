@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "on",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "bench/1030-16khz-rebless",
+    "dirty": false,
+    "sha": "01c94c5228da251926a7b74fcf8a6ed5afebe082",
+    "short_sha": "01c94c52"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-10-24T21:56:31.284244+00:00"
+}

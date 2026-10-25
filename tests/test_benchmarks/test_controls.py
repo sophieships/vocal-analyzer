@@ -150,7 +150,7 @@ def test_room_response_variant_normalizes_loud_input(monkeypatch, tmp_path: Path
 
 def test_mulaw_transcode_invokes_ffmpeg(monkeypatch, tmp_path: Path) -> None:
     calls: list[list[str]] = []
-    monkeypatch.setattr(controls, "_require_ffmpeg", lambda: "ffmpeg")
+    monkeypatch.setattr(controls, "require_ffmpeg", lambda: "ffmpeg")
     monkeypatch.setattr(
         controls.subprocess,
         "run",

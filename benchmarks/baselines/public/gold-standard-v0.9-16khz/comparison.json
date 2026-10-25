@@ -1,0 +1,33 @@
+{
+  "baseline_name": "gold-standard-v0.9-16khz",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/third-gold-standard/20261024T215631Z-01c94c52",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 2
+  },
+  "total_files": 49,
+  "warnings": [
+    {
+      "actual": 0.364,
+      "allowed": 0.5,
+      "comparator": "voice_quality_offline",
+      "delta": 0.6855588499999999,
+      "entry_id": "synthetic-vq-breathy-a",
+      "expected": 1.04955885,
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent"
+    },
+    {
+      "actual": 0.974,
+      "allowed": 0.603687175,
+      "comparator": "voice_quality_offline",
+      "delta": 1.4407487,
+      "entry_id": "synthetic-vq-rough-a",
+      "expected": 2.4147487,
+      "kind": "comparator_delta",
+      "metric": "voice_quality.shimmer_local_percent"
+    }
+  ]
+}
