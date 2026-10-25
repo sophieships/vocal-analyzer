@@ -5,7 +5,8 @@ import * as F from '../recordings-format';
 import * as C from './compare-logic';
 import {readViewState, writeViewState} from '../view-storage';
 import * as J from '../job-rows';
-import {uploadQueue, type UploadEntry} from '../upload-queue';
+import {uploadQueue} from '../upload-queue';
+import {jobRow, patchJobState, queueFailures, runningJobs} from './library-job-rows';
 type ErroredSession = J.FailedJob;
 export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void }
 interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
@@ -152,48 +153,12 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     });
   }
 
-  // An analysis this page started that is still uploading, waiting or running:
-  // a row with its state, not selectable until it is a saved session.
-  function jobRow(id: string, entry: UploadEntry) {
-    var rowState: J.JobRowState = entry.status === "queued" ? "queued" : "analyzing";
-    return el("div", {
-      class: "lib-row lib-row-job",
-      attrs: { "data-job-id": id, "data-row-state": rowState, role: "listitem" },
-      children: [el("div", {
-        class: "lib-row-main lib-row-errmain min-w-0 flex-1",
-        children: [
-          el("span", { class: "font-600 truncate block", text: entry.filename }),
-          el("span", { class: "lib-row-state block mt-0.5", text: J.stateLabel(rowState), attrs: { "data-job-state": "" } }),
-        ],
-      })],
-    });
-  }
-
-  // The page's failed uploads and analyses that the loaded errored list does
-  // not carry yet, as failed jobs.
-  function queueFailures() {
-    var listed: Record<string, boolean> = {};
-    state.errored.forEach(function (e) { listed[e.id] = true; });
-    var failed: Array<{job: J.FailedJob; hasJob: boolean}> = [];
-    uploadQueue.jobs.forEach(function (entry, id) {
-      if (entry.status !== "error" || listed[id]) return;
-      failed.push({ job: { id: id, filename: entry.filename, error: entry.message, code: entry.code }, hasJob: entry.hasJob });
-    });
-    return failed;
-  }
-
-  function runningJobs() {
-    var running: Array<[string, UploadEntry]> = [];
-    uploadQueue.jobs.forEach(function (entry, id) { if (entry.status !== "error") running.push([id, entry]); });
-    return running;
-  }
-
   // The failed-analysis group renders below the saved sessions under its own
   // quiet heading, so errored takes are visible without reordering or diluting
   // the saved-session list (#348).
   function renderErrored() {
     if (!host) return;
-    var fromQueue = queueFailures();
+    var fromQueue = queueFailures(state.errored);
     if (!state.errored.length && !fromQueue.length) return;
     host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
     var list = el("div", { class: "lib-list", attrs: { role: "list" } });
@@ -389,23 +354,6 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
     render();
   }
 
-  // A running job's first progress turns Queued into Analyzing; only that
-  // row's state text changes, so the rail keeps its scroll and focus.
-  function patchJobState(jobId: string) {
-    if (!host) return;
-    var entry = uploadQueue.jobs.get(jobId);
-    var rows = host.querySelectorAll<HTMLElement>(".lib-row-job");
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getAttribute("data-job-id") !== jobId || !entry) continue;
-      var rowState: J.JobRowState = entry.status === "queued" ? "queued" : "analyzing";
-      if (rows[i].getAttribute("data-row-state") === rowState) return;
-      rows[i].setAttribute("data-row-state", rowState);
-      var label = rows[i].querySelector("[data-job-state]");
-      if (label) label.textContent = J.stateLabel(rowState);
-      return;
-    }
-  }
-
   function setActive(sessionId: string | null) {
     if (!host) return;
     var changed = state.activeId !== (sessionId || null);
@@ -447,7 +395,7 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       // A job that finishes or fails reloads the list: it is now a saved
       // session, or the server lists the failure itself.
       uploadQueue.subscribe(function (event) {
-        if (event.type === "progress") { patchJobState(event.id); return; }
+        if (event.type === "progress") { if (host) patchJobState(host, event.id); return; }
         // A retried job leaves its failed row, loaded or the queue's own, for a Queued one.
         if (event.type === "retried") { if (!removeErrored(event.id)) render(); return; }
         render();
