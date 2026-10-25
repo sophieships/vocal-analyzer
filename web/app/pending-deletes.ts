@@ -11,9 +11,9 @@
 import { el } from './shared/dom-helpers';
 import { applicationMode } from './application/bootstrap';
 
-export const UNDO_DELAY_MS = 8000;
+const UNDO_DELAY_MS = 8000;
 
-export interface DeferredDelete {
+interface DeferredDelete {
   /** Namespaced ids the item hides while pending, e.g. "session:<id>". */
   keys: string[];
   kind: 'recording' | 'practice';
@@ -29,7 +29,7 @@ export interface DeferredDelete {
   failed?(error: unknown): void;
 }
 
-export interface PendingDeletesEnv {
+interface PendingDeletesEnv {
   window: Window;
   document: Document;
   delayMs: number;

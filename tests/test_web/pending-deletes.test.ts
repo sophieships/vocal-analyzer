@@ -12,7 +12,7 @@ const modules = async () => ({
   ...await import('../../web/app/pending-deletes'),
   ...await import('../../web/app/application/http'),
 });
-type DeferredDelete = import('../../web/app/pending-deletes').DeferredDelete;
+type DeferredDelete = Parameters<ReturnType<typeof import('../../web/app/pending-deletes').createPendingDeletes>['defer']>[0];
 
 // A clock the test advances by hand; nothing runs until it does.
 function fakeClock() {
