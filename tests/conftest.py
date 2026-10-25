@@ -28,7 +28,7 @@ def _refuse_live_data_root() -> None:
     """Fail the run if any durable store still resolves the real user directories."""
     from platformdirs import user_config_dir
 
-    from vocal_analyzer.cli.config import get_config_path
+    from vocal_analyzer.config import get_config_path
     from vocal_analyzer.storage import paths
     from vocal_analyzer.web.preferences import get_preferences_path
 

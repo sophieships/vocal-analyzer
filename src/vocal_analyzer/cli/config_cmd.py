@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import typer
 
-from vocal_analyzer.cli.config import (
+from vocal_analyzer.cli.display import console
+from vocal_analyzer.config import (
     get_config_path,
     load_config,
     update_errored_job_retention_days,
@@ -13,7 +14,6 @@ from vocal_analyzer.cli.config import (
     update_whisper_backend,
     update_whisper_model,
 )
-from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, validate_profile_key
 

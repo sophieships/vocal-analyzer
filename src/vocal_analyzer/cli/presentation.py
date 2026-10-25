@@ -1,6 +1,6 @@
 """Resolve CLI presentation using the shared scalar and structured preferences."""
 
-from vocal_analyzer.cli.config import UserConfig, load_config
+from vocal_analyzer.config import UserConfig, load_config
 from vocal_analyzer.models.profiles import (
     BandOverride,
     VoiceGoalProfile,

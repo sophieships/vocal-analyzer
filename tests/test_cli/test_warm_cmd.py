@@ -9,7 +9,7 @@ import pytest
 from typer.testing import CliRunner
 
 from vocal_analyzer.cli.app import app
-from vocal_analyzer.cli.config import UserConfig
+from vocal_analyzer.config import UserConfig
 
 runner = CliRunner()
 

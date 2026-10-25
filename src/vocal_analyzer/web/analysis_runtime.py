@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Final, Literal
 
-from vocal_analyzer.cli.config import load_config
+from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
 from vocal_analyzer.engine.analyzer import AnalysisConfig, AnalysisWorkspace, SpeakerEmbeddingData
 from vocal_analyzer.engine.audio import (

@@ -10,7 +10,7 @@ from typer.testing import CliRunner
 from tests.test_cli.test_display import _make_result as make_analysis_result
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
-from vocal_analyzer.cli.config import UserConfig
+from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -229,7 +229,7 @@ def test_analyze_command_rejects_unknown_speaker_similarity_method() -> None:
 
 def test_analyze_command_falls_back_to_user_config_goal_profile(monkeypatch) -> None:
     """When --goal-profile is omitted, the persisted UserConfig value wins."""
-    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.config import UserConfig
 
     captured = {}
 
@@ -255,7 +255,7 @@ def test_analyze_command_flag_overrides_persisted_user_config(monkeypatch) -> No
     this pins the chain's actual precedence so a future refactor that
     flips the operator order is caught immediately.
     """
-    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.config import UserConfig
 
     captured = {}
 

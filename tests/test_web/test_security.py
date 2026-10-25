@@ -277,7 +277,7 @@ def test_multipart_upload_with_key_streams_body_through_middleware(
     # Hermetic config/prefs, mirroring the test_api client fixture: the plan
     # step resolves the effective profile via load_config()/load_preferences().
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: tmp_path / "config.toml",
     )
     monkeypatch.setattr(

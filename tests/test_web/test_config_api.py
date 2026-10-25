@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
-from vocal_analyzer.cli.config import UserConfig, load_config
+from vocal_analyzer.config import UserConfig, load_config
 
 
 def test_config_endpoint_returns_user_preferences(client):
@@ -43,7 +43,7 @@ def test_config_endpoint_reports_capabilities(client):
 def test_update_config_persists_partial_update(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -59,7 +59,7 @@ def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, mo
     user's choice; only a save that names a profile does."""
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -80,7 +80,7 @@ def test_goal_profile_stays_unchosen_until_a_save_names_one(client, tmp_path, mo
 def test_update_config_toggles_show_classification(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -97,7 +97,7 @@ def test_saved_analysis_defaults_reach_the_config_analysis_settings(
     """Analysis defaults saved through PUT /config are what uploads submit."""
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -124,7 +124,7 @@ def test_update_config_rejects_a_pitch_floor_above_the_saved_ceiling(
 ):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -138,7 +138,7 @@ def test_update_config_rejects_a_pitch_floor_above_the_saved_ceiling(
 def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 
@@ -151,7 +151,7 @@ def test_update_config_rejects_invalid_model(client, tmp_path, monkeypatch):
 def test_update_config_rejects_invalid_backend(client, tmp_path, monkeypatch):
     config_path = tmp_path / "config.toml"
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.get_config_path",
+        "vocal_analyzer.config.get_config_path",
         lambda: config_path,
     )
 

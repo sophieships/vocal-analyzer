@@ -76,7 +76,7 @@ assert 'voice_quality_perception' not in result['metric_evidence']
 
 
 def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypatch, sine_200hz):
-    from vocal_analyzer.cli.config import UserConfig
+    from vocal_analyzer.config import UserConfig
     from vocal_analyzer.engine.transcription import WhisperNotAvailableError
     from vocal_analyzer.pipeline import analysis_settings_payload
     from vocal_analyzer.web import analysis_runtime as runtime

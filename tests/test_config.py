@@ -1,4 +1,4 @@
-"""Tests for the CLI user config module."""
+"""Tests for the user config module."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from vocal_analyzer.cli.config import (
+from vocal_analyzer.config import (
     UserConfig,
     get_config_path,
     load_config,
@@ -79,7 +79,7 @@ def test_load_config_malformed_file_falls_back(
     config_path = tmp_path / "config.toml"
     config_path.write_text("this is = not valid = toml\n", encoding="utf-8")
 
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.config"):
         result = load_config(config_path)
 
     assert result == UserConfig()
@@ -94,7 +94,7 @@ def test_load_config_unknown_model_falls_back(
     config_path = tmp_path / "config.toml"
     config_path.write_text('whisper_model = "huge"\n', encoding="utf-8")
 
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.config"):
         result = load_config(config_path)
 
     assert result.whisper_model == DEFAULT_MODEL
@@ -109,7 +109,7 @@ def test_load_config_unknown_backend_falls_back(
     config_path = tmp_path / "config.toml"
     config_path.write_text('whisper_backend = "gpu-but-spicy"\n', encoding="utf-8")
 
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.config"):
         result = load_config(config_path)
 
     assert result.whisper_backend == DEFAULT_BACKEND
@@ -153,7 +153,7 @@ def test_get_config_path_uses_platformdirs(monkeypatch: pytest.MonkeyPatch) -> N
     fake_dir = "/tmp/fake-config-dir"
     monkeypatch.delenv("VOCAL_ANALYZER_CONFIG_DIR", raising=False)
     monkeypatch.setattr(
-        "vocal_analyzer.cli.config.user_config_dir",
+        "vocal_analyzer.config.user_config_dir",
         lambda _app: fake_dir,
     )
 
@@ -180,7 +180,7 @@ def test_load_config_unknown_goal_profile_falls_back(
         encoding="utf-8",
     )
 
-    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.cli.config"):
+    with caplog.at_level(logging.WARNING, logger="vocal_analyzer.config"):
         loaded = load_config(config_path)
 
     assert loaded.goal_profile == DEFAULT_PROFILE_KEY

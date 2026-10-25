@@ -43,7 +43,7 @@ from tests.helpers.web_api import (
     _upload_with_analysis,
 )
 from vocal_analyzer.cli import enrollment_cmd
-from vocal_analyzer.cli.config import UserConfig
+from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.engine.neural.speaker_embedding import AudioTooShortError, InferenceFailedError
