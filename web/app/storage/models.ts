@@ -5,9 +5,8 @@
 import { ApplicationError } from '../application/contracts';
 import { sha256 } from './blobs';
 import { request, transaction } from './database';
-import type { BrowserStore } from './store';
 import { missing } from './types';
-import type { ModelArtifact, Staging } from './types';
+import type { BrowserStore, ModelArtifact, Staging } from './types';
 
 export async function putModel(store: BrowserStore, model: Omit<ModelArtifact, 'blobId' | 'byteLength' | 'mediaType'>, blob: Blob): Promise<ModelArtifact> {
   if (await sha256(blob) !== model.sha256) throw new ApplicationError('MODEL_CHECKSUM', 'Downloaded model checksum does not match its manifest.');

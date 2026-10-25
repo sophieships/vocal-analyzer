@@ -2,9 +2,8 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
-import type { BrowserStore } from './store';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
-import type { PreferencesSnapshot, StoredJob, StoredSession } from './types';
+import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
 export const ARCHIVE_LIMITS = { bytes: 2 * 1024 ** 3, manifestBytes: 16 * 1024 ** 2, artifacts: 10_000, artifactBytes: 128 * 1024 ** 2 };

@@ -7,7 +7,7 @@ import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './interchange';
-import type { BrowserStore } from './store';
+import type { BrowserStore } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
 /** The client-supplied take, without the id, the stamp, the retention count and the analysis link. */
