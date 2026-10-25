@@ -3,6 +3,7 @@
 Canvas: "Studio redesign" (Design artifact), built on the Session 0 design system (tokens.css and the Design System component stylesheet, copied into the canvas under ds/vocal-analyzer; classes in `README.md`). Revised once against the Session 2 critique checklist (see "Revision 2" at the end).
 
 ## Library
+- Routes: `#studio` is the library, full width at every width. `#studio/<id>` is one reading. Opening Studio never opens the latest recording by itself; a "Latest: …" link at the top of the library opens it.
 - Grouped by week (This week / Last week / Earlier), newest first, day in each row.
 - Search over names and transcript words; one filter: All / Recordings / Practice.
 - Rows: name, date sentence, inline pitch band-scale, value in status ink, always-visible overflow.
@@ -12,7 +13,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - Phone: library and reading are two screens; push from the right over --dur-sheet; "‹ Library" and system back restore scroll and focus.
 
 ## Reading (default visible)
-1. Desktop top row: library rail (own scroll, 640 px) beside the transport card, headline and three hero band-scales.
+1. Desktop top row: the library rail (full height and sticky, with its own scroll) beside the transport card, headline and three hero band-scales. On a phone the reading has no rail; Back returns to the library.
 2. Headline in second person, past tense, about the personal band only (never reference words). Provenance line "Bands from your feminine reference profile. Edit bands".
 3. Three hero band-scales, one per row (label / value / 16 px status left, scale right). Reference underlay + one honesty line only when gender coding is on; per-page switch.
 4. Timeline spans the full 1120 px frame below both columns — the largest object on the page: waveform, pitch lane and resonance lane (both bands shaded), phrase lane (phrase consistency as % inside the pitch band), words lane. Full zoom shows phrase text; Phrase zoom shows words. Keyboard seek (←/→ 1 s, Shift 5 s) is documented in the timeline's explain control, not a caption.
