@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import datetime
 from typing import NotRequired, TypedDict
 
@@ -394,11 +393,6 @@ def render_analysis(
     # The Summary panel is data-only prose; per-metric guidance lives in the
     # metric tooltips.
     console.print(Panel(summary, title="Summary", border_style="green"))
-
-
-def render_json(result: AnalysisResult) -> None:
-    """Render analysis result as JSON to stdout."""
-    console.print_json(json.dumps(result.to_dict(), indent=2))
 
 
 def render_comparison(

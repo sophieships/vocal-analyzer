@@ -23,7 +23,7 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 
 ## Analyse from the command line
 
-`vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that Studio and Home show, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format json`, `md` or `html` with `--output <file>` also writes a report file, which is a separate copy.
+`vocal-analyzer analyze` saves each analysis, with a copy of the audio, in the same library that Studio and Home show, so it appears there and in `vocal-analyzer history`. `--no-save` skips saving and `--no-save-audio` saves the result without the audio. `--format json`, `md` or `html` with `--output <file>` also writes a report file, which is a separate copy. `--format json` prints the saved report: `analysis` holds the results and `provenance` records the sha256 of the file you gave, the settings, the goal profile with your target overrides, and the app version and revision that produced it.
 
 Every analysis uses the saved analysis defaults from Settings → **Analysis defaults**. These options change them for one run:
 

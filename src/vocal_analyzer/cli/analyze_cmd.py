@@ -9,8 +9,8 @@ from typing import Annotated
 
 import typer
 
-from vocal_analyzer.cli.display import console, render_analysis, render_json, render_markdown
-from vocal_analyzer.cli.presentation import load_presentation_profile
+from vocal_analyzer.cli.display import console, render_analysis, render_markdown
+from vocal_analyzer.cli.presentation import load_preference_overrides, load_presentation_profile
 from vocal_analyzer.config import load_config
 
 # Only the light, always-needed names are imported at module scope: the typer
@@ -164,7 +164,10 @@ def analyze(
         AudioTooShortError,
         UnusableAudioError,
     )
+    from vocal_analyzer.engine.neural.manifest import compute_sha256
+    from vocal_analyzer.installed_runtime import runtime_descriptor
     from vocal_analyzer.native_inference import analyze_file
+    from vocal_analyzer.pipeline import ProvenanceInput, analysis_settings_payload, provenance_block
     from vocal_analyzer.summaries.interpreter import generate_summary
 
     if output is not None and output_format not in ("md", "html"):
@@ -258,15 +261,35 @@ def analyze(
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1) from None
 
+    # Mirror the web path (web/results_view): render every metric value,
+    # but drop the reference-band (gender-coding) classification when the
+    # shared show_classification toggle is off. resolve_effective_profile
+    # with show_classification=False empties classify_metrics, so the
+    # display builders below render value-only rows and neutral bands.
+    overrides = load_preference_overrides()
+    display_profile = load_presentation_profile(
+        resolved_profile, config=user_config, overrides=overrides
+    )
+    # ADR 0004: the JSON output and the saved session carry the same report.
+    report = {
+        "analysis": result.to_dict(),
+        "provenance": provenance_block(
+            result,
+            analysis_settings=analysis_settings_payload(
+                config, model=user_config.whisper_model, backend=user_config.whisper_backend
+            ),
+            profile=display_profile,
+            provenance=ProvenanceInput(
+                runtime=runtime_descriptor(),
+                input_sha256=compute_sha256(audio_file),
+                profile_overrides=overrides,
+            ),
+        ),
+    }
+
     if output_format == "json":
-        render_json(result)
+        console.print_json(json.dumps(report, indent=2))
     else:
-        # Mirror the web path (web/results_view): render every metric value,
-        # but drop the reference-band (gender-coding) classification when the
-        # shared show_classification toggle is off. resolve_effective_profile
-        # with show_classification=False empties classify_metrics, so the
-        # display builders below render value-only rows and neutral bands.
-        display_profile = load_presentation_profile(resolved_profile, config=user_config)
         metrics = build_metric_displays(result, goal_profile=display_profile)
         summary = generate_summary(result, profile=display_profile)
         if output_format == "md":
@@ -312,7 +335,7 @@ def analyze(
                 status="done",
                 phase="done",
                 message="Complete",
-                result={"analysis": result.to_dict()},
+                result=report,
             )
             storage.create(session)
             if not no_save_audio:

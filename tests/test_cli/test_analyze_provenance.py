@@ -1,0 +1,89 @@
+"""The analyze command stamps the ADR 0004 provenance block on its report."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tests.helpers.cli_analyze import _redirect_store
+from vocal_analyzer.cli.app import app
+from vocal_analyzer.web.preferences import Preferences, TargetOverride, save_preferences
+
+runner = CliRunner()
+
+FIXTURES = Path(__file__).resolve().parents[2] / "spikes" / "fixtures"
+WAV_SHA256 = "7862eb2cccb56875910f6bf46f9b8d26dac36e7672829aabe3956b0837ae122e"
+MP3_SHA256 = "5d325fe53bbcbd53d1357ecb39227046174ad372d66206c8f885ad257722888e"
+
+
+@pytest.fixture(autouse=True)
+def _own_config_dir(tmp_path, monkeypatch) -> None:
+    """Saved preferences stay with the test that saved them."""
+    monkeypatch.setenv("VOCAL_ANALYZER_CONFIG_DIR", str(tmp_path / "config"))
+
+
+def _printed_report(output: str) -> dict:
+    """The JSON report printed first; a save message may follow it."""
+    report, _ = json.JSONDecoder().raw_decode(output.lstrip())
+    return report
+
+
+def test_json_output_and_saved_session_carry_the_same_block(tmp_path, monkeypatch) -> None:
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(
+        app, ["analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json"]
+    )
+
+    assert result.exit_code == 0, result.output
+    report = _printed_report(result.output)
+    block = report["provenance"]
+    assert set(block) == {
+        "method_versions",
+        "analysis_settings",
+        "input_sha256",
+        "stored_sha256",
+        "runtime",
+        "profile",
+    }
+    assert block["input_sha256"] == WAV_SHA256
+    assert block["stored_sha256"] is None
+    assert block["runtime"]["kind"] == "installed"
+    assert block["profile"]["key"] == "feminine_reference"
+    assert block["profile"]["overrides"] == {}
+    assert block["analysis_settings"]["goal_profile"] == "feminine_reference"
+    assert block["analysis_settings"]["sibilant_method"] == "energy"
+    assert report["analysis"]["pitch"]["median"] > 0
+
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert len(jobs) == 1
+    assert jobs[0].result == report
+
+
+def test_block_records_the_saved_band_overrides() -> None:
+    save_preferences(Preferences(target_overrides={"pitch": TargetOverride(low=150.0, high=190.0)}))
+
+    result = runner.invoke(
+        app,
+        ["analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json", "--no-save"],
+    )
+
+    assert result.exit_code == 0, result.output
+    profile = _printed_report(result.output)["provenance"]["profile"]
+    assert profile["overrides"] == {"pitch": {"low": 150.0, "high": 190.0}}
+    assert profile["target_bands"]["pitch"] == {"low": 150.0, "high": 190.0}
+
+
+def test_input_hash_is_of_the_file_as_given_before_decoding() -> None:
+    result = runner.invoke(
+        app,
+        ["analyze", str(FIXTURES / "cmu-slt-a0001-mono.mp3"), "--format", "json", "--no-save"],
+    )
+
+    assert result.exit_code == 0, result.output
+    block = _printed_report(result.output)["provenance"]
+    assert block["input_sha256"] == MP3_SHA256
+    assert block["stored_sha256"] is None
