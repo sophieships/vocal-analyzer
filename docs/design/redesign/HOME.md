@@ -43,4 +43,4 @@ Phone first screen (760 px above the tab bar) holds the headline, all three stan
 - Icons beyond the fourteen: `chevron-down` (practice day), `grip-vertical` (drag handle), `arrow-up` / `arrow-down` (reorder), `plus` (add block).
 - `--scrim` token (dark rgba(6,5,10,.62), light rgba(27,26,33,.38)), shared with Session 5.
 - Delta glyph and wordmark drawn with classes rather than SVG presentation attributes.
-- Demo near margins used on the canvas (pitch 10 Hz, resonance 25 Hz, expressiveness 0.3 ST) are placeholders; the analyzer's per-metric margin decides.
+- Demo near margins used on the canvas (pitch 10 Hz, resonance 25 Hz, expressiveness 0.3 ST) are placeholders. The analyzer serves the per-metric margin with the result (#905), and the status phrase comes from the shared function in DESIGN.md §4; the client holds no margin constants.

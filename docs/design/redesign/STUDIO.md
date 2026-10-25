@@ -41,7 +41,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - Warnings sit in the slot of the missing part (timeline, transcript), not in a top status line.
 - No audio = player says so; play and Re-analyze disabled; reading complete.
 - Gender coding off = underlays, reference words and the honesty line go; personal bands stay everywhere, including the timeline lanes.
-- Low confidence (new) = hollow dot + shaded plausible span on the band-scale, hedged status ("about 15 Hz under"), "Lower confidence" chip, reason in the explain sheet under "In this recording".
+- Low confidence (new) = hollow dot + shaded plausible span on the band-scale, hedged status ("near your band, about 15 Hz under", from the shared status-phrase function in DESIGN.md §4), "Lower confidence" chip, reason in the explain sheet under "In this recording".
 
 ## Proposed additions to the design system
 - ExplainControl variant with a four-step evidence-tier mark inside the pill.

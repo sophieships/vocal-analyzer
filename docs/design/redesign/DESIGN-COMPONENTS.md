@@ -11,11 +11,13 @@ The one idiom for "my value against my band". Parts, in drawing order:
 3. **Band** — the person's band as a lozenge on the rail: surface.2 with a 1 px inset `line` edge; **filled with status.in.fill and no edge when the value is inside**. Edge numbers in label style under each end (card and hero sizes).
 4. **Connector** — a 2 px line from the dot to the nearest band edge when the value is outside: status.near colour within the near margin, status.out beyond it. Its length *is* the distance.
 5. **Dot** — the value, a circle in the metric hue with a surface.1 ring so it separates from the band.
-6. **Value and status word** — the number in the metric hue; the status phrase in the status colour ("inside your band", "near your band", "12 Hz under your band").
+6. **Value and status word** — the number in the metric hue; the status phrase in the status colour ("inside your band", "near your band, 15 Hz under", "46 Hz under your band").
 
 **Scale.** The band ± one band width, clamped to the metric's supported range, so the band sits in the middle third. If the value falls outside that, the scale extends on that side to include it plus 10 %, and the edge numbers say so. The live variant fixes its scale for the whole take (band ± one width, at least 80–320 Hz for pitch) and pins an off-scale value at the end as a half-dot with a chevron; the number always tells the truth.
 
 **Status.** In: inside the band, inclusive edges. Near: outside the band by no more than the per-metric near margin the analyzer defines — a bounded margin that the UI reads from the result, never a constant of its own; an arbitrarily large overshoot is never near. Out: anything further. No band (tracking-only profile): rail and dot only, no lozenge, no status word, caption "no band".
+
+**Status phrases.** One shared function generates them for every surface (#905); no surface writes its own. Inside: "inside your band". Near: "near your band, 15 Hz under". Out: "46 Hz under your band" ("over" likewise). At low confidence "about" goes before the number ("near your band, about 15 Hz under"). Within the band-edge tolerance (`docs/design/band-edge-tolerance.md`) the phrase is "at the edge of your band". The near margins are served by the analyzer with the result; the client holds no margin constants.
 
 **Sizes.**
 

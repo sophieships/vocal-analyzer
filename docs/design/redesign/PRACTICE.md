@@ -8,7 +8,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 
 1. **Live gauge: vertical** (Session 0's recommendation). Pitch up = up. The band is a full-width zone that fills sage while the value is inside. At arm's length the zone's fill tells you "in" vs "not in". When you're outside, the band edge you need to reach lights up as a 4 px full-width line (stone when near, dusk when out), so direction ("go up" / "go down") reads from across a room. In the light theme the gauge sits on a white bed (surface.1, radius 16), and the in-zone carries a 1.5 px sage edge at 60 %.
 2. **Trace and gauge are one object.** Time runs left to right on the pitch axis, and the marker is the right-hand end of the last 8 s. "Now" sits at 86 % of the width in free practice. In contour exercises it sits at 62 %, so the next 3 s of the target path show ahead of the marker. Outside the band, a 3 px connector runs from the marker to the nearest edge.
-3. **The readout sits above the plot, never over it** (a refinement of Session 0). Sizes are 96 px on phone and 128 px on desktop, with tabular figures. The live state is a **pill**: 38 px tall, 21 px / 600, status fill behind status ink ("inside your band", "near your band", "14 Hz under your band"), with a 160 ms background cross-fade. The compact variant (Both, landscape) is 30 px tall. Flicker rules:
+3. **The readout sits above the plot, never over it** (a refinement of Session 0). Sizes are 96 px on phone and 128 px on desktop, with tabular figures. The live state is a **pill**: 38 px tall, 21 px / 600, status fill behind status ink ("inside your band", "near your band, 8 Hz under", "46 Hz under your band", from the shared status-phrase function in DESIGN.md §4), with a 160 ms background cross-fade. The compact variant (Both, landscape) is 30 px tall. Flicker rules:
    - The marker and the trace move at the packet rate.
    - The number re-renders only on a move of 2 Hz or more, or every 200 ms.
    - The pill and the zone fill change only after a state has held for 150 ms.
@@ -117,7 +117,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 
 ## Open for implementation
 
-- The near margin on the live gauge comes from the analyzer per metric. The prototype uses 12 Hz as a stand-in.
+- The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
 - Phone tab-bar Start needs a reachable equivalent on Home and Studio. Session 5 owns the shell.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
 - The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.

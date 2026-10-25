@@ -10,9 +10,10 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 
 - Your pitch sat inside your band.
 - Your pitch sat 12 Hz under your band.
-- Your resonance sat near your band.
+- Your resonance sat near your band, 15 Hz under.
 - Your pitch and resonance both sat inside your bands.
-- Live: inside your band · 9 Hz over your band · near your band
+- Live: inside your band · 46 Hz over your band · near your band, 9 Hz over
+- Status phrases (one shared function, DESIGN.md §4): inside your band · near your band, 15 Hz under · 46 Hz under your band · about before the number at low confidence · at the edge of your band within the band-edge tolerance
 - Delta: 11 Hz toward your band since last time · steady · 4 Hz further from your band
 - No band: Your pitch was 181 Hz. (nothing more)
 
