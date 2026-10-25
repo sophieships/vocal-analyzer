@@ -121,3 +121,36 @@ def test_hidden_classification_changes_the_report_not_the_stamp(tmp_path, monkey
         "target_directions": {"pitch": "up", "resonance": "up", "expressiveness": "center"},
         "overrides": {},
     }
+
+
+def test_provenance_flag_prints_the_stored_block_after_the_table(tmp_path, monkeypatch) -> None:
+    store = _redirect_store(tmp_path, monkeypatch)
+
+    result = runner.invoke(app, ["analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--provenance"])
+
+    assert result.exit_code == 0, result.output
+    table_end = result.output.index("\n{")
+    assert "Voice Analysis Results" in result.output[:table_end]
+    printed = _printed_report(result.output[table_end:])
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert printed == jobs[0].result["provenance"]
+    assert printed["input_sha256"] == WAV_SHA256
+
+
+def test_provenance_flag_with_json_output_prints_one_report() -> None:
+    result = runner.invoke(
+        app,
+        [
+            "analyze",
+            str(FIXTURES / "cmu-slt-a0001.wav"),
+            "--format",
+            "json",
+            "--provenance",
+            "--no-save",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    report, end = json.JSONDecoder().raw_decode(result.output.lstrip())
+    assert report["provenance"]["input_sha256"] == WAV_SHA256
+    assert result.output.lstrip()[end:].strip() == ""

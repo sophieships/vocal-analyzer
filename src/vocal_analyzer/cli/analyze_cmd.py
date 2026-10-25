@@ -100,6 +100,16 @@ def analyze(
         Path | None,
         typer.Option("--output", "-o", help="Output file path for md or html format."),
     ] = None,
+    show_provenance: Annotated[
+        bool,
+        typer.Option(
+            "--provenance",
+            help=(
+                "Also print the provenance block (input hash, settings, profile, "
+                "app revision) as JSON. --format json always includes it."
+            ),
+        ),
+    ] = False,
     no_preprocess: Annotated[
         bool,
         typer.Option(
@@ -313,6 +323,8 @@ def analyze(
             console.print(f"[green]HTML report saved to:[/green] {out_path}", soft_wrap=True)
         else:
             render_analysis(result, summary, metrics=metrics)
+        if show_provenance:
+            console.print_json(json.dumps(report["provenance"], indent=2))
 
     # Save to history unless --no-save
     if not no_save:
