@@ -71,7 +71,7 @@ def test_session_embedding_write_failure_completes_the_job_and_records_it(client
     assert payload["error"] is None
     assert payload["speaker_vector_error"] == {
         "code": "speaker_vector_save_failed",
-        "message": "The speaker vector could not be saved: disk full",
+        "message": "The speaker vector could not be saved (OSError).",
     }
     assert not analysis_runtime._get_job_store().session_embedding_path(job_id).exists()
 

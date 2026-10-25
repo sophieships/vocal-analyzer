@@ -17,6 +17,11 @@ from vocal_analyzer.storage.enrollments import Enrollment
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web import analysis_runtime, session_embedding_sidecar, similarity_trajectory
 
+SAVE_FAILURE = {
+    "code": "speaker_vector_save_failed",
+    "message": "The speaker vector could not be saved (OSError).",
+}
+
 
 def _sidecar(
     vector: tuple[float, ...],
@@ -209,7 +214,7 @@ def test_similarity_trajectory_recomputes_a_vector_whose_save_failed(client):
     store = analysis_runtime._get_job_store()
     store.update(
         "take-2",
-        speaker_vector_error={"code": "speaker_vector_save_failed", "message": "disk full"},
+        speaker_vector_error=SAVE_FAILURE,
     )
     sound = parselmouth.Sound(np.zeros(16_000), sampling_frequency=16_000)
     embedding = (np.array([0.6, 0.8]), "wespeaker_voxceleb_resnet34", "LM")
@@ -238,7 +243,7 @@ def test_similarity_trajectory_counts_a_failed_vector_it_cannot_recompute(client
     _seed_trajectory((("take-1", 1, _sidecar((1.0, 0.0))), ("take-2", 2, None)))
     analysis_runtime._get_job_store().update(
         "take-2",
-        speaker_vector_error={"code": "speaker_vector_save_failed", "message": "disk full"},
+        speaker_vector_error=SAVE_FAILURE,
     )
     sound = parselmouth.Sound(np.zeros(16_000), sampling_frequency=16_000)
 
@@ -254,7 +259,4 @@ def test_similarity_trajectory_counts_a_failed_vector_it_cannot_recompute(client
 
     assert [point["session_id"] for point in body["points"]] == ["take-1"]
     assert body["unavailable_session_count"] == 1
-    assert client.get("/api/v1/jobs/take-2").json()["speaker_vector_error"] == {
-        "code": "speaker_vector_save_failed",
-        "message": "disk full",
-    }
+    assert client.get("/api/v1/jobs/take-2").json()["speaker_vector_error"] == SAVE_FAILURE

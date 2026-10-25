@@ -97,7 +97,7 @@ test('a failure saving the speaker vector completes the job without it and recor
     assert.equal(await terminal(app, id), 'done');
     const job = await app.getJob(id);
     assert.equal(job.error, null);
-    assert.deepEqual(job.speaker_vector_error, {code: 'speaker_vector_save_failed', message: 'The speaker vector could not be saved: Speaker history could not be saved.'});
+    assert.deepEqual(job.speaker_vector_error, {code: 'speaker_vector_save_failed', message: 'The speaker vector could not be saved (Error).'});
     assert.deepEqual((await app.listSessions()).items.map(item => item.id), [id]);
     assert.equal(await context.store.getSetting('speaker-embeddings'), undefined);
   } finally { app.dispose(); speaker.dispose(); context.store.close(); }

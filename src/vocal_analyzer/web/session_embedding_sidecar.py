@@ -29,10 +29,14 @@ logger = logging.getLogger(__name__)
 
 
 def save_failure(exc: BaseException) -> dict[str, str]:
-    """The job's record of a speaker vector that could not be saved."""
+    """The job's record of a speaker vector that could not be saved.
+
+    The message names only the exception class: the job is readable over the
+    API, so paths and driver errors stay in the log.
+    """
     return {
         "code": CODE_SPEAKER_VECTOR_SAVE_FAILED,
-        "message": f"The speaker vector could not be saved: {exc}",
+        "message": f"The speaker vector could not be saved ({type(exc).__name__}).",
     }
 
 

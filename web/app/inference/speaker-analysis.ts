@@ -9,10 +9,13 @@ import type { BrowserSpeakerHistory } from './speaker-history';
 import { asPipelineEmbedding, SPEAKER_IDENTITY } from './speaker-identity';
 import type { SpeakerEmbedding } from './speaker-identity';
 
-/** The job's record of a speaker vector that could not be saved; the next similarity read recomputes it. */
+/**
+ * The job's record of a speaker vector that could not be saved; the next similarity read recomputes it.
+ * The message names only the error class, the same shape as the installed app's; the log keeps the error.
+ */
 const speakerVectorFailure = (error: unknown): ErrorInfo => ({
   code: 'speaker_vector_save_failed',
-  message: `The speaker vector could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+  message: `The speaker vector could not be saved (${error instanceof Error ? error.name : typeof error}).`,
 });
 
 /**

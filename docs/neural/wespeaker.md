@@ -94,8 +94,9 @@ short audio or a failed write never fails the acoustic analysis.
 When the vector cannot be saved, the installed app and the browser version
 both complete the job as `done` without it and record the failure in the
 job's `speaker_vector_error` (`{"code": "speaker_vector_save_failed",
-"message": ...}`, returned by `GET /api/v1/jobs/{id}` and kept on the browser's
-stored job). The next similarity-trajectory read recomputes that session's
+"message": "The speaker vector could not be saved (OSError)."}`, returned by
+`GET /api/v1/jobs/{id}` and kept on the browser's stored job). The message
+names only the error class; the full error goes to the log. The next similarity-trajectory read recomputes that session's
 vector from its stored audio, saves it and clears the field; until then, or if
 recomputing fails, the session counts towards `unavailable_session_count`.
 
