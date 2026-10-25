@@ -104,7 +104,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
           if (!owned) controller.abort();
         }, () => controller.abort());
       }, 20_000);
-      let task = analysisTask(id, claim);
+      let task = analysisTask(id, claim, ctx.identity);
       if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
       const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
       const session: Contracts['Session'] = {
@@ -227,7 +227,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
-    async rerunSession(id, settings) { const ctx = await contextForUse(); const {session: original, provenance} = await ctx.store.getSessionRecord(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: provenance.input_sha256 ?? null, rerunOf: id}); },
+    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result.provenance?.input_sha256 ?? null, rerunOf: id}); },
     async submitHeldJob(id) { const {store} = await contextForUse(); const job = await store.getJob(id); if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id); void run(id); return {job_id: id}; },
     async getJob(id) { return (await contextForUse()).store.getJob(id); },
     async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },

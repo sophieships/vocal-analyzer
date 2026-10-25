@@ -17,9 +17,14 @@ export function jobProvenance(
   return {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences}, runtime, models, ...input};
 }
 
-/** The worker task for a claimed job, built from the provenance the job saved when it was created. */
+/**
+ * The worker task for a claimed job, built from the provenance the job saved when it was created.
+ * The block names `runtime`, the runtime that runs the job, which differs from the saved one when a
+ * held job runs after an update.
+ */
 export function analysisTask(
   jobId: string, claim: { job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance },
+  runtime: AnalysisProvenance['runtime'],
 ): AnalysisTask {
   return {
     jobId, requestId: crypto.randomUUID(), generation: claim.generation,
@@ -31,7 +36,7 @@ export function analysisTask(
     provenance: {
       input_sha256: claim.provenance.input_sha256 ?? null, stored_sha256: claim.provenance.stored_sha256 ?? null,
       rerun_of: claim.provenance.rerun_of ?? null,
-      runtime: {kind: 'browser', runtime_id: claim.provenance.runtime.id, runtime_manifest_sha256: claim.provenance.runtime.version},
+      runtime: {kind: 'browser', runtime_id: runtime.id, runtime_manifest_sha256: runtime.version},
     },
   };
 }
@@ -54,6 +59,8 @@ export async function inputHashes(
 ): Promise<InputHashes> {
   const original = source.original ?? upload;
   const input = source.sha256 !== undefined ? source.sha256 : await sha256(original);
+  // A rerun of a session saved before its input was hashed records neither hash, as the server does.
+  if (input === null) return {input_sha256: null, stored_sha256: null, rerun_of: source.rerunOf ?? null};
   const stored = analysed === original && source.sha256 === undefined ? input : await sha256(analysed);
   return {input_sha256: input, stored_sha256: stored === input ? null : stored, rerun_of: source.rerunOf ?? null};
 }

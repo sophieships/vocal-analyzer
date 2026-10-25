@@ -1,6 +1,8 @@
 import { ApplicationError } from '../application/contracts';
 import { storageError } from './blobs';
 import { readableSummaryOf, STORE_NAMES } from './types';
+import { currentSessionRow } from './session-provenance';
+import type { LegacySessionRow } from './session-provenance';
 import type { StoreName, StoredJob } from './types';
 
 export function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -14,7 +16,7 @@ export async function jobRows(jobs: IDBObjectStore): Promise<StoredJob[]> {
   return (await request<Array<StoredJob | null>>(jobs.getAll())).filter((row): row is StoredJob => row !== null);
 }
 export async function openDatabase(factory: IDBFactory, name: string): Promise<IDBDatabase> {
-  const opening = factory.open(name, 4);
+  const opening = factory.open(name, 5);
   opening.onupgradeneeded = event => {
     for (const store of STORE_NAMES) {
       if (!opening.result.objectStoreNames.contains(store)) opening.result.createObjectStore(store);
@@ -31,21 +33,25 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
         entry.continue();
       };
     }
-    if (event.oldVersion < 2) {
-      for (const name of ['sessions', 'jobs']) {
-        const cursor = opening.transaction!.objectStore(name).openCursor();
-        cursor.onsuccess = () => {
-          const entry = cursor.result;
-          if (!entry) return;
-          const row = entry.value;
-          if (typeof row === 'object' && row !== null && !Object.hasOwn(row, 'audioType')) {
-            row.audioType = row.audioId === null ? null : '';
-            entry.update(row);
-          }
-          entry.continue();
-        };
-      }
-    }
+    // Each store's rows are rewritten by one cursor: a second cursor over the same store would read
+    // rows as they were before the first one's updates and write them back over those updates.
+    const rewrite = (name: StoreName, change: (row: Record<string, unknown>) => object | null) => {
+      const cursor = opening.transaction!.objectStore(name).openCursor();
+      cursor.onsuccess = () => {
+        const entry = cursor.result;
+        if (!entry) return;
+        const row = typeof entry.value === 'object' && entry.value !== null ? change(entry.value) : null;
+        if (row) entry.update(row);
+        entry.continue();
+      };
+    };
+    const withAudioType = (row: Record<string, unknown>) => {
+      if (event.oldVersion >= 2 || Object.hasOwn(row, 'audioType')) return null;
+      return { ...row, audioType: row.audioId === null ? null : '' };
+    };
+    if (event.oldVersion < 2) rewrite('jobs', withAudioType);
+    // ADR 0004: a session's provenance moves from beside its report into the report's provenance block.
+    if (event.oldVersion < 5) rewrite('sessions', row => currentSessionRow((withAudioType(row) ?? row) as LegacySessionRow, 'keep'));
     if (event.oldVersion < 3) {
       const summaries = opening.transaction!.objectStore('session_summaries');
       const cursor = opening.transaction!.objectStore('sessions').openCursor();
@@ -65,7 +71,10 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
       if (blocked) opening.result.close();
       else resolve(opening.result);
     };
-    opening.onerror = () => reject(opening.error);
+    // A newer build has upgraded the database past the version this page knows; opening it changes nothing.
+    opening.onerror = () => reject(opening.error?.name === 'VersionError'
+      ? new ApplicationError('STORAGE_NEWER', 'This page is older than your saved data. Reload to get the current version.')
+      : opening.error);
     opening.onblocked = () => {
       blocked = true;
       reject(new ApplicationError('STORAGE_BLOCKED', 'Close other Vocal Analyzer tabs, then reload to upgrade storage.'));

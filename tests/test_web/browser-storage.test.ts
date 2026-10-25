@@ -16,7 +16,7 @@ import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
 // A job's provenance carries the config and preferences a retry analyzes with.
 const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
 
-test('save, reload, audio, immutable provenance, and deletion survive database reopen', async () => {
+test('save, reload, audio, and deletion survive database reopen', async () => {
   const { store, options, blobs } = await setup();
   await saved(store);
   store.close();
@@ -24,7 +24,6 @@ test('save, reload, audio, immutable provenance, and deletion survive database r
   assert.deepEqual(await reopened.getSession('one'), session('one'));
   assert.equal(await (await reopened.sessionAudio('one')).text(), 'recording');
   assert.equal((await reopened.sessionAudio('one')).type, 'audio/wav');
-  assert.deepEqual((await reopened.getSessionRecord('one')).provenance, provenance);
   await reopened.deleteSession('one');
   assert.equal(blobs.files.size, 0);
   assert.deepEqual(await reopened.listSessionSummaries(), []);
@@ -157,7 +156,7 @@ test('quota failure never publishes the new job or harms existing recordings', a
   store.close();
 });
 
-test('archive transfer preserves recording/report/provenance/references/preferences/practice atomically', async () => {
+test('archive transfer preserves recording/report/references/preferences/practice atomically', async () => {
   const source = await setup();
   await saved(source.store);
   await source.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 0);
@@ -167,7 +166,6 @@ test('archive transfer preserves recording/report/provenance/references/preferen
   const target = await setup();
   assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
   assert.deepEqual(await target.store.getSession('one'), await source.store.getSession('one'));
-  assert.deepEqual((await target.store.getSessionRecord('one')).provenance, provenance);
   assert.equal(await (await target.store.sessionAudio('one')).text(), 'recording');
   assert.deepEqual(await target.store.getSetting('speaker-references'), await source.store.getSetting('speaker-references'));
   assert.deepEqual(await target.store.getSetting('practice-records'), [{ id: 'practice', score: null }]);
@@ -630,7 +628,7 @@ test('completed analysis atomically records the models that produced its report'
   const models = [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }];
   assert.equal(await store.completeJob('modeled', claim!.generation, 'owner', session('modeled'), models), true);
   models[0].version = 'changed-after-save';
-  assert.deepEqual((await store.getSessionRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
+  assert.deepEqual((await store.getSessionRecord('modeled')).models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
   assert.deepEqual((await store.getJobRecord('modeled')).provenance.models, [{ id: 'speaker', version: 'LM', sha256: 'a'.repeat(64) }]);
   store.close();
 });
@@ -712,7 +710,7 @@ test('selective export carries only the selected recordings and their speaker ve
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 5);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 6);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
     upgrade.onerror = () => reject(upgrade.error);

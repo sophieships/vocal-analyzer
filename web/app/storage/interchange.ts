@@ -2,6 +2,9 @@ import { ApplicationError, validate } from '../application/contracts';
 import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
+import { EMBEDDINGS_KEY, REFERENCES_KEY, mergePreferences, mergeSetting } from './import-merge';
+import { currentSessionRow } from './session-provenance';
+import type { LegacySessionRow } from './session-provenance';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
@@ -12,16 +15,18 @@ interface Artifact { id: string; byteLength: number; mediaType: string; sha256: 
 type ArchivedJob = Pick<StoredJob, 'job' | 'audioId' | 'audioType' | 'provenance' | 'sessionId'>;
 interface Manifest {
   format: 'vocal-analyzer-backup';
-  /** Version 2 added `jobs`; a version-1 backup has none. */
-  version: 1 | 2;
-  sessions: StoredSession[];
+  /**
+   * Version 2 added `jobs`; a version-1 backup has none. Version 3 moved session provenance into the
+   * report's block (ADR 0004): a version-3 session row carries `provenance` only when the build that
+   * wrote it could not convert it, and every version's rows are read through the same conversion.
+   */
+  version: 1 | 2 | 3;
+  sessions: LegacySessionRow[];
   jobs?: ArchivedJob[];
   preferences: PreferencesSnapshot['value'];
   settings: Array<{ key: string; value: unknown }>;
   artifacts: Artifact[];
 }
-const EMBEDDINGS_KEY = 'speaker-embeddings';
-const REFERENCES_KEY = 'speaker-references';
 const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
 export function validateJson(value: unknown, depth = 0): void {
@@ -68,10 +73,10 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   if (snapshot.sessions.length + snapshot.jobs.length > ARCHIVE_LIMITS.artifacts) invalid('Export contains too many recordings. Export a smaller selection.');
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
-  for (const row of snapshot.sessions) validate('Session', row.session);
-  for (const row of snapshot.jobs) validate('Job', row.job);
+  // Rows go through the importer's conversion, so a backup holds only rows the importer accepts.
+  snapshot.sessions = snapshot.sessions.map(row => { validate('Session', row.session); return currentSessionRow(row, 'reject'); });
+  for (const row of snapshot.jobs) { validate('Job', row.job); validateProvenance(row.provenance); }
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
-    validateProvenance(row.provenance);
     if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
     const blob = await store.blobs.get(row.audioId);
     if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A recording exceeds the archive artifact limit.');
@@ -79,7 +84,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     parts.push(blob);
   }
   const { jobs, ...rest } = snapshot;
-  const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 2, ...rest, ...(jobs.length ? { jobs } : {}), artifacts };
+  const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 3, ...rest, ...(jobs.length ? { jobs } : {}), artifacts };
   validateJson(manifest);
   const body = JSON.stringify(manifest);
   const envelope = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
@@ -106,7 +111,7 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   try { manifest = JSON.parse(envelope.body); }
   catch { invalid('Backup contents are not valid JSON.'); }
   validateJson(manifest);
-  if (!manifest || manifest.format !== 'vocal-analyzer-backup' || ![1, 2].includes(manifest.version)) invalid('Backup version is unsupported.');
+  if (!manifest || manifest.format !== 'vocal-analyzer-backup' || ![1, 2, 3].includes(manifest.version)) invalid('Backup version is unsupported.');
   manifest.jobs ??= [];
   if (!Array.isArray(manifest.sessions) || !Array.isArray(manifest.jobs)
     || manifest.sessions.length + manifest.jobs.length > ARCHIVE_LIMITS.artifacts
@@ -132,7 +137,8 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   const used = new Set<string>();
   for (const row of manifest.sessions) {
     if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
-    validate('Session', row.session); validateProvenance(row.provenance);
+    validate('Session', row.session);
+    currentSessionRow(row, 'reject');
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);
     if ((row.audioId === null ? row.audioType !== null : typeof row.audioType !== 'string' || row.audioType.length > 200)
@@ -173,48 +179,6 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   return { manifest, artifacts: artifactBlobs };
 }
 
-/*
- * Import merge rules. The browser keeps no modification time per field, so data already saved here
- * may be newer than the backup, and an import never replaces it:
- * - Preferences: a field the destination already has keeps its value. The backup fills only absent
- *   display fields, layout surfaces, per-surface display fields and per-metric target overrides.
- * - Speaker vectors: only rows for sessions this import publishes. Vectors for skipped, deleted or
- *   absent sessions are dropped, so an import never brings back data of a deleted recording.
- * - Speaker references: a backup reference is added when no local reference has the same name.
- * - Any other setting (app config, practice records): written only when the key is absent here.
- * - A practice record or speaker reference deleted here has a tombstone and is never imported, from a
- *   backup of any age.
- */
-type Preferences = PreferencesSnapshot['value'];
-function mergePreferences(local: Preferences, imported: Preferences): Preferences {
-  const value: Preferences = structuredClone(local);
-  for (const section of ['display', 'layout', 'target_overrides'] as const) {
-    if (imported[section]) Object.assign(value, { [section]: { ...imported[section], ...local[section] } });
-  }
-  if (imported.surface_display) {
-    const surfaces = { ...imported.surface_display, ...local.surface_display };
-    for (const surface of Object.keys(surfaces)) surfaces[surface] = { ...imported.surface_display[surface], ...local.surface_display?.[surface] };
-    value.surface_display = surfaces;
-  }
-  return value;
-}
-function mergeSetting(key: string, local: unknown, imported: unknown, published: Set<string>): unknown {
-  if (key === EMBEDDINGS_KEY) {
-    if (local !== undefined && !Array.isArray(local)) return undefined;
-    const rows = (local ?? []) as Array<{ session_id: string }>;
-    const additions = (imported as Array<{ session_id: string }>)
-      .filter(row => published.has(row.session_id) && !rows.some(existing => existing.session_id === row.session_id));
-    return additions.length ? [...rows, ...additions] : undefined;
-  }
-  if (local === undefined) return imported;
-  if (key === REFERENCES_KEY && Array.isArray(local) && Array.isArray(imported)) {
-    const names = new Set(local.map(row => row?.name));
-    const additions = imported.filter(row => typeof row?.name === 'string' && !names.has(row.name));
-    return additions.length ? [...local, ...additions] : undefined;
-  }
-  return undefined;
-}
-
 export async function importArchive(
   store: BrowserStore, blob: Blob, options: { duplicates?: 'error' | 'skip' },
 ): Promise<{ imported: number; skipped: number }> {
@@ -242,7 +206,7 @@ export async function importArchive(
         }
         return true;
       };
-      const accepted: StoredSession[] = [];
+      const accepted: LegacySessionRow[] = [];
       for (const row of manifest.sessions) if (await acceptable(row.session.id)) accepted.push(row);
       const acceptedJobs: ArchivedJob[] = [];
       for (const row of manifest.jobs!) if (await acceptable(row.sessionId, row.job.id)) acceptedJobs.push(row);
@@ -252,7 +216,7 @@ export async function importArchive(
       const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
       await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
       for (const row of accepted) {
-        await request(sessions.add({ ...row, audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+        await request(sessions.add({ ...currentSessionRow(row, 'reject'), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
         await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
       // No analysis runs for a restored job. One that was queued, running or held comes back as an

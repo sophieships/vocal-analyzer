@@ -7,6 +7,7 @@ import { ANALYSIS_MAX_SECONDS, startAnalysisWithinCap } from '../../web/app/appl
 import { recordingFile } from '../../web/app/application/wav';
 import { request, transaction } from '../../web/app/storage/database';
 import type { StoredJob } from '../../web/app/storage/types';
+import type { AnalysisTask } from '../../web/app/worker/scheduler';
 
 const hash = async (blob: Blob) => createHash('sha256').update(new Uint8Array(await blob.arrayBuffer())).digest('hex');
 // sha256 of the six bytes "source", which the fixture runtime expects every analysed file to hold.
@@ -20,18 +21,33 @@ function terminal(app: ReturnType<typeof createBrowserApplication>, id: string):
   });
 }
 
-test('an upload records the sha256 of its bytes, and a rerun keeps it and names the session it reruns', async () => {
+const runtime = {kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: '1'};
+
+/** The fixture runtime answering as the worker does: the report's provenance block carries the task's hashes. */
+function stampingRuntime(context: Awaited<ReturnType<typeof setup>>['context']): Array<AnalysisTask['provenance']> {
+  const sent: Array<AnalysisTask['provenance']> = [];
+  context.runtime.analyze = async task => {
+    sent.push(task.provenance);
+    const {input_sha256, stored_sha256, rerun_of} = task.provenance;
+    return {...report, provenance: {method_versions: {}, analysis_settings: {}, input_sha256, stored_sha256, ...(rerun_of ? {rerun_of} : {}),
+      runtime: {kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: 'b'.repeat(64), application_sha256: 'c'.repeat(64)},
+      profile: {key: 'feminine_reference', target_bands: {}, target_directions: {}, overrides: {}}}};
+  };
+  return sent;
+}
+
+test('an upload sends the sha256 of its bytes to the worker, and a rerun keeps it and names the session it reruns', async () => {
   const {context} = await setup();
+  const sent = stampingRuntime(context);
   const app = createBrowserApplication(context);
   const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
   assert.equal(await terminal(app, id), 'done');
-  const saved = (await context.store.getSessionRecord(id)).provenance;
-  assert.deepEqual([saved.input_sha256, saved.stored_sha256, saved.rerun_of], [SOURCE_SHA256, null, null]);
-
   const {job_id: rerun} = await app.rerunSession(id, {adaptive_pitch: false});
   assert.equal(await terminal(app, rerun), 'done');
-  const again = (await context.store.getSessionRecord(rerun)).provenance;
-  assert.deepEqual([again.input_sha256, again.stored_sha256, again.rerun_of], [SOURCE_SHA256, null, id]);
+  assert.deepEqual(sent, [
+    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: null, runtime},
+    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: id, runtime},
+  ]);
   app.dispose(); context.store.close();
 });
 
@@ -45,9 +61,9 @@ test('a held take records its hash when it is saved, before it is analysed', asy
   app.dispose(); context.store.close();
 });
 
-test('an over-length upload cut to the cap records the original file as its input and the cut file as stored, through a rerun too', async () => {
+test('an over-length upload cut to the cap sends the original file as its input and the cut file as stored, through a rerun too', async () => {
   const {context} = await setup();
-  context.runtime.analyze = async () => report;
+  const sent = stampingRuntime(context);
   const app = createBrowserApplication(context);
   const rate = 8000;
   const frames = (ANALYSIS_MAX_SECONDS + 30) * rate;
@@ -55,49 +71,35 @@ test('an over-length upload cut to the cap records the original file as its inpu
   const long = recordingFile([samples.buffer], frames, rate, 'long.wav');
   const accepted = await startAnalysisWithinCap(app, long, {}, () => true);
   assert.equal(await terminal(app, accepted!.job_id), 'done');
-  const kept = await context.store.sessionAudio(accepted!.job_id);
-  const saved = (await context.store.getSessionRecord(accepted!.job_id)).provenance;
-  assert.equal(saved.input_sha256, await hash(long));
-  assert.equal(saved.stored_sha256, await hash(kept));
-  assert.notEqual(saved.stored_sha256, saved.input_sha256);
-
   const {job_id: rerun} = await app.rerunSession(accepted!.job_id, {});
   assert.equal(await terminal(app, rerun), 'done');
-  const again = (await context.store.getSessionRecord(rerun)).provenance;
-  assert.deepEqual([again.input_sha256, again.stored_sha256], [await hash(long), await hash(kept)]);
+  const kept = await hash(await context.store.sessionAudio(accepted!.job_id));
+  assert.notEqual(kept, await hash(long));
+  assert.deepEqual(sent.map(task => [task.input_sha256, task.stored_sha256]), [[await hash(long), kept], [await hash(long), kept]]);
   app.dispose(); context.store.close();
 });
 
-test('a rerun of a session saved before inputs were hashed records a null input hash and the analysed file', async () => {
+test('a rerun of a session whose report has no provenance block sends null for both hashes', async () => {
   const {context} = await setup();
+  context.runtime.analyze = async () => report;
   const app = createBrowserApplication(context);
   const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
   assert.equal(await terminal(app, id), 'done');
-  await transaction(context.store.database, ['sessions'], 'readwrite', async tx => {
-    const row = await request<Record<string, Record<string, unknown>>>(tx.objectStore('sessions').get(id));
-    delete row.provenance.input_sha256; delete row.provenance.stored_sha256; delete row.provenance.rerun_of;
-    await request(tx.objectStore('sessions').put(row, id));
-  });
+  const sent = stampingRuntime(context);
   const {job_id: rerun} = await app.rerunSession(id, {});
   assert.equal(await terminal(app, rerun), 'done');
-  const again = (await context.store.getSessionRecord(rerun)).provenance;
-  assert.deepEqual([again.input_sha256, again.stored_sha256, again.rerun_of], [null, SOURCE_SHA256, id]);
+  assert.deepEqual(sent, [{input_sha256: null, stored_sha256: null, rerun_of: id, runtime}]);
   app.dispose(); context.store.close();
 });
 
-test('the analysis task carries the job hashes and runtime identity to the worker', async () => {
+test('a held job run after a runtime update names the runtime that runs it', async () => {
   const {context} = await setup();
-  const sent: unknown[] = [];
-  context.runtime.analyze = async task => { sent.push(task.provenance); return report; };
+  const sent = stampingRuntime(context);
   const app = createBrowserApplication(context);
-  const {job_id: id} = await app.startAnalysis(new File(['source'], 'voice.wav'), {});
+  const {job_id: id} = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');
+  context.identity = {id: 'updated-runtime', version: '2'};
+  await app.submitHeldJob(id);
   assert.equal(await terminal(app, id), 'done');
-  const {job_id: rerun} = await app.rerunSession(id, {});
-  assert.equal(await terminal(app, rerun), 'done');
-  const runtime = {kind: 'browser', runtime_id: 'test-runtime', runtime_manifest_sha256: '1'};
-  assert.deepEqual(sent, [
-    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: null, runtime},
-    {input_sha256: SOURCE_SHA256, stored_sha256: null, rerun_of: id, runtime},
-  ]);
+  assert.deepEqual(sent.map(task => task.runtime), [{kind: 'browser', runtime_id: 'updated-runtime', runtime_manifest_sha256: '2'}]);
   app.dispose(); context.store.close();
 });

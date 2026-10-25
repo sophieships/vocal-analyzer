@@ -41,6 +41,9 @@ output carry a top-level `provenance` object beside `analysis`:
   explicit entry for every key in `engine/method_versions.py` (defaults made explicit). The engine field
   keeps being written as today, since `storage/jobs.py`, `presentation.py` and `compare.py` read it; a
   later ADR may retire it after every reader has moved, judged by the ADR 0003 round-trip fixtures.
+  Amended 2026-10-25: a block that the browser's IndexedDB version-5 upgrade builds for a report saved
+  before reports carried one copies that report's own `analysis_method_version` map, so a key the
+  engine left at method 1 is absent; there, as in the engine field, a missing key means method 1.
 - `analysis_settings`: the same dict the shells build today.
 - `input_sha256`: sha256 of the **bytes the user gave the app, before any conversion or trim**.
   Installed: computed in `submit_analysis_job_from_audio` from the file on disk when the job row is
