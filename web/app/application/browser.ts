@@ -104,7 +104,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
           if (!owned) controller.abort();
         }, () => controller.abort());
       }, 20_000);
-      let task = analysisTask(id, claim);
+      let task = analysisTask(id, claim, ctx.identity);
       if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
       const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
       const session: Contracts['Session'] = {

@@ -91,3 +91,15 @@ test('a rerun of a session whose report has no provenance block sends a null inp
   assert.deepEqual(sent, [{input_sha256: null, stored_sha256: SOURCE_SHA256, rerun_of: id, runtime}]);
   app.dispose(); context.store.close();
 });
+
+test('a held job run after a runtime update names the runtime that runs it', async () => {
+  const {context} = await setup();
+  const sent = stampingRuntime(context);
+  const app = createBrowserApplication(context);
+  const {job_id: id} = await app.finalizeRecording(new File(['source'], 'take.wav'), {}, 'hold');
+  context.identity = {id: 'updated-runtime', version: '2'};
+  await app.submitHeldJob(id);
+  assert.equal(await terminal(app, id), 'done');
+  assert.deepEqual(sent.map(task => task.runtime), [{kind: 'browser', runtime_id: 'updated-runtime', runtime_manifest_sha256: '2'}]);
+  app.dispose(); context.store.close();
+});

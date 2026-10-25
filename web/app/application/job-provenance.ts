@@ -17,9 +17,14 @@ export function jobProvenance(
   return {settings: structuredClone(settings), config: {...config}, profile: {...profile, preferences}, runtime, models, ...input};
 }
 
-/** The worker task for a claimed job, built from the provenance the job saved when it was created. */
+/**
+ * The worker task for a claimed job, built from the provenance the job saved when it was created.
+ * The block names `runtime`, the runtime that runs the job, which differs from the saved one when a
+ * held job runs after an update.
+ */
 export function analysisTask(
   jobId: string, claim: { job: Contracts['Job']; generation: number; audio: Blob; provenance: AnalysisProvenance },
+  runtime: AnalysisProvenance['runtime'],
 ): AnalysisTask {
   return {
     jobId, requestId: crypto.randomUUID(), generation: claim.generation,
@@ -31,7 +36,7 @@ export function analysisTask(
     provenance: {
       input_sha256: claim.provenance.input_sha256 ?? null, stored_sha256: claim.provenance.stored_sha256 ?? null,
       rerun_of: claim.provenance.rerun_of ?? null,
-      runtime: {kind: 'browser', runtime_id: claim.provenance.runtime.id, runtime_manifest_sha256: claim.provenance.runtime.version},
+      runtime: {kind: 'browser', runtime_id: runtime.id, runtime_manifest_sha256: runtime.version},
     },
   };
 }
