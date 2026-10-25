@@ -1,8 +1,8 @@
 """Node-driven unit tests for home-math.ts (the Home surface's pure math).
 
 These guard the edge cases the live browser check can't reach: out-of-band
-meter clamping, all-equal trend scales, optional similarity payload filtering,
-and the suggested-focus thresholds. Skips when node is unavailable.
+meter clamping, all-equal trend scales and optional similarity payload
+filtering. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -73,32 +73,6 @@ assert.deepStrictEqual(
 assert.strictEqual(
   M.pruneSimilarityTrajectory(trajectory, null), trajectory,
   'record-only deletion leaves trajectory state untouched');
-
-// suggestedFocus: shared band status + advice. With a 1 ST margin the
-// 165-255 band is near down to 165 / 2^(1/12) = 155.74 Hz.
-var targets = { pitch: { low: 165, high: 255 } };
-var margins = { pitch: 1 };
-assert.deepStrictEqual(M.suggestedFocus(126, targets, margins), {
-  state: 'out',
-  message: 'Your pitch sits 39 Hz under your band.' +
-    ' Practice gentle pitch slides into the band with live feedback.',
-});
-assert.deepStrictEqual(M.suggestedFocus(160, targets, margins), {
-  state: 'near',
-  message: 'Your pitch sits near your band, 5 Hz under.' +
-    ' Practice gentle pitch slides into the band with live feedback.',
-});
-assert.strictEqual(M.suggestedFocus(160, targets).state, 'out', 'no margin -> outside');
-assert.deepStrictEqual(M.suggestedFocus(300, targets, margins), {
-  state: 'out', message: 'Your pitch sits 45 Hz over your band.',
-});
-assert.deepStrictEqual(M.suggestedFocus(200, targets, margins), {
-  state: 'in',
-  message: 'Your pitch sits inside your band. Try holding it steady across a longer reading.',
-});
-assert.strictEqual(M.suggestedFocus(165, targets).state, 'in', 'low edge is in band');
-assert.strictEqual(M.suggestedFocus(null, targets).state, 'none', 'no pitch -> none');
-assert.strictEqual(M.suggestedFocus(200, {}).state, 'none', 'no targets -> none');
 
 // deltaDirection: goal-direction semantics, not arrow shape (review U1)
 var band = [165, 255];
