@@ -30,7 +30,7 @@ The footer (Continue, Back) is sticky so it stays reachable at 125 % text. Re-en
 - Tracking only shows the three measurements as dots on rails with "No band", and no editors.
 
 ## Phone hierarchy
-Settings on a phone is a full-height sheet: title, one sentence about saving, then Profile and bands fully open (the focal section). Everything else sits under "More settings" as a list of summary rows ("Display — Reference ranges on, except in Studio. Resonance in Hz.") that open in place; an opened row becomes a plain section heading, so there is never a card inside a card. The jump-chip row was removed.
+On a phone, Settings is the right-hand tab of the tab bar (Home · Studio · centre circle · Settings, SYSTEM-STATES.md §5) and opens as a full-height sheet: title, one sentence about saving, then Profile and bands fully open (the focal section). Everything else sits under "More settings" as a list of summary rows ("Display — Reference ranges on, except in Studio. Resonance in Hz.") that open in place; an opened row becomes a plain section heading, so there is never a card inside a card. The last two rows are Help and Benchmarks; the desktop Settings index lists the same two, and the app has no footer (Sophie, 2026-10-24 on #899). The jump-chip row was removed.
 
 ## Display
 - One switch for gender coding everywhere. Settings holds the default and lists Home, Studio and Practice with the same switch. A page that differs says so and offers "Follow the setting above"; the global switch no longer silently clears page overrides. Practice is off unless turned on there.
