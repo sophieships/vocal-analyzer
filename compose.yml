@@ -4,6 +4,7 @@ services:
       context: .
       args:
         EXTRAS: ${VOCAL_EXTRAS:-web}
+        VOCAL_ANALYZER_REVISION: ${VOCAL_ANALYZER_REVISION:-}
     environment:
       - VOCAL_WEB_SECRET=${VOCAL_WEB_SECRET:-}
     image: vocal-analyzer:local

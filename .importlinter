@@ -23,7 +23,7 @@ type = layers
 layers =
     vocal_analyzer.cli
     vocal_analyzer.web
-    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.enrollment : vocal_analyzer.native_inference
+    vocal_analyzer.pipeline : vocal_analyzer.storage : vocal_analyzer.summaries : vocal_analyzer.realtime : vocal_analyzer.exercises : vocal_analyzer.synthesis : vocal_analyzer.visualizations : vocal_analyzer.capabilities : vocal_analyzer.config : vocal_analyzer.enrollment : vocal_analyzer.native_inference : vocal_analyzer.installed_runtime
     vocal_analyzer.engine : vocal_analyzer.perception
     vocal_analyzer.models
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import parselmouth
@@ -22,13 +22,18 @@ from vocal_analyzer.engine.analyzer import (
     analyze_workspace,
     prepare_analysis_workspace,
 )
+from vocal_analyzer.engine.method_versions import (
+    ANALYSIS_METHOD_VERSIONS,
+    CONDITIONAL_METHOD_FIELDS,
+    method_version,
+)
 from vocal_analyzer.engine.neural.speaker_similarity import (
     SpeakerOutcome,
     SpeakerReference,
     resolve_speaker_similarity,
 )
 from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
-from vocal_analyzer.models.profiles import VoiceGoalProfile
+from vocal_analyzer.models.profiles import BandOverride, VoiceGoalProfile
 from vocal_analyzer.models.timeline import (
     AlignmentData,
     AlignmentLayerState,
@@ -58,6 +63,21 @@ class PipelineCapabilities:
 class PipelineOutput:
     report: dict[str, Any]
     speaker_embedding: SpeakerEmbeddingData | None
+
+
+@dataclass(frozen=True)
+class ProvenanceInput:
+    """What the adapter knows about a report's origin (ADR 0004).
+
+    ``runtime`` is the adapter's runtime descriptor; ``profile_overrides`` are the
+    band overrides already applied to the profile the pipeline receives.
+    """
+
+    runtime: Mapping[str, Any]
+    input_sha256: str | None = None
+    stored_sha256: str | None = None
+    profile_overrides: Mapping[str, BandOverride] = field(default_factory=dict)
+    rerun_of: str | None = None
 
 
 SpeakerResolver = Callable[[AnalysisWorkspace], tuple[SpeakerEmbeddingData | None, SpeakerOutcome]]
@@ -179,12 +199,14 @@ def run_analysis_pipeline(
     resolve_speaker: SpeakerResolver | None = None,
     progress: Callable[[str], None] | None = None,
     checkpoint: Callable[[], None] | None = None,
+    provenance: ProvenanceInput | None = None,
 ) -> PipelineOutput:
     """Run one complete report within a single Praat workspace.
 
     Callbacks may raise ``PipelineCancelledError`` between stages. Native model and
     enrollment loading belongs in ``resolve_speaker``; browser callers supply
-    inference outputs and capability reasons directly.
+    inference outputs and capability reasons directly. With ``provenance`` the
+    report carries a ``provenance`` block beside ``analysis``.
     """
 
     def stage(message: str) -> None:
@@ -295,9 +317,66 @@ def run_analysis_pipeline(
         "vowel_space_svg": render_vowel_space_svg(result) or None,
         "vowel_bars_svg": render_vowel_bars_svg(result) or None,
     }
+    if provenance is not None:
+        method_versions = result.analysis_method_version
+        report["provenance"] = provenance_block(
+            method_versions=method_versions if isinstance(method_versions, dict) else {},
+            analysis_settings=analysis_settings,
+            input_sha256=provenance.input_sha256,
+            stored_sha256=provenance.stored_sha256,
+            runtime=provenance.runtime,
+            profile=profile,
+            profile_overrides=provenance.profile_overrides,
+            rerun_of=provenance.rerun_of,
+        )
     if checkpoint is not None:
         checkpoint()
     return PipelineOutput(report=report, speaker_embedding=speaker_embedding)
+
+
+def provenance_block(
+    *,
+    method_versions: Mapping[str, str],
+    analysis_settings: Mapping[str, Any],
+    input_sha256: str | None,
+    stored_sha256: str | None,
+    runtime: Mapping[str, Any],
+    profile: VoiceGoalProfile,
+    profile_overrides: Mapping[str, BandOverride] | None = None,
+    rerun_of: str | None = None,
+) -> dict[str, Any]:
+    """Build a report's provenance block (ADR 0004).
+
+    ``method_versions`` is the engine's map; every versioned field gets an explicit
+    entry, so a field at method 1 reads "1" instead of being absent.
+    """
+    explicit = {
+        name: method_version(dict(method_versions), name)
+        for name in (*ANALYSIS_METHOD_VERSIONS, *CONDITIONAL_METHOD_FIELDS)
+    }
+    block: dict[str, Any] = {
+        "method_versions": explicit | dict(method_versions),
+        "analysis_settings": dict(analysis_settings),
+        "input_sha256": input_sha256,
+        "stored_sha256": stored_sha256,
+        "runtime": dict(runtime),
+        "profile": {
+            "key": profile.key,
+            "target_bands": {
+                metric: {"low": band.low, "high": band.high}
+                for metric, band in profile.target_bands.items()
+            },
+            "target_directions": dict(profile.target_directions),
+            "overrides": {
+                metric: {"low": override.low, "high": override.high}
+                for metric, override in (profile_overrides or {}).items()
+            },
+        },
+    }
+    if rerun_of is not None:
+        block["rerun_of"] = rerun_of
+    return block
+
 
 def analysis_settings_payload(
     config: AnalysisConfig,

@@ -1507,6 +1507,7 @@ export interface AnalysisReport {
     [k: string]: MetricEvidence1;
   };
   metrics?: MetricDisplay[];
+  provenance?: ReportProvenance;
   ranges?: {
     [k: string]: {
       androgynous: {
@@ -1932,6 +1933,46 @@ export interface MetricDisplay {
 }
 export interface Extras {
   [k: string]: unknown;
+}
+export interface ReportProvenance {
+  analysis_settings: AnalysisSettings;
+  input_sha256: string | null;
+  method_versions: {
+    [k: string]: string;
+  };
+  profile: {
+    key: string;
+    overrides: {
+      [k: string]: {
+        high: number | null;
+        low: number | null;
+      };
+    };
+    target_bands: {
+      [k: string]: {
+        high: number;
+        low: number;
+      };
+    };
+    target_directions: {
+      [k: string]: string;
+    };
+  };
+  rerun_of?: string;
+  runtime:
+    | {
+        kind: "installed";
+        package_version: string;
+        revision: string | null;
+        revision_source: "build" | "git" | "none";
+      }
+    | {
+        application_sha256: string;
+        kind: "browser";
+        runtime_id: string;
+        runtime_manifest_sha256: string;
+      };
+  stored_sha256: string | null;
 }
 /**
  * Frame-by-frame contour data for the web timeline visualization.

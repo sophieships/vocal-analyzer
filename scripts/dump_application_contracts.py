@@ -166,10 +166,48 @@ def build_schema() -> dict:
         "propertyNames": {"enum": list(SESSION_HEADLINE_KEYS)},
         "additionalProperties": string,
     }
+    sha256 = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    band = obj({"low": number, "high": number})
+    definitions["ReportProvenance"] = obj(
+        {
+            "method_versions": {"type": "object", "additionalProperties": string},
+            "analysis_settings": settings,
+            "input_sha256": nullable(sha256),
+            "stored_sha256": nullable(sha256),
+            "runtime": {"anyOf": [
+                obj({
+                    "kind": {"const": "installed"},
+                    "package_version": string,
+                    "revision": nullable(string),
+                    "revision_source": {"enum": ["build", "git", "none"]},
+                }),
+                obj({
+                    "kind": {"const": "browser"},
+                    "runtime_id": string,
+                    "runtime_manifest_sha256": sha256,
+                    "application_sha256": sha256,
+                }),
+            ]},
+            "profile": obj({
+                "key": string,
+                "target_bands": {"type": "object", "additionalProperties": band},
+                "target_directions": {"type": "object", "additionalProperties": string},
+                "overrides": {"type": "object", "additionalProperties": obj({
+                    "low": nullable(number), "high": nullable(number),
+                })},
+            }),
+            "rerun_of": string,
+        },
+        [
+            "method_versions", "analysis_settings", "input_sha256",
+            "stored_sha256", "runtime", "profile",
+        ],
+    )
     report = obj(
         {
             "analysis": analysis,
             "analysis_settings": settings,
+            "provenance": {"$ref": "#/$defs/ReportProvenance"},
             "timeline": model("Timeline", TimelineData),
             "alignment": model("Alignment", AlignmentData),
             "metrics": array(metric),

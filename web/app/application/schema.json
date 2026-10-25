@@ -162,6 +162,9 @@
           },
           "type": "array"
         },
+        "provenance": {
+          "$ref": "#/$defs/ReportProvenance"
+        },
         "ranges": {
           "additionalProperties": {
             "properties": {
@@ -5058,6 +5061,186 @@
         "created_at"
       ],
       "title": "ReferenceView",
+      "type": "object"
+    },
+    "ReportProvenance": {
+      "properties": {
+        "analysis_settings": {
+          "$ref": "#/$defs/AnalysisSettings"
+        },
+        "input_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "method_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "profile": {
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "overrides": {
+              "additionalProperties": {
+                "properties": {
+                  "high": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "low": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "target_bands": {
+              "additionalProperties": {
+                "properties": {
+                  "high": {
+                    "type": "number"
+                  },
+                  "low": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "low",
+                  "high"
+                ],
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "target_directions": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            }
+          },
+          "required": [
+            "key",
+            "target_bands",
+            "target_directions",
+            "overrides"
+          ],
+          "type": "object"
+        },
+        "rerun_of": {
+          "type": "string"
+        },
+        "runtime": {
+          "anyOf": [
+            {
+              "properties": {
+                "kind": {
+                  "const": "installed"
+                },
+                "package_version": {
+                  "type": "string"
+                },
+                "revision": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "revision_source": {
+                  "enum": [
+                    "build",
+                    "git",
+                    "none"
+                  ]
+                }
+              },
+              "required": [
+                "kind",
+                "package_version",
+                "revision",
+                "revision_source"
+              ],
+              "type": "object"
+            },
+            {
+              "properties": {
+                "application_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "kind": {
+                  "const": "browser"
+                },
+                "runtime_id": {
+                  "type": "string"
+                },
+                "runtime_manifest_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "runtime_id",
+                "runtime_manifest_sha256",
+                "application_sha256"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "stored_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "method_versions",
+        "analysis_settings",
+        "input_sha256",
+        "stored_sha256",
+        "runtime",
+        "profile"
+      ],
       "type": "object"
     },
     "Segment": {

@@ -17,12 +17,14 @@ RUNS ?= 10
 TIMING_OUTPUT ?= .timings/verify.ndjson
 CACHE_STATE ?= warm
 PYTEST_WORKERS ?= 8
+# The source revision a Docker image stamps into its wheel (scripts/hatch_build.py).
+REVISION = $(shell git rev-parse HEAD 2>/dev/null)
 
 ## Docker — recommended path
 
 .PHONY: up
 up: css-auto ## Build and start the web UI (detached) at http://localhost:8642
-	VOCAL_EXTRAS=$(EXTRAS) docker compose up -d --build
+	VOCAL_EXTRAS=$(EXTRAS) VOCAL_ANALYZER_REVISION=$(REVISION) docker compose up -d --build
 
 .PHONY: down
 down: ## Stop the container (keeps named volumes)
@@ -38,11 +40,11 @@ shell: ## Open a bash shell inside the running container
 
 .PHONY: build
 build: ## Build the image without starting it
-	VOCAL_EXTRAS=$(EXTRAS) docker compose build
+	VOCAL_EXTRAS=$(EXTRAS) VOCAL_ANALYZER_REVISION=$(REVISION) docker compose build
 
 .PHONY: rebuild
 rebuild: ## Rebuild the image from scratch (no cache)
-	VOCAL_EXTRAS=$(EXTRAS) docker compose build --no-cache
+	VOCAL_EXTRAS=$(EXTRAS) VOCAL_ANALYZER_REVISION=$(REVISION) docker compose build --no-cache
 
 .PHONY: nuke
 nuke: ## Stop and DELETE all volumes (sessions, config, model cache)

@@ -18,6 +18,17 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.per_vowel.evidence.mean_stability": "3",
 }
 
+# Fields the analyzer stamps above method 1 only for some recordings (a searched
+# formant ceiling, or per-vowel-only formants); elsewhere they are absent and read
+# as "1". The provenance block writes them explicitly.
+CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = (
+    "formants.formant_dispersion_hz",
+    "formants.vtl_cm",
+    "formants.f1_median",
+    "formants.f2_median",
+    "formants.f3_median",
+)
+
 
 
 def analysis_method_versions(*, ceiling_search_ran: bool, per_vowel_only: bool) -> dict[str, str]:

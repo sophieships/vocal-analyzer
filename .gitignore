@@ -8,6 +8,8 @@ __pycache__/
 dist/
 build/
 *.whl
+# Revision stamp an unpacked sdist carries (scripts/hatch_build.py).
+src/vocal_analyzer/_build.py
 # Pinned by SHA-256 in web/browser-runtime/runtime.lock.json.
 !web/browser-runtime/vendor/*.whl
 
