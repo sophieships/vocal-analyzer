@@ -37,6 +37,7 @@ from vocal_analyzer.storage.job_trash import (
     remove_job_dir,
     remove_trash,
 )
+from vocal_analyzer.storage.legacy_history import read_legacy_history
 from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
@@ -51,16 +52,6 @@ logger = logging.getLogger(__name__)
 # row commit, so a rowless directory is reclaimed only with positive evidence
 # that a delete produced it (a lost index has no markers and is therefore
 # never swept).
-
-
-def read_legacy_history(path: Path) -> list[dict]:
-    """Read the pre-jobs-store ``history.json`` session list (empty if absent)."""
-    if not path.exists() or not path.read_text().strip():
-        return []
-    payload = json.loads(path.read_text())
-    if not isinstance(payload, list):
-        raise ValueError(f"{path} must contain a JSON list")
-    return [dict(row) for row in payload if isinstance(row, dict)]
 
 
 def _dir_entries(directory: Path) -> tuple[Path, ...]:
