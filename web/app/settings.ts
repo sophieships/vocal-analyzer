@@ -9,10 +9,12 @@ import { buildReferencesSection, refreshReferences } from './settings-references
 import { buildDeviceSections, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
 import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
+import { METRICS } from './settings-metrics';
+import { populateBackendOptions } from './settings-whisper-backend';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
 import { effectiveBand } from './application/targets';
-import catalog from './application/catalog.json';
+import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -34,14 +36,6 @@ interface SettingsControls {
   confirmProfileBtn: HTMLButtonElement;
   authKeyInput: HTMLInputElement;
   authStatus: HTMLDivElement;
-}
-// The saved analysis settings that Settings edits; the rest of
-// /config analysis_settings is not user-editable here.
-interface AnalysisDefaults {
-  pitch_floor: number;
-  pitch_ceiling: number;
-  formant_mode: NonNullable<Contracts['ConfigUpdate']['formant_mode']>;
-  sibilant_method: NonNullable<Contracts['ConfigUpdate']['sibilant_method']>;
 }
 interface DisplayChoices {
   resonance_unit: 'dispersion_hz' | 'vtl_cm';
@@ -80,53 +74,6 @@ interface SettingsState {
 var PROFILE_FALLBACK = "feminine_reference";
 var WHISPER_MODEL_FALLBACK = "small";
 var WHISPER_BACKEND_FALLBACK = "auto";
-// Reset to defaults restores the values a fresh install analyzes with.
-function analysisDefaults(settings: Partial<Contracts['AnalysisSettings']>): AnalysisDefaults {
-  var fresh = catalog.config.analysis_settings;
-  // The config never saves per_vowel alone, though AnalysisSettings allows it.
-  var formantMode = FORMANT_MODES.find(function (m) { return m.value === settings.formant_mode; });
-  return {
-    pitch_floor: settings.pitch_floor ?? fresh.pitch_floor,
-    pitch_ceiling: settings.pitch_ceiling ?? fresh.pitch_ceiling,
-    formant_mode: formantMode ? formantMode.value : fresh.formant_mode as AnalysisDefaults['formant_mode'],
-    sibilant_method: settings.sibilant_method ?? fresh.sibilant_method as AnalysisDefaults['sibilant_method'],
-  };
-}
-var FORMANT_MODES: {value: AnalysisDefaults['formant_mode']; label: string}[] = [
-  { value: "both", label: "Both" },
-  { value: "whole", label: "Whole recording" },
-];
-var SIBILANT_METHODS: {value: AnalysisDefaults['sibilant_method']; label: string}[] = [
-  { value: "energy", label: "Energy heuristic" },
-  { value: "word_gated", label: "Word-gated" },
-  { value: "off", label: "Off" },
-];
-
-// Presentation copy for the editable, composable target metrics. The keys
-// match the effective-profile / target_overrides keys.
-var METRICS = [
-  {
-    key: "pitch",
-    label: "Speaking pitch (median F0)",
-    help: "Externally anchored to speaking-F0 perception research — the most validated lever.",
-    vtl: false,
-  },
-  {
-    key: "resonance",
-    label: "Resonance — formant dispersion",
-    help: "The canonical, vowel-independent resonance metric (Reby & McComb 2003). "
-      + "Vocal-tract length (cm) is the same measurement; pick the unit under Display.",
-    vtl: true,
-  },
-  {
-    key: "expressiveness",
-    label: "Expressiveness (pitch variation)",
-    help: "Pitch standard deviation in semitones — how much your pitch moves while "
-      + "speaking. No gendered reference range; the default is a broad continuity "
-      + "target that you can reshape for your own goal.",
-    vtl: false,
-  },
-];
 
 
 // ── state ──────────────────────────────────────────────────────────────────
@@ -430,30 +377,6 @@ function savedBackendUnavailable() {
   return !L.backendAvailability(state.capabilities, state.whisperBackend).available;
 }
 
-// Populate the backend <select>, disabling + annotating any option the server
-// reports as not installed. Unlike populateOptions this is capability-aware,
-// so it lives apart from the plain model list. The saved value stays selected
-// even when disabled — the guard is to surface, not overwrite, an
-// now-unavailable saved backend.
-function populateBackendOptions() {
-  var select = ui.whisperBackendSelect;
-  if (!select) return;
-  while (select.firstChild) select.removeChild(select.firstChild);
-  state.supportedWhisperBackends.forEach(function (value) {
-    var avail = L.backendAvailability(state.capabilities, value);
-    var label = L.whisperOptionLabel(value);
-    // Options can only hold text, so the annotation is appended to the
-    // label text via textContent (never innerHTML).
-    var text = avail.available ? label : label + " — " + avail.annotation;
-    var opt = el("option", { text: text, attrs: { value: value } });
-    if (!avail.available) opt.disabled = true;
-    // Keep the saved backend visibly selected even if it is disabled, so the
-    // guard never silently drops the user's persisted choice.
-    if (value === state.whisperBackend) opt.selected = true;
-    select.appendChild(opt);
-  });
-}
-
 // ── render the editable band rows for the current profile ───────────────────
 function renderBands() {
   var host = ui.bandsHost;
@@ -729,7 +652,7 @@ function mergeNewerPreferences(pr: Preferences) {
   if (state.display.default_timeline_zoom === state.loadedDisplay.default_timeline_zoom)
     state.display.default_timeline_zoom = display.default_timeline_zoom;
   adoptSavedPreferences(pr);
-  state.baseline = snapshot(display, newer);
+  state.baseline = savedSnapshot();
   renderBands();
 }
 
@@ -739,6 +662,19 @@ function save() {
   setStatus("Saving…");
   ui.saveBtn.disabled = true;
   ui.confirmProfileBtn.disabled = true;
+  // The values this save sends. Controls stay editable while it runs, so the
+  // requests and the bookkeeping after them read these, and an edit made in
+  // the meantime stays unsaved.
+  var sent = {
+    profileKey: state.profileKey,
+    profileSelected: state.profileSelected,
+    gender: state.showClassification,
+    whisperModel: state.whisperModel,
+    whisperBackend: state.whisperBackend,
+    analysis: { ...state.analysis },
+    display: { ...state.display },
+    bands: JSON.parse(JSON.stringify(state.bands)) as Record<string, L.Band>,
+  };
   var prefsPatch = preferencesPatch();
   var configChanged = state.profileSelected || state.profileKey !== state.loadedProfileKey
     || state.showClassification !== state.loadedShowClassification
@@ -764,32 +700,38 @@ function save() {
     prefsError = err;
   }).then(function () {
     if (!configChanged) return null;
-    var update: Contracts["ConfigUpdate"] = { ...state.analysis };
-    if (state.profileSelected || state.profileKey !== state.loadedProfileKey) update.goal_profile = state.profileKey;
+    var update: Contracts["ConfigUpdate"] = { ...sent.analysis };
+    if (sent.profileSelected || sent.profileKey !== state.loadedProfileKey) update.goal_profile = sent.profileKey;
     // The browser build has no transcription, and its config refuses Whisper fields.
     if (state.environment === "http") {
-      update.whisper_model = state.whisperModel;
-      update.whisper_backend = state.whisperBackend;
+      update.whisper_model = sent.whisperModel;
+      update.whisper_backend = sent.whisperBackend;
     }
     return application.updateConfig(update).then(function (cfg) {
       // The config write landed, so later saves compare against it even when
-      // the gender write below fails.
-      state.whisperModel = cfg.whisper_model || state.whisperModel;
-      state.whisperBackend = cfg.whisper_backend || state.whisperBackend;
-      state.loadedProfileKey = state.profileKey;
-      state.profileSelected = false;
-      state.loadedWhisperModel = state.whisperModel;
-      state.loadedWhisperBackend = state.whisperBackend;
-      state.loadedAnalysis = { ...state.analysis };
+      // the gender write below fails. A Whisper choice changed during the
+      // save keeps the user's value; otherwise the form shows what was stored.
+      var storedModel = cfg.whisper_model || sent.whisperModel;
+      var storedBackend = cfg.whisper_backend || sent.whisperBackend;
+      if (state.whisperModel === sent.whisperModel) state.whisperModel = storedModel;
+      if (state.whisperBackend === sent.whisperBackend) state.whisperBackend = storedBackend;
+      if (state.profileKey === sent.profileKey) state.profileSelected = false;
+      sent.whisperModel = storedModel;
+      sent.whisperBackend = storedBackend;
+      sent.profileSelected = false;
+      state.loadedProfileKey = sent.profileKey;
+      state.loadedWhisperModel = storedModel;
+      state.loadedWhisperBackend = storedBackend;
+      state.loadedAnalysis = { ...sent.analysis };
       configSaved = true;
     });
   }).then(function () {
-    return genderPrefs.setGlobal(state.showClassification).catch(function (err: unknown) {
+    return genderPrefs.setGlobal(sent.gender).catch(function (err: unknown) {
       genderFailed = true;
       throw err;
     });
   }).then(function () {
-    state.loadedShowClassification = state.showClassification;
+    state.loadedShowClassification = sent.gender;
     state.saving = false;
     if (prefsError instanceof ApplicationError && prefsError.code === "PREFERENCES_CONFLICT") {
       return prefs.reload().then(function (newer) {
@@ -813,8 +755,9 @@ function save() {
       syncSaveButton();
       return;
     }
-    state.baseline = snapshot();
-    syncControls(); // not dirty now → "All changes saved."
+    state.baseline = serialize(sent.profileKey, sent.profileSelected, sent.gender, sent.whisperModel,
+      sent.whisperBackend, sent.analysis, sent.display, sent.bands);
+    syncControls(); // dirty only for edits made during the save
   }).catch(function (err) {
     console.warn("Settings save failed", err);
     state.saving = false;
@@ -908,7 +851,8 @@ function load() {
     populateOptions(ui.sibilantMethodSelect, SIBILANT_METHODS
       .filter(function (m) { return m.value !== "word_gated" || canGate; })
       .map(function (m) { return m.value; }), optionLabel(SIBILANT_METHODS));
-    populateBackendOptions();
+    populateBackendOptions(ui.whisperBackendSelect, state.supportedWhisperBackends, state.capabilities,
+      state.whisperBackend);
     if (prof) {
       state.profiles = prof.profiles || [];
       state.defaultProfile = prof.default_profile || PROFILE_FALLBACK;
