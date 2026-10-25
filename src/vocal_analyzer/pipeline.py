@@ -34,6 +34,7 @@ from vocal_analyzer.engine.neural.speaker_similarity import (
 )
 from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
 from vocal_analyzer.models.profiles import BandOverride, VoiceGoalProfile
+from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.timeline import (
     AlignmentData,
     AlignmentLayerState,
@@ -318,16 +319,8 @@ def run_analysis_pipeline(
         "vowel_bars_svg": render_vowel_bars_svg(result) or None,
     }
     if provenance is not None:
-        method_versions = result.analysis_method_version
         report["provenance"] = provenance_block(
-            method_versions=method_versions if isinstance(method_versions, dict) else {},
-            analysis_settings=analysis_settings,
-            input_sha256=provenance.input_sha256,
-            stored_sha256=provenance.stored_sha256,
-            runtime=provenance.runtime,
-            profile=profile,
-            profile_overrides=provenance.profile_overrides,
-            rerun_of=provenance.rerun_of,
+            result, analysis_settings=analysis_settings, profile=profile, provenance=provenance,
         )
     if checkpoint is not None:
         checkpoint()
@@ -335,21 +328,19 @@ def run_analysis_pipeline(
 
 
 def provenance_block(
+    result: AnalysisResult,
     *,
-    method_versions: Mapping[str, str],
     analysis_settings: Mapping[str, Any],
-    input_sha256: str | None,
-    stored_sha256: str | None,
-    runtime: Mapping[str, Any],
     profile: VoiceGoalProfile,
-    profile_overrides: Mapping[str, BandOverride] | None = None,
-    rerun_of: str | None = None,
+    provenance: ProvenanceInput,
 ) -> dict[str, Any]:
     """Build a report's provenance block (ADR 0004).
 
-    ``method_versions`` is the engine's map; every versioned field gets an explicit
-    entry, so a field at method 1 reads "1" instead of being absent.
+    Every versioned field of ``result`` gets an explicit method-version entry, so a
+    field at method 1 reads "1" instead of being absent.
     """
+    engine_versions = result.analysis_method_version
+    method_versions = engine_versions if isinstance(engine_versions, dict) else {}
     explicit = {
         name: method_version(dict(method_versions), name)
         for name in (*ANALYSIS_METHOD_VERSIONS, *CONDITIONAL_METHOD_FIELDS)
@@ -357,9 +348,9 @@ def provenance_block(
     block: dict[str, Any] = {
         "method_versions": explicit | dict(method_versions),
         "analysis_settings": dict(analysis_settings),
-        "input_sha256": input_sha256,
-        "stored_sha256": stored_sha256,
-        "runtime": dict(runtime),
+        "input_sha256": provenance.input_sha256,
+        "stored_sha256": provenance.stored_sha256,
+        "runtime": dict(provenance.runtime),
         "profile": {
             "key": profile.key,
             "target_bands": {
@@ -369,12 +360,12 @@ def provenance_block(
             "target_directions": dict(profile.target_directions),
             "overrides": {
                 metric: {"low": override.low, "high": override.high}
-                for metric, override in (profile_overrides or {}).items()
+                for metric, override in provenance.profile_overrides.items()
             },
         },
     }
-    if rerun_of is not None:
-        block["rerun_of"] = rerun_of
+    if provenance.rerun_of is not None:
+        block["rerun_of"] = provenance.rerun_of
     return block
 
 

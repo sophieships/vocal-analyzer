@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from tests.test_cli.test_display import _make_result as make_analysis_result
+from tests.helpers.cli_analyze import _redirect_store, _stub_analyze_ok
 from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
 from vocal_analyzer.config import UserConfig
@@ -16,8 +16,6 @@ from vocal_analyzer.engine.audio import (
     AudioTooShortError,
     UnusableAudioError,
 )
-from vocal_analyzer.storage import jobs as jobs_module
-from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.jobs import (
     UnsupportedSchemaVersionError as JobSchemaError,
 )
@@ -25,28 +23,11 @@ from vocal_analyzer.storage.jobs import (
 runner = CliRunner()
 
 
-def _stub_analyze_ok(monkeypatch, result=None):
-    """Stub analyze_file so the command reaches the post-analysis flow.
-
-    Returns the AnalysisResult the stub yields so tests can assert on it.
-    """
-    analysis = result if result is not None else make_analysis_result()
-    monkeypatch.setattr(
-        "vocal_analyzer.native_inference.analyze_file",
-        lambda _path, config=None: analysis,
-    )
-    return analysis
-
-
-def _redirect_store(tmp_path, monkeypatch) -> JobStore:
-    """Point the analyze save path's JobStore at a temp root.
-
-    The save block imports JobStore from vocal_analyzer.storage.jobs at call
-    time, so the source symbol is what must be patched.
-    """
-    store = JobStore(root=tmp_path / "history")
-    monkeypatch.setattr(jobs_module, "JobStore", lambda: store)
-    return store
+@pytest.fixture(autouse=True)
+def _recording_in_cwd(tmp_path, monkeypatch) -> None:
+    """The command hashes the file it is given, so ``test.wav`` must exist."""
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "test.wav").write_bytes(b"RIFF")
 
 
 def test_analyze_command_passes_no_preprocess_flag(monkeypatch) -> None:
@@ -352,7 +333,6 @@ def test_analyze_format_json_renders_to_stdout(tmp_path, monkeypatch) -> None:
     result = runner.invoke(app, ["analyze", "test.wav", "--format", "json"])
 
     assert result.exit_code == 0
-    # render_json prints the to_dict() payload; key fields surface as JSON.
     assert '"pitch"' in result.output
     assert '"file_path"' in result.output
 
@@ -762,7 +742,12 @@ def test_analyze_transcription_failure_exits_cleanly(monkeypatch):
 def test_audio_copy_failure_removes_history_job(tmp_path, monkeypatch):
     _stub_analyze_ok(monkeypatch)
     store = _redirect_store(tmp_path, monkeypatch)
-    result = runner.invoke(app, ["analyze", str(tmp_path / "missing.wav")])
+
+    def fail_copy(_src, _dst):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(analyze_cmd.shutil, "copyfile", fail_copy)
+    result = runner.invoke(app, ["analyze", "test.wav"])
     assert result.exit_code == 0
     assert "Failed to save session" in result.output
     assert store.list(limit=10)[0] == []
