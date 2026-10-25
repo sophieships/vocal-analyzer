@@ -11,6 +11,7 @@ import { buildReminderSection } from './settings-reminder';
 import { buildMoreSection } from './settings-more';
 import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
 import { METRICS } from './settings-metrics';
+import { bandRow, fmt } from './settings-band-row';
 import { populateBackendOptions } from './settings-whisper-backend';
 import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
@@ -230,9 +231,9 @@ function build() {
     on: { change: function (e) { state.analysis.sibilant_method = this.value as AnalysisDefaults['sibilant_method']; syncControls(); } } });
 
   ui.status = el("p", { class: "text-xs text-fog2", text: "" });
-  ui.resetBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-10 text-sm", text: "Reset to defaults",
+  ui.resetBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-11 text-sm", text: "Reset to defaults",
     attrs: { type: "button" }, on: { click: resetDefaults } });
-  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-10 text-sm", text: "Save changes",
+  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-11 text-sm", text: "Save changes",
     attrs: { type: "button" }, on: { click: save } });
 
   // Hidden until the first load has filled in the targets, the environment's sections and the
@@ -351,7 +352,7 @@ function build() {
     el("p", { class: "kicker mb-2", text: "Layout" }),
     settingRow("Per-surface panel layout",
       "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
-      el("button", { class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
+      el("button", { class: "btn-ghost rounded-lg px-4 h-11 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
   ] }));
 
   buildMoreSection(main);
@@ -392,50 +393,8 @@ function renderBands() {
   }
   METRICS.forEach(function (metric) {
     if (!state.bands[metric.key]) return;
-    host.appendChild(bandRow(metric, defs[metric.key]));
+    host.appendChild(bandRow(metric, state.bands[metric.key], defs[metric.key], { onEdit: onBandEdit, onReset: resetRow }));
   });
-}
-
-function bandRow(metric: typeof METRICS[number], defaultBand: L.Band) {
-  var band = state.bands[metric.key];
-  var lowInput = el("input", { class: "num", attrs: {
-    value: fmt(band.low), inputmode: "decimal", "aria-label": metric.label + " low" },
-    on: { change: function (e) { onBandEdit(metric.key, "low", this.value); } } });
-  var highInput = el("input", { class: "num", attrs: {
-    value: fmt(band.high), inputmode: "decimal", "aria-label": metric.label + " high" },
-    on: { change: function (e) { onBandEdit(metric.key, "high", this.value); } } });
-
-  var help = el("div", { class: "set-help", text: metric.help });
-  var vtlHint = metric.vtl ? L.vtlBandHint(band) : null;
-  if (vtlHint) help.appendChild(el("span", { class: "block mono text-fog2 mt-1", text: vtlHint }));
-
-  var valid = L.validateBand(band.low, band.high);
-  var unit = (L.DOMAINS[metric.key] && L.DOMAINS[metric.key].unit) || "Hz";
-  var controls = [
-    lowInput, el("span", { class: "to", text: "–" }), highInput,
-    el("span", { class: "to", text: unit }),
-  ];
-  if (defaultBand && !L.bandsEqual(defaultBand, band)) {
-    controls.push(el("a", { class: "reset-link ml-1", text: "reset",
-      attrs: { href: "#settings", title: "Reset to profile default", role: "button" },
-      on: { click: function (e) { e.preventDefault(); resetRow(metric.key); } } }));
-  }
-
-  return el("div", { class: "set-row", children: [
-    el("div", { class: "min-w-0", children: [
-      el("div", { class: "set-label", text: metric.label }),
-      help,
-      valid.ok ? null : el("div", { class: "text-xs mt-1", style: "color:var(--rust)", text: valid.error }),
-    ] }),
-    el("div", { class: "flex items-center gap-2.5 shrink-0", children: controls }),
-  ] });
-}
-
-// Hz bands are whole numbers; the ST band keeps one decimal (3.5 ST must
-// not render — or clamp-report — as 4).
-function fmt(value: number) {
-  if (!Number.isFinite(value)) return "";
-  return String(Math.round(value * 10) / 10);
 }
 
 // ── interactions ────────────────────────────────────────────────────────────

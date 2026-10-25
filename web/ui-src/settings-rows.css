@@ -44,7 +44,13 @@
     font-family: var(--font-mono);
     font-size: 0.85rem;
   }
+  /* The word is small; its box is the 44 px hit target (#934). */
   .reset-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
     font-size: 0.72rem;
     color: var(--fog-2);
     cursor: pointer;
