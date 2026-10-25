@@ -21,7 +21,7 @@ from vocal_analyzer.storage.enrollments import (
 from vocal_analyzer.storage.jobs import SessionHeadline
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, session_embedding_sidecar
 from vocal_analyzer.web.dto.similarity_trajectory import (
     SimilarityTrajectoryPointView,
     SimilarityTrajectoryReferenceView,
@@ -74,18 +74,23 @@ def _read_session_embeddings(
 ) -> tuple[list[tuple[SessionHeadline, SessionEmbedding]], int]:
     """Read current-identity private sidecars, counting every other session.
 
-    Absent, malformed, legacy (schema 1) and other-identity sidecars all count
-    as unavailable.
+    A sidecar missing because its save failed is recomputed first. Absent,
+    malformed, legacy (schema 1) and other-identity sidecars all count as
+    unavailable.
     """
     store = analysis_runtime._get_job_store()
     available: list[tuple[SessionHeadline, SessionEmbedding]] = []
     unavailable = 0
     for session in sessions:
+        path = store.session_embedding_path(session.id)
         try:
-            embedding = load_session_embedding(store.session_embedding_path(session.id))
+            embedding = load_session_embedding(path)
         except FileNotFoundError:
-            unavailable += 1
-            continue
+            # A session whose vector save failed gets it recomputed here.
+            if not session_embedding_sidecar.recompute_speaker_vector(store, session.id):
+                unavailable += 1
+                continue
+            embedding = load_session_embedding(path)
         except (OSError, TypeError, ValueError):
             unavailable += 1
             logger.warning(

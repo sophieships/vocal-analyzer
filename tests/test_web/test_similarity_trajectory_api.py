@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from unittest.mock import patch
+
+import numpy as np
+import parselmouth
 
 from tests.helpers.web_api import (
     _WESPEAKER_ARTIFACT_SHA256,
@@ -11,7 +15,7 @@ from tests.helpers.web_api import (
 )
 from vocal_analyzer.storage.enrollments import Enrollment
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
-from vocal_analyzer.web import analysis_runtime, similarity_trajectory
+from vocal_analyzer.web import analysis_runtime, session_embedding_sidecar, similarity_trajectory
 
 
 def _sidecar(
@@ -198,3 +202,59 @@ def test_similarity_trajectory_rejects_invalid_or_missing_named_reference(
     )
     assert missing.status_code == 404
     assert missing.json()["code"] == "reference_not_found"
+
+
+def test_similarity_trajectory_recomputes_a_vector_whose_save_failed(client):
+    _seed_trajectory((("take-1", 1, _sidecar((1.0, 0.0))), ("take-2", 2, None)))
+    store = analysis_runtime._get_job_store()
+    store.update(
+        "take-2",
+        speaker_vector_error={"code": "speaker_vector_save_failed", "message": "disk full"},
+    )
+    sound = parselmouth.Sound(np.zeros(16_000), sampling_frequency=16_000)
+    embedding = (np.array([0.6, 0.8]), "wespeaker_voxceleb_resnet34", "LM")
+
+    with (
+        patch.object(session_embedding_sidecar, "load_audio", return_value=sound),
+        patch.object(
+            session_embedding_sidecar,
+            "try_compute_speaker_embedding",
+            return_value=(embedding, None),
+        ),
+    ):
+        response = client.get("/api/v1/sessions/similarity-trajectory")
+
+    body = response.json()
+    assert [(point["session_id"], round(point["similarity"], 6)) for point in body["points"]] == [
+        ("take-1", 1.0),
+        ("take-2", 0.6),
+    ]
+    assert body["unavailable_session_count"] == 0
+    assert store.session_embedding_path("take-2").exists()
+    assert client.get("/api/v1/jobs/take-2").json()["speaker_vector_error"] is None
+
+
+def test_similarity_trajectory_counts_a_failed_vector_it_cannot_recompute(client):
+    _seed_trajectory((("take-1", 1, _sidecar((1.0, 0.0))), ("take-2", 2, None)))
+    analysis_runtime._get_job_store().update(
+        "take-2",
+        speaker_vector_error={"code": "speaker_vector_save_failed", "message": "disk full"},
+    )
+    sound = parselmouth.Sound(np.zeros(16_000), sampling_frequency=16_000)
+
+    with (
+        patch.object(session_embedding_sidecar, "load_audio", return_value=sound),
+        patch.object(
+            session_embedding_sidecar,
+            "try_compute_speaker_embedding",
+            return_value=(None, "model_not_downloaded"),
+        ),
+    ):
+        body = client.get("/api/v1/sessions/similarity-trajectory").json()
+
+    assert [point["session_id"] for point in body["points"]] == ["take-1"]
+    assert body["unavailable_session_count"] == 1
+    assert client.get("/api/v1/jobs/take-2").json()["speaker_vector_error"] == {
+        "code": "speaker_vector_save_failed",
+        "message": "disk full",
+    }

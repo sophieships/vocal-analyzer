@@ -14,7 +14,6 @@ import logging
 import sqlite3
 import threading
 import uuid
-from base64 import urlsafe_b64decode, urlsafe_b64encode
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, replace
@@ -30,6 +29,7 @@ from vocal_analyzer.storage.delete_intent import (
     clear_delete_intent,
     mark_delete_intent,
 )
+from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
 from vocal_analyzer.storage.job_trash import (
     LEGACY_TOMBSTONE_DIRNAME,
     TRASH_SUFFIX_RE,
@@ -140,19 +140,6 @@ class JobReadError(OSError):
         self.path = path
 
 
-def encode_cursor(created_at: str, job_id: str) -> str:
-    """Encode a stable value cursor for descending job lists."""
-    token = f"{created_at}|{job_id}".encode()
-    return urlsafe_b64encode(token).decode().rstrip("=")
-
-
-def decode_cursor(cursor: str) -> tuple[str, str]:
-    """Decode a cursor produced by :func:`encode_cursor`."""
-    padded = cursor + ("=" * (-len(cursor) % 4))
-    created_at, job_id = urlsafe_b64decode(padded.encode()).decode().split("|", 1)
-    return created_at, job_id
-
-
 @dataclass(frozen=True)
 class Job:
     id: str
@@ -170,6 +157,9 @@ class Job:
     label: str | None = None
     filename: str | None = None
     attempt: int = 0
+    #: ``{"code", "message"}`` when a completed analysis could not save its
+    #: speaker vector; the vector is recomputed on the next similarity read.
+    speaker_vector_error: dict[str, Any] | None = None
     schema_version: str = SCHEMA_VERSION
 
     @classmethod
@@ -219,6 +209,7 @@ class Job:
             "audio_path": self.audio_path,
             "label": self.label,
             "filename": self.filename,
+            "speaker_vector_error": self.speaker_vector_error,
         }
 
     @classmethod
@@ -245,6 +236,7 @@ class Job:
             audio_path=data.get("audio_path"),
             label=data.get("label"),
             filename=data.get("filename"),
+            speaker_vector_error=data.get("speaker_vector_error"),
             schema_version=str(found),
         )
 
@@ -486,7 +478,8 @@ class JobStore:
             if current is None:
                 return None
             updated = current.with_updates(
-                attempt=current.attempt + 1, status="queued", phase="queued", error=None
+                attempt=current.attempt + 1, status="queued", phase="queued", error=None,
+                speaker_vector_error=None,
             )
             self._upsert_row(conn, updated)
             self._write_blob(updated)

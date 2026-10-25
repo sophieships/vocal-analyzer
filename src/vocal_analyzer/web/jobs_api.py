@@ -226,6 +226,7 @@ def _get_job_response(job_id: str) -> JSONResponse:
         "updated_at": job.updated_at,
         "input": job.input,
         "error": job.error,
+        "speaker_vector_error": job.speaker_vector_error,
     }
     if job.status == "done":
         # The result blob rides under a single "result" key. It was previously
