@@ -7,8 +7,8 @@ import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
 import { practiceTakeLog } from './storage/takes';
 import { ApplicationError } from './application/contracts';
-import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/live-capture';
-import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/take-recovery';
+import type { InterruptedTake, TakeRecovery } from './worker/take-recovery';
 import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { clock, dateLabel } from './recordings-format';
 

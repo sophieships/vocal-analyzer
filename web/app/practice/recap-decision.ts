@@ -10,7 +10,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { el, errorMessage } from '../shared/dom-helpers';
 import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
-import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/take-recovery';
 import { registry } from './registry';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';

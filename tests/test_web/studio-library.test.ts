@@ -12,7 +12,7 @@ import type { PackageInstaller } from '../../web/app/packages/installer';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
-import type { TakeRecovery } from '../../web/app/worker/live-capture';
+import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#analyze' });
