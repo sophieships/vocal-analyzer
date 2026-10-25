@@ -2,7 +2,7 @@
 // database entry, and the downloaded packages.
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
-import * as DL from './device-logic';
+import * as DL from './packages/device-logic';
 import { downloadBlob, el, errorMessage } from './shared/dom-helpers';
 import { createPackageControls } from './packages/controls';
 import { PackageDamagedError } from './packages/installer';

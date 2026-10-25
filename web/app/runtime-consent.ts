@@ -1,6 +1,6 @@
 import { device } from './application/bootstrap';
 import { audioPrivacy } from './audio-privacy';
-import { formatBytes } from './device-logic';
+import { formatBytes } from './packages/device-logic';
 import { el } from './shared/dom-helpers';
 
 // Set when the user agrees, so another action during the download does not ask again.

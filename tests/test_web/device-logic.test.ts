@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as L from '../../web/app/device-logic';
+import * as L from '../../web/app/packages/device-logic';
 import type { RuntimeManifest } from '../../web/app/packages/manifest';
 import type { InstallProgress } from '../../web/app/packages/installer';
 import { showRuntimeDownload } from '../../web/app/runtime-download';

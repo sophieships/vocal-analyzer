@@ -45,20 +45,6 @@
   },
   {
     "type": "dependency",
-    "from": "web/app/packages/controls.ts",
-    "to": "web/app/device-logic.ts",
-    "unresolvedTo": "../device-logic",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "packages-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "web/app/worker/live-capture.ts",
     "to": "web/app/practice/take-context.ts",
     "unresolvedTo": "../practice/take-context",
