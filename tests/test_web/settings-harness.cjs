@@ -107,9 +107,18 @@ async function render(scenario) {
     pitchLow.dispatchEvent(new window.Event('change', { bubbles: true }));
     await settle(4);
   }
+  if (scenario.edit_display) {
+    doc.querySelector(`button[data-value="${scenario.edit_display}"]`).click();
+    await settle(4);
+  }
   let confirmDuringSave = null;
   if (scenario.save || scenario.reset) {
     saveBtn.click();
+    // Edits made while the save's first request is still pending.
+    for (const [label, value] of Object.entries(scenario.edit_during_save || {})) {
+      analysisControl(label).value = value;
+      analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
+    }
     if (scenario.confirm_during_save) {
       const confirm = Array.from(doc.querySelectorAll('button'))
         .find(b => b.textContent === 'Use this profile');
@@ -123,6 +132,7 @@ async function render(scenario) {
     afterFirstSave = {
       status: statusEl.textContent,
       saveDisabled: saveBtn.disabled,
+      configUpdates: configUpdates.slice(),
       display: shownDisplay(doc),
       bandInputs: bandInputs(doc),
     };
@@ -144,6 +154,7 @@ async function render(scenario) {
   return {
     initialPitchFloor,
     confirmDuringSave,
+    goalProfile: configDoc.goal_profile,
     goalProfileChosen: configDoc.goal_profile_chosen,
     analysis: Object.fromEntries(
       ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
