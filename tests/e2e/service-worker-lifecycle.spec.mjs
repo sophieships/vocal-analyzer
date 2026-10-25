@@ -6,7 +6,7 @@ import { expect, test } from '@playwright/test';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fakeMicrophone } from './browsers.mjs';
-import { applicationCaches, assembleRelease, installedManifestSha256, openInstalledApplication, packageUnused, shellCaches, site, startPracticeTake, update } from './releases.mjs';
+import { applicationCaches, assembleRelease, controlled, installedManifestSha256, openInstalledApplication, packageUnused, shellCaches, site, startPracticeTake, update } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -25,7 +25,7 @@ test('a hard reload bypasses the worker, and the page is controlled again and lo
     await (await page.context().newCDPSession(page)).send('Page.reload', { ignoreCache: true });
     await loaded;
     expect(await page.evaluate(() => performance.getEntriesByType('navigation')[0].workerStart)).toBe(0);
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await controlled(page);
     await startPracticeTake(page);
     await expect.poll(() => installedManifestSha256(page, release.release.runtimeId)).toBe(release.release.runtimeManifestSha256);
   } finally {
@@ -53,8 +53,8 @@ test('the runtime lease ends with each operation, and a damaged runtime is insta
       await (await caches.open(`vocal-package-v1:${id}`)).put(path, new Response('damaged'));
     }, { id: runtimeId, path: asset });
     expect(await assetSha256()).not.toBe(verified);
-    await page.reload();
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.reload({ waitUntil: 'commit' });
+    await controlled(page);
     await startPracticeTake(page);
     await expect.poll(assetSha256).toBe(verified);
   } finally {
@@ -143,7 +143,7 @@ test('revoking a release whose page code fails unregisters its worker, and the d
   const fixed = await assembleRelease({ runtimeId: 'runtime-fixed', fill: 11 }, { previous: broken.dir, revoke: [broken.shell.version] });
   const server = await site(good);
   const releaseId = async current => {
-    await current.goto(server.url);
+    await current.goto(server.url, { waitUntil: 'commit' });
     return current.evaluate(() => fetch('/release.json').then(response => response.json()).then(release => release.releaseId));
   };
   try {

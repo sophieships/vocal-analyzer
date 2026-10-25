@@ -37,9 +37,14 @@ export async function site(first, { onRequest, cspReportUri } = {}) {
   };
 }
 
+// Resolves once a service worker controls the page. Navigations here wait for this rather than
+// the page's load event, which under CPU load comes many seconds after the worker took control.
+export const controlled = page => page.evaluate(() => navigator.serviceWorker.controller !== null
+  || new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true })));
+
 export async function openInstalledApplication(page, url) {
-  await page.goto(url);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.goto(url, { waitUntil: 'commit' });
+  await controlled(page);
 }
 
 // A browser with no goal profile saved asks for one when Practice opens, before it shows the
@@ -112,7 +117,7 @@ const waiting = page => page.evaluate(async () => Boolean((await navigator.servi
 // Opens release N, deploys N+1, and returns a new page of N+1 once N+1 has activated.
 export async function update(context, page, server, next) {
   await server.deploy(next);
-  await page.reload();
+  await page.reload({ waitUntil: 'commit' });
   await expect.poll(() => waiting(page)).toBe(true);
   await page.close();
   const updated = await context.newPage();

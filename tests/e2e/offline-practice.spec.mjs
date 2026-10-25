@@ -3,7 +3,7 @@
 // (release-fixture.mjs); the browsers supply a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, controlled, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -12,8 +12,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
   const { release, dir } = await assembleRelease({ pyodide: true });
   const server = await site({ dir });
   try {
-    await page.goto(server.url);
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await openInstalledApplication(page, server.url);
     // The first take installs the runtime package. It records past one second whatever the
     // runner's load, so it is always kept and then discarded.
     await startPracticeTake(page);
@@ -31,8 +30,8 @@ test('after the runtime is installed, Practice live capture starts with the netw
     // cache answers. The HTTP cache holds it only if the page loaded the runtime from there.
     expect(await page.evaluate(url => fetch(url).then(() => 'online', () => 'offline'), release.runtimeManifestUrl),
       'the runtime was loaded from the network URL rather than the installed package').toBe('offline');
-    await page.reload();
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.reload({ waitUntil: 'commit' });
+    await controlled(page);
     await page.evaluate(() => { location.hash = '#practice'; });
     const start = page.getByRole('button', { name: 'Start' });
     await expect(start).toBeEnabled();
