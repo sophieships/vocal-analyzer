@@ -28,19 +28,5 @@
         ]
       }
     ]
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/worker/live-capture.ts",
-    "to": "web/app/practice/take-context.ts",
-    "unresolvedTo": "../practice/take-context",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "worker-imports-below-only"
-    }
   }
 ]

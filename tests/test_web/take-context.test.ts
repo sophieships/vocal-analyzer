@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { comparableContexts, createTakeContext, practiceRecord } from '../../web/app/practice/take-context';
+import { comparableContexts, createTakeContext } from '../../web/app/practice/take-context';
+import { practiceRecord } from '../../web/app/application/take-records';
 import definition from '../fixtures/web/digest_definition.json';
 import { recordingFile } from '../../web/app/application/wav';
 import { context, storage } from './take-context-fixture';
