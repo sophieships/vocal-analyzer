@@ -11,6 +11,12 @@ export interface AnalysisProvenance {
   profile: Record<string, unknown>;
   runtime: { id: string; version: string };
   models: Array<{ id: string; version: string; sha256: string }>;
+  /** SHA-256 of the bytes the person gave the app, before any conversion or trim; null when unknown. Absent on rows written before ADR 0004. */
+  input_sha256?: string | null;
+  /** SHA-256 of the analysed bytes when they differ from the input (a decoded or trimmed file), else null. */
+  stored_sha256?: string | null;
+  /** The session this analysis reruns, or null. */
+  rerun_of?: string | null;
 }
 export interface StoredSession {
   session: Contracts['Session'];
@@ -118,6 +124,8 @@ export function validateProvenance(value: unknown): AnalysisProvenance {
     if (!model || typeof model.id !== 'string' || typeof model.version !== 'string'
       || typeof model.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(model.sha256)) invalid();
   }
+  for (const hash of [p.input_sha256, p.stored_sha256]) if (hash != null && (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) invalid();
+  if (p.rerun_of != null && typeof p.rerun_of !== 'string') invalid();
   return structuredClone(p);
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }

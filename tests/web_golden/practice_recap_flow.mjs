@@ -251,7 +251,8 @@ const CASES = {
           },
           exercises: async () => GUIDED_EXERCISES,
         });
-        ({ job_id: heldJobId } = await app.finalizeRecording(new window.File(["take"], "take.wav", { type: "audio/wav" }), {}, "hold"));
+        // Node's File: saving a take hashes its bytes, and jsdom's File has no arrayBuffer().
+        ({ job_id: heldJobId } = await app.finalizeRecording(new File(["take"], "take.wav", { type: "audio/wav" }), {}, "hold"));
         window.structuredClone = nodeClone;
         submitHeldJob = app.submitHeldJob;
         getJob = app.getJob;

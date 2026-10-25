@@ -37,7 +37,7 @@ export async function checkAnalysisLength(file: Blob): Promise<void> {
  * whether to analyze its beginning instead. Resolves null when the person declines.
  */
 export async function startAnalysisWithinCap(
-  application: { startAnalysis(file: File, settings: Contracts['AnalysisSettings']): Promise<Contracts['JobAccepted']> },
+  application: { startAnalysis(file: File, settings: Contracts['AnalysisSettings'], original?: File): Promise<Contracts['JobAccepted']> },
   file: File, settings: Contracts['AnalysisSettings'], ask: (message: string) => boolean,
 ): Promise<Contracts['JobAccepted'] | null> {
   try {
@@ -45,7 +45,7 @@ export async function startAnalysisWithinCap(
   } catch (error) {
     if (!(error instanceof ApplicationError) || error.code !== 'AUDIO_TOO_LONG') throw error;
     if (!ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
-    return application.startAnalysis(await firstSeconds(await analyzableFile(file), ANALYSIS_MAX_SECONDS), settings);
+    return application.startAnalysis(await firstSeconds(await analyzableFile(file), ANALYSIS_MAX_SECONDS), settings, file);
   }
 }
 
