@@ -54,7 +54,7 @@ test('the top rail stays at the top of the viewport while the page scrolls', asy
 
 // Runs in every engine, WebKit included: it needs no application store.
 test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
-  await page.goto('/#analyze');
+  await page.goto('/#studio');
   // With no recording open, Studio's Re-analyze is disabled; the rail's Customize, which Studio
   // hides, is enabled. Both are ghost buttons.
   const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
@@ -68,7 +68,7 @@ test('a disabled ghost button is drawn fainter than an enabled one', async ({ pa
 // The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
 // styled only by the bundle, with the colour transition off so the hovered colour is final.
 test('hovering a disabled ghost button leaves it unlit, while an enabled one lights up', async ({ page }) => {
-  await page.goto('/#analyze');
+  await page.goto('/#studio');
   await page.evaluate(() => {
     for (const [id, disabled, left] of [['ghost-enabled', false, '0'], ['ghost-disabled', true, '200px']]) {
       const button = document.createElement('button');
@@ -156,7 +156,7 @@ test('at tablet width and 125% text the rail shows every control without scrolli
 // under the current route must be drawn inside it, or the route is not marked (#474).
 test('at phone width the current route indicator is drawn inside the rail', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 740 });
-  for (const [hash, name] of [['#home', 'Home'], ['#analyze', 'Studio'], ['#practice', 'Practice']]) for (const textSize of [100, 125]) {
+  for (const [hash, name] of [['#home', 'Home'], ['#studio', 'Studio'], ['#practice', 'Practice']]) for (const textSize of [100, 125]) {
     await page.goto(`/${hash}`);
     await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
     const link = page.locator('header.va-rail nav').getByRole('link', { name, exact: true });
@@ -176,7 +176,7 @@ test('at phone width the current route indicator is drawn inside the rail', asyn
 test('at phone width a running analysis shows its status and Cancel, and the rail does not overflow', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
-  await page.goto('/#analyze');
+  await page.goto('/#studio');
   // Holding the runtime package's lock keeps the analysis waiting for its runtime. A route
   // cannot hold the download instead: Firefox does not route the service worker's requests.
   const { runtimeId } = await (await page.request.get('/release.json')).json();

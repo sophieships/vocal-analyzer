@@ -26,7 +26,7 @@ export function repeatedSpeech(times) {
 export const libraryRows = page => page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem');
 
 export async function upload(page, file) {
-  await page.evaluate(() => { location.hash = '#analyze'; });
+  await page.evaluate(() => { location.hash = '#studio'; });
   await page.locator('#file-input').setInputFiles(file);
   await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
 }

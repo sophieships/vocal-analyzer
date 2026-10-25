@@ -83,7 +83,7 @@ function freshWindow() {
       + '<div id="vowel-bars-panel" hidden><div id="vowel-bars-host"></div></div>'
       + '</div>'
       + '</body></html>',
-    { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#studio', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   Object.assign(globalThis, {window, document: window.document,

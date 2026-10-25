@@ -280,8 +280,8 @@ function closeSession() {
   hideResults();
   showEmptyState(true, openId);
   if (studioLibrary) studioLibrary.setActive(null);
-  if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
-    window.history.replaceState(null, '', '#analyze');
+  if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
+    window.history.replaceState(null, '', '#studio');
   }
 }
 
@@ -355,7 +355,7 @@ if (studioLibrary) {
     },
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      libraryReturn = {arg: target.slice('analyze/'.length), scrollY: window.scrollY};
+      libraryReturn = {arg: target.slice('studio/'.length), scrollY: window.scrollY};
       window.location.hash = target;
     },
   });
@@ -462,12 +462,12 @@ async function handleFile(file: File) {
   }
 
   // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
-  if (shownRoute !== 'analyze') navigate('analyze');
+  if (shownRoute !== 'studio') navigate('studio');
   if (!await runtimeAgreed('analyze')) return;
 
   // An upload replaces the open recording, so the route drops its session first.
   closeSession();
-  navigate('analyze');
+  navigate('studio');
 
   setStatus('Saving the recording…');
   showLoading(true);
@@ -819,13 +819,13 @@ let shownRoute: string | null = null;
 let shownArg: string | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
-  // Leaving #analyze/<arg> for #analyze (Back) closes the report the argument opened.
-  const leavingReport = route === 'analyze' && !arg && shownRoute === 'analyze' && shownArg !== null;
-  shownArg = route === 'analyze' ? arg : null;
+  // Leaving #studio/<arg> for #studio (Back) closes the report the argument opened.
+  const leavingReport = route === 'studio' && !arg && shownRoute === 'studio' && shownArg !== null;
+  shownArg = route === 'studio' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup import in
   // Settings, a Practice save, a Home upload) appear without a page reload.
-  if (route === 'analyze' && shownRoute !== null && shownRoute !== 'analyze' && studioLibrary) {
+  if (route === 'studio' && shownRoute !== null && shownRoute !== 'studio' && studioLibrary) {
     void studioLibrary.refresh();
   }
   shownRoute = route;
@@ -839,7 +839,7 @@ function applyRoute(route: string, arg: string | null = null) {
   if (headerCustomizeBtn) {
     headerCustomizeBtn.classList.toggle('hidden', route !== 'home');
   }
-  if (route === 'analyze' && arg) {
+  if (route === 'studio' && arg) {
     const cmp = compareLogic && compareLogic.parseCompareArg(arg);
     if (cmp) {
       openCompare(cmp.aId, cmp.bId);
@@ -892,9 +892,9 @@ if (prefs && typeof prefs.load === 'function') {
 }
 
 function openSession(sessionId: string) {
-  const target = 'analyze/' + sessionId;
+  const target = 'studio/' + sessionId;
   if (window.location.hash.replace(/^#/, '') === target) {
-    applyRoute('analyze', sessionId); // hash unchanged — no hashchange will fire
+    applyRoute('studio', sessionId); // hash unchanged — no hashchange will fire
   } else {
     window.location.hash = target; // triggers hashchange -> applyRoute
   }
@@ -985,8 +985,8 @@ async function openCompare(aId: string, bId: string) {
     b: sessionModel(bId, b, artifacts[1]),
     targets,
     onClose: () => {
-      window.history.replaceState(null, '', '#analyze');
-      applyRoute('analyze', null); // replaceState fires no hashchange
+      window.history.replaceState(null, '', '#studio');
+      applyRoute('studio', null); // replaceState fires no hashchange
     },
   });
   // On phones the library page, and the Compare button with it, is hidden now.

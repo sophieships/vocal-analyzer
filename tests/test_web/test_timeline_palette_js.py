@@ -66,7 +66,7 @@ const { bundleModule } = await import(
 
 const dom = new JSDOM(
   '<!doctype html><html><body></body></html>',
-  { url: 'http://localhost/#analyze', runScripts: 'dangerously', pretendToBeVisual: true },
+  { url: 'http://localhost/#studio', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
 

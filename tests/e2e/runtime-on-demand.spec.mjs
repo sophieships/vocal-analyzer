@@ -71,7 +71,7 @@ test('a saved report on a device without the runtime opens only after the user a
   try {
     // Recordings imported from a backup, as on a new device.
     await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
-    await page.evaluate(() => { location.hash = '#analyze'; });
+    await page.evaluate(() => { location.hash = '#studio'; });
     const row = name => page.getByRole('complementary', { name: 'Recording library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1.wav').click();
     const notice = page.getByRole('region', { name: 'Analysis runtime download' });
@@ -97,7 +97,7 @@ test('a saved report on a device without the runtime opens only after the user a
 
     // Installed, the runtime opens a report after a reload without asking.
     await page.reload();
-    await page.evaluate(() => { location.hash = '#analyze/take-1'; });
+    await page.evaluate(() => { location.hash = '#studio/take-1'; });
     await expect(page.locator('#status-text')).toHaveText('take-1.wav - loaded from history');
     await expect(notice).toHaveCount(0);
   } finally {

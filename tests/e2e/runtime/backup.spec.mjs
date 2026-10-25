@@ -40,7 +40,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await expect(take).toContainText(/Free practice\s*Practice/);
     await expect(take).toContainText(/median \d+ Hz/);
 
-    await other.evaluate(() => { location.hash = '#analyze'; });
+    await other.evaluate(() => { location.hash = '#studio'; });
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(2);
     await rows.filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();

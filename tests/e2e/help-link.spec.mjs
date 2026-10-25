@@ -11,7 +11,7 @@ test.afterAll(async () => { await server?.close(); });
 for (const [form, viewport] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 375, height: 667 }]]) {
   test(`at ${form} width the rail's Help link on every surface opens the user guide`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    for (const [hash, view] of [['#home', '#home-view'], ['#analyze', '#analyzer-view'], ['#practice', '#practice-view'], ['#settings', '#settings-view']]) {
+    for (const [hash, view] of [['#home', '#home-view'], ['#studio', '#analyzer-view'], ['#practice', '#practice-view'], ['#settings', '#settings-view']]) {
       await page.goto(`${server.url}${hash}`);
       await expect(page.locator(view)).toBeVisible();
       const help = page.locator('header.va-rail').getByRole('link', { name: 'Help', exact: true });

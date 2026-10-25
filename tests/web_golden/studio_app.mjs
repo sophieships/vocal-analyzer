@@ -43,7 +43,7 @@ async function selectAndClose() {
 
   libRow(doc, "s1").querySelector(".lib-row-main").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze/s1", "a row click routes to the session");
+  assert.strictEqual(window.location.hash, "#studio/s1", "a row click routes to the session");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "the session is fetched");
   assert.deepStrictEqual(pressedRows(doc), ["s1"], "the loaded session's row is marked active");
   assert.ok(libRow(doc, "s1").classList.contains("on"));
@@ -51,7 +51,7 @@ async function selectAndClose() {
   doc.getElementById("close-session-btn").click();
   await drain();
   assert.deepStrictEqual(pressedRows(doc), [], "closing the pane clears the active row");
-  assert.strictEqual(window.location.hash, "#analyze", "closing drops the session deep link");
+  assert.strictEqual(window.location.hash, "#studio", "closing drops the session deep link");
 }
 
 // Deleting the open session asks first, sends DELETE, closes the pane and
@@ -59,7 +59,7 @@ async function selectAndClose() {
 async function deleteOpenSession() {
   const server = new FakeServer(TWO);
   const { window, doc, confirms } = await boot(server);
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   assert.deepStrictEqual(pressedRows(doc), ["s1"]);
 
   window.__confirmAnswer = false;
@@ -80,7 +80,7 @@ async function deleteOpenSession() {
   assert.strictEqual(libRow(doc, "s1"), null, "the deleted row is gone although the refresh failed");
   assert.ok(libRow(doc, "s2"), "other rows stay");
   assert.deepStrictEqual(pressedRows(doc), [], "deleting the open session closes it");
-  assert.strictEqual(window.location.hash, "#analyze", "the dangling deep link is dropped");
+  assert.strictEqual(window.location.hash, "#studio", "the dangling deep link is dropped");
 }
 
 // An errored row deletes through the same path, with confirm copy that names
@@ -208,7 +208,7 @@ async function retryFailures() {
   }
 }
 
-// The rail's Compare button deep-links to #analyze/<a>/vs/<b>; the route opens
+// The rail's Compare button deep-links to #studio/<a>/vs/<b>; the route opens
 // the compare view from one fetch per take, and the view carries each take's
 // stored contour. Deleting one of the two takes tears the view down.
 async function compareFromRailThenDeleteHalf() {
@@ -218,7 +218,7 @@ async function compareFromRailThenDeleteHalf() {
   assert.ok(button, "two takes offer a Compare button");
   button.click();
   await drain();
-  const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#analyze\//, ""));
+  const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#studio\//, ""));
   assert.ok(pair, `the Compare button routes to a compare deep link (${window.location.hash})`);
   assert.deepStrictEqual([pair.aId, pair.bId].sort(), ["s1", "s2"]);
   assert.ok(doc.getElementById("studio-compare"), "the compare view mounts");
@@ -242,11 +242,11 @@ async function compareFromRailThenDeleteHalf() {
   libRow(doc, pair.aId).querySelector(".lib-row-del").click();
   await drain();
   assert.strictEqual(doc.getElementById("studio-compare"), null, "deleting a compared take closes compare");
-  assert.strictEqual(window.location.hash, "#analyze", "the dangling compare link is dropped");
+  assert.strictEqual(window.location.hash, "#studio", "the dangling compare link is dropped");
   assert.ok(!statusIsError(doc), "the surface does not report an error");
 }
 
-// Leaving the compare route tears the view down; a plain #analyze/<id> after
+// Leaving the compare route tears the view down; a plain #studio/<id> after
 // it opens a single session.
 async function compareRouteAway() {
   const server = new FakeServer(TWO);
@@ -255,7 +255,7 @@ async function compareRouteAway() {
   assert.ok(doc.getElementById("studio-compare"), "the compare deep link opens compare");
   await setHash(window, "home");
   assert.strictEqual(doc.getElementById("studio-compare"), null, "leaving the route tears compare down");
-  await setHash(window, "analyze/s2");
+  await setHash(window, "studio/s2");
   assert.strictEqual(doc.getElementById("studio-compare"), null);
   assert.deepStrictEqual(pressedRows(doc), ["s2"], "a plain session link opens that session");
 }
@@ -267,7 +267,7 @@ async function loadGenerations() {
   let server = new FakeServer(TWO);
   let booted = await boot(server);
   server.hold("s1");
-  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, "studio/s1");
   await setHash(booted.window, "home");
   server.release("s1");
   await drain();
@@ -276,10 +276,10 @@ async function loadGenerations() {
   // A -> B -> A before B resolves: B's late response must not replace A.
   server = new FakeServer(TWO);
   booted = await boot(server);
-  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, "studio/s1");
   server.hold("s2");
-  await setHash(booted.window, "analyze/s2");
-  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, "studio/s2");
+  await setHash(booted.window, "studio/s1");
   server.release("s2");
   await drain();
   assert.deepStrictEqual(pressedRows(booted.doc), ["s1"], "returning to the open session cancels the pending one");
@@ -288,7 +288,7 @@ async function loadGenerations() {
   server = new FakeServer(TWO);
   booted = await boot(server);
   server.hold("s1");
-  await setHash(booted.window, "analyze/s1");
+  await setHash(booted.window, "studio/s1");
   await setHash(booted.window, compareLogic.compareArg("s2", "s1"));
   server.release("s1");
   await drain();
@@ -436,7 +436,7 @@ function hidden(element) {
   return false;
 }
 
-// #analyze alone shows the library default state; a session loads only when
+// #studio alone shows the library default state; a session loads only when
 // the route names one. Customize shows on Home only. Closing a session drops
 // the deep link without adding a history entry.
 async function routesAndCustomize() {
@@ -444,17 +444,17 @@ async function routesAndCustomize() {
   const { window, doc } = await boot(server);
   const customize = doc.getElementById("header-customize-btn");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0,
-    "#analyze alone loads no session");
+    "#studio alone loads no session");
   assert.ok(!hidden(doc.getElementById("empty-state")), "the default state shows");
   assert.ok(hidden(customize), "Customize is hidden on Studio");
 
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
   assert.ok(!hidden(doc.getElementById("main-content")), "the session renders");
   const entries = window.history.length;
   doc.getElementById("close-session-btn").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze");
+  assert.strictEqual(window.location.hash, "#studio");
   assert.strictEqual(window.history.length, entries, "closing adds no history entry");
   assert.ok(hidden(doc.getElementById("main-content")), "closing hides the session");
   assert.ok(!hidden(doc.getElementById("empty-state")), "closing shows the default state");
@@ -476,13 +476,13 @@ async function railReloadsOnReturn() {
 
   await setHash(window, "settings");
   server.library = TWO;
-  await setHash(window, "analyze");
+  await setHash(window, "studio");
   assert.ok(libRow(doc, "s1"), "the imported session shows on returning to Studio");
 
   const lists = server.count("GET", "/api/v1/sessions");
   libRow(doc, "s1").querySelector(".lib-row-main").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze/s1");
+  assert.strictEqual(window.location.hash, "#studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions"), lists, "opening a session keeps the loaded list");
 }
 
@@ -495,13 +495,13 @@ async function railKeepsFocusOnSameList() {
 
   const lists = server.count("GET", "/api/v1/sessions");
   await setHash(window, "settings");
-  await setHash(window, "analyze");
+  await setHash(window, "studio");
   assert.ok(server.count("GET", "/api/v1/sessions") > lists, "returning to Studio reloads the library");
   assert.strictEqual(doc.activeElement?.closest(".lib-row")?.getAttribute("data-session-id"), "s1",
     "the focused row keeps focus");
 }
 
-// Back from #analyze/<id> to #analyze closes the report, as the Close button does. An upload
+// Back from #studio/<id> to #studio closes the report, as the Close button does. An upload
 // while a report is open closes it and follows the new job.
 async function backClosesReport() {
   const server = new FakeServer(TWO);
@@ -516,16 +516,16 @@ async function backClosesReport() {
 
   window.history.back();
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze");
+  assert.strictEqual(window.location.hash, "#studio");
   assert.ok(hidden(doc.getElementById("main-content")), "Back hides the report");
   assert.ok(!hidden(doc.getElementById("empty-state")), "Back shows the library's default state");
   assert.deepStrictEqual(pressedRows(doc), [], "Back clears the active row");
 
-  await setHash(window, "analyze/s2");
+  await setHash(window, "studio/s2");
   assert.deepStrictEqual(pressedRows(doc), ["s2"], "a session opens again after Back");
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze", "the upload drops the open session's link");
+  assert.strictEqual(window.location.hash, "#studio", "the upload drops the open session's link");
   assert.deepStrictEqual(pressedRows(doc), [], "the upload closes the open session");
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"], "the upload's job is followed");
   assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
@@ -543,7 +543,7 @@ async function reportHierarchy() {
   const open = async (storage) => {
     const server = new FakeServer(TWO);
     fullReport(server);
-    const booted = await boot(server, storage, "analyze/s1");
+    const booted = await boot(server, storage, "studio/s1");
     return { ...booted, more: booted.doc.getElementById("studio-all-metrics") };
   };
 
@@ -581,10 +581,10 @@ async function reportHierarchy() {
   assert.strictEqual(privateMode.more.open, true, "the list still opens without storage");
 }
 
-// A page opened at #analyze/<id> loads that session once.
+// A page opened at #studio/<id> loads that session once.
 async function deepLinkBoot() {
   const server = new FakeServer(TWO);
-  const { doc } = await boot(server, {}, "analyze/s1");
+  const { doc } = await boot(server, {}, "studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
   assert.strictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
   assert.deepStrictEqual(pressedRows(doc), ["s1"]);
@@ -595,12 +595,12 @@ async function closeCancelsPendingLoad() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
   server.hold("s1");
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   doc.getElementById("close-session-btn").click();
   await drain();
   server.release("s1");
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze");
+  assert.strictEqual(window.location.hash, "#studio");
   assert.ok(hidden(doc.getElementById("main-content")), "the late session stays hidden");
   assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
   assert.deepStrictEqual(pressedRows(doc), []);
@@ -622,7 +622,7 @@ async function phraseChips() {
     });
   });
   const { window, doc } = await boot(server);
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   const card = doc.getElementById("phrase-consistency-card");
   assert.ok(card, "the chips render for a result with a target band");
   assert.strictEqual(card.querySelectorAll(".pc-chip").length, 2);
@@ -659,7 +659,7 @@ async function uploadFollowsJobEvents() {
   window.vaTestModules.home.reload = () => { homeReloads.push("reload"); };
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze", "an upload opens Studio");
+  assert.strictEqual(window.location.hash, "#studio", "an upload opens Studio");
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
@@ -703,7 +703,7 @@ async function runtimeDownloadAsksFirst() {
   });
   const { window, doc } = await boot(server);
   // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
   const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
   const answer = async (label) => {
@@ -721,11 +721,11 @@ async function runtimeDownloadAsksFirst() {
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
   assert.ok(notice(), "an upload asks first");
-  assert.strictEqual(window.location.hash, "#analyze/s1", "the open report stays open while Studio asks");
+  assert.strictEqual(window.location.hash, "#studio/s1", "the open report stays open while Studio asks");
   assert.deepStrictEqual(pressedRows(doc), ["s1"]);
   await answer("Not now");
   assert.strictEqual(notice(), null);
-  assert.strictEqual(window.location.hash, "#analyze/s1", "a declined upload keeps the open report");
+  assert.strictEqual(window.location.hash, "#studio/s1", "a declined upload keeps the open report");
   assert.deepStrictEqual(pressedRows(doc), ["s1"]);
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
 
@@ -733,7 +733,7 @@ async function runtimeDownloadAsksFirst() {
   await drain();
   await answer("Download and analyze");
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
-  assert.strictEqual(window.location.hash, "#analyze", "the upload replaces the open report");
+  assert.strictEqual(window.location.hash, "#studio", "the upload replaces the open report");
 }
 
 // Showing a saved report needs the runtime too. With it not installed, opening
@@ -757,7 +757,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.strictEqual(doc.getElementById("empty-state").style.display, "none");
 
   // Back while the question waits restores the empty state; opening the report again asks again.
-  await setHash(window, "analyze");
+  await setHash(window, "studio");
   assert.strictEqual(region("Analysis runtime download"), null);
   assert.strictEqual(doc.getElementById("empty-state").style.display, "");
   libRow(doc, "s1").querySelector(".lib-row-main").click();
@@ -777,7 +777,7 @@ async function reportAsksBeforeRuntimeDownload() {
   // Another row asks again, in place of the declined message.
   libRow(doc, "s2").querySelector(".lib-row-main").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#analyze/s2");
+  assert.strictEqual(window.location.hash, "#studio/s2");
   assert.strictEqual(region("Report not opened"), null);
   assert.ok(pane.contains(region("Analysis runtime download")));
   button("Analysis runtime download", "Not now").click();
@@ -794,7 +794,7 @@ async function reportAsksBeforeRuntimeDownload() {
 
   // The runtime installed: opening a report and a compare asks nothing.
   size = 0;
-  await setHash(window, "analyze/s1");
+  await setHash(window, "studio/s1");
   assert.strictEqual(region("Analysis runtime download"), null);
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
 }
@@ -899,14 +899,14 @@ function sketchServer(klattwerk, sketch = () => undefined) {
 // audio element, frees the sketches when the report closes, and is absent
 // where synthesis is not installed.
 async function hearIt() {
-  const absent = await boot(sketchServer(false), {}, "analyze/s1");
+  const absent = await boot(sketchServer(false), {}, "studio/s1");
   const bare = absent.doc.getElementById("studio-sketch");
   assert.ok(absent.doc.getElementById("studio-bays").textContent, "the report rendered");
   assert.strictEqual(bare.childElementCount, 0, "no panel without the synthesizer");
   assert.ok(bare.classList.contains("hidden"));
 
   const server = sketchServer(true);
-  const { window, doc } = await boot(server, {}, "analyze/s1");
+  const { window, doc } = await boot(server, {}, "studio/s1");
   const urls = sketchObjectUrls(window);
   const panel = doc.getElementById("studio-sketch");
   assert.ok(!panel.classList.contains("hidden"), "the panel shows with the synthesizer");
@@ -970,7 +970,7 @@ async function hearItSideUnavailable() {
   const server = sketchServer(true, (kind) => (kind === "take"
     ? operationError(422, "sketch_unavailable", "Whole-recording F1-F3 are required")
     : undefined));
-  const { window, doc } = await boot(server, {}, "analyze/s1");
+  const { window, doc } = await boot(server, {}, "studio/s1");
   sketchObjectUrls(window);
   const panel = doc.getElementById("studio-sketch");
   const [take, target] = panel.querySelectorAll('[role="group"] button');

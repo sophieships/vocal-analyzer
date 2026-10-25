@@ -8,9 +8,10 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
-- Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus
+- Four hash routes — `#home`, `#studio`, `#practice`, `#settings` (plus
   `#benchmarks`, which no navigation links to) — toggled by `web/app/studio/app.ts`
-  (`ROUTES`).
+  (`ROUTES`, `studio/routes.ts`). `#analyze` and `#analyze/<id>`, Studio's old
+  routes, are rewritten to `#studio` and `#studio/<id>` with `history.replaceState`.
   `home.ts`, `practice.ts`, and `settings.ts` activate on their route via a
   `hashchange` listener; the Analyze view's content is rendered by
   `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a

@@ -15,7 +15,7 @@ import type { AnalysisProvenance } from '../../web/app/storage/types';
 import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
-const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#analyze' });
+const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#studio' });
 Object.assign(globalThis, { window, document: window.document });
 // The application and the rail read the page when they load, so they load after it exists.
 const page = async () => ({

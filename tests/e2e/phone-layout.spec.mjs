@@ -72,7 +72,7 @@ test.describe('phone layout of every route', () => {
       name: 'Studio library',
       textSizes: [100, 200],
       async open(page) {
-        await page.goto(`${server.url}#analyze`);
+        await page.goto(`${server.url}#studio`);
         await expect(page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem')).toHaveCount(3);
       },
       actions: page => [
@@ -86,7 +86,7 @@ test.describe('phone layout of every route', () => {
       name: 'Studio report',
       textSizes: [100, 125, 200],
       async open(page) {
-        await page.goto(`${server.url}#analyze/take-3`);
+        await page.goto(`${server.url}#studio/take-3`);
         const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
         await agreeToRuntimeDownload(page, 'open', loaded);
         await expect(loaded).toBeVisible();

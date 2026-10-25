@@ -1,4 +1,4 @@
-// Studio on phones is two pages (#677): the library, and the report of #analyze/<session-id>.
+// Studio on phones is two pages (#677): the library, and the report of #studio/<session-id>.
 // Opening a saved report runs the runtime's report presentation, so these tests use a release
 // whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs), and seed the
 // library by importing a backup in Settings.
@@ -76,7 +76,7 @@ for (const width of [375, 390]) {
     });
 
     test('a row opens its report page, and Back returns to the library where it was, on the opened row', async ({ page }) => {
-      await page.evaluate(() => { location.hash = '#analyze'; });
+      await page.evaluate(() => { location.hash = '#studio'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
       await expect(page.getByRole('button', { name: 'Upload audio file' })).toBeInViewport();
       expect(await horizontalOverflow(page)).toBe(0);
@@ -87,12 +87,12 @@ for (const width of [375, 390]) {
         const libraryScroll = await page.evaluate(() => window.scrollY);
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
-        await expect(page).toHaveURL(/#analyze\/seed-18$/);
+        await expect(page).toHaveURL(/#studio\/seed-18$/);
         await agreeToRuntimeDownload(page, 'open', backButton(page));
         await expectReportPage(page, 'take-18.wav');
 
         await back();
-        await expect(page).toHaveURL(/#analyze$/);
+        await expect(page).toHaveURL(/#studio$/);
         await expect(library(page)).toBeVisible();
         await expect(page.locator('#studio-top')).toBeHidden();
         await expect(row).toBeFocused();
@@ -102,12 +102,12 @@ for (const width of [375, 390]) {
     });
 
     test('a deep link opens the report page, and Back goes to the library on its row', async ({ page }) => {
-      await page.goto(`${server.url}#analyze/seed-05`);
+      await page.goto(`${server.url}#studio/seed-05`);
       await page.reload();
       await agreeToRuntimeDownload(page, 'open', backButton(page));
       await expectReportPage(page, 'take-05.wav');
       await backButton(page).click();
-      await expect(page).toHaveURL(/#analyze$/);
+      await expect(page).toHaveURL(/#studio$/);
       await expect(rowButton(page, 'take-05.wav')).toBeFocused();
       await expect(rowButton(page, 'take-05.wav')).toBeInViewport();
     });
