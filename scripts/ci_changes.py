@@ -91,8 +91,12 @@ BROWSER_RUNTIME_PATHS = (
     "src/vocal_analyzer/exercises/**",
     "src/vocal_analyzer/realtime/**",
     "src/vocal_analyzer/synthesis/**",
+    # The native oracle's repo imports, with the packages that hold them.
+    "benchmarks/__init__.py",
     "benchmarks/metric_lookup.py",
     "benchmarks/tolerances.py",
+    "tests/__init__.py",
+    "tests/helpers/__init__.py",
     ".github/workflows/browser-runtime.yml",
 )
 
