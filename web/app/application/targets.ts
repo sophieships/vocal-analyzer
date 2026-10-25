@@ -1,4 +1,4 @@
-import { sha256Hex } from '../packages/manifest';
+import { sha256Hex } from './sha256';
 import catalog from './catalog.json';
 import { ApplicationError, validate } from './contracts';
 import type { Contracts } from './contracts';
