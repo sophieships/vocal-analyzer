@@ -5,9 +5,29 @@ from __future__ import annotations
 import argparse
 import json
 import warnings
+from typing import TypedDict
 
-from benchmarks.models import EnvironmentMetadata, GitMetadata, HistoryRecord
+from benchmarks.models import EnvironmentMetadata, GitMetadata
 from benchmarks.paths import HISTORY_FILE, ensure_layout
+
+
+class HistoryRecord(TypedDict):
+    """Append-only benchmark history row."""
+
+    mode: str
+    timestamp: str
+    suite: str
+    baseline_version: str
+    branch: str
+    short_sha: str
+    dirty: bool
+    machine: str
+    python_version: str
+    parselmouth_version: str
+    pass_count: int
+    warn_count: int
+    fail_count: int
+    artifact_dir: str
 
 
 def build_history_record(

@@ -76,8 +76,8 @@ jobs:
 
       - name: Compute benchmark cache keys
         run: |
-          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; print(corpus_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
-          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; print(normalized_cache_key("public-seed", "smoke"))')" >> "$GITHUB_ENV"
+          echo "CORPUS_KEY=$(uv run python -c 'from benchmarks.paths import corpus_cache_key; from benchmarks.suites import manifest_for_subset; print(corpus_cache_key("public-seed", "smoke", manifest_for_subset("public-seed", "smoke")))')" >> "$GITHUB_ENV"
+          echo "NORMALIZED_KEY=$(uv run python -c 'from benchmarks.paths import normalized_cache_key; from benchmarks.suites import manifest_for_subset; print(normalized_cache_key("public-seed", "smoke", manifest_for_subset("public-seed", "smoke")))')" >> "$GITHUB_ENV"
 
       # Split restore/save checkpoints partial materialization even when the
       # benchmark fails or is interrupted. Cache keys are immutable, so each

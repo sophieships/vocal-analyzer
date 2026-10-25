@@ -23,13 +23,13 @@ from benchmarks.controls import (
 )
 from benchmarks.history import append_history, build_history_record
 from benchmarks.models import (
-    AnalysisPayload,
     BenchmarkEntryMetadata,
     BenchmarkFailureRow,
     BenchmarkResultRow,
     BenchmarkSourceKind,
     ComparisonPlaceholder,
     RunMetadata,
+    suite_lane,
 )
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import RUNS_DIR, ensure_layout
@@ -42,6 +42,7 @@ from benchmarks.reporting import (
     timestamp_slug,
     write_json,
 )
+from benchmarks.result_payloads import AnalysisPayload
 from benchmarks.suites import (
     as_corridor,
     corridor_choices,
@@ -370,7 +371,9 @@ def run_suite(
             cast(ComparisonPlaceholder, {"status": "not_run", "summary": "comparison added later"}),
         )
         (staging_dir / "summary.md").write_text(
-            render_summary_markdown(metadata, summary, failures)
+            render_summary_markdown(
+                metadata, summary, failures, lane=suite_lane(suite_name, manifest)
+            )
         )
         append_history(
             build_history_record(

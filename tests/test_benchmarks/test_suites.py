@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from benchmarks import compare, manifest_private_local, suites
+from benchmarks.models import suite_lane
 
 
 def _write_private_manifest(path: Path) -> None:
@@ -68,13 +69,20 @@ def test_manifest_for_subset_returns_robustness_source_entries() -> None:
     ]
 
 
-def test_suite_lane_classification() -> None:
-    assert suites.suite_lane("public-seed") == "public-extended"
-    assert suites.suite_lane("public-open") == "public-open"
-    assert suites.suite_lane("sustained-vowel") == "public-open"
-    assert suites.suite_lane("gold-standard") == "gold-standard"
-    assert suites.suite_lane("pvqd-pilot") == "gold-standard"
-    assert suites.suite_lane("private-local") == "private-local"
+def test_suite_lane_classification(tmp_path: Path) -> None:
+    manifest_path = tmp_path / "private" / "manifest.json"
+    _write_private_manifest(manifest_path)
+    private = manifest_private_local.load_manifest(manifest_path)
+
+    def lane(suite_name: str) -> str:
+        return suite_lane(suite_name, suites.get_suite_manifest(suite_name))
+
+    assert lane("public-seed") == "public-extended"
+    assert lane("public-open") == "public-open"
+    assert lane("sustained-vowel") == "public-open"
+    assert lane("gold-standard") == "gold-standard"
+    assert lane("pvqd-pilot") == "gold-standard"
+    assert suite_lane("private-local", private) == "private-local"
 
 
 def test_ptdb_pitch_anchor_is_balanced_across_speakers_and_sexes() -> None:
