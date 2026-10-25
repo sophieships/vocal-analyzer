@@ -490,21 +490,6 @@ def test_a_failed_first_target_load_runs_the_take_unscored_and_says_why(flow) ->
     assert case["record"] == {"target_low": None, "target_high": None, "percent_in_target": None}
 
 
-def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> None:
-    case = flow["tracking_only_profile"]
-    assert case["idle"]["targetText"] == "Not targeted"
-    assert case["idle"]["resTargetText"] == "Not targeted"
-    assert case["gauge"]["edgesHidden"] is True
-    assert case["recap"]["headline"] == "0:30 practiced"
-    assert case["recap"]["recapDelta"].startswith("No pitch band is targeted")
-    assert case["record"] == {
-        "target_low": None,
-        "target_high": None,
-        "percent_in_target": None,
-        "median_pitch_hz": 200,
-    }
-
-
 def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     """A targets refresh that resolves mid-take moves the profile band to
     300-400 Hz. The take keeps scoring and showing 165-255 through the recap;

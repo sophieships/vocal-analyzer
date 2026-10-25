@@ -3,7 +3,7 @@
 // tests/test_web/test_practice_target_flow_js.py asserts on them.
 
 import { defaultBootBodies } from "./boot-fetch.mjs";
-import { boot, closeWindow, snapshot, voiced } from "./practice_flow_fixture.mjs";
+import { boot, closeWindow, gauges, lastRecord, snapshot, voiced } from "./practice_flow_fixture.mjs";
 
 export const TARGET_CASES = {
   async goal_dwell_uses_raw_band() {
@@ -19,5 +19,22 @@ export const TARGET_CASES = {
       closeWindow(ctx.window);
     }
     return results;
+  },
+
+  async tracking_only_profile() {
+    const sessions = defaultBootBodies().sessions;
+    sessions.targets = { pitch: null, resonance: null };
+    const ctx = await boot({ bodies: { sessions } });
+    const idle = snapshot(ctx);
+    const gauge = gauges(ctx)[0];
+    await ctx.takeToRecap();
+    const recap = snapshot(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    const record = lastRecord(ctx);
+    return {
+      idle, gauge, recap,
+      record: { target_low: record.target_low, target_high: record.target_high,
+        percent_in_target: record.percent_in_target, median_pitch_hz: record.median_pitch_hz },
+    };
   },
 };
