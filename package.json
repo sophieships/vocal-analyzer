@@ -16,6 +16,7 @@
     "storage:test": "tsx --test tests/test_web/browser-storage.test.ts"
   },
   "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "@fontsource/archivo": "^5.2.5",
     "@fontsource/martian-mono": "^5.2.5",
     "@playwright/test": "1.58.2",
