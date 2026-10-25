@@ -8,7 +8,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - Rows: name, date sentence, inline pitch band-scale, value in status ink, always-visible overflow.
 - Selection = open one reading. Multi-pick exists only for Compare: numbered pick circles, footer names the two takes by date.
 - Delete per row with an 8 s UndoBar in place; no bulk delete, no native confirm.
-- Failed analysis = error Notice above the list (Retry, Delete). Analyzing row = progress bar in the band-scale slot + quiet Cancel.
+- Failed analysis lives in its row (SYSTEM-STATES.md §2): "Couldn't finish" error chip, a one-line reason, Try again; Delete stays in ⋯. A Notice above the list appears only for news no visible row carries: a batch summary, or a failure whose row has scrolled out of view. Analyzing row = progress bar in the band-scale slot + quiet Cancel.
 - Phone: library and reading are two screens; push from the right over --dur-sheet; "‹ Library" and system back restore scroll and focus.
 
 ## Reading (default visible)
@@ -36,7 +36,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 ## States
 - Loading = static skeleton of the real layout; title and player appear immediately.
 - Analyzing = progress Notice with phase steps and Cancel; audio playable meanwhile.
-- Failed = error Notice naming the condition and what is kept; Retry first (omitted when retry can't help).
+- Failed (the open reading) = error Notice naming the condition and what is kept; Try again first (omitted when retrying can't help). The reading is not a row, so its failure is a notice at the top of the content column (SYSTEM-STATES.md §2).
 - Warnings sit in the slot of the missing part (timeline, transcript), not in a top status line.
 - No audio = player says so; play and Re-analyze disabled; reading complete.
 - Gender coding off = underlays, reference words and the honesty line go; personal bands stay everywhere, including the timeline lanes.
