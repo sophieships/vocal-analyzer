@@ -9,15 +9,9 @@
   <link rel="icon" href="/favicon.ico" sizes="any" type="image/x-icon">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
-  <!-- Preload the prominent above-the-fold weights so they're in hand before
-       the bundle's @font-face is even parsed. Paired with font-display:optional
-       (dist/app.css), this is what kills the "fonts shift shortly after load"
-       jank: these weights win optional's short block period and paint correct
-       from the first frame instead of swapping in a beat later. crossorigin is
-       required even same-origin — fonts are always fetched in CORS mode, and a
-       preload without it would download a second copy the page can't reuse.
-       Covers Archivo body/labels/headings + the big Martian Mono numbers on
-       Home and the Practice gauges. -->
+  <!-- Preload the above-the-fold weights so they win font-display:optional's
+       short block period and paint from the first frame (no swap or shift).
+       crossorigin is required even same-origin: fonts are fetched in CORS mode. -->
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-400-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-600-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-700-normal.woff2">

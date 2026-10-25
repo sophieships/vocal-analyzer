@@ -43,6 +43,38 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
 Use tokens via `var(--…)` (or the Tailwind utilities that map to them); don't
 hardcode hex values in JS or component CSS.
 
+### Redesign tokens
+
+The same file holds the redesign tokens below the shipped ones: surfaces,
+text, accent, error, status, metric, reference, gauge and shadow colours per
+theme, and space, radius, frame, band-scale, chart, motion and type tokens on
+`:root`. `docs/design/redesign/` specifies them, and its README lists the three
+names prefixed with `va-` to avoid Tailwind's theme variables (`--va-radius-sm`,
+`--va-radius-xs`, `--va-font-sans`). Figma `line` is `--va-line`.
+
+Old and new tokens coexist during the rollout, and each surface PR deletes the
+old rules it stops using. Rename map for the surface PRs:
+
+| Shipped | Redesign |
+|---|---|
+| `--ink` | `--surface-0` |
+| `--raise` | `--surface-1` |
+| `--chalk` | `--text-1` |
+| `--fog` | `--text-2` |
+| `--fog-2` | `--text-3` |
+| `--amber-ink` / `--amber-fill` | `--accent-ink` / `--accent-fill` (the hue changes from amber to ink) |
+| `--rust` | `--error-ink` |
+| `--mint-ink` / `--mint` | `--status-in-ink` / `--status-in-fill` |
+| `--class-*` | `--ref-1` / `--ref-2` / `--ref-3` (neutral steps plus words, never a hue) |
+| `--line` | `--va-line` |
+
+`--line-2`, `--amber-deep`, `--mint-deep`, `--azure`, `--f1` to `--f3`,
+`--glow`, `--grain`, `--vignette` and `--font-mono` have no successor; the last
+surface PR that stops using each one deletes it. Benchmarks is not restyled in
+this wave and keeps the shipped tokens it reads. Canvas readers
+(`studio/timeline.ts`, `compare.ts`, `bench-charts.ts`) read the shipped names
+until their surface moves.
+
 ## Theming
 
 - `/theme.js` (built from `web/app/theme-init.ts` as a classic script) runs
@@ -82,17 +114,28 @@ sources.
 ## Fonts (self-hosted)
 
 `--font-display` is **Archivo**, `--font-mono` is **Martian Mono** (used via
-`.mono`). They are declared in `@theme` (the only thing kept in `@theme`) and
-`@font-face`'d from `static/fonts/*.woff2`, which are **copied from
-`node_modules`** by `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make
-fonts`) and committed. `url()`s resolve relative to the served bundle at
-`/dist/app.css`, hence `../fonts/`.
+`.mono`). They are declared in `@theme` (the only thing kept in `@theme`).
+The redesign family is **Atkinson Hyperlegible Next** (SIL OFL 1.1), a
+variable font from `@fontsource-variable/atkinson-hyperlegible-next`, read
+through `--va-font-sans`. Its face is declared and self-hosted, and no
+shipped rule uses it: each redesigned surface applies `--va-font-sans` in its
+own PR. The `va-<surface>` classes are already the roots of the live views, so
+a rule on them would change the shipped surfaces. The last surface PR removes
+Archivo and Martian Mono with their last consumers.
+
+Every `@font-face` rule is in `web/ui-src/fonts.css`, with `font-display:
+optional`, and `index.html` preloads the above-the-fold Archivo and Martian
+Mono files. The
+`static/fonts/*.woff2` files are **copied from `node_modules`** by
+`web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
+their licences are in `static/licenses/`. `url()`s resolve relative to the
+served bundle at `/dist/app.css`, hence `../fonts/`.
 
 ## Build
 
 The bundle `src/vocal_analyzer/web/static/dist/app.css` is **committed**; it is
-compiled from `web/ui-src/input.css`, which imports `practice.css` and
-`benchmarks.css`, by the Tailwind v4 CLI.
+compiled from `web/ui-src/input.css`, which imports `practice.css`,
+`benchmarks.css` and `fonts.css`, by the Tailwind v4 CLI.
 
 - `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
   any file in `web/ui-src/` or `tokens.css` and commit the rebuilt bundle.**

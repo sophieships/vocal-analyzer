@@ -5,7 +5,6 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | File | What it specifies |
 |---|---|
 | [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components, app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
-| [tokens.css](tokens.css) | Every value in the design system as CSS custom properties (the 17 Oct version, with `--scrim`, `--gauge-*` and the layout variables the Figma library uses) |
 | [HOME.md](HOME.md) | Home (Session 1) |
 | [STUDIO.md](STUDIO.md) | Studio library, reading and compare (Session 2) |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3) |
@@ -19,7 +18,7 @@ The redesign ships surface by surface. For a redesigned surface the spec leads a
 
 - A PR that changes a redesigned surface's behaviour amends the spec in the same PR.
 - Old and new CSS coexist during the rollout. Each surface PR deletes the old CSS rules that surface stops using.
-- The first build PR moves `tokens.css` from this folder to `src/vocal_analyzer/web/static/tokens.css`, so only one copy exists.
+- Every value in the design system is a CSS custom property in [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css), beside the shipped tokens. `docs/design/design-system.md` maps the shipped names to the redesign names.
 - The CSS pipeline is unchanged: component classes are written in `web/ui-src/input.css` and compile to `src/vocal_analyzer/web/static/dist/app.css`. The Design System's "bundle.css" is a canvas file; the repo has no file of that name.
 
 **End state.** When the last surface ships, DESIGN.md and its three section files fold into `docs/design/design-system.md`, and this folder is deleted.
@@ -71,3 +70,15 @@ Shared classes that belong to no single component:
 - `.va-card` (a card surface) and `.va-icon` with `--20`, `--18`.
 
 A component the library adds later gets a row here in the PR that adds it.
+
+### Token names that differ from Figma
+
+Tailwind emits theme variables with three of the design system's names, and its utilities read them (`.rounded-sm` reads `--radius-sm`). `tokens.css` is unlayered, so it would override Tailwind's `@layer theme` values. These three are prefixed in `tokens.css`, and Tailwind's keep their values:
+
+| Figma / brief name | Value | Name in `tokens.css` | Clashes with |
+|---|---|---|---|
+| `radius/sm` (`--radius-sm`) | 8px | `--va-radius-sm` | Tailwind `--radius-sm` 4 px, used by `.rounded-sm` |
+| `radius/xs` (`--radius-xs`) | 3px | `--va-radius-xs` | Tailwind default `--radius-xs` |
+| brief `--font-sans` | "Atkinson Hyperlegible Next", system-ui, sans-serif | `--va-font-sans` | Tailwind `--font-sans` (feeds `html`'s default family) |
+
+Figma `line` is `--va-line`, because the shipped `--line` keeps its value until its last consumer goes. `--text-*`, `--shadow-*`, `--tracking-*` and `--ease` stay out of `@theme` so Tailwind generates no utilities from them.
