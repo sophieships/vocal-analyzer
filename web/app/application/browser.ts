@@ -22,8 +22,8 @@ export interface BrowserContext {
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
   beforeAnalysis?: (task: AnalysisTask, signal: AbortSignal) => Promise<AnalysisTask>;
-  /** Runs before the session is saved; a rejection fails the job, which keeps its recording for retry. */
-  beforeSessionSaved?: (session: Contracts['Session'], task: AnalysisTask) => Promise<void>;
+  /** Saves the session's speaker vector; resolves to the failure the completed job records, or null. */
+  saveSpeakerVector?: (session: Contracts['Session'], task: AnalysisTask) => Promise<ErrorInfo | null>;
   /** Asks the browser to keep stored recordings when the device runs low on space. */
   requestPersistence?: () => Promise<unknown>;
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
@@ -112,8 +112,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         timestamp: claim.job.timestamp ?? claim.job.created_at ?? new Date().toISOString(),
         has_audio: true, result,
       };
-      if (ctx.beforeSessionSaved) await ctx.beforeSessionSaved(session, task);
-      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance)) await publish(id);
+      const speakerVectorError = await ctx.saveSpeakerVector?.(session, task) ?? null;
+      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance, speakerVectorError)) await publish(id);
     } catch (error) {
       if (ctx && claim) {
         try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }

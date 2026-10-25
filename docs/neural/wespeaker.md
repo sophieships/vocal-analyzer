@@ -91,6 +91,15 @@ its model-versioned embedding as a private sidecar (`speaker-embedding.json`)
 in the session's job directory. This is best-effort: a missing extra or model,
 short audio or a failed write never fails the acoustic analysis.
 
+When the vector cannot be saved, the installed app and the browser version
+both complete the job as `done` without it and record the failure in the
+job's `speaker_vector_error` (`{"code": "speaker_vector_save_failed",
+"message": "The speaker vector could not be saved (OSError)."}`, returned by
+`GET /api/v1/jobs/{id}` and kept on the browser's stored job). The message
+names only the error class; the full error goes to the log. The next similarity-trajectory read recomputes that session's
+vector from its stored audio, saves it and clears the field; until then, or if
+recomputing fails, the session counts towards `unavailable_session_count`.
+
 Home plots the optional **Similarity** series against the earliest usable
 session in the newest usable model cohort, so an embedding from an older
 pinned model does not hide a compatible run of newer sessions.
@@ -181,8 +190,8 @@ schema version 2 and enrollments without `artifact_sha256` and
 sidecars count towards `unavailable_session_count`, a legacy or other-identity
 named reference returns HTTP 409 `embedding_model_mismatch`, and analysis
 against it reports `embedding_model_mismatch`. The earliest-session reference
-is the oldest sidecar in the current cohort. Nothing is recomputed
-automatically. Recovery after an upgrade is deliberate re-enrollment or
+is the oldest sidecar in the current cohort. Apart from a session whose
+vector save failed, nothing is recomputed automatically. Recovery after an upgrade is deliberate re-enrollment or
 recomputation from retained audio. Model
 removal keeps enrolled references and history for a later reinstall.
 

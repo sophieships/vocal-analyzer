@@ -1883,6 +1883,16 @@
             }
           ]
         },
+        "speaker_vector_error": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OperationError"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "status": {
           "enum": [
             "held",

@@ -2194,6 +2194,7 @@ export interface Job {
   phase?: string;
   progress?: string;
   result?: AnalysisReport | null;
+  speaker_vector_error?: OperationError | null;
   status: "held" | "queued" | "analyzing" | "transcribing" | "done" | "error";
   timestamp?: string;
   updated_at?: string;

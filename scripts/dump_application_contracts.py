@@ -274,6 +274,7 @@ def build_schema() -> dict:
             "updated_at": string,
             "input": json_object,
             "error": nullable({"$ref": "#/$defs/OperationError"}),
+            "speaker_vector_error": nullable({"$ref": "#/$defs/OperationError"}),
             "result": nullable(report_ref),
         },
         ["id", "status"],

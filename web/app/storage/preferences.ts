@@ -47,3 +47,21 @@ export function validatePreferences(value: unknown): Contracts['Preferences'] {
   validateBands(preferences.target_overrides);
   return preferences;
 }
+
+/** The stored preferences with a patch merged in: sections merge by key, and a null entry removes its key. */
+export function applyPreferencesPatch(current: Contracts['Preferences'], patch: Contracts['PreferencesPatch']): Contracts['Preferences'] {
+  const value = structuredClone(current);
+  if (patch.display != null) value.display = { ...value.display, ...patch.display };
+  if (patch.layout) value.layout = { ...value.layout, ...patch.layout };
+  for (const section of ['surface_display', 'target_overrides'] as const) {
+    const updates = patch[section];
+    if (!updates) continue;
+    const target = { ...value[section] } as Record<string, Record<string, unknown>>;
+    for (const [key, update] of Object.entries(updates)) {
+      if (update === null) delete target[key];
+      else target[key] = section === 'surface_display' ? { ...target[key], ...update } : { ...update };
+    }
+    Object.assign(value, { [section]: target });
+  }
+  return value;
+}

@@ -1,4 +1,4 @@
-"""The private session-embedding sidecar an analysis job writes."""
+"""A completed analysis's private speaker vector and what happens when it cannot be saved."""
 
 from __future__ import annotations
 
@@ -17,12 +17,10 @@ from tests.helpers.web_api import (
     _upload,
 )
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.storage.session_embeddings import (
-    load_session_embedding,
-)
-from vocal_analyzer.web import (
-    analysis_runtime,
-)
+from vocal_analyzer.storage.session_embeddings import load_session_embedding
+from vocal_analyzer.web import analysis_runtime
+
+SIDECAR = "vocal_analyzer.web.session_embedding_sidecar"
 
 
 def test_upload_persists_private_session_embedding(client):
@@ -52,7 +50,7 @@ def test_upload_persists_private_session_embedding(client):
     assert "speaker_embedding" not in client.get(f"/api/v1/sessions/{job_id}").text
 
 
-def test_session_embedding_write_failure_does_not_fail_analysis(client):
+def test_session_embedding_write_failure_completes_the_job_and_records_it(client):
     vector = np.array([0.6, 0.8], dtype=np.float32)
     with ExitStack() as stack:
         _enter_analysis_patches(stack, include_transcript=False)
@@ -63,17 +61,19 @@ def test_session_embedding_write_failure_does_not_fail_analysis(client):
             )
         )
         stack.enter_context(
-            patch(
-                "vocal_analyzer.web.session_embedding_sidecar.save_session_embedding",
-                side_effect=OSError("disk full"),
-            )
+            patch(f"{SIDECAR}.save_session_embedding", side_effect=OSError("disk full"))
         )
         resp = _upload(client)
 
-    job = analysis_runtime._get_job_store().get(resp.json()["job_id"])
-    assert resp.status_code == 200
-    assert job is not None
-    assert job.status == "done"
+    job_id = resp.json()["job_id"]
+    payload = client.get(f"/api/v1/jobs/{job_id}").json()
+    assert payload["status"] == "done"
+    assert payload["error"] is None
+    assert payload["speaker_vector_error"] == {
+        "code": "speaker_vector_save_failed",
+        "message": "The speaker vector could not be saved (OSError).",
+    }
+    assert not analysis_runtime._get_job_store().session_embedding_path(job_id).exists()
 
 
 def test_session_embedding_attempt_check_failure_does_not_fail_analysis(client):
