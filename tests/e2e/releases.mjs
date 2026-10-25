@@ -1,10 +1,15 @@
 // Releases assembled during a test and served one after another at one origin, as Pages
 // deployments replace a site, and what a page reads about the installed shell and runtime.
-import { expect } from '@playwright/test';
+import { expect as baseExpect } from '@playwright/test';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { assemble, writeRuntimeCopy, writeRuntimeFixture } from './release-fixture.mjs';
+
+// Waits on what a page shows or stores, bounded only by the test's timeout. Installing a shell or a
+// package, starting the application and capturing audio take as long as the runner's CPU load
+// makes them, so the 5 s default of each assertion would fail a test that is still progressing.
+export const expect = baseExpect.configure({ timeout: 0 });
 
 // Assembles a release from the build that global-setup made. Its runtime is a fixture made with
 // `runtimeOptions`, or, with `runtimeSource`, a copy of that distribution under
@@ -37,9 +42,14 @@ export async function site(first, { onRequest, cspReportUri } = {}) {
   };
 }
 
+// Resolves once a service worker controls the page. Navigations here wait for this rather than
+// the page's load event, which under CPU load comes many seconds after the worker took control.
+export const controlled = page => page.evaluate(() => navigator.serviceWorker.controller !== null
+  || new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', () => resolve(true), { once: true })));
+
 export async function openInstalledApplication(page, url) {
-  await page.goto(url);
-  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  await page.goto(url, { waitUntil: 'commit' });
+  await controlled(page);
 }
 
 // A browser with no goal profile saved asks for one when Practice opens, before it shows the
@@ -108,15 +118,24 @@ export const shellCaches = page => applicationCaches(page, /^vocal-shell-/);
 export const packageUnused = (page, id) => page.evaluate(id => navigator.locks.request(`vocal-package:${id}`, { ifAvailable: true }, lock => lock !== null), id);
 
 const waiting = page => page.evaluate(async () => Boolean((await navigator.serviceWorker.getRegistration())?.waiting));
+const controllerVersion = page => page.evaluate(() => new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('version'));
 
 // Opens release N, deploys N+1, and returns a new page of N+1 once N+1 has activated.
 export async function update(context, page, server, next) {
   await server.deploy(next);
-  await page.reload();
+  await page.reload({ waitUntil: 'commit' });
   await expect.poll(() => waiting(page)).toBe(true);
   await page.close();
-  const updated = await context.newPage();
-  await openInstalledApplication(updated, server.url);
+  // N+1 activates once no page of N is open. The browser may still let N answer a page opened
+  // just after the close; that page is a page of N and keeps N+1 waiting, so it is closed and
+  // opened again until N+1 controls it.
+  let updated;
+  await expect(async () => {
+    await updated?.close();
+    updated = await context.newPage();
+    await openInstalledApplication(updated, server.url);
+    expect(await controllerVersion(updated)).toBe(next.shell.version);
+  }).toPass();
   expect(await updated.evaluate(() => fetch('/release.json').then(response => response.json()))).toEqual(next.release);
   return updated;
 }
