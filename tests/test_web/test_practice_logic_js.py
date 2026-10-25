@@ -1,8 +1,8 @@
 """Node-driven unit tests for practice-logic.ts (the Practice surface math).
 
-Covers the feedback-state thresholds, the session summary (% in target +
-medians), the pitch fraction clamp, and the ring geometry — without a DOM or a
-microphone. Skips without node.
+Covers the session summary (% in target + medians), the pitch fraction clamp,
+and the ring geometry — without a DOM or a microphone. The live pitch verdict
+is in ``test_practice_live_state_js.py``. Skips without node.
 """
 
 from __future__ import annotations
@@ -22,25 +22,6 @@ const [p] = process.argv.slice(2);
 global.window = undefined;
 const L = require(require('path').resolve(p));
 
-// liveState: the shared classifier with a 1 ST pitch margin. 145 / 2^(1/12)
-// = 136.86 Hz and 175 * 2^(1/12) = 185.41 Hz bound the near zone.
-const B = {low: 145, high: 175};
-assert.strictEqual(L.liveState(160, B, 1), 'in', 'inside band');
-assert.strictEqual(L.liveState(145, B, 1), 'in', 'low edge inclusive');
-assert.strictEqual(L.liveState(175, B, 1), 'in', 'high edge inclusive');
-assert.strictEqual(L.liveState(185, B, 1), 'near', 'within 1 ST over');
-assert.strictEqual(L.liveState(186, B, 1), 'out', 'past 1 ST over');
-assert.strictEqual(L.liveState(137, B, 1), 'near', 'within 1 ST under');
-assert.strictEqual(L.liveState(136, B, 1), 'out', 'past 1 ST under');
-assert.strictEqual(L.liveState(140, B), 'out', 'no margin: outside the band is out');
-assert.strictEqual(L.liveState(null, B, 1), 'out', 'null is out');
-for (const [pitch, expected] of [[56, 'near'], [56.2, 'near'], [55.99, 'out'],
-  [59.5, 'near'], [60, 'in'], [60.5, 'in'], [80, 'in'], [80.5, 'near']]) {
-  assert.strictEqual(L.liveState(pitch, {low: 60, high: 80}, 1, 2), expected);
-}
-// 85-155 Hz: 155 * 2^(1/12) = 164.22 Hz, so 164 is near and 200 is out.
-assert.strictEqual(L.liveState(164, {low: 85, high: 155}, 1), 'near');
-assert.strictEqual(L.liveState(200, {low: 85, high: 155}, 1), 'out');
 const range = L.pitchRange({low: 380, high: 420});
 assert(L.pitchFraction(400, range.min, range.max) < 1);
 assert(L.pitchFraction(700, 0, L.pitchRange({low:650, high:700}).max) < 1);
