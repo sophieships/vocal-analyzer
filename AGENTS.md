@@ -62,9 +62,9 @@ needs fixing.
 
 ## Design
 
-- Designs live in the Figma folder the maintainer's Figma folder (not public):
-  "Vocal Analyzer — Design System" (variables, styles and components, with CSS names in
-  each variable's code syntax and each component's description), "Vocal Analyzer — App"
-  (screens, one page per surface) and "Vocal Analyzer — Flows & feedback" (FigJam).
-  Use the Figma MCP tools to read them. They hold the redesign, which the code does not
-  implement yet, so the shipped UI and Figma are expected to differ.
+- The redesign spec in `docs/design/redesign/` describes UI that ships surface by
+  surface; for those surfaces the spec leads and the code follows. Amend the spec in the
+  PR that changes the behaviour; Figma pictures the spec.
+- The pictures are in the Figma folder the maintainer's Figma folder (not public):
+  "Vocal Analyzer — Design System", "Vocal Analyzer — App" and "Vocal Analyzer — Flows
+  & feedback" (FigJam). Read them with the Figma MCP tools.
