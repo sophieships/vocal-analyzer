@@ -1,0 +1,243 @@
+"""``jobs.db`` migrations keyed by ``PRAGMA user_version`` (ADR 0003 point 1)."""
+
+from __future__ import annotations
+
+import shutil
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from vocal_analyzer.storage import migrations
+from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.migrations import UnsupportedJobsDatabaseVersionError
+
+PRE_ALTER_SCHEMA = Path(__file__).parents[1] / "fixtures" / "storage" / "jobs-db-12-columns.sql"
+SNAPSHOT_DB = Path(
+    "<agent notes>"
+)
+
+COLUMNS_AFTER_MIGRATION_1 = [
+    "id",
+    "kind",
+    "status",
+    "phase",
+    "message",
+    "created_at",
+    "updated_at",
+    "label",
+    "audio_path",
+    "filename",
+    "error_code",
+    "schema_version",
+    "attempt",
+    "headline_f0",
+    "headline_formant_dispersion",
+    "headline_pitch_expressiveness",
+    "duration_seconds",
+    "analysis_method_version",
+]
+
+LEGACY_AUDIO = "/data/vocal-analyzer/sessions/03c66fe1/audio.wav"
+
+
+def _pre_alter_db(root: Path) -> Path:
+    """A 12-column ``jobs.db`` at ``user_version`` 0 holding three rows."""
+    root.mkdir(parents=True, exist_ok=True)
+    db = root / "jobs.db"
+    conn = sqlite3.connect(db)
+    conn.executescript(PRE_ALTER_SCHEMA.read_text())
+    conn.executemany(
+        "INSERT INTO jobs (id, kind, status, phase, message, created_at, updated_at, label,"
+        " audio_path, filename, error_code) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+            ("a", "analyze", "done", "done", "Migrated from saved session",
+             "2026-04-21T05:08:54+00:00", "2026-04-21T05:08:54+00:00", "reading.wav",
+             LEGACY_AUDIO, "reading.wav", None),
+            ("b", "analyze", "done", "done", "Complete", "2026-06-10T06:57:51+00:00",
+             "2026-06-10T06:59:56+00:00", None, "jobs/b/audio.wav", "take.wav", None),
+            ("c", "analyze", "error", "error", "Analysis failed", "2026-06-11T00:00:00+00:00",
+             "2026-06-11T00:00:01+00:00", None, None, None, "analysis_failed"),
+        ],
+    )
+    conn.commit()
+    conn.close()
+    return db
+
+
+def _read(db: Path, sql: str) -> list[tuple]:
+    conn = sqlite3.connect(db)
+    try:
+        return [tuple(row) for row in conn.execute(sql)]
+    finally:
+        conn.close()
+
+
+def _version(db: Path) -> int:
+    return _read(db, "PRAGMA user_version")[0][0]
+
+
+def _columns(db: Path) -> list[str]:
+    return [row[1] for row in _read(db, "PRAGMA table_info(jobs)")]
+
+
+def _dump(db: Path) -> bytes:
+    conn = sqlite3.connect(db)
+    try:
+        return "\n".join(conn.iterdump()).encode()
+    finally:
+        conn.close()
+
+
+def _rows_dump(db: Path) -> bytes:
+    return "\n".join(repr(row) for row in _read(db, "SELECT * FROM jobs ORDER BY id")).encode()
+
+
+def test_a_new_store_is_created_at_version_1_with_18_columns(tmp_path: Path) -> None:
+    JobStore(tmp_path)
+
+    assert _version(tmp_path / "jobs.db") == 1
+    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_1
+
+
+def test_migration_1_completes_the_12_column_table_and_keeps_every_value(tmp_path: Path) -> None:
+    db = _pre_alter_db(tmp_path)
+    assert _version(db) == 0
+
+    JobStore(tmp_path)
+
+    assert _version(db) == 1
+    assert _columns(db) == COLUMNS_AFTER_MIGRATION_1
+    assert _read(db, "SELECT * FROM jobs ORDER BY id") == [
+        ("a", "analyze", "done", "done", "Migrated from saved session",
+         "2026-04-21T05:08:54+00:00", "2026-04-21T05:08:54+00:00", "reading.wav",
+         LEGACY_AUDIO, "reading.wav", None, "2", 0, None, None, None, None, None),
+        ("b", "analyze", "done", "done", "Complete", "2026-06-10T06:57:51+00:00",
+         "2026-06-10T06:59:56+00:00", None, "jobs/b/audio.wav", "take.wav", None, "2",
+         0, None, None, None, None, None),
+        ("c", "analyze", "error", "error", "Analysis failed", "2026-06-11T00:00:00+00:00",
+         "2026-06-11T00:00:01+00:00", None, None, None, "analysis_failed", "2", 0, None,
+         None, None, None, None),
+    ]
+
+
+def test_a_row_from_before_the_headline_columns_lists_its_headlines_from_the_blob(
+    tmp_path: Path,
+) -> None:
+    """After migration 1 the added columns are NULL; the listing reads the blob instead."""
+    result = {
+        "analysis": {"pitch": {"median": 187.5}},
+        "metrics": [
+            {"key": "f0", "value": 187.5},
+            {"key": "formant_dispersion", "value": 1180.0},
+            {"key": "pitch_expressiveness", "value": 4.25},
+            {"key": "duration_seconds", "value": 12.5},
+        ],
+    }
+    store = JobStore(tmp_path)
+    store.create(Job.new(id="session-1", input={}, label="voice.wav"))
+    store.update("session-1", status="done", phase="done", result=result)
+    # Rebuild the table as it was before the ALTERs, at version 0.
+    conn = store._connect()
+    conn.executescript(
+        """
+        CREATE TABLE jobs_legacy AS
+            SELECT id, kind, status, phase, message, created_at, updated_at,
+                   label, audio_path, filename, error_code, schema_version
+            FROM jobs;
+        DROP TABLE jobs;
+        ALTER TABLE jobs_legacy RENAME TO jobs;
+        PRAGMA user_version = 0;
+        """
+    )
+    conn.commit()
+
+    reopened = JobStore(tmp_path)
+
+    assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_1
+    job = reopened.get("session-1")
+    assert job is not None
+    assert job.result == result
+    sessions, _ = reopened.list_session_headlines(
+        kind="analyze", status="done", label_set=True, limit=10
+    )
+    assert sessions[0].headlines == {
+        "f0": 187.5,
+        "formant_dispersion": 1180.0,
+        "pitch_expressiveness": 4.25,
+    }
+    assert sessions[0].duration_seconds == 12.5
+
+
+def test_opening_a_migrated_store_again_changes_nothing(tmp_path: Path) -> None:
+    db = _pre_alter_db(tmp_path)
+    JobStore(tmp_path)
+    after_first_open = _dump(db)
+
+    JobStore(tmp_path)
+
+    assert _version(db) == 1
+    assert _dump(db) == after_first_open
+
+
+def test_a_failing_migration_leaves_the_database_at_its_old_version(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db = _pre_alter_db(tmp_path)
+    before = _dump(db)
+
+    def _fails(conn: sqlite3.Connection) -> None:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(migrations, "MIGRATIONS", (migrations.MIGRATIONS[0], _fails))
+
+    with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
+        JobStore(tmp_path)
+
+    assert _version(db) == 0
+    assert _dump(db) == before
+
+
+def test_a_database_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> None:
+    db = _pre_alter_db(tmp_path)
+    conn = sqlite3.connect(db)
+    conn.execute("PRAGMA user_version = 2")
+    conn.close()
+    before = _dump(db)
+
+    with pytest.raises(UnsupportedJobsDatabaseVersionError) as raised:
+        JobStore(tmp_path)
+
+    assert (raised.value.found, raised.value.supported) == (2, 1)
+    assert "schema version 2" in str(raised.value)
+    assert _version(db) == 2
+    assert _dump(db) == before
+
+
+@pytest.mark.skipif(
+    not SNAPSHOT_DB.exists(),
+    reason="the owner's data snapshot exists only on her machine (ADR 0003 prediction)",
+)
+def test_the_snapshot_database_migrates_with_byte_identical_rows(tmp_path: Path) -> None:
+    """ADR 0003's falsifiable prediction, on a copy of the snapshot's ``jobs.db``.
+
+    43 rows, 18 columns, ``user_version`` 0 before; 11 rows keep an ``audio_path``
+    under the legacy ``sessions/<id>/`` layout, which a migration must not rewrite.
+    """
+    for suffix in ("", "-wal", "-shm"):
+        source = SNAPSHOT_DB.with_name(SNAPSHOT_DB.name + suffix)
+        if source.exists():
+            shutil.copy2(source, tmp_path / source.name)
+    db = tmp_path / "jobs.db"
+    assert _version(db) == 0
+    before = _rows_dump(db)
+
+    JobStore(tmp_path)
+
+    assert _version(db) == 1
+    assert _rows_dump(db) == before
+    assert _read(db, "SELECT count(*) FROM jobs") == [(43,)]
+    assert _read(db, "SELECT count(*) FROM jobs WHERE audio_path LIKE '%/sessions/%'") == [(11,)]
+    after_first_open = _dump(db)
+    JobStore(tmp_path)
+    assert _dump(db) == after_first_open

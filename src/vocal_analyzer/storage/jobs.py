@@ -37,6 +37,7 @@ from vocal_analyzer.storage.job_trash import (
     remove_job_dir,
     remove_trash,
 )
+from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
 
@@ -299,7 +300,7 @@ class JobStore:
         self.db_path = self.root / "jobs.db"
         self._local = threading.local()
         atomic.mkdir_durable(self.jobs_dir)
-        self._ensure_schema()
+        migrate_jobs_db(self._connect())
 
     def _connect(self) -> sqlite3.Connection:
         conn = getattr(self._local, "conn", None)
@@ -312,49 +313,6 @@ class JobStore:
             conn.execute("PRAGMA foreign_keys = ON")
             self._local.conn = conn
         return conn
-
-    def _ensure_schema(self) -> None:
-        conn = self._connect()
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS jobs (
-                id TEXT PRIMARY KEY,
-                kind TEXT NOT NULL,
-                status TEXT NOT NULL,
-                phase TEXT NOT NULL,
-                message TEXT,
-                created_at TEXT NOT NULL,
-                updated_at TEXT NOT NULL,
-                label TEXT,
-                audio_path TEXT,
-                filename TEXT,
-                error_code TEXT,
-                schema_version TEXT NOT NULL DEFAULT '2'
-            );
-            CREATE INDEX IF NOT EXISTS idx_jobs_kind_status_created
-                ON jobs (kind, status, created_at DESC, id DESC);
-            CREATE INDEX IF NOT EXISTS idx_jobs_kind_status_label_created
-                ON jobs (kind, status, created_at DESC, id DESC)
-                WHERE label IS NOT NULL;
-            CREATE INDEX IF NOT EXISTS idx_jobs_schema_version
-                ON jobs (schema_version);
-            """
-        )
-        # Denormalized headline columns evolve the index in place: there is no
-        # incremental migration framework, and SCHEMA_VERSION tracks the *blob*
-        # format (stamped into every job/result blob), not the SQLite index, so
-        # it must not move here. Add each column only when missing so opening an
-        # older jobs.db self-heals; the columns stay NULL until a row is next
-        # written or `migrate --rebuild-index` backfills them.
-        existing = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
-        if "attempt" not in existing:
-            conn.execute("ALTER TABLE jobs ADD COLUMN attempt INTEGER NOT NULL DEFAULT 0")
-        for column in _HEADLINE_COLUMNS:
-            if column not in existing:
-                conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} REAL")
-        if "analysis_method_version" not in existing:
-            conn.execute("ALTER TABLE jobs ADD COLUMN analysis_method_version TEXT")
-        conn.commit()
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:

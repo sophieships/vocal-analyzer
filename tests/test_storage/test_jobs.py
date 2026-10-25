@@ -10,7 +10,6 @@ from pathlib import Path
 import pytest
 
 from vocal_analyzer.storage.jobs import (
-    _HEADLINE_COLUMNS,
     Job,
     JobReadError,
     JobStore,
@@ -206,52 +205,6 @@ def test_list_session_headlines_falls_back_to_blob_for_null_columns(tmp_path: Pa
     )
 
     # Byte-identical to the fast path: the blob fallback yields the same values.
-    assert sessions[0].headlines == _EXPECTED_HEADLINES
-    assert sessions[0].duration_seconds == 12.5
-
-
-def test_ensure_schema_adds_columns_to_pre_change_db(tmp_path: Path) -> None:
-    """Opening a jobs.db that predates the headline columns self-heals via ALTER.
-
-    The pre-change job/result blobs are unchanged (SCHEMA_VERSION did not move),
-    so they still read cleanly, and the listing falls back to the blob for the
-    freshly-added, still-NULL columns.
-    """
-    store = JobStore(tmp_path)
-    _done_session(store, "session-1")
-
-    # Rebuild the jobs table without the headline columns to mimic the old
-    # schema, then reopen so _ensure_schema re-adds them.
-    conn = store._connect()
-    conn.executescript(
-        """
-        CREATE TABLE jobs_legacy AS
-            SELECT id, kind, status, phase, message, created_at, updated_at,
-                   label, audio_path, filename, error_code, schema_version
-            FROM jobs;
-        DROP TABLE jobs;
-        ALTER TABLE jobs_legacy RENAME TO jobs;
-        """
-    )
-    conn.commit()
-    legacy_columns = {row["name"] for row in conn.execute("PRAGMA table_info(jobs)")}
-    assert not (set(_HEADLINE_COLUMNS) & legacy_columns)
-
-    reopened = JobStore(tmp_path)
-    upgraded_columns = {
-        row["name"] for row in reopened._connect().execute("PRAGMA table_info(jobs)")
-    }
-    assert set(_HEADLINE_COLUMNS) <= upgraded_columns
-
-    # The pre-existing blob still reads without a schema-version error.
-    job = reopened.get("session-1")
-    assert job is not None
-    assert job.result == _HEADLINE_RESULT
-
-    # And the upgraded, NULL-column row serves identical headlines via fallback.
-    sessions, _ = reopened.list_session_headlines(
-        kind="analyze", status="done", label_set=True, limit=10
-    )
     assert sessions[0].headlines == _EXPECTED_HEADLINES
     assert sessions[0].duration_seconds == 12.5
 
