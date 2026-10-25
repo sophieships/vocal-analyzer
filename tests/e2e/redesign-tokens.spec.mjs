@@ -3,7 +3,9 @@
 // cannot resolve var(), so this runs in a browser against the release (see README.md).
 import { expect, test } from '@playwright/test';
 
-test.use({ baseURL: process.env.E2E_ORIGIN });
+// The config reduces motion for every spec; these tests read the full durations, and the
+// reduced-motion test asks for reduce itself.
+test.use({ baseURL: process.env.E2E_ORIGIN, contextOptions: { reducedMotion: 'no-preference' } });
 
 // [token, dark RGBA, light RGBA], from the hex and alpha values in #1078.
 const COLOURS = [
@@ -73,7 +75,7 @@ const LENGTHS = {
 
 // [token, font-size, font-weight, line-height] at a 1280 px viewport.
 const TEXT = [
-  ['--text-live', '96px', '500', 96],
+  ['--text-live', '128px', '500', 128],
   ['--text-hnum', '44px', '600', 46.2],
   ['--text-cell', '24px', '600', 28.8],
   ['--text-page', '28px', '600', 33.6],
@@ -186,9 +188,11 @@ test('text tokens set the size, weight, line height and Atkinson family, with br
   }
   const sizes = async () => Promise.all(['--text-live', '--text-hnum', '--text-page']
     .map(async token => (await computed(page, token, 'font')).fontSize));
-  expect(await sizes()).toEqual(['96px', '44px', '28px']);
+  expect(await sizes()).toEqual(['128px', '44px', '28px']);
   await page.setViewportSize({ width: 1024, height: 800 });
   expect(await sizes()).toEqual(['128px', '44px', '28px']);
+  await page.setViewportSize({ width: 800, height: 800 });
+  expect(await sizes()).toEqual(['96px', '44px', '28px']);
   await page.setViewportSize({ width: 390, height: 800 });
   expect(await sizes()).toEqual(['96px', '34px', '24px']);
 });
