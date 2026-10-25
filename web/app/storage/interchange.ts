@@ -5,7 +5,7 @@ import { sha256 } from './blobs';
 import { EMBEDDINGS_KEY, REFERENCES_KEY, mergePreferences, mergeSetting } from './import-merge';
 import { currentSessionRow } from './session-provenance';
 import type { LegacySessionRow } from './session-provenance';
-import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateModels, validateProvenance } from './types';
+import { RECORD_KEY_PREFIX, normalizePracticeRecord, summaryOf, tombstoneKey, validateProvenance } from './types';
 import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
 
 const MAGIC = 'VABAK001';
@@ -69,7 +69,8 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   if (snapshot.sessions.length + snapshot.jobs.length > ARCHIVE_LIMITS.artifacts) invalid('Export contains too many recordings. Export a smaller selection.');
   const parts: Blob[] = [];
   const artifacts: Artifact[] = [];
-  for (const row of snapshot.sessions) validate('Session', row.session);
+  // Rows go through the importer's conversion, so a backup holds only rows the importer accepts.
+  snapshot.sessions = snapshot.sessions.map(row => { validate('Session', row.session); return currentSessionRow(row, 'reject'); });
   for (const row of snapshot.jobs) { validate('Job', row.job); validateProvenance(row.provenance); }
   for (const row of [...snapshot.sessions, ...snapshot.jobs]) {
     if (!row.audioId || artifacts.some(artifact => artifact.id === row.audioId)) continue;
@@ -133,9 +134,7 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   for (const row of manifest.sessions) {
     if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
     validate('Session', row.session);
-    // A backup written before ADR 0004 keeps the session's provenance beside its report.
-    if (row.provenance !== undefined) validateProvenance(row.provenance);
-    else validateModels(row.models);
+    currentSessionRow(row, 'reject');
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);
     if ((row.audioId === null ? row.audioType !== null : typeof row.audioType !== 'string' || row.audioType.length > 200)
@@ -213,7 +212,7 @@ export async function importArchive(
       const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
       await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
       for (const row of accepted) {
-        await request(sessions.add({ ...currentSessionRow(row), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
+        await request(sessions.add({ ...currentSessionRow(row, 'reject'), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
         await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
       // No analysis runs for a restored job. One that was queued, running or held comes back as an

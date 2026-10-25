@@ -1,43 +1,52 @@
 import { validate } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { effectiveBand } from '../application/targets';
-import { validateProvenance } from './types';
-import type { StoredSession } from './types';
+import { readableModels, validateProvenance } from './types';
+import type { AnalysisProvenance, StoredSession } from './types';
 
 type Block = NonNullable<Contracts['AnalysisReport']['provenance']>;
 type Band = { low: number; high: number };
 type Override = { low?: number | null; high?: number | null };
 
 /** A session row as stored before ADR 0004, when a provenance object sat beside the report. */
-export type LegacySessionRow = Omit<StoredSession, 'models'> & { models?: unknown; provenance?: unknown };
+export type LegacySessionRow = Omit<StoredSession, 'models'> & { models?: unknown };
 
 /**
- * A session row in the current shape, used by the IndexedDB upgrade to version 5 and by the backup
- * importer. A row stored before ADR 0004 kept a provenance object beside its report: when the report
- * has no provenance block, the block is built from that object, and the object's speaker models move
- * to the row's `models`.
+ * A session row in the current shape, used by the IndexedDB upgrade to version 5 and by backup export
+ * and import. A row stored before ADR 0004 kept a provenance object beside its report: when the report
+ * has no provenance block, the block is built from that object and the object's speaker models move to
+ * the row's `models`. When no block can be built the row keeps the object. An object that fails
+ * validation is kept when `malformed` is 'keep' (the upgrade, which must not abort) and rejected with
+ * PROVENANCE_INVALID when it is 'reject' (a backup). Malformed `models` read as none.
  */
-export function currentSessionRow(row: LegacySessionRow): StoredSession {
-  const { provenance, ...current } = row;
-  if (provenance === undefined) return current as StoredSession;
+export function currentSessionRow(row: LegacySessionRow, malformed: 'keep' | 'reject'): StoredSession {
+  const { provenance, models, ...current } = row;
+  if (provenance === undefined) return { ...current, models: readableModels(models) };
+  let old: AnalysisProvenance;
+  try {
+    old = validateProvenance(provenance);
+  } catch (error) {
+    if (malformed === 'reject') throw error;
+    console.warn(`Session ${current.session?.id} keeps provenance this build cannot read.`, error);
+    return { ...current, models: readableModels(models), provenance };
+  }
   const report = current.session?.result;
-  const block = report && !report.provenance ? legacyBlock(provenance, report) : null;
-  const models = (provenance as { models?: unknown } | null)?.models;
-  return {
-    ...current,
-    ...(block ? { session: { ...current.session, result: { ...report, provenance: block } } } : {}),
-    models: Array.isArray(models) ? models : [],
-  };
+  // A report that already carries its block makes the object beside it redundant.
+  if (report?.provenance) return { ...current, models: old.models };
+  const block = report ? legacyBlock(old, report, current.session.id) : null;
+  if (!block) return { ...current, models: old.models, provenance };
+  return { ...current, session: { ...current.session, result: { ...report, provenance: block } }, models: old.models };
 }
 
 /**
  * The block for a report stored before reports carried one. Its hashes are the job's, null for a job
  * created before the browser hashed its input; `method_versions` is the report's own map, so a field
- * the engine left at method 1 is absent and reads as "1".
+ * the engine left at method 1 is absent and reads as "1" (ADR 0004).
  */
-function legacyBlock(provenance: unknown, report: Contracts['AnalysisReport']): Block | null {
+function legacyBlock(old: AnalysisProvenance, report: Contracts['AnalysisReport'], id: string): Block | null {
+  // A report stored before it carried its application hash (2026-09-23) cannot form a block.
+  if (!report.runtime_sha256) return null;
   try {
-    const old = validateProvenance(provenance);
     const profile = old.profile as { key: string; target_bands: Record<string, Band>; target_directions: Record<string, string>;
       preferences?: { target_overrides?: Record<string, Override> } };
     const overrides = profile.preferences?.target_overrides ?? {};
@@ -57,9 +66,8 @@ function legacyBlock(provenance: unknown, report: Contracts['AnalysisReport']): 
       ...(old.rerun_of ? { rerun_of: old.rerun_of } : {}),
     };
     return validate('AnalysisReport', { analysis: report.analysis, provenance: block }).provenance ?? null;
-  } catch {
-    // A damaged row, or a report stored before it carried its application hash (2026-09-23), cannot
-    // form a valid block; the report keeps none.
+  } catch (error) {
+    console.warn(`Session ${id} keeps its provenance beside the report: it does not form a valid block.`, error);
     return null;
   }
 }

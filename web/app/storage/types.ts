@@ -24,6 +24,11 @@ export interface StoredSession {
   audioType: string | null;
   /** The speaker models the analysis used; empty when it used none. */
   models: AnalysisProvenance['models'];
+  /**
+   * The provenance object stored beside the report before ADR 0004, present only when this build
+   * could not turn it into the report's block. Backups carry it so a later build can convert it.
+   */
+  provenance?: unknown;
 }
 /**
  * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
@@ -121,18 +126,18 @@ export function validateProvenance(value: unknown): AnalysisProvenance {
     || !p.profile || typeof p.profile !== 'object' || Array.isArray(p.profile)
     || !p.runtime || typeof p.runtime.id !== 'string' || !p.runtime.id
     || typeof p.runtime.version !== 'string' || !p.runtime.version) invalid();
-  validateModels(p.models);
+  if (!modelList(p.models)) invalid();
   for (const hash of [p.input_sha256, p.stored_sha256]) if (hash != null && (typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) invalid();
   if (p.rerun_of != null && typeof p.rerun_of !== 'string') invalid();
   return structuredClone(p);
 }
-export function validateModels(models: unknown): AnalysisProvenance['models'] {
-  if (!Array.isArray(models)) invalid();
-  for (const model of models) {
-    if (!model || typeof model.id !== 'string' || typeof model.version !== 'string'
-      || typeof model.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(model.sha256)) invalid();
-  }
-  return models;
+function modelList(models: unknown): models is AnalysisProvenance['models'] {
+  return Array.isArray(models) && models.every(model => model && typeof model.id === 'string' && typeof model.version === 'string'
+    && typeof model.sha256 === 'string' && /^[a-f0-9]{64}$/.test(model.sha256));
+}
+/** A session row's speaker models; a malformed list reads as none. */
+export function readableModels(models: unknown): AnalysisProvenance['models'] {
+  return modelList(models) ? models : [];
 }
 function invalid(): never { throw new ApplicationError('PROVENANCE_INVALID', 'Saved analysis provenance is incomplete.'); }
 

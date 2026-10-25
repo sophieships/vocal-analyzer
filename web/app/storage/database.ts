@@ -35,7 +35,7 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
     }
     // Each store's rows are rewritten by one cursor: a second cursor over the same store would read
     // rows as they were before the first one's updates and write them back over those updates.
-    const rewrite = (name: StoreName, change: (row: Record<string, unknown>) => Record<string, unknown> | null) => {
+    const rewrite = (name: StoreName, change: (row: Record<string, unknown>) => object | null) => {
       const cursor = opening.transaction!.objectStore(name).openCursor();
       cursor.onsuccess = () => {
         const entry = cursor.result;
@@ -51,12 +51,7 @@ export async function openDatabase(factory: IDBFactory, name: string): Promise<I
     };
     if (event.oldVersion < 2) rewrite('jobs', withAudioType);
     // ADR 0004: a session's provenance moves from beside its report into the report's provenance block.
-    if (event.oldVersion < 5) {
-      rewrite('sessions', original => {
-        const row = withAudioType(original) ?? original;
-        return Object.hasOwn(row, 'provenance') ? currentSessionRow(row as LegacySessionRow) : row === original ? null : row;
-      });
-    }
+    if (event.oldVersion < 5) rewrite('sessions', row => currentSessionRow((withAudioType(row) ?? row) as LegacySessionRow, 'keep'));
     if (event.oldVersion < 3) {
       const summaries = opening.transaction!.objectStore('session_summaries');
       const cursor = opening.transaction!.objectStore('sessions').openCursor();
