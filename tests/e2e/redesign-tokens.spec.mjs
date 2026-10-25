@@ -124,6 +124,14 @@ async function computed(page, token, property, extra = {}) {
   }, { token, property, extra });
 }
 
+// Sets the viewport, then loads the page at that width. Playwright's WebKit leaves the root's
+// custom properties at the previous width's media queries after a resize of a loaded page
+// (matchMedia already reports the new width), so each width gets a fresh load.
+async function openAt(page, width, theme = 'dark') {
+  await page.setViewportSize({ width, height: 800 });
+  await openWithTheme(page, theme);
+}
+
 async function openWithTheme(page, theme) {
   // The page's stylesheets are all it needs, so it runs in every engine, WebKit included.
   await page.goto('/', { waitUntil: 'load' });
@@ -158,8 +166,7 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
 }
 
 test('layout, chart and motion tokens compute to their values', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openWithTheme(page, 'dark');
+  await openAt(page, 1280);
   for (const [token, expected] of Object.entries(LENGTHS)) {
     expect((await computed(page, token, 'width')).value, token).toBe(expected);
   }
@@ -178,8 +185,7 @@ test('layout, chart and motion tokens compute to their values', async ({ page })
 });
 
 test('text tokens set the size, weight, line height and Atkinson family, with breakpoints', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await openWithTheme(page, 'dark');
+  await openAt(page, 1280);
   for (const [token, size, weight, lineHeight] of TEXT) {
     const style = await computed(page, token, 'font');
     expect([style.fontSize, style.fontWeight], token).toEqual([size, weight]);
@@ -189,11 +195,11 @@ test('text tokens set the size, weight, line height and Atkinson family, with br
   const sizes = async () => Promise.all(['--text-live', '--text-hnum', '--text-page']
     .map(async token => (await computed(page, token, 'font')).fontSize));
   expect(await sizes()).toEqual(['128px', '44px', '28px']);
-  await page.setViewportSize({ width: 1024, height: 800 });
+  await openAt(page, 1024);
   expect(await sizes()).toEqual(['128px', '44px', '28px']);
-  await page.setViewportSize({ width: 800, height: 800 });
+  await openAt(page, 800);
   expect(await sizes()).toEqual(['96px', '44px', '28px']);
-  await page.setViewportSize({ width: 390, height: 800 });
+  await openAt(page, 390);
   expect(await sizes()).toEqual(['96px', '34px', '24px']);
 });
 
