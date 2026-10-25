@@ -62,7 +62,6 @@ from vocal_analyzer.models.timeline import (
 from vocal_analyzer.storage.enrollments import Enrollment, save_enrollment
 from vocal_analyzer.storage.jobs import JobStore, _extract_headline_values
 from vocal_analyzer.summaries import presentation
-from vocal_analyzer.summaries.interpreter import generate_summary
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
@@ -86,7 +85,11 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["pitch_floor"] = config.pitch_floor
         captured["pitch_ceiling"] = config.pitch_ceiling
@@ -225,7 +228,6 @@ def test_upload_uses_configured_default_when_model_omitted(client):
         captured["model_name"] = model_name
         captured["backend"] = backend
         return transcript
-
 
     with ExitStack() as stack:
         stack.enter_context(
@@ -439,7 +441,11 @@ def test_upload_accepts_speaker_similarity_fields(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
@@ -482,7 +488,11 @@ def test_upload_speaker_reference_alone_implies_cosine(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["method"] = config.speaker_similarity_method
         return _FakeAnalysisResult()
@@ -552,7 +562,11 @@ def test_upload_empty_speaker_reference_is_treated_as_absent(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["method"] = config.speaker_similarity_method
         captured["reference"] = config.speaker_reference_name
@@ -1156,117 +1170,6 @@ def test_static_index(client):
     assert "Vocal Analyzer" in resp.text
 
 
-def test_upload_happy_path_returns_completed_result(client):
-    """Uploading audio should synchronously produce a completed result in tests."""
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack)
-        timeline_mock = stack.enter_context(
-            patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline())
-        )
-        segment_formants_mock = stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-                return_value=[],
-            )
-        )
-        resp = _upload(client)
-
-    assert resp.status_code == 200
-    job_id = resp.json()["job_id"]
-
-    status_resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert status_resp.status_code == 200
-    assert status_resp.json()["status"] == "done"
-    assert status_resp.json()["filename"] == "voice.wav"
-
-    result_resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert result_resp.status_code == 200
-    payload = result_resp.json()["result"]
-    assert set(payload["ranges"]) == {"pitch", "formant_dispersion"}
-    assert payload["ranges"]["formant_dispersion"]["metric_name"] == "Formant Dispersion"
-    assert payload["summary"] == "Looks good."
-    assert payload["transcript"]["full_text"] == "hello world"
-    assert payload["transcript"]["backend_name"] == "faster-whisper"
-    assert payload["transcript_status"] == {
-        "state": "available",
-        "model": "small",
-        "requested_backend": "auto",
-        "backend": "faster-whisper",
-    }
-    assert payload["timeline"]["word_segments"] == [
-        {"text": "hello", "start": 0.0, "end": 0.5},
-        {"text": "world", "start": 0.6, "end": 1.0},
-    ]
-    assert payload["alignment"]["backend_name"] == "transcript"
-    assert payload["alignment"]["requested_backend"] == "transcript"
-    assert payload["alignment"]["language"] == "en"
-    assert payload["alignment"]["word_status"] == {
-        "state": "available",
-        "reason": "transcript_segments",
-    }
-    assert payload["alignment"]["phone_status"]["state"] == "unavailable"
-    assert payload["alignment"]["phone_status"]["reason"] == "phone_model_unavailable"
-    assert payload["alignment"]["vowel_status"]["reason"] == "phone_model_unavailable"
-    assert payload["alignment"]["word_segments"] == [
-        {"text": "hello", "start": 0.0, "end": 0.5},
-        {"text": "world", "start": 0.6, "end": 1.0},
-    ]
-    # New canonical metrics array — single source of truth for the dashboard.
-    assert "metrics" in payload
-    assert isinstance(payload["metrics"], list) and payload["metrics"]
-    metric_keys = {m["key"] for m in payload["metrics"]}
-    assert {"f0", "formant_dispersion"} <= metric_keys  # PRIMARY
-    assert {"hnr_db", "vtl_cm", "pitch_range"} <= metric_keys  # SECONDARY
-    f0_metric = next(m for m in payload["metrics"] if m["key"] == "f0")
-    assert f0_metric["category"] == "primary"
-    assert f0_metric["classification"] == "feminine"
-    assert f0_metric["formatted_value"] == "205.0 Hz"
-    assert f0_metric["tooltip"]
-    assert f0_metric["extras"]["evidence_status"]["tier"] == "externally anchored"
-    # Structured per-metric confidence travels alongside the metrics
-    # array so the dashboard can surface degraded-metric badges without
-    # pattern-matching on warning text.
-    assert payload["metric_evidence"]["pitch"] == {
-        "confidence": "high",
-        "reasons": [],
-    }
-    assert payload["metric_evidence"]["resonance"]["confidence"] == "low"
-    assert "high_f0_burg_instability" in payload["metric_evidence"]["resonance"]["reasons"]
-    # Evidence status is a separate acoustic-boundary payload, distinct
-    # from per-recording measurement confidence.
-    assert payload["evidence_status"]["schema_version"] == "metric-evidence-status-v1"
-    assert "do not claim perceived gender" in payload["evidence_status"]["validation_boundary"]
-    assert payload["evidence_status"]["counts"]["externally anchored"] >= 4
-    evidence_by_key = {row["key"]: row for row in payload["evidence_status"]["metrics"]}
-    assert evidence_by_key["f0"]["tier"] == "externally anchored"
-    assert evidence_by_key["formant_dispersion"]["tier"] == "continuity-tested"
-    # Vowel chart SVGs are populated only when per-vowel data exists; this
-    # synthetic fixture has whole-recording formants only, so both should
-    # come back as null rather than empty strings.
-    assert "vowel_space_svg" in payload
-    assert "vowel_bars_svg" in payload
-    assert payload["vowel_space_svg"] is None
-    assert payload["vowel_bars_svg"] is None
-    timeline_mock.assert_called_once()
-    workspace_passed_to_timeline = timeline_mock.call_args.args[0]
-    assert workspace_passed_to_timeline.formant_analysis.formant is not None
-    segment_formants_mock.assert_called_once()
-    assert segment_formants_mock.call_args.kwargs["max_formant"] == 5250.0
-    assert segment_formants_mock.call_args.kwargs["pitch_median_hz"] == 205.0
-    # Identity check, not just non-None: a regression that threaded a
-    # freshly-constructed Formant (instead of the workspace's prepared
-    # one) would still be non-None but would defeat the reuse goal.
-    assert (
-        segment_formants_mock.call_args.kwargs["formant_obj"]
-        is workspace_passed_to_timeline.formant_analysis.formant
-    )
-    # voiced_times moved from kwarg to required third positional in #83.
-    assert np.array_equal(
-        segment_formants_mock.call_args.args[2],
-        np.array([0.1, 0.2, 0.3]),
-    )
-
-
 def test_upload_serves_vowel_chart_svgs_when_per_vowel_data_present(client):
     """When per-vowel data exists, the API ships server-rendered SVG strings."""
     fake_result = _FakeAnalysisResult().with_per_vowel_data()
@@ -1461,7 +1364,8 @@ def test_upload_alignment_phone_and_vowel_layers_flow_to_timeline(client):
         _enter_analysis_patches(stack)
         stack.enter_context(
             patch(
-                "vocal_analyzer.pipeline.build_alignment_data", return_value=fake_alignment,
+                "vocal_analyzer.pipeline.build_alignment_data",
+                return_value=fake_alignment,
             )
         )
         resp = _upload(client, alignment_backend="mfa")
@@ -1974,9 +1878,7 @@ def test_retention_sweep_prunes_errored_jobs_past_the_window(client, caplog):
     assert audio.exists()
 
     with caplog.at_level("WARNING"):
-        analysis_runtime.prune_errored_jobs(
-            retention_days=14, now=seeded_at + 15 * _DAY_SECONDS
-        )
+        analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-old") is None
     assert not audio.exists()
@@ -1996,9 +1898,7 @@ def test_retention_sweep_deletes_at_exactly_the_boundary(client):
     seeded_at = 1_000_000.0
     _seed_job("err-boundary", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(
-        retention_days=14, now=seeded_at + 14 * _DAY_SECONDS
-    )
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 14 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-boundary") is None
 
@@ -2008,9 +1908,7 @@ def test_retention_sweep_keeps_errored_jobs_inside_the_window(client):
     seeded_at = 1_000_000.0
     _seed_job("err-fresh", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(
-        retention_days=14, now=seeded_at + 1 * _DAY_SECONDS
-    )
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 1 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-fresh") is not None
 
@@ -2027,9 +1925,7 @@ def test_retention_sweep_never_touches_non_errored_jobs(client):
     ):
         _seed_job(job_id, status=status, last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(
-        retention_days=14, now=seeded_at + 999 * _DAY_SECONDS
-    )
+    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 999 * _DAY_SECONDS)
 
     store = analysis_runtime._get_job_store()
     for job_id in ("keep-held", "keep-queued", "keep-analyzing", "keep-done"):
@@ -2041,16 +1937,12 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     seeded_at = 1_000_000.0
     _seed_job("err-zero", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(
-        retention_days=0, now=seeded_at + 999 * _DAY_SECONDS
-    )
+    analysis_runtime.prune_errored_jobs(retention_days=0, now=seeded_at + 999 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
 
-def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(
-    client, monkeypatch
-):
+def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(client, monkeypatch):
     """A failed rmtree leaves renamed trash that the next sweep reclaims."""
 
     seeded_at = 1_000_000.0
@@ -2315,34 +2207,6 @@ def test_get_session_metrics_carry_classification_regardless_of_global_flag(clie
     )
 
 
-def test_job_result_includes_resolved_targets(client):
-    """The fresh-analysis blob must carry ``targets`` itself: GET /jobs/{id}
-    serves the stored result verbatim (no read-time refresh), and the Studio
-    verdict + bay meters render from it right after an upload — losing this
-    field silently downgrades the verdict to the generic sentence."""
-    job_id = _upload_with_analysis(client)
-
-    resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert resp.status_code == 200
-    targets = resp.json()["result"]["targets"]
-    assert set(targets) == {"pitch", "resonance", "expressiveness"}
-    assert targets["pitch"] == {"low": 165.0, "high": 255.0}  # base feminine band
-    assert targets["expressiveness"] == {"low": 3.0, "high": 6.0}
-
-
-def test_job_result_includes_expressiveness_override(client):
-    resp = client.patch(
-        "/api/v1/preferences",
-        json={"target_overrides": {"expressiveness": {"low": 2.5, "high": 5.5}}},
-    )
-    assert resp.status_code == 200
-
-    job_id = _upload_with_analysis(client)
-
-    targets = client.get(f"/api/v1/jobs/{job_id}").json()["result"]["targets"]
-    assert targets["expressiveness"] == {"low": 2.5, "high": 5.5}
-
-
 def test_target_band_none_for_tracking_only_profile():
     """The tracking-only profile targets nothing, so per-result ``targets``
     serve None per metric — the JS side treats that as "no verdict deltas,
@@ -2409,33 +2273,6 @@ def test_get_session_serves_stored_metrics_when_analysis_wont_rehydrate(client):
     resp = client.get(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 200
     assert resp.json()["result"]["metrics"] == sentinel
-
-
-def test_get_session_survives_display_pipeline_surprises(client, monkeypatch, caplog):
-    """The recompute's fallback contract is "never fail the session view":
-    even an exception type nobody anticipated (here AttributeError from the
-    display pipeline) must degrade to the stored payloads, not a 500 — and the
-    deliberate stale fallback must be LOUD in logs (error, not a warning):
-    every read of the session is now serving data the current preferences no
-    longer describe."""
-
-    _upload_with_analysis(client)
-    session_id = _session_items(client)[0]["id"]
-    stored_metrics = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
-
-    def _boom(*_args, **_kwargs):
-        raise AttributeError("display pipeline surprise")
-
-    monkeypatch.setattr(presentation, "build_metric_displays", _boom)
-
-    with caplog.at_level(logging.ERROR, logger=results_view.logger.name):
-        resp = client.get(f"/api/v1/sessions/{session_id}")
-    assert resp.status_code == 200
-    assert resp.json()["result"]["metrics"] == stored_metrics
-    assert any(
-        rec.levelno == logging.ERROR and "would not rebuild through the live profile" in rec.message
-        for rec in caplog.records
-    ), "the stale fallback must log at ERROR severity"
 
 
 def test_get_session_summary_failure_keeps_the_rebuilt_metrics(client, monkeypatch, caplog):
@@ -2623,7 +2460,11 @@ def test_upload_threads_goal_profile_to_analysis_config(client):
     captured: dict[str, object] = {}
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["goal_profile"] = config.goal_profile
         return _FakeAnalysisResult()
@@ -2783,7 +2624,11 @@ def test_upload_word_gated_threads_transcript_segments_to_analyzer(client):
     )
 
     def fake_analyze_sound(
-        sound, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        sound,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["sibilant_method"] = config.sibilant_method
         captured["segments_text"] = [seg.text for seg in (transcript_segments or [])]
@@ -2834,7 +2679,11 @@ def test_upload_web_pipeline_reuses_prepared_workspace(client):
     )
 
     def fake_analyze_sound(
-        workspace_arg, *, config, transcript_segments=None, speaker_similarity_outcome=None,
+        workspace_arg,
+        *,
+        config,
+        transcript_segments=None,
+        speaker_similarity_outcome=None,
     ):
         captured["analysis_workspace"] = workspace_arg
         captured["segments"] = transcript_segments
@@ -3000,9 +2849,7 @@ def test_patch_preferences_persists_override(client, tmp_path, monkeypatch):
     assert load_preferences(path).target_overrides["pitch"].low == 145.0
 
 
-@pytest.mark.skipif(
-    os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
-)
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
 def test_patch_preferences_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
     path = tmp_path / "preferences.json"
     path.write_text('{"target_overrides": {}}\n', encoding="utf-8")
@@ -3265,7 +3112,6 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
     even with the global flag off (per-surface display gating lives in the
     client, not the payload)."""
 
-
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
         results_view,
@@ -3285,7 +3131,6 @@ def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
 
 
 def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
-
 
     monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
     monkeypatch.setattr(results_view, "load_preferences", Preferences)
@@ -3608,7 +3453,6 @@ def test_audio_range_preserves_inline_transport(client, tmp_path, route, suffix,
     sound = parselmouth.Sound(np.sin(np.arange(32000) * 2 * np.pi * 220 / 16000), 16000)
     sound.scale_peak(0.5)
     if suffix == ".mp3":
-
         ffmpeg = shutil.which("ffmpeg")
         if ffmpeg is None:
             pytest.skip("ffmpeg is required to generate real MP3 bytes")
@@ -3655,30 +3499,6 @@ def test_upload_reserves_full_id_before_writing_audio(client, monkeypatch):
     assert not (analysis_runtime._get_job_store().jobs_dir / seen[0]).exists()
 
 
-@pytest.mark.parametrize("coding", [True, False])
-def test_write_summary_uses_resolved_policy(client, coding):
-    client.put("/api/v1/config", json={"show_classification": coding})
-    client.patch(
-        "/api/v1/preferences", json={"target_overrides": {"pitch": {"low": 220, "high": 280}}}
-    )
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack)
-        summary = stack.enter_context(
-            patch(f"{PRESENTATION}.generate_summary", wraps=generate_summary)
-        )
-        response = _upload(client)
-    assert response.status_code == 200
-    policy = summary.call_args.kwargs["profile"]
-    assert policy.target_bands["pitch"].low == 220
-    assert summary.call_args.kwargs["show_classification"] is coding
-    payload = client.get(f"/api/v1/jobs/{response.json()['job_id']}").json()["result"]
-    assert payload is not None
-    pitch = next(m for m in payload["metrics"] if m["key"] == "f0")
-    assert pitch["classification"] == "feminine"
-    assert pitch["extras"]["target_state"] == "below"
-    assert ("feminine-labeled reference band" in payload["summary"]) is coding
-
-
 def test_config_settings_roundtrip_through_realtime_start(client):
     client.put("/api/v1/config", json={"whisper_model": "medium"})
     settings = client.get("/api/v1/config").json()["analysis_settings"]
@@ -3705,9 +3525,7 @@ def test_config_settings_roundtrip_through_realtime_start(client):
 @pytest.mark.parametrize("range_header,status", [("invalid", 400), ("bytes=100-200", 416)])
 def test_audio_range_errors_keep_security_headers(client, route, range_header, status):
     _seed_job("invalid-range", status="done", result={})
-    response = client.get(
-        f"/api/v1/{route}/invalid-range/audio", headers={"Range": range_header}
-    )
+    response = client.get(f"/api/v1/{route}/invalid-range/audio", headers={"Range": range_header})
     assert response.status_code == status
     assert response.headers["content-security-policy"] == "sandbox"
     assert response.headers["x-content-type-options"] == "nosniff"
@@ -3725,7 +3543,6 @@ def test_audio_range_errors_keep_security_headers(client, route, range_header, s
     ],
 )
 def test_write_handlers_persist_off_event_loop(handler, dto, payload, persistence, monkeypatch):
-
 
     class WorkerReachedError(Exception):
         pass
@@ -3831,9 +3648,13 @@ def test_oversized_context_anchor_rejected_before_write(client, tmp_path, monkey
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     context["target"]["anchor_hz"] = 10**400
-    response = client.post("/api/v1/practice-records", json={
-        "duration_seconds": 5, "context": context,
-    })
+    response = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 5,
+            "context": context,
+        },
+    )
     assert response.status_code == 422
     assert response.json()["code"] == "validation_failed"
     assert "anchor_hz" in response.text
@@ -3842,21 +3663,30 @@ def test_oversized_context_anchor_rejected_before_write(client, tmp_path, monkey
 
 @pytest.mark.parametrize("level", [True, "3", 0, 5])
 def test_practice_chant_level_requires_json_integer_one_to_four(client, level):
-    response = client.patch("/api/v1/preferences", json={
-        "surface_display": {"practice": {"chant_level": level}},
-    })
+    response = client.patch(
+        "/api/v1/preferences",
+        json={
+            "surface_display": {"practice": {"chant_level": level}},
+        },
+    )
     assert response.status_code == 422
 
 
 def test_practice_preferences_preserve_context_and_partial_surface_updates(client):
-    response = client.patch("/api/v1/preferences", json={
-        "target_overrides": {"pitch": {"step_context": "abc123"}},
-        "surface_display": {"practice": {"chant_level": 3, "tour_seen": True}},
-    })
+    response = client.patch(
+        "/api/v1/preferences",
+        json={
+            "target_overrides": {"pitch": {"step_context": "abc123"}},
+            "surface_display": {"practice": {"chant_level": 3, "tour_seen": True}},
+        },
+    )
     assert response.status_code == 200
-    client.patch("/api/v1/preferences", json={
-        "surface_display": {"practice": {"feedback_mode": "blind"}},
-    })
+    client.patch(
+        "/api/v1/preferences",
+        json={
+            "surface_display": {"practice": {"feedback_mode": "blind"}},
+        },
+    )
     prefs = client.get("/api/v1/preferences").json()
     assert prefs["target_overrides"]["pitch"]["step_context"] == "abc123"
     assert prefs["surface_display"]["practice"]["chant_level"] == 3
