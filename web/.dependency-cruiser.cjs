@@ -1,8 +1,5 @@
-// TypeScript layering for web/app (ADR 0002). `make fitness` runs it from the repo root with
-// --ignore-known web/.dependency-cruiser-known-violations.json, the edges that break a rule on
-// main today. A new violation fails, and so does a listed one that no longer occurs
-// (options.baseline.staleEntriesSeverity), so the PR that fixes one must delete its entry.
-// docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
+// TypeScript layering for web/app (ADR 0002). `make fitness` runs it from the repo root, and
+// any violation fails. docs/adr/0006-fitness-functions-in-ci.md explains the mechanism.
 //
 // Layers, bottom to top:
 //   application/ kernel (contracts, generated types, validators, targets, headlines, catalog)
@@ -90,7 +87,6 @@ module.exports = {
     },
   ],
   options: {
-    baseline: { staleEntriesSeverity: 'error' },
     doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: 'tsconfig.json' },

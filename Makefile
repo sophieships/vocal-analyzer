@@ -243,14 +243,14 @@ metrics-baseline: ## Move the metrics baseline to every metric that improved at 
 	$(REPO_GATES) metrics tighten
 	perl -pi -e "s/^ \"commit\": \"[0-9a-f]{40}\"/ \"commit\": \"$$(git log -1 --format=%H -- . ':(exclude)$(METRICS_BASELINE)')\"/" $(METRICS_BASELINE)
 
-# Import contracts with known-violation lists: .importlinter's ignore_imports for Python
-# (import-linter fails on an entry that no longer matches) and the dependency-cruiser
-# baseline for web/app (its config makes a stale entry an error). Both lists can only shrink.
+# Import contracts. Python's carry a known-violation list, .importlinter's ignore_imports
+# (import-linter fails on an entry that no longer matches), which can only shrink. The
+# web/app contracts have none: any dependency-cruiser violation fails.
 .PHONY: fitness
-fitness: $(NODE_DEPS) ## Check the Python and TypeScript import contracts against their known violations
+fitness: $(NODE_DEPS) ## Check the Python import contracts against their known violations and the TypeScript ones strictly
 	PYTHONPATH=src:. uv run lint-imports
 	node_modules/.bin/depcruise --config web/.dependency-cruiser.cjs --ts-config tsconfig.json \
-		--ignore-known web/.dependency-cruiser-known-violations.json --output-type err-long web/app
+		--output-type err-long web/app
 
 .PHONY: verify
 verify: check-hooks gates lint typecheck fitness web-typecheck web-build web-test check-contracts test ## Run standard local verification
