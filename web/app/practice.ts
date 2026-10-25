@@ -346,8 +346,8 @@ function makeGauge(def: GaugeDefinition) {
   g.ghost = svgEl("circle", { class: "ring-ghost", r: "5", cx: "0", cy: "0", visibility: "hidden" });
   // Band-edge numerals just outside the arc (prototype): the ring says
   // where the band IS, not only that one exists.
-  g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
-  g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--mint-ink)", "text-anchor": "middle", visibility: "hidden" });
+  g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--fog)", "text-anchor": "middle", visibility: "hidden" });
+  g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--fog)", "text-anchor": "middle", visibility: "hidden" });
   svg.appendChild(g.band);
   svg.appendChild(g.uncertainty);
   svg.appendChild(g.prog);
@@ -779,7 +779,7 @@ function build() {
   // only for a drill/phrase exercise that has a contour; driven by
   // packet.exercise (already streamed, previously ignored here).
   ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
-  ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--mint-ink)", text: "—" });
+  ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--chalk)", text: "—" });
   ui.contourTarget = svgEl("path", { fill: "none", stroke: "var(--fog-2)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
   ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
   ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-ink)", cx: "0", cy: "0", visibility: "hidden" });
