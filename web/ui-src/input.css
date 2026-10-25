@@ -13,11 +13,11 @@
  * which consume them via `var()`. (Tailwind emits no `font-mono` utility here
  * because nothing references one — `.mono` uses `var(--font-mono)` directly.)
  */
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "./practice.css";
 @import "./benchmarks.css";
 
-/* Scan the served HTML/JS for the utility classes actually used. */
+/* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
 @source "../../src/vocal_analyzer/web/static/**/*.js";
 @source "../app/**/*.ts";
