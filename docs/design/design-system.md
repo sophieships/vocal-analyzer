@@ -117,12 +117,15 @@ sources.
 `.mono`). They are declared in `@theme` (the only thing kept in `@theme`).
 The redesign family is **Atkinson Hyperlegible Next** (SIL OFL 1.1), a
 variable font from `@fontsource-variable/atkinson-hyperlegible-next`, read
-through `--va-font-sans`. It applies only inside redesigned surface roots
-(`.va-home`, `.va-studio`, `.va-practice`, `.va-settings`); the last surface
-PR removes Archivo and Martian Mono with their last consumers.
+through `--va-font-sans`. Its face is declared and self-hosted, and no
+shipped rule uses it: each redesigned surface applies `--va-font-sans` in its
+own PR. The `va-<surface>` classes are already the roots of the live views, so
+a rule on them would change the shipped surfaces. The last surface PR removes
+Archivo and Martian Mono with their last consumers.
 
 Every `@font-face` rule is in `web/ui-src/fonts.css`, with `font-display:
-optional`, and `index.html` preloads the above-the-fold files. The
+optional`, and `index.html` preloads the above-the-fold Archivo and Martian
+Mono files. The
 `static/fonts/*.woff2` files are **copied from `node_modules`** by
 `web/ui-src/copy-fonts.mjs` (`npm run fonts` / `make fonts`) and committed;
 their licences are in `static/licenses/`. `url()`s resolve relative to the

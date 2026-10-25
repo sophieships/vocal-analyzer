@@ -76,17 +76,12 @@
   src: url("../fonts/martian-mono-latin-700-normal.woff2") format("woff2");
 }
 
-/* The redesign's one family, a variable font covering weights 200 to 800. It
-   applies only inside redesigned surface roots until the last surface ships. */
+/* The redesign's one family, a variable font covering weights 200 to 800. Each
+   redesigned surface applies it through --va-font-sans in its own PR. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: normal;
   font-weight: 200 800;
   font-display: optional;
   src: url("../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
-}
-@layer components {
-  :where(.va-home, .va-studio, .va-practice, .va-settings) {
-    font-family: var(--va-font-sans);
-  }
 }

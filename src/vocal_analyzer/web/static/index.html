@@ -11,14 +11,12 @@
   <link rel="manifest" href="/manifest.json">
   <!-- Preload the above-the-fold weights so they win font-display:optional's
        short block period and paint from the first frame (no swap or shift).
-       crossorigin is required even same-origin: fonts are fetched in CORS mode.
-       Atkinson Hyperlegible Next is the redesign family (#1078). -->
+       crossorigin is required even same-origin: fonts are fetched in CORS mode. -->
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-400-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-600-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/archivo-latin-700-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/martian-mono-latin-600-normal.woff2">
   <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/martian-mono-latin-700-normal.woff2">
-  <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2">
   <!-- Redesign foundation: theme.js runs synchronously to set data-theme
        before first paint (no flash); tokens.css + the compiled Tailwind
        bundle carry the design system. -->

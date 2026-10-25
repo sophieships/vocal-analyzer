@@ -205,7 +205,8 @@ test('reduced motion zeroes the fill and sheet durations and keeps the undo wind
   expect((await computed(page, '--undo-window', 'transition-duration')).value).toBe('8s');
 });
 
-test('Atkinson Hyperlegible Next loads from the release and applies only inside surface roots', async ({ page }) => {
+// The va-* surface roots are live view roots, so the shipped font stays until a surface ships.
+test('Atkinson Hyperlegible Next is served and no shipped view uses it yet', async ({ page }) => {
   await openWithTheme(page, 'dark');
   const fonts = await page.evaluate(async () => {
     const loaded = await document.fonts.load('400 16px "Atkinson Hyperlegible Next"');
@@ -219,11 +220,11 @@ test('Atkinson Hyperlegible Next loads from the release and applies only inside 
     };
     return {
       loaded: loaded.map(face => face.status),
-      inSurface: family('va-home'),
+      settings: family('va-settings'),
       outside: getComputedStyle(document.body).fontFamily,
     };
   });
   expect(fonts.loaded).toEqual(['loaded']);
-  expect(fonts.inSurface).toContain('Atkinson Hyperlegible Next');
+  expect(fonts.settings).not.toContain('Atkinson');
   expect(fonts.outside).not.toContain('Atkinson');
 });
