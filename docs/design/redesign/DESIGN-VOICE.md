@@ -6,7 +6,7 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 
 **Names, always.** Pitch (detail: median pitch, Hz). Resonance (detail: formant dispersion, Hz, or cm when chosen). Expressiveness (pitch variation, ST). **your band** — never "target", "goal range" or "target band". profile (feminine / masculine / androgynous reference, or tracking only). reference ranges (the overlay; "gender coding" only as the setting's name). recording (an uploaded file) and take (a saved practice take).
 
-**Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target".
+**Headline patterns.** Past tense for a recording, present for live; second person; "under / over", never "below / above target". A headline names every metric that has a band and drops none. When the metrics' statuses differ, it says so: "Pitch and weight inside your band; resonance 46 Hz under." This rule governs the examples below and the rewrites further down.
 
 - Your pitch sat inside your band.
 - Your pitch sat 12 Hz under your band.

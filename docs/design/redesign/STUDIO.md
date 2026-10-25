@@ -14,7 +14,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 
 ## Reading (default visible)
 1. Desktop top row: the library rail (full height and sticky, with its own scroll) beside the transport card, headline and three hero band-scales. On a phone the reading has no rail; Back returns to the library.
-2. Headline in second person, past tense, about the personal band only (never reference words). Provenance line "Bands from your feminine reference profile. Edit bands".
+2. Headline in second person, past tense, about the personal band only (never reference words). It names every metric that has a band and drops none, including one outside its band; when statuses differ it says so ("Pitch and weight inside your band; resonance 46 Hz under.", DESIGN.md §7). Provenance line "Bands from your feminine reference profile. Edit bands".
 3. Three hero band-scales, one per row (label / value / 16 px status left, scale right). Reference underlay + one honesty line only when gender coding is on; per-page switch.
 4. Timeline spans the full 1120 px frame below both columns — the largest object on the page: waveform, pitch lane and resonance lane (both bands shaded), phrase lane (phrase consistency as % inside the pitch band), words lane. Full zoom shows phrase text; Phrase zoom shows words. Keyboard seek (←/→ 1 s, Shift 5 s) is documented in the timeline's explain control, not a caption.
 5. Phrase cards directly under the lanes (tap to zoom), then the synced transcript (tap a word to seek).
