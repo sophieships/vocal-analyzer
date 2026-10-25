@@ -16,7 +16,8 @@ was written by a newer build; opening it raises
 meaning may have changed.
 
 A migration never rewrites stored values: rows written under the legacy
-``sessions/<id>/`` layout keep their ``audio_path``. The index stays
+``sessions/<id>/`` layout keep their ``audio_path``. A migration that adds a
+column fills it from the job blobs beside the database, as a rebuild would. The index stays
 rebuildable from the job blobs (``migrate --rebuild-index``). Migrations are
 history: once released, a migration's statements do not change, so they name
 their columns literally instead of importing the store's current column lists.
@@ -24,8 +25,13 @@ their columns literally instead of importing the store's current column lists.
 
 from __future__ import annotations
 
+import json
+import logging
 import sqlite3
 from collections.abc import Callable
+from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 
 class UnsupportedDatabaseVersionError(RuntimeError):
@@ -94,7 +100,32 @@ def _migration_1(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE jobs ADD COLUMN {column} {declaration}")
 
 
-MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (_migration_1,)
+def _migration_2(conn: sqlite3.Connection) -> None:
+    """Index each analysis by the practice record it was made for (#961).
+
+    The column is filled from ``input.record_id`` in ``jobs/<id>/job.json``; a
+    blob that cannot be read leaves its row NULL until ``migrate --rebuild-index``.
+    """
+    conn.execute("ALTER TABLE jobs ADD COLUMN record_id TEXT")
+    conn.execute(
+        "CREATE INDEX idx_jobs_record_id ON jobs (record_id, created_at) "
+        "WHERE record_id IS NOT NULL"
+    )
+    database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    for (job_id,) in conn.execute("SELECT id FROM jobs").fetchall():
+        blob = database.parent / "jobs" / job_id / "job.json"
+        try:
+            record_id = (
+                json.loads(blob.read_text(encoding="utf-8")).get("input", {}).get("record_id")
+            )
+        except (OSError, ValueError, AttributeError) as exc:
+            logger.warning("jobs.db: record_id of %s left empty (%s).", job_id, exc)
+            continue
+        if isinstance(record_id, str):
+            conn.execute("UPDATE jobs SET record_id = ? WHERE id = ?", (record_id, job_id))
+
+
+MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (_migration_1, _migration_2)
 
 
 Migration = Callable[[sqlite3.Connection], None]

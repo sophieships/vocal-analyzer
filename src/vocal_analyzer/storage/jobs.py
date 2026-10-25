@@ -30,6 +30,7 @@ from vocal_analyzer.storage.delete_intent import (
     mark_delete_intent,
 )
 from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
+from vocal_analyzer.storage.job_headlines import HEADLINE_COLUMNS, extract_headline_values
 from vocal_analyzer.storage.job_trash import (
     LEGACY_TOMBSTONE_DIRNAME,
     TRASH_SUFFIX_RE,
@@ -64,42 +65,6 @@ def _dir_entries(directory: Path) -> tuple[Path, ...]:
         logger.warning("Could not inspect %s.", directory, exc_info=True)
         return ()
 
-
-# Denormalized session-listing headline scalars, cached on each row so the web
-# session list can skip reading + json-parsing result.json per session.
-# SESSION_HEADLINE_KEYS (models.session) names the metrics in a listing
-# item's "headlines" dict; duration_seconds rides along as a fourth cached scalar but is a top-level
-# listing field, not a headline. The metric keys and the columns line up
-# positionally. Values are floats end-to-end (MetricDisplay.value is
-# float | None), so the REAL columns round-trip them unchanged and the cached
-# fast path agrees with the blob fallback (rows written before the columns
-# existed).
-_HEADLINE_METRIC_KEYS: Final = (*SESSION_HEADLINE_KEYS, "duration_seconds")
-_HEADLINE_COLUMNS: Final = (
-    "headline_f0",
-    "headline_formant_dispersion",
-    "headline_pitch_expressiveness",
-    "duration_seconds",
-)
-
-
-def _extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None, ...]:
-    """Pluck the denormalized headline scalars from a result blob, in column order.
-
-    Returns all-``None`` when the result is absent or carries no metrics list;
-    otherwise ``None`` in each position whose metric (or value) is missing. The
-    same extraction feeds the write-time columns and the blob fallback, so the
-    listing is identical whichever path serves it.
-    """
-    raw_metrics = (result or {}).get("metrics")
-    metrics = raw_metrics if isinstance(raw_metrics, list) else []
-    by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
-    values: list[float | None] = []
-    for key in _HEADLINE_METRIC_KEYS:
-        entry = by_key.get(key)
-        value = entry.get("value") if isinstance(entry, dict) else None
-        values.append(value)
-    return tuple(values)
 
 JobKind = Literal["analyze"]
 # "held": the audio is finalized and durable but analysis is deliberately not
@@ -404,13 +369,15 @@ class JobStore:
             job.label, job.audio_path, job.filename, (job.error or {}).get("code"),
             job.schema_version, job.attempt,
         )
+        columns += ("record_id",)
+        values += (job.input.get("record_id"),)
         if job.result is not None:
-            columns += (*_HEADLINE_COLUMNS, "analysis_method_version")
+            columns += (*HEADLINE_COLUMNS, "analysis_method_version")
             analysis = job.result.get("analysis")
             versions = (
                 analysis.get("analysis_method_version", "1") if isinstance(analysis, dict) else "1"
             )
-            values += (*_extract_headline_values(job.result), json.dumps(versions))
+            values += (*extract_headline_values(job.result), json.dumps(versions))
         assignments = ", ".join(f"{column} = ?" for column in columns)
         if expected_attempt is not None:
             conn.execute(
@@ -461,6 +428,19 @@ class JobStore:
             self._upsert_row(conn, updated, expected_attempt=row["attempt"])
             self._write_blob(updated)
         return updated
+
+    def analyses_by_record(self) -> dict[str, str]:
+        """The newest analysis of each practice record, keyed by the record's id."""
+        rows = self._connect().execute(
+            "SELECT record_id, id FROM jobs WHERE record_id IS NOT NULL ORDER BY created_at, id"
+        )
+        return {row["record_id"]: row["id"] for row in rows}
+
+    def link_record(self, job_id: str, record_id: str) -> None:
+        """Make ``job_id`` an analysis of practice record ``record_id`` unless it names one."""
+        job = self.get(job_id)
+        if job is not None and "record_id" not in job.input:
+            self.update(job_id, input={**job.input, "record_id": record_id})
 
     def submit(self, job_id: str) -> Job | None:
         """Reserve a new generation before handing work to an executor."""
@@ -746,7 +726,7 @@ class JobStore:
             job = self.get(row["id"])
             if job is None:
                 return None
-            headline_values = _extract_headline_values(job.result)
+            headline_values = extract_headline_values(job.result)
         # SESSION_HEADLINE_KEYS drives both membership and insertion order, so
         # the JSON listing matches the blob-derived headlines exactly.
         headlines = {
