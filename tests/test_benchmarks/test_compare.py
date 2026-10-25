@@ -10,11 +10,7 @@ from benchmarks import compare
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.tolerances import MetricTolerance
-
-
-def _write_json(path: Path, payload: object) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
+from tests.helpers.benchmark_rows import benchmark_row, write_json
 
 
 def _run_metadata(*, suite: str = "public-seed", dirty: bool = False) -> dict[str, object]:
@@ -30,164 +26,13 @@ def _run_metadata(*, suite: str = "public-seed", dirty: bool = False) -> dict[st
     }
 
 
-def _row(
-    entry_id: str,
-    *,
-    analysis_path: str | None = None,
-    audio_path: str | None = None,
-    timestamp: str = "2026-03-30T23:10:25.817812+00:00",
-    pitch_mean: float = 120.0,
-    pitch_median: float = 118.0,
-    pitch_min: float = 90.0,
-    pitch_max: float = 180.0,
-    pitch_std: float = 20.0,
-    pitch_std_semitones: float | None = 3.2,
-    pitch_range: float = 90.0,
-    percentage_voiced: float = 0.8,
-    f1: float = 600.0,
-    f2: float = 1500.0,
-    f3: float = 2500.0,
-    f4: float | None = 3500.0,
-    formant_ceiling_hz: float | None = 5250.0,
-    formant_dispersion_hz: float | None = 1125.0,
-    vtl_cm: float | None = 15.56,
-    hnr: float = 15.0,
-    intensity_mean_db: float | None = 70.0,
-    spectral_tilt: float | None = 2.5,
-    include_sibilants: bool = False,
-    pitch_label: str = "androgynous",
-    formant_dispersion_label: str = "androgynous",
-    include_per_vowel: bool = False,
-    per_vowel_f1: float | None = None,
-    per_vowel_f2: float | None = None,
-    per_vowel_f3: float | None = None,
-    tags: tuple[str, ...] = (),
-    relation_group: str | None = None,
-    relation_role: str | None = None,
-) -> dict[str, object]:
-    formants: dict[str, object] = {
-        "f1_median": f1,
-        "f2_median": f2,
-        "f3_median": f3,
-        "num_voiced_frames": 100,
-        "available_modes": ["whole_recording"],
-        "whole_recording": {
-            "f1_median": f1,
-            "f2_median": f2,
-            "f3_median": f3,
-            "num_voiced_frames": 100,
-        },
-    }
-    classifications = {
-        "pitch": pitch_label,
-    }
-    if f4 is not None:
-        formants["f4_median"] = f4
-        formants["whole_recording"]["f4_median"] = f4
-    if formant_ceiling_hz is not None:
-        formants["formant_ceiling_hz"] = formant_ceiling_hz
-        formants["whole_recording"]["formant_ceiling_hz"] = formant_ceiling_hz
-    if formant_dispersion_hz is not None:
-        formants["formant_dispersion_hz"] = formant_dispersion_hz
-        formants["whole_recording"]["formant_dispersion_hz"] = formant_dispersion_hz
-        classifications["formant_dispersion"] = formant_dispersion_label
-    if vtl_cm is not None:
-        formants["vtl_cm"] = vtl_cm
-        formants["whole_recording"]["vtl_cm"] = vtl_cm
-    if include_per_vowel:
-        formants["available_modes"] = ["whole_recording", "per_vowel"]
-        formants["per_vowel"] = {
-            "aggregate": {
-                "f1_median": per_vowel_f1 if per_vowel_f1 is not None else f1,
-                "f2_median": per_vowel_f2 if per_vowel_f2 is not None else f2,
-                "f3_median": per_vowel_f3 if per_vowel_f3 is not None else f3,
-            },
-        }
-
-    pitch_payload = {
-        "mean": pitch_mean,
-        "median": pitch_median,
-        "min": pitch_min,
-        "max": pitch_max,
-        "std_dev": pitch_std,
-        "range": pitch_range,
-        "percentage_voiced": percentage_voiced,
-    }
-    if pitch_std_semitones is not None:
-        pitch_payload["std_dev_semitones"] = pitch_std_semitones
-    return {
-        "entry_id": entry_id,
-        "dataset": "public_seed",
-        "bucket": "regression_baseline",
-        "speaker_id": "speaker-1",
-        "source_kind": "public",
-        "analysis_path": analysis_path or f"/tmp/{entry_id}.wav",
-        "analysis_modes": formants["available_modes"],
-        "metadata": {
-            "tags": list(tags),
-            "relation_group": relation_group,
-            "relation_role": relation_role,
-        },
-        "result": {
-            "audio_info": {
-                "duration_seconds": 1.0,
-                "file_path": audio_path or f"/tmp/{entry_id}.wav",
-                "num_channels": 1,
-                "sample_rate": 44_100,
-            },
-            "formants": formants,
-            "harmonicity": {
-                "mean_hnr_db": hnr,
-            },
-            **(
-                {"intensity": {"mean_db": intensity_mean_db}}
-                if intensity_mean_db is not None
-                else {}
-            ),
-            "pitch": pitch_payload,
-            **(
-                {
-                    "voice_quality": {
-                        "raw_h1_h2_db": spectral_tilt,
-                        "corrected_h1_h2_db": round(spectral_tilt - 0.5, 2),
-                        "h1_a3_db": round(spectral_tilt - 1.0, 2),
-                        "preferred_metric": "h1_a3",
-                    }
-                }
-                if spectral_tilt is not None
-                else {}
-            ),
-            **({"spectral_tilt": spectral_tilt} if spectral_tilt is not None else {}),
-            **(
-                {
-                    "sibilants": {
-                        "center_of_gravity_hz": 7200.0,
-                        "spread_hz": 900.0,
-                        "skewness": 0.3,
-                        "kurtosis": 2.8,
-                        "segment_count": 4,
-                        "total_duration_s": 0.32,
-                        "method": "energy",
-                    }
-                }
-                if include_sibilants
-                else {}
-            ),
-            "timestamp": timestamp,
-        },
-        "classifications": classifications,
-        "summary": "summary",
-        "insight_count": 1,
-    }
-
-
 def test_bless_run_sanitizes_paths_and_remains_comparable(
     tmp_path: Path,
     monkeypatch,
 ) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(
+    write_json(
         run_dir / "metadata.json",
         {
             "artifact_dir": "~/repos/vocal-analyzer/benchmarks/.artifacts/runs/example",
@@ -206,10 +51,10 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
             },
         },
     )
-    _write_json(
+    write_json(
         run_dir / "results.json",
         [
-            _row(
+            benchmark_row(
                 "entry-1",
                 analysis_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
                 audio_path="~/repos/vocal-analyzer/benchmarks/.cache/normalized/entry-1.wav",
@@ -221,7 +66,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
     (run_dir / "summary.md").write_text(
         f"# summary\n- Machine: mac.lan\n- Run directory: {leaked_path}\n"
     )
-    _write_json(
+    write_json(
         run_dir / "comparison.json",
         {
             "baseline_name": "public-seed-v0",
@@ -233,7 +78,7 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
             "total_files": 1,
         },
     )
-    _write_json(
+    write_json(
         run_dir / "validation-report.json",
         {
             "schema_version": "validation-report-v2",
@@ -279,19 +124,21 @@ def test_bless_run_sanitizes_paths_and_remains_comparable(
 
 
 def test_compare_exact_rows_ignores_non_semantic_fields_and_detects_extra_second_rows() -> None:
-    first = [_row("entry-1", analysis_path="/tmp/first.wav", audio_path="/tmp/first.wav")]
-    second = [_row("entry-1", analysis_path="/tmp/second.wav", audio_path="/tmp/second.wav")]
+    first = [benchmark_row("entry-1", analysis_path="/tmp/first.wav", audio_path="/tmp/first.wav")]
+    second = [
+        benchmark_row("entry-1", analysis_path="/tmp/second.wav", audio_path="/tmp/second.wav")
+    ]
     assert compare.compare_exact_rows(first, second) == []
 
-    second.append(_row("entry-2"))
+    second.append(benchmark_row("entry-2"))
     assert compare.compare_exact_rows(first, second) == [
         {"entry_id": "entry-2", "reason": "missing_in_first_run"}
     ]
 
 
 def test_compare_exact_rows_detects_payload_mismatch() -> None:
-    first = [_row("entry-1", pitch_mean=120.0)]
-    second = [_row("entry-1", pitch_mean=999.0)]
+    first = [benchmark_row("entry-1", pitch_mean=120.0)]
+    second = [benchmark_row("entry-1", pitch_mean=999.0)]
     mismatches = compare.compare_exact_rows(first, second)
     assert len(mismatches) == 1
     assert mismatches[0] == {"entry_id": "entry-1", "reason": "payload_mismatch"}
@@ -305,17 +152,17 @@ def test_compare_to_baseline_reports_metric_delta_classification_flip_and_missin
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",), pitch_label="androgynous")
-    current_row = _row(
+    baseline_row = benchmark_row("entry-1", tags=("baseline",), pitch_label="androgynous")
+    current_row = benchmark_row(
         "entry-1",
         tags=("baseline",),
         pitch_mean=130.0,
         pitch_label="feminine",
     )
-    extra_row = _row("entry-2")
+    extra_row = benchmark_row("entry-2")
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row, extra_row])
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row, extra_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -336,15 +183,15 @@ def test_compare_to_baseline_skips_optional_null_metrics(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1")
-    current_row = _row("entry-1")
+    baseline_row = benchmark_row("entry-1")
+    current_row = benchmark_row("entry-1")
     baseline_row["result"]["spectral_tilt"] = None
     current_row["result"]["spectral_tilt"] = None
     baseline_row["result"]["voice_quality"] = None
     current_row["result"]["voice_quality"] = None
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -360,14 +207,14 @@ def test_compare_to_baseline_demotes_missing_subset_rows_to_info(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
-            compare._normalized_result_payload(_row("entry-1")),
-            compare._normalized_result_payload(_row("entry-2")),
+            compare._normalized_result_payload(benchmark_row("entry-1")),
+            compare._normalized_result_payload(benchmark_row("entry-2")),
         ],
     )
-    _write_json(tmp_path / "run" / "results.json", [_row("entry-1")])
+    write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1")])
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -399,13 +246,13 @@ def test_smoke_compare_fails_on_injected_metric_drift(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_mean=120.0))],
     )
-    _write_json(
+    write_json(
         tmp_path / "run" / "results.json",
-        [_row("entry-1", pitch_mean=140.0)],
+        [benchmark_row("entry-1", pitch_mean=140.0)],
     )
 
     result = compare.compare_to_baseline(
@@ -429,13 +276,13 @@ def test_smoke_compare_passes_cleanly_when_metrics_match(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_mean=120.0))],
     )
-    _write_json(
+    write_json(
         tmp_path / "run" / "results.json",
-        [_row("entry-1", pitch_mean=120.0)],
+        [benchmark_row("entry-1", pitch_mean=120.0)],
     )
 
     result = compare.compare_to_baseline(
@@ -450,7 +297,7 @@ def test_smoke_compare_passes_cleanly_when_metrics_match(
 
 @pytest.mark.parametrize("actual", [None, 2.0])
 def test_expected_value_without_tolerance_still_requires_metric(actual: float | None) -> None:
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     row["metadata"]["expected_values"] = {"custom": {"foo": 1.0}}
     row["result"]["custom"] = {} if actual is None else {"foo": actual}
 
@@ -474,12 +321,12 @@ def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     anchor = GOLD_STANDARD_MANIFEST.entries[0]
     expected_pitch = anchor.expected_values["pitch"]
 
-    baseline_row = _row(
+    baseline_row = benchmark_row(
         anchor.entry_id,
         pitch_mean=expected_pitch["mean"],
         pitch_median=expected_pitch["median"],
     )
-    current_row = _row(
+    current_row = benchmark_row(
         anchor.entry_id,
         pitch_mean=expected_pitch["mean"],
         pitch_median=expected_pitch["median"] + 100.0,
@@ -487,9 +334,9 @@ def test_gold_standard_expected_value_drift_emits_gold_standard_deviation(
     current_row["metadata"]["expected_values"] = anchor.expected_values
     current_row["metadata"]["reference_source"] = anchor.reference_source
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -515,12 +362,12 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     anchor = GOLD_STANDARD_MANIFEST.entries[0]
     expected_pitch = anchor.expected_values["pitch"]
 
-    baseline_row = _row(
+    baseline_row = benchmark_row(
         anchor.entry_id,
         pitch_mean=expected_pitch["mean"],
         pitch_median=expected_pitch["median"],
     )
-    current_row = _row(
+    current_row = benchmark_row(
         anchor.entry_id,
         pitch_mean=expected_pitch["mean"],
         pitch_median=expected_pitch["median"] + 5.0,
@@ -528,9 +375,9 @@ def test_gold_standard_expected_value_within_tolerance_does_not_emit_deviation(
     current_row["metadata"]["expected_values"] = anchor.expected_values
     current_row["metadata"]["reference_source"] = anchor.reference_source
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -551,8 +398,8 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
     anchor = next(
         entry for entry in GOLD_STANDARD_MANIFEST.entries if entry.bucket == "external_pitch_anchor"
     )
-    baseline_row = _row(anchor.entry_id)
-    current_row = _row(anchor.entry_id)
+    baseline_row = benchmark_row(anchor.entry_id)
+    current_row = benchmark_row(anchor.entry_id)
     current_row["metadata"]["reference_source"] = anchor.reference_source
     current_row["result"]["pitch_reference"] = {
         "method": "ptdb_tug_ref_frame_metrics_v1",
@@ -573,9 +420,9 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
         },
     }
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -591,7 +438,7 @@ def test_gold_standard_pitch_reference_threshold_drift_emits_deviation(
 
 
 def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> None:
-    clean = _row(
+    clean = benchmark_row(
         "synthetic-vq-clean-a",
         hnr=72.6,
         spectral_tilt=None,
@@ -599,7 +446,7 @@ def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> Non
         relation_role="clean",
     )
     clean["result"]["voice_quality"] = {"cpps_db": 23.35}
-    breathy = _row(
+    breathy = benchmark_row(
         "synthetic-vq-breathy-a",
         hnr=25.6,
         spectral_tilt=None,
@@ -607,7 +454,7 @@ def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> Non
         relation_role="breathy",
     )
     breathy["result"]["voice_quality"] = {"cpps_db": 18.48}
-    rough = _row(
+    rough = benchmark_row(
         "synthetic-vq-rough-a",
         hnr=17.1,
         spectral_tilt=None,
@@ -631,7 +478,7 @@ def test_synthetic_voice_quality_relation_checks_cpps_and_hnr_direction() -> Non
 
 
 def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None:
-    clean = _row(
+    clean = benchmark_row(
         "synthetic-vq-clean-a",
         hnr=72.6,
         spectral_tilt=None,
@@ -639,7 +486,7 @@ def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None
         relation_role="clean",
     )
     clean["result"]["voice_quality"] = {"cpps_db": 23.35}
-    breathy = _row(
+    breathy = benchmark_row(
         "synthetic-vq-breathy-a",
         hnr=25.6,
         spectral_tilt=None,
@@ -647,7 +494,7 @@ def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None
         relation_role="breathy",
     )
     breathy["result"]["voice_quality"] = {"cpps_db": 18.48}
-    rough = _row(
+    rough = benchmark_row(
         "synthetic-vq-rough-a",
         hnr=17.1,
         spectral_tilt=None,
@@ -667,13 +514,13 @@ def test_synthetic_voice_quality_relation_warns_on_breathy_rough_order() -> None
 
 
 def test_synthetic_voice_quality_relation_skips_duplicate_roles() -> None:
-    first = _row(
+    first = benchmark_row(
         "synthetic-vq-clean-a",
         spectral_tilt=None,
         relation_group="synthetic-vq-a-noise",
         relation_role="clean",
     )
-    second = _row(
+    second = benchmark_row(
         "synthetic-vq-clean-a-copy",
         spectral_tilt=None,
         relation_group="synthetic-vq-a-noise",
@@ -709,13 +556,13 @@ def test_gold_standard_formant_expected_value_drift_emits_deviation(
     )
     expected_formants = anchor.expected_values["formants"]
 
-    baseline_row = _row(
+    baseline_row = benchmark_row(
         anchor.entry_id,
         f1=expected_formants["f1_median"],
         f2=expected_formants["f2_median"],
         f3=expected_formants["f3_median"],
     )
-    current_row = _row(
+    current_row = benchmark_row(
         anchor.entry_id,
         f1=expected_formants["f1_median"] + 250.0,
         f2=expected_formants["f2_median"],
@@ -724,9 +571,9 @@ def test_gold_standard_formant_expected_value_drift_emits_deviation(
     current_row["metadata"]["expected_values"] = anchor.expected_values
     current_row["metadata"]["reference_source"] = anchor.reference_source
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
-    _write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "metadata.json", {"suite": "gold-standard"})
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -750,18 +597,18 @@ def test_compare_to_baseline_emits_comparator_delta_warning(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "status": "ok",
         "values": {"pitch.median": 120.0},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -787,14 +634,14 @@ def test_compare_to_baseline_ignores_malformed_comparator_metadata(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {"not_a_values_map": True}
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -835,14 +682,14 @@ def test_compare_to_baseline_skips_every_malformed_comparator_shape(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = comparator_metadata
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -861,18 +708,18 @@ def test_compare_to_baseline_silently_ignores_bool_reported_value(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "status": "ok",
         "values": {"pitch.median": True},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -890,7 +737,7 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     # pitch.median tolerance is 5 Hz absolute + 1% relative -> at 150 Hz,
     # allowed delta is 5 Hz. Reported 148 Hz is within tolerance.
     current_row["metadata"]["comparator_metadata"] = {
@@ -899,11 +746,11 @@ def test_compare_to_baseline_emits_no_finding_when_comparator_within_tolerance(
         "values": {"pitch.median": 148.0},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -931,7 +778,7 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "reason": "dep_missing",
@@ -939,11 +786,11 @@ def test_compare_to_baseline_skips_non_ok_comparator_status(
         **status_field,
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -962,7 +809,7 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "status": "ok",
@@ -972,11 +819,11 @@ def test_compare_to_baseline_skips_non_finite_comparator_values(
         },
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -992,17 +839,17 @@ def test_expected_warning_findings_fire_on_missing_reason(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1")
+    current_row = benchmark_row("entry-1")
     current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
     current_row["result"]["metric_evidence"] = {
         "pitch": {"confidence": "high", "reasons": []},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1020,14 +867,16 @@ def test_expected_warning_findings_run_without_baseline_row(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("new-control")
+    current_row = benchmark_row("new-control")
     current_row["metadata"]["expected_warnings"] = ["low_snr"]
     current_row["result"]["metric_evidence"] = {
         "voice_quality": {"confidence": "high", "reasons": []},
     }
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(_row("entry-1"))])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(
+        baseline / "results.json", [compare._normalized_result_payload(benchmark_row("entry-1"))]
+    )
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(
         tmp_path / "run",
@@ -1052,17 +901,17 @@ def test_expected_warning_findings_fire_on_unexpected_reason(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1")
+    current_row = benchmark_row("entry-1")
     current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
     current_row["result"]["metric_evidence"] = {
         "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low", "low_snr"]},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1081,26 +930,26 @@ def test_expected_warning_findings_are_per_row_independent(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    row_a = _row("entry-a")
+    row_a = benchmark_row("entry-a")
     row_a["metadata"]["expected_warnings"] = ["sample_rate_low"]
     row_a["result"]["metric_evidence"] = {
         "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
     }
     # Row B declares a DIFFERENT reason and emits it — should also be clean.
-    row_b = _row("entry-b")
+    row_b = benchmark_row("entry-b")
     row_b["metadata"]["expected_warnings"] = ["low_snr"]
     row_b["result"]["metric_evidence"] = {
         "voice_quality": {"confidence": "low", "reasons": ["low_snr"]},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
-            compare._normalized_result_payload(_row("entry-a")),
-            compare._normalized_result_payload(_row("entry-b")),
+            compare._normalized_result_payload(benchmark_row("entry-a")),
+            compare._normalized_result_payload(benchmark_row("entry-b")),
         ],
     )
-    _write_json(tmp_path / "run" / "results.json", [row_a, row_b])
+    write_json(tmp_path / "run" / "results.json", [row_a, row_b])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1135,15 +984,15 @@ def test_expected_warning_handles_malformed_metric_evidence(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1")
+    current_row = benchmark_row("entry-1")
     current_row["metadata"]["expected_warnings"] = ["real_reason"]
     current_row["result"]["metric_evidence"] = evidence_payload
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1173,17 +1022,17 @@ def test_expected_warning_findings_pass_when_sets_match(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1")
+    current_row = benchmark_row("entry-1")
     current_row["metadata"]["expected_warnings"] = ["sample_rate_low"]
     current_row["result"]["metric_evidence"] = {
         "resonance": {"confidence": "moderate", "reasons": ["sample_rate_low"]},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1202,17 +1051,17 @@ def test_expected_warning_lane_inactive_without_declared_list(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1")
+    current_row = benchmark_row("entry-1")
     # No expected_warnings declared; the analyzer emitted a reason.
     current_row["result"]["metric_evidence"] = {
         "resonance": {"confidence": "moderate", "reasons": ["low_snr"]},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1231,18 +1080,18 @@ def test_compare_to_baseline_ignores_comparator_values_for_unknown_metric_path(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "status": "ok",
         "values": {"pitch.does_not_exist": 120.0},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1268,18 +1117,18 @@ def test_compare_to_baseline_ignores_comparator_value_without_tolerance(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    current_row = _row("entry-1", pitch_median=150.0)
+    current_row = benchmark_row("entry-1", pitch_median=150.0)
     current_row["metadata"]["comparator_metadata"] = {
         "comparator": "pyin",
         "status": "ok",
         "values": {"pitch.median": 120.0},
     }
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_median=150.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_median=150.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1304,11 +1153,11 @@ def test_manifest_metric_tolerance_overrides_global(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1", pitch_mean=120.0))],
+        [compare._normalized_result_payload(benchmark_row("entry-1", pitch_mean=120.0))],
     )
-    _write_json(tmp_path / "run" / "results.json", [_row("entry-1", pitch_mean=135.0)])
+    write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1", pitch_mean=135.0)])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -1346,20 +1195,20 @@ def test_pvqd_pt085_pitch_mean_is_exempt_from_baseline_delta(
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("pvqd-v1", "pvqd-pilot")
     baseline.mkdir(parents=True)
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
             compare._normalized_result_payload(
-                _row("pvqd-pt085-enss", pitch_mean=258.1, pitch_median=105.0)
+                benchmark_row("pvqd-pt085-enss", pitch_mean=258.1, pitch_median=105.0)
             ),
-            compare._normalized_result_payload(_row("pvqd-bl01-enss", pitch_mean=120.0)),
+            compare._normalized_result_payload(benchmark_row("pvqd-bl01-enss", pitch_mean=120.0)),
         ],
     )
-    _write_json(
+    write_json(
         tmp_path / "run" / "results.json",
         [
-            _row("pvqd-pt085-enss", pitch_mean=pt085_mean, pitch_median=pt085_median),
-            _row("pvqd-bl01-enss", pitch_mean=bl01_mean),
+            benchmark_row("pvqd-pt085-enss", pitch_mean=pt085_mean, pitch_median=pt085_median),
+            benchmark_row("pvqd-bl01-enss", pitch_mean=bl01_mean),
         ],
     )
 
@@ -1371,25 +1220,25 @@ def test_pvqd_pt085_pitch_mean_is_exempt_from_baseline_delta(
 
 def test_relation_checks_emits_expected_failures_and_warnings() -> None:
     rows = [
-        _row(
+        benchmark_row(
             "ravdess-neutral",
             relation_group="ravdess-actor01-emotion",
             relation_role="neutral",
             pitch_std_semitones=3.0,
         ),
-        _row(
+        benchmark_row(
             "ravdess-happy",
             relation_group="ravdess-actor01-emotion",
             relation_role="happy_high",
             pitch_std_semitones=2.0,
         ),
-        _row(
+        benchmark_row(
             "emov-neutral",
             relation_group="emov-bea-emotion",
             relation_role="neutral",
             pitch_std_semitones=3.0,
         ),
-        _row(
+        benchmark_row(
             "emov-amused",
             relation_group="emov-bea-emotion",
             relation_role="amused",
@@ -1411,14 +1260,14 @@ def test_relation_checks_emits_expected_failures_and_warnings() -> None:
 
 def test_relation_checks_falls_back_to_hz_pitch_variability_for_legacy_rows() -> None:
     rows = [
-        _row(
+        benchmark_row(
             "ravdess-neutral",
             relation_group="ravdess-actor01-emotion",
             relation_role="neutral",
             pitch_std=20.0,
             pitch_std_semitones=None,
         ),
-        _row(
+        benchmark_row(
             "ravdess-happy",
             relation_group="ravdess-actor01-emotion",
             relation_role="happy_high",
@@ -1441,14 +1290,14 @@ def test_relation_checks_falls_back_to_hz_pitch_variability_for_legacy_rows() ->
 
 def test_relation_checks_warns_and_skips_mixed_pitch_variability_units(caplog) -> None:
     rows = [
-        _row(
+        benchmark_row(
             "ravdess-neutral",
             relation_group="ravdess-actor01-emotion",
             relation_role="neutral",
             pitch_std=20.0,
             pitch_std_semitones=None,
         ),
-        _row(
+        benchmark_row(
             "ravdess-happy",
             relation_group="ravdess-actor01-emotion",
             relation_role="happy_high",
@@ -1477,25 +1326,25 @@ def test_relation_checks_warns_and_skips_mixed_pitch_variability_units(caplog) -
 def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:
     """All CMU repeatability rows must participate in the drift check."""
     rows = [
-        _row(
+        benchmark_row(
             "cmu-bdl-a0001",
             relation_group="cmu-bdl-repeatability",
             relation_role="baseline",
             pitch_median=120.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0010",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
             pitch_median=125.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0030",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
             pitch_median=130.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0050",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
@@ -1510,25 +1359,25 @@ def test_relation_checks_cmu_uses_all_repeatability_rows() -> None:
 
 def test_relation_checks_cmu_within_threshold_no_finding() -> None:
     rows = [
-        _row(
+        benchmark_row(
             "cmu-bdl-a0001",
             relation_group="cmu-bdl-repeatability",
             relation_role="baseline",
             pitch_median=120.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0010",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
             pitch_median=125.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0030",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
             pitch_median=130.0,
         ),
-        _row(
+        benchmark_row(
             "cmu-bdl-a0050",
             relation_group="cmu-bdl-repeatability",
             relation_role="repeatability",
@@ -1541,13 +1390,13 @@ def test_relation_checks_cmu_within_threshold_no_finding() -> None:
 
 def test_relation_checks_thorsten_mixed_classifications() -> None:
     rows = [
-        _row(
+        benchmark_row(
             "thorsten-1",
             relation_group="thorsten-neutral-length",
             relation_role="baseline",
             pitch_label="masculine",
         ),
-        _row(
+        benchmark_row(
             "thorsten-2",
             relation_group="thorsten-neutral-length",
             relation_role="short",
@@ -1562,13 +1411,13 @@ def test_relation_checks_thorsten_mixed_classifications() -> None:
 
 def test_relation_checks_thorsten_uniform_no_finding() -> None:
     rows = [
-        _row(
+        benchmark_row(
             "thorsten-1",
             relation_group="thorsten-neutral-length",
             relation_role="baseline",
             pitch_label="masculine",
         ),
-        _row(
+        benchmark_row(
             "thorsten-2",
             relation_group="thorsten-neutral-length",
             relation_role="short",
@@ -1582,35 +1431,35 @@ def test_relation_checks_thorsten_uniform_no_finding() -> None:
 def test_relation_checks_emits_sustained_vowel_anchor_failures() -> None:
     findings = compare.relation_checks(
         [
-            _row(
+            benchmark_row(
                 "spaa-a",
                 f1=300.0,
                 f2=1200.0,
                 relation_group="sustained-vowel-female",
                 relation_role="a",
             ),
-            _row(
+            benchmark_row(
                 "spaa-e",
                 f1=450.0,
                 f2=1100.0,
                 relation_group="sustained-vowel-female",
                 relation_role="e",
             ),
-            _row(
+            benchmark_row(
                 "spaa-i",
                 f1=500.0,
                 f2=1000.0,
                 relation_group="sustained-vowel-female",
                 relation_role="i",
             ),
-            _row(
+            benchmark_row(
                 "spaa-o",
                 f1=430.0,
                 f2=1400.0,
                 relation_group="sustained-vowel-female",
                 relation_role="o",
             ),
-            _row(
+            benchmark_row(
                 "spaa-u",
                 f1=420.0,
                 f2=1300.0,
@@ -1632,8 +1481,8 @@ def test_bless_run_refuses_overwrite_without_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata())
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata())
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     compare.bless_run(run_dir, "test-baseline")
@@ -1650,8 +1499,8 @@ def test_bless_run_overwrites_with_force(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata())
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata())
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     compare.bless_run(run_dir, "test-baseline")
@@ -1667,8 +1516,8 @@ def test_bless_run_rejects_dirty_public_baseline_metadata(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="dirty run metadata"):
@@ -1685,8 +1534,8 @@ def test_bless_run_rejects_missing_git_provenance(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", {"artifact_dir": "/tmp/run", "suite": "public-seed"})
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="missing git provenance"):
@@ -1705,8 +1554,8 @@ def test_bless_run_rejects_incomplete_git_provenance(
     git = metadata["git"]
     assert isinstance(git, dict)
     git["sha"] = ""
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match=r"git\.sha"):
@@ -1728,8 +1577,8 @@ def test_bless_run_rejects_no_git_fallback_provenance(
         "sha": "<unknown>",
         "short_sha": "nogit",
     }
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="full git SHA"):
@@ -1748,8 +1597,8 @@ def test_bless_run_rejects_no_git_short_sha_fallback(
     git = metadata["git"]
     assert isinstance(git, dict)
     git["short_sha"] = "nogit"
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match=r"git\.short_sha"):
@@ -1768,8 +1617,8 @@ def test_bless_run_rejects_no_git_branch_fallback(
     git = metadata["git"]
     assert isinstance(git, dict)
     git["branch"] = "no-git"
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match=r"git\.branch"):
@@ -1788,8 +1637,8 @@ def test_bless_run_rejects_malformed_dirty_flag(
     git = metadata["git"]
     assert isinstance(git, dict)
     git["dirty"] = "false"
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match=r"git\.dirty must be a boolean"):
@@ -1806,8 +1655,8 @@ def test_bless_run_rejects_a_run_with_an_analysis_override(
     run_dir.mkdir()
     metadata = _run_metadata()
     metadata["analysis_override"] = {"pre_emphasis_from_hz": 400.0}
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="changed analysis settings in-process"):
@@ -1823,8 +1672,8 @@ def test_bless_run_rejects_dirty_public_baseline_even_with_private_escape_hatch(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata(dirty=True))
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="dirty run metadata"):
@@ -1847,8 +1696,8 @@ def test_bless_run_rejects_malformed_git_before_private_dirty_escape_hatch(
     git = metadata["git"]
     assert isinstance(git, dict)
     git["sha"] = "<unknown>"
-    _write_json(run_dir / "metadata.json", metadata)
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", metadata)
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="full git SHA"):
@@ -1867,8 +1716,8 @@ def test_bless_run_allows_dirty_private_local_only_with_escape_hatch(
 
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     with pytest.raises(ValueError, match="--allow-dirty-private-local"):
@@ -1893,8 +1742,8 @@ def test_compare_to_baseline_raises_on_empty_baseline(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(baseline / "results.json", [])
-    _write_json(tmp_path / "run" / "results.json", [_row("entry-1")])
+    write_json(baseline / "results.json", [])
+    write_json(tmp_path / "run" / "results.json", [benchmark_row("entry-1")])
 
     with pytest.raises(ValueError, match="empty baseline"):
         compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
@@ -1908,11 +1757,11 @@ def test_compare_to_baseline_raises_on_empty_current_run(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
-        [compare._normalized_result_payload(_row("entry-1"))],
+        [compare._normalized_result_payload(benchmark_row("entry-1"))],
     )
-    _write_json(tmp_path / "run" / "results.json", [])
+    write_json(tmp_path / "run" / "results.json", [])
 
     with pytest.raises(ValueError, match="empty run"):
         compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
@@ -1926,18 +1775,18 @@ def test_compare_to_baseline_detects_missing_in_current_run(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row_1 = _row("entry-1", tags=("baseline",))
-    baseline_row_2 = _row("entry-2", tags=("baseline",))
-    current_row_1 = _row("entry-1", tags=("baseline",))
+    baseline_row_1 = benchmark_row("entry-1", tags=("baseline",))
+    baseline_row_2 = benchmark_row("entry-2", tags=("baseline",))
+    current_row_1 = benchmark_row("entry-1", tags=("baseline",))
 
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
             compare._normalized_result_payload(baseline_row_1),
             compare._normalized_result_payload(baseline_row_2),
         ],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row_1])
+    write_json(tmp_path / "run" / "results.json", [current_row_1])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     missing = [w for w in result["warnings"] if w["kind"] == "missing_in_current_run"]
@@ -1953,14 +1802,14 @@ def test_compare_to_baseline_handles_new_classification_metric(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",))
+    baseline_row = benchmark_row("entry-1", tags=("baseline",))
     baseline_normalized = compare._normalized_result_payload(baseline_row)
     del baseline_normalized["classifications"]["formant_dispersion"]
 
-    current_row = _row("entry-1", tags=("baseline",))
+    current_row = benchmark_row("entry-1", tags=("baseline",))
 
-    _write_json(baseline / "results.json", [baseline_normalized])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(baseline / "results.json", [baseline_normalized])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     new_class = [w for w in result["warnings"] if w["kind"] == "new_classification"]
@@ -1971,7 +1820,7 @@ def test_compare_to_baseline_handles_new_classification_metric(
 
 def test_normalized_payload_strips_vowel_segment_data() -> None:
     """Vowel segment detail should not appear in stability comparison payloads."""
-    row = _row("entry-1", include_per_vowel=True)
+    row = benchmark_row("entry-1", include_per_vowel=True)
     row["result"]["formants"]["per_vowel"]["vowel_segments"] = [
         {
             "start_time": 0.1,
@@ -2007,7 +1856,7 @@ def test_normalized_payload_strips_vowel_segment_data() -> None:
 
 def test_normalized_payload_keeps_sibilants_aggregate_only() -> None:
     """Sibilant benchmark rows should contain aggregate metrics only."""
-    row = _row("entry-1", include_sibilants=True)
+    row = benchmark_row("entry-1", include_sibilants=True)
 
     normalized = compare._normalized_result_payload(row)
 
@@ -2029,7 +1878,7 @@ def test_legacy_payload_without_speaker_similarity_deserializes_cleanly() -> Non
     still rehydrate through AnalysisResult.from_dict as ``None``."""
     from vocal_analyzer.models.results import AnalysisResult
 
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     # The legacy benchmark payload has no speaker_similarity key. from_dict
     # must deserialize it to None without raising.
     restored = AnalysisResult.from_dict(row["result"])
@@ -2047,7 +1896,7 @@ def test_normalized_payload_strips_speaker_similarity() -> None:
     would turn benchmarks into an enrollment-presence test instead
     of a stability test.
     """
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     row["result"]["speaker_similarity"] = {
         "cosine_similarity": 0.842,
         "reference_name": "my_target",
@@ -2064,8 +1913,8 @@ def test_normalized_payload_strips_speaker_similarity() -> None:
 
 def test_exact_rows_match_despite_different_evidence_payloads() -> None:
     """Evidence records should not affect exact-stability compare."""
-    first = _row("entry-1", include_per_vowel=True)
-    second = _row("entry-1", include_per_vowel=True)
+    first = benchmark_row("entry-1", include_per_vowel=True)
+    second = benchmark_row("entry-1", include_per_vowel=True)
     first["result"]["metric_evidence"] = {
         "pitch": {"confidence": "high", "reasons": []},
     }
@@ -2087,8 +1936,8 @@ def test_exact_rows_match_despite_different_evidence_payloads() -> None:
 
 def test_exact_rows_match_despite_different_segment_data() -> None:
     """Rows differing only in vowel segment data should compare as equal."""
-    first = _row("entry-1", include_per_vowel=True)
-    second = _row("entry-1", include_per_vowel=True)
+    first = benchmark_row("entry-1", include_per_vowel=True)
+    second = benchmark_row("entry-1", include_per_vowel=True)
     second["result"]["formants"]["per_vowel"]["vowel_segments"] = [
         {
             "start_time": 0.1,
@@ -2112,7 +1961,7 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",))
+    baseline_row = benchmark_row("entry-1", tags=("baseline",))
     for metric_name in ("formant_dispersion",):
         baseline_row["classifications"].pop(metric_name)
     baseline_row["result"]["pitch"].pop("std_dev_semitones")
@@ -2122,10 +1971,10 @@ def test_compare_to_baseline_allows_legacy_baseline_rows_missing_new_science_met
     baseline_row["result"]["formants"]["whole_recording"].pop("vtl_cm")
     baseline_row["result"].pop("spectral_tilt")
     baseline_row["result"].pop("voice_quality")
-    current_row = _row("entry-1", tags=("baseline",))
+    current_row = benchmark_row("entry-1", tags=("baseline",))
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["passed"] is True
@@ -2142,11 +1991,11 @@ def test_compare_to_baseline_allows_legacy_rows_missing_sibilants(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",))
-    current_row = _row("entry-1", tags=("baseline",), include_sibilants=True)
+    baseline_row = benchmark_row("entry-1", tags=("baseline",))
+    current_row = benchmark_row("entry-1", tags=("baseline",), include_sibilants=True)
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["passed"] is True
@@ -2161,12 +2010,12 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",))
-    current_row = _row("entry-1", tags=("baseline",))
+    baseline_row = benchmark_row("entry-1", tags=("baseline",))
+    current_row = benchmark_row("entry-1", tags=("baseline",))
     del current_row["result"]["voice_quality"]
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [current_row])
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [current_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
 
@@ -2181,7 +2030,7 @@ def test_compare_to_baseline_reports_missing_metric_when_current_run_lacks_one(
 
 
 def test_get_metric_includes_entry_id_and_path_context() -> None:
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     del row["result"]["formants"]["formant_dispersion_hz"]
 
     with pytest.raises(ValueError, match="entry-1"):
@@ -2196,11 +2045,11 @@ def test_compare_to_baseline_reports_run_failure_when_failure_artifact_present(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",))
+    baseline_row = benchmark_row("entry-1", tags=("baseline",))
 
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
-    _write_json(tmp_path / "run" / "results.json", [])
-    _write_json(
+    write_json(baseline / "results.json", [compare._normalized_result_payload(baseline_row)])
+    write_json(tmp_path / "run" / "results.json", [])
+    write_json(
         tmp_path / "run" / "failures.json",
         [
             {
@@ -2233,15 +2082,15 @@ def test_compare_to_baseline_fails_when_all_baseline_entries_crash(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
-            compare._normalized_result_payload(_row("entry-1", tags=("baseline",))),
-            compare._normalized_result_payload(_row("entry-2", tags=("baseline",))),
+            compare._normalized_result_payload(benchmark_row("entry-1", tags=("baseline",))),
+            compare._normalized_result_payload(benchmark_row("entry-2", tags=("baseline",))),
         ],
     )
-    _write_json(tmp_path / "run" / "results.json", [])
-    _write_json(
+    write_json(tmp_path / "run" / "results.json", [])
+    write_json(
         tmp_path / "run" / "failures.json",
         [
             {"entry_id": "entry-1", "error_type": "ValueError", "error": "bad audio"},
@@ -2265,23 +2114,23 @@ def test_pass_count_deduplicates_by_entry_id(
     baseline = compare.baseline_dir("public-seed-v1")
     baseline.mkdir(parents=True)
 
-    baseline_row = _row("entry-1", tags=("baseline",), pitch_label="androgynous")
-    current_row = _row(
+    baseline_row = benchmark_row("entry-1", tags=("baseline",), pitch_label="androgynous")
+    current_row = benchmark_row(
         "entry-1",
         tags=("baseline",),
         pitch_mean=130.0,
         pitch_label="feminine",
     )
-    passing_row = _row("entry-2", tags=("baseline",))
+    passing_row = benchmark_row("entry-2", tags=("baseline",))
 
-    _write_json(
+    write_json(
         baseline / "results.json",
         [
             compare._normalized_result_payload(baseline_row),
-            compare._normalized_result_payload(_row("entry-2", tags=("baseline",))),
+            compare._normalized_result_payload(benchmark_row("entry-2", tags=("baseline",))),
         ],
     )
-    _write_json(tmp_path / "run" / "results.json", [current_row, passing_row])
+    write_json(tmp_path / "run" / "results.json", [current_row, passing_row])
 
     result = compare.compare_to_baseline(tmp_path / "run", "public-seed-v1")
     assert result["summary"]["failure_count"] == 2  # metric_delta + classification_flip
@@ -2294,7 +2143,7 @@ def test_pass_count_deduplicates_by_entry_id(
 def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"suite": None})
+    write_json(run_dir / "metadata.json", {"suite": None})
 
     with pytest.raises(ValueError, match="valid string 'suite' field"):
         compare._suite_from_run_dir(run_dir, None)
@@ -2303,7 +2152,7 @@ def test_suite_from_run_dir_rejects_invalid_metadata_suite(tmp_path: Path) -> No
 def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", ["public-seed"])
+    write_json(run_dir / "metadata.json", ["public-seed"])
 
     with pytest.raises(ValueError, match="must contain a JSON object"):
         compare._suite_from_run_dir(run_dir, None)
@@ -2312,7 +2161,7 @@ def test_suite_from_run_dir_rejects_non_object_metadata(tmp_path: Path) -> None:
 def test_suite_from_run_dir_rejects_explicit_suite_mismatch(tmp_path: Path) -> None:
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", {"suite": "gold-standard"})
+    write_json(run_dir / "metadata.json", {"suite": "gold-standard"})
 
     with pytest.raises(ValueError, match="does not match run metadata"):
         compare._suite_from_run_dir(run_dir, "public-seed")
@@ -2370,8 +2219,8 @@ def test_bless_run_infers_suite_from_metadata_when_omitted(
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata(suite="sustained-vowel"))
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata(suite="sustained-vowel"))
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
 
     destination = compare.bless_run(run_dir, "sustained-vowel-v1")
@@ -2414,8 +2263,8 @@ def test_compare_main_forwards_private_dirty_escape_hatch(
     monkeypatch.setattr(compare, "baseline_root", lambda suite_name: tmp_path / suite_name)
     run_dir = tmp_path / "run"
     run_dir.mkdir()
-    _write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
-    _write_json(run_dir / "results.json", [_row("entry-1")])
+    write_json(run_dir / "metadata.json", _run_metadata(suite="private-local", dirty=True))
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
     (run_dir / "summary.md").write_text("# summary\n")
     monkeypatch.setattr(
         compare,
@@ -2493,7 +2342,7 @@ def test_compare_main_exits_cleanly_for_runtime_error(monkeypatch, tmp_path: Pat
 
 
 def test_normalized_result_payload_tolerates_missing_nested_dicts() -> None:
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     del row["result"]["audio_info"]
     del row["result"]["formants"]
 
@@ -2506,7 +2355,7 @@ def test_normalized_result_payload_tolerates_missing_nested_dicts() -> None:
 
 
 def test_normalized_result_payload_tolerates_non_dict_result() -> None:
-    row = _row("entry-1")
+    row = benchmark_row("entry-1")
     row["result"] = "corrupted"
 
     normalized = compare._normalized_result_payload(row)
@@ -2529,35 +2378,35 @@ def test_suite_from_run_dir_warns_on_missing_metadata(
 def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings() -> None:
     findings = compare.relation_checks(
         [
-            _row(
+            benchmark_row(
                 "spaa-a",
                 f1=800.0,
                 f2=1300.0,
                 relation_group="sustained-vowel-female",
                 relation_role="a",
             ),
-            _row(
+            benchmark_row(
                 "spaa-e",
                 f1=450.0,
                 f2=2100.0,
                 relation_group="sustained-vowel-female",
                 relation_role="e",
             ),
-            _row(
+            benchmark_row(
                 "spaa-i",
                 f1=300.0,
                 f2=2300.0,
                 relation_group="sustained-vowel-female",
                 relation_role="i",
             ),
-            _row(
+            benchmark_row(
                 "spaa-o",
                 f1=400.0,
                 f2=800.0,
                 relation_group="sustained-vowel-female",
                 relation_role="o",
             ),
-            _row(
+            benchmark_row(
                 "spaa-u",
                 f1=350.0,
                 f2=700.0,
@@ -2571,7 +2420,7 @@ def test_relation_checks_sustained_vowel_correct_ordering_produces_no_findings()
 
 
 def test_corridor_from_metadata_dir_rejects_an_unknown_mode(tmp_path: Path) -> None:
-    _write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "sideways"})
+    write_json(tmp_path / "metadata.json", {"suite": "sustained-vowel", "corridor": "sideways"})
 
     with pytest.raises(ValueError, match="Unsupported corridor mode: sideways"):
         compare.corridor_from_metadata_dir(tmp_path)
@@ -2581,12 +2430,12 @@ def _corridor_compare_fixture(tmp_path: Path, monkeypatch, *, run: str, baseline
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline_dir = compare.baseline_dir("sustained-vowel-v1", "sustained-vowel")
     baseline_dir.mkdir(parents=True)
-    row = _row("entry-1")
-    _write_json(baseline_dir / "results.json", [compare._normalized_result_payload(row)])
-    _write_json(baseline_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": baseline})
+    row = benchmark_row("entry-1")
+    write_json(baseline_dir / "results.json", [compare._normalized_result_payload(row)])
+    write_json(baseline_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": baseline})
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [row])
-    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": run})
+    write_json(run_dir / "results.json", [row])
+    write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": run})
     return run_dir
 
 
@@ -2633,8 +2482,8 @@ def test_compare_to_baseline_reports_a_missing_baseline_as_missing_not_corridor_
     # would call it "corridor-off" and blame a leg mismatch for a typo'd name.
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [_row("entry-1")])
-    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
+    write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
 
     with pytest.raises(FileNotFoundError):
         compare.compare_to_baseline(run_dir, "does-not-exist", suite_name="sustained-vowel")
@@ -2649,12 +2498,12 @@ def test_bless_run_refuses_to_convert_a_baseline_to_the_other_corridor_leg(
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     destination = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
     destination.mkdir(parents=True)
-    _write_json(destination / "results.json", [_row("entry-1")])
-    _write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
+    write_json(destination / "results.json", [benchmark_row("entry-1")])
+    write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
 
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [_row("entry-1")])
-    _write_json(
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
+    write_json(
         run_dir / "metadata.json",
         {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
     )
@@ -2675,13 +2524,13 @@ def test_bless_run_still_allows_reblessing_the_same_corridor_leg(
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     destination = compare.baseline_dir("sustained-vowel-corridor-on-v1", "sustained-vowel")
     destination.mkdir(parents=True)
-    _write_json(destination / "results.json", [_row("entry-1")])
-    _write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
+    write_json(destination / "results.json", [benchmark_row("entry-1")])
+    write_json(destination / "metadata.json", {"suite": "sustained-vowel", "corridor": "on"})
 
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [_row("entry-1")])
-    _write_json(run_dir / "summary.md", "summary")
-    _write_json(
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
+    write_json(run_dir / "summary.md", "summary")
+    write_json(
         run_dir / "metadata.json",
         {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
     )
@@ -2705,9 +2554,9 @@ def test_bless_run_preserves_the_corridor_mode_in_the_blessed_bundle(
     # guard would degrade to always-pass.
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [_row("entry-1")])
-    _write_json(run_dir / "summary.md", "summary")
-    _write_json(
+    write_json(run_dir / "results.json", [benchmark_row("entry-1")])
+    write_json(run_dir / "summary.md", "summary")
+    write_json(
         run_dir / "metadata.json",
         {**_run_metadata(suite="sustained-vowel"), "corridor": "on"},
     )
@@ -2726,13 +2575,13 @@ def test_compare_to_baseline_accepts_a_legacy_baseline_against_a_fresh_corridor_
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("sustained-vowel-v15", "sustained-vowel")
     baseline.mkdir(parents=True)
-    row = _row("entry-1")
-    _write_json(baseline / "results.json", [compare._normalized_result_payload(row)])
-    _write_json(baseline / "metadata.json", {"suite": "sustained-vowel", "subset": "all"})
+    row = benchmark_row("entry-1")
+    write_json(baseline / "results.json", [compare._normalized_result_payload(row)])
+    write_json(baseline / "metadata.json", {"suite": "sustained-vowel", "subset": "all"})
 
     run_dir = tmp_path / "run"
-    _write_json(run_dir / "results.json", [row])
-    _write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
+    write_json(run_dir / "results.json", [row])
+    write_json(run_dir / "metadata.json", {"suite": "sustained-vowel", "corridor": "off"})
 
     result = compare.compare_to_baseline(
         run_dir,
@@ -2766,7 +2615,7 @@ def test_exact_stability_check_threads_the_corridor_into_both_runs(
     def fake_run_suite(suite_name, *, subset="all", corridor="off"):
         seen.append(corridor)
         run_dir = tmp_path / f"run-{len(seen)}"
-        _write_json(run_dir / "results.json", [_row("entry-1")])
+        write_json(run_dir / "results.json", [benchmark_row("entry-1")])
         return run_dir
 
     monkeypatch.setattr(compare, "run_suite", fake_run_suite)
@@ -2783,13 +2632,13 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
 ):
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("methods")
-    current = _row("entry-1", pitch_mean=pitch_mean)
+    current = benchmark_row("entry-1", pitch_mean=pitch_mean)
     current["result"]["analysis_method_version"] = {
         "pitch.mean": "2",
         "formants.per_vowel.aggregate.f1_median": "4",
     }
-    _write_json(baseline / "results.json", [_row("entry-1")])
-    _write_json(tmp_path / "run" / "results.json", [current])
+    write_json(baseline / "results.json", [benchmark_row("entry-1")])
+    write_json(tmp_path / "run" / "results.json", [current])
     result = compare.compare_to_baseline(tmp_path / "run", "methods")
     assert [
         warning["reason"]
@@ -2802,14 +2651,14 @@ def test_method_version_mismatch_warns_and_still_checks_drift(
 def test_method_version_change_outside_compared_metrics_does_not_warn(tmp_path, monkeypatch):
     monkeypatch.setattr(compare, "baseline_root", lambda _suite_name: tmp_path / "baselines")
     baseline = compare.baseline_dir("methods")
-    current = _row("entry-1")
+    current = benchmark_row("entry-1")
     # Segment count has no tolerance, and the row carries no sibilant measurements.
     current["result"]["analysis_method_version"] = {
         "formants.per_vowel.evidence.segment_count": "3",
         "center_of_gravity_hz": "3",
     }
-    _write_json(baseline / "results.json", [_row("entry-1")])
-    _write_json(tmp_path / "run" / "results.json", [current])
+    write_json(baseline / "results.json", [benchmark_row("entry-1")])
+    write_json(tmp_path / "run" / "results.json", [current])
 
     result = compare.compare_to_baseline(tmp_path / "run", "methods")
 
