@@ -1,0 +1,145 @@
+/* Vocal Analyzer — tokens.css (Session 0, revised)
+   Set data-theme="dark" or "light" on <html>. With neither set, the page follows the system.
+   Charts on <canvas> read these at draw time: every colour a chart needs is here. */
+
+:root {
+  /* type */
+  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, sans-serif;
+  --font-numeric: tabular-nums lining-nums;      /* font-variant-numeric on every number */
+  --text-live: 500 96px/1 var(--font-sans);        /* 128px at ≥1024 */
+  --text-hnum: 600 44px/1.05 var(--font-sans);     /* 34px in phone standings */
+  --text-page: 600 28px/1.2 var(--font-sans);      /* 24px on phone */
+  --text-section: 600 20px/1.3 var(--font-sans);
+  --text-body: 400 16px/1.5 var(--font-sans);
+  --text-caption: 400 14px/1.45 var(--font-sans);
+  --text-label: 500 13px/1.3 var(--font-sans);
+  --tracking-live: -0.02em;
+  --tracking-display: -0.01em;
+
+  /* space, shape, frame */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 20px;
+  --space-6: 24px; --space-8: 32px; --space-10: 40px; --space-12: 48px; --space-14: 56px;
+  --radius-control: 12px; --radius-card: 16px; --radius-pill: 999px; --radius-lane: 6px; --radius-zone: 12px;
+  --control-h: 44px; --control-h-dense: 40px; --target-min: 44px;
+  --content-max: 1120px; --gutter: 16px; --gutter-wide: 80px; --grid-gap: 24px;
+  --header-h: 64px; --header-h-phone: 56px; --tabbar-h: 84px;
+  --underline-offset: 3px; --underline-thickness: 1.5px;
+
+  /* band-scale geometry (inline · standing · hero · live) */
+  --bs-inline-h: 24px; --bs-inline-rail: 4px; --bs-inline-band: 10px; --bs-inline-dot: 12px; --bs-inline-ring: 2px;
+  --bs-standing-h: 48px; --bs-standing-rail: 6px; --bs-standing-band: 16px; --bs-standing-dot: 18px; --bs-standing-ring: 3px; --bs-standing-ref: 5px;
+  --bs-hero-h: 72px; --bs-hero-rail: 8px; --bs-hero-band: 26px; --bs-hero-dot: 30px; --bs-hero-ring: 3px; --bs-hero-ref: 8px;
+  --bs-connector: 2px;
+  --bs-live-dot: 28px; --bs-live-guide-alpha: .35; --bs-live-trace-alpha: .8;
+  /* near state: the analyzer's per-metric near margin decides; no UI constant */
+
+  /* charts */
+  --chart-line: 2.5px; --chart-dash: 5 5; --chart-playhead: 2px; --chart-older-take-alpha: .45;
+
+  /* motion */
+  --ease: cubic-bezier(.2,.7,.2,1);
+  --dur-fill: 160ms; --dur-sheet: 220ms; --undo-window: 8000ms;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface-0: #141319; --surface-1: #1D1C24; --surface-2: #28272F; --line: #36353F;
+  --text-1: #F1EFF4; --text-2: #B4B1BC; --text-3: #948F9C;
+  --accent-ink: #F1EFF4; --accent-fill: #F1EFF4; --accent-on: #141319;      /* the accent is ink */
+  --error-ink: #FF8E86; --error-fill: #5A2A2B;
+  --status-in-ink: #8FD0AB;   --status-in-fill: #2A4A3B;
+  --status-near-ink: #B4B1BC; --status-near-fill: #3A3944;
+  --status-out-ink: #A7ABDD;  --status-out-fill: #383C5C;
+  --metric-pitch-ink: #72C9EC;          --metric-pitch-line: #72C9EC;          --metric-pitch-fill: rgba(114,201,236,.16);
+  --metric-resonance-ink: #E5C062;      --metric-resonance-line: #E5C062;      --metric-resonance-fill: rgba(229,192,98,.16);
+  --metric-expressiveness-ink: #DE93C7; --metric-expressiveness-line: #DE93C7; --metric-expressiveness-fill: rgba(222,147,199,.16);
+  --ref-1: rgba(255,255,255,.06); --ref-2: rgba(255,255,255,.11); --ref-3: rgba(255,255,255,.17);
+  --band-lane: rgba(255,255,255,.09);
+  --shadow-raise: 0 1px 2px rgba(0,0,0,.3); --shadow-sheet: 0 12px 40px rgba(0,0,0,.4); --shadow-fab: 0 6px 18px rgba(0,0,0,.45);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #F2F1F6; --surface-1: #FFFFFF; --surface-2: #E8E6EE; --line: #D6D3DE;
+  --text-1: #1B1A21; --text-2: #56545F; --text-3: #66636F;
+  --accent-ink: #1B1A21; --accent-fill: #1B1A21; --accent-on: #FFFFFF;      /* the accent is ink */
+  --error-ink: #BE2F3A; --error-fill: #FBE3E4;
+  --status-in-ink: #266A4B;   --status-in-fill: #C4E2D2;
+  --status-near-ink: #66636F; --status-near-fill: #E4E2E9;
+  --status-out-ink: #4F58A6;  --status-out-fill: #DEE0F4;
+  --metric-pitch-ink: #0A6C90;          --metric-pitch-line: #1F8DB8;          --metric-pitch-fill: rgba(31,141,184,.14);
+  --metric-resonance-ink: #785700;      --metric-resonance-line: #A47A05;      --metric-resonance-fill: rgba(164,122,5,.14);
+  --metric-expressiveness-ink: #973C7C; --metric-expressiveness-line: #BB4F9B; --metric-expressiveness-fill: rgba(187,79,155,.14);
+  --ref-1: rgba(27,26,33,.05); --ref-2: rgba(27,26,33,.10); --ref-3: rgba(27,26,33,.16);
+  --band-lane: rgba(27,26,33,.07);
+  --shadow-raise: 0 1px 2px rgba(0,0,0,.12); --shadow-sheet: 0 12px 40px rgba(0,0,0,.18); --shadow-fab: 0 6px 18px rgba(0,0,0,.28);
+}
+
+/* No data-theme set: follow the system. Same values as the two blocks above. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --surface-0: #141319; --surface-1: #1D1C24; --surface-2: #28272F; --line: #36353F;
+    --text-1: #F1EFF4; --text-2: #B4B1BC; --text-3: #948F9C;
+    --accent-ink: #F1EFF4; --accent-fill: #F1EFF4; --accent-on: #141319;
+    --error-ink: #FF8E86; --error-fill: #5A2A2B;
+    --status-in-ink: #8FD0AB; --status-in-fill: #2A4A3B; --status-near-ink: #B4B1BC; --status-near-fill: #3A3944; --status-out-ink: #A7ABDD; --status-out-fill: #383C5C;
+    --metric-pitch-ink: #72C9EC; --metric-pitch-line: #72C9EC; --metric-pitch-fill: rgba(114,201,236,.16);
+    --metric-resonance-ink: #E5C062; --metric-resonance-line: #E5C062; --metric-resonance-fill: rgba(229,192,98,.16);
+    --metric-expressiveness-ink: #DE93C7; --metric-expressiveness-line: #DE93C7; --metric-expressiveness-fill: rgba(222,147,199,.16);
+    --ref-1: rgba(255,255,255,.06); --ref-2: rgba(255,255,255,.11); --ref-3: rgba(255,255,255,.17); --band-lane: rgba(255,255,255,.09);
+    --shadow-raise: 0 1px 2px rgba(0,0,0,.3); --shadow-sheet: 0 12px 40px rgba(0,0,0,.4); --shadow-fab: 0 6px 18px rgba(0,0,0,.45);
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --surface-0: #F2F1F6; --surface-1: #FFFFFF; --surface-2: #E8E6EE; --line: #D6D3DE;
+    --text-1: #1B1A21; --text-2: #56545F; --text-3: #66636F;
+    --accent-ink: #1B1A21; --accent-fill: #1B1A21; --accent-on: #FFFFFF;
+    --error-ink: #BE2F3A; --error-fill: #FBE3E4;
+    --status-in-ink: #266A4B; --status-in-fill: #C4E2D2; --status-near-ink: #66636F; --status-near-fill: #E4E2E9; --status-out-ink: #4F58A6; --status-out-fill: #DEE0F4;
+    --metric-pitch-ink: #0A6C90; --metric-pitch-line: #1F8DB8; --metric-pitch-fill: rgba(31,141,184,.14);
+    --metric-resonance-ink: #785700; --metric-resonance-line: #A47A05; --metric-resonance-fill: rgba(164,122,5,.14);
+    --metric-expressiveness-ink: #973C7C; --metric-expressiveness-line: #BB4F9B; --metric-expressiveness-fill: rgba(187,79,155,.14);
+    --ref-1: rgba(27,26,33,.05); --ref-2: rgba(27,26,33,.10); --ref-3: rgba(27,26,33,.16); --band-lane: rgba(27,26,33,.07);
+    --shadow-raise: 0 1px 2px rgba(0,0,0,.12); --shadow-sheet: 0 12px 40px rgba(0,0,0,.18); --shadow-fab: 0 6px 18px rgba(0,0,0,.28);
+  }
+}
+
+/* Focus: identical on every control */
+:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--accent-ink); }
+
+/* Links and quiet buttons: ink plus underline is the "you can press this" signal */
+a, .btn-quiet { color: var(--accent-ink); text-decoration: underline; text-underline-offset: var(--underline-offset); text-decoration-thickness: var(--underline-thickness); }
+
+@media (prefers-reduced-motion: reduce) { :root { --dur-fill: 0ms; --dur-sheet: 0ms; } }
+
+/* ---------------------------------------------------------------------------
+   Added with the Figma library (Oct 2026). Each of these exists as a Figma
+   variable with this CSS name as its code syntax, so Dev Mode and code agree.
+   --------------------------------------------------------------------------- */
+:root {
+  /* half-step spacing used by components (button and card padding, row gaps) */
+  --space-0-5: 2px; --space-0-75: 3px; --space-1-5: 6px; --space-2-5: 10px; --space-3-5: 14px;
+  --space-4-5: 18px; --space-5-5: 22px; --space-7: 28px; --space-9: 36px;
+  --space-safe-bottom: max(34px, env(safe-area-inset-bottom));   /* phone sheets above the home indicator */
+  /* small radii */
+  --radius-xs: 3px;        /* reference underlay, small rects */
+  --radius-sm: 8px;        /* transcript word boxes */
+  --radius-segment: 9px;   /* chosen segment inside the 12 px segmented track (12 − 3 inset) */
+}
+:root[data-theme="dark"] {
+  --scrim: rgba(8,8,12,.55);
+  --gauge-bed: transparent; --gauge-zone-edge: transparent; --gauge-marker-ring: var(--surface-0);
+}
+:root[data-theme="light"] {
+  --scrim: rgba(27,26,33,.35);
+  --gauge-bed: #FFFFFF; --gauge-zone-edge: rgba(38,106,75,.6); --gauge-marker-ring: var(--surface-1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --scrim: rgba(8,8,12,.55); --gauge-bed: transparent; --gauge-zone-edge: transparent; --gauge-marker-ring: var(--surface-0); }
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) { --scrim: rgba(27,26,33,.35); --gauge-bed: #FFFFFF; --gauge-zone-edge: rgba(38,106,75,.6); --gauge-marker-ring: var(--surface-1); }
+}

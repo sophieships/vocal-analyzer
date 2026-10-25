@@ -1,0 +1,57 @@
+# Studio (Session 2) — design decisions
+
+Canvas: "Studio redesign" (Design artifact), built on the Session 0 design system (tokens.css + bundle.css, copied into the canvas under ds/vocal-analyzer). Revised once against the Session 2 critique checklist (see "Revision 2" at the end).
+
+## Library
+- Grouped by week (This week / Last week / Earlier), newest first, day in each row.
+- Search over names and transcript words; one filter: All / Recordings / Practice.
+- Rows: name, date sentence, inline pitch band-scale, value in status ink, always-visible overflow.
+- Selection = open one reading. Multi-pick exists only for Compare: numbered pick circles, footer names the two takes by date.
+- Delete per row with an 8 s UndoBar in place; no bulk delete, no native confirm.
+- Failed analysis = error Notice above the list (Retry, Delete). Analyzing row = progress bar in the band-scale slot + quiet Cancel.
+- Phone: library and reading are two screens; push from the right over --dur-sheet; "‹ Library" and system back restore scroll and focus.
+
+## Reading (default visible)
+1. Desktop top row: library rail (own scroll, 640 px) beside the transport card, headline and three hero band-scales.
+2. Headline in second person, past tense, about the personal band only (never reference words). Provenance line "Bands from your feminine reference profile. Edit bands".
+3. Three hero band-scales, one per row (label / value / 16 px status left, scale right). Reference underlay + one honesty line only when gender coding is on; per-page switch.
+4. Timeline spans the full 1120 px frame below both columns — the largest object on the page: waveform, pitch lane and resonance lane (both bands shaded), phrase lane (phrase consistency as % inside the pitch band), words lane. Full zoom shows phrase text; Phrase zoom shows words. Keyboard seek (←/→ 1 s, Shift 5 s) is documented in the timeline's explain control, not a caption.
+5. Phrase cards directly under the lanes (tap to zoom), then the synced transcript (tap a word to seek).
+6. "Everything measured" entry with jump buttons per family.
+
+## Phone reading
+- Headline, provenance and all three band-scales fit above the docked player on 390 × 844: headline 20 px, hero track 48 px, title reduced to one line, reference words folded into the honesty line ("shaded light to dark: masculine, androgynous, feminine").
+- Timeline: Phrase zoom by default with the playhead fixed in the centre; lanes scroll under it, so a horizontal swipe scrubs and a vertical swipe scrolls the page. Pinch changes the window (≈4 s to the whole take). Edge fades signal more content; the overview strip shows and drags the window. Words readable at ~95 px per second.
+
+## One tap away: Everything measured
+- Families: Pitch, Resonance, Weight & quality, Spectral & sibilants, then Vowels (F1×F2 scatter + per-vowel F2 bars, resonance hue only), Not measured (name + reason), How this was measured (analysis settings live here, not as cells).
+- One cell design: label, explain control (with tier mark), value + unit at 24 px (single and combined alike), standing band-scale where a band exists, and a caption only when it says something about this take (band status). Definitions, "higher is…" guides, chart reading guides and the CAPE-V error explanation live in explain sheets.
+- Combined cells span two columns (spread of pitch with band edge numbers, formants, vowel coverage, spectral tilt, sibilant shape, predicted CAPE-V ratings with ± typical error drawn as a span).
+
+## Compare
+- Person picks both takes. Shared transport: "Hear 9 Oct / Hear 15 Oct" keeps relative position.
+- Overlay on recording progress 0–100 %; newer at full strength, older at 45 % of the same hue.
+- "What moved" table: Delta pattern + two-dot inline band-scale; a two-dot legend in the section header replaces the footnote; "read against your bands" lives in its explain control. Method changed → chip, one-line reason, "Re-analyze 9 Oct the same way" instead of a delta.
+
+## States
+- Loading = static skeleton of the real layout; title and player appear immediately.
+- Analyzing = progress Notice with phase steps and Cancel; audio playable meanwhile.
+- Failed = error Notice naming the condition and what is kept; Retry first (omitted when retry can't help).
+- Warnings sit in the slot of the missing part (timeline, transcript), not in a top status line.
+- No audio = player says so; play and Re-analyze disabled; reading complete.
+- Gender coding off = underlays, reference words and the honesty line go; personal bands stay everywhere, including the timeline lanes.
+- Low confidence (new) = hollow dot + shaded plausible span on the band-scale, hedged status ("about 15 Hz under"), "Lower confidence" chip, reason in the explain sheet under "In this recording".
+
+## Proposed additions to the design system
+- ExplainControl variant with a four-step evidence-tier mark inside the pill.
+- Low-confidence band-scale treatment (hollow dot + spread) and its chip.
+- Lucide `chevron-left` as a 15th glyph for the phone back affordance.
+- A `--scrim` token for the drop overlay and sheets (surface-0 at ~72–78 %).
+- A phone hero band-scale height (48 px track) for stacked hero rows.
+
+## Revision 2 (critique checklist)
+- Two-second read: status words up to 16 px / 600; tighter hero rows; phone hero made to fit the first screen.
+- Timeline biggest: moved out of the 740 px column to the full 1120 px frame with taller lanes (pitch 210, resonance 168); duplicate legend removed (lane labels carry the names).
+- One cell design: unified value size, removed definitional captions.
+- Footnotes removed: timeline keyboard hint, phrase and transcript captions, cell definitions, vowel chart captions, CAPE-V caption, "outlined: your band" (now edge numbers), compare dot footnote and "read against your bands" caption, "switching keeps your place".
+- Phone timeline: centred playhead with lanes scrolling under it, a ~4 s window so words are readable, edge fades.
