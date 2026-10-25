@@ -258,7 +258,7 @@ def test_build_validation_report_schema(tmp_path: Path) -> None:
     assert comparator["metrics"]["voice_quality.cpps_db"]["bias"] == 0.04
     assert comparator["metrics"]["voice_quality.cpps_db"]["mae"] == 0.04
     assert comparator["metrics"]["voice_quality.cpps_db"]["pass_count"] == 1
-    assert comparator["metrics"]["voice_quality.alpha_ratio_db"]["unchecked_count"] == 1
+    assert comparator["metrics"]["voice_quality.alpha_ratio_db"]["pass_count"] == 1
     assert comparator["issue_counts"] == {}
     assert report["voice_quality_aggregate"]["confidence_counts"] == {"high": 1}
     assert report["warning_expectation_summary"]["checked_rows"] == 1
