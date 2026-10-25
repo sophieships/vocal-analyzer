@@ -11,11 +11,6 @@ from pathlib import Path
 from fastapi import APIRouter, Form, UploadFile
 from starlette.responses import Response
 
-from vocal_analyzer.cli.enrollment_cmd import (
-    EnrollmentModelMissingError,
-    NeuralUnavailableError,
-    enroll_from_audio,
-)
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
     AudioTooShortError,
@@ -31,6 +26,11 @@ from vocal_analyzer.engine.neural.speaker_embedding import (
 from vocal_analyzer.engine.neural.speaker_embedding import (
     EmbeddingUnusableError,
     InferenceFailedError,
+)
+from vocal_analyzer.enrollment import (
+    EnrollmentModelMissingError,
+    NeuralUnavailableError,
+    enroll_from_audio,
 )
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage.enrollments import (

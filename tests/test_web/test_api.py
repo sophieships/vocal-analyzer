@@ -42,7 +42,7 @@ from tests.helpers.web_api import (
     _upload,
     _upload_with_analysis,
 )
-from vocal_analyzer.cli import enrollment_cmd
+from vocal_analyzer import enrollment
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.engine.alignment import AlignmentBackendError
 from vocal_analyzer.engine.audio import AudioLoadError
@@ -839,8 +839,8 @@ def neural_tier_installed(tmp_path, monkeypatch):
 
     model_path = tmp_path / "wespeaker.onnx"
     model_path.write_bytes(b"model")
-    monkeypatch.setattr(enrollment_cmd.neural, "is_available", lambda: True)
-    monkeypatch.setattr(enrollment_cmd, "resolve_model_path", lambda *_args: model_path)
+    monkeypatch.setattr(enrollment.neural, "is_available", lambda: True)
+    monkeypatch.setattr(enrollment, "resolve_model_path", lambda *_args: model_path)
     monkeypatch.setattr(references_api, "list_enrollments", lambda: [])
 
 
