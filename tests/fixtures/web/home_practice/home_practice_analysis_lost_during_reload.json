@@ -3,6 +3,7 @@
   "view": "home",
   "fetch": {
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         {
           "id": "p-run",
@@ -64,7 +65,8 @@
                 "stage_kind": null,
                 "plan_id": null
               }
-            ]
+            ],
+            "deleted_ids": []
           }
         }
       ]

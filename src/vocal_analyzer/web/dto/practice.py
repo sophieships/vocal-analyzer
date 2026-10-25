@@ -99,6 +99,8 @@ class PracticeRecordView(PracticeRecordDetails):
 
 class PracticeRecordList(BaseDTO):
     items: tuple[PracticeRecordView, ...]
+    # Ids of the records deleted here, so take recovery offers no take whose record is gone.
+    deleted_ids: tuple[str, ...]
 
 
 class PracticeRecordCreate(PracticeRecordDetails):

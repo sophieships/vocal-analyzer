@@ -82,9 +82,11 @@ results may lack them.
   the stored row when the body carries the same take and `409 practice_record_conflict` when it
   does not. A `record_id` whose record was deleted returns `409 practice_record_deleted` and writes
   nothing, after a server restart as well.
-- `POST /api/v1/practice-records` and `DELETE /api/v1/practice-records/{record_id}` read the
+- `GET /api/v1/practice-records` returns the records in `items` and the ids of deleted records in
+  `deleted_ids`, so take recovery offers no take whose record was deleted.
+- `GET`, `POST /api/v1/practice-records` and `DELETE /api/v1/practice-records/{record_id}` read the
   deletion history, `practice_deleted_ids.json` beside the practice records in the data directory,
-  before they change anything. When it cannot be read, both return
+  before they change anything. When it cannot be read, all three return
   `503 practice_history_unreadable` until it is restored. Removing the file unblocks them and lets
   every deleted id be created again.
 

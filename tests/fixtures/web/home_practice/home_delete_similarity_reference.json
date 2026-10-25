@@ -73,6 +73,7 @@
       "unavailable_session_count": 0
     },
     "practiceRecords": {
+      "deleted_ids": [],
       "items": []
     }
   },

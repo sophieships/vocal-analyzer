@@ -426,6 +426,7 @@ export type SessionId1 = string | null;
 export type StageKind3 = string | null;
 export type TargetHigh1 = number | null;
 export type TargetLow1 = number | null;
+export type DeletedIds = string[];
 export type PracticeRecordView1 = (
   | {
       chain_index: number;
@@ -2348,6 +2349,7 @@ export interface PracticeRecordCreate2 {
   target_low?: TargetLow1;
 }
 export interface PracticeRecordList {
+  deleted_ids: DeletedIds;
   items: Items1;
 }
 export interface PracticeRecordView2 {

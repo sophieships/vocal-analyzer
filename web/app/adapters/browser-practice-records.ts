@@ -2,13 +2,17 @@
 import catalogData from '../application/catalog.json';
 import { ApplicationError, validate } from '../application/contracts';
 import type { ApplicationOperations } from '../application/operations';
+import { deletedPracticeRecordIds } from '../storage/practice-records';
 import type { BrowserStore } from '../storage/store';
 
 type PracticeRecordOperations = Pick<ApplicationOperations, 'listPracticeRecords' | 'createPracticeRecord' | 'deletePracticeRecord'>;
 
 export function browserPracticeRecords(store: () => Promise<BrowserStore>): PracticeRecordOperations {
   return {
-    async listPracticeRecords() { return {items: await (await store()).listPracticeRecords()}; },
+    async listPracticeRecords() {
+      const opened = await store();
+      return {items: await opened.listPracticeRecords(), deleted_ids: await deletedPracticeRecordIds(opened)};
+    },
     async createPracticeRecord(record) {
       validate('PracticeRecordCreate', record);
       // The schema carries the all-or-nothing band; it cannot compare the two bounds.

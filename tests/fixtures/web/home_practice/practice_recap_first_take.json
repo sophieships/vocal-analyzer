@@ -1,7 +1,7 @@
 {
   "view": "practice",
   "fetch": {
-    "practiceRecords": { "items": [] }
+    "practiceRecords": { "deleted_ids": [], "items": [] }
   },
   "practice": {
     "target": { "low": 165, "high": 255 },

@@ -28,6 +28,6 @@
       ],
       "unavailable_session_count": 0
     },
-    "practiceRecords": { "items": [] }
+    "practiceRecords": { "deleted_ids": [], "items": [] }
   }
 }

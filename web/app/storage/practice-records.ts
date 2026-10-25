@@ -77,6 +77,11 @@ export async function listPracticeRecords(store: BrowserStore): Promise<Contract
   });
 }
 
+export async function deletedPracticeRecordIds(store: BrowserStore): Promise<string[]> {
+  return transaction(store.database, ['practice_tombstones'], 'readonly', async tx =>
+    (await request(tx.objectStore('practice_tombstones').getAllKeys())).map(String));
+}
+
 export async function deletePracticeRecord(store: BrowserStore, id: string): Promise<void> {
   await transaction(store.database, ['settings', 'practice_tombstones'], 'readwrite', async tx => {
     if (!await request(tx.objectStore('settings').get(RECORD_KEY_PREFIX.PracticeRecord + id)))
