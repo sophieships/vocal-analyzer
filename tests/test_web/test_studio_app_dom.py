@@ -30,13 +30,8 @@ CASES = [
     "rail-compare-gating",
     "rail-reloads-on-return",
     "rail-keeps-focus-on-same-list",
-    # Selection and delete
+    # Selection
     "select-and-close",
-    "delete-open-session",
-    "delete-errored",
-    "undo-delete-open-session",
-    "pagehide-sends-delete",
-    "delete-failure-restores-row",
     # Retrying a failed analysis
     "retry-then-fail-again",
     "retry-then-done",

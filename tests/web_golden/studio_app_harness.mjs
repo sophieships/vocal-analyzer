@@ -1,6 +1,8 @@
 // The shared harness of the Studio jsdom cases (studio_app.mjs,
-// studio_app_upload.mjs): a fake server, the booted shell, rail and
-// status-line readers, and the case runner.
+// studio_app_upload.mjs, studio_app_delete.mjs): a fake server, the booted shell
+// with its undo-bar clock, rail and status-line readers, and the case runner.
+
+import assert from "node:assert";
 
 import { VirtualConsole } from "jsdom";
 
@@ -108,6 +110,8 @@ export async function boot(server, storage = {}, hash = "studio") {
   const sources = [];
   const sockets = [];
   const canvasCalls = { texts: [] };
+  // The undo bar's 8 s timers (pending-deletes.ts); expireUndo() fires them.
+  const undoTimers = new Map();
   const dom = await bootAppShell({
     // An http origin: jsdom refuses history.replaceState on file: URLs.
     url: "http://localhost/index.html#" + hash,
@@ -147,6 +151,18 @@ export async function boot(server, storage = {}, hash = "studio") {
         confirms.push(message);
         return window.__confirmAnswer !== false;
       };
+      const realSetTimeout = window.setTimeout.bind(window);
+      const realClearTimeout = window.clearTimeout.bind(window);
+      let nextUndo = 0;
+      window.setTimeout = (callback, delay, ...args) => {
+        if (delay !== 8000) return realSetTimeout(callback, delay, ...args);
+        nextUndo -= 1;
+        undoTimers.set(nextUndo, () => callback(...args));
+        return nextUndo;
+      };
+      window.clearTimeout = (handle) => {
+        if (!undoTimers.delete(handle)) realClearTimeout(handle);
+      };
       window.WebSocket = class {
         constructor(url) {
           this.url = url;
@@ -169,7 +185,19 @@ export async function boot(server, storage = {}, hash = "studio") {
     },
   });
   await drain();
-  return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls };
+  const expireUndo = async () => {
+    const timers = [...undoTimers.values()];
+    assert.ok(timers.length, "an undo timer is running");
+    undoTimers.clear();
+    timers.forEach((fire) => fire());
+    await drain();
+  };
+  return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls, expireUndo, undoTimers };
+}
+
+export function undoBar(doc) {
+  const bar = doc.querySelector(".undo-bar");
+  return bar && !bar.hidden ? bar : null;
 }
 
 export async function setHash(window, hash) {
