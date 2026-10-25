@@ -7,7 +7,7 @@ import '../web_golden/worker-url.mjs';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
 import type { PackageInstaller } from '../../web/app/packages/installer';
-import type { TakeRecovery } from '../../web/app/worker/live-capture';
+import type { TakeRecovery } from '../../web/app/worker/take-recovery';
 import { context, storage } from './take-context-fixture';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');

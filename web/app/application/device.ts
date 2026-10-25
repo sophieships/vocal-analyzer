@@ -2,7 +2,7 @@ import { ApplicationError } from './contracts';
 import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
-import type { TakeRecovery } from '../worker/live-capture';
+import type { TakeRecovery } from '../worker/take-recovery';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
 

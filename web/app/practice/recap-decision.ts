@@ -1,6 +1,6 @@
 /*
  * The recap's one decision about a finished take: the ear-first self-rating, then Save or
- * Discard. Save submits the held analysis and creates the practice record from the take log;
+ * Discard. Save creates the practice record from the take log, then submits the held analysis;
  * Discard deletes both.
  */
 import { application } from '../application/bootstrap';
@@ -10,7 +10,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { el, errorMessage } from '../shared/dom-helpers';
 import { jobProgressText } from '../studio/status-region';
 import { practiceTakeLog, type TakeWriter } from '../storage/takes';
-import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/live-capture';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/take-recovery';
 import { registry } from './registry';
 import { contextFields } from '../application/take-records';
 import type { PracticeState, PracticeUI } from './types';
