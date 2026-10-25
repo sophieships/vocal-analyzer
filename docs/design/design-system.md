@@ -103,7 +103,7 @@ tree-shaken) and compile into the bundle:
   handle, `.hx` hide) and `.add-block`.
 
 A rule that restyles an element whose markup sets the same property with a
-utility (the rail's phone compaction over `px-6 gap-8`, the Practice ring's
+utility (the Practice ring's
 width over `w-full`, `.hidden` over display utilities) would lose to that
 utility from `@layer components`. Those rules sit in `@layer utilities` at the
 end of `input.css`, after the generated utilities, where the later rule wins.
