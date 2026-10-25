@@ -41,6 +41,6 @@ Phone fold target: the installed app on a 390×844 phone (iPhone 13 Pro), at 100
 ## Additions to the system
 
 - Icons beyond the fourteen: `chevron-down` (practice day), `grip-vertical` (drag handle), `arrow-up` / `arrow-down` (reorder), `plus` (add block).
-- `--scrim` token (dark rgba(6,5,10,.62), light rgba(27,26,33,.38)), shared with Session 5.
+- `--scrim` token as `tokens.css` defines it (dark rgba(8,8,12,.55), light rgba(27,26,33,.35)), shared with Practice and Session 5.
 - Delta glyph and wordmark drawn with classes rather than SVG presentation attributes.
 - Demo near margins used on the canvas (pitch 10 Hz, resonance 25 Hz, expressiveness 0.3 ST) are placeholders. The analyzer serves the per-metric margin with the result (#905), and the status phrase comes from the shared function in DESIGN.md §4; the client holds no margin constants.

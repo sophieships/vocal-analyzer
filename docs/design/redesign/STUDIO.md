@@ -31,7 +31,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 
 ## Compare
 - Person picks both takes. Shared transport: "Hear 9 Oct / Hear 15 Oct" keeps relative position.
-- Overlay on recording progress 0–100 %; newer at full strength, older at 45 % of the same hue.
+- Overlay on recording progress 0–100 %; newer at full strength, older in the same hue at opacity 0.45 (`--chart-older-take-alpha`).
 - "What moved" table: Delta pattern + two-dot inline band-scale; a two-dot legend in the section header replaces the footnote; "read against your bands" lives in its explain control. Method changed → chip, one-line reason, "Re-analyze 9 Oct the same way" instead of a delta.
 
 ## States
@@ -47,7 +47,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - ExplainControl variant with a four-step evidence-tier mark inside the pill.
 - Low-confidence band-scale treatment (hollow dot + spread) and its chip.
 - Lucide `chevron-left` as a 15th glyph for the phone back affordance.
-- A `--scrim` token for the drop overlay and sheets (surface-0 at ~72–78 %).
+- A `--scrim` token for the drop overlay and sheets, as `tokens.css` defines it (dark rgba(8,8,12,.55), light rgba(27,26,33,.35)).
 - A phone hero band-scale height (48 px track) for stacked hero rows.
 
 ## Revision 2 (critique checklist)
