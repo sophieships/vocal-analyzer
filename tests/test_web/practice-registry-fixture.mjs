@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
+import { validate } from '../../web/app/application/contracts.ts';
 
 export const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
 export const plain = value => JSON.parse(JSON.stringify(value));
@@ -87,7 +88,9 @@ export async function boot(t, locks) {
     hasAnalysis: async () => true,
     jobAudio: async () => ({ url: 'blob:probe', release() {} }),
     deleteSession: async id => { deletes.push(id); },
+    // Each adapter validates a create against the contract before it sends it.
     createPracticeRecord: async body => {
+      validate('PracticeRecordCreate', body);
       creates.push(plain(body));
       if (saves.failNext) { saves.failNext = false; throw new Error('retry save'); }
       return { ...body, id: body.record_id };

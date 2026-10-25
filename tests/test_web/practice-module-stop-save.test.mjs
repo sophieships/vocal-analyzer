@@ -116,7 +116,7 @@ test('a module that stops after Save was pressed saves its fields as null', asyn
 test('a stopped module that named fields the host sets on the record leaves them to the host', async t => {
   const c = await boot(t);
   c.expectModuleError('phrase-lines');
-  c.hooks.registry.registerPracticeModule({ id: 'chain', feature: 'Chains', onTakeStart(ctx) { ctx.supplied.chain_vowel = 'i'; } });
+  c.hooks.registry.registerPracticeModule({ id: 'chain', feature: 'Chains', onTakeStart(ctx) { Object.assign(ctx.supplied, { chain_vowel: 'i', chain_index: 2, chain_step: 1 }); } });
   c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
     savePayload: () => ({ phrase_text: 'a whole line', session_id: 'mine', record_id: 'mine', self_rating: 1, chain_vowel: 'u' }),
     recapNodes() { throw new Error('recap bug'); } });
@@ -133,6 +133,7 @@ test('a stopped module that named fields the host sets on the record leaves them
   assert.equal(c.creates[0].context.record_id, recordId);
   assert.equal(c.creates[0].self_rating, 3);
   assert.equal(c.creates[0].chain_vowel, 'i');
+  assert.equal(c.creates[0].chain_index, 2);
   assert.equal(c.creates[0].phrase_text, null);
   assert.equal(c.hooks.ui.status.textContent, 'Saved to your practice log.');
 });
