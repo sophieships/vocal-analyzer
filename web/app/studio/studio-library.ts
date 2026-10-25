@@ -4,7 +4,10 @@ import {el} from '../shared/dom-helpers';
 import * as F from '../recordings-format';
 import * as C from './compare-logic';
 import {readViewState, writeViewState} from '../view-storage';
-interface ErroredSession { id: string; timestamp?: string; filename?: string; label?: string; error?: string; has_audio?: boolean }
+import * as J from '../job-rows';
+import {uploadQueue} from '../upload-queue';
+import {jobRow, patchJobState, queueFailures, runningJobs} from './library-job-rows';
+type ErroredSession = J.FailedJob;
 export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void }
 interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
 /*
@@ -93,15 +96,11 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
   // take that errored server-side is visible (it used to vanish everywhere —
   // Home's inflight map is page-session-only and the done-list excludes it,
   // #348) instead of a selectable session. The message is server text rendered
-  // via textContent (el's `text`), never raw HTML.
-  function erroredRow(item: ErroredSession) {
+  // via textContent (el's `text`), never raw HTML. The state, reason, hint and
+  // Try again come from job-rows.ts, shared with Home's list.
+  function erroredRow(item: J.FailedJob, options: {dismiss?: () => void} = {}) {
     var name = F.displayName(item);
     var when = F.dateLabel(item.timestamp);
-    // A retry needs the stored audio; the server says up front when it is gone
-    // (has_audio: false — e.g. the retention sweep already reclaimed it), so
-    // offer delete-only with an honest hint instead of a Retry that can only
-    // 404. Missing field (older payload) reads as retryable.
-    var canRetry = item.has_audio !== false;
     var busy = !!state.busy[item.id];
     var main = el("div", {
       class: "lib-row-main lib-row-errmain min-w-0 flex-1",
@@ -111,49 +110,45 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
           text: name,
           attrs: { title: item.filename || "" },
         }),
-        el("span", { class: "lib-row-errmsg block mt-0.5", text: item.error || "Analysis failed." }),
-        canRetry ? null : el("span", {
-          class: "mono text-xs text-fog2 block mt-0.5",
-          text: "Audio no longer available — delete only.",
-        }),
+        el("span", { class: "lib-row-state block mt-0.5", text: J.stateLabel(J.failedState(item)) }),
+        ...J.failureDetails(item, { reason: "lib-row-errmsg block mt-0.5", hint: "mono text-xs text-fog2 block mt-0.5" }),
         when
           ? el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: when })
           : null,
       ],
     });
-    // Retry reuses the analyze go-signal (error→queued) via app.ts, which owns
-    // the POST + progress subscription; the row is dropped optimistically on
-    // success (removeErrored). While a retry is in flight (setBusy) both
+    // Try again reuses the analyze go-signal (error→queued) via app.ts, which
+    // owns the POST + progress subscription; the row is dropped optimistically
+    // on success (removeErrored). While a retry is in flight (setBusy) both
     // controls disable, so a double-click can't race the first request into a
-    // scary-looking 409 after it already succeeded.
-    var retry = canRetry ? el("button", {
+    // scary-looking 409 after it already succeeded. A file that never reached
+    // the server has no job to run again or delete, so it offers Dismiss.
+    var retry = !options.dismiss && J.canTryAgain(item) ? J.tryAgainButton(name, {
       class: "lib-row-retry",
-      text: "Retry",
-      attrs: { type: "button", title: "Retry " + name, "aria-label": "Retry " + name },
-      on: { click: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); } },
+      busy: busy,
+      onClick: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); },
     }) : null;
     // Delete reuses the session row's affordance + app.ts's confirm → DELETE →
     // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
     // jobs. On an errored row it stays visible (no select target to hover
     // against — see .lib-row-errored .lib-row-del in web/ui-src/input.css). The errored flag
     // lets app.ts pick accurate confirm copy (a failed analysis, not a session).
+    var verb = options.dismiss ? "Dismiss " : "Delete ";
     var del = el("button", {
       class: "lib-row-del",
       text: "×",
-      attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
+      attrs: { type: "button", title: verb + name, "aria-label": verb + name },
       on: {
         click: function () {
+          if (options.dismiss) { options.dismiss(); return; }
           if (!state.busy[item.id] && state.onDelete) state.onDelete(item.id, { errored: true });
         },
       },
     });
-    if (busy) {
-      if (retry) retry.setAttribute("disabled", "");
-      del.setAttribute("disabled", "");
-    }
+    if (busy) del.setAttribute("disabled", "");
     return el("div", {
       class: "lib-row lib-row-errored",
-      attrs: { "data-errored-id": item.id, role: "listitem" },
+      attrs: { "data-errored-id": item.id, "data-row-state": J.failedState(item), role: "listitem" },
       children: [main, retry, del],
     });
   }
@@ -163,9 +158,13 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
   // the saved-session list (#348).
   function renderErrored() {
     if (!host) return;
-    if (!state.errored.length) return;
+    var fromQueue = queueFailures(state.errored);
+    if (!state.errored.length && !fromQueue.length) return;
     host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
     var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+    fromQueue.forEach(function (failure) {
+      list.appendChild(erroredRow(failure.job, failure.hasJob ? {} : { dismiss: function () { uploadQueue.dismiss(failure.job.id); } }));
+    });
     state.errored.forEach(function (item) {
       list.appendChild(erroredRow(item));
     });
@@ -209,7 +208,8 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
         }),
       ],
     }));
-    if (!state.sessions.length && !state.errored.length) {
+    var running = runningJobs();
+    if (!state.sessions.length && !state.errored.length && !uploadQueue.jobs.size) {
       if (state.failed) {
         // A failed FIRST load is an error, not an empty library — telling a
         // user with fifty sessions "No recordings yet" buries the failure.
@@ -230,13 +230,15 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       }));
       return;
     }
-    if (state.sessions.length) {
+    if (state.sessions.length || running.length) {
       // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
       // selection changes) without rebuilding the rail — a full re-render here
       // would collapse the rail's scroll position and drop keyboard focus.
       host.appendChild(el("div", { class: "lib-compare-slot" }));
       syncCompareSlot();
       var list = el("div", { class: "lib-list", attrs: { role: "list" } });
+      // The page's own uploads are the newest takes, so their rows lead.
+      running.forEach(function (job) { list.appendChild(jobRow(job[0], job[1])); });
       state.sessions.forEach(function (s) { list.appendChild(row(s)); });
       host.appendChild(list);
     }
@@ -330,13 +332,16 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
 
   // Optimistically drop an errored row the user just retried (the job is
   // re-queued and no longer errored), so it leaves the group immediately; the
-  // reconciling refresh() then agrees. A no-op for unknown ids.
+  // reconciling refresh() then agrees. A no-op for unknown ids. True when the
+  // row left (and the rail re-rendered).
   function removeErrored(jobId: string) {
-    if (!jobId) return;
+    if (!jobId) return false;
     delete state.busy[jobId];
     var before = state.errored.length;
     state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
-    if (state.errored.length !== before) render();
+    if (state.errored.length === before) return false;
+    render();
+    return true;
   }
 
   // Mark an errored row's controls busy (disabled) while its retry/delete
@@ -386,6 +391,16 @@ interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; er
       state.onRetry = callbacks && callbacks.onRetry;
       render();
       refresh();
+      // The page's uploads and retries show as rows here as well as on Home.
+      // A job that finishes or fails reloads the list: it is now a saved
+      // session, or the server lists the failure itself.
+      uploadQueue.subscribe(function (event) {
+        if (event.type === "progress") { if (host) patchJobState(host, event.id); return; }
+        // A retried job leaves its failed row, loaded or the queue's own, for a Queued one.
+        if (event.type === "retried") { if (!removeErrored(event.id)) render(); return; }
+        render();
+        if (event.type === "done" || event.type === "failed") void refresh();
+      });
       // In the browser build every tab shares one store, so a session saved,
       // imported or deleted, or an analysis failing, in any tab reloads the rail.
       if (device) {

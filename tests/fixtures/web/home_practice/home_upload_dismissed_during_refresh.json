@@ -1,5 +1,5 @@
 {
-  "_comment": "A Home reload is in flight (its session-list request is held) when the user dismisses the failed bad.wav row; the row goes at once.",
+  "_comment": "A Home reload is in flight (its session-list request is held) when the user dismisses bad.wav's failed upload (it never reached the server, so it has no job to try again); the row goes at once.",
   "view": "home",
   "steps": [
     {
@@ -7,8 +7,10 @@
         {
           "method": "POST",
           "url": "/api/v1/jobs$",
+          "status": 500,
           "body": {
-            "job_id": "job-bad"
+            "code": "internal_error",
+            "message": "The upload could not be stored."
           }
         }
       ]
@@ -17,14 +19,6 @@
       "upload": [
         "bad.wav"
       ]
-    },
-    {
-      "sse": "/api/v1/jobs/job-bad/events",
-      "event": "error",
-      "data": {
-        "code": "analysis_failed",
-        "message": "Could not decode audio."
-      }
     },
     {
       "routes": [
@@ -70,7 +64,7 @@
       "await": false
     },
     {
-      "click": "[data-inflight='job-bad'] button[aria-label='Dismiss bad.wav']"
+      "click": "[data-inflight^='pending-bad.wav'] button[aria-label='Dismiss bad.wav']"
     }
   ]
 }

@@ -1,0 +1,58 @@
+/*
+ * Job rows shared by Home and the Studio library (web/app/job-rows.ts): the
+ * row state in words and the list Notice. Imported by input.css into the same
+ * `components` layer.
+ */
+@layer components {
+  /* A job row's state (Queued, Analyzing, Couldn't finish, Cancelled) in words. */
+  .lib-row-state {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fog);
+  }
+  .lib-row-errored .lib-row-state {
+    color: var(--rust);
+  }
+  /* A list Notice (job-rows.ts createListNotice): one line of news above a list,
+     with its actions. Empty, it takes no space but stays in the page so its
+     status role announces the next Notice. */
+  .list-notice.is-shown {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid color-mix(in srgb, var(--rust) 40%, transparent);
+    border-radius: 0.6rem;
+    background: color-mix(in srgb, var(--rust) 8%, transparent);
+    font-size: 0.8rem;
+  }
+  .list-notice-text {
+    flex: 1 1 12rem;
+    margin: 0;
+  }
+  .list-notice-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+  .list-notice-action,
+  .list-notice-dismiss {
+    min-height: 2rem;
+    padding: 0 0.6rem;
+    border: 1px solid var(--fog-2);
+    border-radius: 0.4rem;
+    background: transparent;
+    color: var(--chalk);
+    font: inherit;
+    cursor: pointer;
+  }
+  .list-notice-action:hover,
+  .list-notice-action:focus-visible,
+  .list-notice-dismiss:hover,
+  .list-notice-dismiss:focus-visible {
+    border-color: var(--amber-fill);
+  }
+}

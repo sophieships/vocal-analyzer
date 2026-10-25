@@ -820,52 +820,6 @@ def test_home_upload_progress_updates_its_row_without_a_full_repaint(
     assert "width: 22%;" in row
 
 
-def test_home_counts_a_failed_upload_as_a_row_not_as_analyzing(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """One upload's analysis failed and one is running: the header says one
-    is analyzing, the live region counts only the running upload, and the
-    failed row stays with its error and a dismiss control."""
-    dom = scenario_dom(rendered_scenarios, "home_upload_failed_beside_running.json")
-    assert "1 analyzing" in dom
-    assert re.search(r'id="recordings-status"[^>]*>1 recording, updated', dom)
-    start = dom.index('data-inflight="job-bad"')
-    row = dom[start : dom.index('data-inflight="', start + 1)]
-    assert "Could not decode audio." in row
-    assert 'aria-label="Dismiss bad.wav"' in row
-    assert 'data-inflight="job-ok"' in dom
-    assert dom.count('aria-label="Dismiss ') == 1
-
-
-def test_home_dismissing_a_failed_upload_removes_its_row(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    dom = scenario_dom(rendered_scenarios, "home_upload_failed_dismissed.json")
-    assert 'data-inflight="job-bad"' not in dom
-    assert "bad.wav" not in dom
-    assert 'data-inflight="job-ok"' in dom
-    assert "1 analyzing" in dom
-
-
-def test_home_shows_an_upload_that_failed_during_a_reload(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The analysis fails while a reload holds back repaints and the reload
-    finds the same lists; the failed row and the count still reach the screen."""
-    dom = scenario_dom(rendered_scenarios, "home_upload_failed_during_refresh.json")
-    assert "1 analyzing" in dom
-    assert "Could not decode audio." in dom
-    assert 'aria-label="Dismiss bad.wav"' in dom
-
-
-def test_home_dismisses_a_failed_upload_while_a_reload_is_in_flight(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    dom = scenario_dom(rendered_scenarios, "home_upload_dismissed_during_refresh.json")
-    assert "bad.wav" not in dom
-    assert 'data-inflight="job-ok"' in dom
-
-
 # ── Home: failed fetches and row deletes ──────────────────────────────────
 
 
