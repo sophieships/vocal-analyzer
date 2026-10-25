@@ -136,8 +136,8 @@ added optional object; the `compare.py` keys stay.
 
 ## Falsifiable prediction
 
-A test per runtime analyses `cmu-slt-a0001.wav` and a committed FLAC encoding of it
-(`tests/fixtures/audio/`, none is tracked today) and asserts: the block has the six fields;
+A test per runtime analyses `cmu-slt-a0001.wav` and a FLAC encoding of it that the test harness
+produces from the committed WAV (`scripts/encode_flac_fixture.py`) and asserts: the block has the six fields;
 `method_versions` has an entry for every key in `engine/method_versions.py` and the ceiling-search values
 match the settings used; `input_sha256` equals the sha256 the test computes itself with `hashlib` /
 `crypto.subtle` from the fixture bytes (never via the code under test); the two runtimes produce equal

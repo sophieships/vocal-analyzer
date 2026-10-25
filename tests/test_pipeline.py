@@ -1,11 +1,11 @@
 """Shared native/browser report contracts."""
 
+import hashlib
 import json
 import logging
 import os
 import subprocess
 import sys
-from pathlib import Path
 from unittest.mock import Mock
 
 import numpy as np
@@ -14,6 +14,7 @@ import pytest
 from vocal_analyzer import pipeline
 from vocal_analyzer.engine.analyzer import AnalysisConfig
 from vocal_analyzer.engine.neural.manifest import WESPEAKER_VOXCELEB_RESNET34_MANIFEST
+from vocal_analyzer.installed_runtime import runtime_descriptor
 from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
 from vocal_analyzer.models.timeline import (
     AlignedVowelSegment,
@@ -75,7 +76,9 @@ assert 'voice_quality_perception' not in result['metric_evidence']
     assert completed.returncode == 0, completed.stderr
 
 
-def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypatch, sine_200hz):
+def test_native_adapter_and_direct_pipeline_return_same_complete_report(
+    monkeypatch, sine_200hz, tmp_path
+):
     from vocal_analyzer.config import UserConfig
     from vocal_analyzer.engine.transcription import WhisperNotAvailableError
     from vocal_analyzer.pipeline import analysis_settings_payload
@@ -85,8 +88,7 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypa
     monkeypatch.setattr(runtime, "load_audio", lambda _: sine_200hz)
     monkeypatch.setattr(runtime, "load_config", lambda: UserConfig(show_classification=False))
     monkeypatch.setattr(
-        runtime.results_view,
-        "_preference_overrides",
+        "vocal_analyzer.web.results_view._preference_overrides",
         lambda: {"pitch": BandOverride(low=160, high=250)},
     )
     monkeypatch.setattr(
@@ -99,7 +101,9 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypa
     monkeypatch.setattr(runtime, "_update_job", lambda *_args, **_kwargs: True)
     completed = Mock()
     monkeypatch.setattr(runtime, "_mark_job_terminal", completed)
-    runtime._run_analysis("fixture", Path("fixture.wav"), config, "small", "auto", attempt=1)
+    audio = tmp_path / "fixture.wav"
+    audio.write_bytes(b"stored upload bytes")
+    runtime._run_analysis("fixture", audio, config, "small", "auto", attempt=1)
     native = completed.call_args.kwargs["result"]
     inputs = _inputs(config)
     inputs["analysis_settings"] = analysis_settings_payload(config, model="small", backend="auto")
@@ -110,6 +114,11 @@ def test_native_adapter_and_direct_pipeline_return_same_complete_report(monkeypa
             "state": "unavailable",
             "message": "Transcription unavailable for this recording.",
         },
+        provenance=pipeline.ProvenanceInput(
+            runtime=runtime_descriptor(),
+            input_sha256=hashlib.sha256(b"stored upload bytes").hexdigest(),
+            profile_overrides={"pitch": BandOverride(low=160, high=250)},
+        ),
     ).report
     native["analysis"].pop("timestamp")
     direct["analysis"].pop("timestamp")

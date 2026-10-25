@@ -5,7 +5,6 @@ from __future__ import annotations
 import atexit
 import json
 import logging
-import os
 import shutil
 import sqlite3
 import time
@@ -16,7 +15,7 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Literal
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -27,28 +26,17 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
-from vocal_analyzer.engine.neural.manifest import WESPEAKER_EMBEDDING_IDENTITY
-from vocal_analyzer.models.profiles import get_profile, resolve_effective_profile
 from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.native_inference import (
     try_compute_speaker_embedding,
     try_compute_speaker_similarity,
 )
-from vocal_analyzer.pipeline import (
-    PipelineCancelledError,
-    PipelineCapabilities,
-    analysis_settings_payload,
-    run_analysis_pipeline,
-)
+from vocal_analyzer.pipeline import PipelineCancelledError
 from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
-from vocal_analyzer.storage.session_embeddings import (
-    SessionEmbedding,
-    save_session_embedding,
-)
-from vocal_analyzer.web import results_view, uploads
+from vocal_analyzer.web import uploads
+from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.errors import (
@@ -63,46 +51,13 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
+from vocal_analyzer.web.report_stage import run_report_stage
+from vocal_analyzer.web.session_embedding_sidecar import save_job_session_embedding
+from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 
 logger = logging.getLogger(__name__)
 
-ANALYSIS_WORKERS_ENV_VAR: Final[str] = "VOCAL_ANALYZER_ANALYSIS_WORKERS"
-DEFAULT_ANALYSIS_WORKERS: Final[int] = 2
-
-
-def _resolve_analysis_workers() -> int:
-    """Resolve the analysis thread-pool size from the environment.
-
-    Both uploaded jobs and (later) finalized realtime sessions submit
-    analysis to this shared pool, so a deployment expecting concurrent
-    live + upload use can raise the worker count via
-    ``VOCAL_ANALYZER_ANALYSIS_WORKERS``. Unset, non-integer, or
-    non-positive values fall back to ``DEFAULT_ANALYSIS_WORKERS`` rather
-    than failing import.
-    """
-    raw = os.environ.get(ANALYSIS_WORKERS_ENV_VAR, "").strip()
-    if not raw:
-        return DEFAULT_ANALYSIS_WORKERS
-    try:
-        workers = int(raw)
-    except ValueError:
-        logger.warning(
-            "Ignoring invalid %s=%r; expected a positive integer.",
-            ANALYSIS_WORKERS_ENV_VAR,
-            raw,
-        )
-        return DEFAULT_ANALYSIS_WORKERS
-    if workers < 1:
-        logger.warning(
-            "Ignoring %s=%r; worker count must be >= 1.",
-            ANALYSIS_WORKERS_ENV_VAR,
-            raw,
-        )
-        return DEFAULT_ANALYSIS_WORKERS
-    return workers
-
-
-_executor = ThreadPoolExecutor(max_workers=_resolve_analysis_workers())
+_executor = ThreadPoolExecutor(max_workers=resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
 # Conservative to accommodate slow transcription of long recordings on
@@ -126,22 +81,6 @@ WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS = 30.0
 # first sweep. Only consulted when ``_expire_jobs`` is called without an explicit
 # ``now`` (i.e. real request traffic, not a test driving a fixed clock).
 _last_watchdog_sweep_monotonic: float | None = None
-# Top-level module names considered "optional transcription dependencies".
-# An ImportError inside the transcription try-block is re-classified as
-# "unavailable" (with an install hint) only if the failing module is in
-# this set. Any other ImportError — notably first-party module failures
-# (vocal_analyzer.engine.vowel_formants, models.timeline) — falls through
-# to the generic error handler so a refactor breakage can't be disguised
-# as a missing install.
-_OPTIONAL_TRANSCRIPTION_MODULES: frozenset[str] = frozenset(
-    {
-        "faster_whisper",
-        "ctranslate2",
-        "mlx",
-        "mlx_whisper",
-        "onnxruntime",
-    }
-)
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
@@ -594,6 +533,9 @@ class _AnalysisPlan:
     whisper_backend: str
     alignment_backend: str
     alignment_language: str
+    # A rerun keeps the original session's input hash (ADR 0004).
+    rerun_of: str | None = None
+    input_sha256: str | None = None
 
 
 def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
@@ -628,7 +570,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
         _executor.submit(
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
-            attempt=job.attempt,
+            attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
         )
     except Exception as exc:
         _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
@@ -728,7 +670,7 @@ def _run_analysis(
     whisper_backend: str | None = None,
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
-    *, attempt: int,
+    *, attempt: int, rerun_of: str | None = None, input_sha256: str | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -758,87 +700,17 @@ def _run_analysis(
         user_config = load_config()
         effective_model = whisper_model or user_config.whisper_model
         effective_backend = whisper_backend or user_config.whisper_backend
-        transcript = None
-        transcript_status = None
-        try:
-            if not _update_job(
-                job_id,
-                attempt=attempt,
-                status="transcribing",
+        transcription = transcribe_for_analysis(
+            audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
+            sibilant_method=config.sibilant_method,
+            begin=lambda: _update_job(
+                job_id, attempt=attempt, status="transcribing",
                 progress="Transcribing with Whisper...",
-            ):
-                return
-            from vocal_analyzer.engine.transcription import (
-                WhisperNotAvailableError,
-                transcribe_audio,
-            )
-
-            transcript = transcribe_audio(
-                audio_path,
-                model_name=effective_model,
-                backend=effective_backend,
-            )
-            transcript_status = {
-                "state": "available",
-                "model": effective_model,
-                "requested_backend": effective_backend,
-                "backend": getattr(transcript, "backend_name", None) or effective_backend,
-            }
-        except WhisperNotAvailableError:
-            logger.info("Skipping transcription because Whisper is unavailable.")
-            if config.sibilant_method == "word_gated":
-                message = (
-                    "Transcription unavailable, so the word-gated sibilant "
-                    f"analysis cannot run. {TRANSCRIPTION_INSTALL_HINT}"
-                )
-            else:
-                message = "Transcription unavailable for this recording."
-            transcript_status = {"state": "unavailable", "message": message}
-        except ImportError as exc:
-            failed_module = (exc.name or "").split(".", 1)[0]
-            if failed_module in _OPTIONAL_TRANSCRIPTION_MODULES:
-                logger.exception(
-                    "Skipping transcription because optional dependency %r "
-                    "could not be imported (job %s).",
-                    failed_module,
-                    job_id,
-                )
-                if config.sibilant_method == "word_gated":
-                    message = (
-                        "Transcription unavailable, so the word-gated sibilant "
-                        "analysis cannot run. An optional dependency could "
-                        f"not be imported. {TRANSCRIPTION_INSTALL_HINT}"
-                    )
-                else:
-                    message = (
-                        "Transcription unavailable: an optional dependency "
-                        f"could not be imported. {TRANSCRIPTION_INSTALL_HINT}"
-                    )
-                transcript_status = {
-                    "state": "unavailable",
-                    "message": message,
-                }
-            else:
-                logger.exception(
-                    "Transcription failed during web analysis for job %s "
-                    "due to non-optional ImportError (module=%r).",
-                    job_id,
-                    failed_module,
-                )
-                transcript_status = {
-                    "state": "error",
-                    "message": (
-                        "Transcription failed, so these results do not include transcript data."
-                    ),
-                }
-        except Exception:
-            logger.exception("Transcription failed during web analysis for job %s.", job_id)
-            transcript_status = {
-                "state": "error",
-                "message": (
-                    "Transcription failed, so these results do not include transcript data."
-                ),
-            }
+            ),
+        )
+        if transcription is None:
+            return
+        transcript, transcript_status = transcription
 
         def progress(message: str) -> None:
             if not _update_job(job_id, attempt=attempt, status="analyzing", progress=message):
@@ -857,51 +729,23 @@ def _run_analysis(
                 speaker_embedding=embedding,
             )
 
-        profile = resolve_effective_profile(
-            get_profile(config.goal_profile), results_view._preference_overrides(),
-            show_classification=True,
-        )
-        output = run_analysis_pipeline(
-            sound, config=config, profile=profile,
+        output = run_report_stage(
+            sound, audio_path, config=config,
             show_classification=user_config.show_classification,
-            analysis_settings=analysis_settings_payload(
-                config, model=effective_model, backend=effective_backend,
-                alignment_backend=requested_alignment_backend,
-                alignment_language=resolved_alignment_language,
-            ),
-            capabilities=PipelineCapabilities(),
-            transcript=transcript, transcript_status=transcript_status,
+            model=effective_model, backend=effective_backend,
             alignment_backend=requested_alignment_backend,
             alignment_language=resolved_alignment_language,
+            transcript=transcript, transcript_status=transcript_status,
             resolve_speaker=resolve_speaker, progress=progress,
+            rerun_of=rerun_of, input_sha256=input_sha256,
         )
         session_embedding = output.speaker_embedding
         web_result_blob = output.report
 
-        if session_embedding is not None:
-            vector, model_name, model_version = session_embedding
-            store = _get_job_store()
-            try:
-                # The attempt check is a plain read, so a retry can fence this
-                # worker in the moment before the write lands. The sidecar is
-                # optional and a stale one beside a fenced row is ignored by
-                # every reader.
-                if not store.attempt_is_current(job_id, attempt):
-                    return
-                save_session_embedding(
-                    store.session_embedding_path(job_id),
-                    SessionEmbedding(
-                        embedding=tuple(float(value) for value in vector),
-                        model_name=model_name,
-                        model_version=model_version,
-                        artifact_sha256=WESPEAKER_EMBEDDING_IDENTITY.artifact_sha256,
-                        preprocessing_id=WESPEAKER_EMBEDDING_IDENTITY.preprocessing_id,
-                    ),
-                )
-            except (OSError, TypeError, ValueError, sqlite3.Error):
-                # The optional trajectory must never turn an otherwise valid
-                # acoustic analysis into an errored job.
-                logger.exception("Failed to persist session embedding for job %s.", job_id)
+        if session_embedding is not None and not save_job_session_embedding(
+            _get_job_store(), job_id, attempt=attempt, embedding=session_embedding,
+        ):
+            return
 
         _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
 

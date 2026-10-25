@@ -8,6 +8,7 @@ import logging
 import shutil
 import sqlite3
 import uuid
+from dataclasses import replace
 from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends
@@ -263,6 +264,8 @@ async def rerun_session(
         ) from exc
 
     session = analysis_runtime._load_saved_session(session_id)
+    original = (session.result or {}).get("provenance") or {}
+    plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
     source_audio = analysis_runtime._require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
