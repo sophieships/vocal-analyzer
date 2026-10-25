@@ -15,8 +15,12 @@ interface Artifact { id: string; byteLength: number; mediaType: string; sha256: 
 type ArchivedJob = Pick<StoredJob, 'job' | 'audioId' | 'audioType' | 'provenance' | 'sessionId'>;
 interface Manifest {
   format: 'vocal-analyzer-backup';
-  /** Version 2 added `jobs`; a version-1 backup has none. */
-  version: 1 | 2;
+  /**
+   * Version 2 added `jobs`; a version-1 backup has none. Version 3 moved session provenance into the
+   * report's block (ADR 0004): a version-3 session row carries `provenance` only when the build that
+   * wrote it could not convert it, and every version's rows are read through the same conversion.
+   */
+  version: 1 | 2 | 3;
   sessions: LegacySessionRow[];
   jobs?: ArchivedJob[];
   preferences: PreferencesSnapshot['value'];
@@ -80,7 +84,7 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
     parts.push(blob);
   }
   const { jobs, ...rest } = snapshot;
-  const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 2, ...rest, ...(jobs.length ? { jobs } : {}), artifacts };
+  const manifest: Manifest = { format: 'vocal-analyzer-backup', version: 3, ...rest, ...(jobs.length ? { jobs } : {}), artifacts };
   validateJson(manifest);
   const body = JSON.stringify(manifest);
   const envelope = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
@@ -107,7 +111,7 @@ async function readArchive(blob: Blob): Promise<{ manifest: Manifest; artifacts:
   try { manifest = JSON.parse(envelope.body); }
   catch { invalid('Backup contents are not valid JSON.'); }
   validateJson(manifest);
-  if (!manifest || manifest.format !== 'vocal-analyzer-backup' || ![1, 2].includes(manifest.version)) invalid('Backup version is unsupported.');
+  if (!manifest || manifest.format !== 'vocal-analyzer-backup' || ![1, 2, 3].includes(manifest.version)) invalid('Backup version is unsupported.');
   manifest.jobs ??= [];
   if (!Array.isArray(manifest.sessions) || !Array.isArray(manifest.jobs)
     || manifest.sessions.length + manifest.jobs.length > ARCHIVE_LIMITS.artifacts

@@ -198,11 +198,13 @@ test('a backup session row with malformed provenance is rejected', async () => {
   source.store.close(); target.store.close();
 });
 
-test('a backup restores the report block, its models and the session it reruns', async () => {
+test('a version 3 backup restores the report block, its models and the session it reruns', async () => {
   const source = await setup();
   const result = { ...stamped, provenance: block(INPUT, 'first') };
   await put(source.store, { one: { session: { ...session('one'), has_audio: false, result }, audioId: null, audioType: null, models: MODELS } });
-  const archive = await source.store.exportArchive();
+  let version: unknown;
+  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => { version = manifest.version; });
+  assert.equal(version, 3);
   const target = await setup();
   assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
   const record = await target.store.getSessionRecord('one');
