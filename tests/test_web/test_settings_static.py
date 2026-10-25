@@ -9,22 +9,15 @@ line.
 
 from __future__ import annotations
 
-import json
-import os
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from tests.test_web.settings_harness import render_settings
+
 pytestmark = pytest.mark.xdist_group(name="settings_dom")
 
 STATIC_DIR = Path("web/app")
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-WEB_GOLDEN_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
-SETTINGS_JS = REPO_ROOT / "web/app/settings.ts"
-SETTINGS_HARNESS = Path(__file__).with_name("settings-harness.cjs")
 
 
 # ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
@@ -339,52 +332,10 @@ _DOM_SCENARIOS = {
 }
 
 
-def _require_dom_runtime() -> None:
-    """Require node + jsdom; skip locally, fail loudly under CI.
-
-    Mirrors test_home_practice_dom.py: locally the test skips cleanly when the
-    contributor has not run ``make web-golden-install``; CI sets
-    ``VOCAL_REQUIRE_GOLDEN=1`` so a missing runtime fails instead of silently
-    passing.
-    """
-    require_failure = os.environ.get("VOCAL_REQUIRE_GOLDEN") == "1"
-
-    def _skip_or_fail(message: str) -> None:
-        if require_failure:
-            raise AssertionError(
-                f"VOCAL_REQUIRE_GOLDEN=1 but {message}. CI must install node and "
-                "run 'make web-golden-install' before pytest."
-            )
-        pytest.skip(message)
-
-    if shutil.which("node") is None:
-        _skip_or_fail("node is required for the Settings capability DOM test")
-    if not (WEB_GOLDEN_NODE_MODULES / "jsdom").exists():
-        _skip_or_fail(
-            "tests/web_golden/node_modules/jsdom is missing — "
-            "run 'make web-golden-install' to install jsdom"
-        )
-
-
 @pytest.fixture(scope="module")
 def backend_selector() -> dict[str, dict]:
     """Render every capability scenario in one node process, keyed by name."""
-    _require_dom_runtime()
-    env = dict(os.environ)
-    env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
-    env["SCENARIOS_JSON"] = json.dumps(_DOM_SCENARIOS)
-    result = subprocess.run(
-        ["node", str(SETTINGS_HARNESS), str(SETTINGS_JS)],
-        capture_output=True,
-        text=True,
-        timeout=120,
-        env=env,
-        check=False,
-    )
-    assert result.returncode == 0, (
-        f"settings DOM harness failed:\nstdout:\n{result.stdout}\nstderr:\n{result.stderr}"
-    )
-    return json.loads(result.stdout)
+    return render_settings(_DOM_SCENARIOS)
 
 
 def _option(rendered: dict, value: str) -> dict:
@@ -527,8 +478,7 @@ def test_save_and_reset_clear_gender_overrides_via_resolver(backend_selector):
         assert rendered["globalCalls"] == expected_calls
         assert rendered["notifications"] >= len(expected_calls)
         assert all(
-            prefs["gender_coding"] == "inherit"
-            for prefs in rendered["surfaceDisplay"].values()
+            prefs["gender_coding"] == "inherit" for prefs in rendered["surfaceDisplay"].values()
         )
 
 
@@ -750,8 +700,7 @@ def test_save_writes_config_even_when_the_prefs_patch_fails(
 ) -> None:
     rendered = backend_selector["save_with_prefs_patch_rejected"]
     assert any(
-        update.get("whisper_backend") == "faster-whisper"
-        for update in rendered["configUpdates"]
+        update.get("whisper_backend") == "faster-whisper" for update in rendered["configUpdates"]
     ), "the config PUT must still run after the preferences PATCH is rejected"
     assert rendered["status"] == (
         "Saved your profile, analysis defaults and transcription, "
