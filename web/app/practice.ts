@@ -48,7 +48,6 @@ var RES_MIN = 400, RES_MAX = 1600;
 // packet (null = unvoiced) so the x axis is wall time, not voiced frames.
 var TRACE_LEN = 400;
 var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
-var STATE_FILL = { in: "var(--mint)", near: "var(--amber-fill)", out: "var(--azure)" };
 var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
 var STATE_LABEL = { in: "In the target band", near: "Near band", out: "Out of band" };
 
@@ -341,8 +340,8 @@ function makeGauge(def: GaugeDefinition) {
   // the target band, under the marker, tinted by the verdict. Hidden for the
   // live "level fill" (pitch) gauges.
   g.uncertainty = svgEl("path", { class: "ring-uncertainty", d: "", visibility: "hidden" });
-  g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_FILL.out });
-  g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-fill)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
+  g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_INK.out });
+  g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-ink)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
   // Hollow "centre" tick: the running-median pitch, secondary to the needle.
   g.ghost = svgEl("circle", { class: "ring-ghost", r: "5", cx: "0", cy: "0", visibility: "hidden" });
   // Band-edge numerals just outside the arc (prototype): the ring says
@@ -435,7 +434,7 @@ function makeGauge(def: GaugeDefinition) {
       return;
     }
     var st = o.state;
-    var fill = st ? STATE_FILL[st] : "var(--amber-fill)";
+    var fill = st ? STATE_INK[st] : "var(--amber-ink)";
     setText(g.hz, gaugeNumeralText(def, o.numeral, state.resonanceUnit));
     setClass(g.pill, (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase");
     setText(g.pill, o.label || (st ? STATE_LABEL[st] : "Live"));
@@ -775,15 +774,15 @@ function build() {
   // them for an ear-first take. Persisted as surface_display.practice.
   ui.feedbackControl = feedbackControl();
   // Live exercise-contour strip (prototype's glide-contour + on-contour %):
-  // the target contour (mint) with the live observed trace (amber) plotted on
+  // the target contour (neutral fog) with the live observed trace (amber) plotted on
   // the same exercise-time axis, plus the running on-contour percentage. Shown
   // only for a drill/phrase exercise that has a contour; driven by
   // packet.exercise (already streamed, previously ignored here).
   ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
   ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--mint-ink)", text: "—" });
-  ui.contourTarget = svgEl("path", { fill: "none", stroke: "color-mix(in srgb, var(--mint) 45%, transparent)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-fill)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-fill)", cx: "0", cy: "0", visibility: "hidden" });
+  ui.contourTarget = svgEl("path", { fill: "none", stroke: "var(--fog-2)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+  ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
+  ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-ink)", cx: "0", cy: "0", visibility: "hidden" });
   var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
   contourSvg.appendChild(ui.contourTarget);
   contourSvg.appendChild(ui.contourTrace);

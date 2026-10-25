@@ -295,7 +295,7 @@
     top: 0;
     bottom: 0;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--mint) 24%, transparent);
+    background: var(--fog-2);
   }
   .mm .val {
     position: absolute;
@@ -303,7 +303,7 @@
     width: 8px;
     height: 8px;
     border-radius: 999px;
-    background: var(--amber-fill);
+    background: var(--amber-ink);
     transform: translate(-50%, -50%);
     box-shadow: 0 0 0 2px var(--ink);
   }
