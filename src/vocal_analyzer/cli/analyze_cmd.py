@@ -27,6 +27,8 @@ from vocal_analyzer.engine.analysis_types import (
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
+    get_profile,
+    resolve_effective_profile,
     validate_profile_key,
 )
 from vocal_analyzer.summaries.metric_registry import build_metric_displays
@@ -278,7 +280,9 @@ def analyze(
             analysis_settings=analysis_settings_payload(
                 config, model=user_config.whisper_model, backend=user_config.whisper_backend
             ),
-            profile=display_profile,
+            # As on the web, the stamp keeps the classification; the toggle
+            # applies only to what the command renders.
+            profile=resolve_effective_profile(get_profile(resolved_profile), overrides),
             provenance=ProvenanceInput(
                 runtime=runtime_descriptor(),
                 input_sha256=compute_sha256(audio_file),

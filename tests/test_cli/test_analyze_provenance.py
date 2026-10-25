@@ -9,7 +9,9 @@ import pytest
 from typer.testing import CliRunner
 
 from tests.helpers.cli_analyze import _redirect_store
+from vocal_analyzer.cli import analyze_cmd
 from vocal_analyzer.cli.app import app
+from vocal_analyzer.config import UserConfig
 from vocal_analyzer.web.preferences import Preferences, TargetOverride, save_preferences
 
 runner = CliRunner()
@@ -87,3 +89,35 @@ def test_input_hash_is_of_the_file_as_given_before_decoding() -> None:
     block = _printed_report(result.output)["provenance"]
     assert block["input_sha256"] == MP3_SHA256
     assert block["stored_sha256"] is None
+
+
+def test_hidden_classification_changes_the_report_not_the_stamp(tmp_path, monkeypatch) -> None:
+    store = _redirect_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=False))
+    out_path = tmp_path / "report.md"
+
+    result = runner.invoke(
+        app,
+        [
+            "analyze",
+            str(FIXTURES / "cmu-slt-a0001.wav"),
+            "--format",
+            "md",
+            "--output",
+            str(out_path),
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Classification" not in out_path.read_text(encoding="utf-8")
+    jobs, _ = store.list(kind="analyze", status="done", label_set=True, limit=10)
+    assert jobs[0].result["provenance"]["profile"] == {
+        "key": "feminine_reference",
+        "target_bands": {
+            "pitch": {"low": 165, "high": 255},
+            "resonance": {"low": 1175, "high": 1300},
+            "expressiveness": {"low": 3.0, "high": 6.0},
+        },
+        "target_directions": {"pitch": "up", "resonance": "up", "expressiveness": "center"},
+        "overrides": {},
+    }
