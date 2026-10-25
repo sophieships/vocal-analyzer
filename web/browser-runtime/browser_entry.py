@@ -115,11 +115,7 @@ def exercises_json(encoded):
     request = json.loads(encoded)
     results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
     profile = _profile(request["config"]["goal_profile"], request["preferences"])
-    pitch_override = (request["preferences"].get("target_overrides") or {}).get("pitch") or {}
-    return json.dumps(present_exercise_library(
-        results, profile, recommendation=request.get("recommendation"),
-        pitch_anchor_hz=pitch_override.get("anchor"),
-    ), allow_nan=False)
+    return json.dumps(present_exercise_library(results, profile), allow_nan=False)
 
 
 def synthesize_json(encoded):
