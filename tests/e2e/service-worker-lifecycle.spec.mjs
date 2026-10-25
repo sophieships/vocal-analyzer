@@ -2,11 +2,11 @@
 // Each test serves its own releases on its own port, so it has a separate origin and worker.
 // Starting a Practice take installs the release's runtime package and leases it; the fixture
 // runtime has no Pyodide, so the take itself fails to start.
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fakeMicrophone } from './browsers.mjs';
-import { applicationCaches, assembleRelease, controlled, installedManifestSha256, openInstalledApplication, packageUnused, shellCaches, site, startPracticeTake, update } from './releases.mjs';
+import { applicationCaches, assembleRelease, controlled, expect, installedManifestSha256, openInstalledApplication, packageUnused, shellCaches, site, startPracticeTake, update } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 

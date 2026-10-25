@@ -1,10 +1,15 @@
 // Releases assembled during a test and served one after another at one origin, as Pages
 // deployments replace a site, and what a page reads about the installed shell and runtime.
-import { expect } from '@playwright/test';
+import { expect as baseExpect } from '@playwright/test';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { assemble, writeRuntimeCopy, writeRuntimeFixture } from './release-fixture.mjs';
+
+// Waits on what a page shows or stores, bounded only by the test's timeout. Installing a shell or a
+// package, starting the application and capturing audio take as long as the runner's CPU load
+// makes them, so the 5 s default of each assertion would fail a test that is still progressing.
+export const expect = baseExpect.configure({ timeout: 0 });
 
 // Assembles a release from the build that global-setup made. Its runtime is a fixture made with
 // `runtimeOptions`, or, with `runtimeSource`, a copy of that distribution under
