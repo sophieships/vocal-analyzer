@@ -14,7 +14,7 @@ const LEGACY_GOAL_PROFILE = 'feminine_reference';
  * catalog's config for someone who never chose.
  */
 export async function settleUnchosenGoalProfile(
-  store: BrowserStore, unchosen: Pick<Contracts['AppConfig'], 'goal_profile' | 'analysis_settings'>,
+  store: BrowserStore, unchosen: Contracts['AppConfig'],
 ): Promise<Partial<Contracts['AppConfig']> | null> {
   const stored = await store.getSetting<Contracts['AppConfig']>('app-config');
   if (stored?.goal_profile_origin != null) return stored;
@@ -25,7 +25,7 @@ export async function settleUnchosenGoalProfile(
     || (await store.listPracticeRecords()).length > 0;
   const goal = (legacy ? LEGACY_GOAL_PROFILE : unchosen.goal_profile) as NonNullable<AnalysisSettings['goal_profile']>;
   const origin: Contracts['AppConfig']['goal_profile_origin'] = legacy ? 'legacy_default' : 'tracking_default';
-  const settled = {...stored, goal_profile: goal, goal_profile_chosen: legacy, goal_profile_origin: origin,
+  const settled = {...structuredClone(unchosen), ...stored, goal_profile: goal, goal_profile_chosen: legacy, goal_profile_origin: origin,
     analysis_settings: {...(stored?.analysis_settings ?? unchosen.analysis_settings), goal_profile: goal}};
   await store.putSetting('app-config', settled);
   return settled;

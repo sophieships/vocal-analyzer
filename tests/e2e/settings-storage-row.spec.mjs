@@ -69,7 +69,7 @@ test('Settings shows the practice reminder button where it stays once Settings h
     requestAnimationFrame(sample);
   });
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
-  await expect(page.getByText('Speaking pitch (median F0)')).toBeVisible();
+  await expect(page.getByText('This profile tracks your measurements without a target band. Pick a reference profile to set goals.')).toBeVisible();
   await expect(page.getByText(USAGE)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Analysis runtime source code and licenses' })).toBeVisible();
   expect(await page.evaluate(() => window.reminderTops)).toHaveLength(1);

@@ -39,6 +39,27 @@ test('a person with no recordings starts on tracking only, and their first recor
   app.dispose(); context.store.close();
 });
 
+test('settled configs survive backup export and import before a Settings save', async () => {
+  for (const legacy of [false, true]) {
+    const {context} = await setup();
+    if (legacy) await context.store.putSetting('app-config', {goal_profile: 'feminine_reference'});
+    const app = createBrowserApplication(context);
+    await app.getConfig();
+    const backup = await context.store.exportArchive();
+    const destination = await setup();
+    await destination.context.store.importArchive(backup);
+    const restored = createBrowserApplication(destination.context);
+    const config = await restored.getConfig();
+    assert.equal(config.goal_profile, legacy ? 'feminine_reference' : 'custom_tracking_only');
+    assert.equal(config.goal_profile_origin, legacy ? 'legacy_default' : 'tracking_default');
+    assert.equal(config.goal_profile_chosen, legacy);
+    assert.equal(config.show_classification, true);
+    assert.equal(config.analysis_settings.pitch_floor, 75);
+    app.dispose(); context.store.close();
+    restored.dispose(); destination.context.store.close();
+  }
+});
+
 test('a person with recordings and no chosen goal keeps the old feminine default until they choose', async () => {
   const {context} = await setup();
   const writer = createBrowserApplication(context);
