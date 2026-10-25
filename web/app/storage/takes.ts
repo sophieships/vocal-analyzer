@@ -3,7 +3,7 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import type { AnalysisSettings, Contracts } from '../application/contracts';
 import { storageError } from './blobs';
 import { request, transaction } from './database';
-import { holdLock } from '../web-locks';
+import { holdLock } from '../shared/web-locks';
 
 const TAKE_STORES = ['takes', 'chunks'] as const;
 const FLUSH_INTERVAL_MS = 500;

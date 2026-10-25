@@ -1,4 +1,4 @@
-import { el } from './dom-helpers';
+import { el } from './shared/dom-helpers';
 
 /** One row of an outline: `columns` boxes side by side, `height` pixels tall. */
 export interface OutlineRow { height: number; columns?: number }

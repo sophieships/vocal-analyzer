@@ -1,6 +1,6 @@
 import * as S from './sketch-logic';
 import type { SketchParams, SketchSide } from './sketch-logic';
-import { el, errorMessage } from '../dom-helpers';
+import { el, errorMessage } from '../shared/dom-helpers';
 import { application } from '../application/bootstrap';
 import { ApplicationError } from '../application/contracts';
 import type { AnalysisReport } from '../application/contracts';

@@ -9,35 +9,20 @@ from pathlib import Path
 
 import pytest
 
-from tests.test_web.ts_source import javascript_source
+from tests.test_web.ts_source import extract_function_source, javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
-
-
-def _extract_function_source(source: str, signature: str) -> str:
-    start = source.index(signature.split("(")[0] + "(")
-    brace_start = source.index("{", start)
-    depth = 0
-
-    for idx in range(brace_start, len(source)):
-        char = source[idx]
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-            if depth == 0:
-                return source[start : idx + 1]
-
-    raise ValueError(f"Could not extract function body for: {signature}")
 
 
 @pytest.mark.requires_node
 def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     source = javascript_source(APP_JS_PATH)
-    helpers = "\n".join([
-        _extract_function_source(source, "function metricValue(result, key)"),
-        _extract_function_source(source, "function sessionModel(id, payload)"),
-    ])
+    helpers = "\n".join(
+        [
+            extract_function_source(source, "function metricValue(result, key)"),
+            extract_function_source(source, "function sessionModel(id, payload)"),
+        ]
+    )
     logic = "const compareLogic = require('./web/app/studio/compare-logic.ts');"
     script = f"""
       globalThis.window = globalThis;
@@ -146,13 +131,13 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = javascript_source(APP_JS_PATH)
-    helper_source = _extract_function_source(source, "function setSummaryFallbackState(message)")
-    transcription_meta_source = _extract_function_source(
+    helper_source = extract_function_source(source, "function setSummaryFallbackState(message)")
+    transcription_meta_source = extract_function_source(
         source,
         "function formatTranscriptionMeta(result)",
     )
-    render_source = _extract_function_source(source, "async function renderResultPayload(result)")
-    load_results_source = _extract_function_source(source, "async function loadResults(jobId)")
+    render_source = extract_function_source(source, "async function renderResultPayload(result)")
+    load_results_source = extract_function_source(source, "async function loadResults(jobId)")
     config_json = json.dumps(config)
 
     script = textwrap.dedent(
@@ -345,7 +330,7 @@ def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
     `prefs_payload` is the JS expression `prefs.get()` returns.
     Returns the modes passed to timeline.setZoomMode.
     """
-    fn = _extract_function_source(javascript_source(APP_JS_PATH), "function applyPreferredZoom()")
+    fn = extract_function_source(javascript_source(APP_JS_PATH), "function applyPreferredZoom()")
     script = textwrap.dedent(
         f"""
         const calls = [];
@@ -393,8 +378,8 @@ def _run_load_audio_scenario(
     has_audio:false payload skips the request and disables the transport).
     """
     source = javascript_source(APP_JS_PATH)
-    load_job = _extract_function_source(source, "async function loadJob(jobId, options)")
-    load_session = _extract_function_source(source, "async function loadSession(sessionId)")
+    load_job = extract_function_source(source, "async function loadJob(jobId, options)")
+    load_session = extract_function_source(source, "async function loadSession(sessionId)")
     call = "await loadSession('sess-1');" if session else "await loadJob('job-1', {});"
     has_audio_js = json.dumps(has_audio)
     script = textwrap.dedent(
@@ -505,11 +490,11 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     than a full-featured player that silently does nothing.
     """
     source = javascript_source(APP_JS_PATH)
-    set_play_icon = _extract_function_source(source, "function setPlayIcon(playing)")
-    set_transport = _extract_function_source(source, "function setTransportAudio(available, note)")
-    update_scrub = _extract_function_source(source, "function updateScrub()")
-    update_time = _extract_function_source(source, "function updateTimeDisplay()")
-    format_time = _extract_function_source(source, "function formatTime(s)")
+    set_play_icon = extract_function_source(source, "function setPlayIcon(playing)")
+    set_transport = extract_function_source(source, "function setTransportAudio(available, note)")
+    update_scrub = extract_function_source(source, "function updateScrub()")
+    update_time = extract_function_source(source, "function updateTimeDisplay()")
+    format_time = extract_function_source(source, "function formatTime(s)")
 
     script = textwrap.dedent(
         f"""
@@ -620,11 +605,11 @@ def test_transport_meta_built_from_stored_result() -> None:
     rec_format = "const recFormat = require('./web/app/recordings-format.ts');"
     helpers = "\n".join(
         [
-            _extract_function_source(source, "function clockTime(seconds)"),
-            _extract_function_source(source, "function metricValue(result, key)"),
-            _extract_function_source(source, "function formatSampleRate(sr)"),
-            _extract_function_source(source, "function analyzedDateLabel(timestamp)"),
-            _extract_function_source(source, "function buildTransportMeta(payload)"),
+            extract_function_source(source, "function clockTime(seconds)"),
+            extract_function_source(source, "function metricValue(result, key)"),
+            extract_function_source(source, "function formatSampleRate(sr)"),
+            extract_function_source(source, "function analyzedDateLabel(timestamp)"),
+            extract_function_source(source, "function buildTransportMeta(payload)"),
         ]
     )
     script = textwrap.dedent(
@@ -665,7 +650,7 @@ def test_transport_meta_built_from_stored_result() -> None:
 def test_submissions_read_fresh_shared_settings() -> None:
     source = javascript_source(APP_JS_PATH)
     functions = "\n".join(
-        _extract_function_source(source, signature)
+        extract_function_source(source, signature)
         for signature in (
             "async function collectSettingsObject()",
             "async function getRealtimeConfig()",
@@ -711,16 +696,14 @@ def test_a_failed_session_delete_shows_the_store_error() -> None:
     """In the browser build a delete fails in the local store, not on a network;
     the status line carries the store's advice to reload."""
     source = javascript_source(APP_JS_PATH)
-    delete_source = _extract_function_source(
-        source, "async function deleteSession(sessionId, opts)"
-    )
+    delete_source = extract_function_source(source, "async function deleteSession(sessionId, opts)")
     script = textwrap.dedent(
         f"""
         const window = {{confirm: () => true}};
         const console = {{warn() {{}}}};
         const statuses = [];
         function setStatus(message, isError) {{ statuses.push([message, isError]); }}
-        const {{errorMessage}} = require('./web/app/dom-helpers.ts');
+        const {{errorMessage}} = require('./web/app/shared/dom-helpers.ts');
         const application = {{
           deleteSession: () => Promise.reject(new Error(
             'Vocal Analyzer was updated in another tab. Reload this page to continue.'
@@ -735,7 +718,10 @@ def test_a_failed_session_delete_shows_the_store_error() -> None:
     )
     completed = subprocess.run(
         ["node", "--import", "tsx", "-e", script],
-        check=True, capture_output=True, text=True, timeout=30,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
     )
     assert json.loads(completed.stdout) == [
         [

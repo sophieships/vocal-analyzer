@@ -1,34 +1,6 @@
 [
   {
     "type": "dependency",
-    "from": "web/app/application/device.ts",
-    "to": "web/app/web-locks.ts",
-    "unresolvedTo": "../web-locks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "adapters-import-no-views"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/application/http.ts",
-    "to": "web/app/auth-fetch.ts",
-    "unresolvedTo": "../auth-fetch",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "adapters-import-no-views"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "web/app/application/targets.ts",
     "to": "web/app/packages/manifest.ts",
     "unresolvedTo": "../packages/manifest",
@@ -83,62 +55,6 @@
     "rule": {
       "severity": "error",
       "name": "packages-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/packages/controls.ts",
-    "to": "web/app/dom-helpers.ts",
-    "unresolvedTo": "../dom-helpers",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "packages-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/packages/installer.ts",
-    "to": "web/app/web-locks.ts",
-    "unresolvedTo": "../web-locks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "packages-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/storage/store.ts",
-    "to": "web/app/web-locks.ts",
-    "unresolvedTo": "../web-locks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "storage-imports-below-only"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "web/app/storage/takes.ts",
-    "to": "web/app/web-locks.ts",
-    "unresolvedTo": "../web-locks",
-    "dependencyTypes": [
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "storage-imports-below-only"
     }
   },
   {

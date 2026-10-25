@@ -1,5 +1,5 @@
 import * as L from './studio-logic';
-import {el} from '../dom-helpers';
+import {el} from '../shared/dom-helpers';
 import {HEADLINE_METRICS as KEY_NUMBERS} from '../descriptors';
 import {prefs as P, resonanceUnit} from '../prefs';
 import {genderPrefs as G} from '../gender-prefs';
@@ -28,8 +28,6 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 
 
   // ── DOM helpers ───────────────────────────────────────────────────────────
-  // Canonical element builder, shared across surfaces (dom-helpers.ts). Aliased
-  // so the call sites below stay untouched.
   function clear(node: HTMLElement | null) { if (node) while (node.firstChild) node.removeChild(node.firstChild); }
 
   // The .reveal entrance animation must never leave a block translucent: if

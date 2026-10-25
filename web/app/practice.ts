@@ -16,10 +16,10 @@ import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, Pra
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import * as SP from './session-plan-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText } from './dom-helpers';
+import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText, svgEl } from './shared/dom-helpers';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { pageOutline } from './page-outline';
-import { authErrorMessage } from './auth-fetch';
+import { authErrorMessage } from './shared/auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
 import { home } from './home';
@@ -29,7 +29,7 @@ import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import { takeActivity } from './take-activity';
 import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
-import { heldRecapLock, holdLock } from './web-locks';
+import { heldRecapLock, holdLock } from './shared/web-locks';
 
 const view = document.getElementById("practice-view")!;
 
@@ -51,11 +51,6 @@ var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--a
 var STATE_LABEL = { in: "In the target band", near: "Near band", out: "Out of band" };
 
 
-function svgEl<Tag extends keyof SVGElementTagNameMap>(tag: Tag, attrs: Record<string, string | number> = {}): SVGElementTagNameMap[Tag] {
-  var n = document.createElementNS("http://www.w3.org/2000/svg", tag);
-  Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, String(attrs[k])); });
-  return n;
-}
 function clock(seconds: number) {
   var s = Math.max(0, Math.round(seconds));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");

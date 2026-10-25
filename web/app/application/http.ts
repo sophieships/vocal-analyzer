@@ -3,7 +3,7 @@ import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import { sketchResult } from './operations';
 import type { ApplicationOperations, AudioArtifact } from './operations';
-import { authorizedFetch, authErrorMessage, getKey } from '../auth-fetch';
+import { authorizedFetch, authErrorMessage, getKey } from '../shared/auth-fetch';
 
 interface HttpEnvironment {
   fetch: typeof fetch;

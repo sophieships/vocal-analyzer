@@ -4,7 +4,7 @@
  * for the take to end.
  */
 import { application } from '../application/bootstrap';
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 import * as SP from '../session-plan-logic';
 import { registry } from './registry';
 import type { PracticeState, PracticeUI } from './types';

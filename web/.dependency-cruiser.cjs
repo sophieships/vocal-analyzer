@@ -6,7 +6,7 @@
 //
 // Layers, bottom to top:
 //   application/ kernel (contracts, generated types, validators, targets, headlines, catalog)
-//   shared/      leaf utilities (dom-helpers, device-logic, web-locks, auth-fetch; to be created)
+//   shared/      leaf utilities (dom-helpers, web-locks, auth-fetch)
 //   packages/    runtime install and cache
 //   storage/     durable formats (IndexedDB, OPFS, .vab)
 //   worker/      the acoustic worker and live capture

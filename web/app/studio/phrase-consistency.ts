@@ -1,5 +1,5 @@
 import type { AnalysisReport } from '../application/contracts';
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 import * as P from './phrase-consistency-logic';
 var CARD_ID = "phrase-consistency-card";
 

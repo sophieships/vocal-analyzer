@@ -1,4 +1,4 @@
-import { authErrorMessage } from './auth-fetch';
+import { authErrorMessage } from './shared/auth-fetch';
 import type { ApplicationOperations } from './application/operations';
 export class DeleteError extends Error {
   status?: number;

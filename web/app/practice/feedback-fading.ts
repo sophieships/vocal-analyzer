@@ -2,7 +2,7 @@
  * Feedback fading (guide/glance/blind): the saved mode, the mode a segment or a carryover stage
  * forces, and the segmented control that shows and sets it.
  */
-import { el } from '../dom-helpers';
+import { el } from '../shared/dom-helpers';
 import { patchSurfaceDisplays, prefs as P, type Preferences } from '../prefs';
 import * as SP from '../session-plan-logic';
 import type { SegmentMachine } from './take-context';

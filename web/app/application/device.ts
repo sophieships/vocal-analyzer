@@ -3,7 +3,7 @@ import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import type { TakeRecovery } from '../worker/live-capture';
-import { heldRecapLock } from '../web-locks';
+import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
 
 /** A live take that was stopped and stored, held for the user's Save or Discard, whose recap is gone. */

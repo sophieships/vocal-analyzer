@@ -9,7 +9,7 @@ import { practiceTakeLog } from './storage/takes';
 import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/live-capture';
 import type { InterruptedTake, TakeRecovery } from './worker/live-capture';
-import { el, errorMessage, triggerDownload } from './dom-helpers';
+import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { clock, dateLabel } from './recordings-format';
 
 /** One offered take and what its row's buttons do. */

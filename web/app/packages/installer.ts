@@ -1,5 +1,5 @@
 import { packageBase, packageCache, PACKAGE_CACHE_PREFIX } from './cache';
-import { holdLock } from '../web-locks';
+import { holdLock } from '../shared/web-locks';
 import {
   fetchVerifiedAsset, packageAssets, packageId, parsePackageManifest, parseRuntimeManifest, sha256Hex, verifyAsset,
   type Asset, type PackageManifest,

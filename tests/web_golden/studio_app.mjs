@@ -8,7 +8,6 @@
 // Usage: node studio_app.mjs <case>   (prints "OK" on success)
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
 
-import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -18,70 +17,17 @@ import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
+import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
 
 exitOnUnhandledRejection();
 
 const require = createRequire(import.meta.url);
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-// The smallest AnalysisReport the Session contract accepts, with a short
-// stored contour and the pitch reference ranges so the compare overlay has
-// something to draw.
-const RESULT = {
-  analysis: {
-    audio_info: { duration_seconds: 3, sample_rate: 16000, num_channels: 1, file_path: "take.wav" },
-    pitch: { mean: 180, median: 180, min: 160, max: 200, std_dev: 10, range: 40, percentage_voiced: 1 },
-    formants: {},
-    harmonicity: { mean_hnr_db: null },
-    spectral_tilt: null,
-  },
-  timeline: {
-    duration: 3,
-    pitch_contour: [[0, 170], [1, 240], [2, 320], [3, 185]],
-    formant_tracks: [[0, 500, 1500, 2700], [1.5, 520, 1520, 2720], [3, 540, 1540, 2740]],
-    intensity_contour: [],
-    waveform_samples: [],
-    waveform_sample_rate: 4000,
-  },
-  ranges: {
-    pitch: {
-      metric_name: "f0", unit: "Hz",
-      masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 },
-    },
-  },
-};
-const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/auth-fetch.ts"));
+const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/shared/auth-fetch.ts"));
 const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
 const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
 const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
-// RESULT with the DOM golden's metrics (pitch, resonance, quality, spectral
-// and detail families), so the report renders headline numbers and bays.
-const FULL_RESULT = {
-  ...RESULT,
-  metrics: JSON.parse(readFileSync(resolve(REPO_ROOT, "tests/fixtures/web/analyzer_result.json"), "utf8")).metrics
-    .map(({ classification, ...metric }) => (classification == null ? metric : { ...metric, classification })),
-};
-
-function summary(id, timestamp) {
-  return {
-    id, label: null, filename: `${id}.wav`, timestamp,
-    duration_seconds: 30, has_audio: false, headlines: { f0: 180 },
-  };
-}
-
-function erroredJob(id) {
-  return {
-    id, label: null, filename: `${id}.wav`, timestamp: "2026-06-01T10:00:00Z",
-    error: "Analysis failed", has_audio: true,
-  };
-}
-
-function sessionPayload(id) {
-  return {
-    id, label: null, filename: `${id}.wav`, timestamp: "2026-06-01T10:00:00Z",
-    has_audio: false, result: RESULT,
-  };
-}
 
 // A request body as the server would read it: JSON parsed, form fields as
 // strings with files reduced to their names.

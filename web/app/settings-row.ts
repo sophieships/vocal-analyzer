@@ -1,4 +1,4 @@
-import { el } from './dom-helpers';
+import { el } from './shared/dom-helpers';
 
 /** A segmented control: one button per option, the chosen one marked "on" by syncSeg. */
 export type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
