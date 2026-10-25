@@ -16,10 +16,10 @@ from vocal_analyzer.engine.analyzer import (
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 from vocal_analyzer.models.results import AnalysisResult, FormantResult
+from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.models.timeline import AlignmentData, TimelineData
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
-from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.summaries.metric_registry import MetricDisplay
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate

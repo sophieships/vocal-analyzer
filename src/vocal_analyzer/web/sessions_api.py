@@ -18,11 +18,11 @@ from vocal_analyzer.models.profiles import (
     PITCH_METRIC,
     RESONANCE_METRIC,
 )
+from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries import presentation
-from vocal_analyzer.summaries.evidence_tiers import SESSION_HEADLINE_KEYS
 from vocal_analyzer.web import analysis_runtime, jobs_api, results_view, similarity_trajectory
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings

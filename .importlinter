@@ -47,9 +47,6 @@ forbidden_modules =
     vocal_analyzer.engine
     vocal_analyzer.web
     vocal_analyzer.cli
-ignore_imports =
-    # Known violations
-    vocal_analyzer.storage.jobs -> vocal_analyzer.summaries.evidence_tiers
 
 # The application reaches the benchmark harness through one web adapter.
 [importlinter:contract:benchmarks-enter-through-one-adapter]
