@@ -7,16 +7,18 @@ delete produced the rowless directory. The sweep reclaims a rowless directory
 only when it carries the marker; a lost index leaves unmarked directories,
 which are never swept.
 
-A delete that cannot write the marker raises :class:`DeleteIntentError` before
-its row commit and leaves the job intact: without the marker, a crash or a
-failed rename after the commit would strand the recording's audio in a
-directory no sweep may reclaim.
+A delete that cannot write the marker, or cannot fsync the job directory after
+writing it, raises :class:`DeleteIntentError` before its row commit and leaves
+the job intact: without a durable marker, a crash or a failed rename after the
+commit would strand the recording's audio in a directory no sweep may reclaim.
 """
 
 from __future__ import annotations
 
 import contextlib
 from pathlib import Path
+
+from vocal_analyzer.storage.atomic import fsync_directory
 
 DELETE_INTENT_FILENAME = ".delete-intent"
 
@@ -42,6 +44,7 @@ def mark_delete_intent(job_dir: Path) -> None:
     marker = job_dir / DELETE_INTENT_FILENAME
     try:
         marker.touch()
+        fsync_directory(job_dir)
     except FileNotFoundError:
         return
     except OSError as exc:

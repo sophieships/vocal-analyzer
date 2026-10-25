@@ -13,8 +13,8 @@ import typer
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
+from vocal_analyzer.storage.job_trash import TRASH_SUFFIX_RE
 from vocal_analyzer.storage.jobs import (
-    _TRASH_SUFFIX_RE,
     Job,
     JobStore,
     UnsupportedSchemaVersionError,
@@ -272,7 +272,7 @@ def migrate_storage(
 
                 for job_path in sorted((root / "jobs").glob("*/job.json")):
                     job_id = job_path.parent.name
-                    if _TRASH_SUFFIX_RE.search(job_id):
+                    if TRASH_SUFFIX_RE.search(job_id):
                         # Deferred-deletion trash awaiting its rmtree: its blob
                         # describes a job the user already deleted, and
                         # re-indexing it would resurrect an unplayable session
