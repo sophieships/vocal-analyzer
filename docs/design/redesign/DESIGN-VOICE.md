@@ -21,6 +21,8 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 **Where honesty copy lives — three places, once each.** (1) A provenance caption under every band: "from your feminine reference profile" / "your custom band". (2) One line per surface where reference ranges are drawn: "Reference ranges — an overlay you turned on, not a verdict." (3) The explain sheet, which carries the evidence tier, what the metric is not, and any condition in this take that lowered confidence; a small "conditions" chip on the metric opens it. Nothing else is footnoted. Citations, environment variables and model names stay in the docs behind "Read more".
 
+**Sample profile.** Every example, canvas and Figma frame uses one sample profile, the feminine reference: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST. No other demo band is used for the same profile.
+
 **Small rules.** Sentences, not middle-dot strings ("15 Oct, 0:03", not "Oct 15 · 0:03"). Errors name a condition of the recording or device. Progress says what is happening and how long. Numbers always with a unit.
 
 **Five rewrites.**
