@@ -47,7 +47,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - Bands come from the one sample profile in DESIGN.md §7 (feminine: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST), the same as Home.
 
 ## Proposed additions to the design system
-- ExplainControl variant with a four-step evidence-tier mark inside the pill.
+- ExplainControl variant with a five-step evidence-tier mark inside the pill, in the Evidence strip's order (DESIGN.md §5).
 - Low-confidence band-scale treatment (hollow dot + spread) and its chip.
 - Lucide `chevron-left` as a 15th glyph for the phone back affordance.
 - A `--scrim` token for the drop overlay and sheets, as `tokens.css` defines it (dark rgba(8,8,12,.55), light rgba(27,26,33,.35)).
