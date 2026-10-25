@@ -8,39 +8,29 @@ Saving a take can additionally run the full analysis on its audio; the record
 then carries that session's id (``session_id``) so the UI can link the two,
 while the record itself stays a lightweight summary.
 
-Stored as a JSON list in the platform *data* dir (alongside the job store, not
-the config). Reads are tolerant; the lock-guarded writes load strictly and move
-an unparseable file aside before replacing it.
+Stored in ``practice.db`` in the platform *data* dir (``storage/practice_db.py``
+owns the file). Reads are tolerant: a stored entry this build cannot coerce is
+logged and left out of the list, and stays stored as it was written.
 """
 
 from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass, replace
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
-from vocal_analyzer.storage.atomic import (
-    atomic_write_text,
-    locked_file,
-)
+from vocal_analyzer.storage import practice_db
 from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.storage.json_records import read_json_list, read_json_list_for_write
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
 
 logger = logging.getLogger(__name__)
-
-PRACTICE_FILENAME = "practice_records.json"
-MAX_RECORDS = 500  # cap so the file can't grow unbounded
-_WRITE_LOCK = Lock()
 
 
 class PracticeRecordConflictError(Exception):
@@ -55,61 +45,14 @@ class PracticeRecordDeletedError(Exception):
     """A delayed save tried to recreate a committed deletion."""
 
 
-class PracticeHistoryUnreadableError(RuntimeError):
-    """Deletion history must be restored before practice records can change."""
-
-
-def _deleted_ids(records_path: Path) -> tuple[Path, list[str]]:
-    path = records_path.with_name("practice_deleted_ids.json")
-    try:
-        ids = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
-        if not isinstance(ids, list) or not all(isinstance(value, str) for value in ids):
-            raise ValueError("Invalid deletion history")
-    except (ValueError, OSError) as exc:
-        raise PracticeHistoryUnreadableError(
-            "Practice deletion history (practice_deleted_ids.json in the data folder) "
-            "could not be read. Restore it before changing practice records; removing it "
-            "lets deleted practice records be saved again."
-        ) from exc
-    return path, ids
-
-
 def deleted_practice_record_ids(path: Path | None = None) -> list[str]:
-    """The ids of deleted practice records; raises PracticeHistoryUnreadableError."""
-    return _deleted_ids(path or get_practice_path())[1]
+    """The ids of deleted practice records."""
+    with practice_db.practice_db(path or get_practice_path()) as conn:
+        return practice_db.deleted_ids(conn)
 
 
 def get_practice_path() -> Path:
-    return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
-
-
-@dataclass(frozen=True)
-class _StoredRow:
-    """A loaded record beside the entry it was read from.
-
-    Writes put the entry back as it was read, so a ``context`` or
-    ``segment_scores`` this build cannot validate (one written by a later
-    version, say) lists as null and still survives every later save or delete.
-    """
-
-    record: PracticeRecord
-    entry: dict[str, Any]
-
-    def writable_entry(self) -> dict[str, Any]:
-        """The entry as read, unless Python's reader let a bare NaN or Infinity through."""
-        try:
-            json.dumps(self.entry, allow_nan=False)
-        except ValueError:
-            logger.warning(
-                "Rewriting practice record %r without its non-finite values.", self.record.id
-            )
-            return self.record.to_dict()
-        return self.entry
-
-
-def _persist_entries(path: Path, entries: list[dict[str, Any]]) -> None:
-    """Crash-safely replace the complete practice-record list."""
-    atomic_write_text(path, json.dumps(entries, indent=2, allow_nan=False) + "\n")
+    return DEFAULT_DATA_ROOT / practice_db.PRACTICE_DB_FILENAME
 
 
 def _coerce_details(record: dict[str, Any]) -> dict[str, Any]:
@@ -178,7 +121,6 @@ def _coerce(record: dict[str, Any]) -> PracticeRecord | None:
             exercise_id=opt_str(record.get("exercise_id")),
             exercise_adherence=opt_float(record.get("exercise_adherence")),
             dispersion_estimator=opt_str(record.get("dispersion_estimator")),
-            retention_dropped_count=opt_int(record.get("retention_dropped_count")) or 0,
             median_pitch_hz=opt_float(record.get("median_pitch_hz")),
             median_dispersion_hz=opt_float(record.get("median_dispersion_hz")),
             target_low=target_low,
@@ -249,70 +191,19 @@ def _analysis_of(
 
 
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
-    """Load all records (newest first), tolerating a missing/malformed file."""
-    records_path = path or get_practice_path()
-    rows = _stored_rows(read_json_list(records_path, label="Practice records"), records_path)
-    return [row.record for row in rows]
-
-
-def _stored_rows(data: list[object], records_path: Path) -> list[_StoredRow]:
-    rows: list[_StoredRow] = []
-    for raw in data:
-        if not isinstance(raw, dict):
-            logger.warning("Ignoring non-object practice entry in %s.", records_path)
-            continue
-        coerced = _coerce(raw)
-        if coerced is not None:
-            rows.append(_StoredRow(coerced, raw))
-    rows.sort(key=lambda row: row.record.timestamp, reverse=True)
-    return rows
-
-
-@contextmanager
-def _locked(records_path: Path) -> Iterator[None]:
-    # OS-level exclusive locking now goes through storage.atomic.locked_file,
-    # which is cross-platform (POSIX flock + Windows msvcrt) instead of the
-    # POSIX-only flock this open-coded before. The module's in-process
-    # ``_WRITE_LOCK`` is retained as the outer guard so this module's
-    # serialization contract is unchanged. Both produce the same sibling
-    # ``practice_records.json.lock`` file, so no on-disk artifact changes.
-    with _WRITE_LOCK, locked_file(records_path):
-        yield
+    """Load all records (newest first), leaving out entries that cannot be coerced."""
+    with practice_db.practice_db(path or get_practice_path()) as conn:
+        stored = practice_db.entries(conn)
+    return [record for record in map(_coerce, stored) if record is not None]
 
 
 def delete_practice_record(record_id: str, path: Path | None = None) -> bool:
-    """Remove one record by id under the write lock.
+    """Remove one record by id and write its tombstone in one transaction.
 
-    Returns whether a record was actually removed, so the API can answer 404
-    honestly for unknown ids. A missing file is just "nothing to delete". An
-    unreadable deletion history refuses every delete, known id or not.
+    Returns whether a record was removed, so the API can answer 404 for unknown ids.
     """
-    records_path = path or get_practice_path()
-    with _locked(records_path):
-        deleted_path, ids = _deleted_ids(records_path)
-        entries = read_json_list_for_write(records_path)
-        existing = _stored_rows(entries, records_path)
-        kept = [row for row in existing if row.record.id != record_id]
-        if len(kept) == len(existing):
-            return False
-        # The rewrite persists the tolerant-load view: entries _coerce dropped
-        # as malformed disappear with it. They were already invisible (and
-        # logged) on every read, but say so before the first destructive
-        # rewrite makes it permanent.
-        dropped = len(entries) - len(existing)
-        if dropped:
-            logger.warning(
-                "Rewriting %s drops %d malformed entr%s alongside record %s.",
-                records_path,
-                dropped,
-                "y" if dropped == 1 else "ies",
-                record_id,
-            )
-        if record_id not in ids:
-            ids.append(record_id)
-            atomic_write_text(deleted_path, json.dumps(ids, allow_nan=False))
-        _persist_entries(records_path, [row.writable_entry() for row in kept])
-    return True
+    with practice_db.practice_db(path or get_practice_path(), write=True) as conn:
+        return practice_db.delete(conn, record_id)
 
 
 def append_practice_record(
@@ -347,10 +238,10 @@ def append_practice_record(
     path: Path | None = None,
     get_job: Callable[[str], Job | None] | None = None,
 ) -> tuple[PracticeRecord, bool]:
-    """Return (stored record, created) after an append capped at MAX_RECORDS.
+    """Return (stored record, created).
 
     Retries preserve the first summary. A missing analysis link can be repaired
-    with an existing analysis for the same take while holding the record write lock.
+    with an existing analysis for the same take, inside the write transaction.
     """
     records_path = path or get_practice_path()
     if context is not None and record_id != context.record_id:
@@ -386,45 +277,29 @@ def append_practice_record(
         chain_step=chain_step,
         context=context,
     )
-    with _locked(records_path):
-        _, deleted = _deleted_ids(records_path)
-        if record.id in deleted:
+    with practice_db.practice_db(records_path, write=True) as conn:
+        if practice_db.is_deleted(conn, record.id):
             raise PracticeRecordDeletedError("This practice record was deleted.")
-        existing = _stored_rows(read_json_list_for_write(records_path), records_path)
-        # Dedupe inside the lock so the existence check and the write are one
-        # atomic step — two concurrent retries can't both miss and both write.
-        for stored in (row.record for row in existing):
-            if stored.id == record_id:
-                # A retry of a lost response carries the same take; a different
-                # take under the same id is a second take that would vanish.
-                if not _same_take(stored, record):
-                    raise PracticeRecordConflictError(record_id)
-                if session_id is None or session_id == stored.session_id:
-                    return stored, False
-                if not _analysis_of(stored, session_id, get_job):
-                    raise PracticeRecordConflictError(record_id)
-                # The stored link wins while its analysis exists; a retry
-                # repairs only a dead link.
-                if stored.session_id and get_job and get_job(stored.session_id):
-                    return stored, False
-                repaired = replace(stored, session_id=session_id)
-                # Only the link changes: every stored entry is written back as read.
-                _persist_entries(
-                    records_path,
-                    [
-                        {**row.writable_entry(), "session_id": session_id}
-                        if row.record.id == record_id
-                        else row.writable_entry()
-                        for row in existing
-                    ],
-                )
-                return repaired, False
-        dropped = max(0, len(existing) + 1 - MAX_RECORDS)
-        if dropped:
-            logger.warning(
-                "Practice retention limit %d drops %d oldest records.", MAX_RECORDS, dropped
+        stored_entry = practice_db.entry(conn, record_id)
+        stored = None if stored_entry is None else _coerce(stored_entry)
+        if stored_entry is not None and stored is not None:
+            # A retry of a lost response carries the same take; a different
+            # take under the same id is a second take that would vanish.
+            if not _same_take(stored, record):
+                raise PracticeRecordConflictError(record_id)
+            if session_id is None or session_id == stored.session_id:
+                return stored, False
+            if not _analysis_of(stored, session_id, get_job):
+                raise PracticeRecordConflictError(record_id)
+            # The stored link wins while its analysis exists; a retry
+            # repairs only a dead link.
+            if stored.session_id and get_job and get_job(stored.session_id):
+                return stored, False
+            # Only the link changes: the stored entry is written back as read.
+            practice_db.put(
+                conn, record_id, stored.timestamp, {**stored_entry, "session_id": session_id}
             )
-            record = replace(record, retention_dropped_count=dropped)
-        entries = [record.to_dict(), *(row.writable_entry() for row in existing)]
-        _persist_entries(records_path, entries[:MAX_RECORDS])
+            return replace(stored, session_id=session_id), False
+        # An entry this build cannot coerce is replaced by the new take.
+        practice_db.put(conn, record.id, record.timestamp, record.to_dict())
     return record, True

@@ -3,6 +3,9 @@ committed-deletion guard that refuses a delayed create."""
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
+
 from vocal_analyzer.web import practice_api
 
 _WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"
@@ -14,7 +17,7 @@ def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
     404 for unknown ids — Home's row delete leans on both."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     created = client.post(
         "/api/v1/practice-records",
@@ -54,7 +57,7 @@ def test_delete_practice_record_disk_failure_is_structured(client, monkeypatch):
 def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice_records.json",
+        lambda: tmp_path / "practice.db",
     )
     payload = {"record_id": "de1e7ed0-0000-4000-8000-000000000001", "duration_seconds": 3}
     assert client.post("/api/v1/practice-records", json=payload).status_code == 201
@@ -77,20 +80,16 @@ def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monk
     assert listed["deleted_ids"] == ["de1e7ed0-0000-4000-8000-000000000001"]
 
 
-def test_unreadable_deletion_history_blocks_mutations_and_the_list(client, tmp_path, monkeypatch):
+def test_unreadable_deletion_history_blocks_the_import_until_it_is_fixed(
+    client, tmp_path, monkeypatch
+):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice_records.json",
+        lambda: tmp_path / "practice.db",
     )
-    assert (
-        client.post(
-            "/api/v1/practice-records",
-            json={
-                "record_id": "cee70000-0000-4000-8000-000000000003",
-                "duration_seconds": 3,
-            },
-        ).status_code
-        == 201
+    (tmp_path / "practice_records.json").write_text(
+        '[{"id": "cee70000-0000-4000-8000-000000000003", '
+        '"timestamp": "2026-10-01T00:00:00+00:00", "duration_seconds": 3}]'
     )
     path = tmp_path / "practice_deleted_ids.json"
     path.write_text("{")
@@ -106,11 +105,13 @@ def test_unreadable_deletion_history_blocks_mutations_and_the_list(client, tmp_p
         assert response.status_code == 503
         assert response.json()["code"] == "practice_history_unreadable"
         assert response.json()["message"] == (
-            "Practice deletion history (practice_deleted_ids.json in the data folder) "
-            "could not be read. Restore it before changing practice records; removing it "
-            "lets deleted practice records be saved again."
+            "Practice history (practice_deleted_ids.json in the data folder) could not be "
+            "read, so it was not imported. Restore the file and reload the page; the import "
+            "then runs again."
         )
     assert path.read_text() == "{"
+    with closing(sqlite3.connect(tmp_path / "practice.db")) as conn:
+        assert conn.execute("SELECT count(*) FROM records").fetchone() == (0,)
     path.write_text("[]")
     assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
         "cee70000-0000-4000-8000-000000000003"

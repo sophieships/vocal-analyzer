@@ -52,7 +52,7 @@ def test_saving_a_recovered_take_whose_record_was_deleted_leaves_no_analysis(
 ):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice_records.json",
+        lambda: tmp_path / "practice.db",
     )
     server = _bridge(client)
     thread = threading.Thread(target=server.serve_forever, daemon=True)

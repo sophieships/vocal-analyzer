@@ -18,7 +18,7 @@ The installed app keeps everything on the computer that runs the server. There i
 | Windows | `%LOCALAPPDATA%\vocal-analyzer\vocal-analyzer` | the same folder |
 | Docker | `/data/vocal-analyzer` in the `vocal-data` volume | `/config/vocal-analyzer` in the `vocal-config` volume |
 
-The data folder holds every saved session (the recording, its result with any transcript, and the settings it was analysed with), speaker references, and practice records. A command-line analysis saves into the same folder unless you pass `--no-save`. The config folder holds `config.toml` and `preferences.json`. Downloaded models are kept in a cache folder, in Docker the `vocal-cache` volume; see [Transcription and alignment](/docs/transcription#first-use-downloads-the-model) and [Install and run](/docs/install#speaker-similarity-model). `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` move the folders ([Command line](/docs/cli#environment-variables)).
+The data folder holds every saved session (the recording, its result with any transcript, and the settings it was analysed with), speaker references, and practice records, which are kept in `practice.db` in the data folder. Older versions kept them in `practice_records.json` and `practice_deleted_ids.json`; the app copies both into `practice.db` when it starts and leaves the two files as they were, so an older version still shows the records saved before the switch. A command-line analysis saves into the same folder unless you pass `--no-save`. The config folder holds `config.toml` and `preferences.json`. Downloaded models are kept in a cache folder, in Docker the `vocal-cache` volume; see [Transcription and alignment](/docs/transcription#first-use-downloads-the-model) and [Install and run](/docs/install#speaker-similarity-model). `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` move the folders ([Command line](/docs/cli#environment-variables)).
 
 When speaker similarity is installed, each session also stores a speaker embedding: numbers that describe the voice, computed by the speaker model. A speaker reference stores only its embedding, not the recording it came from.
 
@@ -31,6 +31,7 @@ There is no export button or backup file in the installed app. To keep a copy, o
 - **One session:** the × beside it in Studio's library deletes its result and its audio.
 - **A speaker reference:** delete it under Settings → **Speaker references**. Sessions already analysed against it are kept.
 - **Failed analyses** are deleted with their audio after 14 days. `errored_job_retention_days` changes this, and `0` turns it off ([Command line](/docs/cli#the-config-file)).
+- **A practice record:** the delete control on its row in Home's **Recordings**. Practice records are kept until you delete them.
 - **A Practice take you haven't saved or discarded** is deleted after 30 minutes, and when the server restarts.
 - **Everything:** delete the folders, or in Docker run `docker compose down -v`, which deletes all three volumes, including the downloaded models.
 

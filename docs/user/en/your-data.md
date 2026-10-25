@@ -6,7 +6,7 @@ category: how-to
 
 # Keep your data
 
-This page is about the browser version. The installed app keeps its data in a folder on the computer that runs it instead, and its own guide describes that folder.
+This page is about the browser version. The installed app keeps its data in a folder on the computer that runs it instead, with practice records in `practice.db`, and its own guide describes that folder.
 
 ## Where it lives
 

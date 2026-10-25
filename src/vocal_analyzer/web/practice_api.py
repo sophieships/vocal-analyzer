@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
@@ -11,6 +12,7 @@ from starlette.responses import Response
 
 from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
+from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.practice import (
     PracticeRecordCreate,
@@ -29,7 +31,6 @@ from vocal_analyzer.web.errors import (
     RaisedApiError,
 )
 from vocal_analyzer.web.practice_records import (
-    PracticeHistoryUnreadableError,
     PracticeRecordConflictError,
     PracticeRecordDeletedError,
     append_practice_record,
@@ -45,11 +46,11 @@ logger = logging.getLogger(__name__)
 @practice_router.get("/practice-records", response_model=PracticeRecordList)
 async def list_practice_records() -> PracticeRecordList:
     """List lightweight practice records (newest first) for Home's progress, and
-    the ids of deleted records. An unreadable deletion history
-    (``practice_deleted_ids.json``) answers 503.
+    the ids of deleted records. A former practice file that cannot be imported
+    answers 503 ``practice_history_unreadable``, as do create and delete.
 
-    Reads and parses the practice-records file, so the blocking work runs in a
-    worker thread to keep the event loop free (same rationale as list_sessions).
+    Reads ``practice.db``, so the blocking work runs in a worker thread to keep
+    the event loop free (same rationale as list_sessions).
     """
     return await asyncio.to_thread(_list_practice_records_sync)
 
@@ -78,9 +79,7 @@ async def create_practice_record(
     baseline / benchmarks (decision #10). A ``record_id`` already stored
     answers 200 with the stored row when the body matches it and 409
     ``practice_record_conflict`` when it does not. A ``record_id`` that was
-    deleted answers 409 ``practice_record_deleted`` and writes nothing. An
-    unreadable deletion history (``practice_deleted_ids.json``) answers 503
-    ``practice_history_unreadable``.
+    deleted answers 409 ``practice_record_deleted`` and writes nothing.
     """
     timestamp = datetime.now(UTC).isoformat()
     try:
@@ -148,7 +147,7 @@ async def create_practice_record(
                 status=409,
             ),
         ) from exc
-    except OSError as exc:
+    except (OSError, sqlite3.Error) as exc:
         logger.error("Failed to persist practice record: %s", exc)
         raise RaisedApiError(
             ApiError(
@@ -170,8 +169,6 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
     separate resource the client deletes via DELETE /sessions/{id} (Home's
     delete does both when the row is linked). The id is added to the deletion
     history so a later create for it answers 409 ``practice_record_deleted``.
-    An unreadable deletion history (``practice_deleted_ids.json``) answers 503
-    ``practice_history_unreadable`` for every id.
     """
     try:
         removed = delete_practice_record(record_id)
@@ -179,7 +176,7 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
         raise RaisedApiError(
             ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
         ) from exc
-    except OSError as exc:
+    except (OSError, sqlite3.Error) as exc:
         # Same contract as the POST sibling: disk trouble is a structured,
         # logged 500 — not a bare framework traceback.
         logger.error("Failed to delete practice record %s: %s", record_id, exc)

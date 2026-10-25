@@ -3584,7 +3584,7 @@ def test_held_take_has_full_uuid_before_copy(client, monkeypatch, tmp_path):
 
 
 def test_oversized_context_anchor_rejected_before_write(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     context["target"]["anchor_hz"] = 10**400
