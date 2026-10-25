@@ -4,7 +4,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 
 ## Library
 - Routes: `#studio` is the library, full width at every width. `#studio/<id>` is one reading. Opening Studio never opens the latest recording by itself; a "Latest: …" link at the top of the library opens it.
-- Grouped by week (This week / Last week / Earlier), newest first, day in each row.
+- Grouped by week (This week / Last week / Earlier), newest first, day in each row. Weeks are ISO weeks starting Monday (Sophie, 2026-10-24 on #899).
 - Search over names and transcript words; one filter: All / Recordings / Practice.
 - Rows: name, date sentence, inline pitch band-scale, value in status ink, always-visible overflow.
 - Selection = open one reading. Multi-pick exists only for Compare: numbered pick circles, footer names the two takes by date.
@@ -22,7 +22,8 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 
 ## Phone reading
 - Fold target: in the installed app on 390×844 (iPhone 13 Pro), at 100 % and at 125 % text (Safari page zoom at 125 %), the headline, provenance and all three band-scales fit above the docked player. In Safari outside the installed app the page may scroll. Budgets, estimated until #1085 measures them: headline 20 px, the 48 px hero track, the recording name in the header (so the page title is one line), reference words folded into the honesty line ("shaded light to dark: masculine, androgynous, feminine").
-- Timeline: Phrase zoom by default with the playhead fixed in the centre; lanes scroll under it, so a horizontal swipe scrubs and a vertical swipe scrolls the page. Pinch changes the window (≈4 s to the whole take). Edge fades signal more content; the overview strip shows and drags the window. Words readable at ~95 px per second.
+- No timeline on phones in this wave (Sophie, 2026-10-24 on #899): the phrase cards and the transcript carry the reading. The phone timeline below is kept for a later wave.
+- Timeline (later wave): Phrase zoom by default with the playhead fixed in the centre; lanes scroll under it, so a horizontal swipe scrubs and a vertical swipe scrolls the page. Pinch changes the window (≈4 s to the whole take). Edge fades signal more content; the overview strip shows and drags the window. Words readable at ~95 px per second.
 
 ## One tap away: Everything measured
 - Families: Pitch, Resonance, Weight & quality, Spectral & sibilants, then Vowels (F1×F2 scatter + per-vowel F2 bars, resonance hue only), Not measured (name + reason), How this was measured (analysis settings live here, not as cells).
