@@ -1,6 +1,6 @@
 # Vocal Analyzer — design system (Session 0)
 
-This file is the foundation for every later design session and for the implementation session. The component sheet that goes with it is the Design canvas "Vocal Analyzer — design system" (sixteen artboards, numbered to match the sections below). `tokens.css` beside this file holds every value in this document as CSS custom properties; the canvas prints the same file on its last board.
+This file is the foundation for every later design session and for the implementation session. The component sheet that goes with it is the Design canvas "Vocal Analyzer — design system" (sixteen artboards, numbered to match the sections below). [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css) holds every value in this document as CSS custom properties; the canvas prints the 17 Oct export of that file on its last board.
 
 Revision 1 (same day): the accent is now ink rather than iris; readings sit on the page and only actionable things are cards; the near state is defined by the analyzer's per-metric margin; Lucide is the icon set; a tokens page was added.
 

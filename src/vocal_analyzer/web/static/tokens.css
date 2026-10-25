@@ -75,3 +75,97 @@
   --grain: 0.05;
   --vignette: rgba(120, 110, 90, 0.05);
 }
+
+/* ---------------------------------------------------------------------------
+   Redesign tokens (docs/design/redesign/). Each name is the code syntax of a
+   variable in the Figma Design System. They sit beside the shipped tokens
+   above until the last redesigned surface ships; docs/design/design-system.md
+   maps old names to new. Three names carry a `va-` prefix because Tailwind
+   emits a variable of the same name that its utilities read: --va-radius-sm,
+   --va-radius-xs and --va-font-sans. --va-line is the Figma `line`.
+   Canvas colours stay solid 6-digit hex; translucent tokens are rgba().
+   --------------------------------------------------------------------------- */
+:root {
+  /* type: font shorthands; numbers set font-variant-numeric: var(--font-numeric) */
+  --va-font-sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --font-numeric: tabular-nums lining-nums;
+  --text-live: 500 96px/1 var(--va-font-sans);
+  --text-hnum: 600 44px/1.05 var(--va-font-sans);
+  --text-cell: 600 24px/1.2 var(--va-font-sans);
+  --text-page: 600 28px/1.2 var(--va-font-sans);
+  --text-section: 600 20px/1.3 var(--va-font-sans);
+  --text-body: 400 16px/1.5 var(--va-font-sans);
+  --text-caption: 400 14px/1.45 var(--va-font-sans);
+  --text-label: 500 13px/1.3 var(--va-font-sans);
+  --tracking-live: -0.02em; --tracking-display: -0.01em;
+
+  /* space */
+  --space-0-5: 2px; --space-0-75: 3px; --space-1: 4px; --space-1-5: 6px; --space-2: 8px;
+  --space-2-5: 10px; --space-3: 12px; --space-3-5: 14px; --space-4: 16px; --space-4-5: 18px;
+  --space-5: 20px; --space-5-5: 22px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --space-9: 36px; --space-10: 40px; --space-12: 48px; --space-14: 56px;
+  --space-safe-bottom: max(34px, env(safe-area-inset-bottom)); /* phone sheets */
+
+  /* shape and frame */
+  --va-radius-xs: 3px; --radius-lane: 6px; --va-radius-sm: 8px; --radius-segment: 9px;
+  --radius-control: 12px; --radius-zone: 12px; --radius-card: 16px; --radius-pill: 999px;
+  --control-h: 44px; --control-h-dense: 40px; --target-min: 44px;
+  --header-h: 64px; --header-h-phone: 56px; --tabbar-h: 84px;
+  --content-max: 1120px; --gutter: 16px; --gutter-wide: 80px; --grid-gap: 24px;
+  --underline-offset: 3px; --underline-thickness: 1.5px;
+
+  /* band-scale geometry (inline, standing, hero, live) */
+  --bs-inline-h: 24px; --bs-inline-rail: 4px; --bs-inline-band: 10px; --bs-inline-dot: 12px; --bs-inline-ring: 2px;
+  --bs-standing-h: 48px; --bs-standing-rail: 6px; --bs-standing-band: 16px; --bs-standing-dot: 18px; --bs-standing-ring: 3px; --bs-standing-ref: 5px;
+  --bs-hero-h: 72px; --bs-hero-rail: 8px; --bs-hero-band: 26px; --bs-hero-dot: 30px; --bs-hero-ring: 3px; --bs-hero-ref: 8px;
+  --bs-connector: 2px; --bs-live-dot: 28px; --bs-live-guide-alpha: .35; --bs-live-trace-alpha: .8;
+
+  /* charts, motion, focus */
+  --chart-line: 2.5px; --chart-playhead: 2px; --chart-older-take-alpha: .45; --chart-dash: 5 5;
+  --ease: cubic-bezier(.2,.7,.2,1); --dur-fill: 160ms; --dur-sheet: 220ms; --undo-window: 8000ms;
+  --shadow-focus: 0 0 0 2px var(--surface-0), 0 0 0 4px var(--accent-ink);
+}
+@media (min-width: 1024px) {
+  :root { --text-live: 500 128px/1 var(--va-font-sans); }
+}
+@media (max-width: 639px) {
+  :root { --text-hnum: 600 34px/1.05 var(--va-font-sans); --text-page: 600 24px/1.2 var(--va-font-sans); }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fill: 0ms; --dur-sheet: 0ms; }
+}
+
+:root,
+[data-theme="dark"] {
+  --surface-0: #141319; --surface-1: #1d1c24; --surface-2: #28272f; --va-line: #36353f;
+  --text-1: #f1eff4; --text-2: #b4b1bc; --text-3: #948f9c;
+  --accent-ink: #f1eff4; --accent-fill: #f1eff4; --accent-on: #141319; /* the accent is ink */
+  --error-ink: #ff8e86; --error-fill: #5a2a2b;
+  --status-in-ink: #8fd0ab; --status-in-fill: #2a4a3b;
+  --status-near-ink: #b4b1bc; --status-near-fill: #3a3944;
+  --status-out-ink: #a7abdd; --status-out-fill: #383c5c;
+  --metric-pitch-ink: #72c9ec; --metric-pitch-line: #72c9ec; --metric-pitch-fill: rgba(114,201,236,.16);
+  --metric-resonance-ink: #e5c062; --metric-resonance-line: #e5c062; --metric-resonance-fill: rgba(229,192,98,.16);
+  --metric-expressiveness-ink: #de93c7; --metric-expressiveness-line: #de93c7; --metric-expressiveness-fill: rgba(222,147,199,.16);
+  --ref-1: rgba(255,255,255,.06); --ref-2: rgba(255,255,255,.11); --ref-3: rgba(255,255,255,.17);
+  --band-lane: rgba(255,255,255,.09); --scrim: rgba(8,8,12,.55);
+  --gauge-bed: transparent; --gauge-zone-edge: transparent; --gauge-marker-ring: var(--surface-0);
+  --shadow-raise: 0 1px 2px rgba(0,0,0,.30); --shadow-sheet: 0 12px 40px rgba(0,0,0,.40); --shadow-fab: 0 6px 18px rgba(0,0,0,.45);
+}
+
+[data-theme="light"] {
+  --surface-0: #f2f1f6; --surface-1: #ffffff; --surface-2: #e8e6ee; --va-line: #d6d3de;
+  --text-1: #1b1a21; --text-2: #56545f; --text-3: #66636f;
+  --accent-ink: #1b1a21; --accent-fill: #1b1a21; --accent-on: #ffffff;
+  --error-ink: #be2f3a; --error-fill: #fbe3e4;
+  --status-in-ink: #266a4b; --status-in-fill: #c4e2d2;
+  --status-near-ink: #66636f; --status-near-fill: #e4e2e9;
+  --status-out-ink: #4f58a6; --status-out-fill: #dee0f4;
+  --metric-pitch-ink: #0a6c90; --metric-pitch-line: #1f8db8; --metric-pitch-fill: rgba(31,141,184,.14);
+  --metric-resonance-ink: #785700; --metric-resonance-line: #a47a05; --metric-resonance-fill: rgba(164,122,5,.14);
+  --metric-expressiveness-ink: #973c7c; --metric-expressiveness-line: #bb4f9b; --metric-expressiveness-fill: rgba(187,79,155,.14);
+  --ref-1: rgba(27,26,33,.05); --ref-2: rgba(27,26,33,.10); --ref-3: rgba(27,26,33,.16);
+  --band-lane: rgba(27,26,33,.07); --scrim: rgba(27,26,33,.35);
+  --gauge-bed: #ffffff; --gauge-zone-edge: rgba(38,106,75,.60); --gauge-marker-ring: var(--surface-1);
+  --shadow-raise: 0 1px 2px rgba(0,0,0,.12); --shadow-sheet: 0 12px 40px rgba(0,0,0,.18); --shadow-fab: 0 6px 18px rgba(0,0,0,.28);
+}

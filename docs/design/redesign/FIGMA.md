@@ -8,7 +8,7 @@ Folder: the maintainer's Figma folder (not public). Everything design-related in
 | Vocal Analyzer — App | Screens built from library instances, one page per surface (Home, Studio, Practice, Settings & first run, System states), plus Explorations and Archive. | (not public) |
 | Vocal Analyzer — Flows & feedback | FigJam: user flows, the feedback inbox and open questions. For thinking and sticky notes, not final designs. | (not public) |
 
-Source of truth: the spec in `docs/design/redesign/` (its `*.md` files and `tokens.css`) wins over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
+Source of truth: the spec in `docs/design/redesign/` and the token file [`src/vocal_analyzer/web/static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css) win over Figma. When the two disagree, fix Figma, or update the doc first and then Figma.
 
 ## How the folder is organised, and why
 
@@ -31,7 +31,7 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 
 ## Conventions in the files
 
-- Colours, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is the CSS name in `tokens.css` (for example `var(--status-in-fill)`).
+- Colours, spacing and radii are variables. The `Color` collection has Dark and Light modes. Each variable's Web code syntax is the CSS name in `src/vocal_analyzer/web/static/tokens.css` (for example `var(--status-in-fill)`), except the three names that file prefixes (README.md, "Token names that differ from Figma").
 - A frame switches theme by changing its variable mode (select the frame, then Layer panel → Apply variable mode). Screens are drawn once in Dark and copied into Light, never redrawn.
 - Components are named as in the component → class table in `README.md`, and each description names its CSS class. Variant properties use `Property=Value` (for example `Style=Primary, Size=Dense, State=Default`).
 - Text is set with text styles (Atkinson Hyperlegible Next) and never by hand.

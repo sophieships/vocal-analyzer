@@ -61,7 +61,7 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 *Icons.* Lucide, thirteen icons, shown on both themes on board 8.
 
-*Tokens.* Board 9 prints `tokens.css` with `:root[data-theme="dark"]` and `:root[data-theme="light"]` blocks and the type scale as variables, identical to the file beside this document.
+*Tokens.* Board 9 prints `tokens.css` with `:root[data-theme="dark"]` and `:root[data-theme="light"]` blocks and the type scale as variables, the 17 Oct export of [`static/tokens.css`](../../../src/vocal_analyzer/web/static/tokens.css).
 
 ## 9. For the next sessions
 
