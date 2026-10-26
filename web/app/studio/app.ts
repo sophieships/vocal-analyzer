@@ -269,7 +269,6 @@ function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
   const label = studioLibrary.labelOf(sessionId) || (opts && opts.errored ? 'failed analysis' : 'recording');
   pendingDeletes.defer({
     keys: ['session:' + sessionId],
-    kind: 'recording',
     label,
     hide() {
       const at = studioLibrary.indexOf(sessionId);

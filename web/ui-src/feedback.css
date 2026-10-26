@@ -1,0 +1,297 @@
+/*
+ * Feedback components (DESIGN-COMPONENTS.md §5, SYSTEM-STATES.md; the Design System file,
+ * page Feedback): Notice, Undo bar, the bottom sheet with its Confirm, action and Explain
+ * sheets, and the Evidence tier. Built by web/app/components/. Error is the only red.
+ */
+@layer components {
+  /* — Notice — */
+  .va-notice {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-3-5) var(--space-4);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-notice__icon {
+    color: var(--text-2);
+    padding-top: var(--space-0-5);
+  }
+  .va-notice--progress .va-notice__icon {
+    color: var(--accent-ink);
+  }
+  .va-notice--error {
+    border-color: transparent;
+    background: var(--error-fill);
+    color: var(--error-ink);
+  }
+  .va-notice--error .va-notice__icon {
+    color: var(--error-ink);
+  }
+  .va-notice__text {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .va-notice__title {
+    font: 600 1rem / 1.35 var(--va-font-sans);
+  }
+  .va-notice__caption,
+  .va-notice__body {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-notice--error .va-notice__caption,
+  .va-notice--error .va-notice__body {
+    color: var(--error-ink);
+  }
+  .va-notice__body ul {
+    display: grid;
+    gap: var(--space-1);
+    margin: var(--space-1) 0 0;
+    padding-left: var(--space-5);
+    list-style: disc;
+  }
+  .va-notice__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  /* An app-level notice sits at the top of the surface, in the page frame. */
+  .va-app-notice {
+    max-width: calc(var(--content-max) + 2 * var(--gutter-wide));
+    margin: var(--space-4) auto 0;
+    padding: 0 var(--gutter-wide);
+  }
+
+  /* — Undo bar: one for the page, with a 3 px life line over --undo-window — */
+  .va-undo {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+    z-index: 55;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    width: max-content;
+    max-width: calc(100vw - 2 * var(--gutter));
+    transform: translateX(-50%);
+    overflow: hidden;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    color: var(--text-1);
+    box-shadow: var(--shadow-sheet);
+    font: var(--text-body);
+    font-family: var(--va-font-sans);
+  }
+  .va-undo[hidden] {
+    display: none;
+  }
+  .va-undo__text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .va-undo__life {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: var(--text-2);
+    transform-origin: left;
+    animation: va-undo-life var(--undo-window) linear forwards;
+  }
+  .va-undo[data-held] .va-undo__life {
+    animation-play-state: paused;
+  }
+  @keyframes va-undo-life {
+    to { transform: scaleX(0); }
+  }
+
+  /* — Bottom sheet, and the popover it becomes on desktop — */
+  .va-sheet-layer {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+  }
+  .va-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+  .va-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    gap: var(--space-3);
+    max-height: 85vh;
+    overflow-y: auto;
+    padding: var(--space-2-5) var(--space-5) max(var(--space-7), var(--space-safe-bottom));
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+    background: var(--surface-1);
+    color: var(--text-1);
+    box-shadow: var(--shadow-sheet);
+    font-family: var(--va-font-sans);
+    animation: va-sheet-in var(--dur-sheet) var(--ease);
+  }
+  .va-sheet:focus-visible {
+    outline: none;
+  }
+  @keyframes va-sheet-in {
+    from { transform: translateY(100%); }
+  }
+  .va-sheet__handle {
+    justify-self: center;
+    width: 36px;
+    height: 5px;
+    border-radius: var(--radius-pill);
+    background: var(--va-line);
+  }
+  .va-sheet--anchored {
+    top: var(--sheet-top, auto);
+    bottom: var(--sheet-bottom, auto);
+    left: var(--sheet-left);
+    right: auto;
+    width: 360px;
+    padding-bottom: var(--space-5);
+    border-radius: var(--radius-card);
+    animation: none;
+  }
+  .va-sheet-layer:has(.va-sheet--anchored) .va-scrim {
+    background: transparent;
+  }
+  .va-sheet--anchored .va-sheet__handle {
+    display: none;
+  }
+  .va-sheet__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--text-section);
+  }
+  .va-sheet__caption,
+  .va-sheet__body {
+    color: var(--text-2);
+    font: var(--text-body);
+  }
+  .va-confirm__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .va-confirm__actions .va-btn {
+    flex: 1 1 10rem;
+  }
+
+  /* — ⋯ action sheet — */
+  .va-menu {
+    display: grid;
+  }
+  .va-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    min-height: 52px;
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-control);
+    color: var(--text-1);
+    font: 500 1rem / 1.3 var(--va-font-sans);
+    text-align: left;
+  }
+  .va-menu-item .va-icon {
+    color: var(--text-2);
+  }
+  .va-menu-item:hover {
+    background: var(--surface-2);
+  }
+  .va-menu-item:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  /* — Explain sheet and the Evidence tier — */
+  .va-explain-sheet__dot {
+    width: 10px;
+    height: 10px;
+    border-radius: var(--radius-pill);
+  }
+  .va-explain-sheet__dot--pitch { background: var(--metric-pitch-ink); }
+  .va-explain-sheet__dot--resonance { background: var(--metric-resonance-ink); }
+  .va-explain-sheet__dot--expressiveness { background: var(--metric-expressiveness-ink); }
+  .va-explain-sheet__section {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--text-2);
+    font: var(--text-body);
+  }
+  .va-explain-sheet__section h3 {
+    color: var(--text-1);
+    font: var(--text-label);
+  }
+  .va-explain-sheet__section ul {
+    padding-left: var(--space-5);
+    list-style: disc;
+  }
+  .va-explain-sheet__links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .va-evidence {
+    display: grid;
+    gap: var(--space-1-5);
+  }
+  .va-evidence__strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .va-evidence__step {
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+  }
+  .va-evidence__step[data-lit] {
+    background: var(--text-1);
+  }
+  .va-evidence__label {
+    font: var(--text-label);
+  }
+  .va-evidence__sentence {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+}
+
+@layer utilities {
+  @media (max-width: 1023.98px) {
+    .va-app-notice {
+      padding: 0 var(--space-8);
+    }
+  }
+  @media (max-width: 639px) {
+    .va-app-notice {
+      padding: 0 var(--gutter);
+    }
+    /* A phone puts a notice's actions under its text, left-aligned. */
+    .va-notice {
+      grid-template-columns: auto 1fr;
+    }
+    .va-notice__actions {
+      grid-column: 2;
+    }
+  }
+}

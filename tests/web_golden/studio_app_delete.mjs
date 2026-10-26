@@ -20,7 +20,7 @@ exitOnUnhandledRejection();
 // gone even when the reconciling refresh fails (#347, #906).
 async function deleteOpenSession() {
   const server = new FakeServer(TWO);
-  const { window, doc, confirms, expireUndo } = await boot(server);
+  const { window, doc, expireUndo } = await boot(server);
   await setHash(window, "studio/s1");
   assert.deepStrictEqual(pressedRows(doc), ["s1"]);
 
@@ -28,7 +28,7 @@ async function deleteOpenSession() {
   server.library = new Error("network down");
   libRow(doc, "s1").querySelector(".lib-row-del").click();
   await drain();
-  assert.deepStrictEqual(confirms, [], "a delete does not ask first");
+  assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
   assert.strictEqual(libRow(doc, "s1"), null, "the row leaves at once");
   assert.deepStrictEqual(pressedRows(doc), [], "deleting the open session closes it");
@@ -36,7 +36,7 @@ async function deleteOpenSession() {
   const bar = undoBar(doc);
   assert.ok(bar, "the undo bar shows");
   assert.strictEqual(bar.getAttribute("role"), "status", "the bar is announced");
-  assert.strictEqual(bar.querySelector(".undo-bar-text").textContent, "Deleted \u201cs1.wav\u201d");
+  assert.strictEqual(bar.querySelector(".va-undo__text").textContent, "Deleted s1.wav");
   assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".lib-row-main"), "focus moves to the next row");
 
   await expireUndo();
@@ -110,12 +110,14 @@ async function deleteFailureRestoresRow() {
 // An errored row deletes through the same deferred path.
 async function deleteErrored() {
   const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
-  const { doc, confirms, expireUndo } = await boot(server);
+  const { doc, expireUndo } = await boot(server);
   erroredRow(doc, "e1").querySelector(".lib-row-del").click();
   await drain();
-  assert.deepStrictEqual(confirms, [], "a delete does not ask first");
+  assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
   assert.strictEqual(erroredRow(doc, "e1"), null, "the errored row leaves at once");
   assert.ok(undoBar(doc), "the undo bar shows");
+  // The rail is empty, so focus moves to Undo; the bar still runs out.
+  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"));
   server.library = { items: [], errored: [] };
   await expireUndo();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/e1"), 1, "the errored job is deleted");

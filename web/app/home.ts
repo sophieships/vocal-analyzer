@@ -654,7 +654,6 @@ function deleteSessionRow(sessionId: string, label: string, button: HTMLElement)
   var failed = state.errored[failedAt] || null;
   pendingDeletes.defer({
     keys: ["session:" + sessionId],
-    kind: "recording",
     label: label,
     hide: function () {
       var at = rowIndexOf(button);
@@ -703,7 +702,6 @@ function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null, butt
   var recordGone = false;
   pendingDeletes.defer({
     keys: ["practice:" + rec.id].concat(sessionId ? ["session:" + sessionId] : []),
-    kind: "practice",
     label: label,
     hide: function () {
       var at = rowIndexOf(button);

@@ -2,22 +2,23 @@
 //
 // A delete hides its row at once and shows the undo bar. The real delete
 // (ApplicationOperations' unchanged row-first delete) is sent only when the
-// bar expires, or at once when the page is hidden or unloaded. Undo cancels
-// it and restores the row. Nothing reaches storage until commit, so the
-// server's and the browser store's delete invariants are untouched (#906).
+// bar expires, at once when the page is hidden or unloaded or the route
+// changes, or when a second delete takes the bar. Undo cancels it and restores
+// the row. Nothing reaches storage until commit, so the server's and the
+// browser store's delete invariants are untouched (#906).
 //
 // The bar is one element for the whole page; routes are hash routes in one
-// document, so a pending delete survives navigation between surfaces.
-import { el } from './shared/dom-helpers';
+// document. Its timer pauses while the bar has focus or the pointer.
 import { applicationMode } from './application/bootstrap';
+import { confirmSheet } from './components/confirm-sheet';
+import { undoBar } from './components/undo-bar';
 
 const UNDO_DELAY_MS = 8000;
 
 interface DeferredDelete {
   /** Namespaced ids the item hides while pending, e.g. "session:<id>". */
   keys: string[];
-  kind: 'recording' | 'practice';
-  /** User text; rendered with textContent. */
+  /** User text naming what goes, e.g. "reading-week-3.wav" or "4 takes from today"; rendered with textContent. */
   label: string;
   /** Removes the row from the screen and moves focus. Runs after the bar shows. */
   hide(): void;
@@ -35,48 +36,55 @@ interface PendingDeletesEnv {
   delayMs: number;
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
+  now(): number;
   /** True when a deferred delete could not be sent, so the delete is confirmed and sent at once. */
   offline(): boolean;
-  confirm(message: string): boolean;
+  confirm(request: { title: string; body: string; confirmLabel: string }): Promise<boolean>;
 }
+
+const routeOf = (hash: string) => hash.replace(/^#/, '').split('/')[0];
 
 export function createPendingDeletes(env: PendingDeletesEnv) {
   const doc = env.document;
-  let batch: DeferredDelete[] = [];
+  let pending: DeferredDelete | null = null;
   const committing = new Set<DeferredDelete>();
   let timer: unknown = null;
+  let deadline = 0;
+  // The time left while the bar is held; null while the timer runs.
+  let heldRemaining: number | null = null;
   let focusAfterBar: HTMLElement | null = null;
+  let route = routeOf(env.window.location.hash);
 
-  const text = el('span', { class: 'undo-bar-text' });
-  const undoButton = el('button', {
-    class: 'btn-ghost rounded-lg px-3 h-8 text-xs undo-bar-btn',
-    text: 'Undo',
-    attrs: { type: 'button' },
-    on: { click: () => undo() },
-  });
-  const bar = el('div', {
-    class: 'undo-bar',
-    attrs: { role: 'status', hidden: '' },
-    children: [text, undoButton],
-  });
-  doc.body.appendChild(bar);
-
-  function message(items: DeferredDelete[]): string {
-    if (items.length === 1) return 'Deleted “' + items[0].label + '”';
-    const noun = items.every(item => item.kind === 'recording') ? ' recordings' : ' items';
-    return 'Deleted ' + items.length + noun;
-  }
+  const bar = undoBar({ onUndo: () => undo(), onHold: held => hold(held) });
+  doc.body.appendChild(bar.root);
 
   function stopTimer() {
     if (timer !== null) env.clearTimeout(timer);
     timer = null;
+    heldRemaining = null;
+  }
+
+  function startTimer(ms: number) {
+    deadline = env.now() + ms;
+    timer = env.setTimeout(() => { void expire(); }, ms);
+  }
+
+  function hold(held: boolean) {
+    if (held && timer !== null) {
+      const left = Math.max(0, deadline - env.now());
+      stopTimer();
+      heldRemaining = left;
+    } else if (!held && heldRemaining !== null) {
+      const left = heldRemaining;
+      heldRemaining = null;
+      startTimer(left);
+    }
   }
 
   // Hiding the bar must not drop keyboard focus on the page body.
   function hideBar() {
-    const hadFocus = bar.contains(doc.activeElement);
-    bar.setAttribute('hidden', '');
-    text.textContent = '';
+    const hadFocus = bar.root.contains(doc.activeElement);
+    bar.hide();
     if (hadFocus && focusAfterBar && focusAfterBar.isConnected) focusAfterBar.focus();
     focusAfterBar = null;
   }
@@ -88,78 +96,94 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     );
   }
 
-  // Items stay hidden (isPending) until their own commit settles.
-  function take(): DeferredDelete[] {
+  // The item stays hidden (isPending) until its own commit settles.
+  function take(): DeferredDelete | null {
     stopTimer();
-    const items = batch;
-    batch = [];
-    items.forEach(item => committing.add(item));
+    const item = pending;
+    pending = null;
+    if (item) committing.add(item);
     hideBar();
-    return items;
+    return item;
   }
 
-  /** Sends the pending deletes one after another, as the bar expires. */
+  /** Sends the pending delete as the bar expires. */
   async function expire(): Promise<void> {
     timer = null;
-    for (const item of take()) await settle(item, Promise.resolve().then(() => item.commit()));
+    const item = take();
+    if (item) await settle(item, Promise.resolve().then(() => item.commit()));
   }
 
   /**
-   * Sends every pending delete now. Each request starts before this returns,
-   * so a page being hidden or unloaded still gets them out.
+   * Sends the pending delete now. The request starts before this returns, so a
+   * page being hidden or unloaded still gets it out.
    */
   function flush(): Promise<void> {
-    const items = take();
-    return Promise.all(items.map(item => {
-      let started: Promise<void>;
-      try { started = item.commit(); } catch (error) { started = Promise.reject(error); }
-      return settle(item, started);
-    })).then(() => undefined);
+    const item = take();
+    if (!item) return Promise.resolve();
+    let started: Promise<void>;
+    try { started = item.commit(); } catch (error) { started = Promise.reject(error); }
+    return settle(item, started);
   }
 
   function undo() {
     stopTimer();
-    const items = batch;
-    batch = [];
+    const item = pending;
+    pending = null;
     hideBar();
-    items.forEach(item => item.restore());
+    item?.restore();
   }
 
-  /** Returns false when the person declined the offline confirm. */
-  function defer(item: DeferredDelete): boolean {
+  // Offline the bar cannot hold the delete, so the confirm sheet asks first.
+  async function deleteNow(item: DeferredDelete) {
+    const confirmed = await env.confirm({
+      title: 'Delete ' + item.label + '?',
+      body: "You're offline, so this delete can't wait to be undone: " + item.label + ' is deleted for good as soon as you confirm.',
+      confirmLabel: 'Delete now',
+    });
+    if (!confirmed) return;
+    committing.add(item);
+    item.hide();
+    await settle(item, item.commit());
+  }
+
+  /** One bar at a time: a second delete sends the first. */
+  function defer(item: DeferredDelete): void {
     if (env.offline()) {
-      if (!env.confirm('You are offline, so this delete cannot be undone. Delete “' + item.label + '” now?')) return false;
-      committing.add(item);
-      item.hide();
-      void settle(item, item.commit());
-      return true;
+      void deleteNow(item);
+      return;
     }
-    batch.push(item);
-    text.textContent = message(batch);
-    bar.removeAttribute('hidden');
+    void flush();
+    pending = item;
+    bar.show('Deleted ' + item.label);
     item.hide();
     const active = doc.activeElement as HTMLElement | null;
-    if (active && active !== doc.body && !bar.contains(active)) focusAfterBar = active;
-    stopTimer();
-    timer = env.setTimeout(() => { void expire(); }, env.delayMs);
-    return true;
+    if (active && active !== doc.body && !bar.root.contains(active)) focusAfterBar = active;
+    if (bar.isHeld()) heldRemaining = env.delayMs;
+    else startTimer(env.delayMs);
   }
 
   function isPending(key: string): boolean {
     const holds = (item: DeferredDelete) => item.keys.includes(key);
-    return batch.some(holds) || [...committing].some(holds);
+    return (pending !== null && holds(pending)) || [...committing].some(holds);
   }
 
   /** Focuses the first button of the row now at `index`, or Undo when no row is left. */
   function focusRowAt(rows: ArrayLike<Element>, index: number) {
     const row = rows.length ? rows[Math.min(Math.max(index, 0), rows.length - 1)] : null;
     const target = row && row.querySelector<HTMLElement>('button, a[href]');
-    (target || undoButton).focus();
+    if (target) target.focus();
+    else bar.focusUndo();
   }
 
   env.window.addEventListener('pagehide', () => { void flush(); });
   doc.addEventListener('visibilitychange', () => {
     if (doc.visibilityState === 'hidden') void flush();
+  });
+  // Leaving the screen sends the delete; a sub-route of the same screen does not.
+  env.window.addEventListener('hashchange', () => {
+    const next = routeOf(env.window.location.hash);
+    if (next !== route) void flush();
+    route = next;
   });
 
   return { defer, undo, flush, isPending, focusRowAt };
@@ -173,7 +197,8 @@ export const pendingDeletes: PendingDeletes = createPendingDeletes({
   delayMs: UNDO_DELAY_MS,
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: handle => window.clearTimeout(handle as number),
+  now: () => Date.now(),
   // The browser build stores locally and works offline; the server build cannot reach its server.
   offline: () => applicationMode === 'http' && window.navigator.onLine === false,
-  confirm: message => window.confirm(message),
+  confirm: request => confirmSheet(request),
 });

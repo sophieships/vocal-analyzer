@@ -29,7 +29,6 @@
 //                                      // (e.g. expanding a practice cluster)
 //     "routes": [{ "method": "DELETE", "url": "/api/v1/sessions/s1",
 //                  "status": 204, "body": {...} }],  // optional, see scenario-fetch.mjs
-//     "confirm": true,                // optional: window.confirm's answer
 //     A step {"undo": "expire"} fires the undo bar's 8 s timer, so a deferred
 //     delete is sent; {"undo": "click"} presses the bar's Undo.
 //     "expectConsole": ["substring"], // optional: warnings the scenario must emit
@@ -115,7 +114,6 @@ async function buildJsdom(bodies, options = {}) {
       // jsdom has no structuredClone; the preferences store clones the
       // document for optimistic writes.
       window.structuredClone = structuredClone;
-      if ("confirm" in options) window.confirm = () => options.confirm;
       {
         const realSetTimeout = window.setTimeout.bind(window);
         const realClearTimeout = window.clearTimeout.bind(window);
@@ -298,7 +296,7 @@ async function runStep(window, controls, paint, step, scenarioPath) {
     controls.undoTimers.clear();
     timers.forEach((fire) => fire());
   } else if (step.undo === "click") {
-    const button = window.document.querySelector(".undo-bar:not([hidden]) button");
+    const button = window.document.querySelector(".va-undo:not([hidden]) button");
     if (!button) throw new Error(`undo click found no undo bar in ${scenarioPath}`);
     button.click();
   } else if (step.routes) {
@@ -371,7 +369,6 @@ async function renderScenario(scenarioPath) {
     routes: [...(scenario.routes || [])],
     expectConsole: scenario.expectConsole || [],
   };
-  if ("confirm" in scenario) options.confirm = scenario.confirm;
   const dom = await buildJsdom(bodies, options);
   const { window } = dom;
   try {
