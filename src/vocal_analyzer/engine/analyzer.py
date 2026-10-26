@@ -74,7 +74,7 @@ from vocal_analyzer.engine.voice_quality_correction import (
     harmonic_skip_reason,
 )
 from vocal_analyzer.models.profiles import (
-    DEFAULT_PROFILE_KEY,
+    LEGACY_RESULT_PROFILE_KEY,
     get_profile,
     validate_profile_key,
 )
@@ -125,7 +125,7 @@ class AnalysisConfig:
     # Goal profile selects which reference bands the renderer overlays
     # on the measurements. Acoustic extraction is unaffected. See
     # `vocal_analyzer.models.profiles`.
-    goal_profile: str = DEFAULT_PROFILE_KEY
+    goal_profile: str = LEGACY_RESULT_PROFILE_KEY
     sibilant_method: SibilantAnalysisMethod = DEFAULT_SIBILANT_METHOD
     # Default "off" because the similarity metric needs both a user-supplied
     # ONNX model and a named enrollment to produce output; shipping "cosine"

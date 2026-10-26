@@ -65,3 +65,26 @@ def opt_rating(value: object, *, field: str) -> int | None:
 def opt_str(value: object) -> str | None:
     """An optional string field: None stays None, anything else is stringified."""
     return None if value is None else str(value)
+
+
+def deserialize_optional_f3(value: float | None) -> float | None:
+    """Normalize legacy F3 sentinels to an explicit missing value."""
+    if value in (None, 0.0):
+        return None
+    return value
+
+
+def deserialize_optional_positive(value: float | None) -> float | None:
+    """Normalize optional positive-only metrics to an explicit missing value."""
+    if value is None or value <= 0:
+        return None
+    return value
+
+
+def deserialize_optional_finite(value: float | None) -> float | None:
+    """Normalize optional finite metrics to an explicit missing value."""
+    if value is None:
+        return None
+    if not math.isfinite(value):
+        return None
+    return value

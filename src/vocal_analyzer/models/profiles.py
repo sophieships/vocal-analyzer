@@ -241,7 +241,15 @@ BUILTIN_PROFILES: Mapping[str, VoiceGoalProfile] = MappingProxyType(
     }
 )
 
-DEFAULT_PROFILE_KEY = FEMININE_REFERENCE.key
+# The profile a stored result carries when its payload has no ``goal_profile``
+# key, and the engine's default. Results analyzed under it omit the key, so it
+# must stay feminine for stored history and benchmark baselines to read back
+# unchanged. It is not the default for a person who has not chosen a goal.
+LEGACY_RESULT_PROFILE_KEY = FEMININE_REFERENCE.key
+
+# The profile for a person who has not chosen a goal: no reference bands and
+# no reference labels until they pick one.
+UNCHOSEN_PROFILE_KEY = CUSTOM_TRACKING_ONLY.key
 
 
 def validate_profile_key(key: str) -> str:

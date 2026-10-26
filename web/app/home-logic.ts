@@ -98,3 +98,12 @@ export function recordingsStatus(count: number, date: Date | string | number) {
   var mm = String(d.getMinutes()).padStart(2, "0");
   return n + " " + noun + ", updated " + hh + ":" + mm;
 }
+
+// "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
+// Spans under two days read "recently" (no "over 1 days"); weeks only from a
+// true fortnight so a 12-day span isn't overstated as "2 weeks".
+export function trendSpanLabel(days: number) {
+  if (!days || days < 2) return "recently";
+  if (days < 14) return "over " + days + " days";
+  return "over " + Math.round(days / 7) + " weeks";
+}

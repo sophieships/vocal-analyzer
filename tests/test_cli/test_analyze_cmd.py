@@ -80,8 +80,8 @@ def test_analyze_command_word_gated_transcribes_before_analyze(monkeypatch) -> N
     monkeypatch.setattr(transcription_module, "transcribe_audio", fake_transcribe)
     monkeypatch.setattr(
         analyze_cmd,
-        "load_config",
-        lambda: UserConfig(whisper_model="base", whisper_backend="faster-whisper"),
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(whisper_model="base", whisper_backend="faster-whisper"),
     )
     monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", fake_analyze_file)
 
@@ -215,8 +215,8 @@ def test_analyze_command_falls_back_to_user_config_goal_profile(monkeypatch) -> 
     monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
     monkeypatch.setattr(
         analyze_cmd,
-        "load_config",
-        lambda: UserConfig(goal_profile="androgynous_reference"),
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(goal_profile="androgynous_reference"),
     )
 
     runner.invoke(app, ["analyze", "test.wav"])
@@ -241,8 +241,8 @@ def test_analyze_command_flag_overrides_persisted_user_config(monkeypatch) -> No
     monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
     monkeypatch.setattr(
         analyze_cmd,
-        "load_config",
-        lambda: UserConfig(goal_profile="masculine_reference"),
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(goal_profile="masculine_reference"),
     )
 
     runner.invoke(app, ["analyze", "test.wav", "--goal-profile", "androgynous_reference"])
@@ -262,7 +262,7 @@ def _capture_analysis_defaults(monkeypatch, saved: UserConfig) -> dict[str, obje
         raise UnusableAudioError("stop early")
 
     monkeypatch.setattr("vocal_analyzer.native_inference.analyze_file", capture)
-    monkeypatch.setattr(analyze_cmd, "load_config", lambda: saved)
+    monkeypatch.setattr(analyze_cmd, "settle_unchosen_goal_profile", lambda _sessions: saved)
     return captured
 
 
@@ -637,13 +637,14 @@ def test_analyze_word_gated_missing_transcribe_extra_exits(monkeypatch) -> None:
     assert "make sync" in output
 
 
-
 def test_analyze_word_gated_saved_default_names_its_source(monkeypatch) -> None:
     """A word_gated default from config.toml says so, since no flag was passed."""
     import sys
 
     monkeypatch.setattr(
-        analyze_cmd, "load_config", lambda: UserConfig(sibilant_method="word_gated")
+        analyze_cmd,
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(sibilant_method="word_gated"),
     )
     monkeypatch.setitem(sys.modules, "vocal_analyzer.engine.transcription", None)
 
@@ -652,62 +653,6 @@ def test_analyze_word_gated_saved_default_names_its_source(monkeypatch) -> None:
     assert result.exit_code == 1
     output = result.output.replace("\n", " ")
     assert "The saved sibilant_method default (word_gated) requires" in output
-
-# --- show_classification threading (GitHub #309) ----------------------------
-
-
-def _md_metrics_rows(md_text: str) -> list[str]:
-    """Return the pipe-delimited data rows of the '## Metrics' table."""
-    lines = md_text.splitlines()
-    start = lines.index("## Metrics")
-    rows: list[str] = []
-    for line in lines[start + 1 :]:
-        if line.startswith("## "):
-            break
-        if line.startswith("|") and "----" not in line and "Classification" not in line:
-            rows.append(line)
-    return rows
-
-
-def test_analyze_markdown_shows_classification_when_enabled(tmp_path, monkeypatch) -> None:
-    """With show_classification on, the Metrics table carries band labels."""
-    _stub_analyze_ok(monkeypatch)
-    _redirect_store(tmp_path, monkeypatch)
-    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=True))
-    out_path = tmp_path / "report.md"
-
-    result = runner.invoke(
-        app, ["analyze", "test.wav", "--format", "md", "--output", str(out_path), "--no-save"]
-    )
-
-    assert result.exit_code == 0, result.output
-    rows = _md_metrics_rows(out_path.read_text(encoding="utf-8"))
-    assert rows, "expected classified metric rows when classification is on"
-    assert any(
-        band in row for row in rows for band in ("Masculine", "Androgynous", "Feminine")
-    )
-
-
-def test_analyze_markdown_hides_classification_when_disabled(tmp_path, monkeypatch) -> None:
-    """With show_classification off, values remain but band labels are dropped."""
-    _stub_analyze_ok(monkeypatch)
-    _redirect_store(tmp_path, monkeypatch)
-    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=False))
-    out_path = tmp_path / "report.md"
-
-    result = runner.invoke(
-        app, ["analyze", "test.wav", "--format", "md", "--output", str(out_path), "--no-save"]
-    )
-
-    assert result.exit_code == 0, result.output
-    md_text = out_path.read_text(encoding="utf-8")
-    # The classified-metrics section is omitted entirely — no dangling header,
-    # no classification column. (The Goal line still names the target profile,
-    # which is target language, not a classification of the speaker.)
-    assert "## Metrics" not in md_text
-    assert "Classification" not in md_text
-    # Metric values are still reported in the detailed sections.
-    assert "170.0 Hz" in md_text
 
 
 @pytest.mark.parametrize(

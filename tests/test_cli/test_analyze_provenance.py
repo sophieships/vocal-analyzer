@@ -35,6 +35,11 @@ def _printed_report(output: str) -> dict:
 
 def test_json_output_and_saved_session_carry_the_same_block(tmp_path, monkeypatch) -> None:
     store = _redirect_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        analyze_cmd,
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(goal_profile="feminine_reference", goal_profile_chosen=True),
+    )
 
     result = runner.invoke(
         app, ["analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json"]
@@ -65,7 +70,12 @@ def test_json_output_and_saved_session_carry_the_same_block(tmp_path, monkeypatc
     assert jobs[0].result == report
 
 
-def test_block_records_the_saved_band_overrides() -> None:
+def test_block_records_the_saved_band_overrides(monkeypatch) -> None:
+    monkeypatch.setattr(
+        analyze_cmd,
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(goal_profile="feminine_reference", goal_profile_chosen=True),
+    )
     save_preferences(Preferences(target_overrides={"pitch": TargetOverride(low=150.0, high=190.0)}))
 
     result = runner.invoke(
@@ -92,8 +102,19 @@ def test_input_hash_is_of_the_file_as_given_before_decoding() -> None:
 
 
 def test_hidden_classification_changes_the_report_not_the_stamp(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(
+        analyze_cmd,
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(goal_profile="feminine_reference", goal_profile_chosen=True),
+    )
     store = _redirect_store(tmp_path, monkeypatch)
-    monkeypatch.setattr(analyze_cmd, "load_config", lambda: UserConfig(show_classification=False))
+    monkeypatch.setattr(
+        analyze_cmd,
+        "settle_unchosen_goal_profile",
+        lambda _sessions: UserConfig(
+            goal_profile="feminine_reference", goal_profile_chosen=True, show_classification=False
+        ),
+    )
     out_path = tmp_path / "report.md"
 
     result = runner.invoke(

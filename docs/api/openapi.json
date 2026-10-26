@@ -64,6 +64,21 @@
             "title": "Goal Profile Chosen",
             "type": "boolean"
           },
+          "goal_profile_origin": {
+            "anyOf": [
+              {
+                "enum": [
+                  "legacy_default",
+                  "tracking_default"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Profile Origin"
+          },
           "show_classification": {
             "title": "Show Classification",
             "type": "boolean"

@@ -24,8 +24,6 @@ from vocal_analyzer.models.results import (
     VowelClassSummary,
     VowelSegment,
     WholeRecordingFormantAnalysis,
-    _deserialize_optional_finite,
-    _deserialize_optional_positive,
 )
 
 
@@ -1548,21 +1546,6 @@ def test_analysis_result_prefers_voice_quality_payload_over_legacy_alias() -> No
         preferred_metric="corrected_h1_h2",
     )
     assert result.spectral_tilt == 4.8
-
-
-def test_deserialize_optional_positive_normalizes_sentinels() -> None:
-    assert _deserialize_optional_positive(None) is None
-    assert _deserialize_optional_positive(0.0) is None
-    assert _deserialize_optional_positive(-5.0) is None
-    assert _deserialize_optional_positive(5250.0) == 5250.0
-
-
-def test_deserialize_optional_finite_normalizes_non_finite_values() -> None:
-    assert _deserialize_optional_finite(None) is None
-    assert _deserialize_optional_finite(float("nan")) is None
-    assert _deserialize_optional_finite(float("inf")) is None
-    assert _deserialize_optional_finite(float("-inf")) is None
-    assert _deserialize_optional_finite(-2.5) == -2.5
 
 
 @pytest.mark.parametrize("mean_db", [float("nan"), float("inf"), float("-inf")])

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -24,6 +24,9 @@ class AppConfigView(BaseDTO):
     supported_backends: tuple[str, ...]
     goal_profile: str
     goal_profile_chosen: bool
+    # "legacy_default" while the feminine profile written for someone who never
+    # chose a goal is unconfirmed; Home asks them once.
+    goal_profile_origin: Literal["legacy_default", "tracking_default"] | None = None
     show_classification: bool
     # Which optional features are actually installed/available on this host,
     # computed per request via importlib.util.find_spec. Frontend consumption

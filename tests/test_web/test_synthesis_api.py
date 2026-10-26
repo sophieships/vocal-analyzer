@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
@@ -33,6 +34,11 @@ def client(tmp_path, monkeypatch):
         store.create(
             Job.new(id=session_id, label="Invalid").with_updates(status="done", result=result)
         )
+    # The target sketch is built from the goal's pitch band, which tracking
+    # only does not have.
+    config_path = tmp_path / "config.toml"
+    monkeypatch.setattr("vocal_analyzer.config.get_config_path", lambda: config_path)
+    persist_config_update(goal_profile="feminine_reference", path=config_path)
     return TestClient(create_app(), raise_server_exceptions=False)
 
 

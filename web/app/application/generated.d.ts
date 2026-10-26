@@ -194,6 +194,7 @@ export type NumFrames = number;
 export type VowelFormants = VowelFormant[];
 export type GoalProfile1 = string;
 export type GoalProfileChosen = boolean;
+export type GoalProfileOrigin = ("legacy_default" | "tracking_default") | null;
 export type ShowClassification = boolean;
 export type SupportedBackends = string[];
 export type SupportedModels = string[];
@@ -2051,6 +2052,7 @@ export interface AppConfigView {
   capabilities: Capabilities;
   goal_profile: GoalProfile1;
   goal_profile_chosen: GoalProfileChosen;
+  goal_profile_origin?: GoalProfileOrigin;
   show_classification: ShowClassification;
   supported_backends: SupportedBackends;
   supported_models: SupportedModels;

@@ -18,8 +18,8 @@ from vocal_analyzer.storage.jobs import (
     Job,
     JobStore,
     UnsupportedSchemaVersionError,
-    read_legacy_history,
 )
+from vocal_analyzer.storage.legacy_history import read_legacy_history
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
 WEB_SCHEMA_VERSION = "2"

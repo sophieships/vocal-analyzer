@@ -365,7 +365,7 @@
       "alignment_language": "en",
       "backend": "auto",
       "formant_mode": "both",
-      "goal_profile": "feminine_reference",
+      "goal_profile": "custom_tracking_only",
       "model": "small",
       "optimize_formant_ceiling": true,
       "pitch_ceiling": 600.0,
@@ -387,8 +387,9 @@
         "mlx": false
       }
     },
-    "goal_profile": "feminine_reference",
+    "goal_profile": "custom_tracking_only",
     "goal_profile_chosen": false,
+    "goal_profile_origin": null,
     "show_classification": true,
     "supported_backends": [
       "auto",
@@ -1953,7 +1954,7 @@
     "target_overrides": {}
   },
   "profiles": {
-    "default_profile": "feminine_reference",
+    "default_profile": "custom_tracking_only",
     "profiles": [
       {
         "classify_metrics": [

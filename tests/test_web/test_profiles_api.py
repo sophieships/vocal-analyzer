@@ -16,7 +16,7 @@ def test_profiles_endpoint_lists_all_four_built_ins(client):
         "androgynous_reference",
         "custom_tracking_only",
     }
-    assert payload["default_profile"] == "feminine_reference"
+    assert payload["default_profile"] == "custom_tracking_only"
 
 
 def test_profiles_endpoint_surfaces_target_labels_and_classify_metrics(client):

@@ -29,12 +29,19 @@ interface Manifest {
 }
 const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 function invalid(message: string): never { throw new ApplicationError('ARCHIVE_INVALID', message); }
+// A plain object's prototype is a realm's Object.prototype, whose own prototype is null.
+// Checking the chain rather than this realm's Object.prototype keeps a clone made by
+// another realm's structuredClone (jsdom runs the application with Node's) valid JSON.
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
+}
 export function validateJson(value: unknown, depth = 0): void {
   if (depth > 80) invalid('Archive metadata is nested too deeply.');
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
   if (typeof value === 'number' && Number.isFinite(value)) return;
   if (Array.isArray(value)) { for (const item of value) validateJson(item, depth + 1); return; }
-  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+  if (value && typeof value === 'object' && isPlainObject(value)) {
     for (const [key, item] of Object.entries(value)) {
       if (['__proto__', 'constructor', 'prototype'].includes(key)) invalid('Archive metadata contains an unsafe property name.');
       validateJson(item, depth + 1);

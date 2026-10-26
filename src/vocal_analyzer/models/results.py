@@ -15,7 +15,12 @@ from vocal_analyzer.models.acoustics import (
     MAX_CREDIBLE_VTL_CM,
     vtl_cm_from_dispersion,
 )
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES, DEFAULT_PROFILE_KEY
+from vocal_analyzer.models.coercion import (
+    deserialize_optional_f3,
+    deserialize_optional_finite,
+    deserialize_optional_positive,
+)
+from vocal_analyzer.models.profiles import BUILTIN_PROFILES, LEGACY_RESULT_PROFILE_KEY
 
 logger = logging.getLogger(__name__)
 
@@ -70,29 +75,6 @@ VALID_SIBILANT_METHODS: tuple[SibilantMethodName, ...] = (
 )
 
 
-def _deserialize_optional_f3(value: float | None) -> float | None:
-    """Normalize legacy F3 sentinels to an explicit missing value."""
-    if value in (None, 0.0):
-        return None
-    return value
-
-
-def _deserialize_optional_positive(value: float | None) -> float | None:
-    """Normalize optional positive-only metrics to an explicit missing value."""
-    if value is None or value <= 0:
-        return None
-    return value
-
-
-def _deserialize_optional_finite(value: float | None) -> float | None:
-    """Normalize optional finite metrics to an explicit missing value."""
-    if value is None:
-        return None
-    if not isfinite(value):
-        return None
-    return value
-
-
 def _validate_vowel_class_name(value: str) -> VowelClassName:
     if value not in VALID_VOWEL_CLASS_NAMES:
         raise ValueError(f"Unsupported vowel_class '{value}'")
@@ -135,7 +117,7 @@ class VowelSegment:
             duration=data["duration"],
             f1=data["f1"],
             f2=data["f2"],
-            f3=_deserialize_optional_f3(data.get("f3")),
+            f3=deserialize_optional_f3(data.get("f3")),
             stability_score=data["stability_score"],
             vowel_class=data["vowel_class"],
         )
@@ -174,7 +156,7 @@ class VowelClassSummary:
             count=data["count"],
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
-            f3_median=_deserialize_optional_f3(data.get("f3_median")),
+            f3_median=deserialize_optional_f3(data.get("f3_median")),
             f1_std=data["f1_std"],
             f2_std=data["f2_std"],
         )
@@ -204,7 +186,7 @@ class FormantAggregate:
         return cls(
             f1_median=data["f1_median"],
             f2_median=data["f2_median"],
-            f3_median=_deserialize_optional_f3(data.get("f3_median")),
+            f3_median=deserialize_optional_f3(data.get("f3_median")),
         )
 
 
@@ -273,10 +255,10 @@ class WholeRecordingFormantAnalysis:
             f2_median=data["f2_median"],
             f3_median=data["f3_median"],
             num_voiced_frames=data["num_voiced_frames"],
-            f4_median=_deserialize_optional_positive(data.get("f4_median")),
-            formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
-            formant_dispersion_hz=_deserialize_optional_positive(data.get("formant_dispersion_hz")),
-            vtl_cm=_deserialize_optional_positive(data.get("vtl_cm")),
+            f4_median=deserialize_optional_positive(data.get("f4_median")),
+            formant_ceiling_hz=deserialize_optional_positive(data.get("formant_ceiling_hz")),
+            formant_dispersion_hz=deserialize_optional_positive(data.get("formant_dispersion_hz")),
+            vtl_cm=deserialize_optional_positive(data.get("vtl_cm")),
         )
 
 
@@ -322,7 +304,7 @@ class PerVowelEvidence:
         return cls(
             segment_count=int(data.get("segment_count", 0)),
             vowel_class_count=int(data.get("vowel_class_count", 0)),
-            mean_stability=_deserialize_optional_finite(data.get("mean_stability")),
+            mean_stability=deserialize_optional_finite(data.get("mean_stability")),
             language_model=str(data.get("language_model", "english_heuristic")),
         )
 
@@ -379,7 +361,7 @@ class PerVowelFormantAnalysis:
             evidence = None
         return cls(
             aggregate=FormantAggregate.from_dict(data["aggregate"]),
-            formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
+            formant_ceiling_hz=deserialize_optional_positive(data.get("formant_ceiling_hz")),
             vowel_segments=[VowelSegment.from_dict(s) for s in data.get("vowel_segments", [])],
             vowel_summaries=[
                 VowelClassSummary.from_dict(s) for s in data.get("vowel_summaries", [])
@@ -637,7 +619,7 @@ class FormantResult:
             FormantAggregate(
                 f1_median=data["f1_median"],
                 f2_median=data["f2_median"],
-                f3_median=_deserialize_optional_f3(data.get("f3_median")),
+                f3_median=deserialize_optional_f3(data.get("f3_median")),
             )
             if has_flat_aggregate
             else None
@@ -654,12 +636,12 @@ class FormantResult:
                 f2_median=data["f2_median"],
                 f3_median=data["f3_median"],
                 num_voiced_frames=data["num_voiced_frames"],
-                f4_median=_deserialize_optional_positive(data.get("f4_median")),
-                formant_ceiling_hz=_deserialize_optional_positive(data.get("formant_ceiling_hz")),
-                formant_dispersion_hz=_deserialize_optional_positive(
+                f4_median=deserialize_optional_positive(data.get("f4_median")),
+                formant_ceiling_hz=deserialize_optional_positive(data.get("formant_ceiling_hz")),
+                formant_dispersion_hz=deserialize_optional_positive(
                     data.get("formant_dispersion_hz")
                 ),
-                vtl_cm=_deserialize_optional_positive(data.get("vtl_cm")),
+                vtl_cm=deserialize_optional_positive(data.get("vtl_cm")),
             )
         else:
             whole_recording = None
@@ -720,7 +702,7 @@ class IntensityResult:
 
     @classmethod
     def from_dict(cls, data: dict) -> IntensityResult:
-        return cls(mean_db=_deserialize_optional_finite(data.get("mean_db")))
+        return cls(mean_db=deserialize_optional_finite(data.get("mean_db")))
 
 
 @dataclass(frozen=True)
@@ -854,15 +836,15 @@ class VoiceQualityResult:
             raw_preferred = None
         preferred_metric = cast(PreferredMetricName | None, raw_preferred)
 
-        raw_h1_h2_db = _deserialize_optional_finite(data.get("raw_h1_h2_db"))
-        corrected_h1_h2_db = _deserialize_optional_finite(data.get("corrected_h1_h2_db"))
-        h1_a3_db = _deserialize_optional_finite(data.get("h1_a3_db"))
-        cpps_db = _deserialize_optional_finite(data.get("cpps_db"))
-        jitter_local_percent = _deserialize_optional_finite(data.get("jitter_local_percent"))
-        shimmer_local_percent = _deserialize_optional_finite(data.get("shimmer_local_percent"))
-        alpha_ratio_db = _deserialize_optional_finite(data.get("alpha_ratio_db"))
-        hammarberg_index_db = _deserialize_optional_finite(data.get("hammarberg_index_db"))
-        spectral_slope_db_per_oct = _deserialize_optional_finite(
+        raw_h1_h2_db = deserialize_optional_finite(data.get("raw_h1_h2_db"))
+        corrected_h1_h2_db = deserialize_optional_finite(data.get("corrected_h1_h2_db"))
+        h1_a3_db = deserialize_optional_finite(data.get("h1_a3_db"))
+        cpps_db = deserialize_optional_finite(data.get("cpps_db"))
+        jitter_local_percent = deserialize_optional_finite(data.get("jitter_local_percent"))
+        shimmer_local_percent = deserialize_optional_finite(data.get("shimmer_local_percent"))
+        alpha_ratio_db = deserialize_optional_finite(data.get("alpha_ratio_db"))
+        hammarberg_index_db = deserialize_optional_finite(data.get("hammarberg_index_db"))
+        spectral_slope_db_per_oct = deserialize_optional_finite(
             data.get("spectral_slope_db_per_oct")
         )
         raw_h1_h2_suppressed_at_high_f0 = bool(data.get("raw_h1_h2_suppressed_at_high_f0", False))
@@ -1293,12 +1275,12 @@ class AnalysisResult:
     # Goal profile (`vocal_analyzer.models.profiles`) the renderer
     # should overlay on this result. Stored on the result so saved
     # analyses re-render with the same overlay they were taken under.
-    # Defaults to the canonical default; legacy payloads without the
-    # field rehydrate with the default. ``from_dict`` degrades unknown
+    # Defaults to the legacy result profile; payloads without the field
+    # rehydrate with it. ``from_dict`` degrades unknown
     # keys to the default rather than raising so a renamed/removed
     # profile in stored history does not crash downstream rendering.
     analysis_method_version: str | dict[str, str] = "1"
-    goal_profile: str = DEFAULT_PROFILE_KEY
+    goal_profile: str = LEGACY_RESULT_PROFILE_KEY
     f0_tilt_coherence: F0TiltCoherence | None = None
     spectral_tilt: float | None = None
     # In-process sidecar used to gate downstream per-word / timeline formant
@@ -1359,7 +1341,7 @@ class AnalysisResult:
             result["metric_evidence"] = {
                 name: evidence.to_dict() for name, evidence in self.metric_evidence.items()
             }
-        if self.goal_profile != DEFAULT_PROFILE_KEY:
+        if self.goal_profile != LEGACY_RESULT_PROFILE_KEY:
             result["goal_profile"] = self.goal_profile
         if self.f0_tilt_coherence is not None:
             result["f0_tilt_coherence"] = self.f0_tilt_coherence.to_dict()
@@ -1428,7 +1410,7 @@ class AnalysisResult:
             if isinstance(speaker_similarity_payload, dict)
             else None
         )
-        spectral_tilt = _deserialize_optional_finite(data.get("spectral_tilt"))
+        spectral_tilt = deserialize_optional_finite(data.get("spectral_tilt"))
         if voice_quality is None and spectral_tilt is not None:
             # This legacy rehydration path converts a bare
             # `spectral_tilt` payload (produced before VoiceQualityResult
@@ -1475,14 +1457,14 @@ class AnalysisResult:
                 )
                 continue
             metric_evidence[str(name)] = MetricEvidence.from_dict(value)
-        raw_profile = data.get("goal_profile", DEFAULT_PROFILE_KEY)
+        raw_profile = data.get("goal_profile", LEGACY_RESULT_PROFILE_KEY)
         if raw_profile not in BUILTIN_PROFILES:
             logger.warning(
                 "Unknown goal_profile %r in stored payload; falling back to %r.",
                 raw_profile,
-                DEFAULT_PROFILE_KEY,
+                LEGACY_RESULT_PROFILE_KEY,
             )
-            raw_profile = DEFAULT_PROFILE_KEY
+            raw_profile = LEGACY_RESULT_PROFILE_KEY
         coherence_payload = data.get("f0_tilt_coherence")
         f0_tilt_coherence: F0TiltCoherence | None = None
         if isinstance(coherence_payload, dict):

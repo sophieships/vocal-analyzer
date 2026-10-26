@@ -74,6 +74,10 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         1,
         "config.py (was cli/config.py until #1044): the config writer moves into storage/",
     ),
+    ("goal_settlement.py", "settle_unchosen_goal_profile", "locked_file"): (
+        1,
+        "the one-time goal settlement writes config.toml; it moves into storage/ with save_config",
+    ),
     ("cli/migrate_cmd.py", "migrate_storage", "mkdir"): (
         1,
         "migrate moves into storage/legacy_history.py",

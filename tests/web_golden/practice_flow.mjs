@@ -351,8 +351,7 @@ const CASES = {
     });
     await drain();
     const asked = shown(ctx.ui.goalChoice);
-    const goal = (await ctx.M.application.getConfig()).goal_profile;
-    await ctx.click(ctx.ui.goalChoiceButtons.querySelector(`[data-profile="${goal}"]`));
+    await ctx.click(ctx.ui.goalChoiceButtons.querySelector('[data-profile="feminine_reference"]'));
     await drain();
     const practice = { asked, chosen: !shown(ctx.ui.goalChoice), targetText: text(ctx.ui.targetText),
       resTargetText: text(ctx.ui.resTargetText), exercises: ctx.ui.exerciseSelect.options.length - 1 };
