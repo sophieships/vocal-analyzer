@@ -1,0 +1,72 @@
+/*
+ * Settings rows (web/app/settings-row.ts and the Settings sections): a label
+ * with its help text beside the row's controls, and the band fields with their
+ * reset link. Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  .set-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.2rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .set-label {
+    font-weight: 600;
+  }
+  .set-help {
+    font-size: 0.78rem;
+    color: var(--fog-2);
+    margin-top: 0.2rem;
+    max-width: 34rem;
+    line-height: 1.45;
+  }
+  .num {
+    appearance: none;
+    width: 5.4rem;
+    background: var(--raise);
+    border: 1px solid var(--line-2);
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-size: 0.95rem;
+    border-radius: 0.5rem;
+    padding: 0.42rem 0.6rem;
+    text-align: right;
+  }
+  .num:focus {
+    outline: none;
+    border-color: var(--amber-fill);
+  }
+  .to {
+    color: var(--fog-2);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+  }
+  /* The word is small; its box is the 44 px hit target (#934). */
+  .reset-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    font-size: 0.72rem;
+    color: var(--fog-2);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .reset-link:hover {
+    color: var(--amber-ink);
+  }
+
+  @media (max-width: 760px) {
+    .set-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .set-row > .flex {
+      flex-wrap: wrap;
+    }
+  }
+}
