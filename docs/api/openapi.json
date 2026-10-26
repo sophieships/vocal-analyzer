@@ -1341,6 +1341,13 @@
       "PracticeRecordList": {
         "additionalProperties": false,
         "properties": {
+          "deleted_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Deleted Ids",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/PracticeRecordView"
@@ -1350,7 +1357,8 @@
           }
         },
         "required": [
-          "items"
+          "items",
+          "deleted_ids"
         ],
         "title": "PracticeRecordList",
         "type": "object"
@@ -3854,7 +3862,7 @@
     },
     "/api/v1/practice-records": {
       "get": {
-        "description": "List lightweight practice records (newest first) for Home's progress.\n\nReads and parses the practice-records file, so the blocking work runs in a\nworker thread to keep the event loop free (same rationale as list_sessions).",
+        "description": "List lightweight practice records (newest first) for Home's progress, and\nthe ids of deleted records. An unreadable deletion history\n(``practice_deleted_ids.json``) answers 503.\n\nReads and parses the practice-records file, so the blocking work runs in a\nworker thread to keep the event loop free (same rationale as list_sessions).",
         "operationId": "list_practice_records_api_v1_practice_records_get",
         "responses": {
           "200": {

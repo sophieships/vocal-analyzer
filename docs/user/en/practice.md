@@ -85,7 +85,9 @@ Then choose **Save and analyze** or **Discard**. Saving runs the full analysis o
 
 The installed app keeps your newest 500 practice records; the browser version keeps them all until you delete them.
 
-When you delete a practice record on Home, the installed app adds its id to `practice_deleted_ids.json` in the data folder, so a save of the same take that arrives later, from a retry or from recovery, is refused. If that file cannot be read, the installed app refuses every practice save and delete until the file is restored. Removing the file unblocks Practice, but then a delayed save of a deleted take can bring its record back.
+When you delete a practice record on Home, the installed app adds its id to `practice_deleted_ids.json` in the data folder, so a save of the same take that arrives later, from a retry or from recovery, is refused. The delete also removes this browser's unsaved copy of the take, and the unsaved-recordings list no longer offers a take whose record was deleted. If that file cannot be read, the installed app refuses to list, save or delete practice records until the file is restored. Removing the file unblocks Practice, but then a delayed save of a deleted take can bring its record back.
+
+Practice keeps an unsaved copy of each take in the browser's site storage until you save or discard it, so a take survives a closed tab. When the browser blocks site storage, the installed app still records and saves takes, and Practice shows **This browser blocks site storage. An unsaved take is lost if the page closes.** The browser version needs site storage for every recording and does not start a take without it.
 
 ## Microphone messages
 

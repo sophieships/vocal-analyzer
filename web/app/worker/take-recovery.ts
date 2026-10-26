@@ -34,7 +34,7 @@ export interface TakeRecovery {
 
 interface RecoveredSave { job_id: string; practice?: Contracts['PracticeRecord'] }
 
-export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update'>,
+export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remove' | 'withLock' | 'update' | 'forget'>,
   finalize: BrowserLiveOptions['finalize'], application?: Pick<ApplicationOperations, 'createPracticeRecord' | 'listPracticeRecords' | 'submitHeldJob' | 'deleteSession' | 'hasAnalysis'>): TakeRecovery {
   async function recording(id: string) {
     const { record, chunks } = await takes.read(id);
@@ -53,14 +53,14 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       await takes.update(id, { jobId });
       return jobId;
     }
-    if (!record.context) {
+    if (record.owner === 'recording') {
       let jobId = record.jobId;
       if (!(application && jobId && (await submitPracticeAnalysis(application, jobId)).linked)) jobId = await upload('analyze');
       await remove();
       return { job_id: jobId! };
     }
     if (!application) throw new ApplicationError('TAKE_UNREADABLE', 'Practice recovery requires practice storage.');
-    const context = record.context;
+    const context = record.context!;
     // The record is created while its analysis is held, and only the analysis it links is submitted:
     // a save refused because the record was deleted leaves no analysis behind.
     async function link(jobId: string): Promise<Contracts['PracticeRecord'] | null> {
@@ -104,7 +104,16 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
   }
   return {
     async list() {
-      return (await takes.list()).map(({ id, record }) => ({
+      const rows = await takes.list();
+      // A take whose record was deleted is not offered, and its rows go: the delete was on purpose.
+      const deleted = application && rows.some(row => row.record?.owner === 'practice')
+        ? new Set((await application.listPracticeRecords()).deleted_ids) : new Set<string>();
+      const offered = [];
+      for (const row of rows) {
+        if (row.record?.owner === 'practice' && deleted.has(row.record.context!.record_id)) await takes.forget(row.id);
+        else offered.push(row);
+      }
+      return offered.map(({ id, record }) => ({
         id, startedAt: record?.startedAt ?? null, label: record?.label ?? null, savable: !!record, deleted: !!record?.deleted,
         durationSeconds: record ? record.sampleCount / record.sampleRate : null,
       }));

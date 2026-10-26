@@ -15,6 +15,7 @@
       }
     },
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         { "id": "prac-1", "timestamp": "2026-01-01T10:00:00Z", "duration_seconds": 30, "exercise": "Take 1", "percent_in_target": 51, "median_pitch_hz": 181, "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "retention_dropped_count": 0, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null },
         { "id": "prac-3", "timestamp": "2026-01-03T10:00:00Z", "duration_seconds": 30, "exercise": "Take 3", "percent_in_target": 53, "median_pitch_hz": 183, "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "retention_dropped_count": 0, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null },

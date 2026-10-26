@@ -31,6 +31,6 @@
         "resonance": { "low": 1175, "high": 1300 }
       }
     },
-    "practiceRecords": { "items": [] }
+    "practiceRecords": { "deleted_ids": [], "items": [] }
   }
 }

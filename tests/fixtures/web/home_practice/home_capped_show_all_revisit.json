@@ -51,6 +51,7 @@
       "target_directions": {}
     },
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         {
           "id": "prac-1",

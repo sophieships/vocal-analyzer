@@ -32,6 +32,7 @@
       }
     },
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         {
           "timestamp": "2026-01-06T10:00:00Z",

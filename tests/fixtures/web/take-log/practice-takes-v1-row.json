@@ -1,0 +1,77 @@
+{
+  "_note": "A row of the former vocal-analyzer-practice-takes database (IndexedDB version 1), as TakeLog.open wrote it before take-log rows had an owner: keyed by the take's record id, with its context. chunk_bytes lists the 16-bit PCM chunks stored under [id, index].",
+  "database": "vocal-analyzer-practice-takes",
+  "version": 1,
+  "key": "0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c",
+  "row": {
+    "version": 1,
+    "id": "0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c",
+    "startedAt": "2026-10-19T10:00:00-07:00",
+    "sampleRate": 48000,
+    "maxSamples": 9007199254740991,
+    "settings": {
+      "exercise": null
+    },
+    "label": "Practice — free practice",
+    "context": {
+      "context_version": "take-context-v1",
+      "record_id": "0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c",
+      "started_at": "2026-10-19T10:00:00-07:00",
+      "exercise": {
+        "id": "constant-pitch",
+        "schema_version": "exercise-definition-v2",
+        "definition_digest": "aaaaaaaaaaaaaaaa"
+      },
+      "score_method": {
+        "score_version": "exercise-score-v3",
+        "error_unit": "hz",
+        "tolerance": 12,
+        "tolerance_unit": "hz",
+        "contour_version": "v1",
+        "separation_policy": "scored"
+      },
+      "target": {
+        "anchor_hz": 180,
+        "anchor_source": "saved",
+        "anchor_source_record_id": null,
+        "goal_fingerprint": "bbbbbbbbbbbbbbbb",
+        "goal_low_hz": 165,
+        "goal_high_hz": 255,
+        "goal_direction": "up"
+      },
+      "supplied": {
+        "sequence_id": "chain-oo-2",
+        "start_segment_id": "four",
+        "text_ids": [
+          "four"
+        ],
+        "chain_vowel": "oo",
+        "chain_index": 2,
+        "chain_step": 4
+      },
+      "feedback": {
+        "saved_mode": "guide",
+        "intervals": [
+          {
+            "sequence_id": "chain-oo-2",
+            "segment_id": "four",
+            "start_s": 0,
+            "end_s": 2,
+            "mode": "guide"
+          }
+        ],
+        "excluded_frames": 0
+      },
+      "sequence_outcome": null,
+      "snapshot_source_record_id": null,
+      "assessment_id": null
+    },
+    "sampleCount": 72000,
+    "chunkCount": 2,
+    "jobId": "held-practice-job"
+  },
+  "chunk_bytes": [
+    96000,
+    48000
+  ]
+}

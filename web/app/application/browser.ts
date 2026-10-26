@@ -8,6 +8,7 @@ import { createRequestCache } from './request-cache';
 import { resolveTargets } from './targets';
 import { audioArtifact, sketchResult } from './operations';
 import { analyzableFile } from './upload-formats';
+import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
@@ -243,19 +244,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       if (!current.live) return unavailable('Live analysis');
       return current.live.startLive(config, callback, finalize, settings);
     },
-    async listPracticeRecords() { return {items: await (await contextForUse()).store.listPracticeRecords()}; },
-    async createPracticeRecord(record) {
-      validate('PracticeRecordCreate', record);
-      // The schema carries the all-or-nothing band; it cannot compare the two bounds.
-      if (record.target_low != null && record.target_high! <= record.target_low) throw new ApplicationError('PRACTICE_INVALID', 'target_high must be greater than target_low.');
-      const value = validate('PracticeRecord', {
-        duration_seconds: record.duration_seconds, id: record.record_id, timestamp: new Date().toISOString(), retention_dropped_count: 0,
-        ...Object.fromEntries(['percent_in_target','exercise','exercise_id','exercise_adherence','median_pitch_hz','median_dispersion_hz','target_low','target_high','session_id','self_rating','feedback_mode','stage_kind','plan_id','error_unit','median_offset','offset_iqr','scored_seconds','segment_scores','phrase_text','chain_vowel','chain_index','chain_step','context'].map(key => [key, record[key as keyof typeof record] ?? null])),
-        dispersion_estimator: record.median_dispersion_hz == null ? null : catalogData.live_resonance_estimator,
-      });
-      return (await contextForUse()).store.createPracticeRecord(value);
-    },
-    async deletePracticeRecord(id) { await (await contextForUse()).store.deletePracticeRecord(id); },
+    ...browserPracticeRecords(async () => (await contextForUse()).store),
     async listReferences() {const ctx = await contextForUse(); return ctx.references ? ctx.references.listReferences() : {references: []};},
     async createReference(name, file) { const ctx = await contextForUse(); return ctx.references ? ctx.references.createReference(name, file) : unavailable('Speaker enrollment'); },
     async deleteReference(name) { const ctx = await contextForUse(); if (!ctx.references) return unavailable('Speaker enrollment'); await ctx.references.deleteReference(name); },

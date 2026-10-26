@@ -180,7 +180,7 @@ test('cancelled startup releases ownership if log deletion fails without a recap
   });
   await c.click(c.hooks.ui.transportBtn);
   Object.assign(globalThis, {IDBKeyRange});
-  const log = await openTakeLog({indexedDB: c.window.indexedDB, locks, name: 'vocal-analyzer-practice'});
+  const log = await openTakeLog({indexedDB: c.window.indexedDB, locks});
   const visible = (await log.list()).length;
   await writer.close(); log.close();
   assert.equal(!!c.hooks.state.lastSummary, false); assert.equal(c.hooks.state.starting, false);

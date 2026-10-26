@@ -39,7 +39,7 @@ export function defaultBootBodies() {
     },
     similarityTrajectory: { reference: null, points: [], unavailable_session_count: 0 },
     references: { references: [] },
-    practiceRecords: { items: [] },
+    practiceRecords: { items: [], deleted_ids: [] },
     preferences: {
       schema_version: 2,
       target_overrides: {},

@@ -1,11 +1,12 @@
 // Offers live takes whose tab closed before they were saved, and held takes whose recap closed
-// before Save or Discard. Shown once per page load below the top rail. Practice takes are offered in
-// both builds; held jobs and other live takes are offered only in the browser build.
+// before Save or Discard. Shown once per page load below the top rail. The one take log holds
+// Practice takes in both builds and recordings in the browser build; held jobs are offered only in
+// the browser build.
 // A take stays offered until the user saves it, or downloads it and removes it, or discards it.
 import { application, device } from './application/bootstrap';
 import type { HeldTake } from './application/device';
 import { audioArtifact, type AudioArtifact } from './application/operations';
-import { practiceTakeLog } from './storage/takes';
+import { practiceTakeLog } from './practice-take-log';
 import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/take-recovery';
 import type { InterruptedTake, TakeRecovery } from './worker/take-recovery';
@@ -126,10 +127,8 @@ async function offerRecovery() {
   const logged = new Set(records.map(row => row.id));
   const recovered = (await takes.list()).map(take => interruptedTake(take, takes));
   if (device) {
-    const operations = await device();
-    const [interrupted, held] = await Promise.all([operations.takes.list(), operations.heldTakes()]);
-    recovered.push(...interrupted.map(take => interruptedTake(take, operations.takes)),
-      ...held.filter(take => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId))).map(heldTake));
+    const held = await (await device()).heldTakes();
+    recovered.push(...held.filter(take => !linked.has(take.id) && !(take.recordId && logged.has(take.recordId))).map(heldTake));
   }
   const region = renderTakeRecovery(recovered);
   if (region) document.querySelector('body > header')!.after(region);

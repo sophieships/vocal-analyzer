@@ -2,6 +2,7 @@
   "view": "practice",
   "fetch": {
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         {
           "id": "r1",

@@ -3341,6 +3341,13 @@
     "PracticeRecordList": {
       "additionalProperties": false,
       "properties": {
+        "deleted_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Deleted Ids",
+          "type": "array"
+        },
         "items": {
           "items": {
             "$ref": "#/$defs/PracticeRecordView"
@@ -3350,7 +3357,8 @@
         }
       },
       "required": [
-        "items"
+        "items",
+        "deleted_ids"
       ],
       "title": "PracticeRecordList",
       "type": "object"

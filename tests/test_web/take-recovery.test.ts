@@ -55,7 +55,7 @@ test('lost save response retries the persisted linked job once; 422 keeps contex
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: 'linked-analysis'};
   }, {
-    hasAnalysis: app.hasAnalysis,
+    hasAnalysis: app.hasAnalysis, listPracticeRecords: app.listPracticeRecords,
     async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
     async createPracticeRecord(value) {
       if (mode === 'refused') throw new ApplicationError('CONTRACT_INVALID', 'refused', 422);
@@ -105,7 +105,7 @@ test('recap owns the take until release; discard deletes linked audio before rem
   let fail = true; const deletes: string[] = [];
   const recovery = createTakeRecovery(log, async () => { throw new Error('unused'); }, {
     async hasAnalysis() { throw new Error('unused'); }, async submitHeldJob() { throw new Error('unused'); }, async createPracticeRecord() { throw new Error('unused'); },
-    async listPracticeRecords() { return {items: []}; },
+    async listPracticeRecords() { return {items: [], deleted_ids: []}; },
     async deleteSession(id) { deletes.push(id); if (fail) throw new Error('delete offline'); await app.deleteSession(id); },
   });
   assert.equal((await recovery.list()).length, 0);
@@ -149,7 +149,7 @@ test('owned discard uses the recap job and accepts an already deleted job', asyn
   const deleted: string[] = [];
   const recovery = createTakeRecovery(log, async () => { throw new Error('unused'); }, {
     async hasAnalysis() { throw new Error('unused'); }, async submitHeldJob() { throw new Error('unused'); }, async createPracticeRecord() { throw new Error('unused'); },
-    async listPracticeRecords() { return {items: []}; },
+    async listPracticeRecords() { return {items: [], deleted_ids: []}; },
     async deleteSession(id) { deleted.push(id); throw new ApplicationError('NOT_FOUND', 'gone', 404); },
   });
   await recovery.discardOwned(writer, 'recap-job');
@@ -191,7 +191,7 @@ const deletes = {
   },
 };
 
-for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take whose saved record the user deleted deletes its held analysis and is no longer savable`, async t => {
+for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take whose saved record the user deleted deletes its held analysis, and recovery then drops it`, async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
   const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
@@ -223,14 +223,10 @@ for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take who
   assert.deepEqual(finalized, ['first-analysis']);
   assert.equal((await store.listJobs()).length, 0);
   assert.equal((await store.listPracticeRecords()).length, 0);
-  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c', true, true]]);
-  assert.equal((await recovery.file('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).size, 48044);
-
-  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'practice_record_deleted'});
+  // The record's id now has a tombstone: recovery offers nothing and removes the take's rows.
+  assert.deepEqual(await recovery.list(), []);
+  assert.deepEqual(await log.list(true), []);
   assert.equal(finalized.length, 1);
-  assert.equal((await store.listJobs()).length, 0);
-  await recovery.discard('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
-  assert.equal((await recovery.list()).length, 0);
 });
 
 test('a recovered take whose record was deleted before its first save leaves no analysis', async t => {

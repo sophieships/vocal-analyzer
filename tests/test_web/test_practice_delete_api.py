@@ -72,12 +72,12 @@ def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monk
         == 201
     )
     assert client.post("/api/v1/practice-records", json=payload).status_code == 409
-    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
-        "0e400000-0000-4000-8000-000000000002"
-    ]
+    listed = client.get("/api/v1/practice-records").json()
+    assert [row["id"] for row in listed["items"]] == ["0e400000-0000-4000-8000-000000000002"]
+    assert listed["deleted_ids"] == ["de1e7ed0-0000-4000-8000-000000000001"]
 
 
-def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, monkeypatch):
+def test_unreadable_deletion_history_blocks_mutations_and_the_list(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
         lambda: tmp_path / "practice_records.json",
@@ -101,6 +101,7 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
         ),
         client.delete("/api/v1/practice-records/cee70000-0000-4000-8000-000000000003"),
         client.delete("/api/v1/practice-records/unknown"),
+        client.get("/api/v1/practice-records"),
     ]:
         assert response.status_code == 503
         assert response.json()["code"] == "practice_history_unreadable"
@@ -110,6 +111,7 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
             "lets deleted practice records be saved again."
         )
     assert path.read_text() == "{"
+    path.write_text("[]")
     assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
         "cee70000-0000-4000-8000-000000000003"
     ]

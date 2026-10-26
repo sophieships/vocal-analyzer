@@ -74,6 +74,11 @@ def _deleted_ids(records_path: Path) -> tuple[Path, list[str]]:
     return path, ids
 
 
+def deleted_practice_record_ids(path: Path | None = None) -> list[str]:
+    """The ids of deleted practice records; raises PracticeHistoryUnreadableError."""
+    return _deleted_ids(path or get_practice_path())[1]
+
+
 def get_practice_path() -> Path:
     return DEFAULT_DATA_ROOT / PRACTICE_FILENAME
 

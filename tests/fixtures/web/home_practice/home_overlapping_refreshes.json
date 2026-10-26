@@ -51,7 +51,8 @@
                 "stage_kind": null,
                 "plan_id": null
               }
-            ]
+            ],
+            "deleted_ids": []
           }
         }
       ]

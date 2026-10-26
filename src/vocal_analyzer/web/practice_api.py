@@ -34,6 +34,7 @@ from vocal_analyzer.web.practice_records import (
     PracticeRecordDeletedError,
     append_practice_record,
     delete_practice_record,
+    deleted_practice_record_ids,
     load_practice_records,
 )
 
@@ -43,7 +44,9 @@ logger = logging.getLogger(__name__)
 
 @practice_router.get("/practice-records", response_model=PracticeRecordList)
 async def list_practice_records() -> PracticeRecordList:
-    """List lightweight practice records (newest first) for Home's progress.
+    """List lightweight practice records (newest first) for Home's progress, and
+    the ids of deleted records. An unreadable deletion history
+    (``practice_deleted_ids.json``) answers 503.
 
     Reads and parses the practice-records file, so the blocking work runs in a
     worker thread to keep the event loop free (same rationale as list_sessions).
@@ -53,8 +56,15 @@ async def list_practice_records() -> PracticeRecordList:
 
 def _list_practice_records_sync() -> PracticeRecordList:
     """Synchronous body of ``list_practice_records`` (runs off the event loop)."""
+    try:
+        deleted_ids = tuple(deleted_practice_record_ids())
+    except PracticeHistoryUnreadableError as exc:
+        raise RaisedApiError(
+            ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
+        ) from exc
     return PracticeRecordList(
-        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records())
+        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records()),
+        deleted_ids=deleted_ids,
     )
 
 

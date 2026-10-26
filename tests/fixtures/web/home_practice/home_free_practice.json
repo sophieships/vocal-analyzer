@@ -3,6 +3,7 @@
   "view": "home",
   "fetch": {
     "practiceRecords": {
+      "deleted_ids": [],
       "items": [
         {
           "id": "free-1",

@@ -1,0 +1,20 @@
+{
+  "_note": "A row of the vocal-analyzer-takes database at IndexedDB version 1, as a browser-release recording's TakeLog.begin wrote it: a random id and no context. chunk_bytes lists the 16-bit PCM chunks stored under [id, index].",
+  "database": "vocal-analyzer-takes",
+  "version": 1,
+  "key": "5b0c2d1e-7f3a-4e6b-8c9d-0a1b2c3d4e5f",
+  "row": {
+    "version": 1,
+    "id": "5b0c2d1e-7f3a-4e6b-8c9d-0a1b2c3d4e5f",
+    "startedAt": "2026-10-20T09:00:00.000Z",
+    "sampleRate": 16000,
+    "maxSamples": 9600000,
+    "settings": {},
+    "label": null,
+    "sampleCount": 32000,
+    "chunkCount": 1
+  },
+  "chunk_bytes": [
+    64000
+  ]
+}
