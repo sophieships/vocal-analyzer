@@ -12,7 +12,7 @@
 import { live_resonance_estimator } from '../application/catalog.json';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
-import { el, svgEl } from '../shared/dom-helpers';
+import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
 import { currentChain } from './chain-position';
 import { announcement, caption, pinChoices, sameTask, shape, taskOf, taskText,
   type Reference, type SavedTake, type Task, type ValueFormat } from './snapshot-reference';
@@ -75,23 +75,18 @@ function setReference(next: Reference | null) {
   sync();
 }
 
-function setText(node: HTMLElement, text: string) {
-  if (node.textContent !== text) node.textContent = text;
-}
-
 function sync() {
   if (!gauge) return;
   const drawn = shape(reference, gauge.ang, gauge.geometry);
-  arc.setAttribute('d', drawn?.arc ?? '');
-  arc.setAttribute('visibility', drawn?.arc ? 'visible' : 'hidden');
-  for (const [name, at] of Object.entries(drawn?.tick ?? {})) tick.setAttribute(name, at);
-  tick.setAttribute('visibility', drawn ? 'visible' : 'hidden');
+  setAttr(arc, 'd', drawn?.arc ?? '');
+  setAttr(arc, 'visibility', drawn?.arc ? 'visible' : 'hidden');
+  for (const [name, at] of Object.entries(drawn?.tick ?? {})) setAttr(tick, name, at);
+  setAttr(tick, 'visibility', drawn ? 'visible' : 'hidden');
   setText(captionText, caption(reference, gauge.format as ValueFormat));
   const { matched, other, reason } = choices();
-  takeBtn.disabled = !live();
-  pinBtn.disabled = !matched;
-  exploreBtn.disabled = !other;
-  clearBtn.disabled = reference.source === 'none';
+  // sync runs on every live repaint, so each property is written only when it changes.
+  ([[takeBtn, !live()], [pinBtn, !matched], [exploreBtn, !other], [clearBtn, reference.source === 'none']] as const)
+    .forEach(([node, off]) => { if (node.disabled !== off) node.disabled = off; });
   setText(reasonText, reason);
 }
 

@@ -6,7 +6,7 @@
  * phone shows it with the ring; the setup controls stay in the aside.
  */
 import type { SegmentSequenceView } from '../application/generated';
-import { el } from '../shared/dom-helpers';
+import { el, setAttr, setText } from '../shared/dom-helpers';
 import { chainSequences, currentChain, isChainId } from './chain-position';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { Exercise, PracticeState } from './types';
@@ -73,7 +73,7 @@ function changed() {
 
 function pressed(node: HTMLButtonElement, on: boolean, off: boolean) {
   node.classList.toggle('on', on);
-  node.setAttribute('aria-pressed', String(on));
+  setAttr(node, 'aria-pressed', String(on));
   node.disabled = off;
 }
 
@@ -117,7 +117,7 @@ function render() {
   const words = [sequence.title + ' · chain ' + position.chainIndex + ' · step ' + position.step + ' of ' + sequence.segments.length,
     segment.text ?? '', sequence.title + ' ' + (sequence.description ?? ''), segment.instruction ?? '',
     'Compare readings on “' + (sequence.segments[0].text ?? '') + '”: the sounds around it move the reading.'];
-  [counter, text, note, instruction, targetWord].forEach((node, at) => { if (node.textContent !== words[at]) node.textContent = words[at]; });
+  [counter, text, note, instruction, targetWord].forEach((node, at) => setText(node, words[at]));
 }
 
 registerPracticeModule({
