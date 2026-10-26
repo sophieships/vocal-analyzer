@@ -1,5 +1,5 @@
 import type { ToleranceUnit } from "./application/generated";
-import { bandStatus } from './band-status';
+import { bandReading } from './band-status';
 
 export type Band = { low: number; high: number; direction?: string };
 export type FeedbackState = 'in' | 'near' | 'out';
@@ -17,9 +17,8 @@ var GAUGE_FIELD_IDS = ["f0", "formant_dispersion"];
 export function liveState(
   pitch: number | null, band: Band, marginSt?: number | null, tolerance?: number | null,
 ): FeedbackState {
-  var status = bandStatus("pitch", pitch, band, marginSt, tolerance);
-  if (status?.state === "edge") return status.side === null ? "in" : "near";
-  return status && (status.state === "in" || status.state === "near") ? status.state : "out";
+  var state = bandReading("pitch", pitch, band, "Hz", { marginSt: marginSt, tolerance: tolerance }).state;
+  return state === "none" ? "out" : state;
 }
 export function gaugeFields(blocks?: { type: string; fields?: string[] }[] | null) {
   var ring = blocks?.find(b => b?.type === "ring");

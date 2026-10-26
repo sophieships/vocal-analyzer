@@ -27,6 +27,7 @@
 @import "./transcript.css";
 @import "./phrase-consistency.css";
 @import "./practice-layout.css";
+@import "./band-scale.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -224,36 +225,6 @@
   .icon-btn:hover {
     color: var(--chalk);
     border-color: var(--fog-2);
-  }
-
-  /* — status pills — */
-  .pill {
-    font-size: 0.62rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    font-weight: 700;
-    padding: 0.18rem 0.5rem;
-    border-radius: 999px;
-  }
-  .pill-ready {
-    color: var(--mint-ink);
-    background: color-mix(in srgb, var(--mint) 12%, transparent);
-    border: 1px solid color-mix(in srgb, var(--mint) 30%, transparent);
-  }
-  .pill-analyzing {
-    color: var(--amber-ink);
-    background: color-mix(in srgb, var(--amber-fill) 13%, transparent);
-    border: 1px solid color-mix(in srgb, var(--amber-fill) 30%, transparent);
-  }
-  .pill-failed {
-    color: var(--rust);
-    background: color-mix(in srgb, var(--rust) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--rust) 35%, transparent);
-  }
-  .pill-queued {
-    color: var(--fog);
-    background: color-mix(in srgb, var(--fog) 9%, transparent);
-    border: 1px solid var(--line-2);
   }
 
   /* — segmented LED meter (built by JS from data-* attributes) — */

@@ -1,0 +1,166 @@
+/*
+ * The band-scale and the status pill (DESIGN-COMPONENTS.md §4), built by
+ * web/app/components/band-scale.ts and status-pill.ts. Geometry per size comes from the
+ * --bs-* tokens; positions along the rail are inline left/width percentages.
+ */
+@layer components {
+  .va-band-scale {
+    --bs-h: var(--bs-standing-h);
+    --bs-rail: var(--bs-standing-rail);
+    --bs-band: var(--bs-standing-band);
+    --bs-dot: var(--bs-standing-dot);
+    --bs-ring: var(--bs-standing-ring);
+    --bs-ref: var(--bs-standing-ref);
+    --bs-hue: var(--metric-pitch-ink);
+    display: grid;
+    gap: var(--space-1);
+    width: 100%;
+    font: var(--text-label);
+    color: var(--text-2);
+    text-align: left;
+  }
+  .va-band-scale[data-size="inline"] {
+    --bs-h: var(--bs-inline-h);
+    --bs-rail: var(--bs-inline-rail);
+    --bs-band: var(--bs-inline-band);
+    --bs-dot: var(--bs-inline-dot);
+    --bs-ring: var(--bs-inline-ring);
+  }
+  .va-band-scale[data-size="hero"] {
+    --bs-h: var(--bs-hero-h);
+    --bs-rail: var(--bs-hero-rail);
+    --bs-band: var(--bs-hero-band);
+    --bs-dot: var(--bs-hero-dot);
+    --bs-ring: var(--bs-hero-ring);
+    --bs-ref: var(--bs-hero-ref);
+  }
+  .va-band-scale[data-metric="resonance"] {
+    --bs-hue: var(--metric-resonance-ink);
+  }
+  .va-band-scale[data-metric="expressiveness"] {
+    --bs-hue: var(--metric-expressiveness-ink);
+  }
+  .bs-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+  }
+  .bs-value {
+    color: var(--bs-hue);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .bs-track {
+    position: relative;
+    height: var(--bs-h);
+  }
+  .va-band-scale:not([data-size="inline"]) .bs-track {
+    margin-bottom: 1.4em;
+  }
+  .bs-rail,
+  .bs-band,
+  .bs-connector,
+  .bs-dot {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    border-radius: var(--radius-pill);
+  }
+  .bs-rail {
+    left: 0;
+    right: 0;
+    height: var(--bs-rail);
+    background: var(--surface-2);
+  }
+  .bs-underlay {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(50% + var(--bs-rail) / 2);
+    height: var(--bs-ref);
+  }
+  .bs-ref {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: var(--ref-1);
+    color: var(--text-3);
+    font-size: 11px;
+    line-height: 1;
+    padding-top: calc(var(--bs-ref) + 2px);
+    white-space: nowrap;
+  }
+  .bs-ref:nth-child(2) {
+    background: var(--ref-2);
+  }
+  .bs-ref:nth-child(3) {
+    background: var(--ref-3);
+  }
+  .bs-band {
+    height: var(--bs-band);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--va-line);
+  }
+  .bs-band[data-inside] {
+    background: var(--status-in-fill);
+    box-shadow: none;
+  }
+  .bs-connector {
+    height: var(--bs-connector);
+    background: var(--status-out-ink);
+  }
+  .bs-connector[data-status="near"] {
+    background: var(--status-near-ink);
+  }
+  .bs-dot {
+    box-sizing: border-box;
+    width: var(--bs-dot);
+    height: var(--bs-dot);
+    margin-left: calc(var(--bs-dot) / -2);
+    background: var(--bs-hue);
+    border: var(--bs-ring) solid var(--surface-1);
+  }
+  /* The low edge's number ends at its edge and the high edge's starts there, so a narrow band's
+     two numbers never cover each other. */
+  .bs-edge {
+    position: absolute;
+    top: calc(50% + var(--bs-band) / 2 + 2px);
+    padding-inline: var(--space-1);
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .bs-edge--low {
+    transform: translateX(-100%);
+  }
+  .va-band-scale[data-size="hero"] .bs-edge {
+    font-size: 14px;
+  }
+
+  .va-status-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: var(--space-0-5) var(--space-2-5);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-2);
+    font: 600 min(0.8125rem, 16px) / 1.2 var(--va-font-sans);
+    transition:
+      background-color var(--dur-fill) var(--ease),
+      color var(--dur-fill) var(--ease);
+  }
+  .va-status-pill[data-status="in"] {
+    background: var(--status-in-fill);
+    color: var(--status-in-ink);
+  }
+  .va-status-pill[data-status="near"] {
+    background: var(--status-near-fill);
+    color: var(--status-near-ink);
+  }
+  .va-status-pill[data-status="out"] {
+    background: var(--status-out-fill);
+    color: var(--status-out-ink);
+  }
+}

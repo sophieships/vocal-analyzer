@@ -18,6 +18,11 @@ const GRAPHICS = [
   { name: 'Practice ring marker, outside', fg: ['--azure'], bg: ['--ink'], dark: 6.90, light: 4.25 },
   { name: 'Studio meter band on its rail', fg: ['--fog-2'], bg: ['--line'], dark: 3.83, light: 3.75 },
   { name: 'Studio meter value dot in its ink ring', fg: ['--amber-ink'], bg: ['--ink'], dark: 10.24, light: 4.53 },
+  // Band-scale (Practice recap): the value dot and the connector to the band, on the --ink page.
+  { name: 'Band-scale pitch dot', fg: ['--metric-pitch-ink'], bg: ['--ink'], dark: 10.23, light: 5.23 },
+  { name: 'Band-scale resonance dot', fg: ['--metric-resonance-ink'], bg: ['--ink'], dark: 10.92, light: 5.89 },
+  { name: 'Band-scale connector, near', fg: ['--status-near-ink'], bg: ['--ink'], dark: 9.03, light: 5.20 },
+  { name: 'Band-scale connector, out', fg: ['--status-out-ink'], bg: ['--ink'], dark: 8.62, light: 5.68 },
   // Redesign live gauge: the pitch trace inside the zone and on the bed.
   { name: 'Live pitch trace on the inside zone', fg: ['--metric-pitch-line'], bg: ['--status-in-fill'], dark: 5.27, light: 3.11 },
   { name: 'Live pitch trace on the gauge bed', fg: ['--metric-pitch-line'], bg: ['--surface-0', '--gauge-bed'], dark: 9.92, light: 4.30 },
