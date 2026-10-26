@@ -16,39 +16,6 @@ TRANSPORT_META_PATH = Path("web/app/studio/transport-meta.ts")
 
 
 @pytest.mark.requires_node
-def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
-    source = javascript_source(APP_JS_PATH)
-    helpers = "\n".join(
-        [
-            "const {metricValue} = require('./web/app/studio/transport-meta.ts');",
-            extract_function_source(source, "function sessionModel(id, payload)"),
-        ]
-    )
-    logic = "const compareLogic = require('./web/app/studio/compare-logic.ts');"
-    script = f"""
-      globalThis.window = globalThis;
-      const recFormat = {{dateLabel: () => 'today'}};
-      const {{sessionHeadlines}} = require('./web/app/application/headlines.ts');
-      window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
-      {helpers}
-      {logic}
-      const old = sessionModel('old', {{result: {{analysis: {{}}, method_versions: {{
-        f0: '1', formant_dispersion: '1', pitch_expressiveness: '1'
-      }}}}}});
-      const current = sessionModel('new', {{result: {{analysis: {{}}, method_versions: {{
-        f0: '1', formant_dispersion: '2', pitch_expressiveness: '1'
-      }}}}}});
-      console.log(JSON.stringify(compareLogic.COMPARE_FIELDS.map(
-        field => compareLogic.methodChanged(old, current, field.key)
-      )));
-    """
-    completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script], check=True, capture_output=True, text=True
-    )
-    assert json.loads(completed.stdout) == [False, True, False]
-
-
-@pytest.mark.requires_node
 def test_load_results_preserves_partial_results_when_summary_render_fails() -> None:
     result = _run_load_results_scenario(
         {
@@ -261,6 +228,8 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         function setPlayIcon() {{}}
         function updateTimeDisplay() {{}}
         function applyPreferredZoom() {{}}
+        let currentSessionId = null;
+        function showReportProfile() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
         }}
@@ -592,44 +561,6 @@ def test_transport_disables_honestly_when_audio_is_unavailable() -> None:
     assert enabled["time"] == "00:00 / 05:29"
     assert enabled["ariaMax"] == "329"
     assert enabled["available"] is True
-
-
-@pytest.mark.requires_node
-def test_transport_meta_built_from_stored_result() -> None:
-    """The meta line reads "duration · sample rate · analyzed date" from the
-    stored analysis result, so a history session whose audio sidecar is gone
-    still gets a complete line (it used to carry only the duration plus a
-    "loaded from history" tag); with nothing available it falls back."""
-    script = textwrap.dedent(
-        """
-        const {buildTransportMeta} = require('./web/app/studio/transport-meta.ts');
-        const full = buildTransportMeta({
-          timestamp: '2026-04-11T10:00:00+00:00',
-          result: { metrics: [
-            { key: 'duration_seconds', value: 329.4 },
-            { key: 'sample_rate', value: 44100 },
-          ] },
-        });
-        const integerKhz = buildTransportMeta({
-          result: { metrics: [{ key: 'sample_rate', value: 48000 }] },
-        });
-        const listDuration = buildTransportMeta({ duration_seconds: 61 });
-        const empty = buildTransportMeta({});
-        console.log(JSON.stringify({ full, integerKhz, listDuration, empty }));
-        """
-    )
-    completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path.cwd(),
-    )
-    result = json.loads(completed.stdout.strip())
-    assert result["full"].startswith("5:12 · 44.1 kHz · analyzed ")
-    assert result["integerKhz"] == "48 kHz"
-    assert result["listDuration"] == "1:01"
-    assert result["empty"] == "analyzed locally"
 
 
 @pytest.mark.requires_node

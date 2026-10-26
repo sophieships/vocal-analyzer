@@ -8389,6 +8389,12 @@
         {
           "additionalProperties": false,
           "properties": {
+            "basis": {
+              "enum": [
+                "analysis",
+                "current"
+              ]
+            },
             "config": {
               "$ref": "#/$defs/AppConfig"
             },

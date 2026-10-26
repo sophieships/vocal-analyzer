@@ -1413,6 +1413,7 @@ export type WorkerRequest =
       version: 1;
     }
   | {
+      basis?: "analysis" | "current";
       config: AppConfigView;
       generation: number;
       jobId: string;

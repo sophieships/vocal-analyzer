@@ -45,7 +45,7 @@ How the two settings combine:
 
 ## Your older recordings
 
-Changing your goal never re-measures a recording. In the browser version, older reports show your new profile and bands the next time you open them. In the installed app, they show your new bands but keep the profile they were analyzed with until you press **Re-analyze**.
+Changing your goal never re-measures a recording. An older report opens against the profile and bands it was analyzed with, and the line under its headline names that profile. When your current profile differs, that line offers **Re-present with current profile**, which shows the same measurements against your current profile and bands; opening the report again goes back to the profile it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
 
 ## Resonance in Hz or cm
 

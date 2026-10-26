@@ -40,6 +40,9 @@ export interface LiveCapture extends Subscription {
   stop(): void;
   discard(): void;
 }
+/** The profile a saved report is presented against (ADR 0007, point 4). */
+export type ProfileBasis = 'analysis' | 'current';
+
 export interface ApplicationOperations {
   synthesizeSketch(request: Contracts['SketchRequest']):
     Promise<{ params: Contracts['SketchView']['params']; audio: AudioArtifact }>;
@@ -84,7 +87,8 @@ export interface ApplicationOperations {
   getPreferences(): Promise<Contracts['Preferences']>;
   patchPreferences(patch: Contracts['PreferencesPatch']): Promise<Contracts['Preferences']>;
   listSessions(cursor?: string): Promise<Contracts['SessionList']>;
-  getSession(id: string): Promise<Contracts['Session']>;
+  /** `profile: 'current'` re-presents the report against the current goal profile; by default it is presented against the profile it was analysed with. */
+  getSession(id: string, options?: { profile?: ProfileBasis }): Promise<Contracts['Session']>;
   deleteSession(id: string): Promise<void>;
   sessionAudio(id: string): Promise<AudioArtifact>;
   jobAudio(id: string): Promise<AudioArtifact>;

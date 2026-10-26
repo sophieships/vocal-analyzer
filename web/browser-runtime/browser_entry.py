@@ -24,7 +24,7 @@ from vocal_analyzer.pipeline import (
     resolve_analysis_config,
     run_analysis_pipeline,
 )
-from vocal_analyzer.summaries.presentation import present_report
+from vocal_analyzer.summaries.presentation import present_report, saved_report_profile
 from vocal_analyzer.synthesis import SketchUnavailable, SynthesisUnavailable
 from vocal_analyzer.synthesis.service import synthesize_sketch
 from vocal_analyzer.synthesis.sketch import DEFAULT_DURATION_S
@@ -57,13 +57,22 @@ def _provenance(value, preferences):
 
 
 def present_json(encoded):
+    """Present a saved report against the profile its basis selects (ADR 0007, point 4).
+
+    The ``analysis`` basis, the default, is the profile recorded in the report's
+    provenance, or the analysed goal profile with the current overrides for a
+    report without one; ``current`` is the current goal profile.
+    """
     request = json.loads(encoded)
-    report = present_report(
-        request["report"],
-        profile=_profile(request["config"]["goal_profile"], request["preferences"]),
-        show_classification=True,
+    stored, preferences = request["report"], request["preferences"]
+    profile, presented = saved_report_profile(
+        stored,
+        basis=request.get("basis", "analysis"),
+        analysed=_profile(AnalysisResult.from_dict(stored["analysis"]).goal_profile, preferences),
+        current=_profile(request["config"]["goal_profile"], preferences),
     )
-    return json.dumps({"report": report}, allow_nan=False)
+    report = present_report(stored, profile=profile, show_classification=True)
+    return json.dumps({"report": {**report, "presented_profile": presented}}, allow_nan=False)
 
 
 def _embedding(value):
