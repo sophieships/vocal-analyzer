@@ -1,7 +1,6 @@
 {
   "_comment": "A recording delete the server refuses (500) keeps the row and shows the failure on the page.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -45,6 +44,9 @@
     },
     {
       "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [

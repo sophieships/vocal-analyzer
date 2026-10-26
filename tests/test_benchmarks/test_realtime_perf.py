@@ -76,7 +76,7 @@ def test_default_perf_configs_match_browser() -> None:
     from benchmarks.perf.realtime import BROWSER_METRICS, measure_realtime_stream
     from benchmarks.perf.realtime_websocket import measure_realtime_websocket_loopback
 
-    app_ts = (Path(__file__).parents[2] / "web/app/studio/app.ts").read_text()
+    app_ts = (Path(__file__).parents[2] / "web/app/studio/realtime-config.ts").read_text()
     match = re.search(r"enabled_metrics:\s*(\[[^]]*\])", app_ts)
     assert match is not None
     assert tuple(ast.literal_eval(match.group(1))) == BROWSER_METRICS

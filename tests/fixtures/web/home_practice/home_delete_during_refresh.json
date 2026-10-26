@@ -1,7 +1,6 @@
 {
   "_comment": "A reload is in flight (its session-list request is held) when the user deletes a row. The delete's own refresh returns the post-delete list, which matches the already-pruned state, and nothing else repaints Home afterwards: the deleted row must already be gone.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -109,6 +108,9 @@
     },
     {
       "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "undo": "expire"
     },
     {
       "release": "stale"

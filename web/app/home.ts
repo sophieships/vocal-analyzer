@@ -6,7 +6,9 @@ import * as F from './recordings-format';
 import * as SL from './settings-logic';
 import { CHANNELS, SIMILARITY_CHANNEL, channelByKey, fmt, type Channel } from './home-channels';
 import { buildTrendChart, type TrendPoint } from './home-trend-chart';
-import { el, errorMessage, svgEl } from './shared/dom-helpers';
+import { monthStatsSection } from './home-month-stats';
+import { actionIcon } from './home-icons';
+import { el, errorMessage } from './shared/dom-helpers';
 import { pageOutline, type OutlineRow } from './page-outline';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
@@ -22,6 +24,7 @@ import { studioLibrary } from './studio/studio-library';
 import * as J from './job-rows';
 import { forgetTake } from './practice-take-log';
 import { uploadQueue, batchSummaryText, type UploadEntry } from './upload-queue';
+import { pendingDeletes } from './pending-deletes';
 type Session = Contracts['SessionList']['items'][number];
 interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
 interface ResolvedPractice {sessionId: string | null; analyzing: boolean}
@@ -44,34 +47,6 @@ interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: bo
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
 const registry = D.createBlockRegistry<HomeContext>();
 const view = document.getElementById('home-view')!;
-
-// Small stroke icons for actions (prototype): built with createElementNS,
-// never raw-HTML strings. currentColor follows the button's text colour.
-var ICON_PATHS = {
-  upload: "M12 16V4m0 0L7 9m5-5l5 5M5 20h14",
-  mic: "M12 18.5A6.5 6.5 0 0018.5 12M12 18.5A6.5 6.5 0 015.5 12M12 18.5V22M9 22h6"
-    + "M12 2.5a3 3 0 013 3v6a3 3 0 11-6 0v-6a3 3 0 013-3z",
-  chevron: "M6 9l6 6 6-6",
-  play: "M8 5l11 7-11 7V5z",
-};
-function actionIcon(name: keyof typeof ICON_PATHS, size?: number) {
-  var svg = svgEl("svg", {
-    width: String(size || 16),
-    height: String(size || 16),
-    viewBox: "0 0 24 24",
-    fill: "none",
-    "aria-hidden": "true",
-  });
-  svg.appendChild(svgEl("path", {
-    d: ICON_PATHS[name],
-    stroke: "currentColor",
-    "stroke-width": "1.7",
-    "stroke-linecap": "round",
-    "stroke-linejoin": "round",
-  }));
-  return svg;
-}
-
 
 // Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
 // comes from the shared recordings-format.ts module so Home and the Studio rail can
@@ -589,21 +564,22 @@ function recordingRow(session: Session) {
       ] }),
       el("div", { class: "shrink-0 max-w-full flex flex-wrap items-center gap-1.5", children: [
         open,
-        deleteRowButton(displayName, function () { deleteSessionRow(session.id, displayName); }),
+        deleteRowButton(displayName, function (button) { deleteSessionRow(session.id, displayName, button); }),
       ] }),
     ],
   });
 }
 
 // Quiet per-row destructive affordance, same pattern as the Studio
-// library: hover/focus-revealed ×, named target, window.confirm gate.
-function deleteRowButton(label: string, onConfirmedDelete: () => void) {
-  return el("button", {
+// library: hover/focus-revealed ×, named target, undone from the undo bar.
+function deleteRowButton(label: string, onDelete: (button: HTMLElement) => void) {
+  var button = el("button", {
     class: "row-del",
     text: "×",
     attrs: { type: "button", title: "Delete " + label, "aria-label": "Delete " + label },
-    on: { click: onConfirmedDelete },
+    on: { click: function () { onDelete(button); } },
   });
+  return button;
 }
 
 function reportDeleteError(message: string, err: unknown) {
@@ -622,13 +598,12 @@ function authDeleteMessage(err: unknown) {
   return authErrorMessage(err instanceof ApplicationError ? err.status : undefined);
 }
 
-// Optimistic local-state removal after the server confirms a delete: drop the
-// practice record and/or session from the cached lists so the row leaves the
-// screen immediately, before (and independently of) the reconciling refresh.
-// Without this a transient failure of the post-delete refresh left a
-// server-confirmed-gone row lingering with only a console.warn (#347). The
-// keep-the-cache policy still governs ambient refreshes — this runs ONLY on a
-// confirmed destructive action. It calls paint(), not render(): during a
+// Local-state removal for a delete: drop the practice record and/or session
+// from the cached lists so the row leaves the screen immediately, before (and
+// independently of) the reconciling refresh. Without this a transient failure
+// of the post-delete refresh left a gone row lingering with only a
+// console.warn (#347). The keep-the-cache policy still governs ambient
+// refreshes — this runs ONLY on a destructive action. It calls paint(), not render(): during a
 // refresh() render() does nothing, and the delete's own refresh starts from
 // the already-pruned lists, sees no change and does not repaint either (#623).
 function pruneDeleted(recordId: string | null, sessionId: string | null) {
@@ -648,78 +623,146 @@ function pruneDeleted(recordId: string | null, sessionId: string | null) {
   paint();
 }
 
-function deleteSessionRow(sessionId: string, label: string) {
-  if (!window.confirm('Delete "' + label + '"? This removes its analysis and audio.')) return;
-  application.deleteSession(sessionId)
-    .catch((error: unknown) => { if (!(error instanceof ApplicationError && error.status === 404)) throw error; })
-    .then(function () {
-      state.deleteError = null;
-      // Server confirmed: drop the row now so a failed refresh can't leave it
-      // lingering (#347); refresh() reconciles to the fetched truth.
+function recordingRows() {
+  return getMain().querySelectorAll('[data-block="recordings"] .row-rec');
+}
+
+function rowIndexOf(button: HTMLElement) {
+  return Array.prototype.indexOf.call(recordingRows(), button.closest(".row-rec"));
+}
+
+// Puts deleted rows back after Undo or a failed delete, at their old
+// positions; refresh() then reconciles to the fetched truth.
+function restoreDeleted(record: M.PracticeRecord | null, recordAt: number, session: Session | null, sessionAt: number) {
+  if (record && !state.practiceRecords.some(function (r) { return r.id === record.id; })) {
+    state.practiceRecords.splice(Math.max(recordAt, 0), 0, record);
+  }
+  if (session && !state.sessions.some(function (s) { return s.id === session.id; })) {
+    state.sessions.splice(Math.max(sessionAt, 0), 0, session);
+  }
+  paint();
+  refreshStudioRail();
+  return refresh();
+}
+
+// Focuses the restored row's first control. Its delete button carries the
+// row's name, which is how the row is found after the repaint.
+function focusRestored(label: string) {
+  var rows = recordingRows();
+  for (var i = 0; i < rows.length; i++) {
+    var del = rows[i].querySelector(".row-del");
+    if (del && del.getAttribute("aria-label") === "Delete " + label) {
+      pendingDeletes.focusRowAt(rows, i);
+      return;
+    }
+  }
+}
+
+// The delete is deferred behind the undo bar (pending-deletes.ts): the row
+// leaves at once and the delete is sent when the bar expires.
+function deleteSessionRow(sessionId: string, label: string, button: HTMLElement) {
+  var sessionAt = state.sessions.findIndex(function (s) { return s.id === sessionId; });
+  var session = state.sessions[sessionAt] || null;
+  var failedAt = state.errored.findIndex(function (job) { return job.id === sessionId; });
+  var failed = state.errored[failedAt] || null;
+  pendingDeletes.defer({
+    keys: ["session:" + sessionId],
+    kind: "recording",
+    label: label,
+    hide: function () {
+      var at = rowIndexOf(button);
       pruneDeleted(null, sessionId);
+      studioLibrary.removeLocal(sessionId);
+      pendingDeletes.focusRowAt(recordingRows(), at);
+    },
+    commit: function () {
+      return application.deleteSession(sessionId)
+        .catch((error: unknown) => { if (!(error instanceof ApplicationError && error.status === 404)) throw error; });
+    },
+    restore: function () {
+      if (failed && !state.errored.some(function (job) { return job.id === sessionId; })) state.errored.splice(failedAt, 0, failed);
+      var restored = restoreDeleted(null, -1, session, sessionAt);
+      focusRestored(label);
+      // The reconciling refresh can repaint the list, so focus is placed again after it.
+      restored.then(function () { focusRestored(label); });
+    },
+    committed: function () {
+      state.deleteError = null;
       // Coalesced refresh, not a bare loadSessions(): one repaint after the
-      // lists settle. The raw reload repainted once per fetch — and the probe
-      // pass marking the now-dangling practice link repainted again, so a
-      // single delete visibly rebuilt the page two or three times.
-      // The Studio rail lists the same sessions; refreshing it here rides
-      // the SAME deduped /sessions request (it used to go stale and offer
-      // the deleted take, which then 404'd on open).
+      // lists settle. The Studio rail lists the same sessions; refreshing it
+      // here rides the SAME deduped /sessions request.
       refreshStudioRail();
-      return refresh();
-    })
-    .catch(function (err) {
+      refresh();
+    },
+    failed: function (err) {
       reportDeleteError(
         authDeleteMessage(err) || "Couldn't delete the recording — try again.",
         err
       );
-    });
+    },
+  });
 }
 
 function refreshStudioRail() {
   studioLibrary.refresh();
 }
 
-function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null) {
-  var msg = sessionId
-    ? "Delete this practice entry and its full analysis?"
-    : "Delete this practice entry?";
-  if (!window.confirm(msg)) return;
-  // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
-  // which-half messaging) lives in home-logic.ts so it can be node-tested;
-  // home.ts just orchestrates state + refresh around it. sessionId is null
-  // for an orphaned record (see linkedSessionId), so only the record is
-  // deleted. Chain rejections carry .status and .recordDeleted, and their
-  // .message already routed 401/403 through auth-fetch.ts authErrorMessage
-  // (the #446 Settings → Remote access copy) before the generic delete copy.
-  HL.deletePracticeChain(application, rec, sessionId)
-    .then(function () {
-      state.deleteError = null;
-      // Server confirmed both legs: drop the record + its linked session now
-      // so a failed refresh can't leave the row lingering (#347).
+function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null, button: HTMLElement) {
+  var label = rec.exercise || "Free practice";
+  var recordAt = state.practiceRecords.findIndex(function (r) { return r.id === rec.id; });
+  var sessionAt = sessionId ? state.sessions.findIndex(function (s) { return s.id === sessionId; }) : -1;
+  var session = sessionAt >= 0 ? state.sessions[sessionAt] : null;
+  // Set when the chain deleted the record but not its session.
+  var recordGone = false;
+  pendingDeletes.defer({
+    keys: ["practice:" + rec.id].concat(sessionId ? ["session:" + sessionId] : []),
+    kind: "practice",
+    label: label,
+    hide: function () {
+      var at = rowIndexOf(button);
       pruneDeleted(rec.id, sessionId);
+      if (sessionId) studioLibrary.removeLocal(sessionId);
+      pendingDeletes.focusRowAt(recordingRows(), at);
+    },
+    // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
+    // which-half messaging) lives in home-logic.ts so it can be node-tested.
+    // sessionId is null for an orphaned record (see linkedSessionId), so only
+    // the record is deleted. Chain rejections carry .status and
+    // .recordDeleted, and their .message already routed 401/403 through
+    // auth-fetch.ts authErrorMessage before the generic delete copy.
+    commit: function () {
+      return HL.deletePracticeChain(application, rec, sessionId).then(function () {}, function (err) {
+        recordGone = !!(err && err.recordDeleted === true);
+        throw err;
+      });
+    },
+    restore: function () {
+      // Partial failure: the record IS gone, so only its session comes back,
+      // as its own row with its own delete.
+      var restored = restoreDeleted(recordGone ? null : rec, recordAt, session, sessionAt);
+      if (!recordGone) { focusRestored(label); restored.then(function () { focusRestored(label); }); }
+    },
+    committed: function () {
+      state.deleteError = null;
       void forgetTake(rec.id);
-      refreshStudioRail(); // may have deleted a linked session — same deduped request
-      return refresh();
-    })
-    .catch(function (err) {
+      try {
+        refreshStudioRail(); // may have deleted a linked session — same deduped request
+      } catch (err) {
+        // A throw here must not surface a raw internal error string.
+        reportDeleteError("Couldn't delete the practice entry — try again.", err);
+      }
+      refresh();
+    },
+    failed: function (err) {
       // Only chain rejections carry a user-facing .message; anything else
-      // (a throw from the post-confirm steps above) must not surface a raw
-      // internal error string as "couldn't delete" copy.
-      var fromChain = err && typeof err.recordDeleted === "boolean";
+      // must not surface a raw internal error string as "couldn't delete" copy.
+      var fromChain = !!err && typeof (err as { recordDeleted?: unknown }).recordDeleted === "boolean";
       reportDeleteError(
-        fromChain ? err.message : "Couldn't delete the practice entry — try again.",
+        fromChain ? (err as Error).message : "Couldn't delete the practice entry — try again.",
         err
       );
-      // Partial failure: the record IS gone (err.recordDeleted), so drop it
-      // now — but NOT the session, which the failing leg left in place and
-      // must resurface as its own row. Then refresh either way: after a
-      // partial failure the merged row is stale, and the orphaned session
-      // needs its own row — with its own delete — right now. refresh()
-      // reloads both lists and repaints them together.
-      if (fromChain && err.recordDeleted) pruneDeleted(rec.id, null);
-      refreshStudioRail();
-      refresh();
-    });
+    },
+  });
 }
 
 // A saved practice session, presented inside the same Recordings list as
@@ -778,7 +821,7 @@ function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing:
       ] }),
       el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
         open,
-        deleteRowButton(rec.exercise || "Free practice", function () { deletePracticeRow(rec, sessionId); }),
+        deleteRowButton(rec.exercise || "Free practice", function (button) { deletePracticeRow(rec, sessionId, button); }),
       ] }),
     ],
   });
@@ -973,7 +1016,7 @@ function failedRow(job: J.FailedJob) {
           busy: !!state.retryBusy[job.id],
           onClick: function () { tryAgainJobs([job]); },
         }) : null,
-        deleteRowButton(name, function () { deleteSessionRow(job.id, name); }),
+        deleteRowButton(name, function (button) { deleteSessionRow(job.id, name, button); }),
       ] }),
     ],
   });
@@ -1287,58 +1330,6 @@ function renderSuggested(block: D.Block, ctx: HomeContext) {
   });
 }
 
-function monthStatCell(value: string | number, label: string, amber?: boolean) {
-  return el("div", { children: [
-    el("div", { class: "mono text-xl font-600" + (amber ? " text-amber" : ""), text: value }),
-    el("div", { class: "kicker justify-center mt-1.5", text: label }),
-  ] });
-}
-
-// A gentle consistency row: one dot per day of the current month, mint for
-// days with a saved practice take. Deliberately NOT streak-shaped — no red,
-// no "broken streak", just a neutral "N days this month" count. Missing days
-// are muted, never marked as failures.
-function practicedDotsRow(stats: ReturnType<typeof M.monthStats>) {
-  var practiced: Record<number, boolean> = {};
-  stats.practicedDays.forEach(function (d) { practiced[d] = true; });
-  var dots = [];
-  for (var day = 1; day <= stats.daysInMonth; day++) {
-    var on = !!practiced[day];
-    dots.push(el("span", {
-      attrs: { "aria-hidden": "true" },
-      style: "width:8px;height:8px;border-radius:2px;display:inline-block;"
-        + (on ? "background:var(--mint)" : "background:var(--line-2);opacity:.55"),
-    }));
-  }
-  var count = stats.practicedDays.length;
-  var noun = count === 1 ? " day this month" : " days this month";
-  return el("div", { class: "mt-6 max-w-[22rem]", children: [
-    el("div", {
-      class: "flex flex-wrap gap-1.5",
-      attrs: { role: "img", "aria-label": count + (count === 1 ? " day" : " days") + " practiced this month" },
-      children: dots,
-    }),
-    el("p", { class: "text-xs text-fog2 mt-3", text: count + noun }),
-  ] });
-}
-
-function renderMonthStats(block: D.Block, ctx: HomeContext) {
-  var stats = M.monthStats(ctx.state.sessions, ctx.state.practiceRecords, Date.now());
-  return el("section", {
-    class: "reveal rule pt-7 pb-9",
-    attrs: { "data-block": "this_month" },
-    children: [
-      el("p", { class: "kicker mb-4", text: "This month" }),
-      el("div", { class: "grid grid-cols-3 gap-3 text-center max-w-[22rem]", children: [
-        monthStatCell(String(stats.sessions), "sessions"),
-        monthStatCell(String(stats.streakDays), "days in a row", stats.streakDays > 0),
-        monthStatCell(M.practicedLabel(stats.practicedSeconds), "practiced"),
-      ] }),
-      practicedDotsRow(stats),
-    ],
-  });
-}
-
 registry.registerBlock("hero", renderHero);
 registry.registerBlock("standing_strip", renderStrip);
 registry.registerBlock("progress_chart", renderProgress);
@@ -1346,7 +1337,7 @@ registry.registerBlock("recordings", renderRecordings);
 registry.registerBlock("upload", renderUpload);
 registry.registerBlock("suggested_focus", renderSuggested);
 registry.registerBlock("metric_channel", renderMetricChannel);
-registry.registerBlock("this_month", renderMonthStats);
+registry.registerBlock("this_month", function (_block, ctx) { return monthStatsSection(ctx.state); });
 
 // suggested_focus is part of the default flow (prototype: the "Suggested
 // focus → Practice this" loop) — it must stay in the default layout or the
@@ -1443,7 +1434,11 @@ function ctx() { return { state: state, upload: uploadFiles, editing: state.edit
 
 function loadPractice() {
   return application.listPracticeRecords()
-    .then(function (data) { state.practiceRecords = data.items || []; render(); })
+    .then(function (data) {
+      // Rows behind the undo bar stay hidden until their delete is sent.
+      state.practiceRecords = (data.items || []).filter(function (r) { return !pendingDeletes.isPending("practice:" + r.id); });
+      render();
+    })
     // Keep the cached rows on any failure — Practice promises "View it on
     // Home", so a transient 5xx must not blank saved sessions out of the
     // merged list (the old !ok branch replaced them with [] unlogged).
@@ -1943,9 +1938,10 @@ function loadSessions() {
   });
   return application.listSessions().then(function (payload) {
     if (requestEpoch !== state.sessionLoadEpoch) return;
-    state.sessions = payload.items || [];
+    state.sessions = (payload.items || []).filter(function (s) { return !pendingDeletes.isPending("session:" + s.id); });
     state.targets = payload.targets || {};
-    var errored = (payload.errored || []) as unknown as J.FailedJob[];
+    var listed = (payload.errored || []) as unknown as J.FailedJob[];
+    var errored = listed.filter(function (job) { return !pendingDeletes.isPending("session:" + job.id); });
     // A failure that appears after the first load is news for this visit (it
     // failed in another tab, or while Home was not shown).
     if (state.loaded) {
@@ -1956,7 +1952,7 @@ function loadSessions() {
       });
     }
     state.errored = errored;
-    uploadQueue.adoptServerFailures(errored.map(function (job) { return job.id; }));
+    uploadQueue.adoptServerFailures(listed.map(function (job) { return job.id; }));
   }).catch(function (err) {
     console.warn("Home: failed to load sessions", err);
   }).then(function () {

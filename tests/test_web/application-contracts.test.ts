@@ -316,7 +316,7 @@ test('default transports send the stored access key on writes and explain a refu
         'This server needs your access key on writes — set it in Settings → Remote access, then try again.',
   );
   assert.equal(calls[0].input, '/api/v1/sessions/take%201');
-  assert.deepEqual(calls[0].init, { method: 'DELETE', headers: { 'X-Vocal-Auth': 'secret' } });
+  assert.deepEqual(calls[0].init, { method: 'DELETE', keepalive: true, headers: { 'X-Vocal-Auth': 'secret' } });
 });
 
 test('HTTP preference patches carry the last ETag and a stale tab gets a conflict', async () => {

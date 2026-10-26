@@ -21,6 +21,7 @@ import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
+import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {createStudioStatus} from './status-region';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
@@ -31,6 +32,7 @@ import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {phoneLayout} from '../phone-layout';
+import {pendingDeletes} from '../pending-deletes';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -95,35 +97,6 @@ const dashboard = element<HTMLElement>('dashboard');
 // Back restores.
 let libraryReturn: {arg: string; scrollY: number} | null = null;
 let returnScrollY: number | null = null;
-
-async function collectSettingsObject() {
-  return (await application.getConfig()).analysis_settings;
-}
-
-
-async function getRealtimeConfig(): Promise<Contracts["RealtimeStart"]> {
-  const settings = await collectSettingsObject();
-  const pitchFloor = Number(settings.pitch_floor || 75);
-  const pitchCeiling = Number(settings.pitch_ceiling || 600);
-  return {
-    ...settings,
-    schema_version: 'realtime-config-v1',
-    channel_count: 1,
-    pitch_floor_hz: Number.isFinite(pitchFloor) ? pitchFloor : 75,
-    pitch_ceiling_hz: Number.isFinite(pitchCeiling) ? pitchCeiling : 600,
-    enabled_metrics: [
-      'levels',
-      'pitch',
-      'rolling_pitch',
-      'sibilants',
-      'quality',
-      'resonance',
-    ],
-    rolling_window_s: 2.0,
-    packet_duration_s: 0.02,
-    profile: settings.goal_profile ?? undefined,
-  };
-}
 
 const audio = new AudioController();
 let currentAudioArtifact: AudioArtifact | null = null;
@@ -288,29 +261,39 @@ function closeSession() {
 const closeSessionBtn = element<HTMLButtonElement>('close-session-btn');
 if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
 
-async function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
-  const confirmCopy = opts && opts.errored
-    ? 'Delete this failed analysis? This also removes its audio.'
-    : 'Delete this session?';
-  if (!window.confirm(confirmCopy)) return;
-
-  try {
-    await application.deleteSession(sessionId);
-  } catch (err) {
-    console.warn('Session delete failed:', err);
-    setStatus('Failed to delete session: ' + errorMessage(err), true);
-    return;
-  }
-
-  if (currentSessionId === sessionId) closeSession();
-  if (compare && compare.involves(sessionId)) {
-    exitCompare();
-    closeSession();
-  }
-  if (studioLibrary) {
-    studioLibrary.removeLocal(sessionId);
-    studioLibrary.refresh();
-  }
+// The delete is deferred behind the undo bar (pending-deletes.ts): the row
+// leaves the rail at once, the open reading closes, and the delete is sent
+// when the bar expires. Undo brings the row back and reopens the reading.
+function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
+  const wasOpen = currentSessionId === sessionId;
+  const label = studioLibrary.labelOf(sessionId) || (opts && opts.errored ? 'failed analysis' : 'recording');
+  pendingDeletes.defer({
+    keys: ['session:' + sessionId],
+    kind: 'recording',
+    label,
+    hide() {
+      const at = studioLibrary.indexOf(sessionId);
+      if (wasOpen) closeSession();
+      if (compare && compare.involves(sessionId)) {
+        exitCompare();
+        closeSession();
+      }
+      studioLibrary.removeLocal(sessionId);
+      pendingDeletes.focusRowAt(studioLibrary.rows(), at);
+    },
+    commit: () => application.deleteSession(sessionId),
+    restore() {
+      void studioLibrary.refresh().then(() => {
+        if (wasOpen) openSession(sessionId);
+        pendingDeletes.focusRowAt(studioLibrary.rows(), studioLibrary.indexOf(sessionId));
+      });
+    },
+    committed() { studioLibrary.refresh(); },
+    failed(err) {
+      console.warn('Session delete failed:', err);
+      setStatus('Failed to delete session: ' + errorMessage(err), true);
+    },
+  });
 }
 
 // Try again on a failed job, through the retry path Home shares (upload-queue.ts).

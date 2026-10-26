@@ -1,0 +1,47 @@
+/*
+ * The phrase-consistency chips over the Studio transcript
+ * (web/app/studio/phrase-consistency.ts). Imported by input.css into the same
+ * `components` layer.
+ */
+@layer components {
+  /* — phrase-consistency chips over the transcript (studio/phrase-consistency.ts) — */
+  .pc-chip {
+    display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    /* Azure = in band, calm. Never rust — a phrase read is information. */
+    color: var(--azure);
+    background: color-mix(in srgb, var(--azure) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--azure) 28%, transparent);
+  }
+  .pc-chip.drifted {
+    color: var(--amber-ink);
+    background: color-mix(in srgb, var(--amber-fill) 10%, transparent);
+    border-color: color-mix(in srgb, var(--amber-fill) 30%, transparent);
+  }
+  .pc-chip-idx {
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .pc-chip-pct {
+    color: var(--fog);
+  }
+  .pc-chip.drifted .pc-chip-pct {
+    color: var(--amber-ink);
+  }
+  .pc-chip-dip {
+    color: var(--amber-ink);
+  }
+  /* Under 14rem across a chip's text wraps onto several lines, which a pill
+     shape would cut into. */
+  @container studio-main (max-width: 14rem) {
+    .pc-chip {
+      border-radius: 0.75rem;
+    }
+  }
+}

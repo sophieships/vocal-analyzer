@@ -1,7 +1,6 @@
 {
   "_comment": "A confirmed recording delete succeeds, then the reconciling refresh fails. The deleted row must still leave the list.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -53,6 +52,9 @@
     },
     {
       "click": "button[aria-label='Delete gone.wav']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [

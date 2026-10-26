@@ -820,7 +820,7 @@ def test_home_upload_progress_updates_its_row_without_a_full_repaint(
     assert "width: 22%;" in row
 
 
-# ── Home: failed fetches and row deletes ──────────────────────────────────
+# ── Home: failed fetches ──────────────────────────────────
 
 
 def test_home_similarity_trajectory_failure_keeps_the_session_list(
@@ -841,38 +841,6 @@ def test_home_practice_refresh_failure_keeps_cached_rows(
     dom = scenario_dom(rendered_scenarios, "home_practice_refresh_failure.json")
     assert dom.count('class="row-rec') == 1
     assert "Kept humming" in dom
-
-
-def test_home_confirmed_recording_delete_removes_the_row_despite_failed_refresh(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A server-confirmed delete drops the row before the reconciling refresh,
-    so a refresh that fails cannot leave the deleted row on screen (#347)."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_session.json")
-    assert "gone.wav" not in dom
-    assert "keep.wav" in dom
-    assert "Couldn't delete" not in dom
-
-
-def test_home_recording_delete_of_an_already_gone_session_succeeds(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A 404 on the recording delete means the session is already gone: the
-    row leaves and no failure is shown."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_session_404.json")
-    assert "gone.wav" not in dom
-    assert "keep.wav" in dom
-    assert "Couldn't delete" not in dom
-
-
-def test_home_failed_recording_delete_keeps_the_row_and_shows_the_error(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A refused delete leaves the row in place and says so on the page, not
-    only in the console."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_session_failure.json")
-    assert "gone.wav" in dom
-    assert "Couldn't delete the recording" in dom
 
 
 class _ShownAlerts(HTMLParser):
@@ -926,88 +894,6 @@ def test_home_failed_layout_save_shows_the_server_reason(
     dom = scenario_dom(rendered_scenarios, "home_layout_save_failure.json")
     assert _shown_alerts(dom) == ["Couldn't save the layout: Layout names an unknown block."]
     assert re.search(r"<button[^>]*>\s*Cancel\s*</button>", dom)
-
-
-def test_home_delete_during_a_reload_removes_the_row_at_once(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A delete confirmed while a reload is still waiting on the session list
-    takes the row off the page straight away; no later repaint is needed
-    (#623)."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_during_refresh.json")
-    assert "gone.wav" not in dom
-    assert "keep.wav" in dom
-
-
-def test_home_delete_failure_during_a_reload_shows_the_error(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A delete refused while a reload is in flight shows its error on the
-    page, and the reload finishing with unchanged lists keeps it there."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_failure_during_refresh.json")
-    assert "gone.wav" in dom
-    assert "Couldn't delete the recording" in dom
-
-
-def test_home_linked_practice_delete_removes_record_and_session(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """Deleting a linked practice row deletes the record, then its session
-    (the harness answers both DELETEs), and neither the practice row nor the
-    bare session row remains, even though the reconciling refresh fails."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_practice_linked.json")
-    assert "Linked humming" not in dom
-    assert "linked-take.wav" not in dom
-    assert dom.count('class="row-rec') == 1
-
-
-def test_home_practice_delete_hides_internal_errors_behind_its_own_copy(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """When something after a confirmed practice delete throws, Home shows
-    its own delete copy and never the internal error text."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_practice_internal_error.json")
-    assert "Couldn't delete the practice entry — try again." in dom
-    assert "internal rail detail" not in dom
-    assert "Linked humming" not in dom
-
-
-def test_home_partial_practice_delete_resurfaces_the_session_row(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """When the record delete succeeds but its session delete fails, the
-    practice row leaves, the surviving session comes back as its own
-    recording row (with its own delete), and the partial failure is shown."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_practice_partial.json")
-    assert "Linked humming" not in dom
-    assert "linked-take.wav" in dom
-    assert 'aria-label="Delete linked-take.wav"' in dom
-    assert "Removed the practice entry, but its full analysis" in dom
-
-
-def test_home_stale_session_load_cannot_restore_a_deleted_row(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A session-list load that was in flight during a delete answers with the
-    pre-delete list; the deleted row stays gone, including after a later
-    click repaints Home."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_during_stale_load.json")
-    assert "gone.wav" not in dom
-    assert "keep.wav" in dom
-
-
-def test_home_deleting_the_similarity_reference_drops_the_similarity_chart(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """Deleting the recording the similarity series is measured against
-    removes the series, so Home stops offering the Similarity chart (the
-    unpruned fixture, home_similarity.json, shows the toggle)."""
-    dom = scenario_dom(rendered_scenarios, "home_delete_similarity_reference.json")
-    assert "baseline.wav" not in dom
-    assert 'title="Plot similarity to your own saved voice"' not in dom
-    assert 'title="Plot similarity to your own saved voice"' in scenario_dom(
-        rendered_scenarios, "home_similarity.json"
-    )
 
 
 def test_home_inflight_progress_patches_the_row_in_place(

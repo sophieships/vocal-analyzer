@@ -1,5 +1,5 @@
 // jsdom harness for the Studio surface's app.ts wiring: the library rail, the
-// single-session detail pane, the errored-job Retry/Delete flows, the A/B
+// single-session detail pane, the errored-job Retry flows, the A/B
 // compare view, and the shell around them (routes, uploads and job events,
 // Whisper defaults, the live-take handoff), driven
 // through the booted shell the way a user drives them (row clicks, hash
@@ -8,6 +8,7 @@
 // Usage: node studio_app.mjs <case>   (prints "OK" on success)
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
 // Uploading several files at once is in studio_app_upload.mjs.
+// Deleting behind the undo bar is in studio_app_delete.mjs.
 
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -33,7 +34,6 @@ const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts
 const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
 const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
 
-
 // A row click opens that session in the detail pane and marks it active;
 // closing the pane clears the mark.
 async function selectAndClose() {
@@ -52,48 +52,6 @@ async function selectAndClose() {
   await drain();
   assert.deepStrictEqual(pressedRows(doc), [], "closing the pane clears the active row");
   assert.strictEqual(window.location.hash, "#studio", "closing drops the session deep link");
-}
-
-// Deleting the open session asks first, sends DELETE, closes the pane and
-// drops the row even when the reconciling refresh fails (#347).
-async function deleteOpenSession() {
-  const server = new FakeServer(TWO);
-  const { window, doc, confirms } = await boot(server);
-  await setHash(window, "studio/s1");
-  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
-
-  window.__confirmAnswer = false;
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
-  await drain();
-  assert.strictEqual(confirms.length, 1, "delete asks for confirmation");
-  assert.ok(!/failed analysis/i.test(confirms[0]), "a saved session's confirm names a session");
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "a declined confirm deletes nothing");
-  assert.ok(libRow(doc, "s1"), "a declined confirm keeps the row");
-
-  window.__confirmAnswer = true;
-  const listsBefore = server.count("GET", "/api/v1/sessions");
-  server.library = new Error("network down");
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
-  await drain();
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "a confirmed delete sends DELETE");
-  assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "the rail reconciles with the server");
-  assert.strictEqual(libRow(doc, "s1"), null, "the deleted row is gone although the refresh failed");
-  assert.ok(libRow(doc, "s2"), "other rows stay");
-  assert.deepStrictEqual(pressedRows(doc), [], "deleting the open session closes it");
-  assert.strictEqual(window.location.hash, "#studio", "the dangling deep link is dropped");
-}
-
-// An errored row deletes through the same path, with confirm copy that names
-// a failed analysis rather than a saved session.
-async function deleteErrored() {
-  const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
-  const { doc, confirms } = await boot(server);
-  erroredRow(doc, "e1").querySelector(".lib-row-del").click();
-  await drain();
-  assert.strictEqual(confirms.length, 1);
-  assert.ok(/failed analysis/i.test(confirms[0]), "the confirm names a failed analysis");
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/e1"), 1, "the errored job is deleted");
-  assert.strictEqual(erroredRow(doc, "e1"), null, "the errored row is gone");
 }
 
 // Retry POSTs the analyze go-signal once (a double-click while the request is
@@ -991,8 +949,6 @@ const CASES = {
   "rail-compare-gating": railCompareGating,
   "rail-reloads-on-return": railReloadsOnReturn,
   "select-and-close": selectAndClose,
-  "delete-open-session": deleteOpenSession,
-  "delete-errored": deleteErrored,
   "retry-then-fail-again": retryThenFailAgain,
   "retry-then-done": retryThenDone,
   "retry-benign-conflicts": retryBenignConflicts,

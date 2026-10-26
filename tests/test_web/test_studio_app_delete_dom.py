@@ -1,0 +1,23 @@
+"""Deleting from the Studio rail behind the undo bar (#347, #906), driven
+through the booted shell by ``tests/web_golden/studio_app_delete.mjs``."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.test_web.test_studio_app_dom import REPO_ROOT, run_studio_case
+
+HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_delete.mjs"
+
+CASES = [
+    "delete-open-session",
+    "delete-errored",
+    "undo-delete-open-session",
+    "pagehide-sends-delete",
+    "delete-failure-restores-row",
+]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_studio_delete_flow(case: str) -> None:
+    run_studio_case(HARNESS, case)

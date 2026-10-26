@@ -1,7 +1,6 @@
 {
   "_comment": "The record delete succeeds but the linked-session delete fails (500). The practice row leaves, its session resurfaces as its own recording row, and the partial failure is shown, even though the reconciling refresh fails.",
   "view": "home",
-  "confirm": true,
   "fetch": {
     "sessions": {
       "items": [
@@ -83,6 +82,9 @@
     },
     {
       "click": "button[aria-label='Delete Linked humming']"
+    },
+    {
+      "undo": "expire"
     }
   ],
   "expectConsole": [
