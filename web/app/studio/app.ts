@@ -21,6 +21,7 @@ import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
 import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
+import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {createStudioStatus} from './status-region';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
@@ -96,35 +97,6 @@ const dashboard = element<HTMLElement>('dashboard');
 // Back restores.
 let libraryReturn: {arg: string; scrollY: number} | null = null;
 let returnScrollY: number | null = null;
-
-async function collectSettingsObject() {
-  return (await application.getConfig()).analysis_settings;
-}
-
-
-async function getRealtimeConfig(): Promise<Contracts["RealtimeStart"]> {
-  const settings = await collectSettingsObject();
-  const pitchFloor = Number(settings.pitch_floor || 75);
-  const pitchCeiling = Number(settings.pitch_ceiling || 600);
-  return {
-    ...settings,
-    schema_version: 'realtime-config-v1',
-    channel_count: 1,
-    pitch_floor_hz: Number.isFinite(pitchFloor) ? pitchFloor : 75,
-    pitch_ceiling_hz: Number.isFinite(pitchCeiling) ? pitchCeiling : 600,
-    enabled_metrics: [
-      'levels',
-      'pitch',
-      'rolling_pitch',
-      'sibilants',
-      'quality',
-      'resonance',
-    ],
-    rolling_window_s: 2.0,
-    packet_duration_s: 0.02,
-    profile: settings.goal_profile ?? undefined,
-  };
-}
 
 const audio = new AudioController();
 let currentAudioArtifact: AudioArtifact | null = null;
