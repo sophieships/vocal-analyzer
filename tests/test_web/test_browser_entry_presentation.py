@@ -128,3 +128,19 @@ def test_a_report_without_a_block_takes_its_analysed_profile_with_current_overri
     assert report["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
     assert report["presented_profile"]["key"] == "feminine_reference"
     assert report["presented_profile"]["matches_current"] is False
+
+
+def test_another_goal_with_an_override_leaves_the_stored_bands_until_re_presented(
+    browser_entry, feminine_report
+):
+    preferences = {"target_overrides": {"pitch": {"low": 150, "high": 170}}}
+
+    stored = _present(browser_entry, feminine_report, "androgynous_reference", preferences)
+    current = _present(
+        browser_entry, feminine_report, "androgynous_reference", preferences, basis="current"
+    )
+
+    assert stored["targets"]["pitch"] == {"low": 165.0, "high": 255.0}
+    assert stored["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
+    assert current["targets"]["pitch"] == {"low": 150.0, "high": 170.0}
+    assert current["targets"]["resonance"] == {"low": 1100.0, "high": 1175.0}
