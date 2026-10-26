@@ -1,0 +1,99 @@
+/*
+ * Controls and content components (DESIGN-COMPONENTS.md §5; the Design System file, pages
+ * Controls and Content): Button, Chip kinds and Explain control. Built by web/app/components/.
+ * Every control is at least 44 × 44 to press: one drawn smaller extends its hit area with an
+ * inset ::after.
+ */
+@layer components {
+  .va-btn,
+  .va-explain {
+    position: relative;
+    font-family: var(--va-font-sans);
+  }
+  .va-explain:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  /* — Button: Primary, Secondary, Quiet — */
+  .va-btn--primary,
+  .va-btn--secondary,
+  .va-btn--quiet {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: var(--control-h);
+    padding: 0 var(--space-4-5);
+    border-radius: var(--radius-control);
+    font: 500 1rem / 1.2 var(--va-font-sans);
+  }
+  .va-btn--primary {
+    background: var(--accent-fill);
+    color: var(--accent-on);
+  }
+  .va-btn--secondary {
+    background: var(--surface-1);
+    color: var(--text-1);
+    border: 1px solid var(--va-line);
+  }
+  .va-btn--quiet {
+    padding: 0 var(--space-1);
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-underline-offset: var(--underline-offset);
+    text-decoration-thickness: var(--underline-thickness);
+  }
+  .va-btn--dense {
+    min-height: var(--control-h-dense);
+  }
+  .va-btn--dense::after,
+  .va-explain::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--control-h-dense) - var(--target-min)) / 2) 0;
+  }
+  .va-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* — Chip kinds (the Neutral chip is in shell.css) — */
+  .va-chip--in { background: var(--status-in-fill); color: var(--status-in-ink); }
+  .va-chip--near { background: var(--status-near-fill); color: var(--status-near-ink); }
+  .va-chip--out { background: var(--status-out-fill); color: var(--status-out-ink); }
+  .va-chip--error { background: var(--error-fill); color: var(--error-ink); }
+  .va-chip__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--radius-pill);
+  }
+  .va-chip--pitch .va-chip__dot { background: var(--metric-pitch-ink); }
+  .va-chip--resonance .va-chip__dot { background: var(--metric-resonance-ink); }
+  .va-chip--expressiveness .va-chip__dot { background: var(--metric-expressiveness-ink); }
+
+  /* — Explain control: 28 px drawn, 44 px to press — */
+  .va-explain {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-width: 28px;
+    height: 28px;
+    border-radius: var(--radius-pill);
+    color: var(--text-2);
+  }
+  .va-explain::after {
+    inset: calc((28px - var(--target-min)) / 2);
+  }
+  .va-explain--word {
+    padding: 0 var(--space-2) 0 var(--space-1);
+    font: var(--text-label);
+  }
+  .va-explain--word::after {
+    inset: calc((28px - var(--target-min)) / 2) 0;
+  }
+  .va-explain:hover {
+    color: var(--text-1);
+  }
+}

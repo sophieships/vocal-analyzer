@@ -1,0 +1,151 @@
+/*
+ * The Studio player bar and its scrubber, shared with the A/B compare transport. Imported by
+ * input.css into the same `components` layer.
+ */
+@layer components {
+  /* — Studio player bar (#player-bar). It docks under the header and the
+     sticky status region, whose height studio/status-region.ts publishes;
+     the bottom edge and soft shadow show it as a dock while the report
+     scrolls beneath it. The transport buttons and the scrubber are shared
+     with the A/B compare transport (studio/compare.ts). — */
+  .player-bar {
+    position: sticky;
+    top: calc(var(--shell-top) + var(--studio-status-height, 0px));
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+    margin: 0 -1.5rem;
+    padding: 0.75rem 1.5rem;
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 12px 24px -20px rgba(0, 0, 0, 0.65);
+    background: color-mix(in srgb, var(--ink) 80%, transparent);
+    backdrop-filter: blur(12px);
+  }
+  @media (max-width: 900px) {
+    .player-bar {
+      gap: 0.75rem;
+      overflow-x: auto;
+    }
+    .studio-transport-title {
+      display: none;
+    }
+  }
+  .play-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
+    color: #1a1205;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .speed-btn {
+    height: 2rem;
+    border: 1px solid var(--line-2);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0 0.75rem;
+    cursor: pointer;
+  }
+  /* Without audio the transport visibly disables instead of offering
+     controls that do nothing; a disabled ghost button looks the same. */
+  .btn-ghost:disabled,
+  .play-btn:disabled,
+  .speed-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* Fixed width so the scrubber does not shift as the clock text changes. */
+  .time-display {
+    width: 110px;
+    flex-shrink: 0;
+  }
+  /* The close, play and speed buttons and their gaps take about 9.5rem of
+     the player bar. Below 14rem across (a 375px phone from ~140% text) that
+     leaves no room for the clock and the scrubber, so they take a row of
+     their own under the buttons, and the clock is as wide as its text. The
+     two-row bar is too tall to dock under the header and the status region:
+     together they would cover the middle of a phone screen, so it scrolls
+     with the report. */
+  @container studio-main (max-width: 14rem) {
+    .player-bar {
+      position: static;
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+    .player-bar .studio-scrub {
+      order: 1;
+      flex-basis: 100%;
+    }
+    .player-bar .time-display {
+      width: auto;
+    }
+    /* A row label alone is about 10rem across, so the sketch table's three
+       columns do not fit: each row label takes a line of its own above its
+       take and target values. */
+    .sketch-table,
+    .sketch-table thead,
+    .sketch-table tbody {
+      display: block;
+    }
+    .sketch-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sketch-table th[scope="row"] {
+      grid-column: 1 / -1;
+    }
+    .sketch-table thead td:empty {
+      display: none;
+    }
+  }
+
+  /* — transport scrubber (Studio) — */
+  .scrub {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    cursor: pointer;
+  }
+  /* Invisible overlay widening the click/drag hit area beyond the 4px track. */
+  .scrub::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+  .scrub.disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+  }
+  .scrub > i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--amber-fill);
+  }
+  .scrub > b {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--amber-fill);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px var(--ink);
+  }
+}
