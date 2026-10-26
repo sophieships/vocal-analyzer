@@ -37,6 +37,8 @@ In the light theme the live zone draws on a white bed (`--gauge-bed`, surface.1)
 
 Motion on the live variant is data only: marker and trace at the packet rate (20 Hz), zone fill cross-fades in 160 ms. Glance dims the whole gauge to 30 %; Blind replaces it with the Blind card. Uncertain pitch (`pitch_ambiguous`) is a gap in the trace, never a colour change.
 
+**Shipped 2026-10-25 (#933).** The first live gauge has the vertical scale, the full-width zone with its lit edge, the marker and guide at the right end of the trace, the D10 domain held for the take, the window label and the neutral personal reference on the value axis. Still to ship with the Practice surface (#1084): the contour ribbon inside the gauge and the 62 % now position for contours, the 96/128 px readout, the landscape layout, peek on Space or hold, the reference ramp, the honesty line and the readout throttle.
+
 ---
 
 ## 5. Core components
