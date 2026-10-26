@@ -78,6 +78,15 @@ test('another exercise hides the chain and saves no chain fields', async t => {
   assert.deepEqual([supplied.chain_vowel, supplied.chain_index, supplied.chain_step], [null, null, null]);
 });
 
+test('the chosen chain and step are still selected after another exercise and back', async t => {
+  const { c, button, text } = await setup(t);
+  await c.click(button('oo too'));
+  await c.click(button('More complex'));
+  await c.pick('phrase-read');
+  await c.pick('resonance-target');
+  assert.deepEqual(text(), ['oo · chain 1 · step 2 of 5', 'blue moon']);
+});
+
 test('Pin reads the newest take of the current vowel and step from the live estimator', async t => {
   const take = (id, hz, timestamp, more = {}) => ({ id, median_dispersion_hz: hz, timestamp, dispersion_estimator: catalog.live_resonance_estimator,
     exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel: null, chain_index: null, chain_step: null, ...more });

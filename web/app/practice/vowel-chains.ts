@@ -14,6 +14,8 @@ import type { Exercise, PracticeState } from './types';
 let state: PracticeState;
 let host: PracticeHost;
 let hostSequenceControls: HTMLElement | null = null;
+// The chain chosen last, kept while another exercise is picked so coming back finds it again.
+let chosen: string | undefined;
 let vowelsFor = '';
 let chainsFor = '';
 const vowelButtons = new Map<string, HTMLButtonElement>();
@@ -52,7 +54,7 @@ const vowelOf = (sequence: SegmentSequenceView) => sequence.id.split('-')[1];
 function select(vowel: string, index: number) {
   const sequence = chainSequences(state.exercisesById[state.exercise]).find(item => item.id === chainId(vowel, index));
   if (locked() || !sequence || sequence.id === state.sequenceId) return;
-  state.sequenceId = sequence.id;
+  state.sequenceId = chosen = sequence.id;
   state.segmentCursors.set(sequence.id, 0);
   changed();
 }
@@ -134,7 +136,8 @@ registerPracticeModule({
   onLayout(_mode, slots) { slots.gaugeZone.before(prompt); },
   onExerciseChange(def) {
     const list = chainSequences(def);
-    if (!state.take && list.length && !list.some(item => item.id === state.sequenceId)) state.sequenceId = list[0].id;
+    if (!state.take && list.length && !list.some(item => item.id === state.sequenceId))
+      state.sequenceId = list.find(item => item.id === chosen)?.id ?? list[0].id;
     else if (!state.take && !list.length && isChainId(state.sequenceId)) state.sequenceId = undefined;
     render();
   },
