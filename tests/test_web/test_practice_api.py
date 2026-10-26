@@ -396,3 +396,29 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
     assert "4e05ed00-0000-4000-8000-000000000001" in second.json()["message"]
     [row] = client.get("/api/v1/practice-records").json()["items"]
     assert (row["id"], row["median_offset"]) == ("4e05ed00-0000-4000-8000-000000000001", 10)
+
+
+def test_a_negative_cents_offset_round_trips_through_the_api(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.db"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+
+    created = client.post(
+        "/api/v1/practice-records",
+        json={
+            "duration_seconds": 8,
+            "record_id": "7d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+            "error_unit": "cents",
+            "median_offset": -287.5,
+            "offset_iqr": 597.9788,
+            "scored_seconds": 7.92,
+        },
+    )
+
+    assert created.status_code == 201
+    [row] = client.get("/api/v1/practice-records").json()["items"]
+    assert (row["error_unit"], row["median_offset"], row["offset_iqr"], row["scored_seconds"]) == (
+        "cents",
+        -287.5,
+        597.9788,
+        7.92,
+    )
