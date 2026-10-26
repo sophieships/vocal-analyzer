@@ -21,7 +21,7 @@ const savedChains = page => page.evaluate(async () => {
       if (!db.objectStoreNames.contains('settings')) continue;
       for (const row of await done(db.transaction('settings').objectStore('settings').getAll())) {
         const record = row?.chain_vowel !== undefined ? row : row?.value;
-        if (record?.chain_vowel !== undefined && record.record_id) found.push([record.chain_vowel, record.chain_index, record.chain_step]);
+        if (record?.chain_vowel !== undefined && record.id) found.push([record.chain_vowel, record.chain_index, record.chain_step]);
       }
     } finally { db.close(); }
   }
@@ -71,7 +71,9 @@ test('a reload after Stop and before Save recovers one record with the chain it 
   await startChainTake(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByText('Take recap')).toBeVisible();
-  await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
+  // The recap replaces the gauges and their step prompt; the locked setup still shows the take's chain.
+  await expect(page.getByRole('button', { name: 'oo too', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Chain 2', exact: true })).toBeDisabled();
   await page.reload();
   await changeSelectionAndSave(page);
   await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4]]);
