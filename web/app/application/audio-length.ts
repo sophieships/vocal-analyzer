@@ -38,13 +38,13 @@ export async function checkAnalysisLength(file: Blob): Promise<void> {
  */
 export async function startAnalysisWithinCap(
   application: { startAnalysis(file: File, settings: Contracts['AnalysisSettings'], original?: File): Promise<Contracts['JobAccepted']> },
-  file: File, settings: Contracts['AnalysisSettings'], ask: (message: string) => boolean,
+  file: File, settings: Contracts['AnalysisSettings'], ask: (message: string) => Promise<boolean>,
 ): Promise<Contracts['JobAccepted'] | null> {
   try {
     return await application.startAnalysis(file, settings);
   } catch (error) {
     if (!(error instanceof ApplicationError) || error.code !== 'AUDIO_TOO_LONG') throw error;
-    if (!ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
+    if (!await ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
     return application.startAnalysis(await firstSeconds(await analyzableFile(file), ANALYSIS_MAX_SECONDS), settings, file);
   }
 }

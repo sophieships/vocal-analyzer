@@ -2,6 +2,7 @@ import * as C from './compare-logic';
 import * as L from './studio-logic';
 import {el} from '../shared/dom-helpers';
 import {genderPrefs as G} from '../gender-prefs';
+import {clockText} from './scrub-logic';
 import {laneBounds, niceTicks} from './timeline-math';
 import {TimelineRenderer as TR} from './timeline';
 import type {Band, CompareModel} from './types';
@@ -41,12 +42,6 @@ interface CompareState {
     return Number(value).toFixed(digits == null ? 0 : digits);
   }
 
-  function formatClock(seconds: number | null | undefined) {
-    if (seconds == null || isNaN(seconds)) return "00:00";
-    var m = Math.floor(seconds / 60);
-    var s = Math.floor(seconds % 60);
-    return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
-  }
 
   // Module state: the mounted container + the active model, so isActive()/
   // involves() can answer studio/app.ts's delete + route bookkeeping.
@@ -311,7 +306,7 @@ export function involves(sessionId: string) {
     if (!state) return;
     var cur = au ? au.currentTime || 0 : 0;
     var dur = au ? au.duration || 0 : 0;
-    if (state.timeEl) state.timeEl.textContent = formatClock(cur) + " / " + formatClock(dur);
+    if (state.timeEl) state.timeEl.textContent = clockText(cur) + " / " + clockText(dur);
     if (state.fillEl) {
       var frac = dur > 0 ? Math.max(0, Math.min(1, cur / dur)) : 0;
       state.fillEl.style.width = (frac * 100).toFixed(2) + "%";
@@ -451,7 +446,7 @@ export function involves(sessionId: string) {
     var verdict = L ? L.verdictText(side.metrics || [], coding) : "";
     var meta = [key === "a" ? "Take A" : "Take B"];
     if (side.dateLabel) meta.push(side.dateLabel);
-    var dur = formatClock(side.durationSeconds);
+    var dur = clockText(side.durationSeconds);
     if (dur !== "00:00") meta.push(dur);
     return el("div", { class: "cmp-take", children: [
       el("p", { class: "kicker mb-1", text: meta.join(" · ") }),
