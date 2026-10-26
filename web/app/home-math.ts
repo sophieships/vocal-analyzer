@@ -1,5 +1,6 @@
 import { linkedSessionId } from './home-logic';
 import { bandStatus, bandStatusText } from './band-status';
+import { contextKey } from './practice/take-context';
 import type { Contracts } from './application/contracts';
 import type { SessionSummary } from './application/generated';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> & Partial<Contracts['PracticeRecord']>;
@@ -263,20 +264,12 @@ function dayKeyOf(ms: number) {
   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
 }
 
-// Group practice records into per-day, per-exercise clusters — one "practice
-// session" per (calendar day, exercise). This is what makes the Home activity
-// wall legible: dozens of near-identical rows (and the duplicate records seen
-// in the wild) collapse into one row per session with a take count. Duplicates
-// are absorbed as extra takes rather than deduped away (dedup is a separate,
-// riskier change) — clustering makes them cosmetic.
-//
-// Each cluster exposes: takes (raw records, newest-first), takeCount, total
-// practiced seconds, median pitch/dispersion, best/median % in the target band, and
-// the delta in median % in the target band vs the previous (older) cluster of the SAME
-// exercise (null when there's no earlier same-exercise session). Records with
-// an unparseable timestamp cluster under an "undated" day and sort to the end
-// (at=0). Unknown fields (e.g. a future self_rating) are ignored, so legacy and
-// PR-A-shaped records cluster the same way. Pure; newest cluster first.
+// Group practice records into clusters, one "practice session" per (calendar day, exercise,
+// take setup): takes under another goal, anchor or scoring are separate observations. Duplicate
+// records are absorbed as extra takes. Each cluster exposes takes (newest first), takeCount,
+// total seconds, median pitch, best/median % in the target band, and the delta in median % vs
+// the previous cluster of the same exercise and setup (null when none). Undated records cluster
+// under "undated" (at=0). Pure; newest cluster first.
 export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
   var groups: Record<string, ClusterAccumulator> = Object.create(null);
   var order: string[] = [];
@@ -286,7 +279,7 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     var at = isNaN(parsed) ? 0 : parsed;
     var dayKey = at ? dayKeyOf(at) : "undated";
     var exercise = rec.exercise == null ? null : rec.exercise;
-    var key = dayKey + "|" + (exercise == null ? "" : exercise);
+    var key = dayKey + "|" + (exercise == null ? "" : exercise) + (rec.context ? "|" + contextKey(rec.context) : "");
     var c = groups[key];
     if (!c) {
       c = groups[key] = {
@@ -325,7 +318,7 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
     .slice()
     .sort(function (a, b) { return a.at - b.at; })
     .forEach(function (c) {
-      var exKey = c.exercise == null ? "" : c.exercise;
+      var exKey = c.key.slice(c.dayKey.length);
       var prev = prevByExercise[exKey];
       if (prev && prev.medianPercentInTarget != null && c.medianPercentInTarget != null) {
         c.deltaPercentInTarget = c.medianPercentInTarget - prev.medianPercentInTarget;

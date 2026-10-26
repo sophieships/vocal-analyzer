@@ -47,8 +47,12 @@ export function copyExposure(context: TakeContext, machine: SegmentMachine) {
 }
 
 export function comparableContexts(a: TakeContext | null | undefined, b: TakeContext | null | undefined): boolean {
-  if (!a || !b) return false;
-  const identity = (ctx: TakeContext) => JSON.stringify([
+  return !!a && !!b && contextKey(a) === contextKey(b);
+}
+
+/** What two takes must share to be compared: the exercise, its scoring, the goal, the anchor and the exposure. */
+export function contextKey(ctx: TakeContext) {
+  return JSON.stringify([
     ctx.exercise?.id, ctx.exercise?.definition_digest,
     ctx.score_method && [ctx.score_method.score_version, ctx.score_method.error_unit, ctx.score_method.tolerance,
       ctx.score_method.tolerance_unit, ctx.score_method.contour_version, ctx.score_method.separation_policy],
@@ -57,5 +61,4 @@ export function comparableContexts(a: TakeContext | null | undefined, b: TakeCon
     ctx.feedback.intervals.map(row => `${row.segment_id}|${row.mode}`).sort(),
     ctx.feedback.intervals.length ? null : ctx.feedback.saved_mode,
   ]);
-  return identity(a) === identity(b);
 }
