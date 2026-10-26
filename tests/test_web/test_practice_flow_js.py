@@ -10,7 +10,8 @@ user saw (status line, recap, notes, disabled controls) and what was sent
 (start options, held-job submit/delete, the practice record, preference
 patches). Every case runs in a fresh JSDOM.
 
-Siblings: ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
+Siblings: ``test_practice_gauges_js.py`` covers the live gauges and their
+picker; ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
 its Save and Discard; ``test_home_practice_dom.py`` renders the recap and live cockpit
 from seeded state; ``test_practice_watcher_js.py`` covers the saved-analysis
 watcher's reconnect and probe outcomes.
@@ -509,88 +510,6 @@ def test_band_provenance_follows_settings_overrides(flow) -> None:
     assert case["profile"] == ["from your feminine reference profile"] * 2
     assert case["overridden"] == ["your custom band", "from your feminine reference profile"]
     assert case["editLinks"] == ["#settings", "#settings"]
-
-
-# ── gauges ─────────────────────────────────────────────────────────────────
-
-
-def test_the_gauge_picker_persists_through_the_practice_layout(flow) -> None:
-    case = flow["gauge_picker_persists_the_choice"]
-    assert case["initial"] == ["Live pitch"]
-    assert case["resonance"]["gauges"] == ["Live resonance · dispersion"]
-    assert case["resonance"]["pressed"] == "true"
-    assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
-    rings = [
-        [b for b in patch["layout"]["practice"] if b["type"] == "ring"] for patch in case["patches"]
-    ]
-    assert [ring[0]["fields"] for ring in rings] == [
-        ["formant_dispersion"],
-        ["f0", "formant_dispersion"],
-    ]
-    # The session cells score pitch whichever gauges show: live resonance is
-    # not scored against the offline band.
-    assert case["initialLabels"] == ["time in pitch band", "pitch in the target band"]
-    assert case["resonance"]["labels"] == ["time in pitch band", "pitch in the target band"]
-
-
-def test_a_gauge_click_before_preferences_load_still_lands_and_persists(flow) -> None:
-    case = flow["gauge_click_before_preferences_load"]
-    assert case["beforeLoad"] == ["Live resonance · dispersion"]
-    assert len(case["patches"]) == 1
-    assert case["afterLoad"] == ["Live resonance · dispersion"]
-
-
-def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
-    """The pitch gauge shows its band edges from the loaded targets; the live
-    resonance numeral rounds to 10 Hz; with both gauges the session cells
-    score pitch only."""
-    case = flow["resonance_readouts"]
-    pitch, _ = case["idle"]
-    assert (pitch["lo"], pitch["hi"], pitch["edgesHidden"]) == ("165", "255", False)
-    assert case["aside"] == "1175\u20131300 Hz"
-    live_pitch, live_resonance = case["liveHz"]
-    assert live_pitch["numeral"] == "200"
-    assert (live_resonance["numeral"], live_resonance["unit"]) == ("1230", "Hz")
-    assert live_resonance["spoken"].startswith("Live resonance · dispersion 1230 Hz")
-    assert case["liveCells"]["labels"] == ["time in pitch band", "pitch in the target band"]
-    assert case["liveCells"]["cells"][1] == "100%"
-
-
-def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
-    """A resonance band is targeted (1175-1300 Hz) and the settled live value
-    (1230 Hz) sits inside it, yet the resonance gauge draws no target arc or
-    edge numerals and gives no in/near/out verdict, on screen or spoken, while
-    the pitch gauge keeps its band and verdict. The page says once why."""
-    case = flow["resonance_readouts"]
-    idle_pitch, idle_resonance = case["idle"]
-    live_pitch, live_resonance = case["liveHz"]
-    assert idle_pitch["targetArc"] != ""
-    for gauge in (idle_resonance, live_resonance):
-        assert gauge["targetArc"] == ""
-        assert gauge["edgesHidden"] is True
-    assert live_resonance["pill"] == "Live"
-    assert live_resonance["spoken"].endswith(", live")
-    assert live_pitch["pill"] != "Live"
-    assert not live_pitch["spoken"].endswith(", live")
-    assert case["notComparableMentions"] == 1
-
-
-def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
-    """Flipping display.resonance_unit re-renders the numeral, unit, spoken
-    readout and aside in derived VTL cm (17500 / Hz, one decimal), without
-    rebuilding the gauges."""
-    case = flow["resonance_readouts"]
-    _, resonance = case["liveCm"]
-    assert (resonance["numeral"], resonance["unit"]) == ("14.2", "cm")
-    assert resonance["spoken"].startswith("Live resonance · dispersion 14.2 cm")
-    assert case["asideCm"] == "13.5\u201314.9 cm"
-
-
-def test_each_gauge_has_an_info_tooltip(flow) -> None:
-    for gauge in flow["gauge_info_tooltips"]:
-        assert gauge["buttonLabel"] == f"About the {gauge['title']} gauge"
-        assert gauge["tipRole"] == "tooltip"
-        assert gauge["tipText"]
 
 
 # ── feedback modes ─────────────────────────────────────────────────────────
