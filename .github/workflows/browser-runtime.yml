@@ -3,6 +3,7 @@ name: Browser acoustic runtime
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -33,7 +34,10 @@ jobs:
 
   build-and-probe:
     needs: changes
-    if: needs.changes.outputs.runtime == 'true'
+    # Drafts skip the build, as Benchmark Smoke does: the runtime build takes a runner for
+    # 5-13 minutes, and a draft is pushed many times before it is marked ready. Marking a PR
+    # ready starts the probe, so the parity matrix still runs before any merge.
+    if: needs.changes.outputs.runtime == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     runs-on: ${{ vars.CI_RUNNER }}
     timeout-minutes: 90
     env:
