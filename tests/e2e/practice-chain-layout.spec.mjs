@@ -1,7 +1,8 @@
 // A long vowel-chain step on a 390 x 844 phone (#925): at 100, 125 and 200% text, in light and
-// dark, idle and during a take, the step's text and the resonance gauge with its snapshot
-// reference are on screen together, nothing clips or overlaps, focus shows, and the step is one
-// live region. The running take uses the release's fixture runtime and a fake microphone.
+// dark, idle and during a take, the step's text and a compact live resonance value are on screen
+// together, nothing clips or overlaps, focus shows, and the step is one live region. At 200% the
+// ring falls below the fold under the practice bar and a long step, so the compact value is the
+// step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
@@ -17,7 +18,8 @@ const measure = page => page.evaluate(() => {
   const box = selector => document.querySelector(`#practice-view ${selector}`)?.getBoundingClientRect().toJSON() ?? null;
   const text = document.querySelector('#practice-view .chain-prompt-text');
   return {
-    prompt: box('.chain-prompt-text'), ring: box('.practice-ring'), caption: box('.snapshot-caption'),
+    prompt: box('.chain-prompt-text'), ring: box('.practice-ring'), live: box('.chain-live'),
+    liveText: document.querySelector('#practice-view .chain-live')?.textContent ?? '',
     clipped: text ? text.scrollWidth > text.clientWidth : true,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     height: window.innerHeight,
@@ -34,9 +36,13 @@ async function expectTogether(page) {
   expect(m.liveRegions).toBe(1);
   expect(overlap(m.prompt, m.ring)).toBe(0);
   expect(m.prompt.bottom).toBeLessThanOrEqual(m.ring.top);
-  // The step text and the gauge's top half (its value and the snapshot tick) share the screen.
+  // The step text and the compact live value share the screen.
+  expect(m.liveText).toMatch(/^resonance (—|\d+) Hz$/);
+  expect(m.live.height).toBeGreaterThan(0);
+  expect(m.live.top).toBeGreaterThanOrEqual(0);
   expect(m.prompt.top).toBeGreaterThanOrEqual(0);
-  expect(m.ring.top + m.ring.height / 2).toBeLessThanOrEqual(m.height);
+  expect(Math.max(m.live.bottom, m.prompt.bottom)).toBeLessThanOrEqual(m.height);
+  expect(overlap(m.live, m.prompt)).toBe(0);
 }
 
 async function openLongStep(page, size, theme) {

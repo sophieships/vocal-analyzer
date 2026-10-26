@@ -6,10 +6,11 @@
  * phone shows it with the ring; the setup controls stay in the aside.
  */
 import type { SegmentSequenceView } from '../application/generated';
+import { prefs as P } from '../prefs';
 import { el, setAttr, setText } from '../shared/dom-helpers';
 import { chainSequences, currentChain, isChainId } from './chain-position';
 import { registerPracticeModule, type PracticeHost } from './registry';
-import type { Exercise, PracticeState } from './types';
+import type { Exercise, Gauge, PracticeState } from './types';
 
 let state: PracticeState;
 let host: PracticeHost;
@@ -41,7 +42,19 @@ const setup = el('section', { class: 'vowel-chains rule mt-5 pt-5', attrs: { hid
 const counter = el('p', { class: 'text-xs text-fog2' });
 // The one live region for the step's text: the node moves with the layout and is never copied.
 const text = el('p', { class: 'chain-prompt-text font-600 leading-snug mt-1', attrs: { 'aria-live': 'polite' } });
-const prompt = el('div', { class: 'chain-prompt w-full', attrs: { hidden: '', 'data-block': 'chain_prompt' }, children: [counter, text] });
+// A phone pushes the ring below a long step at large text sizes, so the step's row repeats the
+// resonance gauge's value. The gauge keeps the announcement; the row's copy is hidden from it.
+const liveValue = el('p', { class: 'chain-live mono text-xs', attrs: { 'aria-hidden': 'true' } });
+let resonance: Gauge | null = null;
+const prompt = el('div', { class: 'chain-prompt w-full', attrs: { hidden: '', 'data-block': 'chain_prompt' }, children: [
+  el('div', { class: 'flex flex-wrap items-baseline justify-center gap-x-3', children: [counter, liveValue] }), text] });
+
+function renderLive() {
+  const value = resonance && state.running ? state.live?.dispView.value ?? null : null;
+  const off = !resonance || !state.gaugeFields.includes('formant_dispersion');
+  if (liveValue.hidden !== off) liveValue.hidden = off; // runs on every live repaint
+  if (resonance) setText(liveValue, 'resonance ' + (value === null ? '—' : resonance.format.numeral(value)) + ' ' + resonance.format.unit());
+}
 
 function shown(): Exercise | null {
   return state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
@@ -107,6 +120,7 @@ function render() {
   const position = list.length ? currentChain(state) : null;
   const sequence = position && list.find(item => item.id === chainId(position.vowel, position.chainIndex));
   setup.hidden = prompt.hidden = !sequence;
+  renderLive();
   if (!position || !sequence) return;
   const off = locked();
   rebuild(list, position.vowel);
@@ -128,12 +142,19 @@ registerPracticeModule({
   build(slots, practiceState, practiceHost) {
     state = practiceState;
     host = practiceHost;
+    // The display unit can change in Settings while the page is open.
+    P.subscribe(() => renderLive());
     const aside = slots.asideFooter.parentElement;
     (aside?.querySelector(':scope > .rule') ?? slots.asideFooter).before(setup);
     hostSequenceControls = slots.transportRow.querySelector('[aria-label="Sequence controls"]');
   },
   // After the host places its gauge controls, so the step sits right above the gauges.
   onLayout(_mode, slots) { slots.gaugeZone.before(prompt); },
+  onGaugeBuilt(gauge, def) {
+    if (def.key === 'formant_dispersion') resonance = gauge;
+    renderLive();
+  },
+  onRenderLive: renderLive,
   onExerciseChange(def) {
     const list = chainSequences(def);
     if (!state.take && list.length && !list.some(item => item.id === state.sequenceId))

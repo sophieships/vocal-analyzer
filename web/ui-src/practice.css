@@ -303,12 +303,21 @@
   .chain-prompt-text {
     font-size: 1.5rem;
   }
+  /* The step row's copy of the resonance value is for phones, where the ring can fall below a long
+     step; it follows the gauge's feedback mode, so Glance and Blind hide it with the number. */
+  .chain-live {
+    display: none;
+    color: var(--fog);
+  }
   @media (max-width: 639px) {
     .chain-prompt {
       margin-bottom: 0.5rem;
     }
     .chain-prompt-text {
       font-size: 1.15rem;
+    }
+    .va-practice:not([data-fb="glance"]):not([data-fb="blind"]) .chain-live:not([hidden]) {
+      display: block;
     }
   }
   /* Gauge info affordance: a quiet "i" button whose tooltip explains the gauge.

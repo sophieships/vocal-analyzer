@@ -20,7 +20,7 @@ async function setup(t, records = []) {
   const doc = c.window.document;
   const button = name => [...doc.querySelectorAll('.vowel-chains button')].find(node => node.textContent === name || node.getAttribute('aria-label') === name);
   const prompt = doc.querySelector('[data-block="chain_prompt"]');
-  return { c, doc, button, prompt, text: () => [...prompt.children].map(node => node.textContent) };
+  return { c, doc, button, prompt, text: () => [prompt.querySelector('p'), prompt.querySelector('.chain-prompt-text')].map(node => node.textContent) };
 }
 
 test('the chain setup is an h3 section that names the dialect and the target word', async t => {
@@ -130,6 +130,10 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await c.click(control('Snapshot'));
   assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
   assert.equal(doc.querySelector('.ring-snapshot').getAttribute('visibility'), 'visible');
+  // The step row repeats the gauge's value for a phone, hidden from assistive technology.
+  const live = doc.querySelector('[data-block="chain_prompt"] .chain-live');
+  assert.equal(live.textContent, 'resonance 1180 Hz');
+  assert.equal(live.getAttribute('aria-hidden'), 'true');
   assert.equal(doc.querySelector('.ring-snapshot').getAttribute('class'), 'ring-snapshot');
   await c.stop('first');
   await c.click(c.hooks.ui.discardBtn);
