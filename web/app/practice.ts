@@ -175,18 +175,15 @@ function takeLoadFailed() {
   return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
 }
 
-// Render the aside's target text from the bands governing scoring right now
-// (takeBands): while a take is live or its recap pends this is the FROZEN
-// pair — a refresh landing mid-take may move the live profile bands, and a
-// sidebar asserting a band the samples are not scored against reads as a
-// scoring bug. Between takes it follows the profile; before the first load
-// resolves it stays quiet (the boot "—" must not become an assertion).
+// The aside's goal band and resonance band: a take's frozen pair while it is live or its recap
+// pends, the profile's otherwise; quiet until the first load resolves.
 function renderTargetAside() {
   if (!ui.targetText) return;
   if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;
-  var bands = takeBands();
-  ui.targetText.textContent = bands.target
-    ? Math.round(bands.target.low) + "–" + Math.round(bands.target.high) + " Hz"
+  var bands = takeBands(), t = state.take?.target;
+  var goal = !t ? bands.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
+  ui.targetText.textContent = goal
+    ? Math.round(goal.low) + "–" + Math.round(goal.high) + " Hz"
     : takeLoadFailed() ? "Couldn't load" : "Not targeted";
   ui.resTargetText.textContent = bands.resonanceTarget
     ? resBandText(bands.resonanceTarget, state.resonanceUnit)
@@ -893,7 +890,7 @@ function build() {
           text: "",
         }),
         el("div", { class: "rule mt-5 pt-5", children: [
-          el("div", { class: "set-label", text: "Pitch target" }),
+          el("div", { class: "set-label", text: "Goal band" }),
           el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
           el("p", { class: "text-xs text-fog2 mt-1.5", children: [
             ui.pitchProvenance,
@@ -1027,7 +1024,7 @@ function updateProvenance() {
   if (!ui.pitchProvenance) return;
   var prefs = P && P.get ? P.get() : null;
   var overrides = (prefs && prefs.target_overrides) || {};
-  ui.pitchProvenance.textContent = provenanceText(!!overrides.pitch, state.goalProfile);
+  ui.pitchProvenance.textContent = provenanceText(overrides.pitch?.low != null, state.goalProfile);
   ui.resProvenance.textContent = provenanceText(!!overrides.resonance, state.goalProfile);
 }
 

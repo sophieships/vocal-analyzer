@@ -328,7 +328,7 @@
     background: color-mix(in srgb, var(--ink) 80%, transparent);
   }
   .practice-aside {
-    align-self: center;
+    align-self: start;
   }
   .practice-score {
     border-top: 1px solid var(--line);
