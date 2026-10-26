@@ -113,11 +113,14 @@ export async function boot(options = {}) {
   };
   const watchers = [];
   const application = M.application;
+  // The fake server's newest analysis of the take, which it lists as the record's session.
+  let analysis = null;
+  const serverRecord = (body) => ({ ...body, id: body.record_id, session_id: analysis });
   const ops = {
     submitHeldJob: (id) => Promise.resolve({ job_id: id }),
     hasAnalysis: () => Promise.resolve(true),
-    finalizeRecording: () => Promise.resolve({ job_id: "recovered-job" }),
-    createPracticeRecord: (body) => Promise.resolve({ ...body, id: body.record_id }),
+    finalizeRecording: () => { analysis = "recovered-job"; return Promise.resolve({ job_id: "recovered-job" }); },
+    createPracticeRecord: (body) => Promise.resolve(serverRecord(body)),
     deleteSession: () => Promise.resolve(),
     jobAudio: (id) => Promise.resolve({ url: `blob:${id}`, release() {} }),
     // The native server by default; `environment` picks the browser build,
@@ -141,7 +144,11 @@ export async function boot(options = {}) {
   };
   const startResults = [];
   M.realtimeClient.create = (callbacks) => {
-    const client = new FakeClient(callbacks);
+    // A take that stops into a held job makes that job the fake server's newest analysis of the take.
+    const client = new FakeClient({ ...callbacks, onStopped: (jobId, ...rest) => {
+      if (jobId) analysis = jobId;
+      return callbacks.onStopped(jobId, ...rest);
+    } });
     if (startResults.length) client.startResult = startResults.shift();
     clients.push(client);
     return client;
@@ -211,6 +218,7 @@ export async function boot(options = {}) {
       ctx.client.cb.onStopped(jobId);
       await drain();
     },
+    serverRecord,
   };
   await ctx.navigate("practice");
   return ctx;

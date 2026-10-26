@@ -80,7 +80,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
       assert.equal(summary.exerciseAdherence, 100);
       seen('payload');
       return { phrase_text: `${packetCount} packets`, scored_seconds: scoredSeconds,
-        record_id: '9e0b1a2c-0000-4000-8000-0000000000ff', session_id: 'module-session', exercise_id: 'module-exercise', duration_seconds: 999 };
+        record_id: '9e0b1a2c-0000-4000-8000-0000000000ff', exercise_id: 'module-exercise', duration_seconds: 999 };
     },
     onSaved(record) {
       savedLink.textContent = `Saved ${packetCount} packets over ${record.duration_seconds} seconds`;
@@ -153,7 +153,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   assert.equal(c.creates[0].scored_seconds, 0.04);
   assert.equal(c.creates[1].scored_seconds, 0.04);
   assert.equal(c.creates[0].median_pitch_hz, 190);
-  assert.equal(c.creates[0].session_id, 'held-save');
+  assert.deepEqual(c.submits, ['held-save']);
   assert.equal(c.creates[0].exercise_id, 'phrase-read');
   assert.equal(c.creates[0].duration_seconds, 5);
   assert.equal(savedLink.textContent, 'Saved 3 packets over 5 seconds');

@@ -116,11 +116,9 @@ export class BrowserStore implements StoreMembers {
       return accepted;
     } catch (error) { await this.discardStaged([audioId]); throw error; }
   }
-  async findAnalysis(tx: IDBTransaction, id: string | null | undefined): Promise<StoredJob | StoredSession | undefined> {
-    return id ? await request(tx.objectStore('jobs').get(id)) || await request(tx.objectStore('sessions').get(id)) : undefined;
-  }
   async hasAnalysis(id: string): Promise<boolean> {
-    return transaction(this.database, ['jobs', 'sessions'], 'readonly', async tx => !!await this.findAnalysis(tx, id));
+    return transaction(this.database, ['jobs', 'sessions'], 'readonly', async tx =>
+      !!(await request(tx.objectStore('jobs').get(id)) || await request(tx.objectStore('sessions').get(id))));
   }
   async getJob(id: string): Promise<Contracts['Job']> {
     const row = await this.read<StoredJob>('jobs', id);
@@ -225,7 +223,9 @@ export class BrowserStore implements StoreMembers {
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models } satisfies StoredSession, session.id));
+      const recordId = row.job.input?.record_id;
+      await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
+        ...(typeof recordId === 'string' ? { recordId } : {}) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;

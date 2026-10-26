@@ -5,11 +5,51 @@ import takeContext from '../fixtures/web/take_context.json';
 import storedWithRetentionCount from '../fixtures/web/practice-record-retention-count.json';
 import takeContext from '../fixtures/web/take_context.json';
 import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } from './practice-record-fixture';
-import { rewriteArchive, setup } from './browser-store-fixture';
+import { MemoryBlobs, rewriteArchive, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
 import { request, transaction } from '../../web/app/storage/database';
+import { STORE_NAMES } from '../../web/app/storage/types';
+
+const provenance = {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []};
+
+test('a record lists the analysis made for its id as its session, and a new one once that is deleted', async () => {
+  const {store} = await setup();
+  await store.createJob({id: 'first', status: 'held', input: {record_id: 'take'}}, new Blob(['a']), provenance);
+  await store.createJob({id: 'upload', status: 'held', input: {}}, new Blob(['a']), provenance);
+  const created = await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('take')));
+  assert.equal(created.session_id, 'first');
+  await store.deleteSession('first');
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.session_id]), [['take', null]]);
+  await store.createJob({id: 'second', status: 'held', input: {record_id: 'take'}}, new Blob(['a']), provenance);
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.session_id]), [['take', 'second']]);
+  store.close();
+});
+
+test('version 6 gives the analysis an older record names, and its session, that record\'s id', async () => {
+  const indexedDB = new IDBFactory();
+  const legacy = indexedDB.open('vocal-analyzer', 5);
+  legacy.onupgradeneeded = () => {
+    for (const name of STORE_NAMES) legacy.result.createObjectStore(name);
+    const tx = legacy.transaction!;
+    tx.objectStore('settings').put({...practiceRecord('older'), session_id: 'named'}, 'practice-record:older');
+    tx.objectStore('settings').put({...practiceRecord('kept'), session_id: 'tagged'}, 'practice-record:kept');
+    const job = (id: string, input: object) => ({job: {id, status: 'done', created_at: '2026-10-01T00:00:00Z', input}, generation: 0, owner: null, leaseUntil: 0, audioId: null, audioType: null, provenance});
+    tx.objectStore('jobs').put(job('named', {}), 'named');
+    tx.objectStore('jobs').put(job('tagged', {record_id: 'newer'}), 'tagged');
+    tx.objectStore('sessions').put({session: {id: 'named', timestamp: '2026-10-01T00:00:00Z'}, audioId: null, audioType: null, models: []}, 'named');
+  };
+  await new Promise<void>((resolve, reject) => {
+    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
+    legacy.onerror = () => reject(legacy.error);
+  });
+  const store = await openBrowserStore({indexedDB, blobs: new MemoryBlobs(), channel: null, locks: null});
+  assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.session_id]).sort(), [['kept', null], ['older', 'named']]);
+  assert.equal((await store.getJobRecord('tagged')).job.input!.record_id, 'newer');
+  assert.equal((await store.read<{recordId?: string}>('sessions', 'named'))!.recordId, 'older');
+  store.close();
+});
 
 test('practice records use independent transactional keys across tabs and survive backup', async () => {
   const { store, options } = await setup();
@@ -145,8 +185,6 @@ test('a record id sent again with the same take returns the stored row; with a d
   const first = await store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200}));
   const retry = await store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200, timestamp: '2026-10-19T00:00:05Z', session_id: null}));
   assert.deepEqual(retry, first);
-  await assert.rejects(store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 200, session_id: 'other-analysis'})),
-    (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT');
   await assert.rejects(store.createPracticeRecord(validate('PracticeRecord', {...practiceRecord('stable'), median_pitch_hz: 180})),
     (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT' && error.status === 409 && error.message.includes('stable'));
   assert.deepEqual((await store.listPracticeRecords()).map(row => [row.id, row.median_pitch_hz, row.timestamp]), [['stable', 200, '2026-10-19T00:00:00Z']]);

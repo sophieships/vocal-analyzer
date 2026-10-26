@@ -6,6 +6,7 @@ import { MemoryBlobs, report, rewriteArchive, saved, session, setup } from './br
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { BrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
+import { practiceRecord } from './practice-record-fixture';
 
 // ADR 0004: IndexedDB version 5 and the backup importer move a session's provenance from beside its
 // report into the report's provenance block.
@@ -126,7 +127,7 @@ test('the version 5 upgrade keeps a provenance object it cannot turn into a bloc
   assert.deepEqual(rows.unreadable.models, []);
 });
 
-test('a version 1 or version 2 database upgrades to version 5 with its provenance in the report', async () => {
+test('a version 1 or version 2 database upgrades to version 6 with its provenance in the report', async () => {
   for (const version of [1, 2]) {
     const indexedDB = new IDBFactory();
     const { audioType, ...v1 } = row('old', stamped, legacyProvenance);
@@ -136,7 +137,7 @@ test('a version 1 or version 2 database upgrades to version 5 with its provenanc
     assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['old']);
     store.close();
     const { version: upgraded, rows } = await stored(indexedDB);
-    assert.equal(upgraded, 5);
+    assert.equal(upgraded, 6);
     assert.deepEqual(Object.keys(rows.old).sort(), ['audioId', 'audioType', 'models', 'session']);
     assert.equal(rows.old.audioType, null);
     assert.deepEqual(rows.old.models, MODELS);
@@ -162,12 +163,50 @@ test('an interrupted version 5 upgrade leaves version 4 and its rows, and the ne
   store.close();
 });
 
-test('a database a newer build upgraded past version 5 is refused and keeps its version and rows', async () => {
+test('a database a newer build upgraded past version 6 is refused and keeps its version and rows', async () => {
   const indexedDB = new IDBFactory();
-  await seed(indexedDB, 6, ['sessions'], { kept: { newer: true } });
+  await seed(indexedDB, 7, ['sessions'], { kept: { newer: true } });
   await assert.rejects(open(indexedDB),
     { code: 'STORAGE_NEWER', message: 'This page is older than your saved data. Reload to get the current version.' });
-  assert.deepEqual(await stored(indexedDB), { version: 6, rows: { kept: { newer: true } } });
+  assert.deepEqual(await stored(indexedDB), { version: 7, rows: { kept: { newer: true } } });
+});
+
+test('a version 4 database upgrades to version 6 with provenance moved and every analysis indexed by record', async () => {
+  const indexedDB = new IDBFactory();
+  const opening = indexedDB.open('vocal-analyzer', 4);
+  opening.onupgradeneeded = () => {
+    for (const name of ALL_STORES) opening.result.createObjectStore(name);
+    const tx = opening.transaction!;
+    tx.objectStore('sessions').put(row('tagged', stamped, legacyProvenance), 'tagged');
+    tx.objectStore('sessions').put(row('named', stamped, legacyProvenance), 'named');
+    tx.objectStore('jobs').put({ job: { id: 'tagged', status: 'done', created_at: '2026-10-01T00:00:00Z', input: { record_id: 'take-a' } },
+      generation: 0, owner: null, leaseUntil: 0, audioId: null, audioType: null, provenance: legacyProvenance }, 'tagged');
+    tx.objectStore('settings').put({ ...practiceRecord('take-b'), session_id: 'named' }, 'practice-record:take-b');
+  };
+  await new Promise<void>((resolve, reject) => {
+    opening.onsuccess = () => { opening.result.close(); resolve(); };
+    opening.onerror = () => reject(opening.error);
+  });
+  (await open(indexedDB)).close();
+  const upgraded = await stored(indexedDB);
+  assert.equal(upgraded.version, 6);
+  for (const [id, recordId] of [['tagged', 'take-a'], ['named', 'take-b']]) {
+    const current = upgraded.rows[id];
+    assert.deepEqual(Object.keys(current).sort(), ['audioId', 'audioType', 'models', 'recordId', 'session']);
+    assert.deepEqual((current.session as { result: { provenance?: unknown } }).result.provenance, block(null));
+    assert.deepEqual(current.models, MODELS);
+    assert.equal(current.recordId, recordId);
+  }
+  const store = await open(indexedDB);
+  const indexed = await transaction(store.database, ['jobs', 'sessions'], 'readonly', async tx => Promise.all([
+    request(tx.objectStore('jobs').index('record_id').getAllKeys('take-a')),
+    request(tx.objectStore('sessions').index('record_id').getAllKeys('take-a')),
+    request(tx.objectStore('sessions').index('record_id').getAllKeys('take-b')),
+  ]));
+  assert.deepEqual(indexed, [['tagged'], ['tagged'], ['named']]);
+  store.close();
+  // Opening a version 6 database again changes nothing.
+  assert.deepEqual(await stored(indexedDB), upgraded);
 });
 
 test('a backup whose session rows keep provenance beside the report imports into the report block', async () => {

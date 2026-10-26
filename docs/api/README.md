@@ -84,6 +84,11 @@ results may lack them.
   nothing, after a server restart as well.
 - `GET /api/v1/practice-records` returns the records in `items` and the ids of deleted records in
   `deleted_ids`, so take recovery offers no take whose record was deleted.
+- A record stores no analysis id. Its `session_id` in both responses is the newest analysis whose
+  job `input.record_id` is the record's id, or null when none exists. The create body has no
+  `session_id`; a body that sends one answers 422. `jobs.db` indexes `input.record_id`, and
+  `migrate --rebuild-index` keeps it. A record copied from `practice_records.json` with a
+  `session_id` gives that analysis the record's id when the analysis has none.
 - Practice records and the ids of deleted records live in `practice.db` in the data directory. The
   first request after the server starts copies the records and deleted ids from the files older
   versions wrote, `practice_records.json` and `practice_deleted_ids.json`, and never writes those

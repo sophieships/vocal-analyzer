@@ -67,7 +67,7 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
       let practice: Contracts['PracticeRecord'];
       try {
         practice = await application!.createPracticeRecord(practiceRecord(context, sampleCount! / record!.sampleRate, {
-          exercise: exercise?.title ?? null, ...record!.practice, session_id: jobId,
+          exercise: exercise?.title ?? null, ...record!.practice,
         }));
       } catch (error) {
         if (!(error instanceof ApplicationError && error.code === 'practice_record_deleted')) throw error;
@@ -75,10 +75,11 @@ export function createTakeRecovery(takes: Pick<TakeLog, 'list' | 'read' | 'remov
         await takes.update(id, { deleted: true });
         throw recordDeleted();
       }
+      // The record's analysis is the newest one made for its id.
       if (practice.session_id === jobId) return (await submitPracticeAnalysis(application!, jobId)).linked ? practice : null;
-      if (!practice.session_id || !await application!.hasAnalysis(practice.session_id))
-        throw new ApplicationError('NOT_FOUND', 'The saved practice record has no available analysis. Save again to retry.', 404);
-      // The record links another analysis of this take, so the held one is not needed.
+      // The held analysis carries no record id (held before #961), so a new upload, which does, is the record's.
+      if (!practice.session_id) return null;
+      // The record has another analysis of this take, so the held one is not needed.
       await deleteAnalysis(jobId);
       return practice;
     }

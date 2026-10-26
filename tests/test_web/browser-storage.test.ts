@@ -710,7 +710,7 @@ test('selective export carries only the selected recordings and their speaker ve
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {
   const { store, options } = await setup();
-  const upgrade = options.indexedDB.open('vocal-analyzer', 6);
+  const upgrade = options.indexedDB.open('vocal-analyzer', 7);
   await new Promise<void>((resolve, reject) => {
     upgrade.onsuccess = () => { upgrade.result.close(); resolve(); };
     upgrade.onerror = () => reject(upgrade.error);

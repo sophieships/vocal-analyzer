@@ -15,7 +15,7 @@ test('the installed app records and saves a Practice take when the browser block
   await c.click(c.hooks.ui.saveBtn);
 
   assert.equal(c.creates.length, 1);
-  assert.equal(c.creates[0].session_id, 'held-in-memory');
+  assert.deepEqual(c.submits, ['held-in-memory']);
   assert.equal(c.creates[0].record_id, recordId);
   assert.equal(c.hooks.ui.status.textContent, 'Saved to your practice log.');
 });

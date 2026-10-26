@@ -29,6 +29,8 @@ export interface StoredSession {
    * could not turn it into the report's block. Backups carry it so a later build can convert it.
    */
   provenance?: unknown;
+  /** The practice record this analysis was made for; the `record_id` index of the sessions store. */
+  recordId?: string;
 }
 /**
  * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
@@ -181,7 +183,6 @@ export interface BrowserStore {
   stageBlob(blob: Blob): Promise<string>;
   publishStaged(tx: IDBTransaction, ids: string[]): Promise<void>;
   discardStaged(ids: string[]): Promise<void>;
-  findAnalysis(tx: IDBTransaction, id: string | null | undefined): Promise<StoredJob | StoredSession | undefined>;
   getPreferences(): Promise<PreferencesSnapshot>;
   collectGarbage(): Promise<void>;
 }

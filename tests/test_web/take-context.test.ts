@@ -71,28 +71,6 @@ test('lost finalization response and concurrent retries reuse one browser analys
   assert.equal(jobs.length, 1); assert.equal(jobs[0].label, 'Take label'); assert.equal(jobs[0].input!.record_id, '5a1e7a6e-0000-4000-8000-000000000001');
 });
 
-for (const record_id of [null, 'different-take']) test(`link repair refuses an analysis tagged ${record_id}`, async t => {
-  const {store, app} = await storage(t);
-  await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted'}));
-  await store.createJob({id: 'other-analysis', status: 'held', input: {record_id}}, new Blob(['audio']),
-    {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
-  await assert.rejects(app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'other-analysis'})), {status: 409});
-  const rows = await store.listPracticeRecords();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
-});
-
-test('a retry carrying a different take under the stored id is refused even with a repairable link', async t => {
-  const {store, app} = await storage(t);
-  await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted', self_rating: 4}));
-  await store.createJob({id: 'replacement', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
-    {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
-  await assert.rejects(app.createPracticeRecord(practiceRecord(context(), 9, {session_id: 'replacement', self_rating: 4})), {status: 409});
-  const rows = await store.listPracticeRecords();
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].session_id, 'deleted'); assert.equal(rows[0].duration_seconds, 3);
-});
-
 test('a practice record whose context names another record, or that names none, is refused', async t => {
   const {store, app} = await storage(t);
   await assert.rejects(app.createPracticeRecord({...practiceRecord(context(), 3), record_id: '9b8a7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'}),

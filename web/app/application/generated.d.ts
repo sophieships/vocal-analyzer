@@ -422,7 +422,6 @@ export type RecordId1 = string;
 export type ScoredSeconds2 = number | null;
 export type SegmentScores1 = SegmentScoreView[] | null;
 export type SelfRating1 = number | null;
-export type SessionId1 = string | null;
 export type StageKind3 = string | null;
 export type TargetHigh1 = number | null;
 export type TargetLow1 = number | null;
@@ -461,7 +460,7 @@ export type PlanId3 = string | null;
 export type ScoredSeconds3 = number | null;
 export type SegmentScores2 = SegmentScoreView[] | null;
 export type SelfRating2 = number | null;
-export type SessionId2 = string | null;
+export type SessionId1 = string | null;
 export type StageKind4 = string | null;
 export type TargetHigh2 = number | null;
 export type TargetLow2 = number | null;
@@ -743,7 +742,7 @@ export type EmbeddingModelVersion2 = string;
 export type Name1 = string;
 export type References = ReferenceView1[];
 export type Label4 = string;
-export type SessionId3 = string;
+export type SessionId2 = string;
 export type Similarity = number;
 export type Timestamp3 = string;
 export type Points = SimilarityTrajectoryPointView[];
@@ -767,7 +766,7 @@ export type SketchRequest1 =
     };
 export type DurationS5 = number;
 export type Kind3 = "take" | "target";
-export type SessionId4 = string | null;
+export type SessionId3 = string | null;
 export type Vowel = ("a" | "i" | "u") | null;
 export type AhDb = number;
 export type BandwidthsHz = number[];
@@ -2345,7 +2344,6 @@ export interface PracticeRecordCreate2 {
   scored_seconds?: ScoredSeconds2;
   segment_scores?: SegmentScores1;
   self_rating?: SelfRating1;
-  session_id?: SessionId1;
   stage_kind?: StageKind3;
   target_high?: TargetHigh1;
   target_low?: TargetLow1;
@@ -2377,7 +2375,7 @@ export interface PracticeRecordView2 {
   scored_seconds?: ScoredSeconds3;
   segment_scores?: SegmentScores2;
   self_rating: SelfRating2;
-  session_id: SessionId2;
+  session_id: SessionId1;
   stage_kind: StageKind4;
   target_high: TargetHigh2;
   target_low: TargetLow2;
@@ -2798,7 +2796,7 @@ export interface SimilarityTrajectoryView {
 }
 export interface SimilarityTrajectoryPointView {
   label: Label4;
-  session_id: SessionId3;
+  session_id: SessionId2;
   similarity: Similarity;
   timestamp: Timestamp3;
 }
@@ -2813,7 +2811,7 @@ export interface SimilarityTrajectoryReferenceView {
 export interface SketchRequest2 {
   duration_s?: DurationS5;
   kind: Kind3;
-  session_id?: SessionId4;
+  session_id?: SessionId3;
   vowel?: Vowel;
 }
 export interface SketchView {

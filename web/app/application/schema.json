@@ -3297,19 +3297,6 @@
           "default": null,
           "title": "Self Rating"
         },
-        "session_id": {
-          "anyOf": [
-            {
-              "maxLength": 64,
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Session Id"
-        },
         "stage_kind": {
           "anyOf": [
             {

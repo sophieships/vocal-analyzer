@@ -160,9 +160,7 @@ const CASES = {
       });
       await ctx.takeToRecap({ jobId: "job-9" });
       await ctx.click(ctx.ui.saveBtn);
-      const record = lastRecord(ctx);
       results[name] = {
-        recordSessionId: record ? record.session_id : "no record",
         after: snapshot(ctx),
         watched: ctx.watchers.map((w) => w.jobId),
         errors: errorLogs(ctx),
@@ -182,7 +180,7 @@ const CASES = {
           if (attempt === 2) {
             return Promise.reject(new ctx.M.ApplicationError("HTTP", "bad", 422));
           }
-          return Promise.resolve({ ...body, id: body.record_id });
+          return Promise.resolve(ctx.serverRecord(body));
         },
       },
     });
@@ -270,7 +268,7 @@ const CASES = {
               "Storage is full. Export recordings, then delete recordings or downloaded models to free space.",
             ));
           }
-          return Promise.resolve({ ...body, id: body.record_id });
+          return Promise.resolve(ctx.serverRecord(body));
         },
       },
     });
@@ -289,7 +287,6 @@ const CASES = {
       saved: snapshot(ctx),
       heldJobId,
       submitted: ctx.callsOf("submitHeldJob").length,
-      recordSessionIds: ctx.callsOf("createPracticeRecord").map((args) => args[0].session_id),
       watched: ctx.watchers.map((w) => w.jobId),
       deletes: ctx.callsOf("deleteSession"),
       jobStatus: (await getJob(heldJobId)).status,
