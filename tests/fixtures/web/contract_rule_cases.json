@@ -406,6 +406,50 @@
         }
       },
       "valid": false
+    },
+    {
+      "name": "pitch anchor below 60 Hz",
+      "patch": {
+        "target_overrides": {
+          "pitch": {
+            "anchor": 58.3
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "pitch anchor above 700 Hz",
+      "patch": {
+        "target_overrides": {
+          "pitch": {
+            "anchor": 720.5
+          }
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "pitch anchor at 60 Hz",
+      "patch": {
+        "target_overrides": {
+          "pitch": {
+            "anchor": 60
+          }
+        }
+      },
+      "valid": true
+    },
+    {
+      "name": "pitch anchor at 700 Hz",
+      "patch": {
+        "target_overrides": {
+          "pitch": {
+            "anchor": 700
+          }
+        }
+      },
+      "valid": true
     }
   ],
   "practice_record_create": [

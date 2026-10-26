@@ -150,15 +150,18 @@ export function bandsEqual(a: OptionalBand | null | undefined, b: OptionalBand |
 // Turn edited bands into a target_overrides PATCH against the profile defaults:
 // a metric whose edited band equals the profile default clears its override
 // (null, idempotent); any other value sets it. Only metrics present in `edited`
-// are touched, so an untargeted metric is never sent.
-export function diffOverrides(defaults: Record<string, OptionalBand | null | undefined>, edited: Record<string, OptionalBand | null | undefined>) {
-  var patch: Record<string, Band | null> = {};
+// are touched, so an untargeted metric is never sent. A saved exercise anchor
+// stays with the edited band; its step context described the old band, so it goes.
+export function diffOverrides(defaults: Record<string, OptionalBand | null | undefined>, edited: Record<string, OptionalBand | null | undefined>,
+  saved: Record<string, { anchor?: number | null } | null | undefined> = {}) {
+  var patch: Record<string, (Partial<Band> & { anchor?: number }) | null> = {};
   Object.keys(edited).forEach(function (metric) {
     var e = edited[metric];
     if (!e || !isNum(e.low) || !isNum(e.high)) return;
-    var def = defaults[metric];
-    if (def && bandsEqual(def, e)) patch[metric] = null;
-    else patch[metric] = { low: e.low, high: e.high };
+    var def = defaults[metric], anchor = saved[metric]?.anchor;
+    var keep = anchor != null ? { anchor: anchor } : null;
+    if (def && bandsEqual(def, e)) patch[metric] = keep;
+    else patch[metric] = { low: e.low, high: e.high, ...keep };
   });
   return patch;
 }

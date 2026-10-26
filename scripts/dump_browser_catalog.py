@@ -8,7 +8,12 @@ from pathlib import Path
 
 from vocal_analyzer.config import UserConfig
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
-from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.exercises.targets import (
+    MAX_PITCH_TARGET_HZ,
+    MIN_PITCH_TARGET_HZ,
+    ExerciseTargetProfile,
+    derive_exercise_target_profile,
+)
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES, VoiceGoalProfile
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
@@ -46,6 +51,7 @@ def browser_catalog() -> dict:
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
         "near_margins": dict(NEAR_MARGINS_ST),
+        "pitch_anchor_bounds_hz": [MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ],
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},
         "evidence": build_evidence_status_catalog(),
         "exercises": {

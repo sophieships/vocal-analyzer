@@ -215,7 +215,8 @@ def test_one_semitone_error_uses_the_exercise_scoring_tolerance(
         _by_id(exercise_id), timestamp_s=0.0, voiced=True, f0_hz=190.703356985,
     )
 
-    assert score.error == pytest.approx(10.703356985, abs=1e-9)
+    # One equal-tempered semitone above the 180 Hz anchor, scored in cents.
+    assert score.error == pytest.approx(100.0, abs=1e-6)
     assert score.within_target is within_target
     assert reason in score.reasons
 

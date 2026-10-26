@@ -43,8 +43,16 @@ class ExerciseTargetProfile:
 
 def derive_exercise_target_profile(
     results: Iterable[AnalysisResult],
+    *,
+    saved_pitch_anchor_hz: float | None = None,
 ) -> ExerciseTargetProfile:
-    """Derive exercise anchors from saved user results, never gender thresholds."""
+    """Derive exercise anchors from saved user results, never gender thresholds.
+
+    ``saved_pitch_anchor_hz`` (``target_overrides.pitch.anchor``) replaces the
+    history or default anchor, read within 60-700 Hz. The history span moves
+    with it by the ratio of the two anchors, so a step shifts the span instead
+    of stretching it; without history the span is the anchor +/- 20 Hz.
+    """
     result_list = list(results)
     pitch_medians = [result.pitch.median for result in result_list if result.pitch.median > 0]
     pitch_lows = [result.pitch.min for result in result_list if result.pitch.min > 0]
@@ -56,13 +64,17 @@ def derive_exercise_target_profile(
         and whole.formant_dispersion_hz is not None
     ]
 
-    anchor = _clamp(
-        float(median(pitch_medians)) if pitch_medians else DEFAULT_PITCH_ANCHOR_HZ,
-        MIN_PITCH_TARGET_HZ,
-        MAX_PITCH_TARGET_HZ,
-    )
-    observed_low = float(median(pitch_lows)) if pitch_lows else anchor - 20.0
-    observed_high = float(median(pitch_highs)) if pitch_highs else anchor + 20.0
+    history_anchor = float(median(pitch_medians)) if pitch_medians else None
+    source: PitchAnchorSource = "history" if history_anchor is not None else "default"
+    raw_anchor = history_anchor if history_anchor is not None else DEFAULT_PITCH_ANCHOR_HZ
+    if saved_pitch_anchor_hz is not None:
+        raw_anchor, source = saved_pitch_anchor_hz, "saved"
+    anchor = _clamp(raw_anchor, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
+    scale = anchor / _clamp(history_anchor, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ) if (
+        source == "saved" and history_anchor is not None
+    ) else 1.0
+    observed_low = float(median(pitch_lows)) * scale if pitch_lows else anchor - 20.0
+    observed_high = float(median(pitch_highs)) * scale if pitch_highs else anchor + 20.0
     observed_low, observed_high = sorted((observed_low, observed_high))
     observed_low = min(observed_low, anchor)
     observed_high = max(observed_high, anchor)
@@ -86,7 +98,7 @@ def derive_exercise_target_profile(
         pitch_high_hz=round(min(700.0, observed_high), 2),
         resonance_anchor_hz=round(max(300.0, resonance_anchor), 2),
         history_count=len(result_list),
-        pitch_anchor_source="history" if pitch_medians else "default",
+        pitch_anchor_source=source,
     )
 
 

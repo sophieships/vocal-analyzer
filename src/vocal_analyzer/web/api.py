@@ -13,6 +13,7 @@ from vocal_analyzer.capabilities import capabilities
 from vocal_analyzer.config import UserConfig, load_config, persist_config_update
 from vocal_analyzer.engine.transcription import SUPPORTED_BACKENDS, SUPPORTED_MODELS
 from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.exercises.targets import MAX_PITCH_TARGET_HZ, MIN_PITCH_TARGET_HZ
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     UNCHOSEN_PROFILE_KEY,
@@ -148,8 +149,13 @@ def _get_exercises_sync() -> ExerciseLibraryView:
                 exc_info=True,
             )
             continue
+    pitch = load_preferences().target_overrides.get("pitch")
     return ExerciseLibraryView.model_validate(
-        present_exercise_library(results, results_view._current_effective_profile())
+        present_exercise_library(
+            results,
+            results_view._current_effective_profile(),
+            pitch_anchor_hz=pitch.anchor if pitch is not None else None,
+        )
     )
 
 
@@ -260,6 +266,12 @@ async def update_preferences(
                 )
                 for metric, dto in patch.target_overrides.items()
             }
+            # A new pitch anchor is rejected outside the range target derivation reads.
+            pitch = target_overrides.get("pitch")
+            if pitch is not None and pitch.anchor is not None and not (
+                MIN_PITCH_TARGET_HZ <= pitch.anchor <= MAX_PITCH_TARGET_HZ
+            ):
+                raise ValueError("target_overrides.pitch.anchor must be within 60-700 Hz.")
 
         layout: dict[str, tuple[LayoutBlock, ...]] | None = None
         if patch.layout is not None:

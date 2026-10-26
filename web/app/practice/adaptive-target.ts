@@ -1,0 +1,97 @@
+/*
+ * Between-take pitch target steps for the held-note exercises (Constant Pitch and Chant), and the
+ * first-use offer of a measured anchor. Pure decisions: `pitch-target.ts` shows and saves them.
+ * The step size and the centre window are chosen progression parameters (docs/design/adaptive-pitch-target.md).
+ */
+import { median } from '../practice-logic';
+import type { TakeContext } from './take-context';
+
+/** One step is half an equal-tempered semitone. */
+const STEP_CENTS = 50;
+/** A median within this many cents of the target counts as centred. */
+const CENTRE_WINDOW_CENTS = 75;
+const MIN_SCORED_SECONDS = 2;
+/** A take is usable when its scored frames cover at least 4/5 of the held-note interval. */
+const COVERAGE = [4, 5];
+/** An advance needs at least 4/5 of the scored frames within tolerance, compared by raw counts. */
+const WITHIN = [4, 5];
+/** A retreat needs at least 4/5 of the scored frames beyond the centre window on the side away from the goal. */
+const MISS = [4, 5];
+const ANCHOR_BOUNDS_HZ = [60, 700] as const;
+
+export const STEPPING_KINDS = ['constant_pitch', 'chant'];
+
+/** What a take's scored frames say, gathered from the cents-unit frame scores. */
+export interface TakeEvidence {
+  errors: number[]; within: number; scoredSeconds: number;
+  /** From the first scored frame's start to the last one's end. */
+  intervalSeconds: number;
+  qualityFine: boolean;
+}
+export interface Goal { low: number; high: number }
+/** What the next take's target was derived from, saved as `target_overrides.pitch.step_context`. */
+export interface StepContext { initial_anchor_hz: number; goal_fingerprint: string | null; goal_low_hz: number; goal_high_hz: number; goal_direction: string | null }
+export type HoldReason = 'unusable' | 'inside' | 'spread' | 'unsteady' | 'overshoot' | 'edge';
+export type StepDecision = { action: 'up' | 'down'; nextHz: number } | { action: 'hold'; nextHz: number; reason: HoldReason };
+
+const share = (count: number, total: number, [num, den]: number[]) => count * den >= total * num;
+
+function usable(evidence: TakeEvidence) {
+  const scored = evidence.scoredSeconds, interval = evidence.intervalSeconds;
+  return evidence.qualityFine && scored >= MIN_SCORED_SECONDS && interval > 0 && share(scored * 1000, interval * 1000, COVERAGE);
+}
+
+/** The anchor range a step may reach: the initial anchor and the goal widened by one tolerance, within 60-700 Hz. */
+function corridor(initialHz: number, goal: Goal, toleranceCents: number) {
+  const widen = 2 ** (toleranceCents / 1200);
+  return {
+    low: Math.max(ANCHOR_BOUNDS_HZ[0], Math.min(initialHz, goal.low / widen)),
+    high: Math.min(ANCHOR_BOUNDS_HZ[1], Math.max(initialHz, goal.high * widen)),
+  };
+}
+
+/** The next take's anchor after a take scored against `anchorHz` toward `goal`. */
+export function nextAnchor(anchorHz: number, initialHz: number, goal: Goal, toleranceCents: number, evidence: TakeEvidence): StepDecision {
+  const hold = (reason: HoldReason): StepDecision => ({ action: 'hold', nextHz: anchorHz, reason });
+  const centre = median(evidence.errors);
+  if (centre === null || !usable(evidence)) return hold('unusable');
+  if (anchorHz >= goal.low && anchorHz <= goal.high) return hold('inside');
+  const toward = anchorHz < goal.low ? 1 : -1;
+  let dir: number;
+  if (Math.abs(centre) <= CENTRE_WINDOW_CENTS) {
+    if (!share(evidence.within, evidence.errors.length, WITHIN)) return hold('spread');
+    dir = toward;
+  } else if (centre * toward < 0) {
+    const misses = evidence.errors.filter(error => error * toward < -CENTRE_WINDOW_CENTS).length;
+    if (!share(misses, evidence.errors.length, MISS)) return hold('unsteady');
+    dir = -toward;
+  } else return hold('overshoot');
+  const range = corridor(initialHz, goal, toleranceCents);
+  const next = Math.min(range.high, Math.max(range.low, anchorHz * 2 ** (dir * STEP_CENTS / 1200)));
+  if (Math.round(next * 10) === Math.round(anchorHz * 10)) return hold('edge');
+  return { action: dir > 0 ? 'up' : 'down', nextHz: next };
+}
+
+/** The measured anchor a first take offers, or null when the take is not usable. */
+export function offeredAnchor(anchorHz: number, evidence: TakeEvidence) {
+  const centre = median(evidence.errors);
+  if (centre === null || !usable(evidence)) return null;
+  const offered = roundAnchor(anchorHz * 2 ** (centre / 1200));
+  return offered >= ANCHOR_BOUNDS_HZ[0] && offered <= ANCHOR_BOUNDS_HZ[1] ? offered : null;
+}
+
+export const roundAnchor = (hz: number) => Math.round(hz * 10) / 10;
+
+export function stepContext(initialHz: number, target: TakeContext['target']): StepContext {
+  return { initial_anchor_hz: roundAnchor(initialHz), goal_fingerprint: target.goal_fingerprint,
+    goal_low_hz: target.goal_low_hz!, goal_high_hz: target.goal_high_hz!, goal_direction: target.goal_direction };
+}
+
+/** The saved initial anchor when the saved context still describes `target`'s goal, else null. */
+export function savedInitial(saved: string | null | undefined, target: TakeContext['target']) {
+  let parsed: Partial<StepContext>;
+  try { parsed = JSON.parse(saved ?? 'null') ?? {}; } catch { return null; }
+  const same = parsed.goal_fingerprint === target.goal_fingerprint && parsed.goal_low_hz === target.goal_low_hz
+    && parsed.goal_high_hz === target.goal_high_hz && parsed.goal_direction === target.goal_direction;
+  return same && typeof parsed.initial_anchor_hz === 'number' ? parsed.initial_anchor_hz : null;
+}

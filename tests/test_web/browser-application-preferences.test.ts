@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { agree, setup } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { ApplicationError } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
 import ruleCases from '../fixtures/web/contract_rule_cases.json';
+import catalogs from '../../web/app/application/catalog.json';
+import { ApplicationError, validate } from '../../web/app/application/contracts';
 
 test('browser preferences enforce catalog rules and revision conflicts; practice save is idempotent', async () => {
   const {context} = await setup();
@@ -52,5 +53,16 @@ test('browser preference and practice-record rules accept and reject the same in
   for (const {name, record, valid} of ruleCases.practice_record_create) {
     assert.equal(await verdict(app.createPracticeRecord(record as never)), valid, name);
   }
+  app.dispose(); context.store.close();
+});
+
+test('with no recordings, a saved pitch anchor builds the exercise list through the runtime', async () => {
+  const {context} = await setup();
+  const prefsSeen: unknown[] = [];
+  const library = validate('ExerciseLibrary', catalogs.exercises.feminine_reference);
+  const app = createBrowserApplication({...context, exercises: async (_reports, request) => { prefsSeen.push(request.preferences.target_overrides); return library; }});
+  await app.patchPreferences({target_overrides: {pitch: {anchor: 120}}});
+  await app.getExercises(agree);
+  assert.deepEqual(prefsSeen, [{pitch: {anchor: 120}}]);
   app.dispose(); context.store.close();
 });
