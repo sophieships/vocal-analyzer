@@ -25,6 +25,7 @@
 @import "./player-bar.css";
 @import "./controls.css";
 @import "./phrase-consistency.css";
+@import "./practice-layout.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -1338,55 +1339,6 @@
   @container (max-width: 16rem) {
     .bay {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  /* The whole Practice surface (bar, gauges, targets, transport, trace) must
-     fit one laptop viewport with zero scroll: the gauges are live feedback,
-     and live feedback below the fold is feedback the user never sees. The
-     rings yield to viewport height (square, so width tracks height) and the
-     trace flexes; no fixed hero height. */
-  .practice-ring {
-    width: min(360px, 34vh);
-    max-width: min(100%, 360px, 34vh);
-  }
-  .practice-ring svg {
-    max-width: min(360px, 34vh) !important;
-  }
-  @media (max-width: 900px) {
-    /* The bar's padding and row gap stop growing past 125% text: at 200% on
-       a 375 x 667 phone the select and Start/Stop take a row each, and the
-       rail and this sticky bar would otherwise reach past the middle of the
-       screen and cover the controls scrolled there. */
-    .practice-bar > div {
-      gap: min(0.75rem, 15px) 0.75rem;
-      padding-block: min(0.75rem, 15px);
-      overflow-x: auto;
-    }
-    .score-cell + .score-cell {
-      border-left: 0;
-    }
-  }
-  /* Phones: the live gauge comes first. The bar drops its kicker, the exercise
-     select shares its first row with Start/Stop and the session controls wrap
-     below them; the select and session controls fold away while a take runs
-     (data-take; Stop restores them), and the gauge and feedback pickers sit
-     below the gauges. practice.ts moves the session controls and the pickers
-     to those places in the DOM, so Tab follows the screen. */
-  @media (max-width: 639px) {
-    .practice-bar .kicker {
-      display: none;
-    }
-    .practice-bar .sel {
-      flex: 1 1 8rem;
-      min-width: 0;
-    }
-    .practice-bar[data-take] .practice-setup,
-    .practice-bar[data-take] [data-block="session_plan"] {
-      display: none;
-    }
-    .gauge-controls {
-      margin: 1.25rem 0 0;
     }
   }
 }
