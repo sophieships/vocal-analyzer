@@ -93,6 +93,25 @@ def test_profile_current_re_presents_a_saved_report_against_the_current_profile(
     }
 
 
+def test_another_goal_with_an_override_leaves_the_stored_bands_until_re_presented(
+    client, feminine_goal
+):
+    session_id = _saved_session(client)
+    stored_before = analysis_runtime._get_job_store().get(session_id).result
+    _switch_goal(client, "androgynous_reference")
+    _override_pitch(client, 150, 170)
+
+    stored = _report(client, session_id)
+    current = _report(client, session_id, "?profile=current")
+
+    assert stored["targets"]["pitch"] == {"low": 165.0, "high": 255.0}
+    assert stored["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
+    assert current["targets"]["pitch"] == {"low": 150.0, "high": 170.0}
+    assert current["targets"]["resonance"] == {"low": 1100.0, "high": 1175.0}
+    # Re-presenting is presentation only: the saved report is not rewritten.
+    assert analysis_runtime._get_job_store().get(session_id).result == stored_before
+
+
 def test_a_report_with_a_profile_snapshot_keeps_its_analysis_time_bands(client, feminine_goal):
     session_id = _saved_session(client, profile_snapshot=FEMININE_SNAPSHOT_WITH_PITCH_OVERRIDE)
     _override_pitch(client, 220, 280)

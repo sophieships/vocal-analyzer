@@ -5,8 +5,8 @@ type PresentedProfile = NonNullable<AnalysisReport['presented_profile']>;
 
 /**
  * The provenance line under a report's headline, naming the profile its bands come from (ADR 0007, point 4).
- * When that profile differs from the current one and `represent` is given, the line
- * offers to re-present the report against the current profile.
+ * When that profile differs from the current one (another key, or other bands), the line
+ * says so and, when `represent` is given, offers to re-present the report against the current profile.
  */
 function reportProfileLine(
   presented: PresentedProfile | null | undefined,
@@ -20,7 +20,9 @@ function reportProfileLine(
       ? 'Bands from ' + presented.display_name + ', your current profile.'
       : 'Bands from ' + presented.display_name + ', the profile this take was analysed with.',
   });
-  if (!presented.matches_current && represent) {
+  if (presented.matches_current) return line;
+  line.appendChild(document.createTextNode(' Your current bands, from ' + presented.current_display_name + ', differ.'));
+  if (represent) {
     line.appendChild(document.createTextNode(' '));
     line.appendChild(el('button', {
       class: 'underline underline-offset-2',

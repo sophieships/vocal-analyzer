@@ -10,8 +10,11 @@ from vocal_analyzer.models.profiles import (
     EXPRESSIVENESS_METRIC,
     PITCH_METRIC,
     RESONANCE_METRIC,
+    BandOverride,
     VoiceGoalProfile,
+    get_profile,
     profile_from_snapshot,
+    resolve_effective_profile,
     same_targets,
 )
 from vocal_analyzer.models.ranges import (
@@ -128,23 +131,32 @@ def saved_report_profile(
     stored: Mapping[str, Any],
     *,
     basis: ProfileBasis,
-    analysed: VoiceGoalProfile,
-    current: VoiceGoalProfile,
+    current_key: str,
+    overrides: Mapping[str, BandOverride],
 ) -> tuple[VoiceGoalProfile, dict[str, Any]]:
     """Choose the profile a saved report is presented against (ADR 0007, point 4).
 
-    The ``analysis`` basis is the profile recorded in the report's provenance, or
-    ``analysed`` (the stored goal profile with the current overrides) for a report
-    without one. The ``current`` basis is ``current``. Also returns the report's
-    ``presented_profile`` field, which says whether the choice differs from
-    ``current``.
+    Both runtimes call this with the current goal profile key and band overrides.
+    The ``analysis`` basis is the resolved profile snapshot in the report's
+    ``provenance.profile``, presented exactly as stored. A report saved before
+    reports carried that block falls back to its analysed goal profile with the
+    current overrides. The ``current`` basis is the current goal profile with the
+    current overrides. Also returns the report's ``presented_profile`` field,
+    which says whether the chosen profile differs from the current one.
     """
+    current = resolve_effective_profile(
+        get_profile(current_key), overrides, show_classification=True
+    )
     profile = current
     if basis == "analysis":
         provenance = stored.get("provenance")
         snapshot = provenance.get("profile") if isinstance(provenance, Mapping) else None
         recorded = profile_from_snapshot(snapshot) if isinstance(snapshot, Mapping) else None
-        profile = recorded or analysed
+        profile = recorded or resolve_effective_profile(
+            get_profile(AnalysisResult.from_dict(dict(stored["analysis"])).goal_profile),
+            overrides,
+            show_classification=True,
+        )
     return profile, {
         "key": profile.key,
         "display_name": profile.display_name,
