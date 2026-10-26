@@ -1,5 +1,7 @@
+import { applicationMode } from './application/bootstrap';
 import { actionCircle, type ActionCircleConfig } from './components/action-circle';
 import { header, type HeaderBack } from './components/header';
+import { offlineNoticeSlot } from './components/offline-notice';
 import { tabBar } from './components/tab-bar';
 import { parseRoute, ROUTES } from './studio/routes';
 import { theme } from './theme';
@@ -64,7 +66,13 @@ function applyRoute() {
 }
 
 function syncTheme() { top.setTheme(theme.get()); }
-function syncConnection() { top.setOffline(!navigator.onLine); }
+
+// The browser build's offline notice, at the top of the surface (components/offline-notice.ts).
+const offline = applicationMode === 'browser' ? offlineNoticeSlot(top.root, () => navigator.onLine) : null;
+function syncConnection() {
+  top.setOffline(!navigator.onLine);
+  offline?.sync();
+}
 
 window.addEventListener('hashchange', applyRoute);
 // A view that drew no heading yet when its route opened is followed once the page scrolls.
@@ -72,6 +80,7 @@ window.addEventListener('scroll', () => { if (!observed?.isConnected) followHead
 window.addEventListener('va-theme-change', syncTheme);
 window.addEventListener('online', syncConnection);
 window.addEventListener('offline', syncConnection);
+window.addEventListener('va-offline-notice', () => offline?.reopen());
 // The surfaces not yet redesigned set their text in Archivo and Martian Mono, which used to be in
 // use from the first paint through the old header. The shell's text is in Atkinson, so the faces
 // index.html preloads are loaded here: a surface shown before its face finished loading would be

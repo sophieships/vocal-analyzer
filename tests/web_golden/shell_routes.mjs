@@ -128,7 +128,7 @@ async function themeToggle() {
 }
 
 // The Offline chip shows while the browser reports no connection and asks the offline notice
-// to open again when pressed.
+// to open again when pressed. The notice itself is the browser build's (offline-notice.ts).
 async function offlineChip() {
   const { window, doc } = await boot("home");
   const offlineChip = [...doc.querySelectorAll(".va-header .va-chip")].find((node) => node.textContent === "Offline");
@@ -138,6 +138,7 @@ async function offlineChip() {
   online = false;
   window.dispatchEvent(new window.Event("offline"));
   assert.strictEqual(offlineChip.hidden, false);
+  assert.strictEqual(doc.querySelector(".va-notice--offline"), null, "the server build shows no offline notice");
   let reopened = 0;
   window.addEventListener("va-offline-notice", () => { reopened += 1; });
   offlineChip.click();
