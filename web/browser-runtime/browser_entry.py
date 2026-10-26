@@ -59,17 +59,16 @@ def _provenance(value, preferences):
 def present_json(encoded):
     """Present a saved report against the profile its basis selects (ADR 0007, point 4).
 
-    The ``analysis`` basis, the default, is the profile recorded in the report's
-    provenance, or the analysed goal profile with the current overrides for a
-    report without one; ``current`` is the current goal profile.
+    The ``analysis`` basis, the default, is the profile snapshot stored with the
+    report; ``current`` is the current goal profile.
     """
     request = json.loads(encoded)
-    stored, preferences = request["report"], request["preferences"]
+    stored = request["report"]
     profile, presented = saved_report_profile(
         stored,
         basis=request.get("basis", "analysis"),
-        analysed=_profile(AnalysisResult.from_dict(stored["analysis"]).goal_profile, preferences),
-        current=_profile(request["config"]["goal_profile"], preferences),
+        current_key=request["config"]["goal_profile"],
+        overrides=_overrides(request["preferences"]),
     )
     report = present_report(stored, profile=profile, show_classification=True)
     return json.dumps({"report": {**report, "presented_profile": presented}}, allow_nan=False)

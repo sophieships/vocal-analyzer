@@ -389,7 +389,6 @@ def test_transcribe_payload_error_shows_friendly_hint(tmp_path):
 def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     import json
 
-    from vocal_analyzer.models.profiles import get_profile
     from vocal_analyzer.web import analysis_runtime as runtime
 
     audio = tmp_path / "voice.wav"
@@ -407,10 +406,6 @@ def test_transcribe_formants_match_web_job(tmp_path, monkeypatch, sine_200hz):
     monkeypatch.setattr("vocal_analyzer.engine.transcription.transcribe_audio", transcript)
     monkeypatch.setattr(runtime, "load_config", lambda: UserConfig())
     monkeypatch.setattr(runtime, "try_compute_speaker_embedding", lambda *args: (None, "disabled"))
-    monkeypatch.setattr(
-        "vocal_analyzer.web.results_view._effective_profile_for_result",
-        lambda result: get_profile(result.goal_profile),
-    )
     updates = {}
 
     def update(_job_id, **fields):

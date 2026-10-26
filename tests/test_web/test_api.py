@@ -72,7 +72,6 @@ from vocal_analyzer.web.errors import RaisedApiError
 from vocal_analyzer.web.preferences import (
     DisplayPrefs,
     Preferences,
-    TargetOverride,
     load_preferences,
     save_preferences,
 )
@@ -3031,42 +3030,6 @@ def test_patch_preferences_without_if_match_merges_as_before(client, tmp_path, m
     assert resp.json()["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
 
 
-def test_effective_profile_applies_overrides_and_always_classifies(monkeypatch):
-    """The display keystone: saved overrides reach the resolved profile
-    build_metric_displays renders from — and classification stays available
-    even with the global flag off (per-surface display gating lives in the
-    client, not the payload)."""
-
-    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig(show_classification=False))
-    monkeypatch.setattr(
-        results_view,
-        "load_preferences",
-        lambda: Preferences(
-            target_overrides={RESONANCE_METRIC: TargetOverride(low=1200.0, high=1400.0)}
-        ),
-    )
-    result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = results_view._effective_profile_for_result(result)
-
-    # The override reshaped the resonance target band...
-    assert profile.target_bands[RESONANCE_METRIC].low == 1200.0
-    assert profile.target_bands[RESONANCE_METRIC].high == 1400.0
-    # ...and the classify set survives the global off-flag.
-    assert profile.classify_metrics == get_profile("feminine_reference").classify_metrics
-
-
-def test_effective_profile_is_behavior_preserving_by_default(monkeypatch):
-
-    monkeypatch.setattr(results_view, "load_config", lambda: UserConfig())
-    monkeypatch.setattr(results_view, "load_preferences", Preferences)
-    result = SimpleNamespace(goal_profile="feminine_reference")
-    profile = results_view._effective_profile_for_result(result)
-
-    base = get_profile("feminine_reference")
-    assert profile.classify_metrics == base.classify_metrics
-    assert dict(profile.metric_targets) == dict(base.metric_targets)
-
-
 # ── Held realtime takes: the Save / Discard decision ──────────────────
 
 
@@ -3490,9 +3453,6 @@ def test_live_result_json_preserves_unavailable_hnr(monkeypatch):
     result.harmonicity = HarmonicityResult(None)
     result.metric_evidence["harmonicity"] = MetricEvidence(
         confidence="unavailable", reasons=("no_valid_harmonicity_frames",)
-    )
-    monkeypatch.setattr(
-        results_view, "_effective_profile_for_result", lambda _: get_profile(result.goal_profile)
     )
     payload = results_view._result_with_live_metrics({"analysis": result.to_dict()}, "test")
     transported = json.loads(json.dumps(payload, allow_nan=False))

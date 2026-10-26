@@ -27,15 +27,6 @@ def _preference_overrides() -> dict[str, BandOverride]:
     }
 
 
-def _effective_profile_for_result(result: AnalysisResult) -> VoiceGoalProfile:
-    """Resolve the effective goal profile used to render a result."""
-    return resolve_effective_profile(
-        get_profile(result.goal_profile),
-        _preference_overrides(),
-        show_classification=True,
-    )
-
-
 def _current_effective_profile(*, show_classification: bool | None = None) -> VoiceGoalProfile:
     """Resolve the current goal profile with the current band overrides.
 
@@ -61,7 +52,7 @@ def _result_with_live_metrics(
 ) -> dict[str, Any] | None:
     """Re-derive stored metric displays through the profile the basis selects.
 
-    ``analysis`` presents the report against the profile it was analysed with,
+    ``analysis`` presents the report against the profile snapshot stored with it,
     ``current`` against the current goal profile (ADR 0007, point 4).
     """
     if not isinstance(stored, dict):
@@ -74,8 +65,8 @@ def _result_with_live_metrics(
         effective_profile, presented = presentation.saved_report_profile(
             stored,
             basis=basis,
-            analysed=_effective_profile_for_result(result),
-            current=_current_effective_profile(show_classification=True),
+            current_key=load_config().goal_profile,
+            overrides=_preference_overrides(),
         )
         refreshed = dict(stored)
         refreshed.update(presentation.present_metrics(result, effective_profile))
