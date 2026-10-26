@@ -49,11 +49,13 @@ import {
   warnLogs,
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
+import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 
 exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
+  ...TARGET_CASES,
   async start_request_for_picked_exercise() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
@@ -627,23 +629,6 @@ const CASES = {
       after, gauge, recap: { recapDelta: text(ctx.ui.recapDelta) },
       record: { target_low: record.target_low, target_high: record.target_high,
         percent_in_target: record.percent_in_target },
-    };
-  },
-
-  async tracking_only_profile() {
-    const sessions = defaultBootBodies().sessions;
-    sessions.targets = { pitch: null, resonance: null };
-    const ctx = await boot({ bodies: { sessions } });
-    const idle = snapshot(ctx);
-    const gauge = gauges(ctx)[0];
-    await ctx.takeToRecap();
-    const recap = snapshot(ctx);
-    await ctx.click(ctx.ui.saveBtn);
-    const record = lastRecord(ctx);
-    return {
-      idle, gauge, recap,
-      record: { target_low: record.target_low, target_high: record.target_high,
-        percent_in_target: record.percent_in_target, median_pitch_hz: record.median_pitch_hz },
     };
   },
 

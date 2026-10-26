@@ -10,8 +10,10 @@ A personal target is a separate band and direction: feminine-reference targets
 approach upward, masculine-reference targets approach downward, and androgynous
 and expressiveness targets approach their center. Tracking-only has no target;
 saved overrides do not manufacture one. Target membership uses inclusive edges.
-Practice near states have bounded margins; an arbitrarily large overshoot is
-never near. Progress compares distance to the personal band.
+Outside the band, a value within the metric's near margin of an edge is near and
+further out it is outside; the margins are bounded, so an arbitrarily large
+overshoot is never near. Studio, Home and Practice share the rule and its wording
+([near-margin.md](near-margin.md)). Progress compares distance to the personal band.
 
 The resolved VoiceGoalProfile is the presentation policy: metric_targets are
 reference ranges, target_bands and target_directions describe personal goals,

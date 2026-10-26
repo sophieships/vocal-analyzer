@@ -22,6 +22,7 @@ export function bandRow(metric: typeof METRICS[number], band: L.Band, defaultBan
   if (vtlHint) help.appendChild(el("span", { class: "block mono text-fog2 mt-1", text: vtlHint }));
 
   var valid = L.validateBand(band.low, band.high);
+  var narrow = L.narrowBandNote(metric.key, band.low, band.high);
   var unit = (L.DOMAINS[metric.key] && L.DOMAINS[metric.key].unit) || "Hz";
   var controls = [
     lowInput, el("span", { class: "to", text: "–" }), highInput,
@@ -38,6 +39,7 @@ export function bandRow(metric: typeof METRICS[number], band: L.Band, defaultBan
       el("div", { class: "set-label", text: metric.label }),
       help,
       valid.ok ? null : el("div", { class: "text-xs mt-1", style: "color:var(--rust)", text: valid.error }),
+      valid.ok && narrow ? el("div", { class: "set-help mt-1", text: narrow }) : null,
     ] }),
     el("div", { class: "flex items-center gap-2.5 shrink-0", children: controls }),
   ] });

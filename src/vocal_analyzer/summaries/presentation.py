@@ -44,6 +44,17 @@ BAND_EDGE_TOLERANCES: dict[str, float] = {
     EXPRESSIVENESS_METRIC: 0.2,
 }
 
+# How far outside a target band a value still reads "near" it, in semitones,
+# on either side and keyed like the report's targets. Pitch and resonance edges
+# scale by 2^(m/12); expressiveness is already in semitones, so its margin adds
+# to the edge. Where a band-edge tolerance is published the margin is never less
+# than twice it. Derived and explained in docs/design/near-margin.md.
+NEAR_MARGINS_ST: dict[str, float] = {
+    PITCH_METRIC: 1.0,
+    RESONANCE_METRIC: 0.5,
+    EXPRESSIVENESS_METRIC: 0.5,
+}
+
 
 def expressiveness_band(profile: VoiceGoalProfile) -> dict[str, float] | None:
     """Return the effective profile's expressiveness target band."""
@@ -83,12 +94,7 @@ def present_metrics(result: AnalysisResult, profile: VoiceGoalProfile) -> dict[s
         "metrics": [metric_display_to_dict(metric) for metric in displays],
         "evidence_status": build_evidence_status(displays),
         "method_versions": headline_method_versions(result.analysis_method_version),
-        "target_directions": dict(profile.target_directions),
-        "targets": {
-            "pitch": target_band(profile, PITCH_METRIC),
-            "resonance": target_band(profile, RESONANCE_METRIC),
-            "expressiveness": expressiveness_band(profile),
-        },
+        **present_targets(profile),
         "band_edge_tolerances": dict(BAND_EDGE_TOLERANCES),
     }
 
@@ -150,9 +156,13 @@ def saved_report_profile(
 
 
 def present_targets(profile: VoiceGoalProfile) -> dict[str, Any]:
-    """Resolve practice targets for an explicit effective profile."""
-    return {"targets": {
-        "pitch": target_band(profile, PITCH_METRIC),
-        "resonance": target_band(profile, RESONANCE_METRIC),
-        "expressiveness": expressiveness_band(profile),
-    }, "target_directions": dict(profile.target_directions)}
+    """Resolve target bands, directions and near margins for an explicit effective profile."""
+    return {
+        "targets": {
+            "pitch": target_band(profile, PITCH_METRIC),
+            "resonance": target_band(profile, RESONANCE_METRIC),
+            "expressiveness": expressiveness_band(profile),
+        },
+        "target_directions": dict(profile.target_directions),
+        "near_margins": dict(NEAR_MARGINS_ST),
+    }

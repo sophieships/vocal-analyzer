@@ -13,6 +13,7 @@ from vocal_analyzer.web.ui_catalog import (
 
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
 PRACTICE_TS = Path("web/app/practice.ts")
+PRACTICE_LAYOUT_TS = Path("web/app/practice/layout-choices.ts")
 
 
 def _catalog_block_types(surface: str) -> set[str]:
@@ -57,9 +58,9 @@ def test_default_practice_layout_validates_against_the_catalog() -> None:
     recent_practice exemplified on Home), every gauge toggle 422s and the
     choice silently never persists. Validate the literal as a whole layout,
     fields included."""
-    practice_ts = PRACTICE_TS.read_text()
-    layout = re.search(r"DEFAULT_PRACTICE_LAYOUT\s*=\s*\[(.*?)\];", practice_ts, re.S)
-    assert layout is not None, "could not find DEFAULT_PRACTICE_LAYOUT in practice.ts"
+    source = PRACTICE_LAYOUT_TS.read_text()
+    layout = re.search(r"DEFAULT_PRACTICE_LAYOUT\s*=\s*\[(.*?)\];", source, re.S)
+    assert layout is not None, f"could not find DEFAULT_PRACTICE_LAYOUT in {PRACTICE_LAYOUT_TS}"
     entries = re.findall(
         r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
         layout.group(1),

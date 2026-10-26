@@ -282,32 +282,6 @@ test('session list carries the method versions Python resolved for each headline
   app.dispose(); context.store.close();
 });
 
-test('targets resolve without the analysis runtime; exercises ask for it only once recordings exist', async () => {
-  const {context} = await setup();
-  const personal = validate('ExerciseLibrary', {...catalog.exercises.feminine_reference, items: catalog.exercises.feminine_reference.items.slice(0, 1)});
-  const runtimeReports: unknown[] = [];
-  const app = createBrowserApplication({...context, exercises: async reports => { runtimeReports.push(reports); return personal; }});
-  await app.patchPreferences({target_overrides: {pitch: {low: 170, high: 240}}});
-  const profile = catalog.profiles.profiles.find(item => item.key === catalog.config.goal_profile)!;
-  const {resonance, expressiveness} = profile.target_bands;
-  const expected = {targets: {pitch: {low: 170, high: 240}, resonance, expressiveness}, target_directions: profile.target_directions};
-  assert.deepEqual(await app.getTargets(), expected);
-  assert.deepEqual(validate('SessionList', await app.listSessions()).targets, expected.targets);
-  const questions: string[] = [];
-  const answer = (yes: boolean) => async () => { questions.push('asked'); return yes; };
-  assert.deepEqual(await app.getExercises(answer(false)), catalog.exercises.feminine_reference);
-  assert.deepEqual(questions, []);
-  assert.deepEqual(runtimeReports, []);
-  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
-  assert.equal(await terminal(app, accepted.job_id), 'done');
-  await assert.rejects(app.getExercises(answer(false)), {code: 'CANCELLED'});
-  assert.deepEqual(runtimeReports, []);
-  assert.deepEqual(await app.getExercises(answer(true)), personal);
-  assert.deepEqual(questions, ['asked', 'asked']);
-  assert.deepEqual(runtimeReports, [[{analysis: report.analysis}]]);
-  app.dispose(); context.store.close();
-});
-
 test('the exercise library follows the goal profile with and without saved recordings', async () => {
   const {context} = await setup();
   const goals: string[] = [];

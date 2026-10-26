@@ -21,7 +21,7 @@ The reference bands summarise published group averages and have not been tested 
 
 ## Adjust the bands
 
-Under the profile, **Speaking pitch (median F0)**, **Resonance — formant dispersion** and **Expressiveness (pitch variation)** each have a low and a high edge. Change them to make the target band your own. Your edits are kept on top of the profile you picked, and **reset** beside a changed row puts back the profile's band. Picking a different profile replaces the rows with that profile's bands. If you type a value outside the range the app supports, it caps the value and tells you.
+Under the profile, **Speaking pitch (median F0)**, **Resonance — formant dispersion** and **Expressiveness (pitch variation)** each have a low and a high edge. Change them to make the target band your own. Your edits are kept on top of the profile you picked, and **reset** beside a changed row puts back the profile's band. Picking a different profile replaces the rows with that profile's bands. If you type a value outside the range the app supports, it caps the value and tells you. A band narrower than one semitone (about 9 Hz at 160 Hz) gets a note: takes vary by about that much, so most of them will read near or outside it. You can still save it.
 
 Resonance bands are always entered in Hz; the row shows the matching vocal-tract length in cm beside them. **Tracking only (no target)** has no bands to edit.
 

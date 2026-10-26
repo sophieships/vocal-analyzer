@@ -436,7 +436,7 @@ def test_home_hero_combined_take_and_eased_trend(
     """
     dom = scenario_dom(rendered_scenarios, "home_hero_trend_take.json")
     assert "Your latest take came in at" in dom, "take sentence missing"
-    assert "inside your target band" in dom, "take relation missing"
+    assert "inside your band" in dom, "take relation missing"
     assert "Your practice medians have" in dom, "trend clause missing"
     assert "eased 32 Hz" in dom, "descending-toward-band trend should read 'eased'"
     assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"

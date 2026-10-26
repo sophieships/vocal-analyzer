@@ -217,6 +217,13 @@ def test_report_carries_band_edge_tolerances_for_pitch_and_expressiveness(sine_2
     assert all(value > 0 for value in tolerances.values())
 
 
+def test_report_carries_a_near_margin_for_every_target(sine_200hz):
+    report = pipeline.run_analysis_pipeline(sine_200hz, **_inputs(AnalysisConfig())).report
+    # Semitones beyond each band edge that still read "near" (#905).
+    assert report["near_margins"] == {"pitch": 1.0, "resonance": 0.5, "expressiveness": 0.5}
+    assert set(report["near_margins"]) == set(report["targets"])
+
+
 def test_supplied_reference_of_another_size_is_unusable_and_logged(
     sine_200hz, caplog: pytest.LogCaptureFixture
 ):

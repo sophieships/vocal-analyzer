@@ -4,6 +4,7 @@ export type SpectrumRange = NonNullable<AnalysisReport["ranges"]>[string];
 export type Targets = NonNullable<AnalysisReport["targets"]>;
 export type Ranges = NonNullable<AnalysisReport["ranges"]>;
 export type Tolerances = NonNullable<AnalysisReport["band_edge_tolerances"]>;
+export type NearMargins = NonNullable<AnalysisReport["near_margins"]>;
 export interface EvidenceDefinition { label?: string; tier?: string; description?: string }
 export interface Metric extends MetricDisplay {
   parts?: { jitter?: string; shimmer?: string };

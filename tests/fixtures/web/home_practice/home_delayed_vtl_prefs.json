@@ -27,6 +27,7 @@
         }
       ],
       "next_cursor": null,
+      "near_margins": {"pitch": 1.0, "resonance": 0.5, "expressiveness": 0.5},
       "targets": {
         "pitch": { "low": 165, "high": 255 },
         "resonance": { "low": 1175, "high": 1300 },

@@ -10,6 +10,7 @@
         { "id": "sim-1", "timestamp": "2026-01-03T10:00:00Z", "duration_seconds": 30, "label": "baseline.wav", "headlines": { "f0": 168 } }
       ],
       "next_cursor": null,
+      "near_margins": {"pitch": 1.0, "resonance": 0.5, "expressiveness": 0.5},
       "targets": { "pitch": { "low": 165, "high": 255 } }
     },
     "similarityTrajectory": {

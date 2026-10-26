@@ -162,6 +162,12 @@
           },
           "type": "array"
         },
+        "near_margins": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
         "presented_profile": {
           "properties": {
             "basis": {
@@ -5862,6 +5868,12 @@
           },
           "type": "array"
         },
+        "near_margins": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
         "next_cursor": {
           "anyOf": [
             {
@@ -7202,6 +7214,12 @@
     },
     "Targets": {
       "properties": {
+        "near_margins": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
         "target_directions": {
           "additionalProperties": {
             "type": "string"
@@ -7236,7 +7254,8 @@
       },
       "required": [
         "targets",
-        "target_directions"
+        "target_directions",
+        "near_margins"
       ],
       "type": "object"
     },

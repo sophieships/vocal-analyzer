@@ -1,6 +1,9 @@
 import * as D from './descriptors';
 import type * as M from './home-math';
+import { bandStatus, type BandStatus } from './band-status';
+import type { Contracts } from './application/contracts';
 
+export interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
 export interface Channel {key: string; label: string; unit: string; digits: number; min: number; max: number; target?: string; band?: M.Range}
 
 export function fmt(value: number | null | undefined, digits?: number) {
@@ -36,4 +39,18 @@ export var SIMILARITY_CHANNEL: Channel = {
 export function channelByKey(key: string) {
   if (key === SIMILARITY_CHANNEL.key) return SIMILARITY_CHANNEL;
   return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
+}
+
+// The tile caption's band status. The state comes from the raw reading and
+// band, because near margins are semitones of Hz; the side and distance come
+// from the values the tile shows, because vocal-tract length in cm runs
+// opposite to Hz (a reading over the Hz band is under the cm band). null when
+// there is no reading or no band to measure against.
+export function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>): BandStatus | null {
+  if (!channel.target || !rawBand || !d.band) return null;
+  var status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target]);
+  if (!status || status.state === "in") return status;
+  var shown = bandStatus(channel.target, d.value, { low: d.band[0], high: d.band[1] });
+  if (!shown || shown.side === null) return status;
+  return { state: status.state, side: shown.side, distance: shown.distance };
 }

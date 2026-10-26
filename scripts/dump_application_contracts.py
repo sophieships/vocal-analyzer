@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import sys
 from pathlib import Path
 from typing import get_type_hints
 
 from pydantic import TypeAdapter, create_model
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from scripts.worker_contracts import worker_definitions
 from vocal_analyzer.engine.analyzer import (
     VALID_SIBILANT_ANALYSIS_METHODS,
     VALID_SPEAKER_SIMILARITY_METHODS,
@@ -134,6 +137,7 @@ def build_schema() -> dict:
                 "additionalProperties": nullable(obj({"low": number, "high": number})),
             },
             "target_directions": {"type": "object", "additionalProperties": string},
+            "near_margins": {"type": "object", "additionalProperties": number},
         }
     )
     definitions["AuthStatus"] = obj({"required": boolean})
@@ -237,6 +241,7 @@ def build_schema() -> dict:
                 "current_key": string,
                 "current_display_name": string,
             }),
+            "near_margins": definitions["Targets"]["properties"]["near_margins"],
             "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
             "runtime_sha256": string,
             "vowel_space_svg": nullable(string),
@@ -322,6 +327,7 @@ def build_schema() -> dict:
             "errored": array(json_object),
             "targets": definitions["Targets"]["properties"]["targets"],
             "target_directions": definitions["Targets"]["properties"]["target_directions"],
+            "near_margins": definitions["Targets"]["properties"]["near_margins"],
         },
         ["items", "next_cursor"],
     )
@@ -350,91 +356,11 @@ def build_schema() -> dict:
         "generation": {"type": "integer", "minimum": 0},
     }
 
-    def message(kind: str, fields: dict, optional: tuple[str, ...] = ()) -> dict:
-        return {
-            **obj({**envelope, "type": {"const": kind}, **fields}, [key for key in (*envelope, "type", *fields) if key not in optional]),
-            "additionalProperties": False,
-        }
-
-    embedding = {"type": "array", "prefixItems": [
-        {"type": "array", "items": number, "minItems": 256, "maxItems": 256}, string, string,
-    ], "minItems": 3, "maxItems": 3}
-    definitions["WorkerRequest"] = {
-        "oneOf": [
-            message(
-                "analyze",
-                {
-                    "audio": artifact,
-                    "filename": string,
-                    "speakerEmbedding": embedding,
-                    "referenceEmbedding": embedding,
-                    "speakerUnavailableReason": string,
-                    # What the job knows about the analysis's origin; the worker adds the
-                    # application package's hash and the pipeline writes the report's block.
-                    "provenance": obj({
-                        "input_sha256": nullable(sha256),
-                        "stored_sha256": nullable(sha256),
-                        "rerun_of": nullable(string),
-                        "runtime": obj({
-                            "kind": {"const": "browser"},
-                            "runtime_id": string,
-                            "runtime_manifest_sha256": sha256,
-                        }),
-                    }),
-                    "settings": settings,
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-                ("speakerEmbedding", "referenceEmbedding", "speakerUnavailableReason"),
-            ),
-            # `basis` picks the profile a saved report is presented against;
-            # without it, the profile the report was analysed with.
-            message(
-                "present",
-                {
-                    "report": report_ref,
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                    "basis": {"enum": ["analysis", "current"]},
-                },
-                ("basis",),
-            ),
-            message(
-                "exercises",
-                {
-                    "reports": array(report_ref),
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-            ),
-            # `report` is the saved session's report for a take sketch.
-            message(
-                "synthesize",
-                {
-                    "sketch": {"$ref": "#/$defs/SketchRequest"},
-                    "report": report_ref,
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-                ("report",),
-            ),
-            message("cancel", {}),
-            message("release", {"artifacts": array(artifact)}),
-        ]
-    }
-    # The worker's WebAssembly memory after the operation; it never shrinks.
-    heap_bytes = {"type": "integer", "minimum": 0}
-    definitions["WorkerEvent"] = {
-        "oneOf": [
-            message("ready", {"capabilities": array(string)}),
-            message("progress", {"progress": {"$ref": "#/$defs/JobProgress"}}),
-            message("result", {"result": report_ref, "artifacts": array(artifact), "heapBytes": heap_bytes}),
-            message("exercises-result", {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes}),
-            message("synthesis-result", {"result": {"$ref": "#/$defs/SketchView"}, "heapBytes": heap_bytes}),
-            message("cancelled", {}),
-            message("error", {"error": {"$ref": "#/$defs/OperationError"}}),
-        ]
-    }
+    definitions.update(worker_definitions(
+        obj, array, nullable,
+        artifact=artifact, envelope=envelope, report_ref=report_ref, settings=settings,
+        sha256=sha256, string=string, number=number,
+    ))
     definitions["SessionArchive"] = obj(
         {
             "format": {"const": "vocal-analyzer-session"},

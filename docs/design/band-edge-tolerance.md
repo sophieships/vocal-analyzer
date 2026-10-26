@@ -149,9 +149,10 @@ The published tolerances are `BAND_EDGE_TOLERANCES` in
 `src/vocal_analyzer/summaries/presentation.py`, the single source. Every report carries
 them as `band_edge_tolerances`, keyed like the report's `targets`, and Studio reads them
 from there: in the verdict subline and the metric captions, a value within the tolerance
-of an edge of its target band reads "at the edge of your target band" (for
-expressiveness, "at the edge of your expressiveness target") instead of in, above or
-below it, and is not emphasized as off target.
+of an edge of its target band reads "at the edge of your band" instead of inside, near
+or outside it, and is not emphasized as off target. Outside the tolerance, the near
+margin decides between near and outside ([near-margin.md](near-margin.md)); the margin
+is never less than twice the tolerance.
 
 ### Why dispersion is held
 

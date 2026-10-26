@@ -15,6 +15,8 @@ Changes that affect what you see or what you can compare, newest first.
 - Recordings analyzed before September 19 no longer show **Residual H1\* (experimental)**. The app stopped computing it then, and its numbers weren't comparable with current ones.
 - In Practice's take recap, picking a self-rating only selects it. **Show results** shows the numbers and **Skip rating** shows them without a rating; either one locks the rating. The headline's band percentage, the **This session** figures, duration, voiced time and input level beside the recap, and the **Live pitch trace** now also wait for the numbers.
 - **Phrase — read a line** is scored on the target band only. A steady voice no longer scores as following its rise and fall: the recap shows pitch in the target band and no exercise adherence, and the strip draws the band in place of the target line. A Phrase recap compares the take only with Phrase takes from after this change.
+- Studio and Home describe a value against its band the same way: **inside your band**, **at the edge of your band**, **near your band, 9 Hz under** or **46 Hz under your band**. Near means within one semitone of a pitch band and half a semitone of a resonance or expressiveness band. Only a value beyond the near zone is highlighted.
+- Settings notes when a band you set is narrower than one semitone; you can still save it.
 - The user guide is rewritten around the questions people ask, with every cited study checked and listed on [Sources](/docs/sources).
 - Studio shows a **Recording quality** note under the key numbers when a recording is noisy, clipped or below 16 kHz, or when a high pitch makes resonance approximate.
 - **PVQD perception** is listed under **Not measured** with its reason, instead of disappearing.

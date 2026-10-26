@@ -1,8 +1,8 @@
 """Node-driven unit tests for home-math.ts (the Home surface's pure math).
 
 These guard the edge cases the live browser check can't reach: out-of-band
-meter clamping, all-equal trend scales, optional similarity payload filtering,
-and the suggested-focus thresholds. Skips when node is unavailable.
+meter clamping, all-equal trend scales and optional similarity payload
+filtering. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -73,16 +73,6 @@ assert.deepStrictEqual(
 assert.strictEqual(
   M.pruneSimilarityTrajectory(trajectory, null), trajectory,
   'record-only deletion leaves trajectory state untouched');
-
-// suggestedFocus: thresholds + messages
-var targets = { pitch: { low: 165, high: 255 } };
-assert.strictEqual(M.suggestedFocus(126, targets).state, 'below', 'below band');
-assert.strictEqual(M.suggestedFocus(126, targets).delta, 39, 'below delta');
-assert.strictEqual(M.suggestedFocus(300, targets).state, 'above', 'above band');
-assert.strictEqual(M.suggestedFocus(200, targets).state, 'in', 'in band');
-assert.strictEqual(M.suggestedFocus(165, targets).state, 'in', 'low edge is in band');
-assert.strictEqual(M.suggestedFocus(null, targets).state, 'none', 'no pitch -> none');
-assert.strictEqual(M.suggestedFocus(200, {}).state, 'none', 'no targets -> none');
 
 // deltaDirection: goal-direction semantics, not arrow shape (review U1)
 var band = [165, 255];
@@ -242,13 +232,6 @@ var noDur = M.monthStats(
   NOW
 );
 assert.strictEqual(noDur.practicedSeconds, 240, 'missing duration contributes 0, not NaN');
-
-// bandRelation: the hero subline's below/in/above arithmetic
-assert.deepStrictEqual(M.bandRelation(126, [145, 175]), { state: 'below', delta: 19 });
-assert.deepStrictEqual(M.bandRelation(160, [145, 175]), { state: 'in', delta: 0 });
-assert.deepStrictEqual(M.bandRelation(190, [145, 175]), { state: 'above', delta: 15 });
-assert.strictEqual(M.bandRelation(null, [145, 175]), null, 'no value -> null');
-assert.strictEqual(M.bandRelation(126, null), null, 'no band -> null');
 
 // practicedLabel: minutes under an hour, hours:minutes (zero-padded) after
 assert.strictEqual(M.practicedLabel(0), '0m');
