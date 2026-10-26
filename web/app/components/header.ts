@@ -3,7 +3,7 @@ import { brandMark } from './brand-mark';
 import { chip } from './chip';
 import { markCurrent } from './current-link';
 import { icon } from './icons';
-import { iconButton } from './icon-button';
+import { iconButton } from './button';
 
 export type HeaderState = 'rest' | 'scrolled' | 'back' | 'running';
 
@@ -30,7 +30,7 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
   const title = el('span', { class: 'va-header__title', attrs: { hidden: true } });
   const actions = el('div', { class: 'va-header__actions', attrs: { hidden: true } });
   const slot = el('div', { class: 'va-header__slot', attrs: { hidden: true } });
-  const offline = chip('Offline', 'wifi-off', options.onOffline);
+  const offline = chip({ text: 'Offline', icon: 'wifi-off', onPress: options.onOffline });
   offline.hidden = true;
   const themeToggle = iconButton('sun', '') as HTMLButtonElement;
   themeToggle.addEventListener('click', options.onToggleTheme);
