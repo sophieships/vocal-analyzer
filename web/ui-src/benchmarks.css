@@ -6,7 +6,7 @@
      charts are canvases drawn by bench-charts.ts. — */
   .bench-dashboard {
     max-width: 1200px;
-    min-height: calc(100vh - 4rem);
+    min-height: calc(100vh - var(--shell-top));
     margin: 0 auto;
     padding: 1.5rem;
   }

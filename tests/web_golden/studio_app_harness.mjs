@@ -100,7 +100,7 @@ export async function drain(rounds = 10) {
 
 // `storage`: entries to seed into localStorage before the app runs, or
 // "throws" for a browser whose storage access throws (private mode).
-export async function boot(server, storage = {}, hash = "analyze") {
+export async function boot(server, storage = {}, hash = "studio") {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));

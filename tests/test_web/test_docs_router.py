@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.test_web.settings_harness import render_settings
 from vocal_analyzer.web import docs_router as docs_router_module
 from vocal_analyzer.web.app import create_app
-
-APP_PAGE = Path(__file__).resolve().parents[2] / "src/vocal_analyzer/web/static/index.html"
 
 
 @pytest.fixture
@@ -176,43 +174,22 @@ def test_docs_router_placeholder_when_build_missing(tmp_path, monkeypatch) -> No
     assert "make docs" in response.text
 
 
-class _RailLinks(HTMLParser):
-    """Collects the attributes of each link inside the app page's top rail."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._in_header = False
-        self.links: list[dict[str, str | None]] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag == "header":
-            self._in_header = True
-        elif tag == "a" and self._in_header:
-            self.links.append(dict(attrs))
-
-    def handle_endtag(self, tag: str) -> None:
-        if tag == "header":
-            self._in_header = False
-
-
-def test_rail_help_link_opens_the_user_guide(
+def test_settings_help_link_opens_the_user_guide(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The app's Help link lands on the docs index the installed server serves.
+    """The Help link in Settings → More settings lands on the docs index the installed
+    server serves.
 
     The browser build's Help link is followed end to end in
-    tests/e2e/help-link.spec.mjs; the installed build serves the same app page.
+    tests/e2e/help-link.spec.mjs; the installed build renders the same Settings page.
     """
     from scripts import build_docs
 
     build_root = tmp_path / "en"
     build_docs.build(build_root=build_root)
     monkeypatch.setattr(docs_router_module, "DOCS_BUILD_DIR", build_root)
-    rail = _RailLinks()
-    rail.feed(APP_PAGE.read_text(encoding="utf-8"))
-    (help_link,) = [link for link in rail.links if link.get("aria-label") == "Help"]
-    assert "hidden" not in (help_link.get("class") or "").split()
+    (help_href,) = render_settings({"installed": {}})["installed"]["helpLinks"]
 
-    response = TestClient(create_app()).get(help_link["href"] or "")
+    response = TestClient(create_app()).get(help_href)
     assert response.status_code == 200
     assert 'class="docs-sidebar"' in response.text

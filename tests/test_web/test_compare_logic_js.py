@@ -45,9 +45,9 @@ assert.strictEqual(C.parseCompareArg(null), null, 'null arg -> null');
 assert.strictEqual(C.parseCompareArg('/vs/b'), null, 'empty A -> null');
 assert.strictEqual(C.parseCompareArg('a/vs/'), null, 'empty B -> null');
 // Ids that themselves contain slashes still round-trip (non-greedy first half).
-assert.deepStrictEqual(C.parseCompareArg(C.compareArg('a/b', 'c').slice('analyze/'.length)),
+assert.deepStrictEqual(C.parseCompareArg(C.compareArg('a/b', 'c').slice('studio/'.length)),
   { aId: 'a/b', bId: 'c' });
-assert.strictEqual(C.compareArg('a/b', 'c'), 'analyze/a/b/vs/c');
+assert.strictEqual(C.compareArg('a/b', 'c'), 'studio/a/b/vs/c');
 
 // ── headlineValue ────────────────────────────────────────────────────────────
 assert.strictEqual(C.headlineValue({ headlines: { f0: 126 } }, 'f0'), 126);

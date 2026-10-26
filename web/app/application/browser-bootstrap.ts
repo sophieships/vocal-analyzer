@@ -47,9 +47,9 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
   const response = await fetch('/release.json', {cache: 'no-cache'});
   if (!response.ok) throw new ApplicationError('RELEASE_UNAVAILABLE', `Browser release metadata could not be loaded (${response.status}).`);
   const release = releaseDescriptor(await response.json());
-  const footer = document.querySelector('body > footer');
-  if (!footer) throw new Error('The page has no footer for the source and license links.');
-  showReleaseLinks(footer, release);
+  const releaseLinks = document.getElementById('release-links');
+  if (!releaseLinks) throw new Error('The page has no place for the source and license links.');
+  showReleaseLinks(releaseLinks, release);
   const packages = new PackageInstaller();
   let engine: BrowserAnalysisRuntime | undefined;
   // The runtime the acoustic worker loaded; live capture and speaker jobs load the same one.

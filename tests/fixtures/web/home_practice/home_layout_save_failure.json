@@ -12,9 +12,9 @@
         }
       ]
     },
-    { "click": "#header-customize-btn" },
+    { "click": "#home-customize-btn" },
     { "waitMs": 50 },
-    { "click": "#header-customize-btn" },
+    { "click": "#home-customize-btn" },
     { "waitMs": 50 }
   ],
   "expectConsole": [

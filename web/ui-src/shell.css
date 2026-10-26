@@ -1,0 +1,326 @@
+/*
+ * The app shell (DESIGN-COMPONENTS.md §6, SYSTEM-STATES.md §5): Header/Desktop, Header/Phone,
+ * the phone Tab bar with its Action circle, and the parts they share (Brand/Mark, icon
+ * button, chip). Built by web/app/shell.ts from web/app/components/. The shell sets its own
+ * type in --va-font-sans; the surfaces keep theirs until they ship.
+ *
+ * Shell type sizes stop growing at 125-150 % text (the min() caps): the header and the tab
+ * bar have fixed heights and must keep every control on screen at 200 % text on a 375 px
+ * phone. Browser zoom still scales them.
+ */
+
+/* The top edge sticky bars dock under: the header's height, which shell.ts and the media
+   query below keep current. */
+:root {
+  --shell-top: var(--header-h);
+}
+@media (max-width: 639px) {
+  :root {
+    --shell-top: var(--header-h-phone);
+  }
+  :root[data-header="scrolled"] {
+    --shell-top: var(--space-12);
+  }
+}
+
+@layer components {
+  .va-icon {
+    flex-shrink: 0;
+  }
+
+  /* — Button, kind Icon: 44 px, no edge in the shell — */
+  .va-btn--icon {
+    display: inline-grid;
+    place-items: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border-radius: var(--va-radius-sm);
+    color: var(--text-1);
+    flex-shrink: 0;
+  }
+  .va-btn--icon:hover {
+    background: var(--surface-2);
+  }
+  .va-btn:focus-visible,
+  .va-chip:focus-visible,
+  .va-tab:focus-visible,
+  .va-header__brand:focus-visible,
+  .va-nav__link:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+
+  /* — Chip, kind Neutral: 28 px drawn, 44 px to press — */
+  .va-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+    height: 28px;
+    padding: 0 var(--space-2-5);
+    border-radius: 999px;
+    background: var(--surface-2);
+    color: var(--text-2);
+    font: 500 min(0.8125rem, 16px) / 1 var(--va-font-sans);
+    white-space: nowrap;
+  }
+  button.va-chip::after {
+    content: "";
+    position: absolute;
+    inset: calc((28px - var(--target-min)) / 2) 0;
+  }
+
+  /* — Header — */
+  .va-header {
+    container: va-header / inline-size;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: var(--header-h);
+    background: var(--surface-0);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-header__inner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-8);
+    height: 100%;
+    max-width: calc(var(--content-max) + 2 * var(--gutter-wide));
+    margin: 0 auto;
+    padding: 0 var(--gutter-wide);
+  }
+  .va-header__left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+  .va-header__brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2-5);
+    min-height: var(--target-min);
+    border-radius: var(--va-radius-sm);
+    flex-shrink: 0;
+  }
+  .va-wordmark {
+    font: 600 min(1.125rem, 24px) / 1.2 var(--va-font-sans);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .va-nav {
+    display: flex;
+    align-items: center;
+    gap: var(--space-7);
+  }
+  .va-nav__link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--text-2);
+    font: 500 min(1rem, 20px) / 1.2 var(--va-font-sans);
+    white-space: nowrap;
+  }
+  .va-nav__link:hover,
+  .va-nav__link.is-current {
+    color: var(--text-1);
+  }
+  .va-nav__link.is-current {
+    text-decoration: underline;
+    text-underline-offset: var(--underline-offset);
+    text-decoration-thickness: var(--underline-thickness);
+  }
+  .va-header__right {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+  }
+  .va-header__title {
+    font: 600 min(1.0625rem, 22px) / 1.2 var(--va-font-sans);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .va-header__back {
+    display: inline-flex;
+    align-items: center;
+    min-width: var(--target-min);
+    height: var(--target-min);
+    padding-right: var(--space-2);
+    border-radius: var(--va-radius-sm);
+    font: 500 min(1rem, 20px) / 1 var(--va-font-sans);
+    color: var(--text-1);
+  }
+  .va-header__actions {
+    display: flex;
+    gap: var(--space-1);
+  }
+  /* The phone states live in data-state; the desktop header has no title, back or slot. */
+  .va-header__title,
+  .va-header__back,
+  .va-header__actions,
+  .va-header__slot {
+    display: none;
+  }
+
+  /* — Tab bar (phones) — */
+  .va-tabbar {
+    display: none;
+  }
+  .va-tab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-1);
+    min-width: var(--target-min);
+    min-height: var(--target-min);
+    padding-top: var(--space-3);
+    color: var(--text-3);
+  }
+  .va-tab.is-current,
+  .va-tab--practice {
+    color: var(--text-1);
+  }
+  .va-tab__label {
+    font: 500 min(0.8125rem, 16px) / 1.2 var(--va-font-sans);
+    white-space: nowrap;
+  }
+  .va-tab--practice {
+    padding-top: 0;
+  }
+  .va-tab__circle {
+    display: grid;
+    place-items: center;
+    width: 60px;
+    height: 60px;
+    margin-top: calc(-1 * var(--space-5-5));
+    border-radius: 999px;
+    background: var(--accent-fill);
+    color: var(--accent-on);
+    box-shadow: var(--shadow-fab);
+  }
+
+  /* The browser build's source offer and notices, at the end of every page. */
+  .va-release-links {
+    max-width: calc(var(--content-max) + 2 * var(--gutter-wide));
+    margin: 0 auto;
+    padding: var(--space-8) var(--gutter-wide);
+    color: var(--text-3);
+    font: var(--text-caption);
+  }
+  .va-release-links:empty {
+    display: none;
+  }
+  /* Home's Customize row, while it waits for Home's title row. */
+  .va-home-actions:has(> .hidden) {
+    display: none;
+  }
+}
+
+@layer utilities {
+  @media (max-width: 1023.98px) {
+    .va-header__inner,
+    .va-release-links {
+      padding-left: var(--space-8);
+      padding-right: var(--space-8);
+    }
+  }
+  /* A larger text size widens the header's type, so the wordmark folds into the mark (the
+     link keeps its name) when the header is under 42 rem across. */
+  @container va-header (max-width: 42rem) {
+    .va-wordmark {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .va-header__inner {
+      gap: var(--space-6);
+    }
+  }
+
+  @media (max-width: 639px) {
+    html {
+      scroll-padding-top: var(--shell-top);
+      scroll-padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    }
+    body {
+      padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+    }
+    .va-header {
+      height: var(--header-h-phone);
+    }
+    .va-header__inner,
+    .va-release-links {
+      padding-left: var(--gutter);
+      padding-right: var(--gutter);
+    }
+    .va-header__inner {
+      gap: var(--space-2);
+    }
+    .va-header__brand .va-mark {
+      width: 24px;
+      height: 24px;
+    }
+    .va-header .va-wordmark {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      font-size: min(1.0625rem, 22px);
+    }
+    .va-nav,
+    .va-header__right > a[href="#settings"] {
+      display: none;
+    }
+    /* Scrolled: 48 px on surface 1 with the page name, a surface step and no rule. */
+    .va-header[data-state="scrolled"] {
+      height: var(--space-12);
+      background: var(--surface-1);
+    }
+    .va-header:not([data-state="rest"]) .va-header__brand {
+      display: none;
+    }
+    .va-header[data-state="scrolled"] .va-header__title:not([hidden]),
+    .va-header[data-state="back"] .va-header__title:not([hidden]) {
+      display: block;
+    }
+    .va-header[data-state="back"] .va-header__back:not([hidden]) {
+      display: inline-flex;
+    }
+    .va-header[data-state="back"] .va-header__actions:not([hidden]) {
+      display: flex;
+    }
+    .va-header[data-state="running"] .va-header__slot:not([hidden]) {
+      display: flex;
+      flex: 1;
+      align-items: center;
+      gap: var(--space-2);
+      min-width: 0;
+    }
+    .va-tabbar {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.5fr 2fr;
+      height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      padding: 0 var(--space-2) env(safe-area-inset-bottom);
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+      font-family: var(--va-font-sans);
+    }
+  }
+  /* The back button keeps its visible "Library" while it fits; under 20 rem it is the
+     chevron alone, named by its aria-label. */
+  @container va-header (max-width: 20rem) {
+    .va-header__back-text {
+      display: none;
+    }
+  }
+}

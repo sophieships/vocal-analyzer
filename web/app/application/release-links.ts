@@ -5,8 +5,8 @@ export interface ReleaseLinks {
 
 // The acoustic runtime is GPL object code that this page downloads, so its source
 // offer and notices are linked from every page before and during that download.
-export function showReleaseLinks(footer: Element, links: ReleaseLinks): void {
-  const document = footer.ownerDocument;
+export function showReleaseLinks(host: Element, links: ReleaseLinks): void {
+  const document = host.ownerDocument;
   const nav = document.createElement('nav');
   nav.className = 'flex items-center gap-4';
   nav.setAttribute('aria-label', 'Source code and licenses');
@@ -17,5 +17,5 @@ export function showReleaseLinks(footer: Element, links: ReleaseLinks): void {
     link.textContent = label;
     nav.append(link);
   }
-  footer.append(nav);
+  host.append(nav);
 }

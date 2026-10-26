@@ -11,7 +11,7 @@ import type {Metric, SpectrumRange, Targets, Ranges, StudioReport, Tolerances} f
 /*
  * Studio results renderer — the verdict-first redesign.
  *
- * Renders, from one analysis result blob, into the Studio surface (#analyze):
+ * Renders, from one analysis result blob, into the Studio surface (#studio):
  *   #studio-top   — verdict headline + three key numbers + anchored spectrum
  *   #studio-bays  — an "All metrics" disclosure (open state remembered per
  *                   device) holding the evidence legend and the family-grouped

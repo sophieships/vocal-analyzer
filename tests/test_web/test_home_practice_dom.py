@@ -689,7 +689,7 @@ def test_home_hero_offers_hear_your_progress_for_a_distant_pair(
     compare of the earliest and latest take; a single session gets none."""
     dom = scenario_dom(rendered_scenarios, "home_hear_progress.json")
     assert "Hear your progress" in dom
-    assert 'href="#analyze/early/vs/late"' in dom
+    assert 'href="#studio/early/vs/late"' in dom
     assert "Hear your progress" not in scenario_dom(rendered_scenarios, "home_linked.json")
 
 

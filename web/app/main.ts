@@ -1,3 +1,4 @@
+import './shell';
 import { home } from './home';
 import './practice';
 import './settings';

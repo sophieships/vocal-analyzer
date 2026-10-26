@@ -28,7 +28,7 @@ test('upload, a Practice take, backup export and reload request only static file
   const sockets = [];
   page.on('websocket', socket => sockets.push(socket.url()));
   try {
-    await page.goto(`${server.url}/#analyze`);
+    await page.goto(`${server.url}/#studio`);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
@@ -55,7 +55,7 @@ test('upload, a Practice take, backup export and reload request only static file
     expect((await readFile(backup)).length).toBeGreaterThan(32_044);
 
     // Reload: the uploaded recording is still listed.
-    await page.evaluate(() => { location.hash = '#analyze'; });
+    await page.evaluate(() => { location.hash = '#studio'; });
     await page.reload();
     await expect(library.getByRole('button', { name: 'Try again audit-upload.wav' })).toBeVisible();
   } finally {

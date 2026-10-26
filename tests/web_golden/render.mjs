@@ -1,7 +1,8 @@
 // jsdom harness for the analyzer dashboard DOM golden test.
 //
 // Usage: node render.mjs <fixture-json-path>
-// Writes the normalized serialized DOM of #analyzer-view to stdout.
+// Writes the normalized serialized DOM of the shell's header, #analyzer-view and the shell's
+// tab bar to stdout.
 
 import { readFileSync } from "node:fs";
 
@@ -129,11 +130,13 @@ async function main() {
   try {
     await renderFixture(dom, fixturePath);
 
-    const root = dom.window.document.getElementById("analyzer-view");
-    if (!root) {
-      throw new Error("#analyzer-view not found in DOM");
+    const doc = dom.window.document;
+    const parts = [doc.querySelector("body > header.va-header"), doc.getElementById("analyzer-view"),
+      doc.querySelector("body > nav.va-tabbar")];
+    if (parts.some((part) => !part)) {
+      throw new Error("the header, #analyzer-view or the tab bar is not in the DOM");
     }
-    snapshot = serialize(root);
+    snapshot = parts.map(serialize).join("");
   } finally {
     // Closing the window clears application timers after the snapshot is
     // complete, so Node does not linger for Home's cold-boot fallback.

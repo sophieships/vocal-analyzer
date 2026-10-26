@@ -11,7 +11,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(await reportStatus(page)).toHaveText('Analysis finished.');
   // Analysis saves the session; there is no separate save step.
   await page.reload();
-  await page.evaluate(() => { location.hash = '#analyze'; });
+  await page.evaluate(() => { location.hash = '#studio'; });
   const rows = libraryRows(page);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('cmu-slt-a0001.wav');
@@ -28,7 +28,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await rows.first().getByRole('button', { name: 'Delete cmu-slt-a0001.wav' }).click();
   await expect(rows).toHaveCount(0);
   await page.reload();
-  await page.evaluate(() => { location.hash = '#analyze'; });
+  await page.evaluate(() => { location.hash = '#studio'; });
   // The library shows its empty state only once it has loaded the saved sessions.
   await expect(page.getByRole('complementary', { name: 'Recording library' }).getByText('No recordings yet — drop an audio file to analyze one.')).toBeVisible();
   await expect(rows).toHaveCount(0);

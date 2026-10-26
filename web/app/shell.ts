@@ -1,0 +1,104 @@
+import { actionCircle, type ActionCircleConfig } from './components/action-circle';
+import { header, type HeaderBack } from './components/header';
+import { tabBar } from './components/tab-bar';
+import { parseRoute, ROUTES } from './studio/routes';
+import { theme } from './theme';
+
+// The app shell: the header (desktop and phone) and the phone tab bar around the surfaces.
+// It reads the route, the theme and the connection; it reads no application data.
+
+const PAGE_NAMES: Record<string, string> = {
+  home: 'Home', studio: 'Studio', practice: 'Practice', settings: 'Settings', benchmarks: 'Benchmarks',
+};
+
+const top = header({
+  onToggleTheme: () => theme.toggle(),
+  // The offline notice (Notice, kind Offline) listens for this and opens again.
+  onOffline: () => window.dispatchEvent(new CustomEvent('va-offline-notice')),
+});
+const circle = actionCircle();
+const tabs = tabBar(circle);
+document.body.prepend(top.root);
+document.body.append(tabs.root);
+
+// Off Practice the circle opens Practice, ready and not recording; on Practice it shows what
+// Practice registered with setActionCircle.
+const OPEN_PRACTICE: ActionCircleConfig = { label: 'Practice', icon: 'mic', onActivate: () => { window.location.hash = 'practice'; } };
+let practiceCircle: ActionCircleConfig = { label: 'Start', icon: 'mic', onActivate: () => {} };
+let back: HeaderBack | null = null;
+let running = false;
+let scrolled = false;
+
+function syncHeaderState(route: string) {
+  top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', PAGE_NAMES[route]);
+  document.documentElement.dataset.header = scrolled && !back && !running ? 'scrolled' : 'rest';
+}
+
+// Scrolled: the page's heading has gone under the header. A view that draws its heading again
+// detaches the observed one, which the observer reports; it then follows the new heading.
+let observed: Element | null = null;
+const headingObserver = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver((entries) => {
+    const entry = entries[entries.length - 1];
+    if (!entry.target.isConnected) { followHeading(parseRoute().route); return; }
+    scrolled = !entry.isIntersecting && entry.boundingClientRect.top < entry.rootBounds!.top;
+    syncHeaderState(parseRoute().route);
+  }, { rootMargin: '-56px 0px 0px 0px' })
+  : null;
+function followHeading(route: string) {
+  const heading = document.getElementById(ROUTES[route])?.querySelector('h1') || null;
+  if (!headingObserver || heading === observed) return;
+  if (observed) headingObserver.unobserve(observed);
+  observed = heading;
+  scrolled = false;
+  if (heading) headingObserver.observe(heading);
+}
+
+function applyRoute() {
+  const { route } = parseRoute();
+  top.setCurrent(route);
+  tabs.setCurrent(route);
+  circle.set(route === 'practice' ? practiceCircle : OPEN_PRACTICE);
+  followHeading(route);
+  syncHeaderState(route);
+}
+
+function syncTheme() { top.setTheme(theme.get()); }
+function syncConnection() { top.setOffline(!navigator.onLine); }
+
+window.addEventListener('hashchange', applyRoute);
+// A view that drew no heading yet when its route opened is followed once the page scrolls.
+window.addEventListener('scroll', () => { if (!observed?.isConnected) followHeading(parseRoute().route); }, { passive: true });
+window.addEventListener('va-theme-change', syncTheme);
+window.addEventListener('online', syncConnection);
+window.addEventListener('offline', syncConnection);
+// The surfaces not yet redesigned set their text in Archivo and Martian Mono, which used to be in
+// use from the first paint through the old header. The shell's text is in Atkinson, so the faces
+// index.html preloads are loaded here: a surface shown before its face finished loading would be
+// laid out in the fallback and move when the face arrives (font-display: optional, fonts.css).
+for (const face of ['400 1em Archivo', '600 1em Archivo', '700 1em Archivo', '600 1em "Martian Mono"', '700 1em "Martian Mono"']) {
+  void document.fonts?.load(face);
+}
+applyRoute();
+syncTheme();
+syncConnection();
+
+export const shell = {
+  /** What the action circle reads and does on #practice. */
+  setActionCircle(config: ActionCircleConfig) {
+    practiceCircle = config;
+    if (parseRoute().route === 'practice') circle.set(config);
+  },
+  /** The phone header's Back state, or null for the page's own state. */
+  setBack(config: HeaderBack | null) {
+    back = config;
+    if (config) top.setBack(config);
+    syncHeaderState(parseRoute().route);
+  },
+  /** The phone header's Running state shows `content`; null returns to the page's own state. */
+  setHeaderSlot(content: Node | null) {
+    running = content !== null;
+    top.setSlot(content);
+    syncHeaderState(parseRoute().route);
+  },
+};

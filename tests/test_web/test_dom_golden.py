@@ -22,6 +22,9 @@ What this catches:
     - Rendering regressions in `studio.ts` (verdict, key numbers,
       perception spectrum, patch-bay cells) when the canned fixture's
       renderer output changes.
+    - The app shell's markup around it (web/app/shell.ts): the header,
+      its nav and actions, and the phone tab bar with its action circle,
+      as they stand on the Home route the harness boots.
 
 What this deliberately does NOT cover:
     - Canvas-rendered timeline pixel output (jsdom has no canvas 2d

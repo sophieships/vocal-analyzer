@@ -52,7 +52,7 @@ async function uploadSeveralFiles() {
   assert.deepStrictEqual(jobRowNames(doc), ["a.wav", "b.wav", "c.wav"]);
   assert.deepStrictEqual(sources.map((s) => s.url),
     ["/api/v1/jobs/a/events", "/api/v1/jobs/b/events", "/api/v1/jobs/c/events"]);
-  assert.strictEqual(window.location.hash, "#analyze", "no report opens for a batch");
+  assert.strictEqual(window.location.hash, "#studio", "no report opens for a batch");
 
   sources[0].emit("done", JSON.stringify({ job_id: "a" }));
   sources[1].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed" }));

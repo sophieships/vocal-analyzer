@@ -13,7 +13,6 @@ import * as compareLogic from './compare-logic';
 import * as recFormat from '../recordings-format';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
-import {theme} from '../theme';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
@@ -280,8 +279,8 @@ function closeSession() {
   hideResults();
   showEmptyState(true, openId);
   if (studioLibrary) studioLibrary.setActive(null);
-  if (window.location.hash.replace(/^#/, '').indexOf('analyze/') === 0) {
-    window.history.replaceState(null, '', '#analyze');
+  if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
+    window.history.replaceState(null, '', '#studio');
   }
 }
 
@@ -355,7 +354,7 @@ if (studioLibrary) {
     },
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      libraryReturn = {arg: target.slice('analyze/'.length), scrollY: window.scrollY};
+      libraryReturn = {arg: target.slice('studio/'.length), scrollY: window.scrollY};
       window.location.hash = target;
     },
   });
@@ -462,12 +461,12 @@ async function handleFile(file: File) {
   }
 
   // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
-  if (shownRoute !== 'analyze') navigate('analyze');
+  if (shownRoute !== 'studio') navigate('studio');
   if (!await runtimeAgreed('analyze')) return;
 
   // An upload replaces the open recording, so the route drops its session first.
   closeSession();
-  navigate('analyze');
+  navigate('studio');
 
   setStatus('Saving the recording…');
   showLoading(true);
@@ -806,8 +805,7 @@ function formatTime(s: number) {
 
 
 const analyzerView = element<HTMLElement>('analyzer-view');
-const routeLinks = document.querySelectorAll<HTMLElement>('[data-route]');
-const headerCustomizeBtn = element<HTMLButtonElement>('header-customize-btn');
+const homeCustomizeBtn = element<HTMLButtonElement>('home-customize-btn');
 
 function currentRoute() {
   return parseRoute().route;
@@ -819,13 +817,13 @@ let shownRoute: string | null = null;
 let shownArg: string | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
-  // Leaving #analyze/<arg> for #analyze (Back) closes the report the argument opened.
-  const leavingReport = route === 'analyze' && !arg && shownRoute === 'analyze' && shownArg !== null;
-  shownArg = route === 'analyze' ? arg : null;
+  // Leaving #studio/<arg> for #studio (Back) closes the report the argument opened.
+  const leavingReport = route === 'studio' && !arg && shownRoute === 'studio' && shownArg !== null;
+  shownArg = route === 'studio' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup import in
   // Settings, a Practice save, a Home upload) appear without a page reload.
-  if (route === 'analyze' && shownRoute !== null && shownRoute !== 'analyze' && studioLibrary) {
+  if (route === 'studio' && shownRoute !== null && shownRoute !== 'studio' && studioLibrary) {
     void studioLibrary.refresh();
   }
   shownRoute = route;
@@ -833,13 +831,10 @@ function applyRoute(route: string, arg: string | null = null) {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  routeLinks.forEach((link) => {
-    link.classList.toggle('active', link.dataset.route === route);
-  });
-  if (headerCustomizeBtn) {
-    headerCustomizeBtn.classList.toggle('hidden', route !== 'home');
+  if (homeCustomizeBtn) {
+    homeCustomizeBtn.classList.toggle('hidden', route !== 'home');
   }
-  if (route === 'analyze' && arg) {
+  if (route === 'studio' && arg) {
     const cmp = compareLogic && compareLogic.parseCompareArg(arg);
     if (cmp) {
       openCompare(cmp.aId, cmp.bId);
@@ -880,11 +875,6 @@ window.addEventListener('hashchange', () => {
 });
 queueMicrotask(() => {const bootRoute = parseRoute(); applyRoute(bootRoute.route, bootRoute.arg);});
 
-const themeToggleBtn = element<HTMLButtonElement>('theme-toggle');
-if (themeToggleBtn && theme) {
-  themeToggleBtn.addEventListener('click', () => theme.toggle());
-}
-
 if (prefs && typeof prefs.load === 'function') {
   prefs.load().catch((err) => {
     console.warn('Failed to load preferences at boot', err);
@@ -892,9 +882,9 @@ if (prefs && typeof prefs.load === 'function') {
 }
 
 function openSession(sessionId: string) {
-  const target = 'analyze/' + sessionId;
+  const target = 'studio/' + sessionId;
   if (window.location.hash.replace(/^#/, '') === target) {
-    applyRoute('analyze', sessionId); // hash unchanged — no hashchange will fire
+    applyRoute('studio', sessionId); // hash unchanged — no hashchange will fire
   } else {
     window.location.hash = target; // triggers hashchange -> applyRoute
   }
@@ -985,8 +975,8 @@ async function openCompare(aId: string, bId: string) {
     b: sessionModel(bId, b, artifacts[1]),
     targets,
     onClose: () => {
-      window.history.replaceState(null, '', '#analyze');
-      applyRoute('analyze', null); // replaceState fires no hashchange
+      window.history.replaceState(null, '', '#studio');
+      applyRoute('studio', null); // replaceState fires no hashchange
     },
   });
   // On phones the library page, and the Compare button with it, is hidden now.

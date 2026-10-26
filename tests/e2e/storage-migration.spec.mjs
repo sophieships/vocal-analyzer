@@ -36,7 +36,7 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
     });
   }, { sessions: SESSIONS, preferences: PREFERENCES, recording: [...silentWav().buffer] });
 
-  await page.goto(`${process.env.E2E_ORIGIN}/#analyze`);
+  await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
   const rows = page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('newer-take.wav');

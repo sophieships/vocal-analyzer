@@ -28,7 +28,7 @@ The redesign ships surface by surface. For a redesigned surface the spec leads a
 Redesigned components use the `va-` BEM names from the Figma library and the Design System (#899 decision 6):
 
 - `va-<surface>` is a surface root: `.va-home`, `.va-studio`, `.va-practice`, `.va-settings`.
-- `va-<component>` is a component: `.va-row`, `.va-bs`, `.va-rail`.
+- `va-<component>` is a component: `.va-row`, `.va-bs`, `.va-header`.
 - `__element` is a part of a component (`.va-bs__dot`) and `--modifier` a variant (`.va-btn--primary`, `.va-bs--hero`).
 - Figma's `.pr-status` is renamed `.va-status`. The canvases' page-level prefixes (`hm-`, `st-`, `fr-`, `pr-`) are not used in the app.
 
@@ -40,13 +40,14 @@ Taken from the Design System's component READMEs and the class names in its comp
 |---|---|---|---|
 | BandScale | `.va-bs` (`data-metric`, `data-status`) | `--inline`, `--standing`, `--hero`; `--on-page` (on `--surface-0`); `--ref` (standing with reference underlay) | `__track`, `__rail`, `__ref`, `__band`, `__gap`, `__dot`, `__edge`, `__words`; status phrase `.va-bs-status` |
 | Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--circle`, `--dense` | |
-| Chip | `.va-chip` | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
+| Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
 | ConfirmSheet | `.va-confirm` | | `__title`, `__actions` |
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady` | |
 | EmptyState | `.va-empty` | | |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-sheet` (`data-metric`) | | `__head`, `__title`, `__actions`; evidence block `.va-evidence` (`__head`, `__tier`), tier strip `.va-tier`, `.va-tier-ends`; conditions `.va-conditions` |
-| Header (desktop) | `.va-header` | | `__left`, `__right`; `.va-wordmark`; `.va-nav` (current link `.is-current`) |
+| Brand mark | `.va-mark` | | |
+| Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back`, `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current`) |
 | ListRow | `.va-row` | | `__value`, `__end`, `__progress` |
 | LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` | `__readout`, `__status`, `__foot`; SVG parts `.zone`, `.trace`, `.guide`, `.marker`, `.ref1`–`.ref3`, `.tick`, `.word` |
 | Notice | `.va-notice` | `--progress`, `--warning`, `--error`, `--offline` | `__title`, `__actions`, `__bar` |

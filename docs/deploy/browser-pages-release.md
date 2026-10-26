@@ -114,7 +114,7 @@ The runtime manifest's `source.path` records the original archive filename. Sour
 delivery resolves through `release.json.source.parts` and `/sources.html`; that original
 single-file path is not published. The acoustic installer downloads the core runtime,
 wheel, and application package. Source downloads are initiated from the source page.
-In browser mode the page footer links `/sources.html` and the runtime `NOTICES.md`
+In browser mode each page's end links `/sources.html` and the runtime `NOTICES.md`
 from `release.json`, so both are reachable before and during the runtime download.
 Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.

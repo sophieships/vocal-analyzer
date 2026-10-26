@@ -8,9 +8,10 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
-- Four hash routes — `#home`, `#analyze`, `#practice`, `#settings` (plus
+- Four hash routes — `#home`, `#studio`, `#practice`, `#settings` (plus
   `#benchmarks`, which no navigation links to) — toggled by `web/app/studio/app.ts`
-  (`ROUTES`).
+  (`ROUTES`, `studio/routes.ts`). `#analyze` and `#analyze/<id>`, Studio's old
+  routes, are rewritten to `#studio` and `#studio/<id>` with `history.replaceState`.
   `home.ts`, `practice.ts`, and `settings.ts` activate on their route via a
   `hashchange` listener; the Analyze view's content is rendered by
   `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a
@@ -102,7 +103,7 @@ tree-shaken) and compile into the bundle:
   handle, `.hx` hide) and `.add-block`.
 
 A rule that restyles an element whose markup sets the same property with a
-utility (the rail's phone compaction over `px-6 gap-8`, the Practice ring's
+utility (the Practice ring's
 width over `w-full`, `.hidden` over display utilities) would lose to that
 utility from `@layer components`. Those rules sit in `@layer utilities` at the
 end of `input.css`, after the generated utilities, where the later rule wins.
