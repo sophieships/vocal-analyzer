@@ -46,10 +46,16 @@ async function accessibleNames(page) {
 }
 
 // The take's percentages and Hz values: the text of the recap's numbers and of the side panel's
-// "This session" scores, which the page holds before the rating, blurred and inert.
+// "This session" scores, which the page holds before the rating, blurred and inert. Text under
+// aria-hidden, such as a band-scale's edge numbers, is never read, so it is left out: the band's
+// edges are known before the take and the target aside already says them.
 async function takeValues(page) {
-  const text = (await page.locator('.recap-numbers, .session-cells').allTextContents()).join(' ');
-  return [...new Set(text.match(/\d+(?:\.\d+)?\s?(?:%|Hz)/g))].map(value => value.toLowerCase());
+  const text = await page.locator('.recap-numbers, .session-cells').evaluateAll(nodes => nodes.map(node => {
+    const copy = node.cloneNode(true);
+    copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
+    return copy.textContent;
+  }).join(' '));
+  return [...new Set(text.match(/\d+(?:\.\d+)?\s?(?:%|Hz)/g) ?? [])].map(value => value.toLowerCase());
 }
 const readValues = (values, names) => values.filter(value => names.some(name => name.includes(value)));
 
