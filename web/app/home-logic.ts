@@ -1,6 +1,6 @@
 import { authErrorMessage } from './shared/auth-fetch';
 import type { ApplicationOperations } from './application/operations';
-export class DeleteError extends Error {
+class DeleteError extends Error {
   status?: number;
   recordDeleted?: boolean;
 }
