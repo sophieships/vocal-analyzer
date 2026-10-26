@@ -143,8 +143,11 @@ def analyze_json(encoded, progress, cancelled):
 def exercises_json(encoded):
     request = json.loads(encoded)
     results = [AnalysisResult.from_dict(report["analysis"]) for report in request["reports"][:100]]
-    profile = _profile(request["config"]["goal_profile"], request["preferences"])
-    return json.dumps(present_exercise_library(results, profile), allow_nan=False)
+    preferences = request["preferences"]
+    profile = _profile(request["config"]["goal_profile"], preferences)
+    pitch = (preferences.get("target_overrides") or {}).get("pitch") or {}
+    library = present_exercise_library(results, profile, pitch_anchor_hz=pitch.get("anchor"))
+    return json.dumps(library, allow_nan=False)
 
 
 def synthesize_json(encoded):

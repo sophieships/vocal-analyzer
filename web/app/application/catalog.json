@@ -1943,6 +1943,10 @@
     "pitch": 1.0,
     "resonance": 0.5
   },
+  "pitch_anchor_bounds_hz": [
+    60.0,
+    700.0
+  ],
   "preferences": {
     "display": {
       "default_timeline_zoom": "phrase",

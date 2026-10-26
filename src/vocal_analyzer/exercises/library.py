@@ -407,10 +407,14 @@ def _plan_story(
 
 
 def present_exercise_library(
-    results: Iterable[AnalysisResult], goal: VoiceGoalProfile
+    results: Iterable[AnalysisResult],
+    goal: VoiceGoalProfile,
+    *,
+    pitch_anchor_hz: float | None = None,
 ) -> dict[str, object]:
-    """Materialize the public exercise library from saved history and the goal profile."""
-    profile = derive_exercise_target_profile(results)
+    """Materialize the public exercise library from saved history, the goal profile and the
+    saved practice anchor (``target_overrides.pitch.anchor``)."""
+    profile = derive_exercise_target_profile(results, saved_pitch_anchor_hz=pitch_anchor_hz)
     exercises = build_exercise_library(profile, goal)
     return {
         "schema_version": EXERCISE_LIBRARY_SCHEMA_VERSION,

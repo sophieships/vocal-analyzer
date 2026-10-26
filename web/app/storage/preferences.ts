@@ -39,6 +39,9 @@ export function validatePreferencesPatch(value: unknown): Contracts['Preferences
   const patch = validate('PreferencesPatch', value);
   validateLayouts(patch.layout);
   validateBands(patch.target_overrides);
+  // A new pitch anchor stays within the range target derivation reads; a stored one keeps its bounded read.
+  const anchor = patch.target_overrides?.pitch?.anchor, [low, high] = catalogs.pitch_anchor_bounds_hz;
+  if (anchor != null && !(anchor >= low && anchor <= high)) invalid(`target_overrides.pitch.anchor must be within ${low}-${high} Hz.`);
   return patch;
 }
 export function validatePreferences(value: unknown): Contracts['Preferences'] {
