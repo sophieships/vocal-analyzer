@@ -574,14 +574,14 @@ function syncNumber(input: HTMLInputElement, value: number) {
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
 // ── persist ─────────────────────────────────────────────────────────────────
-// The preferences the user changed since the form loaded them, or null when there are none.
+// What the user changed since the form loaded, or null.
 function preferencesPatch(): PreferencesPatch | null {
   var saved = bandsFor(state.loadedOverrides);
   var edited: Record<string, L.Band> = {};
   Object.keys(state.bands).forEach(function (m) {
     if (!L.bandsEqual(state.bands[m], saved[m])) edited[m] = state.bands[m];
   });
-  var overrides = L.diffOverrides(profileDefaults(state.profileKey), edited);
+  var overrides = L.diffOverrides(profileDefaults(state.profileKey), edited, state.loadedOverrides);
   var display: Partial<DisplayChoices> = {};
   if (state.display.resonance_unit !== state.loadedDisplay.resonance_unit)
     display.resonance_unit = state.display.resonance_unit;

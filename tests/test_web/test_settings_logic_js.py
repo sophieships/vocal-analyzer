@@ -156,6 +156,21 @@ assert.deepStrictEqual(
   'no profile default -> set (not cleared)'
 );
 
+// diffOverrides keeps a saved pitch anchor with an edited band and drops its step context
+const saved = {
+  pitch: { low: 200, high: 260, anchor: 185.3, step_context: '{"initial_anchor_hz":180}' },
+};
+assert.deepStrictEqual(
+  L.diffOverrides(defaults, { pitch: { low: 170, high: 260 } }, saved),
+  { pitch: { low: 170, high: 260, anchor: 185.3 } },
+  'band edit keeps the anchor'
+);
+assert.deepStrictEqual(
+  L.diffOverrides(defaults, { pitch: { low: 165, high: 255 } }, saved),
+  { pitch: { anchor: 185.3 } },
+  'returning to the profile band keeps the anchor'
+);
+
 // expressiveness domain: ST clamp guard + one-decimal-friendly step
 assert.deepStrictEqual(L.clampBand('expressiveness', 0.1, 20), { low: 0.5, high: 12 });
 assert.deepStrictEqual(L.clampBand('expressiveness', 2.5, 5), { low: 2.5, high: 5 });
