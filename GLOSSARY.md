@@ -56,9 +56,17 @@ _Avoid_: metadata
 `score_version`, `error_unit`, tolerance and unit, contour version and the F20 separation policy.
 _Avoid_: scoring
 
+**Median offset**:
+The signed median of a cents-scored take's offsets from its exercise target, e.g. −40 cents (below the target); saved as `median_offset`.
+_Avoid_: error, accuracy
+
+**Offset spread**:
+The interquartile range of those offsets, shown as "Middle half of offsets spans N cents"; saved as `offset_iqr`.
+_Avoid_: variance, consistency
+
 ## Interface copy
 
-"Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference". Docs and tour use the same strings.
+"Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.
 
 ## Comparison identity
 
