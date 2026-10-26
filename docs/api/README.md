@@ -36,7 +36,10 @@ results and speaker enrollments as sensitive.
 ## Recordings and sessions
 
 - `POST /api/v1/jobs` stores the upload as a per-job artifact and, after analysis, the result JSON.
-  `POST /api/v1/sessions/{session_id}/jobs` reruns a saved session. Uploads accept `.wav`, `.mp3`,
+  `POST /api/v1/sessions/{session_id}/jobs` reruns a saved session; the rerun job's `input` carries
+  `rerun_of` (the saved session's id) and `input_sha256` (that session's input hash, null for a
+  session saved without one) beside its settings, so a retry through
+  `POST /api/v1/jobs/{job_id}/analyze` stamps the same provenance. Uploads accept `.wav`, `.mp3`,
   `.aif` and `.aiff` (any case); other suffixes return `422 validation_failed`. Uploads, including
   speaker references, are capped at 500 MB and return `413 upload_too_large` above that.
 - `GET /api/v1/sessions` and `GET /api/v1/sessions/{session_id}` list and read completed sessions;

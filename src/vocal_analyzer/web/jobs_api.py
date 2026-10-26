@@ -8,6 +8,7 @@ import logging
 import queue
 import uuid
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -342,6 +343,11 @@ async def get_audio(job_id: str) -> Response:
 # already past this gate.
 _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 
+#: Keys a job's ``input`` carries beside its analysis settings: the practice
+#: record a take belongs to, and for a rerun the original session and its input
+#: hash, which a retried rerun keeps (ADR 0004).
+_JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sha256"})
+
 
 @jobs_router.post("/jobs/{job_id}/analyze")
 async def analyze_held_job(job_id: str) -> JSONResponse:
@@ -378,9 +384,13 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
     try:
         settings = AnalysisSettings(
-            **{key: value for key, value in job.input.items() if key != "record_id"}
+            **{key: value for key, value in job.input.items() if key not in _JOB_CONTEXT_KEYS}
         )
         plan = analysis_runtime._plan_analysis(settings)
+        if "rerun_of" in job.input:
+            plan = replace(
+                plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
+            )
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)
         raise RaisedApiError(
