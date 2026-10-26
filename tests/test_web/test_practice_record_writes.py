@@ -11,7 +11,9 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.cli.migrate_cmd import migrate_storage
 from vocal_analyzer.storage import practice_db
+from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     PracticeRecordConflictError,
@@ -83,9 +85,41 @@ def test_former_files_import_once_and_are_never_written(
         assert [record.id for record in load_practice_records(path)] == expected_ids
         assert sorted(deleted_practice_record_ids(path)) == expected_deleted
     [newest, *_] = load_practice_records(path)
-    assert (newest.session_id, newest.median_pitch_hz) == ("a0000003", 180.5)
+    assert (newest.id, newest.median_pitch_hz) == ("7e57ab1e-0000-4000-8000-000000000003", 180.5)
     for name in ("practice_records.json", "practice_deleted_ids.json"):
         assert (tmp_path / name).read_bytes() == (fixtures / name).read_bytes()
+
+
+def test_an_imported_record_keeps_its_analysis_through_an_index_rebuild(tmp_path: Path) -> None:
+    jobs = JobStore(tmp_path)
+    jobs.create(Job.new(id="older-analysis", input={}))
+    jobs.create(Job.new(id="tagged-analysis", input={"record_id": "other"}))
+    (tmp_path / "practice_records.json").write_text(
+        '[{"id": "a", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 1,'
+        ' "session_id": "older-analysis"},'
+        ' {"id": "b", "timestamp": "2026-06-02T00:00:00+00:00", "duration_seconds": 2,'
+        ' "session_id": "tagged-analysis"},'
+        ' {"id": "c", "timestamp": "2026-06-03T00:00:00+00:00", "duration_seconds": 3,'
+        ' "session_id": "deleted-analysis"}]'
+    )
+
+    assert [record.id for record in load_practice_records(tmp_path / "practice.db")] == [
+        "c",
+        "b",
+        "a",
+    ]
+    summary = migrate_storage(
+        history_path=tmp_path / "history.json",
+        sessions_root=tmp_path / "sessions",
+        jobs_root=tmp_path,
+        rebuild_index=True,
+    )
+
+    assert (summary.errors, summary.jobs_indexed) == ((), 2)
+    assert JobStore(tmp_path).analyses_by_record() == {
+        "a": "older-analysis",
+        "other": "tagged-analysis",
+    }
 
 
 def test_a_deleted_id_in_the_former_files_is_not_imported_as_a_record(tmp_path: Path) -> None:
@@ -111,7 +145,6 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     first, _ = append_practice_record(
         duration_seconds=30.0,
         percent_in_target=70.0,
-        session_id="sess-1",
         timestamp="2026-06-11T00:00:00+00:00",
         record_id="recap-abc",
         path=path,
@@ -122,7 +155,6 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     second, _ = append_practice_record(
         duration_seconds=30.0,
         percent_in_target=70.0,
-        session_id="sess-1",
         timestamp="2026-06-11T00:05:00+00:00",
         record_id="recap-abc",
         path=path,
@@ -134,34 +166,6 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     # The stored record is the FIRST write, untouched by the retry's stamp.
     assert second == first
     assert loaded[0].timestamp == "2026-06-11T00:00:00+00:00"
-
-
-def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
-    """A retry whose held take expired between attempts posts session_id=None.
-    The dedupe must keep the FIRST (linked) write, never blank its session_id —
-    losing the analysis link is exactly the regression #341 guards against."""
-    path = tmp_path / "practice.db"
-    append_practice_record(
-        duration_seconds=30.0,
-        percent_in_target=70.0,
-        session_id="sess-1",
-        timestamp="2026-06-11T00:00:00+00:00",
-        record_id="recap-abc",
-        path=path,
-    )
-
-    kept, _ = append_practice_record(
-        duration_seconds=30.0,
-        percent_in_target=70.0,
-        session_id=None,
-        timestamp="2026-06-11T00:05:00+00:00",
-        record_id="recap-abc",
-        path=path,
-    )
-
-    assert kept.session_id == "sess-1"
-    [loaded] = load_practice_records(path)
-    assert loaded.session_id == "sess-1"
 
 
 def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, caplog) -> None:
@@ -311,7 +315,7 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     assert record.median_offset == 10
     assert getattr(record, field) is None
     assert f"Nulling invalid {field}" in caplog.text
-    assert PracticeRecordView.from_domain(record).duration_seconds == 5
+    assert PracticeRecordView.from_domain(record, None).duration_seconds == 5
     append_practice_record(path=path, timestamp="later", record_id="new", duration_seconds=2,
                            percent_in_target=None)
     assert delete_practice_record("new", path=path) is True

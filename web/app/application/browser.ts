@@ -230,7 +230,17 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
     async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result.provenance?.input_sha256 ?? null, rerunOf: id}); },
-    async submitHeldJob(id) { const {store} = await contextForUse(); const job = await store.getJob(id); if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id); void run(id); return {job_id: id}; },
+    async submitHeldJob(id) {
+      const {store} = await contextForUse();
+      // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.
+      const job = await store.getJob(id).catch(async (error: unknown) => {
+        if (await store.hasAnalysis(id)) throw new ApplicationError('JOB_STATE', 'This recording was already submitted.', 409, {status: 'done'});
+        throw error;
+      });
+      if (job.status === 'error') await store.retryJob(id); else await store.submitHeldJob(id);
+      void run(id);
+      return {job_id: id};
+    },
     async getJob(id) { return (await contextForUse()).store.getJob(id); },
     async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },
     watchJob(id, callback) {

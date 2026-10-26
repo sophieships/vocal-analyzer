@@ -63,8 +63,10 @@ def _list_practice_records_sync() -> PracticeRecordList:
         raise RaisedApiError(
             ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
         ) from exc
+    records = load_practice_records()
+    analyses = analysis_runtime._get_job_store().analyses_by_record()
     return PracticeRecordList(
-        items=tuple(PracticeRecordView.from_domain(r) for r in load_practice_records()),
+        items=tuple(PracticeRecordView.from_domain(r, analyses.get(r.id)) for r in records),
         deleted_ids=deleted_ids,
     )
 
@@ -97,7 +99,6 @@ async def create_practice_record(
             median_dispersion_hz=record.median_dispersion_hz,
             target_low=record.target_low,
             target_high=record.target_high,
-            session_id=record.session_id,
             self_rating=record.self_rating,
             feedback_mode=record.feedback_mode,
             stage_kind=record.stage_kind,
@@ -122,7 +123,6 @@ async def create_practice_record(
             ),
             timestamp=timestamp,
             record_id=record.record_id,
-            get_job=analysis_runtime._get_job_store().get,
         )
     except PracticeHistoryUnreadableError as exc:
         raise RaisedApiError(
@@ -158,7 +158,8 @@ async def create_practice_record(
         ) from exc
     if not created:
         response.status_code = 200
-    return PracticeRecordView.from_domain(saved)
+    analysis = analysis_runtime._get_job_store().analyses_by_record().get(saved.id)
+    return PracticeRecordView.from_domain(saved, analysis)
 
 
 @practice_router.delete("/practice-records/{record_id}", status_code=204)

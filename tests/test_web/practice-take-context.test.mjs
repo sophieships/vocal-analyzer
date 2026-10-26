@@ -160,7 +160,7 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cance
   await writer.flush();
   assert.equal((await storedTake(c.window, writer.id)).sampleCount, 48000);
   fail = false; await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.creates[0].session_id, 'durable-job');
+  assert.deepEqual(c.submits, ['durable-job']);
   assert.equal(await storedTake(c.window, writer.id), undefined);
 });
 

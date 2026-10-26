@@ -4,9 +4,9 @@ A practice record is NOT a full analysis session: it captures only a tiny
 summary — timestamp, exercise, duration, % of time in the target band, median
 pitch + dispersion, and the target band used — so it can surface on Home as its
 own type without entering the analysis-session continuity baseline / benchmarks.
-Saving a take can additionally run the full analysis on its audio; the record
-then carries that session's id (``session_id``) so the UI can link the two,
-while the record itself stays a lightweight summary.
+Saving a take can additionally run the full analysis on its audio. The record
+stores no analysis id: its analysis is the one whose ``record_id`` is the
+record's id (``JobStore.analyses_by_record``).
 
 Stored in ``practice.db`` in the platform *data* dir (``storage/practice_db.py``
 owns the file). Reads are tolerant: a stored entry this build cannot coerce is
@@ -17,8 +17,6 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +24,6 @@ from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.exercises.take_context import TakeContext
 from vocal_analyzer.models.coercion import opt_float, opt_int, opt_rating, opt_str
 from vocal_analyzer.storage import practice_db
-from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
 
@@ -125,7 +122,6 @@ def _coerce(record: dict[str, Any]) -> PracticeRecord | None:
             median_dispersion_hz=opt_float(record.get("median_dispersion_hz")),
             target_low=target_low,
             target_high=target_high,
-            session_id=opt_str(record.get("session_id")),
             self_rating=opt_rating(record.get("self_rating"), field="practice self_rating"),
             feedback_mode=opt_str(record.get("feedback_mode")),
             stage_kind=opt_str(record.get("stage_kind")),
@@ -144,9 +140,8 @@ def _req_float(value: object) -> float:
 
 
 # Client-supplied take fields. Excludes ``id`` (identical by construction on
-# the dedupe path), ``timestamp`` (server-stamped per attempt, so it
-# legitimately differs between a save and its retry) and ``session_id`` (the
-# held analysis can expire between attempts, so a retry may post it as null).
+# the dedupe path) and ``timestamp`` (server-stamped per attempt, so it
+# legitimately differs between a save and its retry).
 _PAYLOAD_FIELDS = (
     "duration_seconds",
     "percent_in_target",
@@ -176,18 +171,9 @@ _PAYLOAD_FIELDS = (
 
 
 def _same_take(stored: PracticeRecord, retry: PracticeRecord) -> bool:
-    """Whether ``retry`` carries the stored take, whatever analysis it links to:
-    an honest retry, as opposed to an id reused for a different take."""
+    """Whether ``retry`` carries the stored take: an honest retry, as opposed to
+    an id reused for a different take."""
     return all(getattr(stored, f) == getattr(retry, f) for f in _PAYLOAD_FIELDS)
-
-
-def _analysis_of(
-    stored: PracticeRecord, session_id: str, get_job: Callable[[str], Job | None] | None
-) -> bool:
-    """Whether ``session_id`` names an analysis made for the stored take, so a
-    retry naming it is honest."""
-    analysis = get_job(session_id) if get_job else None
-    return analysis is not None and analysis.input.get("record_id") == stored.id
 
 
 def load_practice_records(path: Path | None = None) -> list[PracticeRecord]:
@@ -219,7 +205,6 @@ def append_practice_record(
     median_dispersion_hz: float | None = None,
     target_low: float | None = None,
     target_high: float | None = None,
-    session_id: str | None = None,
     self_rating: int | None = None,
     feedback_mode: str | None = None,
     stage_kind: str | None = None,
@@ -236,13 +221,8 @@ def append_practice_record(
     context: TakeContext | None = None,
     timestamp: str,
     path: Path | None = None,
-    get_job: Callable[[str], Job | None] | None = None,
 ) -> tuple[PracticeRecord, bool]:
-    """Return (stored record, created).
-
-    Retries preserve the first summary. A missing analysis link can be repaired
-    with an existing analysis for the same take, inside the write transaction.
-    """
+    """Return (stored record, created). A retry returns the first summary."""
     records_path = path or get_practice_path()
     if context is not None and record_id != context.record_id:
         raise ValueError(
@@ -261,7 +241,6 @@ def append_practice_record(
         median_dispersion_hz=median_dispersion_hz,
         target_low=target_low,
         target_high=target_high,
-        session_id=session_id,
         self_rating=self_rating,
         feedback_mode=feedback_mode,
         stage_kind=stage_kind,
@@ -287,19 +266,7 @@ def append_practice_record(
             # take under the same id is a second take that would vanish.
             if not _same_take(stored, record):
                 raise PracticeRecordConflictError(record_id)
-            if session_id is None or session_id == stored.session_id:
-                return stored, False
-            if not _analysis_of(stored, session_id, get_job):
-                raise PracticeRecordConflictError(record_id)
-            # The stored link wins while its analysis exists; a retry
-            # repairs only a dead link.
-            if stored.session_id and get_job and get_job(stored.session_id):
-                return stored, False
-            # Only the link changes: the stored entry is written back as read.
-            practice_db.put(
-                conn, record_id, stored.timestamp, {**stored_entry, "session_id": session_id}
-            )
-            return replace(stored, session_id=session_id), False
+            return stored, False
         # An entry this build cannot coerce is replaced by the new take.
         practice_db.put(conn, record.id, record.timestamp, record.to_dict())
     return record, True

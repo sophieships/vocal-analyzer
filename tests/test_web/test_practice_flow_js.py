@@ -166,7 +166,6 @@ def test_a_connection_drop_after_voice_keeps_the_take(flow) -> None:
     assert recap["saveShown"] is True
     assert recap["status"] == "Connection lost. The take was kept — save or discard it."
     assert case["submitted"] == [["recovered-job"]]
-    assert case["record"]["session_id"] == "recovered-job"
 
 
 def test_an_interrupted_take_keeps_its_audio_and_says_why(flow) -> None:
@@ -182,7 +181,6 @@ def test_an_interrupted_take_keeps_its_audio_and_says_why(flow) -> None:
         " The take up to that point was kept — save or discard it."
     )
     assert case["submitted"] == [["job-7"]]
-    assert case["record"]["session_id"] == "job-7"
 
 
 def test_a_take_that_could_not_be_saved_is_offered_for_download(flow) -> None:

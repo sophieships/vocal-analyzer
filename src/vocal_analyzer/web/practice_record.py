@@ -29,10 +29,6 @@ class PracticeRecord:
     median_dispersion_hz: float | None = None
     target_low: float | None = None
     target_high: float | None = None
-    # Id of the full analysis session saved from this take, if any. May
-    # dangle (analysis still running, or session later deleted) — readers
-    # must treat an unresolvable id as "no session".
-    session_id: str | None = None
     # Guided-session metadata (all optional, all additive — legacy records
     # leave them all None; free-practice takes leave stage_kind/plan_id None
     # but do carry a feedback_mode, since fading works in free practice too):

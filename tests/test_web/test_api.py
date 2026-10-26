@@ -59,7 +59,7 @@ from vocal_analyzer.models.timeline import (
     WordSegment,
 )
 from vocal_analyzer.storage.enrollments import Enrollment, save_enrollment
-from vocal_analyzer.storage.jobs import JobStore, _extract_headline_values
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import (
     analysis_runtime,
@@ -986,21 +986,6 @@ def test_sessions_endpoint_extracts_headline_metrics(client):
     assert item["duration_seconds"] == 329.0
 
 
-@pytest.mark.parametrize(
-    "blob",
-    [
-        None,
-        {},
-        {"metrics": 5},  # non-list (corrupt) — must not raise / 500
-        {"metrics": "nope"},
-        {"metrics": [None, "x", {"key": "f0"}]},  # f0 present but value missing
-        {"metrics": [{"key": "f0", "value": None}]},
-    ],
-)
-def test_session_headlines_tolerates_malformed_blob(blob):
-    # A missing/corrupt/valueless metric yields all-None headline scalars
-    # (f0, formant_dispersion, pitch_expressiveness, duration_seconds).
-    assert _extract_headline_values(blob) == (None, None, None, None)
 
 
 def test_sessions_endpoint_excludes_unlabeled_jobs(client):

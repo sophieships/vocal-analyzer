@@ -11,7 +11,10 @@ Before this store, the records lived in ``practice_records.json`` and the
 deleted ids in ``practice_deleted_ids.json`` beside it. The first open in each
 process imports both: every deleted id becomes a tombstone, and a record whose
 id is neither stored nor deleted is inserted. The app never writes either file
-again, so an older version still reads the history up to the switch.
+again, so an older version still reads the history up to the switch. A record
+stores no analysis id: its analysis is the one whose ``record_id`` is the
+record's id. An imported record whose ``session_id`` names an analysis without a
+``record_id`` gives that analysis its id, so the link survives an index rebuild.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.migrations import apply_migrations
 
 logger = logging.getLogger(__name__)
@@ -80,6 +84,7 @@ def _import_legacy(conn: sqlite3.Connection, path: Path) -> None:
         if not all(isinstance(record_id, str) for record_id in deleted):
             raise PracticeHistoryUnreadableError(LEGACY_DELETED_IDS_FILENAME)
         records = _legacy_list(path, LEGACY_RECORDS_FILENAME)
+        links: list[tuple[str, str]] = []
         with _transaction(conn):
             conn.executemany(
                 "INSERT OR IGNORE INTO tombstones VALUES (?)", [(i,) for i in deleted]
@@ -94,6 +99,12 @@ def _import_legacy(conn: sqlite3.Connection, path: Path) -> None:
                     "(SELECT 1 FROM tombstones WHERE record_id = ?)",
                     (record_id, str(entry["timestamp"]), json.dumps(entry), record_id),
                 )
+                if isinstance(entry.get("session_id"), str):
+                    links.append((entry["session_id"], record_id))
+        if links:
+            jobs = JobStore(path.parent)
+            for job_id, record_id in links:
+                jobs.link_record(job_id, record_id)
         _imported.add(path)
 
 

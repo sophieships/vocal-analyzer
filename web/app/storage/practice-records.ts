@@ -7,7 +7,7 @@ import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
 import { validateJson } from './interchange';
-import type { BrowserStore } from './types';
+import type { BrowserStore, StoredJob, StoredSession } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 
 /** The client-supplied take, without the id, the stamp and the analysis link. */
@@ -15,15 +15,26 @@ function take({ id: _id, timestamp: _timestamp, session_id: _session, ...payload
   return canonicalDefinition(payload);
 }
 
-/** An honest retry carries the stored take, whatever analysis it links to. */
+/** An honest retry carries the stored take. */
 function sameTake(stored: Contracts['PracticeRecord'], record: Contracts['PracticeRecord']): boolean {
   return take(stored) === take(record);
 }
 
-/** Whether `sessionId` names an analysis made for the stored take, so a retry naming it is honest. */
-async function analysisOf(store: BrowserStore, tx: IDBTransaction, stored: Contracts['PracticeRecord'], sessionId: string): Promise<boolean> {
-  const analysis = await store.findAnalysis(tx, sessionId);
-  return !!analysis && 'job' in analysis && analysis.job.input?.record_id === stored.id;
+/**
+ * A record stores no analysis id: its analysis is the newest one made for it, found through the
+ * `record_id` indexes of the jobs and sessions stores. Returns the analysis id per record id.
+ */
+async function analysesByRecord(tx: IDBTransaction): Promise<Map<string, string>> {
+  const newest = new Map<string, { id: string; at: string }>();
+  const note = (recordId: unknown, id: string, at: string) => {
+    const known = newest.get(String(recordId));
+    if (!known || at > known.at || (at === known.at && id > known.id)) newest.set(String(recordId), { id, at });
+  };
+  for (const row of await request<StoredJob[]>(tx.objectStore('jobs').index('record_id').getAll()))
+    note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '');
+  for (const row of await request<StoredSession[]>(tx.objectStore('sessions').index('record_id').getAll()))
+    note(row.recordId, row.session.id, row.session.timestamp);
+  return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
 
 function conflict(id: string): ApplicationError {
@@ -47,30 +58,25 @@ export async function createPracticeRecord(store: BrowserStore, record: Contract
       // A retry of a lost save carries the same take; a different take under the same id would vanish.
       const stored = normalizePracticeRecord(existing);
       if (!sameTake(stored, record)) throw conflict(record.id);
-      if (record.session_id == null || record.session_id === stored.session_id) return stored;
-      if (!await analysisOf(store, tx, stored, record.session_id)) throw conflict(record.id);
-      // The stored link wins while its analysis exists; a retry repairs only a dead link.
-      if (await store.findAnalysis(tx, stored.session_id)) return stored;
-      // Only the link changes: the stored row keeps every detail as it was written.
-      existing.session_id = record.session_id;
-      await request(settings.put(existing, key));
-      return normalizePracticeRecord(existing);
+      return { ...stored, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
     }
-    await request(settings.add(record, key));
-    return record;
+    await request(settings.add({ ...record, session_id: null }, key));
+    return { ...record, session_id: (await analysesByRecord(tx)).get(record.id) ?? null };
   });
   store.changed({ kind: 'settings', id: key });
   return saved;
 }
 
 export async function listPracticeRecords(store: BrowserStore): Promise<Contracts['PracticeRecord'][]> {
-  return transaction(store.database, ['settings'], 'readonly', async tx => {
+  return transaction(store.database, ['settings', 'jobs', 'sessions'], 'readonly', async tx => {
     const settings = tx.objectStore('settings');
     const keys = await request(settings.getAllKeys());
+    const analyses = await analysesByRecord(tx);
     const records: Contracts['PracticeRecord'][] = [];
     for (const key of keys) {
       if (typeof key === 'string' && key.startsWith('practice-record:')) {
-        records.push(normalizePracticeRecord(await request(settings.get(key))));
+        const record = normalizePracticeRecord(await request(settings.get(key)));
+        records.push({ ...record, session_id: analyses.get(record.id) ?? null });
       }
     }
     return records.sort((a, b) => b.timestamp.localeCompare(a.timestamp) || a.id.localeCompare(b.id));

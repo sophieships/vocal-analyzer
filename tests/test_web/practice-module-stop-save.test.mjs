@@ -118,7 +118,7 @@ test('a stopped module that named fields the host sets on the record leaves them
   c.expectModuleError('phrase-lines');
   c.hooks.registry.registerPracticeModule({ id: 'chain', feature: 'Chains', onTakeStart(ctx) { Object.assign(ctx.supplied, { chain_vowel: 'i', chain_index: 2, chain_step: 1 }); } });
   c.hooks.registry.registerPracticeModule({ id: 'phrase-lines', feature: 'Phrase lines',
-    savePayload: () => ({ phrase_text: 'a whole line', session_id: 'mine', record_id: 'mine', self_rating: 1, chain_vowel: 'u' }),
+    savePayload: () => ({ phrase_text: 'a whole line', record_id: 'mine', self_rating: 1, chain_vowel: 'u' }),
     recapNodes() { throw new Error('recap bug'); } });
   await c.activate();
   await c.start();
@@ -128,7 +128,7 @@ test('a stopped module that named fields the host sets on the record leaves them
   await c.click(c.hooks.ui.saveBtn);
 
   assert.equal(c.creates.length, 1);
-  assert.equal(c.creates[0].session_id, 'held-host-keys');
+  assert.deepEqual(c.submits, ['held-host-keys']);
   assert.equal(c.creates[0].record_id, recordId);
   assert.equal(c.creates[0].context.record_id, recordId);
   assert.equal(c.creates[0].self_rating, 3);

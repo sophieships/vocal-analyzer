@@ -56,7 +56,7 @@ test('Stop opens the recap after ten seconds of hung context storage and Save ca
   hang = false;
   assert.equal((await storedTake(c.window, writer.id)).sampleCount, 48000);
   await c.click(c.hooks.ui.saveBtn);
-  assert.equal(c.creates[0].session_id, 'deadline-job');
+  assert.deepEqual(c.submits, ['deadline-job']);
   assert.equal(await storedTake(c.window, writer.id), undefined);
 });
 

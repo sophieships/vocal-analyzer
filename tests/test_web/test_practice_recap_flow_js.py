@@ -68,7 +68,6 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert case["rated"]["numbersBlurred"] is False
     assert case["submitted"] == [["job-1"]]
     record = case["record"]
-    assert record["session_id"] == "job-1"
     assert record["self_rating"] == 4
     assert record["feedback_mode"] == "guide"
     assert record["stage_kind"] is None
@@ -131,22 +130,19 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
 
 
 def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
-    """Expired held jobs are reconstructed from the log and saved with an analysis link.
+    """Expired held jobs are reconstructed from the log and saved with a new analysis.
     The record is created before the held analysis is submitted, so a failed submit
-    leaves the record linked to the held take and the recap open for another Save."""
+    leaves the recap open for another Save."""
     outcomes = flow["save_submit_outcomes"]
     for name in ("not_found", "conflict_error"):
-        assert outcomes[name]["recordSessionId"] == "recovered-job", name
         assert outcomes[name]["after"]["savedNote"] == (
             "Saved. Waiting for the analyzer to start… "
         ), name
         assert outcomes[name]["watched"] == ["recovered-job"], name
     linked = outcomes["conflict_analyzing"]
-    assert linked["recordSessionId"] == "job-9"
     assert linked["after"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
     assert linked["watched"] == ["job-9"]
     failed = outcomes["server_error"]
-    assert failed["recordSessionId"] == "job-9"
     assert failed["after"]["recapShown"] is True
     assert failed["after"]["saveDisabled"] is False
     assert failed["after"]["discardDisabled"] is False
@@ -201,7 +197,6 @@ def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_t
     assert case["failed"]["recapShown"] is True
     held = case["heldJobId"]
     assert case["submitted"] == 1
-    assert case["recordSessionIds"] == [held, held]
     saved = case["saved"]
     assert saved["recapShown"] is False
     assert saved["saveError"] is None

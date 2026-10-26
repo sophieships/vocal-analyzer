@@ -82,16 +82,16 @@ test('expired analysis reuploads with identity and label; failed upload keeps au
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
   const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: 'Held label'}, assert.fail);
   writer.append(new ArrayBuffer(48000)); await writer.close(); await log.update(writer.id, {jobId: 'expired'});
-  const calls: unknown[] = [], records: any[] = []; let fail = true;
+  const calls: unknown[] = [], submitted: string[] = []; let fail = true, analysis = 'expired';
   const recovery = createTakeRecovery(log, async (_file, _settings, mode, label, recordId) => {
-    calls.push([mode, label, recordId]); if (fail) throw new Error('upload offline'); return {job_id: 'replacement'};
-  }, { async hasAnalysis() { return true; }, async submitHeldJob(id) { if (id === 'expired') throw new ApplicationError('NOT_FOUND', 'expired', 404); return {job_id: id}; },
-    async createPracticeRecord(body) { records.push(body); return {...body, id: body.record_id} as any; }, async deleteSession() {} });
+    calls.push([mode, label, recordId]); if (fail) throw new Error('upload offline'); analysis = 'replacement'; return {job_id: 'replacement'};
+  }, { async hasAnalysis() { return true; }, async submitHeldJob(id) { submitted.push(id); if (id === 'expired') throw new ApplicationError('NOT_FOUND', 'expired', 404); return {job_id: id}; },
+    async createPracticeRecord(body) { return {...body, id: body.record_id, session_id: analysis} as any; }, async deleteSession() {} });
   await assert.rejects(recovery.save(writer.id), /upload offline/);
   assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
   fail = false; await recovery.save(writer.id);
   assert.deepEqual(calls, [['hold', 'Held label', '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'], ['hold', 'Held label', '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c']]);
-  assert.deepEqual(records.map(body => body.session_id), ['expired', 'expired', 'replacement']);
+  assert.deepEqual(submitted, ['expired', 'expired', 'replacement']);
   assert.equal((await log.list()).length, 0);
 });
 
@@ -122,22 +122,19 @@ test('recap owns the take until release; discard deletes linked audio before rem
   assert.equal((await log.list()).length, 0);
 });
 
-test('recovery repairs a deleted analysis link and keeps the log if the returned record still dangles', async t => {
+test('recovery gives a saved record whose analysis was deleted a new analysis', async t => {
   const {store, app} = await storage(t);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
   const writer = await log.open(context(), {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
   writer.append(new ArrayBuffer(48000)); await writer.close(); await log.update(writer.id, {practice: {self_rating: 4}});
-  await app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'deleted', self_rating: 4}));
-  let stale = true;
+  await app.createPracticeRecord(practiceRecord(context(), 3, {self_rating: 4}));
   const recovery = createTakeRecovery(log, async () => {
     await store.createJob({id: 'replacement', status: 'held', input: {record_id: '0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'}}, new Blob(['audio']),
       {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []});
     return {job_id: 'replacement'};
-  }, {...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; },
-    async createPracticeRecord(body) { return stale ? (await store.listPracticeRecords())[0] : app.createPracticeRecord(body); }});
-  await assert.rejects(recovery.save(writer.id), {status: 404});
-  assert.equal((await log.read(writer.id)).chunks[0].byteLength, 48000);
-  stale = false; await recovery.save(writer.id);
+  }, {...app, async submitHeldJob(id) { await store.submitHeldJob(id); return {job_id: id}; }});
+  await recovery.save(writer.id);
+  assert.equal((await store.getJob('replacement')).status, 'queued');
   const rows = await store.listPracticeRecords();
   assert.equal(rows.length, 1); assert.equal(rows[0].session_id, 'replacement'); assert.equal(rows[0].self_rating, 4);
   assert.equal((await log.list()).length, 0);
@@ -166,7 +163,7 @@ test('recovery accepts the completed session and practice record restored from b
     result: validate('AnalysisReport', reportFixture),
   });
   await claim!.release();
-  await source.app.createPracticeRecord(practiceRecord(context(), 3, {session_id: 'restored'}));
+  await source.app.createPracticeRecord(practiceRecord(context(), 3));
   await target.store.importArchive(await source.store.exportArchive());
   assert.equal((await target.store.getSession('restored')).has_audio, true);
   assert.equal((await target.store.listJobs()).length, 0);

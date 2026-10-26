@@ -1,0 +1,43 @@
+"""The session-listing headline scalars the jobs index caches on each row."""
+
+from __future__ import annotations
+
+from typing import Any, Final
+
+from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
+
+# Denormalized session-listing headline scalars, cached on each row so the web
+# session list can skip reading + json-parsing result.json per session.
+# SESSION_HEADLINE_KEYS (models.session) names the metrics in a listing
+# item's "headlines" dict; duration_seconds rides along as a fourth cached scalar but is a top-level
+# listing field, not a headline. The metric keys and the columns line up
+# positionally. Values are floats end-to-end (MetricDisplay.value is
+# float | None), so the REAL columns round-trip them unchanged and the cached
+# fast path agrees with the blob fallback (rows written before the columns
+# existed).
+_HEADLINE_METRIC_KEYS: Final = (*SESSION_HEADLINE_KEYS, "duration_seconds")
+HEADLINE_COLUMNS: Final = (
+    "headline_f0",
+    "headline_formant_dispersion",
+    "headline_pitch_expressiveness",
+    "duration_seconds",
+)
+
+
+def extract_headline_values(result: dict[str, Any] | None) -> tuple[float | None, ...]:
+    """Pluck the denormalized headline scalars from a result blob, in column order.
+
+    Returns all-``None`` when the result is absent or carries no metrics list;
+    otherwise ``None`` in each position whose metric (or value) is missing. The
+    same extraction feeds the write-time columns and the blob fallback, so the
+    listing is identical whichever path serves it.
+    """
+    raw_metrics = (result or {}).get("metrics")
+    metrics = raw_metrics if isinstance(raw_metrics, list) else []
+    by_key = {m.get("key"): m for m in metrics if isinstance(m, dict)}
+    values: list[float | None] = []
+    for key in _HEADLINE_METRIC_KEYS:
+        entry = by_key.get(key)
+        value = entry.get("value") if isinstance(entry, dict) else None
+        values.append(value)
+    return tuple(values)

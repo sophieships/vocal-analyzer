@@ -53,7 +53,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   const { window } = dom;
   const M = window.vaTestModules;
   const hooks = M.practiceTestHooks;
-  const clients = [], creates = [], deletes = [];
+  const clients = [], creates = [], deletes = [], submits = [];
   const warnings = [], errors = [], saves = { failNext: false };
   window.console.warn = (...args) => warnings.push(args.map(String).join(' '));
   // A Practice module that stops or loses a colliding save field fails the test, even when the error is
@@ -76,7 +76,11 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     checked = true;
     assert.deepEqual(unexpectedModuleErrors, [], 'unexpected Practice module errors');
   });
-  M.realtimeClient.create = cb => {
+  // The fake server's newest analysis of the take, which it lists as the record's session:
+  // a take that stops into a held job makes that job the take's analysis.
+  let analysis = null;
+  M.realtimeClient.create = callbacks => {
+    const cb = { ...callbacks, onStopped: (id, ...rest) => { if (id) analysis = id; return callbacks.onStopped(id, ...rest); } };
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
       start: async options => { client.options = options; client.storedAtStart = blockStorage ? null : await storedTake(window, hooks.state.take.record_id); },
       stop() {}, discard() {} };
@@ -86,7 +90,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   M.app.getRealtimeConfig = async () => ({ schema_version: 'realtime-config-v1' });
   Object.assign(M.application, {
     getCapabilities: async () => ({ environment: 'http', analysis: true, live: true, cancel: false, optional: {} }),
-    submitHeldJob: async id => ({ job_id: id }),
+    submitHeldJob: async id => { submits.push(id); return { job_id: id }; },
     hasAnalysis: async () => true,
     jobAudio: async () => ({ url: 'blob:probe', release() {} }),
     deleteSession: async id => { deletes.push(id); },
@@ -95,7 +99,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
       validate('PracticeRecordCreate', body);
       creates.push(plain(body));
       if (saves.failNext) { saves.failNext = false; throw new Error('retry save'); }
-      return { ...body, id: body.record_id };
+      return { ...body, id: body.record_id, session_id: analysis };
     },
     watchJob: () => ({ close() {} }),
   });
@@ -103,7 +107,8 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   M.studioLibrary.refresh = () => {};
   const click = async node => { node.click(); await drain(); };
   return {
-    window, M, hooks, clients, creates, deletes, bodies, clock, phone, click, warnings, errors, saves,
+    window, M, hooks, clients, creates, deletes, submits, bodies, clock, phone, click, warnings, errors, saves,
+    analysis: () => analysis,
     expectModuleError(id) { expectedModuleErrors.push(id); },
     async activate() { M.practice.activate(); await drain(); },
     async pick(id) {
@@ -135,7 +140,7 @@ export function conflictingStore(c, { loseFirstResponse = false } = {}) {
     if (prev && take(prev) !== take(body)) throw new c.M.ApplicationError('PRACTICE_RECORD_CONFLICT', 'conflict', 409);
     if (!prev) stored.set(body.record_id, { ...body, id: body.record_id });
     if (loseFirstResponse && c.creates.length === 1) throw new Error('response lost');
-    return stored.get(body.record_id);
+    return { ...stored.get(body.record_id), session_id: c.analysis() };
   };
   c.M.application.listPracticeRecords = async () => ({ items: [...stored.values()] });
   return stored;

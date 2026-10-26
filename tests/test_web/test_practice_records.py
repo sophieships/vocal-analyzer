@@ -345,38 +345,6 @@ def test_record_rejects_out_of_range_self_rating() -> None:
         )
 
 
-def test_session_id_roundtrips(tmp_path):
-    """A record saved with its full-analysis session id keeps it on load."""
-    path = tmp_path / "practice.db"
-    append_practice_record(
-        record_id="7ec0bd00-0000-4000-8000-000000000007",
-        duration_seconds=30.0,
-        percent_in_target=80.0,
-        session_id="abc12345",
-        timestamp="2026-06-11T00:00:00+00:00",
-        path=path,
-    )
-
-    [record] = load_practice_records(path)
-
-    assert record.session_id == "abc12345"
-    assert record.to_dict()["session_id"] == "abc12345"
-
-
-def test_records_without_session_id_load_as_none(tmp_path):
-    """Pre-link records (no session_id key on disk) stay loadable."""
-    path = tmp_path / "practice.db"
-    path.with_name("practice_records.json").write_text(
-        '[{"id": "r1", "timestamp": "2026-06-10T00:00:00+00:00", '
-        '"duration_seconds": 10, "percent_in_target": 50}]',
-        encoding="utf-8",
-    )
-
-    [record] = load_practice_records(path)
-
-    assert record.session_id is None
-
-
 def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
     """A take practiced with no pitch band targeted (tracking-only profile)
     stores percent_in_target=None — an honest "nothing to score against",

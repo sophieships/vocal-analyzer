@@ -233,7 +233,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       // the fields the host lays over the take log's row stay the host's.
       const recovery = createTakeRecovery(log, (...args) => application.finalizeRecording(...args), { ...application,
         createPracticeRecord: body => application.createPracticeRecord({ ...registry.nullStopped(body),
-          self_rating: state.selfRating, session_id: body.session_id, ...contextFields(state.take!) } as typeof body) });
+          self_rating: state.selfRating, ...contextFields(state.take!) } as typeof body) });
       return recovery.saveOwned(writer);
     })().then(function ({ job_id, practice: saved }) {
       host.releaseWriter();
