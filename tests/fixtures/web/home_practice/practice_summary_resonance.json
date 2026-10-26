@@ -2,6 +2,7 @@
   "_comment": "Practice post-Stop recap for a take that targeted a resonance band and whose live dispersion samples sit inside it. Live resonance is not comparable to the offline band, so the recap reports the dispersion median without any resonance in-band or in-zone score; the pitch stats render as in the voiced scenario.",
   "view": "practice",
   "practice": {
+    "reveal": true,
     "durationSeconds": 40,
     "pitchSamples": [170, 180, 190, 200, 160, 175, 185, 195],
     "dispersionSamples": [1200, 1250, 1180, 1300],

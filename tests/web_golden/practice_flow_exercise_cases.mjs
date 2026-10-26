@@ -53,12 +53,13 @@ async function contourTakeThenResonanceTarget(exerciseId) {
   };
 }
 
-// Stop the running take after 10 s and return its recap's stat cells.
+// Stop the running take after 10 s, show its numbers with Skip rating and return its stat cells.
 async function stopAndReadStats(ctx, jobId) {
   ctx.clock.now += 10_000;
   await ctx.click(ctx.ui.transportBtn);
   ctx.client.cb.onStopped(jobId);
   await drain();
+  await ctx.click(ctx.ui.skipRatingBtn);
   return recapNumbers(ctx.ui);
 }
 
@@ -150,9 +151,8 @@ export const EXERCISE_CASES = {
       trace: contourTrace.getAttribute("d"),
       targetUnderTrace: contourTarget.nextElementSibling === contourTrace,
     };
-    const stats = await stopAndReadStats(ctx, "job-1");
     // The headline's band share shows with the numbers.
-    await ctx.click(ctx.ui.skipRatingBtn);
+    const stats = await stopAndReadStats(ctx, "job-1");
     const headline = text(ctx.ui.summaryHeadline);
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);

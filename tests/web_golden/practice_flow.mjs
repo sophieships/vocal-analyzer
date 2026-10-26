@@ -32,10 +32,8 @@ import {
   mergePrefs,
   voiced,
   exerciseScore,
-  silent,
   shown,
   text,
-  recapNumbers,
   snapshot,
   gauges,
   lastRecord,
@@ -51,12 +49,14 @@ import {
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
+import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
 
 exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
   ...TARGET_CASES,
+  ...VOICING_CASES,
   async start_request_for_picked_exercise() {
     const ctx = await boot({ bodies: guidedBodies() });
     await ctx.pick("phrase-read");
@@ -652,6 +652,7 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
+    await ctx.click(ctx.ui.skipRatingBtn);
     const recap = snapshot(ctx);
     await ctx.click(ctx.ui.discardBtn);
     return { midTake, afterSinging, recap, afterDiscard: snapshot(ctx) };
@@ -932,41 +933,6 @@ const CASES = {
       emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterTryAgain, afterSaveAfterRetry,
       completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
     };
-  },
-
-  async onset_frame_is_gated_from_the_take() {
-    const ctx = await boot();
-    await ctx.startTake();
-    // Alternating single voiced frames: each is an onset the gate refuses.
-    ctx.client.cb.onPacket(silent());
-    ctx.client.cb.onPacket(voiced(200));
-    ctx.client.cb.onPacket(silent());
-    ctx.client.cb.onPacket(voiced(200));
-    ctx.client.cb.onPacket(silent());
-    await drain();
-    ctx.clock.now += 5_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
-    await drain();
-    return {
-      recap: snapshot(ctx),
-      stats: recapNumbers(ctx.ui),
-    };
-  },
-
-  async voicing_gate_rearms_for_each_take() {
-    const ctx = await boot();
-    await ctx.takeToRecap({ f0s: [200, 200, 200, 200, 200] }); // ends voiced
-    await ctx.click(ctx.ui.discardBtn);
-    await ctx.startTake();
-    ctx.client.cb.onPacket(voiced(200)); // the new take's first voiced frame
-    ctx.client.cb.onPacket(silent());
-    await drain();
-    ctx.clock.now += 5_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-2");
-    await drain();
-    return { recap: snapshot(ctx) };
   },
 
   async ambiguous_pitch_holds_the_gauge() {

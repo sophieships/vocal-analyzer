@@ -338,3 +338,41 @@ def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
     assert created is False
     assert first.duration_seconds == retry.duration_seconds == 5
     assert len(_stored_entries(path)) == 1
+
+
+@pytest.mark.parametrize("field", ["median_offset", "offset_iqr", "scored_seconds"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), float("-inf")])
+def test_the_native_writer_refuses_a_non_finite_offset_statistic(
+    tmp_path: Path, field: str, value: float
+) -> None:
+    path = tmp_path / "practice.db"
+
+    with pytest.raises(ValueError):
+        append_practice_record(
+            duration_seconds=8.0,
+            percent_in_target=None,
+            timestamp="2026-10-25T10:00:00+00:00",
+            record_id="nonfinite",
+            path=path,
+            error_unit="cents",
+            **{"median_offset": 0.0, "offset_iqr": 100.0, "scored_seconds": 4.0, field: value},
+        )
+
+    assert not path.exists()
+
+
+def test_the_native_writer_refuses_an_unknown_error_unit(tmp_path: Path) -> None:
+    path = tmp_path / "practice.db"
+
+    with pytest.raises(ValueError, match="error_unit must be hz or cents"):
+        append_practice_record(
+            duration_seconds=8.0,
+            percent_in_target=None,
+            timestamp="2026-10-25T10:00:00+00:00",
+            record_id="semitones",
+            path=path,
+            error_unit="semitones",  # type: ignore[arg-type]
+            median_offset=-120.0,
+        )
+
+    assert not path.exists()

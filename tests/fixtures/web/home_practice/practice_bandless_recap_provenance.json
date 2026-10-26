@@ -1,6 +1,7 @@
 {
   "view": "practice",
   "practice": {
+    "reveal": true,
     "target": null,
     "durationSeconds": 2,
     "finish": true,

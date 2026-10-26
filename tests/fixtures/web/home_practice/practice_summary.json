@@ -2,6 +2,7 @@
   "_comment": "Practice post-Stop recap with a voiced take. Seeds the take's pitch/dispersion samples and tallies on state, then drives the real finishSession via window._practiceTestHooks. 8 pitch samples, 7 inside the 165-255 band -> 88% pitch in band; median pitch 183 Hz (median of the 8 samples is 182.5, rounded for display). sampleCount > 0 so the 'Save and analyze' button stays visible. durationSeconds 65 -> '1:05 practiced'. This is the post-stop DOM half of practice.js; live-mic streaming is out of scope.",
   "view": "practice",
   "practice": {
+    "reveal": true,
     "durationSeconds": 65,
     "pitchSamples": [170, 180, 190, 200, 160, 175, 185, 195],
     "dispersionSamples": [1200, 1250, 1180, 1300],

@@ -1,6 +1,7 @@
 {
   "view": "practice",
   "practice": {
+    "reveal": true,
     "target": { "low": 165, "high": 255 },
     "durationSeconds": 4,
     "finish": true,

@@ -49,8 +49,9 @@ export function createRecapDecision(host: RecapDecisionHost) {
   let ratingActions: HTMLDivElement;
   // A failed rating write reports here, beside the buttons, as Save failures do under Save.
   let ratingError: HTMLParagraphElement;
-  // The headline's share in the band: a number, so it shows with the numbers.
+  // The headline's share in the band and the numbers block's contents: drawn only on reveal.
   let headlineShare = "";
+  let renderNumbers = () => {};
   function ratingBlock() {
     ui.ratingDots = [];
     const legend = el("legend", { class: "font-600 w-full", text: "How close did that sound to the voice you're building?" });
@@ -117,6 +118,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
         state.selfRating = rating;
         ratingActions.hidden = true;
         ui.summaryHeadline.textContent += headlineShare;
+        renderNumbers();
         veilTakeNumbers(false);
         if (pressed && ui.numbersBlock) ui.numbersBlock.focus();
       }, error => { setRatingDisabled(false); pressed?.focus(); throw error; })
@@ -145,14 +147,19 @@ export function createRecapDecision(host: RecapDecisionHost) {
     ui.showResultsBtn.disabled = disabled || picked === null;
   }
 
-  // Reset the rating gate for a fresh recap: clear and unlock the rating, hide the numbers, from
-  // sight and from assistive technology, and show the headline without its share.
-  function resetRatingGate(headline: string, share: string) {
+  // Reset the rating gate for a fresh recap: clear and unlock the rating, empty and hide the
+  // numbers, from sight and from assistive technology, and show the headline without its share.
+  // `render` draws the numbers when the rating or Skip rating reveals them.
+  function resetRatingGate(headline: string, share: string, render: () => void) {
     state.selfRating = null;
     clearPick();
     saveClosed = false;
     ui.summaryHeadline.textContent = headline;
     headlineShare = share;
+    renderNumbers = render;
+    ui.recapScales.replaceChildren();
+    ui.summaryStats.replaceChildren();
+    ui.recapDelta.textContent = "";
     veilTakeNumbers(true);
     if (ratingError) ratingError.style.display = "none";
     (ui.ratingDots || []).forEach(function (dot) { dot.disabled = false; });

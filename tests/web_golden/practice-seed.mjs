@@ -39,7 +39,16 @@ export async function renderPracticeSummary(window, seed) {
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};
   await hooks.freezeTake();
-  hooks.finishSession();
+  await revealOnRequest(hooks, hooks.finishSession(), seed);
+}
+
+// `reveal: true` shows the recap's numbers with Skip rating once the recap is up; the numbers are
+// not in the DOM before that.
+async function revealOnRequest(hooks, finished, seed) {
+  if (!seed.reveal) return;
+  await finished;
+  hooks.ui.skipRatingBtn.click();
+  for (let i = 0; i < 20; i++) await new Promise(setImmediate);
 }
 
 // Drive a sequence of realtime packets through the live handlePacket path, so
@@ -101,11 +110,12 @@ export async function drivePracticePackets(window, seed) {
   // is for scenarios where the drive itself is the subject).
   if (seed.finish) {
     state.stoppedAtMs = state.startMs + (seed.durationSeconds || 0) * 1000;
-    hooks.finishSession();
+    const finished = hooks.finishSession();
     if (seed.expectedSummary) {
       for (const [key, expected] of Object.entries(seed.expectedSummary)) {
         if (state.lastSummary[key] !== expected) throw new Error(key + ': ' + state.lastSummary[key] + ' != ' + expected);
       }
     }
+    await revealOnRequest(hooks, finished, seed);
   }
 }

@@ -9,9 +9,8 @@ import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
-import { recapScales } from './practice/recap-scales';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
-import { recapComparisonText } from './practice/recap-comparison';
+import { recapNumbers } from './practice/recap-numbers';
 import { createLibraryLoader } from './practice/library-loader';
 import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
@@ -1699,31 +1698,9 @@ async function finishSession(notice = "Stopped.") {
     ui.recapPlayer.style.display = "none";
   }
 
-  var bandLabel = takeExercise && takeExercise.metric === "formant_dispersion_hz" ? "live resonance in the target band" : "pitch in the target band";
   // Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
-  decision.resetRatingGate(clock(durationS) + " practiced",
-    summary.percentInTarget == null ? "" : " · " + Math.round(summary.percentInTarget) + "% " + bandLabel);
-  while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
-  var bands = takeBands();
-  ui.recapScales.replaceChildren(...recapScales({ ...summary, pitchBand: bands.target, margins: state.targets.near_margins,
-    resonanceBand: takeExercise?.metric === "formant_dispersion_hz" ? bands.resonanceTarget : null, resonanceUnit: state.resonanceUnit }));
-  var stats: string[][] = [];
-  if (summary.percentInTarget != null) {
-    stats.push([bandLabel, Math.round(summary.percentInTarget) + "%"]);
-  }
-  if (state.lastSummary.exerciseAdherence != null) {
-    stats.push(["exercise adherence", state.lastSummary.exerciseAdherence + "%"]);
-  } else if (state.lastSummary.exerciseReason) {
-    stats.push(["exercise adherence", state.lastSummary.exerciseReason]);
-  }
-  stats.push(["voiced time", clock(state.voicedS)]);
-  stats.forEach(function (pair) {
-      ui.summaryStats.appendChild(el("div", { children: [
-        el("div", { class: "mono text-2xl font-600", text: pair[1] }),
-        el("div", { class: "kicker justify-center mt-1.5", text: pair[0] }),
-      ] }));
-    });
-  ui.recapDelta.textContent = recapComparisonText(state, summary.percentInTarget, takeExercise || null, takeLoadFailed());
+  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(), clock(state.voicedS), takeBands());
+  decision.resetRatingGate(clock(durationS) + " practiced", numbers.share, numbers.render);
   var quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,
