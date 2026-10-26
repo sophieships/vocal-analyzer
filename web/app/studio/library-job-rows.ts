@@ -1,4 +1,6 @@
 import {el} from '../shared/dom-helpers';
+import {openActionSheet} from '../components/action-sheet';
+import {iconButton} from '../components/button';
 import * as F from '../recordings-format';
 import type {SessionSummary} from '../application/generated';
 import * as J from '../job-rows';
@@ -70,7 +72,7 @@ export interface SessionRowState {
 // comes from the shared recordings-format.ts module — same words as Home's rows.
 
 export function sessionRow(session: SessionSummary, state: SessionRowState) {
-  var meta = [];
+  var meta: string[] = [];
   var when = F.dateLabel(session.timestamp);
   if (when) meta.push(when);
   var dur = F.clock(session.duration_seconds);
@@ -92,17 +94,18 @@ export function sessionRow(session: SessionSummary, state: SessionRowState) {
       el("span", { class: "mono text-xs text-fog2 block mt-0.5", text: meta.join(" · ") }),
     ],
   });
-  // Delete lives beside the select target, not inside it (buttons cannot
-  // nest); app.ts owns the confirm + DELETE + open-pane teardown.
-  var del = el("button", {
-    class: "lib-row-del",
-    text: "×",
-    attrs: { type: "button", title: "Delete " + name, "aria-label": "Delete " + name },
-    on: { click: function () { if (state.onDelete) state.onDelete(session.id); } },
+  // The row's ⋯ opens its action sheet; it sits beside the select target, since buttons cannot
+  // nest. app.ts owns the deferred delete and the open-pane teardown.
+  var more = iconButton("ellipsis", "More actions for " + name);
+  more.classList.add("lib-row-more");
+  more.addEventListener("click", function () {
+    openActionSheet({ title: name, caption: meta.join(" · "), opener: more, items: [
+      { label: "Delete recording", icon: "trash-2", onSelect: function () { if (state.onDelete) state.onDelete(session.id); } },
+    ] });
   });
   return el("div", {
     class: "lib-row" + (session.id === state.activeId ? " on" : ""),
     attrs: { "data-session-id": session.id, role: "listitem" },
-    children: [select, del],
+    children: [select, more],
   });
 }

@@ -10,7 +10,7 @@ import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { erroredJob } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, drain, erroredRow, libRow, operationError, pressedRows, runCase, setHash,
-  statusIsError, statusText, undoBar,
+  deleteRow, statusIsError, statusText, undoBar,
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -26,7 +26,7 @@ async function deleteOpenSession() {
 
   const listsBefore = server.count("GET", "/api/v1/sessions");
   server.library = new Error("network down");
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
+  deleteRow(doc, "s1");
   await drain();
   assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
@@ -53,7 +53,7 @@ async function undoDeleteOpenSession() {
   const server = new FakeServer(TWO);
   const { window, doc, undoTimers } = await boot(server);
   await setHash(window, "studio/s1");
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
+  deleteRow(doc, "s1");
   await drain();
   assert.strictEqual(libRow(doc, "s1"), null);
 
@@ -75,7 +75,7 @@ async function undoDeleteOpenSession() {
 async function pagehideSendsDelete() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
+  deleteRow(doc, "s1");
   await drain();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0);
   window.dispatchEvent(new window.Event("pagehide"));
@@ -94,7 +94,7 @@ async function deleteFailureRestoresRow() {
     return undefined;
   });
   const { doc, expireUndo } = await boot(server);
-  libRow(doc, "s1").querySelector(".lib-row-del").click();
+  deleteRow(doc, "s1");
   await drain();
   assert.strictEqual(libRow(doc, "s1"), null);
   await expireUndo();

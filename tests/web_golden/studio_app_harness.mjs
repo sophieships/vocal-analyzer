@@ -203,6 +203,14 @@ export async function setHash(window, hash) {
 export function libRow(doc, id) {
   return doc.querySelector(`#studio-library .lib-row[data-session-id="${id}"]`);
 }
+// Deletes a session row through its ⋯ action sheet.
+export function deleteRow(doc, id) {
+  libRow(doc, id).querySelector(".lib-row-more").click();
+  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')]
+    .find((button) => button.textContent === "Delete recording");
+  assert.ok(item, "the action sheet offers Delete recording");
+  item.click();
+}
 export function erroredRow(doc, id) {
   return doc.querySelector(`#studio-library .lib-row-errored[data-errored-id="${id}"]`);
 }
