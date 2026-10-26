@@ -10,6 +10,7 @@ from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile, derive_exercise_target_profile
+from vocal_analyzer.exercises.vowel_chains import VOWEL_CHAINS
 from vocal_analyzer.models.profiles import PITCH_METRIC, RESONANCE_METRIC, VoiceGoalProfile
 from vocal_analyzer.models.results import AnalysisResult
 
@@ -217,6 +218,7 @@ def build_exercise_library(
             summary="Explore live F1-F3 spacing without a score; "
             "offline baselines are not calibrated.",
             cue=_RESONANCE_TARGET_CUES[resonance_direction],
+            sequences=VOWEL_CHAINS,
         ),
         pitch_exercise(
             id="phrase-read",
