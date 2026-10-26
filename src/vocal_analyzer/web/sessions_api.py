@@ -280,7 +280,11 @@ async def rerun_session(
         store.create(
             Job.new(
                 id=job_id,
-                input=settings.model_dump(mode="json", exclude_none=True),
+                input={
+                    **settings.model_dump(mode="json", exclude_none=True),
+                    "rerun_of": plan.rerun_of,
+                    "input_sha256": plan.input_sha256,
+                },
                 audio_path=store.stored_audio_path(rerun_audio),
                 filename=original_filename,
             )
