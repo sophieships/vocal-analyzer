@@ -126,7 +126,8 @@ row with Retry come back.
 
 `browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
 fake capture device. Every test runs with reduced motion (`use.contextOptions` in
-`playwright.config.mjs`). With motion, the page scrolls smoothly and its sections rise in. A click
+`playwright.config.mjs`). In CI a failed test runs once more and the report marks it flaky;
+locally a failure stands. With motion, the page scrolls smoothly and its sections rise in. A click
 that Playwright retries then scrolls its target with that animation, so the target can move between
 mouse down and mouse up, and in Firefox under load the click misses it. `practice-live-dot.spec.mjs`
 checks an animation and asks for motion again; a persistent context, as in
