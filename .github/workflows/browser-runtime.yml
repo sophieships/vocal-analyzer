@@ -68,23 +68,41 @@ jobs:
       - name: Compute compiled runtime cache key
         id: compiled
         run: echo "key=browser-wasm-compiled-$(python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --print-compiled-key)" >> "$GITHUB_OUTPUT"
+      # GitHub's cache is visible only to the branch that saved it and to main, and this
+      # workflow never runs on main, so on the fleet every pull request compiled from
+      # source on nearly every run. The fleet runners share one host: there the compiled
+      # runtime lives in a directory per key under the runner user's cache, which every
+      # run on that host restores. The key covers the runner's work path, so runners never
+      # write the same directory. Hosted runners keep GitHub's cache.
+      - name: Choose the compiled runtime cache
+        id: compiled-cache
+        env:
+          KEY: ${{ steps.compiled.outputs.key }}
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = self-hosted ]; then
+            echo "dir=$HOME/.cache/vocal-analyzer/wasm-compiled/$KEY" >> "$GITHUB_OUTPUT"
+          else
+            echo "dir=$RUNNER_TEMP/wasm-compiled" >> "$GITHUB_OUTPUT"
+          fi
       - name: Restore compiled runtime
         id: restore-compiled
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && runner.environment == 'github-hosted'
         uses: actions/cache/restore@v4
         with:
-          path: ${{ runner.temp }}/wasm-compiled
+          path: ${{ steps.compiled-cache.outputs.dir }}
           key: ${{ steps.compiled.outputs.key }}
       - name: Build source and assemble static distribution
+        env:
+          COMPILED_CACHE: ${{ steps.compiled-cache.outputs.dir }}
         run: |
           clean=--clean
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then clean=; fi
-          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$RUNNER_TEMP/wasm-compiled" $clean
+          python web/browser-runtime/build.py "$RUNNER_TEMP/wasm-build" --compiled-cache "$COMPILED_CACHE" $clean
       - name: Save compiled runtime
-        if: steps.restore-compiled.outputs.cache-hit != 'true'
+        if: runner.environment == 'github-hosted' && steps.restore-compiled.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: ${{ runner.temp }}/wasm-compiled
+          path: ${{ steps.compiled-cache.outputs.dir }}
           key: ${{ steps.compiled.outputs.key }}
       - name: Install native oracle and browser
         run: |
