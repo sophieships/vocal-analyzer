@@ -1,11 +1,10 @@
 """Low-level voice-quality primitives shared by the voice-quality modules.
 
-Harmonic peak picking (from a ``parselmouth.Spectrum`` or an FFT), the Iseli,
-Shue & Alwan (2007) formant correction, median formant and bandwidth readers,
-and the LTAS spectral-slope fit. :mod:`voice_quality_correction`,
-:mod:`voice_quality_perturbation` and :mod:`voice_quality_spectra` import them
-from here, and :mod:`voice_quality` imports those three, so the import graph
-has no cycle.
+Harmonic peak picking from a ``parselmouth.Spectrum``, the Iseli, Shue & Alwan
+(2007) formant correction, median formant and bandwidth readers, and the LTAS
+spectral-slope fit. :mod:`voice_quality_correction` and
+:mod:`voice_quality_perturbation` import them from here, and :mod:`voice_quality`
+imports both, so the import graph has no cycle.
 """
 
 from __future__ import annotations
@@ -189,26 +188,6 @@ def _peak_amplitude_db(
         return None
 
     return 20.0 * log10(strongest_amplitude)
-
-
-def _peak_amplitude_db_from_fft(
-    magnitudes: np.ndarray,
-    freqs: np.ndarray,
-    target_hz: float,
-    search_radius_hz: float,
-) -> float | None:
-    """Return strongest amplitude near *target_hz* in dB from an FFT magnitude array.
-
-    Numpy equivalent of ``_peak_amplitude_db`` that operates on pre-computed
-    FFT outputs rather than a ``parselmouth.Spectrum``.
-    """
-    mask = (freqs >= target_hz - search_radius_hz) & (freqs <= target_hz + search_radius_hz)
-    if not np.any(mask):
-        return None
-    peak = float(np.max(magnitudes[mask]))
-    if peak <= _MIN_AMPLITUDE:
-        return None
-    return 20.0 * log10(peak)
 
 
 # ── LTAS spectral slope ───────────────────────────────────────────────

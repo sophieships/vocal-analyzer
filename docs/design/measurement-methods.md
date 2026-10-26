@@ -14,8 +14,8 @@ stored measurement fields.
 
 Increment the affected field's integer string whenever formulas, correction terms,
 filtering, frame selection, or aggregation change its numerical meaning. Include
-derived measurements affected by the change (for example residual H1* and coherence
-when their underlying H1* measurement changes). Do not bump for labels, display
+derived measurements affected by the change (for example coherence when its
+underlying measurement changes). Do not bump for labels, display
 units, serialization shape, or implementation refactors preserving the estimator.
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
@@ -46,9 +46,8 @@ the voicing gate, whose tie decision changed (#595). The sibilant spectral momen
 candidate frame must also have a 1–8 kHz spectral flatness of at most 0.45, so
 broadband noise no longer counts as frication (#565). They were version `"3"` after
 the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz moments on
-canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`,
-`h1_a3_db` and `residual_h1_db` are version `"2"`: the resonator response
-correction changed and the residual H1* refit was removed.
+canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`
+and `h1_a3_db` are version `"2"`: the resonator response correction changed.
 
 The browser runtime runs the same Python engine, so its results carry the same
 stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application

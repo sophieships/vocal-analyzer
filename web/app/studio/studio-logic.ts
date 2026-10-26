@@ -25,7 +25,7 @@ export const FALLBACK_FAMILY: Record<string, string> = {
     formant_ceiling_hz: "Resonance", per_vowel_coverage: "Resonance",
     hnr_db: "Weight & quality", cpps_db: "Weight & quality",
     voice_quality: "Weight & quality",
-    residual_h1_db: "Weight & quality", voice_quality_perception: "Weight & quality",
+    voice_quality_perception: "Weight & quality",
     jitter_local: "Weight & quality", shimmer_local: "Weight & quality",
     alpha_ratio: "Spectral & sibilants", hammarberg_index: "Spectral & sibilants",
     spectral_slope: "Spectral & sibilants", sibilant_cog: "Spectral & sibilants",

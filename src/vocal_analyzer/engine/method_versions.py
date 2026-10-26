@@ -8,7 +8,6 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
 
     "corrected_h1_h2_db": "2",
     "h1_a3_db": "2",
-    "residual_h1_db": "2",
 
     "formants.per_vowel.aggregate.f1_median": "4",
     "formants.per_vowel.aggregate.f2_median": "4",

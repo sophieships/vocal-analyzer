@@ -112,10 +112,9 @@ export type CppsDb = number | null;
 export type H1A3Db = number | null;
 export type HammarbergIndexDb = number | null;
 export type JitterLocalPercent = number | null;
-export type PreferredMetric = ("residual_h1" | "h1_a3" | "corrected_h1_h2" | "raw_h1_h2") | null;
+export type PreferredMetric = ("h1_a3" | "corrected_h1_h2" | "raw_h1_h2") | null;
 export type RawH1H2Db = number | null;
 export type RawH1H2SuppressedAtHighF0 = boolean;
-export type ResidualH1Db = number | null;
 export type ShimmerLocalPercent = number | null;
 export type SpectralSlopeDbPerOct = number | null;
 export type Breathiness = number;
@@ -1884,7 +1883,6 @@ export interface VoiceQualityResult {
   preferred_metric?: PreferredMetric;
   raw_h1_h2_db?: RawH1H2Db;
   raw_h1_h2_suppressed_at_high_f0?: RawH1H2SuppressedAtHighF0;
-  residual_h1_db?: ResidualH1Db;
   shimmer_local_percent?: ShimmerLocalPercent;
   spectral_slope_db_per_oct?: SpectralSlopeDbPerOct;
 }

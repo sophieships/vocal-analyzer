@@ -40,7 +40,6 @@ export function createBenchmarkDashboard(getApplication: () => BenchmarkOperatio
     'voice_quality.raw_h1_h2_db': 'H1-H2 Raw (dB)',
     'voice_quality.corrected_h1_h2_db': 'H1-H2 Corrected (dB)',
     'voice_quality.h1_a3_db': 'H1-A3 (dB)',
-    'voice_quality.residual_h1_db': 'Residual H1 (dB)',
     'voice_quality.cpps_db': 'CPPS (dB)',
     'voice_quality.jitter_local_percent': 'Local Jitter (%)',
     'voice_quality.shimmer_local_percent': 'Local Shimmer (%)',

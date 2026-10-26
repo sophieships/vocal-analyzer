@@ -68,24 +68,24 @@ JOBS_PER_GROUP = {
 }
 
 # sha256 of AnalysisResult.from_dict(result["analysis"]).to_dict() as compact
-# sorted JSON, for every fixture with a result, computed by the reader on main
-# when the fixtures were committed. A reader change that alters any of them changes
+# sorted JSON, for every fixture with a result, computed by the current reader.
+# A reader change that alters any of them changes
 # what a stored session shows.
 ANALYSIS_DIGESTS: dict[str, str] = {
     "d3d05e0e-ad65-4f5a-b907-87f1213f801e": (
-        "41d756030eae15e3396427612da6c2f78ad95f755bf76ada29a131082955c92b"
+        "06e631720b4894e6f175f986e0eed306e285bad9202a4efc0efd5f125ca3437b"
     ),
     "77ae2de8-9f3f-4576-9df8-42953b786b30": (
-        "c0f7e3838b68cefa117476b09cc26dbf0775311e4791ebe2516130f4758e245e"
+        "1c34946b82062c8b62d5b684af5932b91bcad6ad5ccf45ad98134c8bfb335f45"
     ),
     "7d87cec3-bfb6-456e-ab44-85dc810ee841": (
-        "4684f2a68e277ddfb89c18a4119fcc98cd977bae8989fd6ca5baa6f2f5d61dbb"
+        "3a2ca4e4b59404043e0f46e51cbbba04ee4854b88dea322eae06d05c39024f60"
     ),
-    "9a3df124": "cf0ff71288e24827cbdf4de5acd68188ee3006ad4fcb6115d8f7b18f484d4ff6",
-    "f6824554": "948b8df34fda71d0b6d866bf11311e450c4228a1585f0eee86709085cedd65ac",
-    "32a96ef4": "79831740a4c8a2c1d14b7eca44a90c0d35c60715f8826c1554b9154c614ffa5a",
-    "44aeff48": "bf83981874e2ae2ed515e371bc3765a2d50fcc8b3f5dae0ff1caaad5700e1422",
-    "eac61507": "b445b10de1c265f982124ca972510c4a7c3ff33207957eb7b1e31f5c456ed5fb",
+    "9a3df124": "2e6354e0de1705ca1db347181b3fd549bc1b324c9ae440de0430c4624dd7487d",
+    "f6824554": "ad2e1e46c73a8bd1f565edae5a8de800b8c3cf38527c63960e832730cb1abb51",
+    "32a96ef4": "6c64ecb57aea75979ca416599f0c23aab77107c2e227489551efd2c83c3771d5",
+    "44aeff48": "55b51a6aaecd460bc1ea34bb1c9fe11d6063731b85ed9378adb6c22797e2264e",
+    "eac61507": "e0a3e80fa5872e412656712ca03b9c8124211e7461b03a3128ce8239aec5ab38",
     "8a772a1d235b487cae0613783df9df34": (
         "1e6df7eaef6a621daca14b4b5d058cd5d7bb2db66ab0ca78429118ab0cd2e483"
     ),

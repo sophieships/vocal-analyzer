@@ -94,11 +94,6 @@
       {
         "family": "Weight & quality",
         "is_family_default": false,
-        "key": "residual_h1_db"
-      },
-      {
-        "family": "Weight & quality",
-        "is_family_default": false,
         "key": "voice_quality_perception"
       },
       {
@@ -431,7 +426,6 @@
     "pitch_dynamism_quotient": "/docs/pitch#dynamism-pdq",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
-    "residual_h1_db": "/docs/quality#voice-quality-h1",
     "sample_rate": "/docs/recording#accepted-files",
     "shimmer_local": "/docs/quality#jitter-shimmer",
     "sibilant_cog": "/docs/spectral#sibilant-cog",
@@ -583,12 +577,6 @@
         "key": "pitch_range",
         "label": "Continuity-tested",
         "tier": "continuity-tested"
-      },
-      {
-        "description": "Available as an opt-in or early-stage tracking cue with narrower evidence than the acoustic baseline metrics.",
-        "key": "residual_h1_db",
-        "label": "Experimental",
-        "tier": "experimental"
       },
       {
         "description": "Reported as contextual acoustic data without an external anchor or continuity classification.",

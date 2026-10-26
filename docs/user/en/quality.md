@@ -24,7 +24,7 @@ Smoothed cepstral peak prominence, in dB: how strongly the voice's repeating pat
 
 ### Voice quality H1*
 
-The level of the first harmonic compared with a higher part of the spectrum, in dB, measured at your median pitch. Higher values often go with a breathier voice. The app uses the first of these it can measure: H1*–A3* (first harmonic against the third formant's peak), then H1*–H2* (first against second harmonic), both corrected for the effect of the formants ([Iseli 2004](/docs/sources#iseli-2004)), then the uncorrected H1–H2. The cell's label is the same whichever is used. Recordings analyzed by an older version may also show **Residual H1\* (experimental)**, which the app no longer computes and which isn't comparable with current numbers.
+The level of the first harmonic compared with a higher part of the spectrum, in dB, measured at your median pitch. Higher values often go with a breathier voice. The app uses the first of these it can measure: H1*–A3* (first harmonic against the third formant's peak), then H1*–H2* (first against second harmonic), both corrected for the effect of the formants ([Iseli 2004](/docs/sources#iseli-2004)), then the uncorrected H1–H2. The cell's label is the same whichever is used.
 
 ### Jitter / Shimmer
 
