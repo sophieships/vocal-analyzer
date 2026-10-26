@@ -10,9 +10,10 @@ import type {CompareSide} from './types';
 import * as phraseChips from './phrase-consistency';
 import * as scrubLogic from './scrub-logic';
 import * as compareLogic from './compare-logic';
-import * as recFormat from '../recordings-format';
-import {buildTransportMeta, formatTranscriptionMeta, metricValue} from './transport-meta';
+import {buildTransportMeta, formatTranscriptionMeta} from './transport-meta';
 import {showReportProfile} from './report-profile';
+import {reportDeclined} from './report-declined';
+import {sessionModel} from './session-model';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
 import {BenchmarkDashboard} from '../benchmarks';
@@ -27,7 +28,6 @@ import {audioPrivacy} from '../audio-privacy';
 import {startAnalysisWithinCap} from '../application/audio-length';
 import {retryFailedJob, uploadQueue} from '../upload-queue';
 import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
-import {sessionHeadlines} from '../application/headlines';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {phoneLayout} from '../phone-layout';
@@ -423,22 +423,6 @@ function standInForReport(node: HTMLElement | null) {
   // Jump to it rather than letting focus start a smooth scroll that is still running when the
   // report opens and swallows the reader's first scroll there.
   node.scrollIntoView({block: 'nearest', behavior: 'instant'});
-}
-
-function reportDeclined(askAgain: () => void) {
-  const again = el('button', {class: 'btn-ghost rounded-lg px-4 h-9 text-sm mt-3', attrs: {type: 'button'},
-    text: 'Ask again', on: {click: askAgain}});
-  // "Not now" removed the focused button; keep keyboard focus in the pane.
-  queueMicrotask(() => { if (document.activeElement === document.body) again.focus(); });
-  return el('section', {
-    class: 'text-sm',
-    attrs: {role: 'region', 'aria-label': 'Report not opened'},
-    style: 'padding:1.5rem 0',
-    children: [
-      el('p', {class: 'text-fog2', text: 'This report is not open. Showing a saved report needs the analysis runtime, which this browser has not downloaded.'}),
-      again,
-    ],
-  });
 }
 
 // One audio file opens its report when it finishes. Two or more go through the upload
@@ -904,23 +888,6 @@ function openSession(sessionId: string) {
   }
 }
 
-
-function sessionModel(id: string, payload: Contracts["Session"], artifact: AudioArtifact | null): CompareSide {
-  const result = payload.result;
-  return {
-    id,
-    title: (payload && (payload.filename || payload.label)) || 'Recording',
-    dateLabel: recFormat.dateLabel(payload && payload.timestamp),
-    method_versions: result.method_versions,
-    durationSeconds: metricValue(result, 'duration_seconds'),
-    headlines: sessionHeadlines(result),
-    metrics: result.metrics || [],
-    timeline: result.timeline || null,
-    ranges: result.ranges || null,
-    hasAudio: payload && payload.has_audio !== false,
-    audioUrl: artifact?.url,
-  };
-}
 
 function exitCompare() {
   const wasActive = !!compareState
