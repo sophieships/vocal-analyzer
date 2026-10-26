@@ -278,6 +278,22 @@
     stroke-width: 2.5;
     transition: stroke 0.25s;
   }
+  /* The vowel chain step (web/app/practice/vowel-chains.ts), just above the live gauges. */
+  .chain-prompt {
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+  .chain-prompt-text {
+    font-size: 1.5rem;
+  }
+  @media (max-width: 639px) {
+    .chain-prompt {
+      margin-bottom: 0.5rem;
+    }
+    .chain-prompt-text {
+      font-size: 1.15rem;
+    }
+  }
   /* Gauge info affordance: a quiet "i" button whose tooltip explains the gauge.
      The tip reveals on hover or keyboard focus of the wrapper, sits above other
      ring layers (z-index), and never steals pointer events. */

@@ -40,6 +40,12 @@ The **Focus** card under the exercise gives a cue for how to do it. For **Pitch 
 
 **Resonance Target** is not scored, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](#live-numbers-are-not-the-saved-analysis)).
 
+### Vowel chains
+
+**Resonance Target** has **Vowel chains** in the panel beside the gauges. Choose a vowel (**ee** as in see, **eh** as in bed, **ay** as in day, **ah** as in father, **oh** as in go, **oo** as in too), one of its two chains, and a step with **Less complex** and **More complex**. Each chain has five steps: the first is one word with the vowel, and each later step adds words around it, up to a short sentence. The vowels follow General American English; the **ah** chains have no r after the vowel, because an r changes the live resonance reading. Chant each step on one note first, then say it naturally.
+
+The step's text appears above the gauges. The sounds around the target word change the reading, so compare readings of the same step. From **Start** until the take is saved or discarded, the chain controls are locked and the take keeps the vowel, chain and step it started on. A saved take records them, and so does a take you recover after reloading the page.
+
 ## Today's session
 
 Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
