@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import partial
 from typing import Final, Literal, TypeAlias
 
 from vocal_analyzer.exercises.models import ExerciseDefinition, ExerciseTargetPoint, StageKind
@@ -118,42 +119,38 @@ def build_exercise_library(
     high = profile.pitch_high_hz
     mid_high = anchor + ((high - anchor) * 0.6)
     resonance = profile.resonance_anchor_hz
+    # Every pitch exercise is scored in cents, the same musical distance at any pitch.
+    pitch_exercise = partial(ExerciseDefinition, metric="pitch_hz", tolerance_unit="cents")
     return (
-        ExerciseDefinition(
+        pitch_exercise(
             id="sovte-warmup",
             title="Warmup — straw hum",
             kind="sovte_warmup",
-            metric="pitch_hz",
             stage_kind="warmup",
             duration_s=8.0,
             tolerance=290.0,
-            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Gentle semi-occluded warmup — hum easily, no target to chase.",
             cue="Hum through a straw (or an 'mmm') and feel the buzz on your lips — "
             "easy and forward, like you're about to say 'mm-hm'. No number to hit.",
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="constant-pitch",
             title="Constant Pitch",
             kind="constant_pitch",
-            metric="pitch_hz",
             duration_s=8.0,
             tolerance=115.0,
-            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Hold a steady pitch near your recent median.",
             cue="Rest the tone on a single, easy note — like holding an 'ah' you could "
             "keep going all afternoon.",
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="pitch-glide",
             title="Pitch Glide",
             kind="pitch_glide",
-            metric="pitch_hz",
             duration_s=8.0,
             tolerance=175.0,
-            tolerance_unit="cents",
             targets=(
                 (ExerciseTargetPoint(0.0, high), ExerciseTargetPoint(8.0, low))
                 if pitch_direction == "lower"
@@ -162,14 +159,12 @@ def build_exercise_library(
             summary="Glide across your recent comfortable pitch span.",
             cue=_PITCH_GLIDE_CUES[pitch_direction],
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="pitch-stair",
             title="Pitch Stair",
             kind="pitch_stair",
-            metric="pitch_hz",
             duration_s=10.0,
             tolerance=155.0,
-            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, low),
                 ExerciseTargetPoint(2.5, anchor),
@@ -181,26 +176,22 @@ def build_exercise_library(
             cue="Step up and down like walking a few stairs — settle on each step "
             "before you take the next.",
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="chant",
             title="Chant",
             kind="chant",
-            metric="pitch_hz",
             duration_s=10.0,
             tolerance=95.0,
-            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(10.0, anchor)),
             summary="Keep the tone narrow around your recent pitch anchor.",
             cue="Chant on one note, like a soft 'na-na-na' — keep it even and unhurried.",
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="intonation-arc",
             title="Intonation Arc",
             kind="intonation",
-            metric="pitch_hz",
             duration_s=9.0,
             tolerance=155.0,
-            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, anchor),
                 ExerciseTargetPoint(3.0, mid_high),
@@ -227,15 +218,13 @@ def build_exercise_library(
             "offline baselines are not calibrated.",
             cue=_RESONANCE_TARGET_CUES[resonance_direction],
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="phrase-read",
             title="Phrase — read a line",
             kind="phrase_read",
-            metric="pitch_hz",
             stage_kind="phrase",
             duration_s=9.0,
             tolerance=175.0,
-            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, anchor),
                 ExerciseTargetPoint(3.0, mid_high),
@@ -245,15 +234,13 @@ def build_exercise_library(
             summary="Read a short line aloud, carrying what you built in the drill.",
             cue=_PHRASE_READ_CUES[resonance_direction],
         ),
-        ExerciseDefinition(
+        pitch_exercise(
             id="carryover-prompt",
             title="Carryover — say it like you'd say it",
             kind="carryover_prompt",
-            metric="pitch_hz",
             stage_kind="carryover",
             duration_s=8.0,
             tolerance=230.0,
-            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Speak spontaneously — no gauges, just your ear. Reviewed after.",
             cue="Answer out loud, like a real conversation: what did you have for "
