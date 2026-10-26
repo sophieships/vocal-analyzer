@@ -7,17 +7,20 @@
 //
 // Usage: node studio_app.mjs <case>   (prints "OK" on success)
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
+// Uploading several files at once is in studio_app_upload.mjs.
 
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
-import { VirtualConsole } from "jsdom";
-
-import { bootAppShell, exitOnUnhandledRejection } from "./app-shell.mjs";
-import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
+import { exitOnUnhandledRejection } from "./app-shell.mjs";
+import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
+import {
+  FakeServer, TWO, boot, drain, erroredRow, libRow, operationError, pressedRows, requestBody, runCase,
+  setHash, statusIsError, statusText,
+} from "./studio_app_harness.mjs";
 import { sketchObjectUrls, sketchParams, sketchRow } from "./studio_sketch_fixture.mjs";
 
 exitOnUnhandledRejection();
@@ -30,193 +33,6 @@ const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts
 const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
 const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
 
-// A request body as the server would read it: JSON parsed, form fields as
-// strings with files reduced to their names.
-function requestBody(body) {
-  if (body == null) return null;
-  if (typeof body === "string") return JSON.parse(body);
-  return Object.fromEntries(
-    [...body.entries()].map(([key, value]) => [key, typeof value === "string" ? value : value.name]),
-  );
-}
-
-function operationError(status, code, message, details) {
-  return jsonResponse({ code, message, details: details || null }, status);
-}
-
-// The server side of one case. `library` is what GET /sessions answers;
-// `handlers` may answer any other request first (return undefined to fall
-// through). Every request is recorded in `calls`.
-class FakeServer {
-  constructor(library) {
-    this.library = library;
-    this.handlers = [];
-    this.calls = [];
-    this.gates = {};
-  }
-
-  // Hold GET /sessions/{id} until release(id) is called.
-  hold(id) {
-    let open;
-    const gate = new Promise((r) => { open = r; });
-    this.gates[id] = { gate, open };
-  }
-
-  release(id) {
-    this.gates[id].open();
-  }
-
-  bodies(method, path) {
-    return this.calls.filter((c) => c.method === method && c.path === path).map((c) => c.body);
-  }
-
-  count(method, path) {
-    return this.calls.filter((c) => c.method === method && c.path === path).length;
-  }
-
-  async fetch(input, init) {
-    const url = typeof input === "string" ? input : input.url;
-    const method = (init && init.method) || "GET";
-    const path = new URL(url, "http://localhost").pathname;
-    this.calls.push({ method, path, body: requestBody(init && init.body) });
-    for (const handler of this.handlers) {
-      const answer = await handler(method, path, init);
-      if (answer !== undefined) return answer;
-    }
-    if (method === "GET" && path === "/api/v1/sessions") {
-      if (this.library instanceof Error) throw this.library;
-      return jsonResponse({ items: this.library.items, errored: this.library.errored || [], next_cursor: null });
-    }
-    const one = path.match(/^\/api\/v1\/sessions\/([^/]+)$/);
-    if (one && method === "GET") {
-      const id = decodeURIComponent(one[1]);
-      if (this.gates[id]) await this.gates[id].gate;
-      return jsonResponse(sessionPayload(id));
-    }
-    if (one && method === "DELETE") {
-      const id = decodeURIComponent(one[1]);
-      if (!(this.library instanceof Error)) {
-        this.library = {
-          items: this.library.items.filter((s) => s.id !== id),
-          errored: (this.library.errored || []).filter((e) => e.id !== id),
-        };
-      }
-      return new Response(null, { status: 204 });
-    }
-    if (method === "GET") {
-      const key = bootBodyKey(url);
-      if (key) return jsonResponse(defaultBootBodies()[key]);
-    }
-    throw new Error(`studio_app harness has no route for ${method} ${url}`);
-  }
-}
-
-// jsdom queues hashchange as a task, so each round yields to timers as well
-// as to settled promises.
-async function drain(rounds = 10) {
-  for (let i = 0; i < rounds; i += 1) {
-    await new Promise((r) => setTimeout(r, 0));
-    await new Promise((r) => setImmediate(r));
-  }
-}
-
-// `storage`: entries to seed into localStorage before the app runs, or
-// "throws" for a browser whose storage access throws (private mode).
-async function boot(server, storage = {}, hash = "analyze") {
-  const virtualConsole = new VirtualConsole();
-  virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
-  virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
-  const confirms = [];
-  const sources = [];
-  const sockets = [];
-  const canvasCalls = { texts: [] };
-  const dom = await bootAppShell({
-    // An http origin: jsdom refuses history.replaceState on file: URLs.
-    url: "http://localhost/index.html#" + hash,
-    virtualConsole,
-    beforeParse(window) {
-      window.fetch = (input, init) => server.fetch(input, init);
-      if (storage === "throws") {
-        Object.defineProperty(window, "localStorage", {
-          get() { throw new window.DOMException("storage disabled", "SecurityError"); },
-        });
-      } else {
-        for (const [key, value] of Object.entries(storage)) window.localStorage.setItem(key, value);
-      }
-      // Count every 2D-context call so a case can tell whether a canvas drew.
-      window.HTMLCanvasElement.prototype.getContext = function () {
-        return new Proxy({}, {
-          get(_target, name) {
-            return (...args) => {
-              canvasCalls[name] = (canvasCalls[name] || 0) + 1;
-              if (name === "fillText") canvasCalls.texts.push(String(args[0]));
-              if (name === "measureText") return { width: String(args[0]).length * 5.4 };
-            };
-          },
-        });
-      };
-      window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
-        return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
-      };
-      // jsdom has no layout, so it does not implement scrolling an element into view.
-      window.Element.prototype.scrollIntoView = function () {};
-      window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
-      window.HTMLMediaElement.prototype.pause = function () {};
-      window.HTMLMediaElement.prototype.load = function () {
-        window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
-      };
-      window.confirm = (message) => {
-        confirms.push(message);
-        return window.__confirmAnswer !== false;
-      };
-      window.WebSocket = class {
-        constructor(url) {
-          this.url = url;
-          sockets.push(this);
-        }
-        send() {}
-        close() {}
-      };
-      window.EventSource = class {
-        constructor(url) {
-          this.url = url;
-          this.listeners = {};
-          this.closed = false;
-          sources.push(this);
-        }
-        addEventListener(name, fn) { this.listeners[name] = fn; }
-        emit(name, data) { if (!this.closed && this.listeners[name]) this.listeners[name]({ data }); }
-        close() { this.closed = true; }
-      };
-    },
-  });
-  await drain();
-  return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls };
-}
-
-async function setHash(window, hash) {
-  window.location.hash = hash;
-  await drain();
-}
-
-function libRow(doc, id) {
-  return doc.querySelector(`#studio-library .lib-row[data-session-id="${id}"]`);
-}
-function erroredRow(doc, id) {
-  return doc.querySelector(`#studio-library .lib-row-errored[data-errored-id="${id}"]`);
-}
-function pressedRows(doc) {
-  return Array.from(doc.querySelectorAll('#studio-library .lib-row-main[aria-pressed="true"]'))
-    .map((b) => b.closest(".lib-row").getAttribute("data-session-id"));
-}
-function statusText(doc) {
-  return doc.getElementById("status-text").textContent;
-}
-function statusIsError(doc) {
-  return doc.getElementById("studio-status").classList.contains("is-error");
-}
-
-const TWO = { items: [summary("s1", "2026-06-02T10:00:00Z"), summary("s2", "2026-06-01T10:00:00Z")] };
 
 // A row click opens that session in the detail pane and marks it active;
 // closing the pane clears the mark.
@@ -1201,17 +1017,4 @@ const CASES = {
   "hear-it-side-unavailable": hearItSideUnavailable,
 };
 
-const name = process.argv[2];
-if (!CASES[name]) {
-  process.stderr.write(`usage: node studio_app.mjs <${Object.keys(CASES).join("|")}>\n`);
-  process.exit(2);
-}
-CASES[name]()
-  .then(() => {
-    process.stdout.write("OK\n");
-    process.exit(0);
-  })
-  .catch((err) => {
-    process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
-    process.exit(1);
-  });
+runCase(CASES, process.argv[2]);

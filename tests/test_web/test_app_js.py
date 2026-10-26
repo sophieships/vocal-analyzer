@@ -12,6 +12,7 @@ import pytest
 from tests.test_web.ts_source import extract_function_source, javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
+TRANSPORT_META_PATH = Path("web/app/studio/transport-meta.ts")
 
 
 @pytest.mark.requires_node
@@ -19,7 +20,7 @@ def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     source = javascript_source(APP_JS_PATH)
     helpers = "\n".join(
         [
-            extract_function_source(source, "function metricValue(result, key)"),
+            "const {metricValue} = require('./web/app/studio/transport-meta.ts');",
             extract_function_source(source, "function sessionModel(id, payload)"),
         ]
     )
@@ -133,7 +134,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = javascript_source(APP_JS_PATH)
     helper_source = extract_function_source(source, "function setSummaryFallbackState(message)")
     transcription_meta_source = extract_function_source(
-        source,
+        javascript_source(TRANSPORT_META_PATH),
         "function formatTranscriptionMeta(result)",
     )
     render_source = extract_function_source(source, "async function renderResultPayload(result)")
@@ -599,37 +600,22 @@ def test_transport_meta_built_from_stored_result() -> None:
     stored analysis result, so a history session whose audio sidecar is gone
     still gets a complete line (it used to carry only the duration plus a
     "loaded from history" tag); with nothing available it falls back."""
-    source = javascript_source(APP_JS_PATH)
-    # clockTime/analyzedDateLabel delegate to the shared vaRecFormat module —
-    # load it for real so the harness exercises the same formatter the app does.
-    rec_format = "const recFormat = require('./web/app/recordings-format.ts');"
-    helpers = "\n".join(
-        [
-            extract_function_source(source, "function clockTime(seconds)"),
-            extract_function_source(source, "function metricValue(result, key)"),
-            extract_function_source(source, "function formatSampleRate(sr)"),
-            extract_function_source(source, "function analyzedDateLabel(timestamp)"),
-            extract_function_source(source, "function buildTransportMeta(payload)"),
-        ]
-    )
     script = textwrap.dedent(
-        f"""
-        {rec_format}
-        globalThis.window = globalThis;
-        {helpers}
-        const full = buildTransportMeta({{
+        """
+        const {buildTransportMeta} = require('./web/app/studio/transport-meta.ts');
+        const full = buildTransportMeta({
           timestamp: '2026-04-11T10:00:00+00:00',
-          result: {{ metrics: [
-            {{ key: 'duration_seconds', value: 329.4 }},
-            {{ key: 'sample_rate', value: 44100 }},
-          ] }},
-        }});
-        const integerKhz = buildTransportMeta({{
-          result: {{ metrics: [{{ key: 'sample_rate', value: 48000 }}] }},
-        }});
-        const listDuration = buildTransportMeta({{ duration_seconds: 61 }});
-        const empty = buildTransportMeta({{}});
-        console.log(JSON.stringify({{ full, integerKhz, listDuration, empty }}));
+          result: { metrics: [
+            { key: 'duration_seconds', value: 329.4 },
+            { key: 'sample_rate', value: 44100 },
+          ] },
+        });
+        const integerKhz = buildTransportMeta({
+          result: { metrics: [{ key: 'sample_rate', value: 48000 }] },
+        });
+        const listDuration = buildTransportMeta({ duration_seconds: 61 });
+        const empty = buildTransportMeta({});
+        console.log(JSON.stringify({ full, integerKhz, listDuration, empty }));
         """
     )
     completed = subprocess.run(

@@ -82,11 +82,12 @@ def _require_runtime() -> None:
         )
 
 
-@pytest.mark.parametrize("case", CASES)
-def test_studio_flow(case: str) -> None:
+def run_studio_case(harness: Path, case: str) -> None:
+    """Run one harness case and fail with its output unless it printed OK
+    and the page reported no error."""
     _require_runtime()
     proc = subprocess.run(
-        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(HARNESS), case],
+        ["node", "--import", "tsx", "--import", str(WORKER_URL_HOOKS), str(harness), case],
         capture_output=True,
         text=True,
         cwd=REPO_ROOT,
@@ -94,10 +95,15 @@ def test_studio_flow(case: str) -> None:
         check=False,
     )
     assert proc.returncode == 0, (
-        f"studio_app harness case {case!r} exited non-zero (rc={proc.returncode}).\n"
+        f"{harness.name} case {case!r} exited non-zero (rc={proc.returncode}).\n"
         f"--- stdout ---\n{proc.stdout}\n--- stderr ---\n{proc.stderr}"
     )
     assert "OK" in proc.stdout, f"harness did not report OK:\n{proc.stdout}\n{proc.stderr}"
     assert "[console.error]" not in proc.stderr and "[jsdom]" not in proc.stderr, (
         f"the page reported an error during case {case!r}:\n{proc.stderr}"
     )
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_studio_flow(case: str) -> None:
+    run_studio_case(HARNESS, case)
