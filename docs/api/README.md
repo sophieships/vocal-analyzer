@@ -84,11 +84,12 @@ results may lack them.
   nothing, after a server restart as well.
 - `GET /api/v1/practice-records` returns the records in `items` and the ids of deleted records in
   `deleted_ids`, so take recovery offers no take whose record was deleted.
-- `GET`, `POST /api/v1/practice-records` and `DELETE /api/v1/practice-records/{record_id}` read the
-  deletion history, `practice_deleted_ids.json` beside the practice records in the data directory,
-  before they change anything. When it cannot be read, all three return
-  `503 practice_history_unreadable` until it is restored. Removing the file unblocks them and lets
-  every deleted id be created again.
+- Practice records and the ids of deleted records live in `practice.db` in the data directory. The
+  first request after the server starts copies the records and deleted ids from the files older
+  versions wrote, `practice_records.json` and `practice_deleted_ids.json`, and never writes those
+  files. While either file cannot be read, `GET`, `POST /api/v1/practice-records` and
+  `DELETE /api/v1/practice-records/{record_id}` return `503 practice_history_unreadable` with the
+  file name, copy nothing, and copy it on the next request after the file is restored.
 
 ## Preferences
 

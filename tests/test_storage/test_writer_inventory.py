@@ -38,18 +38,6 @@ PACKAGE = Path(__file__).parents[2] / "src" / "vocal_analyzer"
 
 # (module, function, operation) -> (count, planned move into storage/)
 WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
-    ("web/practice_records.py", "_locked", "locked_file"): (
-        1,
-        "practice records move to the #958 practice.db store",
-    ),
-    ("web/practice_records.py", "_persist_entries", "atomic_write_text"): (
-        1,
-        "practice records move to the #958 practice.db store",
-    ),
-    ("web/practice_records.py", "delete_practice_record", "atomic_write_text"): (
-        1,
-        "practice records move to the #958 practice.db store",
-    ),
     ("web/preferences.py", "save_preferences", "atomic_write_text"): (
         1,
         "the preferences writer moves into storage/",

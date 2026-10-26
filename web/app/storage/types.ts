@@ -148,9 +148,11 @@ export const PRACTICE_DETAILS_DEFAULTS = {
 };
 
 export function normalizePracticeRecord(value: unknown): Contracts['PracticeRecord'] {
+  // Records stored before the retention limit was removed carry its count.
+  const { retention_dropped_count: _dropped, ...stored } = value as Record<string, unknown>;
   let record: Contracts['PracticeRecord'] = {
     ...PRACTICE_DETAILS_DEFAULTS,
-    ...validate('PracticeRecord', {...value as Record<string, unknown>, context: null, segment_scores: null}),
+    ...validate('PracticeRecord', {...stored, context: null, segment_scores: null}),
   };
   for (const field of ['context', 'segment_scores'] as const) {
     try {

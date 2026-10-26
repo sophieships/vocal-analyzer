@@ -778,11 +778,9 @@ function build() {
   ui.recapPanel = buildRecap(ui, decision, start);
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
-  ui.retentionNote = el("span", { attrs: { role: "status" } });
   ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
   ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
     ui.savedNoteText,
-    ui.retentionNote,
     el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
   ] });
 

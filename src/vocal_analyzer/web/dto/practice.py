@@ -81,7 +81,6 @@ class PracticeRecordView(PracticeRecordDetails):
     exercise_id: str | None
     exercise_adherence: float | None
     dispersion_estimator: str | None
-    retention_dropped_count: int
     median_pitch_hz: float | None
     median_dispersion_hz: float | None
     target_low: float | None

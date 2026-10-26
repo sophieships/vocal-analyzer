@@ -288,7 +288,7 @@ test('a deleted practice record or speaker reference stays deleted when any back
     median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
     feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
     stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
-    dispersion_estimator: null, retention_dropped_count: 0,
+    dispersion_estimator: null,
   });
   const reference = (name: string) => ({ name, created_at: `2026-09-22T00:00:0${name.length}Z`, source_sha256: name, speaker: { embedding: [name.length] } });
   const source = await setup();

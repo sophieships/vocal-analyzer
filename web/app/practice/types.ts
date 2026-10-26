@@ -81,7 +81,6 @@ export interface PracticeUI {
   cueCard: HTMLDivElement;
   gaugeControls: HTMLDivElement;
   gaugePanel: HTMLDivElement;
-  retentionNote: HTMLSpanElement;
   savedNoteText: HTMLSpanElement;
   savedNote: HTMLParagraphElement;
   sessionEntryTitle: HTMLSpanElement;

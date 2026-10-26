@@ -14,8 +14,9 @@ Usage::
 
 Writes at least 100 records. The file matches the shape the web API serves
 (``GET /api/v1/practice-records`` -> ``{"items": [...]}``) is derived from the
-same records, but on disk the store is a bare JSON list (see
-``web/practice_records.py``), so this writes a list.
+same records. The file is a bare JSON list in the format older versions stored;
+put it in the data folder and the app copies its records into ``practice.db``
+when it starts (see ``storage/practice_db.py``).
 """
 
 from __future__ import annotations

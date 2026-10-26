@@ -4,16 +4,21 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.storage import practice_db
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
-    MAX_RECORDS,
     PracticeRecordConflictError,
+    PracticeRecordDeletedError,
     append_practice_record,
     delete_practice_record,
+    deleted_practice_record_ids,
     load_practice_records,
 )
 
@@ -30,99 +35,70 @@ def _append_take(path: Path, timestamp: str, record_id: str | None = None) -> Pr
     return record
 
 
-def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    path = tmp_path / "practice.json"
-    first, _ = append_practice_record(
-        record_id="3a17e500-0000-4000-8000-000000000001",
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-04T10:00:00+00:00",
-        path=path,
-    )
-
-    def fail_replace(_source: object, _target: object) -> None:
-        raise OSError("simulated replace failure")
-
-    monkeypatch.setattr(os, "replace", fail_replace)
-    with pytest.raises(OSError, match="simulated replace failure"):
-        append_practice_record(
-            record_id="3a17e500-0000-4000-8000-000000000002",
-            duration_seconds=20.0,
-            percent_in_target=75.0,
-            timestamp="2026-06-04T11:00:00+00:00",
-            path=path,
-        )
-
-    assert [record.id for record in load_practice_records(path)] == [first.id]
-    assert not path.with_name(path.name + ".tmp").exists()
+def _stored_entries(path: Path) -> list[dict[str, object]]:
+    with closing(sqlite3.connect(path)) as conn:
+        return [json.loads(entry) for (entry,) in conn.execute("SELECT entry FROM records")]
 
 
-def test_delete_tombstone_precedes_record_removal(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from vocal_analyzer.storage.atomic import atomic_write_text as real_atomic_write_text
-    from vocal_analyzer.web import practice_records
+def test_501_creates_keep_501_records(tmp_path: Path) -> None:
+    path = tmp_path / "practice.db"
+    for i in range(501):
+        _append_take(path, f"2026-06-04T00:{i // 60:02d}:{i % 60:02d}+00:00", record_id=f"r{i}")
 
-    tombstones_at_removal = []
+    ids = [record.id for record in load_practice_records(path)]
+    assert len(ids) == 501
+    assert (ids[0], ids[-1]) == ("r500", "r0")
 
-    def tracking_write(path: Path, body: str, *, encoding: str = "utf-8") -> None:
-        if path.name == "practice.json" and json.loads(body) == []:
-            tombstones_at_removal.append(
-                json.loads((tmp_path / "practice_deleted_ids.json").read_text())
-            )
-        real_atomic_write_text(path, body, encoding=encoding)
 
-    monkeypatch.setattr(practice_records, "atomic_write_text", tracking_write)
-    path = tmp_path / "practice.json"
-    append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        record_id="deleted",
-        timestamp="2026-06-04T10:00:00+00:00",
-        path=path,
-    )
-    assert delete_practice_record("deleted", path=path) is True
-    assert tombstones_at_removal == [["deleted"]]
+def test_create_after_delete_is_refused_and_the_list_stays_empty(tmp_path: Path) -> None:
+    path = tmp_path / "practice.db"
+    _append_take(path, "2026-06-04T10:00:00+00:00", record_id="gone")
+    assert delete_practice_record("gone", path=path) is True
+
+    with pytest.raises(PracticeRecordDeletedError):
+        _append_take(path, "2026-06-04T10:05:00+00:00", record_id="gone")
     assert load_practice_records(path) == []
+    assert deleted_practice_record_ids(path) == ["gone"]
 
 
-def test_records_capped_at_max(tmp_path: Path, caplog) -> None:
-    path = tmp_path / "practice.json"
-
-    # Strictly increasing, non-wrapping timestamps so eviction order is exact:
-    # i -> 00:MM:SS is unique and monotonic for i < 3600.
-    def stamp(i: int) -> str:
-        return f"2026-06-04T00:{i // 60:02d}:{i % 60:02d}+00:00"
-
-    # Seed a full store in one write (newest first, as appends leave it); only
-    # the five appends that cross the cap need to go through the locked path.
-    seeded = [
-        PracticeRecord(id=f"r{i}", timestamp=stamp(i), duration_seconds=1, percent_in_target=1)
-        for i in reversed(range(MAX_RECORDS))
+def test_former_files_import_once_and_are_never_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixtures = Path("tests/fixtures/storage/practice")
+    for name in ("practice_records.json", "practice_deleted_ids.json"):
+        shutil.copy(fixtures / name, tmp_path / name)
+    path = tmp_path / "practice.db"
+    expected_ids = [
+        "7e57ab1e-0000-4000-8000-000000000003",
+        "7e57ab1e-0000-4000-8000-000000000002",
+        "7e57ab1e-0000-4000-8000-000000000001",
     ]
-    path.write_text(json.dumps([record.to_dict() for record in seeded]), encoding="utf-8")
-    assert len(load_practice_records(path)) == 500
+    expected_deleted = [
+        "5d1e7ed0-0000-4000-8000-000000000001",
+        "5d1e7ed0-0000-4000-8000-000000000002",
+    ]
 
-    for i in range(MAX_RECORDS, MAX_RECORDS + 5):
-        append_practice_record(
-            duration_seconds=1,
-            percent_in_target=1,
-            timestamp=stamp(i),
-            record_id=f"r{i}",
-            path=path,
-        )
-    ids = [r.id for r in load_practice_records(path)]
-    assert len(ids) == 500
-    # The cap drops the OLDEST (lowest timestamp), keeping the newest 500.
-    assert ids[0] == "r504"  # newest survivor, listed first
-    assert ids[-1] == "r5"  # first survivor after the 5 oldest are evicted
-    assert not {"r0", "r1", "r2", "r3", "r4"} & set(ids)  # the 5 oldest are gone
-    assert load_practice_records(path)[0].retention_dropped_count == 1
-    assert caplog.text.count("drops 1 oldest records") == 5
+    for _start in range(2):
+        monkeypatch.setattr(practice_db, "_imported", set())  # a new process
+        assert [record.id for record in load_practice_records(path)] == expected_ids
+        assert sorted(deleted_practice_record_ids(path)) == expected_deleted
+    [newest, *_] = load_practice_records(path)
+    assert (newest.session_id, newest.median_pitch_hz) == ("a0000003", 180.5)
+    for name in ("practice_records.json", "practice_deleted_ids.json"):
+        assert (tmp_path / name).read_bytes() == (fixtures / name).read_bytes()
+
+
+def test_a_deleted_id_in_the_former_files_is_not_imported_as_a_record(tmp_path: Path) -> None:
+    path = tmp_path / "practice.db"
+    (tmp_path / "practice_records.json").write_text(
+        '[{"id": "a", "timestamp": "2026-06-01T00:00:00+00:00", "duration_seconds": 1},'
+        ' {"id": "b", "timestamp": "2026-06-02T00:00:00+00:00", "duration_seconds": 2}]'
+    )
+    (tmp_path / "practice_deleted_ids.json").write_text('["b"]')
+
+    assert [record.id for record in load_practice_records(path)] == ["a"]
+    with pytest.raises(PracticeRecordDeletedError):
+        _append_take(path, "2026-06-03T00:00:00+00:00", record_id="b")
 
 
 def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
@@ -131,7 +107,7 @@ def test_duplicate_record_id_append_is_a_noop(tmp_path: Path) -> None:
     The store no-ops on the second append and returns the already-stored record,
     so one row survives — the server-side source of truth for #341 idempotency.
     """
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     first, _ = append_practice_record(
         duration_seconds=30.0,
         percent_in_target=70.0,
@@ -164,7 +140,7 @@ def test_duplicate_record_id_keeps_first_session_link(tmp_path: Path) -> None:
     """A retry whose held take expired between attempts posts session_id=None.
     The dedupe must keep the FIRST (linked) write, never blank its session_id —
     losing the analysis link is exactly the regression #341 guards against."""
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         duration_seconds=30.0,
         percent_in_target=70.0,
@@ -193,7 +169,7 @@ def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, c
     recap is a second take, and accepting it as a retry would lose that take."""
     import logging
 
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         duration_seconds=30.0,
         percent_in_target=70.0,
@@ -213,8 +189,8 @@ def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, c
         )
     assert "different payload" not in caplog.text
 
-    # Same id, genuinely different summary: refused, and the file is unchanged.
-    before = path.read_text()
+    # Same id, genuinely different summary: refused, and the store is unchanged.
+    before = _stored_entries(path)
     with pytest.raises(PracticeRecordConflictError, match="recap-abc"):
         append_practice_record(
             duration_seconds=999.0,
@@ -223,7 +199,7 @@ def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, c
             record_id="recap-abc",
             path=path,
         )
-    assert path.read_text() == before
+    assert _stored_entries(path) == before
     [loaded] = load_practice_records(path)
     assert loaded.duration_seconds == 30.0
     assert loaded.percent_in_target == 70.0
@@ -231,7 +207,7 @@ def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, c
 
 def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
     """Dedupe keys on the id only — two genuinely different recaps coexist."""
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         duration_seconds=10.0,
         percent_in_target=50.0,
@@ -251,7 +227,7 @@ def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
 
 
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     keep, _ = append_practice_record(
         record_id="3a17e500-0000-4000-8000-000000000003",
         duration_seconds=30.0,
@@ -274,7 +250,7 @@ def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
 
 
 def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         record_id="3a17e500-0000-4000-8000-000000000005",
         duration_seconds=30.0,
@@ -288,76 +264,26 @@ def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
 
 
 def test_delete_with_no_file_reports_false(tmp_path: Path) -> None:
-    assert delete_practice_record("anything", path=tmp_path / "none.json") is False
-
-
-def test_delete_warns_when_the_rewrite_drops_malformed_entries(tmp_path: Path, caplog) -> None:
-    """Deleting one record rewrites the file from the tolerant-load view —
-    the first destructive path through that pattern must say when it is
-    about to make a malformed entry's disappearance permanent."""
-    import logging
-
-    path = tmp_path / "practice.json"
-    rec, _ = append_practice_record(
-        record_id="3a17e500-0000-4000-8000-000000000006",
-        duration_seconds=30.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-09T10:00:00+00:00",
-        path=path,
-    )
-    data = json.loads(path.read_text())
-    data.append({"id": "broken", "timestamp": "2026-06-10T10:00:00+00:00"})
-    path.write_text(json.dumps(data) + "\n")
-
-    with caplog.at_level(logging.WARNING):
-        assert delete_practice_record(rec.id, path=path) is True
-
-    assert "drops 1 malformed entry" in caplog.text
-    assert load_practice_records(path) == []
-
-
-@pytest.mark.parametrize(
-    "corrupt",
-    [
-        pytest.param(lambda body: body + b"x", id="trailing-byte"),
-        pytest.param(lambda body: b"[\xff]", id="invalid-utf8"),
-        pytest.param(lambda body: b'{"records": []}', id="not-a-list"),
-    ],
-)
-def test_append_after_corruption_moves_the_old_file_aside(tmp_path: Path, corrupt) -> None:
-    path = tmp_path / "practice.json"
-    for day in ("01", "02", "03"):
-        _append_take(path, f"2026-06-{day}T10:00:00+00:00")
-    path.write_bytes(corrupt(path.read_bytes()))
-    original = path.read_bytes()
-
-    saved = _append_take(path, "2026-06-04T10:00:00+00:00", record_id="new-take")
-
-    assert saved.id == "new-take"
-    assert [r.id for r in load_practice_records(path)] == ["new-take"]
-    asides = list(tmp_path.glob("practice.json.corrupt-*"))
-    assert len(asides) == 1
-    assert asides[0].read_bytes() == original
+    assert delete_practice_record("anything", path=tmp_path / "none.db") is False
 
 
 @pytest.mark.skipif(
     os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced"
 )
 def test_write_on_an_unreadable_file_is_refused_and_leaves_it_intact(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     stored = _append_take(path, "2026-06-01T10:00:00+00:00")
     original = path.read_bytes()
     path.chmod(0o000)
     try:
-        with pytest.raises(PermissionError):
+        with pytest.raises(sqlite3.OperationalError):
             _append_take(path, "2026-06-02T10:00:00+00:00")
-        with pytest.raises(PermissionError):
+        with pytest.raises(sqlite3.OperationalError):
             delete_practice_record(stored.id, path=path)
     finally:
         path.chmod(0o644)
 
     assert path.read_bytes() == original
-    assert list(tmp_path.glob("practice.json.corrupt-*")) == []
 
 
 @pytest.mark.parametrize(("field", "corrupt"), [
@@ -373,13 +299,13 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     """A detail this build cannot read lists as null and survives later writes untouched."""
     from vocal_analyzer.web.dto.practice import PracticeRecordView
 
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     if field == "context":
         context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
         corrupt = {**context, **corrupt}
     row = {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
            "median_offset": "10", "error_unit": "cents", field: corrupt}
-    path.write_text(json.dumps([row]))
+    path.with_name("practice_records.json").write_text(json.dumps([row]))
     [record] = load_practice_records(path)
     assert record.id == "kept"
     assert record.median_offset == 10
@@ -389,7 +315,7 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
     append_practice_record(path=path, timestamp="later", record_id="new", duration_seconds=2,
                            percent_in_target=None)
     assert delete_practice_record("new", path=path) is True
-    [stored] = json.loads(path.read_text())
+    [stored] = _stored_entries(path)
     assert stored["id"] == "kept"
     assert stored["median_offset"] == "10"
     assert stored[field] == corrupt
@@ -397,7 +323,7 @@ def test_corrupt_optional_field_preserves_record_on_later_writes(tmp_path, caplo
 
 
 def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     first, created = append_practice_record(
         path=path, timestamp="same", record_id="take", duration_seconds=5, percent_in_target=None,
     )
@@ -407,4 +333,4 @@ def test_append_reports_creation_when_retry_timestamp_is_identical(tmp_path):
     )
     assert created is False
     assert first.duration_seconds == retry.duration_seconds == 5
-    assert len(json.loads(path.read_text())) == 1
+    assert len(_stored_entries(path)) == 1

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     append_practice_record,
@@ -16,11 +17,11 @@ from vocal_analyzer.web.practice_records import (
 
 
 def test_load_missing_returns_empty(tmp_path: Path) -> None:
-    assert load_practice_records(tmp_path / "none.json") == []
+    assert load_practice_records(tmp_path / "none.db") == []
 
 
 def test_append_and_load_roundtrip(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     rec, _ = append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000001",
         duration_seconds=134.0,
@@ -46,7 +47,7 @@ def test_append_and_load_roundtrip(tmp_path: Path) -> None:
 
 
 def test_records_load_newest_first(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000002",
         duration_seconds=10, percent_in_target=50, timestamp="2026-06-01T00:00:00+00:00", path=path
@@ -64,8 +65,8 @@ def test_records_load_newest_first(tmp_path: Path) -> None:
 
 
 def test_malformed_entries_are_dropped(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         json.dumps(
             [
                 {
@@ -84,18 +85,30 @@ def test_malformed_entries_are_dropped(tmp_path: Path) -> None:
     assert [r.id for r in loaded] == ["ok"]
 
 
-def test_malformed_file_returns_empty(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
-    path.write_text("{not json", encoding="utf-8")
-    assert load_practice_records(path) == []
+@pytest.mark.parametrize(
+    "body", [b"{not json", b"[\xff]", b'{"records": []}'], ids=["syntax", "utf8", "not-a-list"]
+)
+def test_unreadable_former_records_file_imports_nothing_until_fixed(tmp_path: Path, body) -> None:
+    path = tmp_path / "practice.db"
+    former = path.with_name("practice_records.json")
+    former.write_bytes(body)
+
+    with pytest.raises(PracticeHistoryUnreadableError, match=r"practice_records\.json"):
+        load_practice_records(path)
+    assert former.read_bytes() == body
+
+    former.write_text(
+        '[{"id": "kept", "timestamp": "2026-06-01T00:00:00Z", "duration_seconds": 1}]'
+    )
+    assert [record.id for record in load_practice_records(path)] == ["kept"]
 
 
 def test_garbage_optional_field_is_nulled_not_dropped(tmp_path: Path) -> None:
     # A record with valid required fields but a garbage optional value is kept,
     # with the bad field coerced to None (the _opt_float recovery path) — not
     # dropped wholesale.
-    path = tmp_path / "practice.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         json.dumps(
             [
                 {
@@ -135,8 +148,8 @@ def test_record_rejects_inverted_target_band() -> None:
 
 def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
     # An inverted band is corrupt; load drops it (via _coerce) but keeps the rest.
-    path = tmp_path / "practice.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         json.dumps(
             [
                 {
@@ -163,8 +176,8 @@ def test_corrupt_band_record_dropped_on_load(tmp_path: Path) -> None:
 
 
 def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
-    path = tmp_path / "records.json"
-    path.write_text('[{"id":"old","timestamp":"t0","duration_seconds":1}]')
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text('[{"id":"old","timestamp":"t0","duration_seconds":1}]')
     append_practice_record(path=path, timestamp="t1", record_id="new", duration_seconds=2,
                            percent_in_target=None, error_unit="hz", median_offset=10)
     new, old = load_practice_records(path)
@@ -177,7 +190,7 @@ def test_legacy_record_details_load_as_null_alongside_new_record(tmp_path):
 
 def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
     """self_rating / feedback_mode / stage_kind / plan_id persist across a save."""
-    path = tmp_path / "practice_records.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000005",
         duration_seconds=42.0,
@@ -201,8 +214,8 @@ def test_guided_session_fields_roundtrip(tmp_path: Path) -> None:
 def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> None:
     """A record written before the guided fields existed stays loadable, with
     every new field defaulting to None."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "old", "timestamp": "2026-06-01T00:00:00+00:00", '
         '"duration_seconds": 12, "percent_in_target": 40}]',
         encoding="utf-8",
@@ -220,8 +233,8 @@ def test_out_of_range_self_rating_is_nulled_not_fatal_on_load(tmp_path: Path) ->
     """A corrupt self_rating costs the field, never the record: the rating is
     nulled (logged) and the rest of the summary survives — the same
     drop-the-field treatment target_low/high get via _opt_float."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "bad-rating", "timestamp": "2026-06-01T00:00:00+00:00", '
         '"duration_seconds": 12, "percent_in_target": 40, "self_rating": 9},'
         '{"id": "ok", "timestamp": "2026-06-02T00:00:00+00:00", '
@@ -241,8 +254,8 @@ def test_non_finite_self_rating_does_not_brick_the_store(tmp_path: Path) -> None
     """json.loads accepts bare Infinity/NaN; int(inf) raises OverflowError,
     which the tolerant loader must absorb (one corrupt field previously crashed
     every GET *and* every future save, since appends load under the lock)."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "inf", "timestamp": "2026-06-01T00:00:00+00:00", '
         '"duration_seconds": 12, "percent_in_target": 40, "self_rating": Infinity},'
         '{"id": "nan", "timestamp": "2026-06-02T00:00:00+00:00", '
@@ -273,8 +286,8 @@ def test_non_finite_target_band_costs_the_band_not_the_record(tmp_path: Path) ->
     whole record in the ordering check; NaN used to sneak PAST it (NaN
     comparisons are False) into the client. Both now drop the band as a pair
     and keep the record."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "inf-low", "timestamp": "t1", "duration_seconds": 5, '
         '"percent_in_target": 40, "target_low": Infinity, "target_high": 200},'
         '{"id": "nan-low", "timestamp": "t2", "duration_seconds": 5, '
@@ -296,8 +309,8 @@ def test_opt_int_coercion_edges(tmp_path: Path) -> None:
     """The self_rating coercion vocabulary: integer-valued floats and integer
     strings coerce (JSON round-trip artifacts); bools, non-integral floats, and
     junk drop to None with the record kept."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "float", "timestamp": "t1", "duration_seconds": 1, '
         '"percent_in_target": 1, "self_rating": 4.0},'
         '{"id": "string", "timestamp": "t2", "duration_seconds": 1, '
@@ -334,7 +347,7 @@ def test_record_rejects_out_of_range_self_rating() -> None:
 
 def test_session_id_roundtrips(tmp_path):
     """A record saved with its full-analysis session id keeps it on load."""
-    path = tmp_path / "practice_records.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000007",
         duration_seconds=30.0,
@@ -352,8 +365,8 @@ def test_session_id_roundtrips(tmp_path):
 
 def test_records_without_session_id_load_as_none(tmp_path):
     """Pre-link records (no session_id key on disk) stay loadable."""
-    path = tmp_path / "practice_records.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         '[{"id": "r1", "timestamp": "2026-06-10T00:00:00+00:00", '
         '"duration_seconds": 10, "percent_in_target": 50}]',
         encoding="utf-8",
@@ -368,7 +381,7 @@ def test_bandless_take_roundtrips_with_null_percent(tmp_path: Path) -> None:
     """A take practiced with no pitch band targeted (tracking-only profile)
     stores percent_in_target=None — an honest "nothing to score against",
     never a fabricated 0%."""
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     rec, _ = append_practice_record(
         record_id="7ec0bd00-0000-4000-8000-000000000008",
         duration_seconds=90.0,
@@ -391,8 +404,8 @@ def test_legacy_record_missing_percent_loads_as_none(tmp_path: Path) -> None:
     """percent_in_target used to be required; a record without it (or with a
     corrupt value) now loads with the field nulled rather than the whole
     record dropped."""
-    path = tmp_path / "practice.json"
-    path.write_text(
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
         json.dumps(
             [
                 {
@@ -415,12 +428,6 @@ def test_legacy_record_missing_percent_loads_as_none(tmp_path: Path) -> None:
     assert all(r.percent_in_target is None for r in loaded)
 
 
-def test_invalid_utf8_file_loads_as_empty(tmp_path: Path) -> None:
-    path = tmp_path / "practice.json"
-    path.write_bytes(b"[\xff]")
-    assert load_practice_records(path) == []
-
-
 def test_shared_record_coercion_logs_invalid_rating(caplog):
     from vocal_analyzer.models.coercion import opt_int, opt_rating
 
@@ -430,10 +437,10 @@ def test_shared_record_coercion_logs_invalid_rating(caplog):
 
 
 def test_oversized_context_anchor_loads_as_null_without_losing_records(tmp_path):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     context["target"]["anchor_hz"] = 10**400
-    path.write_text(json.dumps([
+    path.with_name("practice_records.json").write_text(json.dumps([
         {"id": "corrupt", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 5,
          "context": context},
         {"id": "kept", "timestamp": "2026-10-19T10:00:00Z", "duration_seconds": 7},
@@ -450,7 +457,7 @@ def test_committed_delete_survives_a_fresh_process(tmp_path: Path) -> None:
     import subprocess
     import sys
 
-    path = tmp_path / "practice_records.json"
+    path = tmp_path / "practice.db"
     append_practice_record(
         duration_seconds=3, percent_in_target=None, timestamp="2026-10-19T00:00:00Z",
         record_id="deleted", path=path,
@@ -475,4 +482,4 @@ except PracticeRecordDeletedError:
         record_id="new", path=path,
     )
     assert [record.id for record in load_practice_records(path)] == ["new"]
-    assert json.loads((tmp_path / "practice_deleted_ids.json").read_text()) == ["deleted"]
+    assert not (tmp_path / "practice_deleted_ids.json").exists()

@@ -16,7 +16,7 @@ def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monk
     without them it would reach PracticeRecord.__post_init__ as a 500."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     for bad in (0, 6):
         resp = client.post(
@@ -29,7 +29,7 @@ def test_practice_record_rejects_out_of_range_self_rating(client, tmp_path, monk
 def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -41,7 +41,7 @@ def test_practice_record_rejects_out_of_range(client, tmp_path, monkeypatch):
 def test_practice_record_rejects_unpaired_band(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -57,7 +57,7 @@ def test_practice_record_rejects_uncoupled_percent_and_band(client, tmp_path, mo
     silently stored contradiction."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     percent_without_band = client.post(
         "/api/v1/practice-records",
@@ -74,7 +74,7 @@ def test_practice_record_rejects_uncoupled_percent_and_band(client, tmp_path, mo
 def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -103,7 +103,7 @@ def test_practice_record_rejects_inverted_band(client, tmp_path, monkeypatch):
     {"phrase_text": "x" * 501},
 ])
 def test_practice_details_rejected_before_write(client, tmp_path, monkeypatch, bad):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     response = client.post("/api/v1/practice-records", content=json.dumps({
         "duration_seconds": 5, **bad,
@@ -134,7 +134,7 @@ def test_nested_nonfinite_context_and_segment_scores_have_json_safe_errors(clien
 def test_practice_record_refuses_a_context_for_another_record(client, tmp_path, monkeypatch):
     """A take context names the record it belongs to; a body that saves it under another id
     is refused before anything is written."""
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     response = client.post(

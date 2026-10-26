@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import takeContext from '../fixtures/web/take_context.json';
+import storedWithRetentionCount from '../fixtures/web/practice-record-retention-count.json';
 import takeContext from '../fixtures/web/take_context.json';
 import { malformedPracticeDetails, practiceRecord, unreadablePracticeDetails } from './practice-record-fixture';
 import { rewriteArchive, setup } from './browser-store-fixture';
@@ -18,7 +19,7 @@ test('practice records use independent transactional keys across tabs and surviv
     median_pitch_hz: 200, percent_in_target: null, target_low: null, target_high: null,
     feedback_mode: 'guide', self_rating: null, session_id: null, plan_id: null, exercise_id: null,
     stage_kind: null, exercise: null, exercise_adherence: null, median_dispersion_hz: null,
-    dispersion_estimator: null, retention_dropped_count: 0,
+    dispersion_estimator: null,
   };
   await Promise.all([
     store.createPracticeRecord(validate('PracticeRecord', record)),
@@ -123,6 +124,19 @@ test('a practice row whose context this build cannot read survives export and im
   }
   assert.deepEqual(await target.store.getSetting('practice-record:later'), later);
   assert.ok(warnings.some(line => line.includes('later') && line.includes('context')), warnings.join('\n'));
+  source.store.close(); target.store.close();
+});
+
+test('a practice record stored with a retention count lists, exports and imports without it', async () => {
+  const source = await setup();
+  await source.store.putSetting(storedWithRetentionCount.key, storedWithRetentionCount.value);
+  const listed = await source.store.listPracticeRecords();
+  assert.deepEqual(listed.map(row => [row.id, row.percent_in_target, row.self_rating, 'retention_dropped_count' in row]),
+    [['7ec0bd00-0000-4000-8000-0000000000aa', 61, 4, false]]);
+  const target = await setup();
+  await target.store.importArchive(await source.store.exportArchive());
+  assert.deepEqual((await target.store.listPracticeRecords()).map(row => [row.id, 'retention_dropped_count' in row]),
+    [['7ec0bd00-0000-4000-8000-0000000000aa', false]]);
   source.store.close(); target.store.close();
 });
 

@@ -10,7 +10,7 @@ import pytest
 
 from vocal_analyzer.storage import migrations
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.storage.migrations import UnsupportedJobsDatabaseVersionError
+from vocal_analyzer.storage.migrations import UnsupportedDatabaseVersionError
 
 PRE_ALTER_SCHEMA = Path(__file__).parents[1] / "fixtures" / "storage" / "jobs-db-12-columns.sql"
 SNAPSHOT_DB = Path(
@@ -205,7 +205,7 @@ def test_a_database_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> N
     conn.close()
     before = _dump(db)
 
-    with pytest.raises(UnsupportedJobsDatabaseVersionError) as raised:
+    with pytest.raises(UnsupportedDatabaseVersionError) as raised:
         JobStore(tmp_path)
 
     assert (raised.value.found, raised.value.supported) == (2, 1)

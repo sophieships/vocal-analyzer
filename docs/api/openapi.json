@@ -1673,10 +1673,6 @@
             ],
             "title": "Plan Id"
           },
-          "retention_dropped_count": {
-            "title": "Retention Dropped Count",
-            "type": "integer"
-          },
           "scored_seconds": {
             "anyOf": [
               {
@@ -1773,7 +1769,6 @@
           "exercise_id",
           "exercise_adherence",
           "dispersion_estimator",
-          "retention_dropped_count",
           "median_pitch_hz",
           "median_dispersion_hz",
           "target_low",
@@ -3877,7 +3872,7 @@
     },
     "/api/v1/practice-records": {
       "get": {
-        "description": "List lightweight practice records (newest first) for Home's progress, and\nthe ids of deleted records. An unreadable deletion history\n(``practice_deleted_ids.json``) answers 503.\n\nReads and parses the practice-records file, so the blocking work runs in a\nworker thread to keep the event loop free (same rationale as list_sessions).",
+        "description": "List lightweight practice records (newest first) for Home's progress, and\nthe ids of deleted records. A former practice file that cannot be imported\nanswers 503 ``practice_history_unreadable``, as do create and delete.\n\nReads ``practice.db``, so the blocking work runs in a worker thread to keep\nthe event loop free (same rationale as list_sessions).",
         "operationId": "list_practice_records_api_v1_practice_records_get",
         "responses": {
           "200": {
@@ -3894,7 +3889,7 @@
         "summary": "List Practice Records"
       },
       "post": {
-        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10). A ``record_id`` already stored\nanswers 200 with the stored row when the body matches it and 409\n``practice_record_conflict`` when it does not. A ``record_id`` that was\ndeleted answers 409 ``practice_record_deleted`` and writes nothing. An\nunreadable deletion history (``practice_deleted_ids.json``) answers 503\n``practice_history_unreadable``.",
+        "description": "Persist a lightweight practice-session summary (server stamps the time).\n\nKept separate from analysis sessions so it stays out of the continuity\nbaseline / benchmarks (decision #10). A ``record_id`` already stored\nanswers 200 with the stored row when the body matches it and 409\n``practice_record_conflict`` when it does not. A ``record_id`` that was\ndeleted answers 409 ``practice_record_deleted`` and writes nothing.",
         "operationId": "create_practice_record_api_v1_practice_records_post",
         "requestBody": {
           "content": {
@@ -3933,7 +3928,7 @@
     },
     "/api/v1/practice-records/{record_id}": {
       "delete": {
-        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Home's\ndelete does both when the row is linked). The id is added to the deletion\nhistory so a later create for it answers 409 ``practice_record_deleted``.\nAn unreadable deletion history (``practice_deleted_ids.json``) answers 503\n``practice_history_unreadable`` for every id.",
+        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Home's\ndelete does both when the row is linked). The id is added to the deletion\nhistory so a later create for it answers 409 ``practice_record_deleted``.",
         "operationId": "delete_practice_record_endpoint_api_v1_practice_records__record_id__delete",
         "parameters": [
           {

@@ -25,7 +25,6 @@ class PracticeRecord:
     exercise_id: str | None = None
     exercise_adherence: float | None = None
     dispersion_estimator: str | None = None
-    retention_dropped_count: int = 0
     median_pitch_hz: float | None = None
     median_dispersion_hz: float | None = None
     target_low: float | None = None

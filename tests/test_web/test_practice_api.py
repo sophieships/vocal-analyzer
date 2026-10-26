@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-import os
+import sqlite3
 import threading
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -43,7 +44,7 @@ def test_create_practice_record_persists_off_event_loop(monkeypatch):
 def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -84,7 +85,7 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
 def test_practice_record_server_stamps_the_live_resonance_estimator(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -109,7 +110,7 @@ def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, 
     stay null alongside it."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -146,7 +147,7 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     refactor that drops a passthrough kwarg in the handler fails loudly."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -176,49 +177,9 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     assert item["plan_id"] == "guided-bright"
 
 
-@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs POSIX permissions enforced")
-def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
-    path.write_text("[]\n", encoding="utf-8")
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-    path.chmod(0o000)
-    try:
-        resp = client.post(
-            "/api/v1/practice-records",
-            json={"record_id": "0a9100d0-0000-4000-8000-000000000007", "duration_seconds": 60.0},
-        )
-    finally:
-        path.chmod(0o644)
-
-    assert resp.status_code == 500
-    assert resp.json()["code"] == "practice_save_failed"
-    assert path.read_text(encoding="utf-8") == "[]\n"
-
-
-def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
-    path.write_bytes(b"[\xff]")
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-
-    listing = client.get("/api/v1/practice-records")
-    assert listing.status_code == 200
-    assert listing.json()["items"] == []
-
-    resp = client.post(
-        "/api/v1/practice-records",
-        json={"record_id": "0a9100d0-0000-4000-8000-000000000008", "duration_seconds": 60.0},
-    )
-    assert resp.status_code == 201
-    assert [item["id"] for item in client.get("/api/v1/practice-records").json()["items"]] == [
-        resp.json()["id"]
-    ]
-    (aside,) = tmp_path.glob("practice.json.corrupt-*")
-    assert aside.read_bytes() == b"[\xff]"
-
-
 def test_practice_record_post_accepts_and_returns_session_id(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
     )
     resp = client.post(
         "/api/v1/practice-records",
@@ -244,7 +205,7 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
     record_id; the second POST must no-op, leaving exactly one row (#341)."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
+        lambda: tmp_path / "practice.db",
     )
     body = {
         "duration_seconds": 42.0,
@@ -283,7 +244,7 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
 def test_practice_record_create_needs_a_lowercase_uuid_record_id(
     client, tmp_path, monkeypatch, record_id
 ):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     body = {"duration_seconds": 10.0} if record_id is None else {
         "duration_seconds": 10.0,
@@ -298,7 +259,7 @@ def test_practice_record_create_needs_a_lowercase_uuid_record_id(
 
 
 def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context_free.json").read_text())
     response = client.post(
@@ -312,7 +273,8 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
     assert response.status_code == 201
     listing = client.get("/api/v1/practice-records")
     assert listing.status_code == 200
-    [stored] = json.loads(path.read_text())
+    with closing(sqlite3.connect(path)) as conn:
+        [stored] = [json.loads(entry) for (entry,) in conn.execute("SELECT entry FROM records")]
     [listed] = listing.json()["items"]
     for row in [response.json(), stored, listed]:
         assert row["id"] == "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b"
@@ -326,7 +288,7 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
 def test_practice_record_without_an_id_is_refused_even_with_a_context(
     client, tmp_path, monkeypatch
 ):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
 
@@ -338,38 +300,9 @@ def test_practice_record_without_an_id_is_refused_even_with_a_context(
     assert not path.exists()
 
 
-def test_a_stored_twelve_hex_record_lists_links_and_deletes(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
-    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
-    analysis_runtime._get_job_store().create(
-        Job.new(id="hexanalysis", input={"record_id": "0123456789ab"})
-    )
-    path.write_text(
-        json.dumps(
-            [
-                {
-                    "id": "0123456789ab",
-                    "timestamp": "2026-07-01T00:00:00+00:00",
-                    "duration_seconds": 30,
-                    "percent_in_target": None,
-                    "session_id": "hexanalysis",
-                }
-            ]
-        )
-    )
-
-    [listed] = client.get("/api/v1/practice-records").json()["items"]
-    assert (listed["id"], listed["session_id"]) == ("0123456789ab", "hexanalysis")
-    assert client.get("/api/v1/jobs/hexanalysis").status_code == 200
-
-    assert client.delete("/api/v1/practice-records/0123456789ab").status_code == 204
-    assert client.get("/api/v1/practice-records").json()["items"] == []
-    assert json.loads((tmp_path / "practice_deleted_ids.json").read_text()) == ["0123456789ab"]
-
-
 @pytest.mark.parametrize("unit", ["hz", "cents"])
 def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypatch, unit):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
     first = client.post(
@@ -408,7 +341,7 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
 
 def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
     )
     with patch("vocal_analyzer.web.practice_api.datetime") as clock:
         clock.now.return_value = datetime(2026, 10, 19, tzinfo=UTC)
@@ -432,7 +365,7 @@ def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, m
 
 
 def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_path, monkeypatch):
-    path = tmp_path / "practice.json"
+    path = tmp_path / "practice.db"
     monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     first = client.post(
         "/api/v1/practice-records",
@@ -462,7 +395,7 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
 
 def test_practice_retry_repairs_missing_analysis_link(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
     )
     store = analysis_runtime._get_job_store()
     store.create(
@@ -498,7 +431,7 @@ def test_practice_retry_repairs_missing_analysis_link(client, tmp_path, monkeypa
 @pytest.mark.parametrize("take_id", [None, "different-take"])
 def test_practice_retry_refuses_unrelated_analysis(client, tmp_path, monkeypatch, take_id):
     monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.db"
     )
     analysis_runtime._get_job_store().create(
         Job.new(id="other-analysis", input={"record_id": take_id})
