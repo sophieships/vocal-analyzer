@@ -6,6 +6,7 @@
  * docs/design/near-margin.md; margins and tolerances come from the analyzer
  * payloads (near_margins, band_edge_tolerances).
  */
+import type { BandReading } from './components/status-pill';
 
 type BandState = "in" | "edge" | "near" | "out";
 type BandSide = "under" | "over";
@@ -60,6 +61,35 @@ export function bandStatus(
   var edge = side === "under" ? band.low : band.high;
   var near = distance <= nearReach(metric, edge, side, marginSt, tolerance) + EPSILON;
   return { state: near ? "near" : "out", side: side, distance: distance };
+}
+
+/**
+ * The effective near boundary of a band: each edge moved out by the reach at which a value
+ * still reads near (bandStatus), so a value between the two numbers is in, at the edge or near.
+ */
+function nearBounds(metric: string, band: { low: number; high: number }, marginSt?: number | null, tolerance?: number | null) {
+  return {
+    low: band.low - nearReach(metric, band.low, "under", marginSt, tolerance),
+    high: band.high + nearReach(metric, band.high, "over", marginSt, tolerance),
+  };
+}
+
+/**
+ * A value read against a band, as the band-scale and the live gauge draw it: the pill state (at
+ * the edge reads in from inside the band and near from outside it), the side the value is off,
+ * the status phrase and the band's near boundary. Without a band the state is "none" and the text
+ * is `noBand`; without a value the text is empty.
+ */
+export function bandReading(
+  metric: string, value: number | null, band: { low: number; high: number } | null, unit: string,
+  opts: { marginSt?: number | null; tolerance?: number | null; approx?: boolean; noBand?: string } = {},
+): BandReading {
+  if (!band) return { state: "none", side: null, text: opts.noBand ?? "no band", near: null };
+  var near = nearBounds(metric, band, opts.marginSt, opts.tolerance);
+  var status = bandStatus(metric, value, band, opts.marginSt, opts.tolerance);
+  if (!status) return { state: "none", side: null, text: "", near: near };
+  var state = status.state === "edge" ? (status.side === null ? "in" : "near") : status.state;
+  return { state: state, side: status.side, text: bandStatusText(status, unit, opts.approx), near: near };
 }
 
 /** A band's width in semitones, or null when it is not a valid band. */

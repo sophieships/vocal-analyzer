@@ -37,8 +37,8 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
     case = flow["narrow_stair_then_resonance_target"]
     assert "steps too close to scoreexercise adherence" in case["stairStats"]
     assert case["resonanceStats"] == [
-        "200 Hzmedian pitch",
-        "1100 Hzformant disp.",
+        "Median pitch 200 Hz inside your band",
+        "Median live resonance 1100 Hz no band: live resonance is a rougher estimate",
         "0:02voiced time",
     ]
 
@@ -56,8 +56,8 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
     case = flow[case_name]
     assert "75%exercise adherence" in case["contourStats"]
     assert case["resonanceStats"] == [
-        "200 Hzmedian pitch",
-        "1100 Hzformant disp.",
+        "Median pitch 200 Hz inside your band",
+        "Median live resonance 1100 Hz no band: live resonance is a rougher estimate",
         "0:02voiced time",
     ]
     assert case["savedExercise"] == "resonance-target"

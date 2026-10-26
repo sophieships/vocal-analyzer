@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { boot, drain, exerciseScore, guidedBodies, lastRecord, text, voiced } from "./practice_flow_fixture.mjs";
+import { boot, drain, exerciseScore, guidedBodies, lastRecord, recapNumbers, text, voiced } from "./practice_flow_fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The served Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
@@ -59,7 +59,7 @@ async function stopAndReadStats(ctx, jobId) {
   await ctx.click(ctx.ui.transportBtn);
   ctx.client.cb.onStopped(jobId);
   await drain();
-  return Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent);
+  return recapNumbers(ctx.ui);
 }
 
 export const EXERCISE_CASES = {
@@ -85,7 +85,7 @@ export const EXERCISE_CASES = {
     const headlineBeforeRating = text(ctx.ui.summaryHeadline);
     await ctx.click(ctx.ui.skipRatingBtn);
     const headline = text(ctx.ui.summaryHeadline);
-    const stats = Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent);
+    const stats = recapNumbers(ctx.ui);
     await ctx.click(ctx.ui.discardBtn);
     await take("job-2");
     return { headlineBeforeRating, headline, stats, nextHeadline: text(ctx.ui.summaryHeadline) };

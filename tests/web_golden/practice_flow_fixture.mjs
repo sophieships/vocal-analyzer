@@ -273,6 +273,15 @@ export function text(node) {
   return node ? node.textContent : null;
 }
 
+// The recap's numbers in reading order: each band-scale's label, value, range cue and status,
+// then the stat cells.
+export function recapNumbers(ui) {
+  const scales = Array.from(ui.recapScales.children).map((scale) =>
+    [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]
+      .map((part) => text(scale.querySelector(part))).filter(Boolean).join(" "));
+  return [...scales, ...Array.from(ui.summaryStats.children).map(text)];
+}
+
 // What the transport and recap show right now.
 export function snapshot(ctx) {
   const { ui } = ctx;
@@ -287,7 +296,7 @@ export function snapshot(ctx) {
     recapShown: shown(ui.recapPanel),
     gaugesShown: shown(ui.gaugePanel),
     headline: text(ui.summaryHeadline),
-    stats: Array.from(ui.summaryStats.children).map(text),
+    stats: recapNumbers(ui),
     recapDelta: text(ui.recapDelta),
     saveShown: shown(ui.saveBtn),
     tryAgainShown: shown(ui.tryAgainBtn),

@@ -1,9 +1,39 @@
 /*
  * Job rows shared by Home and the Studio library (web/app/job-rows.ts): the
- * row state in words and the list Notice. Imported by input.css into the same
+ * row state in words, the status pill and the list Notice. Imported by input.css into the same
  * `components` layer.
  */
 @layer components {
+  /* The status pill on Home's rows: a job's state, or Practice for a practice take. */
+  .pill {
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 0.18rem 0.5rem;
+    border-radius: 999px;
+  }
+  .pill-ready {
+    color: var(--mint-ink);
+    background: color-mix(in srgb, var(--mint) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--mint) 30%, transparent);
+  }
+  .pill-analyzing {
+    color: var(--amber-ink);
+    background: color-mix(in srgb, var(--amber-fill) 13%, transparent);
+    border: 1px solid color-mix(in srgb, var(--amber-fill) 30%, transparent);
+  }
+  .pill-failed {
+    color: var(--rust);
+    background: color-mix(in srgb, var(--rust) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rust) 35%, transparent);
+  }
+  .pill-queued {
+    color: var(--fog);
+    background: color-mix(in srgb, var(--fog) 9%, transparent);
+    border: 1px solid var(--line-2);
+  }
+
   /* A job row's state (Queued, Analyzing, Couldn't finish, Cancelled) in words. */
   .lib-row-state {
     font-size: 0.68rem;
