@@ -1,10 +1,27 @@
 import { el } from '../shared/dom-helpers';
 import { icon, type IconName } from './icons';
 
-// Chip, kind Neutral: 28 px, surface 2 and text 2. A button when pressing it does something.
-export function chip(text: string, iconName: IconName, onPress?: () => void): HTMLElement {
-  const children = [icon(iconName, 16), el('span', { text })];
+/** Status kinds take the status fill and ink; error is for failures only; metric kinds carry a dot. */
+type ChipKind = 'neutral' | 'in' | 'near' | 'out' | 'error' | 'pitch' | 'resonance' | 'expressiveness';
+
+interface ChipProps {
+  text: string;
+  kind?: ChipKind;
+  icon?: IconName;
+  /** Makes the chip a button with a 44 px hit area. */
+  onPress?: () => void;
+}
+
+const METRIC_KINDS: ReadonlySet<ChipKind> = new Set(['pitch', 'resonance', 'expressiveness']);
+
+// Chip: a 28 px pill that describes, never judges. Event: onPress on click, when it acts.
+export function chip(props: ChipProps): HTMLElement {
+  const kind = props.kind || 'neutral';
+  const lead = props.icon ? icon(props.icon, 16)
+    : METRIC_KINDS.has(kind) ? el('span', { class: 'va-chip__dot', attrs: { 'aria-hidden': 'true' } }) : null;
+  const options = { class: 'va-chip va-chip--' + kind, children: [lead, el('span', { text: props.text })] };
+  const onPress = props.onPress;
   return onPress
-    ? el('button', { class: 'va-chip', attrs: { type: 'button' }, on: { click: onPress }, children })
-    : el('span', { class: 'va-chip', children });
+    ? el('button', { ...options, attrs: { type: 'button' }, on: { click: () => onPress() } })
+    : el('span', options);
 }
