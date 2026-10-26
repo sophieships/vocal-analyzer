@@ -35,6 +35,7 @@ import {
   silent,
   shown,
   text,
+  recapNumbers,
   snapshot,
   gauges,
   lastRecord,
@@ -949,7 +950,7 @@ const CASES = {
     await drain();
     return {
       recap: snapshot(ctx),
-      stats: Array.from(ctx.ui.summaryStats.children).map((c) => c.textContent),
+      stats: recapNumbers(ctx.ui),
     };
   },
 

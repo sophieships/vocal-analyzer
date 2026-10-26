@@ -227,7 +227,7 @@ def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
         assert recap["saveShown"] is False, name
         assert "0%pitch in the target band" in recap["stats"], name
     stats = flow["onset_frame_is_gated_from_the_take"]["stats"]
-    assert "—median pitch" in stats
+    assert "Median pitch —" in stats
     assert "0:00voiced time" in stats
 
 

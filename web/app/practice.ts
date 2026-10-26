@@ -9,6 +9,7 @@ import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
+import { recapScales } from './practice/recap-scales';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { recapComparisonText } from './practice/recap-comparison';
 import { createLibraryLoader } from './practice/library-loader';
@@ -1848,13 +1849,10 @@ async function finishSession(notice = "Stopped.") {
   decision.resetRatingGate(clock(durationS) + " practiced",
     summary.percentInTarget == null ? "" : " · " + Math.round(summary.percentInTarget) + "% " + bandLabel);
   while (ui.summaryStats.firstChild) ui.summaryStats.removeChild(ui.summaryStats.firstChild);
-  var medP = summary.medianPitch == null ? "—" : summary.medianPitch.toFixed(0) + " Hz";
-  var medD = summary.medianDispersion == null ? "—" : L.roundStep(summary.medianDispersion, 10) + " Hz";
-  // Pitch target-band % when a band was targeted; a band-less take keeps the
-  // medians only. Live resonance is never scored against the profile's
-  // resonance band; only an enabled resonance exercise scores it, against
-  // that exercise's own band.
-  var stats = [["median pitch", medP], ["formant disp.", medD]];
+  var bands = takeBands();
+  ui.recapScales.replaceChildren(...recapScales({ ...summary, pitchBand: bands.target, margins: state.targets.near_margins,
+    resonanceBand: takeExercise?.metric === "formant_dispersion_hz" ? bands.resonanceTarget : null, resonanceUnit: state.resonanceUnit }));
+  var stats: string[][] = [];
   if (summary.percentInTarget != null) {
     stats.push([bandLabel, Math.round(summary.percentInTarget) + "%"]);
   }

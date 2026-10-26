@@ -38,6 +38,7 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   // blurred, assistive technology cannot read the numbers either.
   ui.numbersBlock = el("div", { class: "recap-numbers blurred w-full mt-6", attrs: { tabindex: "-1", inert: "" }, children: [
     el("p", { class: "kicker justify-center mb-3", text: "Now the numbers" }),
+    ui.recapScales = el("div", { class: "recap-scales w-full grid gap-6" }),
     ui.summaryStats,
     ui.recapDelta,
     ui.recapNumbers = el("div", { class: "w-full" }),

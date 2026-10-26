@@ -109,6 +109,7 @@ export interface PracticeUI {
   recapAudioGone: HTMLParagraphElement;
   recapPlayer: HTMLDivElement;
   ratingBlock: HTMLDivElement;
+  recapScales: HTMLDivElement;
   summaryStats: HTMLDivElement;
   recapDelta: HTMLParagraphElement;
   takeQualityNote: HTMLParagraphElement;

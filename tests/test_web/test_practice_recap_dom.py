@@ -51,13 +51,23 @@ def test_practice_summary_renders_recap_for_voiced_take(
     assert 'data-block="summary"' in dom, "summary block missing"
     assert re.search(r"<p[^>]*>1:05 practiced</p>", dom), "recap headline wrong"
     assert re.search(r"<div[^>]*>88%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
-    # Per-metric stat labels the recap always emits.
-    for label in ("median pitch", "formant disp.", "pitch in the target band", "voiced time"):
+    for label in ("pitch in the target band", "voiced time"):
         assert f">{label}<" in dom, f"missing recap stat: {label}"
-    assert ">183 Hz<" in dom, "median pitch stat did not render (.toFixed(0) of 182.5)"
-    # The dispersion stat uses a different formatter (L.roundStep(_, 10), not
-    # toFixed): median of {1180,1200,1250,1300} = 1225 -> rounded to 1230.
-    assert ">1230 Hz<" in dom, "formant dispersion stat did not render via roundStep"
+    # The medians are band-scales: 182.5 rounds to 183 Hz, inside 165-255. The
+    # dispersion median of {1180,1200,1250,1300} = 1225 rounds to the nearest
+    # 10 Hz, 1230, and live resonance has no band.
+    assert re.search(
+        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">183 Hz</span>\s*'
+        r'<span class="va-status-pill" data-status="in">inside your band</span>',
+        dom,
+    )
+    assert re.search(
+        r'<span class="bs-label">Median live resonance</span>\s*'
+        r'<span class="bs-value">1230 Hz</span>\s*'
+        r'<span class="va-status-pill" data-status="none">'
+        r"no band: live resonance is a rougher estimate</span>",
+        dom,
+    )
     # Save is shown for a voiced take; isolate the Save button markup so a
     # display:none on it (the empty-take branch) would fail this assertion.
     save = _save_button(dom)
@@ -78,12 +88,9 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     assert re.search(r"<div[^>]*>0%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     save = _save_button(dom)
     assert "display: none" in save, "Save button should be hidden for an empty take"
-    # With no samples, median pitch is null -> the recap stat renders the
-    # em-dash placeholder. Pin it to the median-pitch stat cell specifically
-    # (value div immediately followed by its "median pitch" label) so the
-    # `medianPitch == null ? "—" : ...` branch is asserted, not just any —.
+    # With no samples the median pitch scale reads the em-dash and has no dot or status.
     assert re.search(
-        r"<div[^>]*>—</div>\s*<div[^>]*>median pitch</div>",
+        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">—</span>\s*</div>',
         dom,
     ), "empty-take median pitch did not render the em-dash placeholder"
     # Discard stays available so the user can clear the empty recap.
@@ -98,13 +105,17 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
     resonance score, while the pitch stats still render."""
     dom = scenario_dom(rendered_scenarios, "practice_summary_resonance.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(r"<div[^>]*>1230 Hz</div>\s*<div[^>]*>formant disp\.</div>", dom)
+    assert re.search(
+        r'<span class="bs-label">Median live resonance</span>\s*'
+        r'<span class="bs-value">1230 Hz</span>',
+        dom,
+    )
     assert "zone<" not in dom, "the recap scored live resonance against a band"
     assert "resonance in the target band" not in dom, (
         "the recap scored live resonance against a band"
     )
-    for label in ("median pitch", "pitch in the target band", "voiced time"):
-        assert f">{label}<" in dom, f"missing baseline recap stat: {label}"
+    for label in (">Median pitch<", ">pitch in the target band<", ">voiced time<"):
+        assert label in dom, f"missing baseline recap stat: {label}"
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -141,7 +152,7 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
 
     assert re.search(r"<div[^>]*>50%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     assert re.search(
-        r"<div[^>]*>240 Hz</div>\s*<div[^>]*>median pitch</div>",
+        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
     assert ">67%<" not in dom

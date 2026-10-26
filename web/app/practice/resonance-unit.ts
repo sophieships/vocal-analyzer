@@ -21,6 +21,11 @@ export function gaugeNumeralText(def: GaugeDefinition, value: number | null | un
   }
   return String(L.roundStep(value, def.round));
 }
+/** A dispersion value as text with its unit: Hz to the nearest 10, or VTL cm to one decimal. */
+export function resonanceText(hz: number, unit: string) {
+  const def = { key: "formant_dispersion", unit: "Hz", round: 10 } as GaugeDefinition;
+  return gaugeNumeralText(def, hz, unit) + " " + gaugeUnitLabel(def, unit);
+}
 /** The resonance target band as text. vtl_cm inverts the axis, so the endpoints swap to keep low ≤ high. */
 export function resBandText(band: L.Band, unit: string) {
   if (unit === "vtl_cm") {
