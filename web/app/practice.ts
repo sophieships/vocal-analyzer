@@ -34,6 +34,7 @@ import { infoIcon, stopIcon } from './practice/icons';
 import { takeActivity } from './take-activity';
 import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
+import { DEFAULT_PRACTICE_LAYOUT, GAUGE_CHOICES } from './practice/layout-choices';
 
 const view = document.getElementById("practice-view")!;
 
@@ -73,7 +74,7 @@ var state: PracticeState = {
   resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
   take: null, takeDefinition: null, takeResonanceTarget: null, takeTargetLoadFailed: false,
   segmentCursors: new Map(), libraryProfile: null,
-  targets: { targets: {}, target_directions: {} },
+  targets: { targets: {}, target_directions: {}, near_margins: {} },
   resonanceUnit: "dispersion_hz", // display.resonance_unit — Hz (default) or VTL cm
   exercise: "",
   exercisesById: {},
@@ -310,20 +311,6 @@ function applyResonanceUnit() {
   }
 }
 
-// Canonical practice block list (catalog order) for layout PATCHes when the
-// user has no saved practice layout yet.
-var DEFAULT_PRACTICE_LAYOUT = [
-  { id: "exercise_select", type: "exercise_select" },
-  { id: "ring", type: "ring", fields: ["f0"] },
-  { id: "target_band", type: "target_band" },
-  { id: "trace", type: "trace" },
-  { id: "summary", type: "summary" },
-];
-var GAUGE_CHOICES = [
-  { key: "pitch", label: "Pitch", fields: ["f0"] },
-  { key: "resonance", label: "Resonance", fields: ["formant_dispersion"] },
-  { key: "both", label: "Both", fields: ["f0", "formant_dispersion"] },
-];
 // ── gauges ──────────────────────────────────────────────────────────────────
 function makeGauge(def: GaugeDefinition) {
   var g = { def: def } as Gauge;
