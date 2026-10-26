@@ -1517,6 +1517,14 @@ export interface AnalysisReport {
     [k: string]: MetricEvidence1;
   };
   metrics?: MetricDisplay[];
+  presented_profile?: {
+    basis: "analysis" | "current";
+    current_display_name: string;
+    current_key: string;
+    display_name: string;
+    key: string;
+    matches_current: boolean;
+  };
   provenance?: ReportProvenance;
   ranges?: {
     [k: string]: {
