@@ -27,7 +27,7 @@ test('a saved report names the profile it was analysed with and offers the curre
   showReportProfile(meta, ANALYSED, () => { represented += 1; });
 
   const line = meta.parentElement!.querySelector('[data-block="report-profile"]')!;
-  assert.equal(line.textContent, 'Bands from Feminine reference, the profile this take was analysed with. Re-present with current profile');
+  assert.equal(line.textContent, 'Bands from Feminine reference, the profile this take was analysed with. Your current bands, from Androgynous reference, differ. Re-present with current profile');
   line.querySelector('button')!.dispatchEvent(new window.Event('click'));
   assert.equal(represented, 1);
 });
@@ -54,17 +54,25 @@ test('rendering again replaces the line, and a report without a presented profil
   assert.equal(meta.parentElement!.querySelector('[data-block="report-profile"]'), null);
 });
 
-test('a browser session read asks the runtime for the analysis basis unless the caller asks for current', async () => {
+test('a browser session read hands the runtime the stored report with the goal and bands current at read time', async () => {
   const { context } = await setup();
-  const bases: string[] = [];
+  const presentations: Array<{ basis: string; goal: string; pitch: unknown }> = [];
   const app = createBrowserApplication({ ...context, runtime: { ...context.runtime,
-    async presentReport(value, presentation) { bases.push(presentation.basis); return value; } } });
+    async presentReport(value, presentation) {
+      presentations.push({ basis: presentation.basis, goal: presentation.config.goal_profile, pitch: presentation.preferences.target_overrides?.pitch });
+      return value;
+    } } });
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', { type: 'audio/wav' }), {});
   assert.equal(await terminal(app, accepted.job_id), 'done');
+  await app.updateConfig({ goal_profile: 'androgynous_reference' });
+  await app.patchPreferences({ target_overrides: { pitch: { low: 150, high: 170 } } });
 
   await app.getSession(accepted.job_id);
   await app.getSession(accepted.job_id, { profile: 'current' });
 
-  assert.deepEqual(bases, ['analysis', 'current']);
+  assert.deepEqual(presentations, [
+    { basis: 'analysis', goal: 'androgynous_reference', pitch: { low: 150, high: 170 } },
+    { basis: 'current', goal: 'androgynous_reference', pitch: { low: 150, high: 170 } },
+  ]);
   app.dispose(); context.store.close();
 });
