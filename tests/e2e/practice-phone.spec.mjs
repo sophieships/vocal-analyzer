@@ -13,11 +13,11 @@ let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
-// The first gauge ring lies wholly inside the viewport and the page has not scrolled.
+// The first live gauge lies wholly inside the viewport and the page has not scrolled.
 async function expectGaugeOnFirstScreen(page) {
-  const ring = page.locator('#practice-view .practice-ring').first();
-  await expect(ring).toBeVisible();
-  const box = await ring.boundingBox();
+  const gauge = page.locator('#practice-view .va-gauge').first();
+  await expect(gauge).toBeVisible();
+  const box = await gauge.boundingBox();
   const { scrollY, innerHeight } = await page.evaluate(() => ({ scrollY: window.scrollY, innerHeight: window.innerHeight }));
   expect(scrollY).toBe(0);
   expect(box.y).toBeGreaterThanOrEqual(0);

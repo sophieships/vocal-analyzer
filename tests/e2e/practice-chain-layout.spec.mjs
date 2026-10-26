@@ -1,7 +1,7 @@
 // A long vowel-chain step on a 390 x 844 phone (#925): at 100, 125 and 200% text, in light and
 // dark, idle and during a take, the step's text and a compact live resonance value are on screen
 // together, nothing clips or overlaps, focus shows, and the step is one live region. At 200% the
-// ring falls below the fold under the practice bar and a long step, so the compact value is the
+// gauge falls below the fold under the practice bar and a long step, so the compact value is the
 // step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
@@ -13,12 +13,12 @@ let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
-// Boxes of the step text, the ring and the snapshot caption, and the page's overflow.
+// Boxes of the step text, the live gauge and the step row's live value, and the page's overflow.
 const measure = page => page.evaluate(() => {
   const box = selector => document.querySelector(`#practice-view ${selector}`)?.getBoundingClientRect().toJSON() ?? null;
   const text = document.querySelector('#practice-view .chain-prompt-text');
   return {
-    prompt: box('.chain-prompt-text'), ring: box('.practice-ring'), live: box('.chain-live'),
+    prompt: box('.chain-prompt-text'), gauge: box('.va-gauge'), live: box('.chain-live'),
     liveText: document.querySelector('#practice-view .chain-live')?.textContent ?? '',
     clipped: text ? text.scrollWidth > text.clientWidth : true,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -34,8 +34,8 @@ async function expectTogether(page) {
   expect(m.overflow).toBe(0);
   expect(m.clipped).toBe(false);
   expect(m.liveRegions).toBe(1);
-  expect(overlap(m.prompt, m.ring)).toBe(0);
-  expect(m.prompt.bottom).toBeLessThanOrEqual(m.ring.top);
+  expect(overlap(m.prompt, m.gauge)).toBe(0);
+  expect(m.prompt.bottom).toBeLessThanOrEqual(m.gauge.top);
   // The step text and the compact live value share the screen.
   expect(m.liveText).toMatch(/^resonance (—|\d+) Hz$/);
   expect(m.live.height).toBeGreaterThan(0);
