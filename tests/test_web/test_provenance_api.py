@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.helpers.web_api import _enter_analysis_patches
+from tests.helpers.web_api import _enter_analysis_patches, _run_inline_allow_error
 from vocal_analyzer.web import analysis_runtime
 
 REPO = Path(__file__).resolve().parents[2]
@@ -88,4 +88,53 @@ def test_rerun_keeps_the_original_hash_and_names_the_original(client, cmu_slt_fl
 
     provenance = _stored_provenance(rerun)
     assert provenance["input_sha256"] == expected
+    assert provenance["rerun_of"] == original
+
+
+def _fail_rerun(client, monkeypatch, original: str) -> str:
+    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, load_audio_side_effect=RuntimeError("decoder crashed"))
+        response = client.post(f"/api/v1/sessions/{original}/jobs")
+    assert response.status_code == 200, response.text
+    rerun = response.json()["job_id"]
+    job = analysis_runtime._get_job_store().get(rerun)
+    assert job is not None and job.status == "error", job
+    return rerun
+
+
+def _retry(client, job_id: str) -> None:
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        response = client.post(f"/api/v1/jobs/{job_id}/analyze")
+    assert response.status_code == 202, response.text
+
+
+def test_retried_rerun_keeps_the_original_hash_and_names_the_original(
+    client, monkeypatch, cmu_slt_flac
+):
+    expected = hashlib.sha256(cmu_slt_flac.read_bytes()).hexdigest()
+    original = _upload(client, cmu_slt_flac, "audio/flac")
+    rerun = _fail_rerun(client, monkeypatch, original)
+
+    _retry(client, rerun)
+
+    provenance = _stored_provenance(rerun)
+    assert provenance["input_sha256"] == expected
+    assert provenance["rerun_of"] == original
+
+
+def test_retried_rerun_of_a_session_saved_without_a_hash_keeps_the_null_hash(client, monkeypatch):
+    original = _upload(client, WAV, "audio/wav")
+    store = analysis_runtime._get_job_store()
+    saved = store.get(original)
+    assert saved is not None and saved.result is not None
+    # A session saved before reports carried a provenance block (#1033).
+    store.update(original, result={k: v for k, v in saved.result.items() if k != "provenance"})
+    rerun = _fail_rerun(client, monkeypatch, original)
+
+    _retry(client, rerun)
+
+    provenance = _stored_provenance(rerun)
+    assert provenance["input_sha256"] is None
     assert provenance["rerun_of"] == original
