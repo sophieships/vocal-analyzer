@@ -126,7 +126,8 @@ def build_exercise_library(
             metric="pitch_hz",
             stage_kind="warmup",
             duration_s=8.0,
-            tolerance=30.0,
+            tolerance=290.0,
+            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Gentle semi-occluded warmup — hum easily, no target to chase.",
             cue="Hum through a straw (or an 'mmm') and feel the buzz on your lips — "
@@ -138,7 +139,8 @@ def build_exercise_library(
             kind="constant_pitch",
             metric="pitch_hz",
             duration_s=8.0,
-            tolerance=12.0,
+            tolerance=115.0,
+            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Hold a steady pitch near your recent median.",
             cue="Rest the tone on a single, easy note — like holding an 'ah' you could "
@@ -150,7 +152,8 @@ def build_exercise_library(
             kind="pitch_glide",
             metric="pitch_hz",
             duration_s=8.0,
-            tolerance=18.0,
+            tolerance=175.0,
+            tolerance_unit="cents",
             targets=(
                 (ExerciseTargetPoint(0.0, high), ExerciseTargetPoint(8.0, low))
                 if pitch_direction == "lower"
@@ -165,7 +168,8 @@ def build_exercise_library(
             kind="pitch_stair",
             metric="pitch_hz",
             duration_s=10.0,
-            tolerance=16.0,
+            tolerance=155.0,
+            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, low),
                 ExerciseTargetPoint(2.5, anchor),
@@ -183,7 +187,8 @@ def build_exercise_library(
             kind="chant",
             metric="pitch_hz",
             duration_s=10.0,
-            tolerance=10.0,
+            tolerance=95.0,
+            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(10.0, anchor)),
             summary="Keep the tone narrow around your recent pitch anchor.",
             cue="Chant on one note, like a soft 'na-na-na' — keep it even and unhurried.",
@@ -194,7 +199,8 @@ def build_exercise_library(
             kind="intonation",
             metric="pitch_hz",
             duration_s=9.0,
-            tolerance=16.0,
+            tolerance=155.0,
+            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, anchor),
                 ExerciseTargetPoint(3.0, mid_high),
@@ -228,7 +234,8 @@ def build_exercise_library(
             metric="pitch_hz",
             stage_kind="phrase",
             duration_s=9.0,
-            tolerance=18.0,
+            tolerance=175.0,
+            tolerance_unit="cents",
             targets=(
                 ExerciseTargetPoint(0.0, anchor),
                 ExerciseTargetPoint(3.0, mid_high),
@@ -245,7 +252,8 @@ def build_exercise_library(
             metric="pitch_hz",
             stage_kind="carryover",
             duration_s=8.0,
-            tolerance=24.0,
+            tolerance=230.0,
+            tolerance_unit="cents",
             targets=(ExerciseTargetPoint(0.0, anchor), ExerciseTargetPoint(8.0, anchor)),
             summary="Speak spontaneously — no gauges, just your ear. Reviewed after.",
             cue="Answer out loud, like a real conversation: what did you have for "

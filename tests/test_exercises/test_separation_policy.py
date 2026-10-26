@@ -136,19 +136,19 @@ def test_wide_stair_scores_each_plateau_and_transition(
 
 
 @pytest.mark.parametrize(
-    ("timestamp_s", "error_hz", "reason"),
-    # Holding 180 Hz: +60 Hz over the 120 Hz low plateau, -90 Hz under the 270 Hz high one.
-    [(0.0, 60.0, "above_target"), (5.0, -90.0, "below_target")],
+    ("timestamp_s", "error_cents", "reason"),
+    # Holding 180 Hz: a fifth (1200 * log2(1.5) = 701.955 cents) over 120 Hz and under 270 Hz.
+    [(0.0, 701.955, "above_target"), (5.0, -701.955, "below_target")],
 )
 def test_holding_the_anchor_fails_the_low_and_high_plateaus(
-    timestamp_s: float, error_hz: float, reason: str
+    timestamp_s: float, error_cents: float, reason: str
 ) -> None:
     stair = _library(120.0, 180.0, 270.0)["pitch-stair"]
 
     score = score_exercise_frame(stair, timestamp_s=timestamp_s, voiced=True, f0_hz=180.0)
 
     assert score.within_target is False
-    assert score.error == pytest.approx(error_hz)
+    assert score.error == pytest.approx(error_cents, abs=0.001)
     assert reason in score.reasons
 
 
