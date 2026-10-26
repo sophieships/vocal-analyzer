@@ -20,7 +20,7 @@ FEMININE_SNAPSHOT_WITH_PITCH_OVERRIDE = {
 def _saved_session(
     client, *, profile_snapshot: dict | None = None, without_provenance: bool = False
 ) -> str:
-    """Analyse a recording under the default (feminine) profile and return its session id.
+    """Analyse a recording under the chosen (feminine_goal) profile and return its session id.
 
     ``profile_snapshot`` replaces the recorded profile; ``without_provenance``
     removes the provenance block, as on a report saved before it existed.
@@ -54,7 +54,7 @@ def _override_pitch(client, low: float, high: float) -> None:
     assert response.status_code == 200
 
 
-def test_a_saved_report_keeps_the_profile_it_was_analysed_with(client):
+def test_a_saved_report_keeps_the_profile_it_was_analysed_with(client, feminine_goal):
     session_id = _saved_session(client)
     _switch_goal(client, "androgynous_reference")
 
@@ -93,7 +93,7 @@ def test_profile_current_re_presents_a_saved_report_against_the_current_profile(
     }
 
 
-def test_a_report_with_a_profile_snapshot_keeps_its_analysis_time_bands(client):
+def test_a_report_with_a_profile_snapshot_keeps_its_analysis_time_bands(client, feminine_goal):
     session_id = _saved_session(client, profile_snapshot=FEMININE_SNAPSHOT_WITH_PITCH_OVERRIDE)
     _override_pitch(client, 220, 280)
 
@@ -105,7 +105,9 @@ def test_a_report_with_a_profile_snapshot_keeps_its_analysis_time_bands(client):
     assert current["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
 
 
-def test_a_report_without_a_snapshot_takes_its_stored_profile_with_current_overrides(client):
+def test_a_report_without_a_snapshot_takes_its_stored_profile_with_current_overrides(
+    client, feminine_goal
+):
     session_id = _saved_session(client, without_provenance=True)
     _override_pitch(client, 220, 280)
 
@@ -116,7 +118,9 @@ def test_a_report_without_a_snapshot_takes_its_stored_profile_with_current_overr
     assert report["presented_profile"]["matches_current"] is True
 
 
-def test_a_pitch_override_moves_the_current_target_without_reclassifying_the_report(client):
+def test_a_pitch_override_moves_the_current_target_without_reclassifying_the_report(
+    client, feminine_goal
+):
     session_id = _saved_session(client)
     _override_pitch(client, 220, 280)
 
