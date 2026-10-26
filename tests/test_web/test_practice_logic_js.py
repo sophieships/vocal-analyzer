@@ -1,8 +1,8 @@
 """Node-driven unit tests for practice-logic.ts (the Practice surface math).
 
-Covers the feedback-state thresholds, the session summary (% in target +
-medians), the pitch fraction clamp, and the ring geometry — without a DOM or a
-microphone. Skips without node.
+Covers the session summary (% in target + medians), the pitch fraction clamp,
+and the ring geometry — without a DOM or a microphone. The live pitch verdict
+is in ``test_practice_live_state_js.py``. Skips without node.
 """
 
 from __future__ import annotations
@@ -22,22 +22,6 @@ const [p] = process.argv.slice(2);
 global.window = undefined;
 const L = require(require('path').resolve(p));
 
-// pitchState: in / near (above) / near (just below) / out / null
-assert.strictEqual(L.pitchState(160, 145, 175), 'in', 'inside band');
-assert.strictEqual(L.pitchState(145, 145, 175), 'in', 'low edge inclusive');
-assert.strictEqual(L.pitchState(175, 145, 175), 'in', 'high edge inclusive');
-assert.strictEqual(L.pitchState(185, 145, 175), 'near', 'above band is near');
-assert.strictEqual(L.pitchState(140, 145, 175), 'near', 'just below (within margin)');
-assert.strictEqual(L.pitchState(133, 145, 175), 'near', 'exactly NEAR_MARGIN below is near');
-assert.strictEqual(L.pitchState(132, 145, 175), 'out', 'one past NEAR_MARGIN below is out');
-assert.strictEqual(L.pitchState(120, 145, 175), 'out', 'far below is out');
-assert.strictEqual(L.pitchState(null, 145, 175), 'out', 'null is out');
-
-// Bounded near states are valid in every goal direction.
-for (const direction of ['up', 'down', 'center']) {
-  assert.strictEqual(L.pitchState(200, 85, 155, direction), 'out');
-  assert.strictEqual(L.pitchState(165, 85, 155, direction), 'near');
-}
 const range = L.pitchRange({low: 380, high: 420});
 assert(L.pitchFraction(400, range.min, range.max) < 1);
 assert(L.pitchFraction(700, 0, L.pitchRange({low:650, high:700}).max) < 1);
@@ -78,7 +62,7 @@ assert.strictEqual(L.pitchFraction(null, 100, 200), 0, 'null -> 0');
 const fb = L.createFeedbackDisplay({
   holdMs: 600,
   refreshMs: 150,
-  stateFor: (v) => L.pitchState(v, 145, 175),
+  stateFor: (v) => L.liveState(v, {low: 145, high: 175}, 1),
 });
 let v = fb.update(0, 160);
 assert.strictEqual(v.phase, 'live', 'first voiced frame is live');

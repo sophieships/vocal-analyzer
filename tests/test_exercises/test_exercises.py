@@ -204,6 +204,22 @@ def test_score_exercise_frame_reports_directional_pitch_misses() -> None:
     assert "above_target" in above.reasons
 
 
+@pytest.mark.parametrize(
+    ("exercise_id", "within_target", "reason"),
+    [("chant", False, "above_target"), ("constant-pitch", True, "target_met")],
+)
+def test_one_semitone_error_uses_the_exercise_scoring_tolerance(
+    exercise_id: str, within_target: bool, reason: str,
+) -> None:
+    score = score_exercise_frame(
+        _by_id(exercise_id), timestamp_s=0.0, voiced=True, f0_hz=190.703356985,
+    )
+
+    assert score.error == pytest.approx(10.703356985, abs=1e-9)
+    assert score.within_target is within_target
+    assert reason in score.reasons
+
+
 def test_pitch_exercise_unvoiced_frames_are_unscored() -> None:
     exercise = _by_id("constant-pitch")
 

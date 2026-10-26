@@ -1,10 +1,24 @@
 """Practice takes scored against the served pitch band: the goal dwell counts
-frames inside the raw inclusive band, with no near margin widening it, and a
-tracking-only profile scores nothing. The cases live in
+frames inside the raw inclusive band, with no near margin widening it; a
+pitch exercise's tolerance shapes the live verdict without adding dwell; and
+a tracking-only profile scores nothing. The cases live in
 ``tests/web_golden/practice_flow_target_cases.mjs`` and run with the rest of
 ``practice_flow.mjs`` through the ``flow`` fixture."""
 
 from __future__ import annotations
+
+
+def test_live_pitch_uses_exercise_tolerance_without_extending_dwell(flow) -> None:
+    assert flow["live_pitch_uses_exercise_tolerance"] == [
+        {"pill": "Near band", "dwell": 0},
+        {"pill": "Near band", "dwell": 0},
+        {"pill": "Out of band", "dwell": 0},
+        {"pill": "Near band", "dwell": 0},
+        {"pill": "In the target band", "dwell": 1},
+        {"pill": "In the target band", "dwell": 1},
+        {"pill": "In the target band", "dwell": 1},
+        {"pill": "Near band", "dwell": 0},
+    ]
 
 
 def test_goal_dwell_uses_raw_inclusive_band_for_one_second_of_frames(flow) -> None:

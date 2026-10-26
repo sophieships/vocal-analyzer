@@ -58,7 +58,7 @@ The app keeps scoring in every mode, so the recap is the same whichever you choo
 
 ## The gauges
 
-- **Live pitch:** the needle is your pitch now; the hollow tick is your median over the last 4 seconds. The arc is green inside the target band, amber within 12 Hz of either edge and blue further out.
+- **Live pitch:** the needle is your pitch now; the hollow tick is your median over the last 4 seconds. The arc is green inside the target band, amber within a semitone of either edge (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge) and blue further out.
 - **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded range showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score.
 - **Live pitch trace:** the last 8 seconds of pitch. Gaps mark moments where the pitch was uncertain; those moments don't count towards any score.
 
