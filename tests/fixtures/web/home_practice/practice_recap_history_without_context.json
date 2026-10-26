@@ -46,6 +46,7 @@
     }
   },
   "practice": {
+    "reveal": true,
     "target": {
       "low": 165,
       "high": 255

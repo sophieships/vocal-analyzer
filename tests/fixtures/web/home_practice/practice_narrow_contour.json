@@ -67,6 +67,7 @@
     }
   },
   "practice": {
+    "reveal": true,
     "exercise": "pitch-stair",
     "target": {
       "low": 165,

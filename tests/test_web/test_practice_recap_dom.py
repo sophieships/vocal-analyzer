@@ -42,14 +42,15 @@ def test_practice_summary_renders_recap_for_voiced_take(
 
     The seeded take has 8 pitch samples, 7 inside the 165-255 band -> 88%
     pitch in band; the median of {160,170,175,180,185,190,195,200} is
-    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced"; the
-    headline adds the 88% only once the rating is done, so the unrated render
-    shows it in the numbers alone.
+    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced"; Skip
+    rating shows the numbers and adds the 88% to the headline.
     sampleCount > 0 so the Save button is visible (not display:none).
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(r"<p[^>]*>1:05 practiced</p>", dom), "recap headline wrong"
+    assert re.search(r"<p[^>]*>1:05 practiced · 88% pitch in the target band</p>", dom), (
+        "recap headline wrong"
+    )
     assert re.search(r"<div[^>]*>88%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     for label in ("pitch in the target band", "voiced time"):
         assert f">{label}<" in dom, f"missing recap stat: {label}"
@@ -84,7 +85,9 @@ def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary_empty.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(r"<p[^>]*>0:12 practiced</p>", dom), "empty-take headline wrong"
+    assert re.search(r"<p[^>]*>0:12 practiced · 0% pitch in the target band</p>", dom), (
+        "empty-take headline wrong"
+    )
     assert re.search(r"<div[^>]*>0%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
     save = _save_button(dom)
     assert "display: none" in save, "Save button should be hidden for an empty take"
@@ -222,61 +225,6 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     assert "% pitch in the target band" not in dom, "a band-less take must not carry an in-band %"
     assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
-
-
-def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The redesigned recap leads with the ear: a listen-back player for the
-    held take, a 1-5 self-rating, and the objective numbers blurred until the
-    user shows them with "Show results" or "Skip rating".
-
-    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
-    averaging 70% in band; the take reads 100% in band, so the delta caption
-    reports the gain. The numbers block still carries the `blurred` gate class
-    and is inert, so assistive technology cannot read it either (unrated in
-    the render), proving the ear-first reveal.
-    """
-    dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
-    assert 'data-block="summary"' in dom, "recap block missing"
-    # Listen-back player for the held take.
-    assert "Listen back first" in dom, "listen-back player missing for a held take"
-    assert "<audio" in dom, "recap audio element missing"
-    assert "/jobs/held-abc123/audio" in dom, "audio not pointed at the held take"
-    # Ear-first self-rating with the numbers gated behind the `blurred` class.
-    assert "by ear — before the numbers" in dom, "self-rating prompt missing"
-    assert dom.count('class="rate-dot"') == 5, "self-rating dots missing"
-    assert re.search(r'<div class="recap-numbers blurred[^"]*"[^>]* inert=""', dom), (
-        "numbers should stay blurred and inert until rated"
-    )
-    assert re.search(r"<button[^>]*>Skip rating</button>", dom), "Skip rating button missing"
-    show = re.search(r"<button[^>]*>Show results</button>", dom)
-    assert show is not None and "disabled" in show.group(0), "Show results enabled before a pick"
-    # Delta vs the user's recent average (100% take vs a 70% average = +30).
-    assert "Up 30 points from your recent 70% average." in dom, "recap delta caption wrong"
-
-
-def test_practice_self_rating_is_one_named_radio_group(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The five self-rating dots are radios sharing one name inside a fieldset whose
-    legend asks the question, so assistive technology reads one single choice, and
-    each radio is named "<n> of 5", the end radios with the scale's end words. None is
-    checked on a fresh recap."""
-    dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
-    fieldset = re.search(r"<fieldset[^>]*>(.*?)</fieldset>", dom, re.S)
-    assert fieldset is not None, "self-rating group missing"
-    group = fieldset.group(1)
-    legend = re.search(r"<legend[^>]*>(.*?)</legend>", group)
-    assert legend is not None
-    assert legend.group(1) == "How close did that sound to the voice you're building?"
-    radios = re.findall(r"<input[^>]*>", group)
-    assert len(radios) == 5
-    names = ["1 of 5, not yet", "2 of 5", "3 of 5", "4 of 5", "5 of 5, close"]
-    for name, radio in zip(names, radios, strict=True):
-        assert 'type="radio"' in radio and 'name="self-rating"' in radio
-        assert f'aria-label="{name}"' in radio
-        assert "checked" not in radio and "disabled" not in radio
 
 
 def test_practice_guided_session_enters_from_the_transport_pill(

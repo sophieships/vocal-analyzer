@@ -46,6 +46,7 @@ export const TARGET_CASES = {
     const idle = snapshot(ctx);
     const gauge = gauges(ctx)[0];
     await ctx.takeToRecap();
+    await ctx.click(ctx.ui.skipRatingBtn);
     const recap = snapshot(ctx);
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);

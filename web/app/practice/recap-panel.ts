@@ -30,8 +30,7 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
     ui.recapAudio,
     ui.recapAudioGone,
   ] });
-  // The numbers, blurred until rated/skipped. summaryStats keeps its existing
-  // shape (finishSession fills it) so the objective read is unchanged.
+  // The numbers, blurred and empty until rated/skipped; recap-numbers.ts fills them on reveal.
   ui.summaryStats = el("div", { class: "w-full grid grid-cols-2 gap-x-10 gap-y-7 mt-5 text-center" });
   ui.recapDelta = el("p", { class: "text-fog2 text-sm mt-4 leading-relaxed", text: "" });
   // tabindex -1: Show results and Skip rating hide themselves and move focus here. inert: while

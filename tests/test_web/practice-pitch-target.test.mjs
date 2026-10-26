@@ -229,19 +229,32 @@ test('declining the offer, or a take under 2 s, leaves the default anchor unstep
   assert.deepEqual(c.patches, []);
 });
 
-test('before the rating, recaps that differ only in outcome offer the same actions and no module numbers', async t => {
+test('before the rating, recaps that differ only in outcome offer the same actions and the same DOM', async t => {
   const c = await setup(t);
   const actions = () => [...c.hooks.ui.main.querySelectorAll('button')].filter(node => !node.hidden && node.style.display !== 'none'
     && !node.closest('[inert]')).map(node => node.textContent);
+  // The recap's markup with each class list sorted: veiling toggles `blurred`, which moves it in the list.
+  const recap = () => {
+    const copy = c.hooks.ui.main.querySelector('[data-block="summary"]').cloneNode(true);
+    for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.className = [...node.classList].sort().join(' ');
+    return copy.outerHTML;
+  };
+  // A centred take, 80% within tolerance, that steps the target; then a bimodal take with none within.
   await qualifyingTake(c, 'take-1');
-  const stepping = actions();
-  assert.equal(c.hooks.ui.recapNumbers.lastElementChild.textContent, '');
+  const stepping = { actions: actions(), dom: recap() };
+  assert.doesNotMatch(stepping.dom, /\d%|cents|185\.3/);
+  await reveal(c);
+  const steppingShown = recap();
   await c.click(c.hooks.ui.discardBtn);
   await c.start();
   sing(c, [200, -300, false], [200, 300, false]);
   await c.stop('take-2');
-  assert.deepEqual(actions(), stepping);
-  assert.equal(c.hooks.ui.recapNumbers.lastElementChild.textContent, '');
+  assert.deepEqual({ actions: actions(), dom: recap() }, stepping);
+  await reveal(c);
+  const holdingShown = recap();
+  assert.notEqual(holdingShown, steppingShown);
+  assert.match(steppingShown, /80% within ±95 cents of the target/);
+  assert.match(holdingShown, /0% within ±95 cents of the target/);
 });
 
 test('the recap compares percent in target with comparable takes only', async t => {
@@ -255,11 +268,13 @@ test('the recap compares percent in target with comparable takes only', async t 
   c.hooks.state.practiceRecords = [record('r1', 60, ctx), other];
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-1');
+  await reveal(c);
   assert.equal(c.hooks.ui.recapDelta.textContent, 'Up 20 points from your recent 60% average.');
   await c.click(c.hooks.ui.discardBtn);
   await c.start();
   c.hooks.state.practiceRecords = [other];
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-2');
+  await reveal(c);
   assert.equal(c.hooks.ui.recapDelta.textContent, 'No earlier take with the same setup yet — this one starts the comparison.');
 });

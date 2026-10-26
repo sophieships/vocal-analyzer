@@ -4,6 +4,7 @@
     "practiceRecords": { "deleted_ids": [], "items": [] }
   },
   "practice": {
+    "reveal": true,
     "target": { "low": 165, "high": 255 },
     "durationSeconds": 30,
     "voicedSeconds": 20,
