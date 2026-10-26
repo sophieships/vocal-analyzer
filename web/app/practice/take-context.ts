@@ -2,6 +2,7 @@ import { validate, type Contracts } from '../application/contracts';
 import { definitionDigest, effectiveGoalFingerprint } from '../application/targets';
 import type { SegmentOptions } from './segments-logic';
 import { createSegmentMachine } from './segments-logic';
+import { chainFields } from './chain-position';
 
 type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type TakeContext = Contracts['TakeContext'];
@@ -26,7 +27,7 @@ export async function createTakeContext(exercise: Exercise | null, profile: Cont
         targets.targets.resonance?.low ?? null, targets.targets.resonance?.high ?? null,
         targets.target_directions.pitch ?? null, targets.target_directions.resonance ?? null, 1) },
     supplied: { sequence_id: sequenceId, start_segment_id: machine?.current().id ?? null, text_ids: machine?.current().shows_supplied_text ? [machine.current().id] : null,
-      chain_vowel: null, chain_index: null, chain_step: null },
+      ...chainFields(exercise, sequenceId, machine?.current().id ?? null) },
     feedback: { saved_mode: savedMode, intervals: machine?.intervals() ?? [], excluded_frames: 0 },
     sequence_outcome: machine?.outcome() ?? null, snapshot_source_record_id: null, assessment_id: null,
   });

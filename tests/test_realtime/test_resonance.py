@@ -244,3 +244,27 @@ def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
             pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
         deviations.append(_deviations_from_take_median(pcm / 32768.0, sample_rate_hz))
     assert np.percentile(np.concatenate(deviations), 90) <= LIVE_RESONANCE_TOLERANCE_HZ
+
+
+def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():
+    """Diagnostic for the live snapshot reference (#925): the same estimator does not give the
+    same bias at another pitch, so Practice asks for the same vowel at a similar pitch."""
+    pytest.importorskip("klattwerk")
+    from dataclasses import replace
+
+    from vocal_analyzer.synthesis import render_sketch, sketch_from_targets
+
+    base = sketch_from_targets(
+        {"low": 120, "high": 120}, {"low": 1000, "high": 1000}, vowel="u", duration_s=5
+    )
+    base = replace(base, vowel=None)
+    # True dispersion (2343 - 378) / 2 = 982.5 Hz at every pitch.
+    assert base.formants_hz[:3] == (378.0, 997.0, 2343.0)
+    medians = {}
+    for f0 in (110, 180):
+        with wave.open(io.BytesIO(render_sketch(replace(base, f0_hz=f0)))) as rendered:
+            sample_rate_hz = rendered.getframerate()
+            pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
+        estimates = _streamed_estimates(pcm / 32768.0, sample_rate_hz)
+        medians[f0] = float(np.median([e.formant_dispersion_hz for e in estimates]))
+    assert medians == {110: pytest.approx(964.4, abs=0.05), 180: pytest.approx(671.2, abs=0.05)}

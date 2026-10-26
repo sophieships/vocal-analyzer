@@ -22,6 +22,8 @@ test('Start persists context before packets; Next, feedback and Finish persist c
   assert.equal(client.storedAtStart.context.target.goal_low_hz, 165);
   assert.equal(client.storedAtStart.context.target.goal_high_hz, 255);
   assert.equal(client.storedAtStart.context.supplied.start_segment_id, 'four');
+  const { chain_vowel, chain_index, chain_step } = client.storedAtStart.context.supplied;
+  assert.deepEqual([chain_vowel, chain_index, chain_step], ['oo', 2, 4]);
   assert.equal(client.storedAtStart.context.feedback.intervals[0].end_s, null);
   const changed = plain(c.bodies.exercises);
   changed.items.find(ex => ex.id === 'phrase-read').targets = [{time_s: 0, value: 300}, {time_s: 9, value: 320}];

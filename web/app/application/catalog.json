@@ -865,7 +865,740 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
           "separation_policy": null,
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees each evening",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas each week",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "red bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds, then left",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs, then fresh bread",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came late today, they say",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name eight days straight",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom's hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot on top",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Mom's calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job like Mom's",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly over snow",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat alone",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "blue moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons in June",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou's cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou spoons cool soup at noon, too",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
@@ -1181,7 +1914,740 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
           "separation_policy": null,
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees each evening",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas each week",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "red bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds, then left",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs, then fresh bread",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came late today, they say",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name eight days straight",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom's hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot on top",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Mom's calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job like Mom's",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly over snow",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat alone",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "blue moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons in June",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou's cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou spoons cool soup at noon, too",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
@@ -1497,7 +2963,740 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
           "separation_policy": null,
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees each evening",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas each week",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "red bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds, then left",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs, then fresh bread",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came late today, they say",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name eight days straight",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom's hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot on top",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Mom's calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job like Mom's",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly over snow",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat alone",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "blue moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons in June",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou's cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou spoons cool soup at noon, too",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
@@ -1813,7 +4012,740 @@
           "schema_version": "exercise-definition-v2",
           "scoring_enabled": false,
           "separation_policy": null,
-          "sequences": [],
+          "sequences": [
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "see three trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "we see three green trees each evening",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in see",
+              "end": "stop",
+              "group": "chain-ee",
+              "id": "chain-ee-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "keep sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ee-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jean keeps sweet peas each week",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ee"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "red bed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Ben sent ten red beds, then left",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in bed",
+              "end": "stop",
+              "group": "chain-eh",
+              "id": "chain-eh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "eh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Fred fed Jen eggs, then fresh bread",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "eh"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "gray rain came late today, they say",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in day",
+              "end": "stop",
+              "group": "chain-ay",
+              "id": "chain-ay-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name today",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ay-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Jane gave the same name eight days straight",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ay"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom's hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Tom got a hot pot on top",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in father, in General American English; no r follows the vowel, because r moves the reading",
+              "end": "stop",
+              "group": "chain-ah",
+              "id": "chain-ah-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Mom's calm spa",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "ah-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Bob got a calm spa job like Mom's",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "ah"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "go home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Joe goes home slowly over snow",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in go",
+              "end": "stop",
+              "group": "chain-oh",
+              "id": "chain-oh-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oh-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Rose rows an old gold boat alone",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oh"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-1",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "blue moon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-1-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Sue drew two blue moons in June",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            },
+            {
+              "description": "as in too",
+              "end": "stop",
+              "group": "chain-oo",
+              "id": "chain-oo-2",
+              "segments": [
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-1",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-2",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-3",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-4",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou's cool soup at noon",
+                  "title": null
+                },
+                {
+                  "advance": "manual",
+                  "feedback": "default",
+                  "id": "oo-2-5",
+                  "instruction": "Chant it on one note first, then say it naturally.",
+                  "shows_supplied_text": false,
+                  "syllables": [],
+                  "text": "Lou spoons cool soup at noon, too",
+                  "title": null
+                }
+              ],
+              "start": "first",
+              "supplied_group": null,
+              "title": "oo"
+            }
+          ],
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
