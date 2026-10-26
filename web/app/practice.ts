@@ -16,6 +16,8 @@ import { createLibraryLoader } from './practice/library-loader';
 import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
+import { makeGauge, TRACE_LEN } from './practice/live-gauges';
+import { bandReading } from './band-status';
 import * as SP from './session-plan-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText, svgEl } from './shared/dom-helpers';
@@ -31,7 +33,7 @@ import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import { icon } from './components/icons';
 import { shell } from './shell';
-import { infoIcon, stopIcon } from './practice/icons';
+import { stopIcon } from './practice/icons';
 import { takeActivity } from './take-activity';
 import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
@@ -40,14 +42,8 @@ import { createGaugeDefs, RES_MAX, RES_MIN } from './practice/gauge-defs';
 
 const view = document.getElementById("practice-view")!;
 
-// Ring geometry: a 270° arc (A0→A1, i.e. 135°→405°); pitch maps linearly along it.
-var CX = 150, CY = 150, R = 120, A0 = 135, A1 = 405;
-// Trace length in packets: 8 s at the 20 ms packet cadence. One slot per
-// packet (null = unvoiced) so the x axis is wall time, not voiced frames.
-var TRACE_LEN = 400;
 var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
 var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
-var STATE_LABEL = { in: "In the target band", near: "Near band", out: "Out of band" };
 
 
 function clock(seconds: number) {
@@ -80,6 +76,7 @@ var state: PracticeState = {
   pitchSamples: [],
   dispersionSamples: [],
   trace: [],
+  resonanceTrace: [],
   live: null,
   heldJobId: null,
   startMs: 0,
@@ -194,7 +191,7 @@ function renderTargetAside() {
 
 // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
 // inside normal speech, pace the numeral/state so it stays readable, but
-// keep per-frame `raw` for the ring position so scales keep their instant
+// keep per-frame `raw` for the marker position so scales keep their instant
 // feel. stateFor reads the bands at call time through takeBands(), so band
 // edits apply between takes without rebuilding the reducers while a live
 // take keeps its frozen pair. Both reducers always run — the trace colour
@@ -202,16 +199,20 @@ function renderTargetAside() {
 var pitchDisplay = L.createFeedbackDisplay({
   holdMs: 600,
   refreshMs: 150,
-  // No band targeted → no verdict (the gauge shows the live value with a
-  // neutral "Live" pill, matching the resonance gauge's no-band behaviour).
+  // No band targeted → no verdict (the gauge's pill says "no band").
   stateFor: function (v) {
-    var band = takeBands().target;
-    var exercise = state.take ? state.takeDefinition : null;
-    return band ? L.liveState(
-      v, band, state.targets.near_margins.pitch, exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined
-    ) : null;
+    var reading = pitchReading(v);
+    return reading.state === "none" ? null : reading.state;
   },
 });
+// The live pitch against the take's band by the shared band-status rule. A pitch
+// exercise's tolerance widens the near reach, as it does for the take's scoring.
+function pitchReading(value: number | null) {
+  var exercise = state.take ? state.takeDefinition : null;
+  return bandReading("pitch", value, takeBands().target, "Hz", {
+    marginSt: state.targets.near_margins.pitch, tolerance: exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined,
+  });
+}
 // A faint "centre" marker alongside the live pitch needle: the running median
 // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
 // live to show contour — but the training outcome is where the median sits,
@@ -242,12 +243,15 @@ var voicingGate = L.createVoicingGate(2);
 var READOUT_MIN_GAP_MS = 600;
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
-var GAUGE_DEFS = createGaugeDefs({ takeBands, pitchDisplay, dispersionDisplay });
+var GAUGE_DEFS = createGaugeDefs({
+  state, takeBands, pitchReading, pitchDisplay, dispersionDisplay,
+  exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
+});
 // ── resonance display unit (display.resonance_unit) ──────────────────────────
 // The resonance gauge reads out formant dispersion in Hz by default (the
 // canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
 // never a 0–100 score) when the user picks it in Settings. Only presentation
-// changes — the ring geometry stays in Hz. The spoken live-region readout
+// changes — the gauge's axis stays in Hz. The spoken live-region readout
 // (ringReadout) shares these so it can't drift from the visible numeral+unit.
 function resonanceUnit() {
   var prefs = P && P.get ? P.get() : null;
@@ -261,13 +265,11 @@ function updateResUnitLabels() {
     : "Resonance target · formant dispersion";
 }
 // Re-apply the resonance unit to the already-built DOM after a Settings flip:
-// the gauges' unit labels, the aside target line and its section label. The
-// live numeral picks up the new unit on the next packet (idle gauges read
+// the gauges' units and band edges, the aside target line and its section label.
+// The live numeral picks up the new unit on the next packet (idle gauges read
 // "—"), so nothing here touches it.
 function applyResonanceUnit() {
-  state.gauges.forEach(function (g) {
-    if (g.unitLabel) g.unitLabel.textContent = gaugeUnitLabel(g.def, state.resonanceUnit);
-  });
+  state.gauges.forEach(function (g) { g.updateBand(); });
   updateResUnitLabels();
   if (ui.resTargetText) {
     ui.resTargetText.textContent = state.resonanceTarget
@@ -276,157 +278,6 @@ function applyResonanceUnit() {
 }
 
 // ── gauges ──────────────────────────────────────────────────────────────────
-function makeGauge(def: GaugeDefinition) {
-  var g = { def: def } as Gauge;
-  function ang(v: number) {
-    var range = def.key === "f0" ? L.pitchRange(takeBands().target) : { min: def.min, max: def.max };
-    return A0 + L.pitchFraction(v, range.min, range.max) * (A1 - A0);
-  }
-  // No inline max-width: .practice-ring (web/ui-src/input.css) owns the size so short
-  // viewports can shrink the ring (width: min(360px, 34vh)).
-  var svg = svgEl("svg", { viewBox: "0 0 300 300", class: "w-full", style: "height:auto" }) as SVGSVGElement;
-  svg.appendChild(svgEl("path", { class: "ring-track", d: L.describeArc(CX, CY, R, A0, A1) }));
-  g.svg = svg; g.ang = ang; g.geometry = { cx: CX, cy: CY, r: R, a0: A0, a1: A1 };
-  g.format = { numeral: value => gaugeNumeralText(def, value, state.resonanceUnit), unit: () => gaugeUnitLabel(def, state.resonanceUnit) };
-  g.band = svgEl("path", { class: "ring-band", d: "" });
-  // The spread of recent readings (p25..p75) for a posture gauge — drawn over
-  // the target band, under the marker, tinted by the verdict. Hidden for the
-  // live "level fill" (pitch) gauges.
-  g.uncertainty = svgEl("path", { class: "ring-uncertainty", d: "", visibility: "hidden" });
-  g.prog = svgEl("path", { class: "ring-prog", d: "", stroke: STATE_INK.out });
-  g.ind = svgEl("circle", { class: "ind", r: "9", fill: "var(--amber-ink)", stroke: "var(--ink)", "stroke-width": "3", cx: "0", cy: "0", visibility: "hidden" });
-  // Hollow "centre" tick: the running-median pitch, secondary to the needle.
-  g.ghost = svgEl("circle", { class: "ring-ghost", r: "5", cx: "0", cy: "0", visibility: "hidden" });
-  // Band-edge numerals just outside the arc (prototype): the ring says
-  // where the band IS, not only that one exists.
-  g.loLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--fog)", "text-anchor": "middle", visibility: "hidden" });
-  g.hiLabel = svgEl("text", { class: "mono", "font-size": "10", fill: "var(--fog)", "text-anchor": "middle", visibility: "hidden" });
-  svg.appendChild(g.band);
-  svg.appendChild(g.uncertainty);
-  svg.appendChild(g.prog);
-  svg.appendChild(g.ghost);
-  svg.appendChild(g.ind);
-  svg.appendChild(g.loLabel);
-  svg.appendChild(g.hiLabel);
-  g.hz = el("div", { class: "mono text-[2.4rem] font-700 leading-none", text: "—" });
-  g.pill = el("div", { class: "state-idle mt-2 text-sm font-700 tracking-wide uppercase", text: "Ready" });
-  // Title + an info affordance: a lower-case-i button whose tooltip explains
-  // what the gauge, marker, band and colours mean. Built per gauge, so it
-  // reads correctly for pitch-only, resonance-only, or both. Hover or keyboard
-  // focus reveals it (CSS :hover/:focus-within); role=tooltip + aria-describedby
-  // tie it to the button for screen readers.
-  var tipId = "gauge-tip-" + def.key;
-  g.tip = el("span", { class: "gauge-tip", attrs: { role: "tooltip", id: tipId }, text: def.info });
-  var infoBtn = el("button", {
-    class: "gauge-info",
-    attrs: { type: "button", "aria-label": "About the " + def.title + " gauge", "aria-describedby": tipId },
-    children: [infoIcon()],
-  });
-  // The ring is otherwise purely visual: a visually-hidden polite live region
-  // gives a screen reader the same held numeral + verdict the sighted user
-  // reads. sr-only keeps it out of layout; announceReadout() throttles its
-  // text to the display's hold-window cadence so it never floods per packet.
-  g.live = el("p", { class: "sr-only", attrs: { "aria-live": "polite" } });
-  g._lastReadout = "";  // last text announced (dedupe identical readings)
-  g._lastReadoutMs = 0; // wall time of that announcement (cadence throttle)
-  g.root = el("div", { class: "flex flex-col items-center w-full", children: [
-    el("div", { class: "gauge-info-wrap flex items-center gap-1.5 mb-4", children: [
-      el("p", { class: "kicker", text: def.title }),
-      infoBtn,
-      g.tip,
-    ] }),
-    el("div", { class: "relative practice-ring w-full", children: [
-      svg,
-      el("div", { class: "absolute inset-0 flex flex-col items-center justify-center", children: [
-        el("div", { class: "flex items-baseline gap-1", children: [
-          g.hz,
-          g.unitLabel = el("span", { class: "text-fog2 text-sm", text: gaugeUnitLabel(def, state.resonanceUnit) }),
-        ] }),
-        g.pill,
-      ] }),
-    ] }),
-    g.live,
-  ] });
-
-  g.updateBand = function () {
-    var band = def.band ? def.band() : null;
-    g.band.setAttribute(
-      "d",
-      band ? L.describeArc(CX, CY, R, ang(band.low), ang(band.high)) : ""
-    );
-    const edges: Array<[SVGTextElement, number | null]> = [[g.loLabel, band && band.low], [g.hiLabel, band && band.high]];
-    edges.forEach(function (pair) {
-      var node = pair[0], value = pair[1];
-      if (value == null) {
-        node.setAttribute("visibility", "hidden");
-        return;
-      }
-      var pt = L.polar(CX, CY, R + 22, ang(value));
-      node.setAttribute("x", pt.x.toFixed(1));
-      node.setAttribute("y", (pt.y + 3).toFixed(1));
-      node.textContent = String(Math.round(value));
-      node.setAttribute("visibility", "visible");
-    });
-  };
-
-  g.renderIdle = function (label: string) {
-    setText(g.hz, "—");
-    setClass(g.pill, "state-idle mt-2 text-sm font-700 tracking-wide uppercase");
-    setText(g.pill, label);
-    setAttr(g.prog, "d", "");
-    setAttr(g.uncertainty, "visibility", "hidden");
-    setAttr(g.ghost, "visibility", "hidden");
-    setAttr(g.ind, "visibility", "hidden");
-  };
-
-  g.render = function (o: GaugeOptions) {
-    if (o.phase === "idle") {
-      // A calm resting state after the hold window — not a 50 Hz flash to
-      // N/A on every unvoiced packet.
-      g.renderIdle(state.running ? "Listening" : "Ready");
-      return;
-    }
-    var st = o.state;
-    var fill = st ? STATE_INK[st] : "var(--amber-ink)";
-    setText(g.hz, gaugeNumeralText(def, o.numeral, state.resonanceUnit));
-    setClass(g.pill, (st ? "state-" + st : "state-idle") + " mt-2 text-sm font-700 tracking-wide uppercase");
-    setText(g.pill, o.label || (st ? STATE_LABEL[st] : "Live"));
-    setAttr(g.ind, "fill", fill);
-    setAttr(g.ind, "visibility", "visible");
-    if (o.marker != null) {
-      // Position is per-frame while voiced (pitch) or the settled median
-      // (resonance); during a pitch hold marker is null so it stays frozen.
-      var pt = L.polar(CX, CY, R, ang(o.marker));
-      setAttr(g.ind, "cx", pt.x.toFixed(1));
-      setAttr(g.ind, "cy", pt.y.toFixed(1));
-    }
-    if (o.band && o.band.lo != null && o.band.hi != null) {
-      // Posture gauge: show where recent readings spread, not a level fill —
-      // an honest "around here, ± this much" for a low-confidence estimate.
-      setAttr(g.uncertainty, "d", L.describeArc(CX, CY, R, ang(o.band.lo), ang(o.band.hi)));
-      setAttr(g.uncertainty, "stroke", fill);
-      setAttr(g.uncertainty, "visibility", "visible");
-      setAttr(g.prog, "d", "");
-    } else {
-      // Gesture gauge: fill the arc up to the live position (the scale feel).
-      setAttr(g.uncertainty, "visibility", "hidden");
-      setAttr(g.prog, "stroke", fill);
-      if (o.marker != null) setAttr(g.prog, "d", L.describeArc(CX, CY, R, A0, ang(o.marker)));
-    }
-    if (o.ghost != null) {
-      var gp = L.polar(CX, CY, R, ang(o.ghost));
-      setAttr(g.ghost, "cx", gp.x.toFixed(1));
-      setAttr(g.ghost, "cy", gp.y.toFixed(1));
-      setAttr(g.ghost, "visibility", "visible");
-    } else {
-      setAttr(g.ghost, "visibility", "hidden");
-    }
-  };
-
-  registry.call('onGaugeBuilt', g, def, state);
-  return g;
-}
-
 // Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
 // gauge render contract: the indicator tracks the live per-frame position
 // (`raw`) while the numeral/state stay paced.
@@ -456,17 +307,18 @@ function rollingOpts(view: L.RollingView): GaugeOptions {
   };
 }
 
-// Mirror the gauge's held numeral + verdict into its polite live region, but
+// Mirror the gauge's held numeral + status phrase into its polite live region, but
 // only a genuinely new reading and no more than once per hold window — the
 // paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
 // calm summary, not every refresh. The string shaping is pure
-// (practice-logic.ts ringReadout); this half owns the DOM write + the cadence throttle.
+// (practice-logic.ts gaugeReadout); this half owns the DOM write + the cadence throttle.
 function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   if (!g.live) return;
   // Share the visible numeral+unit so the spoken line can't drift from what the
-  // ring shows (dispersion Hz or the derived VTL cm).
+  // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
   var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
-  var text = L.ringReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), o.state || null, o.label || null, state.running);
+  var verdict = o.label || g.def.reading(o.numeral ?? null).text;
+  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, state.running);
   // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
   var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
@@ -503,7 +355,7 @@ function rebuildGauges() {
   if (!ui.gaugesRow) return;
   state.gauges = state.gaugeFields
     .filter(function (f) { return GAUGE_DEFS[f]; })
-    .map(function (f) { return makeGauge(GAUGE_DEFS[f]); });
+    .map(function (f) { return makeGauge(GAUGE_DEFS[f], state); });
   while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
   ui.gaugesRow.className = "w-full grid gap-8 justify-items-center "
     + (state.gauges.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1");
@@ -1313,6 +1165,7 @@ function clearSessionPanel() {
   state.pitchSamples = [];
   state.dispersionSamples = [];
   state.trace = [];
+  state.resonanceTrace = [];
   state.heldJobId = null;
   state.startMs = 0;
   state.stoppedAtMs = 0;
@@ -1654,6 +1507,8 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   var pitchView = pitchDisplay.update(nowMs, voicedF0);
   var centerView = pitchCenter.update(nowMs, scoredPitchF0);
   var dispView = dispersionDisplay.update(nowMs, disp);
+  state.resonanceTrace.push(dispView.phase === "idle" ? null : dispView.value);
+  if (state.resonanceTrace.length > TRACE_LEN) state.resonanceTrace.shift();
   if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
   // Contour accumulation is also per packet (packet.exercise =
   // ExerciseFrameScore): every frame's verdict and observed point must be

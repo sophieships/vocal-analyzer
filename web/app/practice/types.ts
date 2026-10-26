@@ -3,6 +3,8 @@ import type * as L from '../practice-logic';
 import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
+import type { LiveGauge, LiveScale } from '../components/live-gauge';
+import type { BandReading } from '../components/status-pill';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -11,15 +13,18 @@ export type Recap = {
   recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
-export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number; band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>};
+export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number;
+  band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>;
+  /** A value read against the gauge's band, by the shared band-status rule. */
+  reading(value: number | null): BandReading;
+  /** The band, near boundary, contour and fallback that set the gauge's domain. */
+  scale(): LiveScale;
+  /** The trace samples, oldest first, one per packet; null is a gap. */
+  trace(): ReadonlyArray<number | null>};
 export type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
 export interface Gauge {
-  def: GaugeDefinition;
-  band: SVGPathElement; uncertainty: SVGPathElement; prog: SVGPathElement;
-  ind: SVGCircleElement; ghost: SVGCircleElement; loLabel: SVGTextElement; hiLabel: SVGTextElement;
-  hz: HTMLDivElement; pill: HTMLDivElement; tip: HTMLSpanElement; live: HTMLParagraphElement; root: HTMLDivElement; unitLabel: HTMLSpanElement;
-  svg: SVGSVGElement; ang(value: number): number;
-  geometry: {cx: number; cy: number; r: number; a0: number; a1: number};
+  def: GaugeDefinition; view: LiveGauge;
+  hz: HTMLElement; pill: HTMLElement; tip: HTMLSpanElement; live: HTMLParagraphElement; root: HTMLDivElement;
   format: {numeral(value: number | null | undefined): string; unit(): string};
   _lastReadout: string; _lastReadoutMs: number;
   updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
@@ -33,7 +38,7 @@ export interface PracticeState {
   sequenceId?: string; segmentCursors: Map<string, number>;
   libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
-  pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>;
+  pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>; resonanceTrace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
   heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];

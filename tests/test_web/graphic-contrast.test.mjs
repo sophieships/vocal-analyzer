@@ -13,9 +13,6 @@ const GRAPHICS = [
   // Shipped Practice and Studio graphics, on the --ink page.
   { name: 'Practice contour target path', fg: ['--fog-2'], bg: ['--ink'], dark: 5.21, light: 4.72 },
   { name: 'Practice contour trace and its dot', fg: ['--amber-ink'], bg: ['--ink'], dark: 10.24, light: 4.53 },
-  { name: 'Practice ring marker, inside', fg: ['--mint-ink'], bg: ['--ink'], dark: 11.43, light: 5.43 },
-  { name: 'Practice ring marker, near or unscored', fg: ['--amber-ink'], bg: ['--ink'], dark: 10.24, light: 4.53 },
-  { name: 'Practice ring marker, outside', fg: ['--azure'], bg: ['--ink'], dark: 6.90, light: 4.25 },
   { name: 'Studio meter band on its rail', fg: ['--fog-2'], bg: ['--line'], dark: 3.83, light: 3.75 },
   { name: 'Studio meter value dot in its ink ring', fg: ['--amber-ink'], bg: ['--ink'], dark: 10.24, light: 4.53 },
   // Band-scale (Practice recap): the value dot and the connector to the band, on the --ink page.
@@ -28,6 +25,15 @@ const GRAPHICS = [
   { name: 'Live pitch trace on the gauge bed', fg: ['--metric-pitch-line'], bg: ['--surface-0', '--gauge-bed'], dark: 9.92, light: 4.30 },
   // Dark draws no zone edge (--gauge-zone-edge is transparent there).
   { name: 'Live zone edge on the gauge bed', fg: ['--gauge-zone-edge'], bg: ['--surface-0', '--gauge-bed'], light: 6.47 },
+  // Live gauge (Practice): the marker dot, the band edge to reach and the personal reference.
+  { name: 'Live pitch marker on the gauge bed', fg: ['--metric-pitch-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 9.92, light: 5.90 },
+  { name: 'Live pitch marker on the inside zone', fg: ['--metric-pitch-ink'], bg: ['--status-in-fill'], dark: 5.27, light: 4.26 },
+  { name: 'Live pitch marker on the zone outside it', fg: ['--metric-pitch-ink'], bg: ['--surface-2'], dark: 7.94, light: 4.77 },
+  { name: 'Live resonance marker on the gauge bed', fg: ['--metric-resonance-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 10.60, light: 6.64 },
+  { name: 'Live resonance trace on the gauge bed', fg: ['--metric-resonance-line'], bg: ['--surface-0', '--gauge-bed'], dark: 10.60, light: 3.91 },
+  { name: 'Live band edge to reach, near', fg: ['--status-near-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 8.76, light: 5.87 },
+  { name: 'Live band edge to reach, out', fg: ['--status-out-ink'], bg: ['--surface-0', '--gauge-bed'], dark: 8.37, light: 6.40 },
+  { name: 'Personal reference line on the gauge bed', fg: ['--text-2'], bg: ['--surface-0', '--gauge-bed'], dark: 8.76, light: 7.42 },
 ];
 
 function flatten(tokens, stack) {

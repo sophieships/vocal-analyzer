@@ -7,7 +7,7 @@ import { bandReading } from '../band-status';
 import { bandScale } from '../components/band-scale';
 import type { Contracts } from '../application/contracts';
 import type * as L from '../practice-logic';
-import { PITCH_MAX, PITCH_MIN, RES_MAX, RES_MIN } from './gauge-defs';
+import { PITCH_MAX, PITCH_MIN, RES_MAX, RES_MIN, RESONANCE_NO_BAND } from './gauge-defs';
 import { resonanceText } from './resonance-unit';
 
 export interface RecapScaleInput {
@@ -26,7 +26,7 @@ export function recapScales(input: RecapScaleInput): HTMLElement[] {
       reading: bandReading('pitch', medianPitch, pitchBand, 'Hz', { marginSt: margins.pitch }), fallback: { min: PITCH_MIN, max: PITCH_MAX } }),
     bandScale({ metric: 'resonance', size: 'standing', label: 'Median live resonance', value: medianDispersion, band: resonanceBand, unit: 'Hz',
       reading: bandReading('resonance', medianDispersion, resonanceBand, 'Hz',
-        { marginSt: margins.resonance, noBand: 'no band: live resonance is a rougher estimate' }),
+        { marginSt: margins.resonance, noBand: RESONANCE_NO_BAND }),
       fallback: { min: RES_MIN, max: RES_MAX }, format: hz => resonanceText(hz, input.resonanceUnit) }),
   ];
 }

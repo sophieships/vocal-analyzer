@@ -12,9 +12,9 @@
 import { live_resonance_estimator } from '../application/catalog.json';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
-import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
+import { el, setText } from '../shared/dom-helpers';
 import { currentChain } from './chain-position';
-import { announcement, caption, pinChoices, sameTask, shape, taskOf, taskText,
+import { announcement, caption, mark, pinChoices, sameTask, taskOf, taskText,
   type Reference, type SavedTake, type Task, type ValueFormat } from './snapshot-reference';
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
@@ -24,8 +24,6 @@ let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
 let cached: { records: readonly SavedTake[]; key: string; choices: ReturnType<typeof pinChoices> } | null = null;
-const arc = svgEl('path', { class: 'ring-snapshot', d: '', 'aria-hidden': 'true' });
-const tick = svgEl('line', { class: 'ring-snapshot-tick', 'aria-hidden': 'true' });
 const control = (text: string, onClick: () => void) => el('button', { class: 'btn-ghost rounded-lg px-3 h-8 text-xs',
   text, attrs: { type: 'button' }, on: { click: onClick } });
 const takeBtn = control('Snapshot', () => setReference(live()));
@@ -39,7 +37,7 @@ const panel = el('div', { class: 'snapshot-controls mt-3 w-full', children: [
   el('div', { class: 'flex flex-wrap items-center justify-center gap-2', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
   captionText, reasonText,
   el('p', { class: 'text-xs text-fog2 mt-1 text-center leading-relaxed',
-    text: 'Experimental reading: compare the same vowel at a similar pitch. The grey arc shows how much the reading varied.' }),
+    text: 'Experimental reading: compare the same vowel at a similar pitch. The grey band shows how much the reading varied.' }),
   announcer,
 ] });
 
@@ -65,7 +63,7 @@ function pinned(source: 'saved' | 'exploration'): Reference | null {
   const { matched, other } = choices();
   const record = source === 'saved' ? matched : other;
   return record && { source, median: record.median_dispersion_hz!, recordId: record.id,
-    takenAt: record.timestamp ? dateLabel(record.timestamp) : null, task: taskOf(record) };
+    takenAt: record.timestamp ? dateLabel(record.timestamp) : null, task: taskOf(record), audio: !!record.session_id };
 }
 
 function setReference(next: Reference | null) {
@@ -77,11 +75,7 @@ function setReference(next: Reference | null) {
 
 function sync() {
   if (!gauge) return;
-  const drawn = shape(reference, gauge.ang, gauge.geometry);
-  setAttr(arc, 'd', drawn?.arc ?? '');
-  setAttr(arc, 'visibility', drawn?.arc ? 'visible' : 'hidden');
-  for (const [name, at] of Object.entries(drawn?.tick ?? {})) setAttr(tick, name, at);
-  setAttr(tick, 'visibility', drawn ? 'visible' : 'hidden');
+  gauge.view.setReference(mark(reference, live_resonance_estimator));
   setText(captionText, caption(reference, gauge.format as ValueFormat));
   const { matched, other, reason } = choices();
   // sync runs on every live repaint, so each property is written only when it changes.
@@ -100,8 +94,6 @@ registerPracticeModule({
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
-    built.svg.insertBefore(arc, built.uncertainty);
-    built.svg.insertBefore(tick, built.uncertainty);
     built.root.append(panel);
     sync();
   },

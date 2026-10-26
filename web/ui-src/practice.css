@@ -1,6 +1,6 @@
 /*
  * Practice surface components: the guided session in the transport bar, the fadeable
- * feedback modes, the ear-first recap and the feedback ring with its live trace.
+ * feedback modes and the ear-first recap.
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
@@ -103,9 +103,9 @@
       opacity 0.4s ease,
       filter 0.4s ease;
   }
-  /* Glance dims the gauges (hover-to-peek); the tallies keep running. */
+  /* Glance dims the gauges to 30% (hover-to-peek); the zone still changes and the tallies keep running. */
   .va-practice[data-fb="glance"] .gauge-zone {
-    opacity: 0.28;
+    opacity: 0.3;
     filter: saturate(0.4);
   }
   .va-practice[data-fb="glance"] .gauge-zone:hover {
@@ -235,62 +235,6 @@
     }
   }
 
-  /* — feedback ring + live trace (Practice) — */
-  .ring-track {
-    stroke: var(--line);
-    fill: none;
-    stroke-width: 12;
-    stroke-linecap: round;
-  }
-  .ring-band {
-    stroke: color-mix(in srgb, var(--mint) 40%, transparent);
-    fill: none;
-    stroke-width: 12;
-    stroke-linecap: round;
-  }
-  .ring-prog {
-    fill: none;
-    stroke-width: 12;
-    stroke-linecap: round;
-    transition: stroke 0.25s;
-  }
-  /* The spread of recent resonance readings (p25..p75) — a translucent segment
-     of the ring, verdict-tinted (stroke set inline), so the track and the mint
-     target band still read through it. Honest width for a low-confidence,
-     posture-not-gesture estimate. */
-  .ring-uncertainty {
-    fill: none;
-    stroke-width: 12;
-    stroke-linecap: round;
-    opacity: 0.32;
-    transition:
-      stroke 0.25s,
-      d 0.25s;
-  }
-  .ind {
-    transition: fill 0.25s;
-  }
-  /* The running-median pitch "centre" marker — a hollow tick that reads as
-     secondary to the solid live needle. Central tendency, not the live value. */
-  .ring-ghost {
-    fill: none;
-    stroke: var(--fog-2);
-    stroke-width: 2.5;
-    transition: stroke 0.25s;
-  }
-  /* The live snapshot reference (web/app/practice/resonance-snapshot.ts): neutral grey, never a
-     verdict colour. The spread is a rim just outside the ring track; the median tick crosses both. */
-  .ring-snapshot {
-    fill: none;
-    stroke: var(--fog);
-    stroke-width: 6;
-    opacity: 0.7;
-  }
-  .ring-snapshot-tick {
-    stroke: var(--fog);
-    stroke-width: 3;
-    stroke-linecap: round;
-  }
   .snapshot-controls .btn-ghost:disabled {
     opacity: 0.5;
     cursor: not-allowed;
@@ -303,7 +247,7 @@
   .chain-prompt-text {
     font-size: 1.5rem;
   }
-  /* The step row's copy of the resonance value is for phones, where the ring can fall below a long
+  /* The step row's copy of the resonance value is for phones, where the gauge can fall below a long
      step; it follows the gauge's feedback mode, so Glance and Blind hide it with the number. */
   .chain-live {
     display: none;
@@ -322,7 +266,7 @@
   }
   /* Gauge info affordance: a quiet "i" button whose tooltip explains the gauge.
      The tip reveals on hover or keyboard focus of the wrapper, sits above other
-     ring layers (z-index), and never steals pointer events. */
+     gauge layers (z-index), and never steals pointer events. */
   .gauge-info-wrap {
     position: relative;
   }

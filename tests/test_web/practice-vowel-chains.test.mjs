@@ -13,7 +13,7 @@ async function setup(t, records = []) {
   c.M.application.listPracticeRecords = async () => ({ items: records });
   await c.activate();
   await c.pick('resonance-target');
-  // The resonance ring, as the gauge picker saves it.
+  // The resonance gauge alone in the ring block, as the gauge picker saves it.
   c.bodies.preferences.layout = { practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] };
   await c.M.prefs.patch({ layout: c.bodies.preferences.layout });
   await drain();
@@ -91,26 +91,33 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   const take = (id, hz, timestamp, more = {}) => ({ id, median_dispersion_hz: hz, timestamp, dispersion_estimator: catalog.live_resonance_estimator,
     exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel: null, chain_index: null, chain_step: null, ...more });
   const { c, doc, button } = await setup(t, [
-    take('ee-old', 1100, '2026-10-01T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1 }),
+    take('ee-old', 1100, '2026-10-01T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, session_id: 'job-ee-old' }),
     take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, dispersion_estimator: 'lpc_v0' }),
     take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
   ]);
   const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);
   const caption = () => doc.querySelector('.snapshot-caption').textContent;
+  // The reference on the resonance gauge's value axis: its line, its label and the live spread.
+  const ref = () => ({ line: !doc.querySelector('.lg-ref').hidden, variant: doc.querySelector('.lg-ref').getAttribute('data-variant'),
+    label: doc.querySelector('.lg-ref-label').textContent, spread: !doc.querySelector('.lg-ref-spread').hidden });
+  assert.equal(ref().line, false);
   await c.click(button('ee see'));
   assert.equal(control('Snapshot').disabled, true);
   await c.click(control('Pin matching take'));
   assert.match(caption(), /^Live snapshot reference · saved take from .+ · ee, step 1 · 1100 Hz$/);
-  assert.equal(doc.querySelector('.ring-snapshot-tick').getAttribute('visibility'), 'visible');
-  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('visibility'), 'hidden');
+  assert.deepEqual(ref(), { line: true, variant: 'saved', spread: false,
+    label: `1100 Hz · saved take · ee, step 1 · read by ${catalog.live_resonance_estimator}` });
   await c.click(control('Pin another take (exploration)'));
   assert.match(caption(), /^Exploration, not your current task · saved take · oo, step 1 · 900 Hz$/);
+  // The oo take was kept without its audio: the mark says so and draws apart from a playable one.
+  assert.deepEqual(ref(), { line: true, variant: 'unavailable', spread: false,
+    label: `900 Hz · exploration, audio unavailable · oo, step 1 · read by ${catalog.live_resonance_estimator}` });
   await c.click(button('More complex'));
   assert.equal(control('Pin matching take').disabled, true);
   assert.equal(doc.querySelector('.snapshot-controls p:nth-of-type(2)').textContent, 'Pin needs a saved take of ee, step 2.');
   await c.click(control('Clear'));
   assert.equal(caption(), '');
-  assert.equal(doc.querySelector('.ring-snapshot-tick').getAttribute('visibility'), 'hidden');
+  assert.equal(ref().line, false);
 });
 
 test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
@@ -129,12 +136,11 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await sing([1160, 1200, 1180, 1170, 1190, 1180]);
   await c.click(control('Snapshot'));
   assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
-  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('visibility'), 'visible');
+  assert.equal(doc.querySelector('.lg-ref-spread').hidden, false);
   // The step row repeats the gauge's value for a phone, hidden from assistive technology.
   const live = doc.querySelector('[data-block="chain_prompt"] .chain-live');
   assert.equal(live.textContent, 'resonance 1180 Hz');
   assert.equal(live.getAttribute('aria-hidden'), 'true');
-  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('class'), 'ring-snapshot');
   await c.stop('first');
   await c.click(c.hooks.ui.discardBtn);
   await c.click(button('oo too'));

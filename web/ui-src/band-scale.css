@@ -1,7 +1,8 @@
 /*
- * The band-scale and the status pill (DESIGN-COMPONENTS.md §4), built by
- * web/app/components/band-scale.ts and status-pill.ts. Geometry per size comes from the
- * --bs-* tokens; positions along the rail are inline left/width percentages.
+ * The band-scale, its live variant and the status pill (DESIGN-COMPONENTS.md §4), built by
+ * web/app/components/band-scale.ts, live-gauge.ts, personal-reference.ts and status-pill.ts.
+ * Geometry per size comes from the --bs-* tokens; positions are inline percentages (left/width
+ * along a rail, top/height up the live gauge).
  */
 @layer components {
   .va-band-scale {
@@ -162,5 +163,158 @@
   .va-status-pill[data-status="out"] {
     background: var(--status-out-fill);
     color: var(--status-out-ink);
+  }
+
+  /* — the live variant: the same parts stood upright, higher values higher — */
+  .va-gauge {
+    --lg-hue: var(--metric-pitch-ink);
+    --lg-line: var(--metric-pitch-line);
+    display: grid;
+    gap: var(--space-2);
+    width: 100%;
+    color: var(--text-2);
+  }
+  .va-gauge[data-metric="resonance"] {
+    --lg-hue: var(--metric-resonance-ink);
+    --lg-line: var(--metric-resonance-line);
+  }
+  .va-gauge__readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: center;
+    gap: var(--space-1) var(--space-2);
+  }
+  .lg-value {
+    color: var(--lg-hue);
+    font: 700 2.4rem / 1 var(--va-font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .lg-unit,
+  .lg-overflow,
+  .va-gauge__foot {
+    font-size: 0.8125rem;
+  }
+  .lg-overflow {
+    color: var(--text-1);
+    font-weight: 600;
+  }
+  .va-gauge__foot {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .lg-plot {
+    position: relative;
+    height: clamp(14rem, 40vh, 26rem);
+    background: var(--gauge-bed);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .lg-zone,
+  .lg-target,
+  .lg-spread,
+  .lg-ref,
+  .lg-ref-spread,
+  .lg-guide {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
+  .lg-zone {
+    background: var(--surface-2);
+    transition: background-color var(--dur-fill) var(--ease), box-shadow var(--dur-fill) var(--ease);
+  }
+  .lg-zone[data-inside] {
+    background: var(--status-in-fill);
+    box-shadow: inset 0 0 0 1.5px var(--gauge-zone-edge);
+  }
+  /* The band edge to reach, 4 px across the width, in the near or out colour. */
+  .lg-target {
+    height: 4px;
+    margin-top: -2px;
+    background: var(--status-out-ink);
+  }
+  .lg-target[data-status="near"] {
+    background: var(--status-near-ink);
+  }
+  .lg-edge {
+    position: absolute;
+    left: var(--space-2);
+    padding-inline: var(--space-1);
+    color: var(--text-3);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    transform: translateY(-100%);
+  }
+  .lg-edge + .lg-edge {
+    transform: none;
+  }
+  .lg-spread {
+    background: color-mix(in srgb, var(--lg-line) 22%, transparent);
+  }
+  .lg-trace {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .lg-trace-line {
+    fill: none;
+    stroke: var(--lg-line);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: var(--bs-live-trace-alpha);
+  }
+  .lg-guide {
+    height: 2px;
+    margin-top: -1px;
+    background: var(--lg-line);
+    opacity: var(--bs-live-guide-alpha);
+  }
+  .lg-marker,
+  .lg-center {
+    position: absolute;
+    left: 86%;
+    box-sizing: border-box;
+    border-radius: var(--radius-pill);
+    transform: translate(-50%, -50%);
+  }
+  .lg-marker {
+    width: var(--bs-live-dot);
+    height: var(--bs-live-dot);
+    background: var(--lg-hue);
+    border: 3px solid var(--gauge-marker-ring);
+  }
+  /* The recent median beside the live dot: hollow, so it reads as secondary. */
+  .lg-center {
+    width: 12px;
+    height: 12px;
+    margin-left: calc(var(--bs-live-dot) / 2 + 10px);
+    border: 2.5px solid var(--text-3);
+  }
+  /* A personal reference is neutral: text colour, never a status or metric colour. */
+  .lg-ref {
+    height: 0;
+    border-top: 2px solid var(--text-2);
+  }
+  .lg-ref[data-variant="unavailable"] {
+    border-top-style: dashed;
+  }
+  .lg-ref-spread {
+    background: color-mix(in srgb, var(--text-2) 14%, transparent);
+  }
+  .lg-ref-label {
+    position: absolute;
+    left: var(--space-2);
+    right: var(--space-2);
+    transform: translateY(-100%);
+    color: var(--text-2);
+    font-size: 0.75rem;
+    text-align: right;
+    overflow-wrap: anywhere;
   }
 }

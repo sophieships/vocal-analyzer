@@ -70,18 +70,17 @@ test('a deferred reload resolves once it runs after the take', async t => {
   assert.equal(settled, 2);
 });
 
-test('onGaugeBuilt receives the ring, its angle mapping, geometry and formatter', async t => {
+test('onGaugeBuilt receives the live gauge, its domain and formatter', async t => {
   const c = await boot(t);
   const gauges = [];
-  c.hooks.registry.registerPracticeModule({ id: 'arc', onGaugeBuilt(gauge, def) { gauges.push([gauge, def]); } });
+  c.hooks.registry.registerPracticeModule({ id: 'axis', onGaugeBuilt(gauge, def) { gauges.push([gauge, def]); } });
   await c.activate();
   const [gauge, def] = gauges.find(([, def]) => def.key === 'f0');
-  assert.equal(gauge.svg.tagName.toLowerCase(), 'svg');
-  assert.equal(gauge.band.ownerSVGElement, gauge.svg);
-  assert.deepEqual(plain(gauge.geometry), { cx: 150, cy: 150, r: 120, a0: 135, a1: 405 });
+  assert.equal(gauge.root.contains(gauge.view.root), true);
   c.hooks.state.target = { low: 240, high: 280 };
-  const [low, mid, high] = [240, 260, 280].map(hz => gauge.ang(hz));
-  assert.ok(135 <= low && low < mid && mid < high && high <= 405, `arc angles ${[low, mid, high]}`);
+  gauge.updateBand();
+  // 240-280 is 40 wide: 200-320; its 1 semitone near boundary, 226.5-296.7, lies inside.
+  assert.deepEqual(plain(gauge.view.domain()), { min: 200, max: 320 });
   assert.equal(gauge.format.unit(), def.unit);
   assert.equal(gauge.format.numeral(null), '—');
   assert.equal(gauge.format.numeral(190), '190');

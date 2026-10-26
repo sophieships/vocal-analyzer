@@ -2,17 +2,19 @@
  * The live snapshot reference's rules: which saved take Pin may use, and how a reference reads and
  * draws. Pure, so the DOM half (resonance-snapshot.ts) and its tests share them.
  */
-import * as L from '../practice-logic';
+import type { ReferenceMark } from '../components/personal-reference';
 
 export interface SavedTake {
   id: string; median_dispersion_hz?: number | null; timestamp?: string | null;
   dispersion_estimator?: string | null; chain_vowel?: string | null; chain_step?: number | null;
+  /** The saved analysis of the take's audio; null when the take was kept without it. */
+  session_id?: string | null;
 }
 export interface Task { vowel: string | null; step: number | null }
 export type Reference =
   | { source: 'none' }
   | { source: 'live'; median: number; lo: number | null; hi: number | null; task: Task; pitchHz: number | null }
-  | { source: 'saved' | 'exploration'; median: number; recordId: string; takenAt: string | null; task: Task };
+  | { source: 'saved' | 'exploration'; median: number; recordId: string; takenAt: string | null; task: Task; audio: boolean };
 export interface ValueFormat { numeral(value: number): string; unit(): string }
 
 export const taskOf = (record: SavedTake): Task => ({ vowel: record.chain_vowel ?? null, step: record.chain_step ?? null });
@@ -55,13 +57,15 @@ export function announcement(reference: Reference, format: ValueFormat): string 
   return (reference.source === 'live' ? 'Set ' : 'Pinned ') + caption(reference, format) + varied;
 }
 
-/** The arc over the frozen spread (a live reference only), just outside the ring track, and the tick at the median. */
-export function shape(reference: Reference, ang: (v: number) => number, geometry: { cx: number; cy: number; r: number }) {
-  if (reference.source === 'none') return null;
-  const { cx, cy, r } = geometry;
-  const arc = reference.source === 'live' && reference.lo !== null && reference.hi !== null
-    ? L.describeArc(cx, cy, r + 12, ang(reference.lo), ang(reference.hi)) : '';
-  const [inner, outer] = [L.polar(cx, cy, r - 15, ang(reference.median)), L.polar(cx, cy, r + 15, ang(reference.median))];
-  return { arc, tick: { x1: inner.x.toFixed(1), y1: inner.y.toFixed(1), x2: outer.x.toFixed(1), y2: outer.y.toFixed(1) } };
+/** The reference as the live gauge draws it on its value axis, naming its source, task and `estimator`. */
+export function mark(reference: Reference, estimator: string): ReferenceMark {
+  if (reference.source === 'none') return { variant: 'none' };
+  const labels = { task: taskText(reference.task), estimator: 'read by ' + estimator };
+  if (reference.source === 'live') {
+    const spread = reference.lo !== null && reference.hi !== null ? { low: reference.lo, high: reference.hi } : null;
+    return { variant: 'live', value: reference.median, spread, source: 'snapshot', ...labels };
+  }
+  const source = reference.source === 'exploration' ? 'exploration' : 'saved take';
+  return reference.audio ? { variant: 'saved', value: reference.median, spread: null, source, ...labels }
+    : { variant: 'unavailable', value: reference.median, spread: null, source: source + ', audio unavailable', ...labels };
 }
-
