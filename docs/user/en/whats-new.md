@@ -11,6 +11,7 @@ Changes that affect what you see or what you can compare, newest first.
 ## October 2026
 
 - The installed app and the browser version open an older report against the same profile: the one it was analyzed with, with the bands in force at the time. The line under the headline says when your current profile or bands differ and offers **Re-present with current profile** ([Your older recordings](/docs/goal#your-older-recordings)).
+- Practice's take recap draws the median pitch and the median live resonance as a dot on a scale with your band, with the same words Studio and Home use. The scale spans your band plus one band width on each side; a value beyond it sits at the end of the scale and keeps its number, marked **above the scale** or **below the scale**. Live resonance shows **no band: live resonance is a rougher estimate** outside a resonance exercise.
 - The installed app keeps every practice record until you delete it; it used to keep the newest 500. Practice records move to `practice.db` in the data folder, and the app copies the older practice files into it when it starts.
 - Deleting a practice record on Home also removes the browser's unsaved copy of its take, and the unsaved-recordings list no longer offers a take whose record was deleted. In the browser version, an interrupted Practice take and an interrupted recording are each offered once.
 - When the browser blocks site storage, the installed app's Practice still records and saves takes and says **This browser blocks site storage. An unsaved take is lost if the page closes.**
