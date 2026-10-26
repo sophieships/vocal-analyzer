@@ -17,7 +17,8 @@ export const TARGET_CASES = {
       await ctx.pick("phrase-read");
       await ctx.startTake();
       await ctx.sing([f0, f0]);
-      results.push({ pill: gauges(ctx)[0].pill, dwell: ctx.state.inTargetS });
+      const [pitch] = gauges(ctx);
+      results.push({ pill: pitch.pill, status: pitch.status, dwell: ctx.state.inTargetS });
       closeWindow(ctx.window);
     }
     return results;

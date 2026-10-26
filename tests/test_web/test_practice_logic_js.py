@@ -346,12 +346,6 @@ assert.strictEqual(L.percentDelta(55, 62).direction, 'down', 'below average -> d
 assert.strictEqual(L.percentDelta(62.5, 62).direction, 'flat', 'within deadband -> flat');
 assert.strictEqual(L.percentDelta(null, 62), null, 'null current -> null');
 
-// describeArc / polar are well-formed
-const d = L.describeArc(150, 150, 120, 135, 405);
-assert.ok(/^M [\d.]+ [\d.]+ A 120 120 0 [01] 0 [\d.]+ [\d.]+$/.test(d), 'arc path shape: ' + d);
-const pt = L.polar(150, 150, 120, 90); // 90deg from top = right side
-assert.ok(Math.abs(pt.x - 270) < 0.001 && Math.abs(pt.y - 150) < 0.001, 'polar at 90deg');
-
 // levelLabel: -inf / null / NaN read as a quiet humanized state, not jargon
 assert.deepStrictEqual(L.levelLabel(-13.94), { text: '-13.9 dBFS', quiet: false });
 assert.deepStrictEqual(L.levelLabel(-Infinity), { text: 'waiting for input', quiet: true });
@@ -398,37 +392,23 @@ syncSched('x');
 syncSched('y');
 assert.deepStrictEqual(syncFlushed, ['x', 'y'], 'no rAF -> flush each call synchronously');
 
-// ── ringReadout: the practice ring's spoken (aria-live) readout ─────────────
-// A voiced reading: title + numeral + unit + the lower-cased verdict word.
+// ── gaugeReadout: a live gauge's spoken (aria-live) readout ─────────────────
+// A voiced reading: title + numeral + unit + the pill's status phrase.
 assert.strictEqual(
-  L.ringReadout('Live pitch', 180, 'Hz', 'in', null, true),
-  'Live pitch 180 Hz, in the target band', 'in-target reads title, value, verdict'
+  L.gaugeReadout('Live pitch', 180, 'Hz', 'inside your band', true),
+  'Live pitch 180 Hz, inside your band', 'reads title, value, phrase'
 );
 assert.strictEqual(
-  L.ringReadout('Live pitch', 210, 'Hz', 'near', null, true),
-  'Live pitch 210 Hz, near band', 'near verdict'
-);
-assert.strictEqual(
-  L.ringReadout('Live pitch', 120, 'Hz', 'out', null, true),
-  'Live pitch 120 Hz, out of band', 'out verdict'
-);
-// A label (resonance's "Stabilizing…" stage) overrides the verdict word.
-assert.strictEqual(
-  L.ringReadout('Resonance', 1400, 'Hz', null, 'Stabilizing…', true),
-  'Resonance 1400 Hz, Stabilizing…', 'label overrides the verdict'
-);
-// A value with no verdict and no label (an untargeted metric) falls back to "live".
-assert.strictEqual(
-  L.ringReadout('Resonance', 1400, 'Hz', null, null, true),
-  'Resonance 1400 Hz, live', 'no verdict/label -> live'
+  L.gaugeReadout('Resonance', 1400, 'Hz', 'Stabilizing…', true),
+  'Resonance 1400 Hz, Stabilizing…', 'a stage label reads in place of the phrase'
 );
 // Idle (numeral null): a resting word, and it tracks whether a take is running.
 assert.strictEqual(
-  L.ringReadout('Live pitch', null, 'Hz', null, null, true),
+  L.gaugeReadout('Live pitch', null, 'Hz', '', true),
   'Live pitch, listening', 'running + idle -> listening'
 );
 assert.strictEqual(
-  L.ringReadout('Live pitch', null, 'Hz', null, null, false),
+  L.gaugeReadout('Live pitch', null, 'Hz', '', false),
   'Live pitch, ready', 'stopped + idle -> ready'
 );
 

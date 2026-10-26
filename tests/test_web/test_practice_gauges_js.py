@@ -45,7 +45,7 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
     score pitch only."""
     case = flow["resonance_readouts"]
     pitch, _ = case["idle"]
-    assert (pitch["lo"], pitch["hi"], pitch["edgesHidden"]) == ("165", "255", False)
+    assert (pitch["lo"], pitch["hi"], pitch["edgesHidden"]) == ("165 Hz", "255 Hz", False)
     assert case["aside"] == "1175\u20131300 Hz"
     live_pitch, live_resonance = case["liveHz"]
     assert live_pitch["numeral"] == "200"
@@ -57,20 +57,21 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
 
 def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
     """A resonance band is targeted (1175-1300 Hz) and the settled live value
-    (1230 Hz) sits inside it, yet the resonance gauge draws no target arc or
-    edge numerals and gives no in/near/out verdict, on screen or spoken, while
-    the pitch gauge keeps its band and verdict. The page says once why."""
+    (1230 Hz) sits inside it, yet the resonance gauge draws no zone or edge
+    numerals and gives no in/near/out verdict, on screen or spoken, while the
+    pitch gauge keeps its band and verdict. The page says once why."""
     case = flow["resonance_readouts"]
     idle_pitch, idle_resonance = case["idle"]
     live_pitch, live_resonance = case["liveHz"]
-    assert idle_pitch["targetArc"] != ""
+    assert idle_pitch["zoneShown"] is True
     for gauge in (idle_resonance, live_resonance):
-        assert gauge["targetArc"] == ""
+        assert gauge["zoneShown"] is False
         assert gauge["edgesHidden"] is True
-    assert live_resonance["pill"] == "Live"
-    assert live_resonance["spoken"].endswith(", live")
-    assert live_pitch["pill"] != "Live"
-    assert not live_pitch["spoken"].endswith(", live")
+    no_band = "no band: live resonance is a rougher estimate"
+    assert (live_resonance["pill"], live_resonance["status"]) == (no_band, "none")
+    assert live_resonance["spoken"] == "Live resonance · dispersion 1230 Hz, " + no_band
+    assert (live_pitch["pill"], live_pitch["status"]) == ("inside your band", "in")
+    assert live_pitch["spoken"] == "Live pitch 200 Hz, inside your band"
     assert case["notComparableMentions"] == 1
 
 

@@ -1190,7 +1190,7 @@
 /* ===================================================================
  * Overrides of the utilities an element carries. These rules restyle
  * elements whose markup also sets the same properties with Tailwind
- * utilities (the Practice ring's `w-full`, the Practice bar's `top-16`),
+ * utilities (the Practice bar's `top-16`),
  * so a components-layer rule would lose to them. They
  * sit in the utilities layer after the generated utilities, where the
  * later rule wins at equal specificity.

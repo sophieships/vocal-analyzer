@@ -1,8 +1,8 @@
-// The live snapshot reference's rules: which saved take Pin uses, and what its caption and
-// announcement say (web/app/practice/snapshot-reference.ts).
+// The live snapshot reference's rules: which saved take Pin uses, what its caption and
+// announcement say, and which gauge mark it becomes (web/app/practice/snapshot-reference.ts).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { announcement, caption, pinChoices, shape, type Reference, type SavedTake } from '../../web/app/practice/snapshot-reference';
+import { announcement, caption, mark, pinChoices, type Reference, type SavedTake } from '../../web/app/practice/snapshot-reference';
 
 const LIVE = 'live_lpc_f1_f3_v1';
 const hz = { numeral: (v: number) => String(Math.round(v)), unit: () => 'Hz' };
@@ -43,7 +43,7 @@ test('Pin defaults to the take of the current vowel and step; another task is on
 test('the shown unit leaves eligibility alone: Hz is checked before it is converted', () => {
   const records = [take('a', 1100, '2026-10-01T10:00:00Z')];
   assert.equal(pinChoices(records, LIVE, none).matched?.id, 'a');
-  const saved: Reference = { source: 'saved', median: 1100, recordId: 'a', takenAt: 'Oct 1', task: none };
+  const saved: Reference = { source: 'saved', median: 1100, recordId: 'a', takenAt: 'Oct 1', task: none, audio: true };
   assert.equal(caption(saved, hz), 'Live snapshot reference · saved take from Oct 1 · no vowel chain · 1100 Hz');
   assert.equal(caption(saved, cm), 'Live snapshot reference · saved take from Oct 1 · no vowel chain · 15.9 cm');
 });
@@ -56,18 +56,23 @@ test('a live snapshot names the vowel, step and pitch it was taken at, whatever 
 });
 
 test('an exploration pin says it is not the current task', () => {
-  const ref: Reference = { source: 'exploration', median: 900, recordId: 'oo', takenAt: null, task: { vowel: 'oo', step: 2 } };
+  const ref: Reference = { source: 'exploration', median: 900, recordId: 'oo', takenAt: null, task: { vowel: 'oo', step: 2 }, audio: true };
   assert.equal(caption(ref, hz), 'Exploration, not your current task · saved take · oo, step 2 · 900 Hz');
   assert.equal(announcement({ source: 'none' }, hz), 'Snapshot reference cleared');
 });
 
-test('a saved reference draws a tick only; a live one adds the spread arc outside the track', () => {
-  const ang = (v: number) => v / 10;
-  const geometry = { cx: 150, cy: 150, r: 120 };
-  const saved = shape({ source: 'saved', median: 900, recordId: 'a', takenAt: null, task: none }, ang, geometry);
-  // 90 degrees from the top is due right: the tick spans r - 15 to r + 15 on y = 150.
-  assert.deepEqual(saved, { arc: '', tick: { x1: '255.0', y1: '150.0', x2: '285.0', y2: '150.0' } });
-  const live = shape({ source: 'live', median: 900, lo: 0, hi: 900, task: none, pitchHz: null }, ang, geometry);
-  assert.match(live!.arc, /^M 282(\.0+)? 150/);
-  assert.equal(shape({ source: 'none' }, ang, geometry), null);
+test('each reference becomes a mark naming its source, task and estimator', () => {
+  const ee = { vowel: 'ee', step: 2 };
+  const saved = { source: 'saved', median: 900, recordId: 'a', takenAt: null, task: ee } as const;
+  const labels = { task: 'ee, step 2', estimator: 'read by ' + LIVE };
+  assert.deepEqual(mark({ ...saved, audio: true }, LIVE), { variant: 'saved', value: 900, spread: null, source: 'saved take', ...labels });
+  // A saved take kept without its audio stays readable but says the audio is gone.
+  assert.deepEqual(mark({ ...saved, audio: false }, LIVE),
+    { variant: 'unavailable', value: 900, spread: null, source: 'saved take, audio unavailable', ...labels });
+  assert.deepEqual(mark({ ...saved, source: 'exploration', audio: false }, LIVE),
+    { variant: 'unavailable', value: 900, spread: null, source: 'exploration, audio unavailable', ...labels });
+  // A live snapshot keeps the spread its reading had.
+  assert.deepEqual(mark({ source: 'live', median: 1100, lo: 1080, hi: 1130, task: ee, pitchHz: 180 }, LIVE),
+    { variant: 'live', value: 1100, spread: { low: 1080, high: 1130 }, source: 'snapshot', ...labels });
+  assert.deepEqual(mark({ source: 'none' }, LIVE), { variant: 'none' });
 });

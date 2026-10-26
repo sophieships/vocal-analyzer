@@ -1,0 +1,154 @@
+// The live gauge and the personal reference on its value axis (web/app/components/live-gauge.ts,
+// personal-reference.ts), read with bandReading (web/app/band-status.ts). Positions are `top`
+// percentages, 0 % at the domain's maximum; expected numbers are worked by hand.
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { liveGauge, type LiveFrame } from '../../web/app/components/live-gauge';
+import { bandReading } from '../../web/app/band-status';
+
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+Object.assign(globalThis, { document: new JSDOM('<body></body>').window.document });
+
+const PITCH_FALLBACK = { min: 80, max: 280 };
+const hz = { numeral: (v: number) => String(Math.round(v)), unit: () => 'Hz' };
+
+function pitchGauge(band: { low: number; high: number } | null, contour: { low: number; high: number } | null = null) {
+  const gauge = liveGauge({ metric: 'pitch', ...hz });
+  const near = band ? bandReading('pitch', null, band, 'Hz', { marginSt: 1 }).near : null;
+  gauge.setScale({ band, near, contour, fallback: PITCH_FALLBACK });
+  const frame = (value: number, more: Partial<LiveFrame> = {}): LiveFrame =>
+    ({ value, marker: value, reading: bandReading('pitch', value, band, 'Hz', { marginSt: 1 }), trace: '', window: 'last 8 s', ...more });
+  return { gauge, frame };
+}
+
+const q = (gauge: { root: HTMLElement }, selector: string) => gauge.root.querySelector<HTMLElement>(selector)!;
+const read = (gauge: { root: HTMLElement }) => ({
+  value: q(gauge, '.lg-value').textContent,
+  cue: q(gauge, '.lg-overflow').hidden ? null : q(gauge, '.lg-overflow').textContent,
+  pill: q(gauge, '.va-status-pill').textContent,
+  status: gauge.root.getAttribute('data-status'),
+  marker: q(gauge, '.lg-marker').style.top,
+  overflow: q(gauge, '.lg-marker').getAttribute('data-overflow'),
+});
+
+test('a steady goal holds the D10 domain: 165-255 Hz draws 75-345 with the zone at the band', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  assert.deepEqual(gauge.domain(), { min: 75, max: 345 });
+  // The zone runs from 255 Hz, (345 - 255) / 270 = 33.33 % from the top, down to 165 Hz at 66.67 %.
+  const zone = q(gauge, '.lg-zone');
+  assert.deepEqual([zone.hidden, zone.style.top, zone.style.height], [false, '33.33%', '33.33%']);
+  assert.deepEqual([...gauge.root.querySelectorAll('.lg-edge')].map(edge => edge.textContent), ['255 Hz', '165 Hz']);
+  assert.equal(q(gauge, '.lg-range').textContent, '75 Hz to 345 Hz');
+  gauge.render(frame(210));
+  // 210 Hz sits (345 - 210) / 270 = 50 % from the top.
+  assert.deepEqual(read(gauge), { value: '210', cue: null, pill: 'inside your band', status: 'in', marker: '50%', overflow: null });
+  assert.equal(zone.hasAttribute('data-inside'), true);
+  assert.equal(q(gauge, '.lg-target').hidden, true);
+  assert.equal(q(gauge, '.lg-guide').style.top, '50%');
+});
+
+test('outside the band the edge to reach lights in the near or out colour', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  gauge.render(frame(160));
+  const target = q(gauge, '.lg-target');
+  // 160 Hz is 5 Hz under 165, inside the near reach down to 155.74 Hz; the low edge is at 66.67 %.
+  assert.deepEqual([read(gauge).pill, target.hidden, target.style.top, target.getAttribute('data-status')],
+    ['near your band, 5 Hz under', false, '66.67%', 'near']);
+  assert.equal(q(gauge, '.lg-zone').hasAttribute('data-inside'), false);
+  gauge.render(frame(300));
+  // 300 Hz is 45 Hz over 255, past the near reach (270.16 Hz): the high edge at 33.33 % in the out colour.
+  assert.deepEqual([read(gauge).pill, target.style.top, target.getAttribute('data-status')], ['45 Hz over your band', '33.33%', 'out']);
+});
+
+test('600 and 900 Hz both pin to the top and each keeps its own number', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  gauge.render(frame(600));
+  assert.deepEqual(read(gauge), { value: '600', cue: 'above the scale', pill: '345 Hz over your band', status: 'out', marker: '0%', overflow: 'over' });
+  gauge.render(frame(900));
+  assert.deepEqual(read(gauge), { value: '900', cue: 'above the scale', pill: '645 Hz over your band', status: 'out', marker: '0%', overflow: 'over' });
+  gauge.render(frame(30));
+  assert.deepEqual(read(gauge), { value: '30', cue: 'below the scale', pill: '135 Hz under your band', status: 'out', marker: '100%', overflow: 'under' });
+});
+
+test('a narrow custom goal widens the gauge to its near boundary', () => {
+  // 145-146 Hz: 145 / 2^(1/12) = 136.861775 and 146 * 2^(1/12) = 154.681612.
+  const { gauge } = pitchGauge({ low: 145, high: 146 });
+  const { min, max } = gauge.domain();
+  assert.deepEqual([min.toFixed(6), max.toFixed(6)], ['136.861775', '154.681612']);
+});
+
+test('without a goal the gauge draws no zone, uses the fallback and says no band', () => {
+  const { gauge, frame } = pitchGauge(null);
+  gauge.render(frame(180));
+  // The 80-280 fallback: 180 Hz is (280 - 180) / 200 = 50 % from the top.
+  assert.deepEqual(read(gauge), { value: '180', cue: null, pill: 'no band', status: 'none', marker: '50%', overflow: null });
+  assert.equal(q(gauge, '.lg-zone').hidden, true);
+  assert.equal(q(gauge, '.lg-target').hidden, true);
+});
+
+test('a moving contour freezes its own domain, draws no zone and labels its captured time', () => {
+  // A glide prescribed 160-220 Hz with its tolerance: the envelope 150-230 Hz is the whole domain.
+  const { gauge, frame } = pitchGauge({ low: 150, high: 230 }, { low: 150, high: 230 });
+  assert.deepEqual(gauge.domain(), { min: 150, max: 230 });
+  assert.equal(q(gauge, '.lg-zone').hidden, true);
+  gauge.render(frame(190, { window: '0:12 captured', trace: 'M 0 50 L 86 50' }));
+  // 190 Hz is (230 - 190) / 80 = 50 % from the top.
+  assert.deepEqual([read(gauge).marker, q(gauge, '.lg-window').textContent], ['50%', '0:12 captured']);
+  assert.equal(gauge.root.querySelector('.lg-trace-line')!.getAttribute('d'), 'M 0 50 L 86 50');
+  assert.equal(q(gauge, '.lg-target').hidden, true);
+});
+
+test('a live reference at 1100 Hz stays put while a 1200 Hz observation moves', () => {
+  const gauge = liveGauge({ metric: 'resonance', ...hz });
+  gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
+  gauge.setReference({ variant: 'live', value: 1100, spread: { low: 1050, high: 1150 }, source: 'snapshot', task: 'ee, step 1', estimator: 'read by lpc' });
+  const reading = bandReading('resonance', 1200, null, 'Hz', { noBand: 'no band: live resonance is a rougher estimate' });
+  const at = (value: number) => gauge.render({ value, marker: value, reading, trace: '', window: 'last 8 s' });
+  const line = q(gauge, '.lg-ref');
+  // 1100 Hz is (1600 - 1100) / 1200 = 41.67 % from the top; 1200 Hz is 33.33 % and 1300 Hz 25 %.
+  at(1200);
+  assert.deepEqual([line.style.top, read(gauge).marker], ['41.67%', '33.33%']);
+  at(1300);
+  assert.deepEqual([line.style.top, read(gauge).marker], ['41.67%', '25%']);
+  assert.equal(read(gauge).pill, 'no band: live resonance is a rougher estimate');
+  // The spread 1050-1150 Hz runs from 37.5 % to 45.83 %.
+  const spread = q(gauge, '.lg-ref-spread');
+  assert.deepEqual([spread.hidden, spread.style.top, spread.style.height], [false, '37.5%', '8.33%']);
+  assert.equal(q(gauge, '.lg-ref-label').textContent, '1100 Hz · snapshot · ee, step 1 · read by lpc');
+});
+
+test('no reference draws nothing, and a saved take without audio draws apart from a playable one', () => {
+  const gauge = liveGauge({ metric: 'resonance', ...hz });
+  gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
+  const line = q(gauge, '.lg-ref');
+  assert.deepEqual([line.hidden, q(gauge, '.lg-ref-label').hidden], [true, true]);
+  const saved = { value: 1000, spread: null, source: 'saved take', task: 'ee, step 1', estimator: 'read by lpc' };
+  gauge.setReference({ variant: 'saved', ...saved });
+  assert.deepEqual([line.hidden, line.getAttribute('data-variant'), q(gauge, '.lg-ref-spread').hidden], [false, 'saved', true]);
+  gauge.setReference({ variant: 'unavailable', ...saved, source: 'saved take, audio unavailable' });
+  assert.deepEqual([line.hidden, line.getAttribute('data-variant')], [false, 'unavailable']);
+  assert.equal(q(gauge, '.lg-ref-label').textContent, '1000 Hz · saved take, audio unavailable · ee, step 1 · read by lpc');
+  gauge.setReference({ variant: 'none' });
+  assert.equal(line.hidden, true);
+});
+
+test('resonance is placed by canonical Hz and only then shown in cm', () => {
+  // VTL cm = 17500 / Hz: 1000 Hz reads 17.5 cm, the 400 Hz floor 43.8 cm and the 1600 Hz top 10.9 cm.
+  const gauge = liveGauge({ metric: 'resonance', numeral: v => (17500 / v).toFixed(1), unit: () => 'cm' });
+  gauge.setScale({ band: null, near: null, contour: null, fallback: { min: 400, max: 1600 } });
+  gauge.render({ value: 1000, marker: 1000, reading: bandReading('resonance', 1000, null, 'cm'), trace: '', window: 'last 8 s' });
+  // 1000 Hz is (1600 - 1000) / 1200 = 50 % from the top whatever the unit on show.
+  assert.deepEqual([read(gauge).value, q(gauge, '.lg-unit').textContent, read(gauge).marker], ['17.5', 'cm', '50%']);
+  assert.equal(q(gauge, '.lg-range').textContent, '43.8 cm to 10.9 cm');
+});
+
+test('idle hides the marker, guide, target and spread and shows the resting word', () => {
+  const { gauge, frame } = pitchGauge({ low: 165, high: 255 });
+  gauge.render(frame(300, { spread: { low: 280, high: 320 }, center: 290 }));
+  assert.deepEqual(['.lg-marker', '.lg-guide', '.lg-target', '.lg-spread', '.lg-center'].map(s => q(gauge, s).hidden), [false, false, false, false, false]);
+  gauge.idle('Listening');
+  assert.deepEqual(['.lg-marker', '.lg-guide', '.lg-target', '.lg-spread', '.lg-center'].map(s => q(gauge, s).hidden), [true, true, true, true, true]);
+  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['—', 'Listening', 'none']);
+});

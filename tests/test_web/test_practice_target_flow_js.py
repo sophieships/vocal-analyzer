@@ -10,14 +10,14 @@ from __future__ import annotations
 
 def test_live_pitch_uses_exercise_tolerance_without_extending_dwell(flow) -> None:
     assert flow["live_pitch_uses_exercise_tolerance"] == [
-        {"pill": "Near band", "dwell": 0},
-        {"pill": "Near band", "dwell": 0},
-        {"pill": "Out of band", "dwell": 0},
-        {"pill": "Near band", "dwell": 0},
-        {"pill": "In the target band", "dwell": 1},
-        {"pill": "In the target band", "dwell": 1},
-        {"pill": "In the target band", "dwell": 1},
-        {"pill": "Near band", "dwell": 0},
+        {"pill": "near your band, 4 Hz under", "status": "near", "dwell": 0},
+        {"pill": "near your band, 4 Hz under", "status": "near", "dwell": 0},
+        {"pill": "4 Hz under your band", "status": "out", "dwell": 0},
+        {"pill": "at the edge of your band", "status": "near", "dwell": 0},
+        {"pill": "at the edge of your band", "status": "in", "dwell": 1},
+        {"pill": "at the edge of your band", "status": "in", "dwell": 1},
+        {"pill": "at the edge of your band", "status": "in", "dwell": 1},
+        {"pill": "at the edge of your band", "status": "near", "dwell": 0},
     ]
 
 

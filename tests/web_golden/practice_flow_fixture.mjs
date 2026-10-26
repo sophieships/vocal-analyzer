@@ -315,17 +315,21 @@ export function snapshot(ctx) {
 }
 
 export function gauges(ctx) {
-  return ctx.state.gauges.map((g) => ({
-    title: g.def.title,
-    numeral: text(g.hz),
-    unit: text(g.unitLabel),
-    lo: text(g.loLabel),
-    hi: text(g.hiLabel),
-    edgesHidden: g.loLabel.getAttribute("visibility") === "hidden",
-    targetArc: g.band.getAttribute("d"),
-    pill: text(g.pill),
-    spoken: text(g.live),
-  }));
+  return ctx.state.gauges.map((g) => {
+    const [hi, lo] = [...g.root.querySelectorAll(".lg-edge")];
+    return {
+      title: g.def.title,
+      numeral: text(g.hz),
+      unit: text(g.root.querySelector(".lg-unit")),
+      lo: text(lo),
+      hi: text(hi),
+      edgesHidden: lo.hidden && hi.hidden,
+      zoneShown: !g.root.querySelector(".lg-zone").hidden,
+      pill: text(g.pill),
+      status: g.view.root.getAttribute("data-status"),
+      spoken: text(g.live),
+    };
+  });
 }
 
 export function lastRecord(ctx) {

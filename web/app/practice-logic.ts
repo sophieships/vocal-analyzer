@@ -162,12 +162,11 @@ export function createRollingEstimate(opts: { maxAgeMs?: number; minSamples?: nu
 
   return { update: update, reset: reset };
 }
-var READOUT_VERDICT = { in: "in the target band", near: "near band", out: "out of band" };
-export function ringReadout(title: string, numeral: string | number | null, unit: string, stateKey: FeedbackState | null, label: string | null, running: boolean) {
+/** A live gauge's spoken readout: its title, the number and unit on show, and its status phrase. */
+export function gaugeReadout(title: string, numeral: string | number | null, unit: string, verdict: string, running: boolean) {
   if (numeral == null) {
     return title + ", " + (running ? "listening" : "ready");
   }
-  var verdict = label || (stateKey ? READOUT_VERDICT[stateKey] : null) || "live";
   return title + " " + numeral + " " + unit + ", " + verdict;
 }
 export function nextReadout(prev: Readout | null, text: string, nowMs: number, minGapMs: number) {
@@ -353,10 +352,6 @@ export function takeQuality(take: { durationS: number; voicedS: number; clipping
   }
   return { kind: "fine", reason: null };
 }
-export function polar(cx: number, cy: number, r: number, angleDeg: number) {
-  var a = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) };
-}
 export function createFrameScheduler<T>(raf: ((callback: () => void) => unknown) | null | undefined, flush: (payload: T) => void) {
   var pending = false;
   var latest: T;
@@ -370,13 +365,4 @@ export function createFrameScheduler<T>(raf: ((callback: () => void) => unknown)
       flush(latest);
     });
   };
-}
-export function describeArc(cx: number, cy: number, r: number, a0: number, a1: number) {
-  var start = polar(cx, cy, r, a1);
-  var end = polar(cx, cy, r, a0);
-  var largeArc = a1 - a0 <= 180 ? "0" : "1";
-  return (
-    "M " + start.x.toFixed(2) + " " + start.y.toFixed(2) +
-    " A " + r + " " + r + " 0 " + largeArc + " 0 " + end.x.toFixed(2) + " " + end.y.toFixed(2)
-  );
 }
