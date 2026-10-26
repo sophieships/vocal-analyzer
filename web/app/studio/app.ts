@@ -27,6 +27,7 @@ import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {audioPrivacy} from '../audio-privacy';
 import {startAnalysisWithinCap} from '../application/audio-length';
+import {lengthCapAsk} from '../length-cap-notice';
 import {retryFailedJob, uploadQueue} from '../upload-queue';
 import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import type {AnalysisReport, Contracts} from '../application/contracts';
@@ -57,6 +58,7 @@ fileInput.accept = UPLOAD_ACCEPT;
 fileInput.multiple = true;
 const loadingBar = element<HTMLElement>('loading-bar');
 const studioStatusRegion = element<HTMLElement>('studio-status');
+const askAboutLength = lengthCapAsk(node => studioStatusRegion.after(node));
 const studioStatus = createStudioStatus({
   region: studioStatusRegion,
   text: element<HTMLElement>('status-text'),
@@ -269,7 +271,6 @@ function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
   const label = studioLibrary.labelOf(sessionId) || (opts && opts.errored ? 'failed analysis' : 'recording');
   pendingDeletes.defer({
     keys: ['session:' + sessionId],
-    kind: 'recording',
     label,
     hide() {
       const at = studioLibrary.indexOf(sessionId);
@@ -442,7 +443,7 @@ async function handleFile(file: File) {
   eventGeneration += 1;
 
   try {
-    const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), message => window.confirm(message));
+    const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), askAboutLength);
     if (!data) {
       setStatus('Upload cancelled.');
       showLoading(false);
@@ -758,7 +759,7 @@ transcript.onSeek((time) => {
 });
 
 function updateTimeDisplay() {
-  timeDisplay.textContent = formatTime(audio.currentTime) + ' / ' + formatTime(audio.duration);
+  timeDisplay.textContent = scrubLogic.clockText(audio.currentTime) + ' / ' + scrubLogic.clockText(audio.duration);
   updateScrub();
 }
 
@@ -773,15 +774,8 @@ function updateScrub() {
   scrubEl.setAttribute('aria-valuenow', String(Math.round(audio.currentTime || 0)));
   scrubEl.setAttribute(
     'aria-valuetext',
-    formatTime(audio.currentTime) + ' of ' + formatTime(duration)
+    scrubLogic.clockText(audio.currentTime) + ' of ' + scrubLogic.clockText(duration)
   );
-}
-
-function formatTime(s: number) {
-  if (!s || isNaN(s)) return '00:00';
-  const m = Math.floor(s / 60);
-  const sec = Math.floor(s % 60);
-  return m.toString().padStart(2, '0') + ':' + sec.toString().padStart(2, '0');
 }
 
 

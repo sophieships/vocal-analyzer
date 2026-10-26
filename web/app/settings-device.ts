@@ -3,6 +3,7 @@
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import * as DL from './packages/device-logic';
+import { confirmSheet } from './components/confirm-sheet';
 import { downloadBlob, el, errorMessage } from './shared/dom-helpers';
 import { createPackageControls } from './packages/controls';
 import { PackageDamagedError } from './packages/installer';
@@ -169,11 +170,12 @@ async function downloadUnindexed() {
   }
 }
 
-function deleteUnindexed() {
-  if (!deviceOps) return;
-  const ids = deviceOps.unindexedFiles();
-  if (!ids.length || !window.confirm(DL.unindexedDeleteConfirm(ids.length))) return;
-  deviceOps.removeUnindexedFiles(ids).then(function () {
+async function deleteUnindexed() {
+  const operations = deviceOps;
+  if (!operations) return;
+  const ids = operations.unindexedFiles();
+  if (!ids.length || !await confirmSheet(DL.unindexedDeleteConfirm(ids.length))) return;
+  operations.removeUnindexedFiles(ids).then(function () {
     deviceUi.unindexedStatus.textContent = "";
     renderUnindexed();
     refreshUsage();

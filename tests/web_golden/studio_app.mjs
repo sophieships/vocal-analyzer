@@ -19,7 +19,7 @@ import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
 import {
-  FakeServer, TWO, boot, drain, erroredRow, libRow, operationError, pressedRows, requestBody, runCase,
+  FakeServer, TWO, boot, deleteRow, drain, erroredRow, libRow, operationError, pressedRows, requestBody, runCase,
   setHash, statusIsError, statusText,
 } from "./studio_app_harness.mjs";
 import { sketchObjectUrls, sketchParams, sketchRow } from "./studio_sketch_fixture.mjs";
@@ -197,7 +197,7 @@ async function compareFromRailThenDeleteHalf() {
   assert.ok(ticks.some((t) => t <= 100), `the pitch axis spans the stored reference ranges: ${ticks}`);
   assert.ok(ticks.some((t) => t >= 300), `the pitch axis spans the stored contour: ${ticks}`);
 
-  libRow(doc, pair.aId).querySelector(".lib-row-del").click();
+  deleteRow(doc, pair.aId);
   await drain();
   assert.strictEqual(doc.getElementById("studio-compare"), null, "deleting a compared take closes compare");
   assert.strictEqual(window.location.hash, "#studio", "the dangling compare link is dropped");
@@ -293,8 +293,8 @@ async function railRowsReadLikeHome() {
     ].filter(Boolean).join(" · ");
     assert.strictEqual(nameEl.textContent, name, "the row name matches Home's wording");
     assert.strictEqual(metaEl.textContent, meta, "the row meta matches Home's wording");
-    const del = row.querySelector(".lib-row-del");
-    assert.ok(del.getAttribute("aria-label").includes(name), "the delete control names its row");
+    const more = row.querySelector(".lib-row-more");
+    assert.strictEqual(more.getAttribute("aria-label"), `More actions for ${name}`, "the ⋯ control names its row");
   }
   assert.strictEqual(recFormat.displayName(live), "Live session", "fixture sanity: a live take");
 }

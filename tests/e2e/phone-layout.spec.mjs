@@ -74,7 +74,7 @@ test.describe('phone layout of every route', () => {
         button(page, 'Upload audio file'),
         button(page, 'Compare A/B'),
         ['take-1.wav row', page.getByRole('button', { name: /^take-1\.wav / })],
-        button(page, 'Delete take-1.wav'),
+        button(page, 'More actions for take-1.wav'),
       ],
     },
     {

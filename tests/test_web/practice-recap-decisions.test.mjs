@@ -267,16 +267,13 @@ test('undoing a practice deletion keeps the row and sends no create or delete ca
   const c = await boot(t);
   const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
   Object.assign(c.bodies, fixture.fetch);
-  const asked = [];
-  c.window.confirm = message => { asked.push(message); return false; };
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
   const row = () => c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
   assert.ok(row());
   await c.click(row());
-  assert.deepEqual(asked, []);
   assert.equal(row(), null);
-  const undo = c.window.document.querySelector('.undo-bar button');
+  const undo = c.window.document.querySelector('.va-undo button');
   assert.equal(undo.textContent, 'Undo');
   await c.click(undo);
   assert.ok(row());

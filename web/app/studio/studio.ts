@@ -9,6 +9,9 @@ import * as vowels from './vowel-charts';
 import type {AnalysisReport, DocsLinks} from '../application/generated';
 import type {Metric, Targets, Ranges, StudioReport, Tolerances, NearMargins} from './types';
 import {hasBands, spectrumRow} from './spectrum';
+import {evidence} from '../application/catalog.json';
+import {explainControl} from '../components/explain-control';
+import {openExplainSheet} from '../components/explain-sheet';
 /*
  * Studio results renderer — the verdict-first redesign.
  *
@@ -245,50 +248,17 @@ import {hasBands, spectrumRow} from './spectrum';
       note = "predicted listener rating · 0 = typical — not a gender score";
     }
 
-    // The plain-language explanation used to hide in a native title tooltip —
-    // undiscoverable and untouchable on mobile (UX review U2). A visible ⓘ
-    // toggles it inline; the hover title stays for mouse users. It ends with
-    // a link to the metric's page in the user guide, opened in a new tab like
-    // the rail's Help link, when the guide has one.
-    var help: HTMLDivElement | null = null;
-    var infoBtn: HTMLButtonElement | null = null;
-    if (metric.tooltip) {
-      var docsUrl = Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null;
-      help = el("div", {
-        class: "cell-help text-[.62rem] text-fog2 mt-1.5",
-        attrs: { hidden: "" },
-        children: [
-          document.createTextNode(metric.tooltip),
-          docsUrl ? document.createTextNode(" ") : null,
-          docsUrl ? el("a", {
-            class: "underline underline-offset-2",
-            text: "Read more",
-            attrs: {
-              href: docsUrl,
-              target: "_blank",
-              rel: "noopener",
-              "aria-label": "Read more about " + metric.label + " in the user guide (opens in a new tab)",
-            },
-          }) : null,
-        ],
-      });
-      infoBtn = el("button", {
-        class: "info-btn",
-        text: "i",
-        attrs: {
-          type: "button",
-          "aria-expanded": "false",
-          "aria-label": "Explain " + metric.label,
-          title: "What is this?",
-        },
-      });
-      infoBtn.addEventListener("click", function () {
-        var opening = help!.hasAttribute("hidden");
-        if (opening) help!.removeAttribute("hidden");
-        else help!.setAttribute("hidden", "");
-        infoBtn!.setAttribute("aria-expanded", opening ? "true" : "false");
-      });
-    }
+    // A metric with an explanation gets the Explain control, which opens the Explain sheet:
+    // the explanation, the metric's evidence tier from the catalog and, when the user guide
+    // has a page for it, Read more.
+    var explain = metric.tooltip ? explainControl({ metric: metric.label, onPress: function (opener) {
+      var family = L.familyOf(metric);
+      openExplainSheet({
+        key: metric.key, name: metric.label, explanation: metric.tooltip!, evidence: evidence,
+        hue: family === "Pitch" ? "pitch" : family === "Resonance" ? "resonance" : undefined,
+        readMore: Object.hasOwn(docsLinks, docsKey) ? docsLinks[docsKey] : null,
+      }, opener);
+    } }) : null;
 
     // Compound cells (distribution / PVQD / coverage / jitter+shimmer) render
     // as smaller mono pieces with dim separators; ordinary metrics get the
@@ -334,7 +304,7 @@ import {hasBands, spectrumRow} from './spectrum';
           title: metric.tooltip || metric.label,
         }),
         evidenceDot(metric),
-        infoBtn,
+        explain,
       ] }),
       valueRow,
       meter,
@@ -346,7 +316,6 @@ import {hasBands, spectrumRow} from './spectrum';
         text: note,
       }));
     }
-    if (help) children.push(help);
     return el("div", { class: "cell", children: children });
   }
 

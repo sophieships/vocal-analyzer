@@ -34,3 +34,11 @@ export function seekTimeFromKey(key: string, shiftKey: boolean, currentTime: num
   return Math.max(0, Math.min(dur, next));
 }
 
+
+// A playback time as mm:ss for the transport readouts; absent or NaN reads 00:00.
+export function clockText(seconds: number | null | undefined) {
+  if (seconds == null || isNaN(seconds)) return "00:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0");
+}

@@ -1,0 +1,31 @@
+import { el } from '../shared/dom-helpers';
+import { button } from './button';
+import { openSheet } from './sheet';
+
+interface ConfirmRequest {
+  /** Names the thing: "Delete 2 stored files?" */
+  title: string;
+  /** Says exactly what is lost. */
+  body: string;
+  /** The confirming button: "Delete 2 files". */
+  confirmLabel: string;
+}
+
+// Confirm sheet: only where undo cannot exist. Both buttons are Secondary, "Keep it" first and
+// focused, and nothing is red. Resolves true only for the confirming button; Keep it, Esc and
+// the scrim keep the data and resolve false.
+export function confirmSheet(request: ConfirmRequest, opener: HTMLElement | null = document.activeElement as HTMLElement | null): Promise<boolean> {
+  return new Promise((resolve) => {
+    let confirmed = false;
+    const keep = button({ label: 'Keep it', kind: 'secondary', onPress: () => sheet.close() });
+    const confirm = button({ label: request.confirmLabel, kind: 'secondary', onPress: () => { confirmed = true; sheet.close(); } });
+    const sheet = openSheet({
+      label: request.title, opener, initialFocus: keep, className: 'va-confirm', onClose: () => resolve(confirmed),
+      content: [
+        el('h2', { class: 'va-sheet__title', text: request.title }),
+        el('p', { class: 'va-sheet__body', text: request.body }),
+        el('div', { class: 'va-confirm__actions', children: [keep, confirm] }),
+      ],
+    });
+  });
+}

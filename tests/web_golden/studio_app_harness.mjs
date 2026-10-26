@@ -106,7 +106,6 @@ export async function boot(server, storage = {}, hash = "studio") {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
-  const confirms = [];
   const sources = [];
   const sockets = [];
   const canvasCalls = { texts: [] };
@@ -146,10 +145,6 @@ export async function boot(server, storage = {}, hash = "studio") {
       window.HTMLMediaElement.prototype.pause = function () {};
       window.HTMLMediaElement.prototype.load = function () {
         window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
-      };
-      window.confirm = (message) => {
-        confirms.push(message);
-        return window.__confirmAnswer !== false;
       };
       const realSetTimeout = window.setTimeout.bind(window);
       const realClearTimeout = window.clearTimeout.bind(window);
@@ -192,11 +187,11 @@ export async function boot(server, storage = {}, hash = "studio") {
     timers.forEach((fire) => fire());
     await drain();
   };
-  return { window: dom.window, doc: dom.window.document, confirms, sources, sockets, canvasCalls, expireUndo, undoTimers };
+  return { window: dom.window, doc: dom.window.document, sources, sockets, canvasCalls, expireUndo, undoTimers };
 }
 
 export function undoBar(doc) {
-  const bar = doc.querySelector(".undo-bar");
+  const bar = doc.querySelector(".va-undo");
   return bar && !bar.hidden ? bar : null;
 }
 
@@ -207,6 +202,14 @@ export async function setHash(window, hash) {
 
 export function libRow(doc, id) {
   return doc.querySelector(`#studio-library .lib-row[data-session-id="${id}"]`);
+}
+// Deletes a session row through its ⋯ action sheet.
+export function deleteRow(doc, id) {
+  libRow(doc, id).querySelector(".lib-row-more").click();
+  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')]
+    .find((button) => button.textContent === "Delete recording");
+  assert.ok(item, "the action sheet offers Delete recording");
+  item.click();
 }
 export function erroredRow(doc, id) {
   return doc.querySelector(`#studio-library .lib-row-errored[data-errored-id="${id}"]`);

@@ -20,8 +20,11 @@ function fakeClock() {
   let next = 0;
   const timers = new Map<number, { at: number; fn: () => void }>();
   return {
+    now: () => now,
     setTimeout(fn: () => void, ms: number) { next += 1; timers.set(next, { at: now + ms, fn }); return next; },
     clearTimeout(handle: unknown) { timers.delete(handle as number); },
+    /** How many timers are waiting to run. */
+    waiting: () => timers.size,
     async advance(ms: number) {
       now += ms;
       for (const [handle, timer] of [...timers]) {
@@ -38,17 +41,18 @@ async function page(options: { offline?: boolean; confirm?: boolean } = {}) {
   const { createPendingDeletes } = await modules();
   const dom = new JSDOM('<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>', { url: 'http://localhost/#home' });
   const clock = fakeClock();
-  const confirms: string[] = [];
+  const confirms: Array<{ title: string; body: string; confirmLabel: string }> = [];
   const pending = createPendingDeletes({
     window: dom.window,
     document: dom.window.document,
     delayMs: 8000,
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
+    now: clock.now,
     offline: () => options.offline === true,
-    confirm: message => { confirms.push(message); return options.confirm === true; },
+    confirm: async request => { confirms.push(request); return options.confirm === true; },
   });
-  const bar = () => dom.window.document.querySelector('.undo-bar') as HTMLElement;
+  const bar = () => dom.window.document.querySelector('.va-undo') as HTMLElement;
   return { dom, doc: dom.window.document as Document, clock, pending, bar, confirms };
 }
 
@@ -56,7 +60,6 @@ async function page(options: { offline?: boolean; confirm?: boolean } = {}) {
 function item(id: string, events: string[], overrides: Partial<DeferredDelete> = {}): DeferredDelete {
   return {
     keys: ['session:' + id],
-    kind: 'recording',
     label: id + '.wav',
     hide: () => { events.push('hide ' + id); },
     commit: async () => { events.push('commit ' + id); },
@@ -74,7 +77,7 @@ test('a delete hides the row at once and is sent only after 8 s', async () => {
   assert.deepEqual(events, ['hide s1']);
   assert.equal(bar().getAttribute('role'), 'status');
   assert.equal(bar().hidden, false);
-  assert.equal(bar().textContent, 'Deleted “s1.wav”Undo');
+  assert.equal(bar().textContent, 'Deleted s1.wavUndo');
   assert.equal(pending.isPending('session:s1'), true);
 
   await clock.advance(7999);
@@ -123,47 +126,99 @@ test('the page going hidden sends pending deletes, and becoming visible does not
   assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
 });
 
-test('deletes made while the bar is up share one bar, one timer and one Undo', async () => {
+test('a second delete sends the first and takes the bar', async () => {
   const { clock, pending, bar } = await page();
   const events: string[] = [];
   pending.defer(item('s1', events));
   await clock.advance(5000);
-  pending.defer(item('s2', events));
-  pending.defer(item('s3', events));
-  assert.equal(bar().querySelector('.undo-bar-text')!.textContent, 'Deleted 3 recordings');
+  pending.defer(item('s2', events, { label: '4 takes from today' }));
+  await clock.advance(0);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'hide s2', 'committed s1']);
+  assert.equal(bar().querySelector('.va-undo__text')!.textContent, 'Deleted 4 takes from today');
 
-  // The timer restarts with each delete, so s1 waits for the last one.
+  // The second delete has its own full 8 s.
   await clock.advance(7999);
-  assert.deepEqual(events, ['hide s1', 'hide s2', 'hide s3']);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'hide s2', 'committed s1']);
   await clock.advance(1);
-  assert.deepEqual(events, [
-    'hide s1', 'hide s2', 'hide s3',
-    'commit s1', 'committed s1', 'commit s2', 'committed s2', 'commit s3', 'committed s3',
-  ]);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'hide s2', 'committed s1', 'commit s2', 'committed s2']);
 });
 
-test('Undo on a batch restores every row in it', async () => {
+test('Undo restores only the delete the bar names', async () => {
   const { clock, pending, bar } = await page();
   const events: string[] = [];
   pending.defer(item('s1', events));
-  pending.defer(item('p1', events, { kind: 'practice', keys: ['practice:p1', 'session:s9'] }));
-  assert.equal(bar().querySelector('.undo-bar-text')!.textContent, 'Deleted 2 items');
+  pending.defer(item('p1', events, { keys: ['practice:p1', 'session:s9'] }));
   assert.equal(pending.isPending('session:s9'), true);
   (bar().querySelector('button') as HTMLButtonElement).click();
   await clock.advance(8000);
-  assert.deepEqual(events, ['hide s1', 'hide p1', 'restore s1', 'restore p1']);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'hide p1', 'restore p1', 'committed s1']);
+  assert.equal(pending.isPending('session:s9'), false);
 });
 
-test('a batch commits in turn, and a failed item comes back with its error', async () => {
+test('the timer stops while the pointer is over the bar and runs out its time after', async () => {
+  const { dom, clock, pending, bar } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events));
+  await clock.advance(3000);
+  bar().dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+  await clock.advance(60000);
+  assert.deepEqual(events, ['hide s1']);
+  bar().dispatchEvent(new dom.window.MouseEvent('mouseleave'));
+  await clock.advance(4999);
+  assert.deepEqual(events, ['hide s1']);
+  await clock.advance(1);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+});
+
+test('the timer stops while focus is in the bar', async () => {
+  const { doc, clock, pending, bar } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events));
+  await clock.advance(6000);
+  (bar().querySelector('button') as HTMLButtonElement).focus();
+  await clock.advance(60000);
+  assert.deepEqual(events, ['hide s1']);
+  (doc.getElementById('r1') as HTMLElement).focus();
+  await clock.advance(2000);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+});
+
+test('focus the page moves onto Undo leaves the timer running, and focus the person brings back holds it', async () => {
+  const { doc, clock, pending, bar } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events, { hide: () => { events.push('hide s1'); pending.focusRowAt([], 0); } }));
+  assert.equal(doc.activeElement, bar().querySelector('button'));
+  await clock.advance(8000);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+
+  pending.defer(item('s2', events, { hide: () => { events.push('hide s2'); pending.focusRowAt([], 0); } }));
+  (doc.getElementById('r1') as HTMLElement).focus();
+  (bar().querySelector('button') as HTMLButtonElement).focus();
+  await clock.advance(60000);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1', 'hide s2']);
+});
+
+test('leaving the screen sends the delete once, and a sub-route of the same screen does not', async () => {
+  const { dom, clock, pending } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events));
+  dom.window.location.hash = '#home/recent';
+  dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
+  await clock.advance(0);
+  assert.deepEqual(events, ['hide s1']);
+  dom.window.location.hash = '#studio';
+  dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
+  await clock.advance(8000);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+  assert.equal(clock.waiting(), 0);
+});
+
+test('a failed delete comes back with its error', async () => {
   const { clock, pending } = await page();
   const events: string[] = [];
   pending.defer(item('s1', events, { commit: async () => { events.push('commit s1'); throw new Error('500'); } }));
-  pending.defer(item('s2', events));
   await clock.advance(8000);
-  assert.deepEqual(events, [
-    'hide s1', 'hide s2',
-    'commit s1', 'restore s1', 'failed s1: 500', 'commit s2', 'committed s2',
-  ]);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'restore s1', 'failed s1: 500']);
 });
 
 test('rows stay pending until their own delete has been sent', async () => {
@@ -171,30 +226,31 @@ test('rows stay pending until their own delete has been sent', async () => {
   const events: string[] = [];
   let release!: () => void;
   pending.defer(item('s1', events, { commit: () => new Promise<void>(r => { release = r; }) }));
-  pending.defer(item('s2', events));
   await clock.advance(8000);
   assert.equal(pending.isPending('session:s1'), true);
-  assert.equal(pending.isPending('session:s2'), true);
   release();
   await clock.advance(0);
   assert.equal(pending.isPending('session:s1'), false);
-  assert.equal(pending.isPending('session:s2'), false);
 });
 
 test('offline, a delete asks first and a declined confirm deletes nothing', async () => {
   const { clock, pending, bar, confirms } = await page({ offline: true, confirm: false });
   const events: string[] = [];
-  assert.equal(pending.defer(item('s1', events)), false);
+  pending.defer(item('s1', events));
   await clock.advance(8000);
   assert.deepEqual(events, []);
-  assert.deepEqual(confirms, ['You are offline, so this delete cannot be undone. Delete “s1.wav” now?']);
+  assert.deepEqual(confirms, [{
+    title: 'Delete s1.wav?',
+    body: "You're offline, so this delete can't wait to be undone: s1.wav is deleted for good as soon as you confirm.",
+    confirmLabel: 'Delete now',
+  }]);
   assert.equal(bar().hidden, true);
 });
 
 test('offline, a confirmed delete is sent at once without an undo bar', async () => {
   const { clock, pending, bar } = await page({ offline: true, confirm: true });
   const events: string[] = [];
-  assert.equal(pending.defer(item('s1', events)), true);
+  pending.defer(item('s1', events));
   await clock.advance(0);
   assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
   assert.equal(bar().hidden, true);
@@ -211,12 +267,12 @@ test('focus moves to the next row after a delete, and to Undo when no row is lef
   assert.equal(doc.activeElement, bar().querySelector('button'));
 });
 
-test('when the bar closes with Undo focused, focus returns to where the delete left it', async () => {
+test('when Undo closes the bar from focus, focus returns to where the delete left it', async () => {
   const { doc, clock, pending, bar } = await page();
   const events: string[] = [];
   pending.defer(item('s1', events, { hide: () => { (doc.getElementById('r2') as HTMLElement).focus(); } }));
   (bar().querySelector('button') as HTMLElement).focus();
-  await clock.advance(8000);
+  (bar().querySelector('button') as HTMLElement).click();
   assert.equal(doc.activeElement!.id, 'r2');
 });
 

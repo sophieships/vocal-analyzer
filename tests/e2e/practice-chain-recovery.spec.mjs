@@ -55,7 +55,7 @@ async function changeSelectionAndSave(page) {
   await expect(page.getByText('ee · chain 1 · step 2 of 5', { exact: true })).toBeVisible();
   const offer = page.getByRole('region', { name: 'Unsaved recordings' });
   await offer.getByRole('button', { name: 'Save and analyze' }).click();
-  await expect(offer).toContainText('The take was saved.');
+  await expect(offer).toContainText('The take was saved');
 }
 
 test('a reload during capture recovers one record with the chain it started on', async ({ page, browserName }) => {

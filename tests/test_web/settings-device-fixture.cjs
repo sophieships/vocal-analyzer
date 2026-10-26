@@ -95,8 +95,17 @@ async function driveDevice(window, scenario, device, log) {
     out.downloads.push(link.download);
     event.preventDefault();
   }, true);
-  let confirmAnswer = false;
-  window.confirm = (message) => { out.confirms.push(message); return confirmAnswer; };
+  // Answers the Confirm sheet the delete opens, and records what it asked.
+  const answerSheet = (choice) => {
+    const sheet = doc.querySelector('[role="dialog"]');
+    out.confirms.push({
+      title: sheet.querySelector('h2').textContent,
+      body: sheet.querySelector('p').textContent,
+      buttons: Array.from(sheet.querySelectorAll('button'), (b) => b.textContent),
+      focused: doc.activeElement.textContent,
+    });
+    button(sheet, choice).click();
+  };
   const persistBtn = button(doc, 'Keep storage persistent');
   const storageRow = persistBtn.parentElement;
   out.initial = {
@@ -175,10 +184,11 @@ async function driveDevice(window, scenario, device, log) {
   out.unindexedDownloads = out.downloads;
   out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
   button(doc, 'Delete files').click();
+  answerSheet('Keep it');
   await settle();
   out.removedAfterDeclining = [...log.removedFiles];
-  confirmAnswer = true;
   button(doc, 'Delete files').click();
+  answerSheet('Delete 2 stored files');
   await settle();
   out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.set-row'))
     .find((row) => row.textContent.includes('Files without a database entry')).hidden;

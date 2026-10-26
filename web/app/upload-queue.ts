@@ -1,6 +1,7 @@
 import {application} from './application/bootstrap';
 import {ApplicationError} from './application/contracts';
 import {startAnalysisWithinCap} from './application/audio-length';
+import {lengthCapAsk} from './length-cap-notice';
 import {isUploadableAudio} from './application/upload-formats';
 import {errorMessage} from './shared/dom-helpers';
 import {canTryAgain, type FailedJob} from './job-rows';
@@ -61,6 +62,12 @@ let finishedBatch: BatchSummary | null = null;
 function emit(event: QueueEvent) {
   for (const listener of [...listeners]) listener(event);
 }
+
+// A recording over the length cap asks above Home, outside the list Home re-renders.
+const askAboutLength = lengthCapAsk(node => {
+  node.classList.add('va-app-notice');
+  document.getElementById('home-view')!.before(node);
+});
 
 function uploadId(file: File) { return 'pending-' + file.name + '-' + file.size; }
 
@@ -152,7 +159,7 @@ function start(list: File[]) {
     const tempId = uploadId(file);
     jobs.set(tempId, {filename: file.name, status: 'queued', progress: 'uploading', percent: 4, hasJob: false});
     emit({type: 'changed'});
-    startAnalysisWithinCap(application, file, {}, message => window.confirm(message)).then(data => {
+    startAnalysisWithinCap(application, file, {}, askAboutLength).then(data => {
       jobs.delete(tempId);
       if (!data) {
         dropFromBatch(tempId);

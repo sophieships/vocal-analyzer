@@ -67,7 +67,7 @@ test('a Save refused because the record was deleted leaves Download and Discard'
     download: async () => { throw new Error('unused'); },
     discard: async () => {},
   }])!;
-  region.querySelector('button')!.click();
+  [...region.querySelectorAll('button')].find(button => button.textContent === 'Save and analyze')!.click();
   for (let i = 0; i < 100 && region.querySelectorAll('button').length === 3; i += 1) await new Promise(r => setTimeout(r, 1));
   assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
 });

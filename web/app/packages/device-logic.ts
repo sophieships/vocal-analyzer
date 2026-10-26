@@ -105,8 +105,14 @@ export function unindexedText(count: number): string {
   return `${files} no entry in the browser database. This happens when the browser clears its database but keeps the files. They are usually recordings whose analysis was lost: download them to keep the audio, then add them in Studio to analyze them again.`;
 }
 
-export function unindexedDeleteConfirm(count: number): string {
-  return `Delete ${count} stored file${count === 1 ? '' : 's'} permanently? Files you have not downloaded cannot be recovered.`;
+/** The Confirm sheet's question before stray stored files are deleted. */
+export function unindexedDeleteConfirm(count: number): { title: string; body: string; confirmLabel: string } {
+  const files = `${count} stored file${count === 1 ? '' : 's'}`;
+  return {
+    title: `Delete ${files}?`,
+    body: 'Files you have not downloaded cannot be recovered.',
+    confirmLabel: `Delete ${files}`,
+  };
 }
 
 /** File extension for a stored file, from its leading bytes; `.bin` when the format is not audio. */

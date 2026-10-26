@@ -11,6 +11,9 @@ import { ApplicationError } from './application/contracts';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from './worker/take-recovery';
 import type { InterruptedTake, TakeRecovery } from './worker/take-recovery';
 import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
+import { button } from './components/button';
+import { confirmSheet } from './components/confirm-sheet';
+import { notice } from './components/notice';
 import { clock, dateLabel } from './recordings-format';
 
 /** One offered take and what its row's buttons do. */
@@ -54,12 +57,15 @@ export function heldTake(take: HeldTake): RecoverableTake {
   };
 }
 
-// `discarded` runs after the take is deleted; a saved take leaves a confirmation in its row.
+// A Warning notice per take: the take's Download in its body, then Save and analyze and
+// Discard. Discarding a take that was never saved or downloaded asks first in the Confirm
+// sheet, since nothing can undo it. `discarded` runs after the take is deleted.
 function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
-  const status = el("p", { class: "text-xs text-fog2", attrs: { role: "status" } });
-  const buttons: HTMLButtonElement[] = [];
+  // The notice is a status region, so a message here is announced.
+  const status = el("p");
   let downloaded = false;
   async function act(operation: () => Promise<string | null>) {
+    const buttons = [...row.querySelectorAll("button")];
     buttons.forEach(button => { button.disabled = true; });
     status.textContent = "";
     try {
@@ -69,45 +75,46 @@ function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
     } catch (error) {
       status.textContent = errorMessage(error);
       // A take whose record the user deleted can never be saved: leave Download and Discard.
-      if (error instanceof ApplicationError && error.code === "practice_record_deleted") saveButton?.remove();
+      if (error instanceof ApplicationError && error.code === "practice_record_deleted") {
+        buttons.find(button => button.textContent === "Save and analyze")?.remove();
+      }
     } finally {
       buttons.forEach(button => { button.disabled = false; });
     }
   }
   const save = take.save;
-  const saveButton = save && el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Save and analyze", attrs: { type: "button" },
-    on: { click() { void act(async () => {
+  const download = button({ label: "Download", kind: "secondary", dense: true, onPress() { void act(async () => {
+    const artifact = await take.download();
+    triggerDownload(artifact.url, artifact.filename);
+    setTimeout(() => artifact.release(), 0);
+    downloaded = true;
+    [...row.querySelectorAll("button")].find(button => button.textContent === "Discard")!.textContent = "Remove from this browser";
+    return "Downloaded. Remove it from this browser when you no longer need it here.";
+  }); } });
+  const actions = [
+    ...(save ? [{ label: "Save and analyze", onPress() { void act(async () => {
       await save();
-      row.replaceChildren(el("p", { class: "text-sm", attrs: { role: "status" },
-        text: "The take was saved. Its analysis is running, and it appears with your recordings when it finishes." }));
+      row.replaceWith(notice({ kind: "finished", title: "The take was saved",
+        caption: "Its analysis is running, and it appears with your recordings when it finishes." }));
       return null;
-    }); } } });
-  if (saveButton) buttons.push(saveButton);
-  const download = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Download", attrs: { type: "button" },
-    on: { click() { void act(async () => {
-      const artifact = await take.download();
-      triggerDownload(artifact.url, artifact.filename);
-      setTimeout(() => artifact.release(), 0);
-      downloaded = true;
-      remove.textContent = "Remove from this browser";
-      return "Downloaded. Remove it from this browser when you no longer need it here.";
-    }); } } });
-  const remove = el("button", { class: "btn-ghost rounded-lg px-3 h-8 text-xs", text: "Discard", attrs: { type: "button" },
-    on: { click() {
-      if (!downloaded && !window.confirm("Delete this recording permanently? It has not been saved or downloaded.")) return;
+    }); } }] : []),
+    { label: "Discard", async onPress() {
+      if (!downloaded && !await confirmSheet({
+        title: "Discard this take?",
+        body: "It has not been saved or downloaded, so the recording is deleted for good.",
+        confirmLabel: "Discard the take",
+      })) return;
       void act(async () => { await take.discard(); discarded(); return null; });
-    } } });
-  buttons.push(download, remove);
-  const row = el("div", { class: "flex flex-wrap items-center gap-3 py-2", children: [
-    el("p", { class: "text-sm", text: take.description }), ...buttons, status,
-  ] });
+    } },
+  ];
+  const row = notice({ kind: "warning", title: take.description, body: el("div", { children: [download, status] }), actions });
   return row;
 }
 
 export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null {
   if (!list.length) return null;
-  const rows = el("div");
-  const region = el("section", { class: "max-w-[1180px] mx-auto px-6 py-3", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
+  const rows = el("div", { class: "grid gap-2" });
+  const region = el("section", { class: "va-app-notice", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
   for (const take of list) {
     const row = takeRow(take, () => {
       row.remove();

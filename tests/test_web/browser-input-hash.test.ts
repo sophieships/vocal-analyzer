@@ -69,7 +69,7 @@ test('an over-length upload cut to the cap sends the original file as its input 
   const frames = (ANALYSIS_MAX_SECONDS + 30) * rate;
   const samples = Int16Array.from({length: frames}, (_, i) => i % 7);
   const long = recordingFile([samples.buffer], frames, rate, 'long.wav');
-  const accepted = await startAnalysisWithinCap(app, long, {}, () => true);
+  const accepted = await startAnalysisWithinCap(app, long, {}, async () => true);
   assert.equal(await terminal(app, accepted!.job_id), 'done');
   const {job_id: rerun} = await app.rerunSession(accepted!.job_id, {});
   assert.equal(await terminal(app, rerun), 'done');
