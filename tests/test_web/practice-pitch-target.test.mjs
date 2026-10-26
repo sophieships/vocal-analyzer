@@ -2,75 +2,8 @@
 // take, refreshed before Start unlocks, reset to the recordings' anchor, and offered on first use.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
-import { boot, drain, plain } from './practice-registry-fixture.mjs';
-
-const catalog = JSON.parse(readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url)));
-
-// The catalog's library with the held-note targets at `anchor` from `source`.
-function library(anchor, source) {
-  const lib = structuredClone(catalog.exercises.feminine_reference);
-  Object.assign(lib.profile, { pitch_anchor_hz: anchor, pitch_anchor_source: source, history_count: source === 'history' ? 3 : 0 });
-  for (const item of lib.items) {
-    if (item.kind === 'chant' || item.kind === 'constant_pitch') item.targets = item.targets.map(point => ({ ...point, value: anchor }));
-  }
-  return lib;
-}
-
-async function setup(t, { anchor = 180, source = 'history', goal = [200, 260], pitch = undefined } = {}) {
-  const c = await boot(t);
-  c.bodies.sessions.targets.pitch = goal && { low: goal[0], high: goal[1] };
-  let prefs = { ...c.bodies.preferences, target_overrides: pitch ? { pitch } : {} };
-  c.bodies.preferences = prefs;
-  c.patches = [];
-  c.patchFails = 0;
-  c.library = library(anchor, source);
-  c.exerciseFails = 0;
-  c.M.application.getPreferences = async () => structuredClone(prefs);
-  c.M.application.patchPreferences = async body => {
-    c.patches.push(plain(body));
-    if (c.patchFails) { c.patchFails--; throw new Error('preferences unavailable'); }
-    const overrides = { ...prefs.target_overrides };
-    for (const [key, value] of Object.entries(body.target_overrides ?? {})) {
-      if (value === null) delete overrides[key]; else overrides[key] = value;
-    }
-    prefs = { ...prefs, target_overrides: overrides };
-    return structuredClone(prefs);
-  };
-  c.M.application.getExercises = async () => {
-    if (c.exerciseFails) { c.exerciseFails--; throw new c.M.ApplicationError('HTTP_503', 'Service unavailable', 503); }
-    return structuredClone(c.library);
-  };
-  await c.M.prefs.reload();
-  await c.activate();
-  await c.pick('chant');
-  return c;
-}
-
-// `runs` of [count, cents, within]; a leading frame the voicing gate drops, then 0.02 s frames.
-function sing(c, ...runs) {
-  const target = c.hooks.state.take.target.anchor_hz;
-  const frames = [[1, runs[0][1], runs[0][2]], ...runs].flatMap(([count, cents, within]) => Array(count).fill([cents, within]));
-  frames.forEach(([cents, within], i) => {
-    const observed = target * 2 ** (cents / 1200), t = i * 0.02;
-    c.clients.at(-1).cb.onPacket({
-      frame: { voiced: true, f0_hz: observed, duration_s: 0.02, rms_dbfs: -20, timestamp_s: t },
-      exercise: { exercise_id: 'chant', metric: 'pitch_hz', observed_value: observed, target_value: target, error: cents,
-        error_unit: 'cents', within_target: within, score: within ? 1 : 0, reasons: [], timestamp_s: t },
-    });
-  });
-}
-
-const numbers = c => c.hooks.ui.recapNumbers.textContent;
-const aside = c => c.hooks.ui.main.querySelector('aside').textContent;
-const reveal = async c => { await c.click(c.hooks.ui.skipRatingBtn); await drain(); };
-const button = (c, text) => [...c.hooks.ui.main.querySelectorAll('button')].find(node => node.textContent === text && !node.hidden);
-
-async function qualifyingTake(c, id) {
-  await c.start();
-  sing(c, [320, 0, true], [80, 200, false]);
-  await c.stop(id);
-}
+import { drain } from './practice-registry-fixture.mjs';
+import { aside, button, library, numbers, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 test('a qualifying take proposes the next target and saves it only with the take', async t => {
   const c = await setup(t);

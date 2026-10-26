@@ -95,3 +95,16 @@ test('offset wording names the side and the size in semitones', () => {
   assert.equal(centsRecapLines(centsSummary(take(frames([100, -200], [100, 200]), 0)), 95)[1], 'Middle half of offsets spans 400 cents');
   assert.deepEqual(centsRecapLines(null, 95), ['No voiced frames were scored']);
 });
+
+test('the recap statistics take the median of an even count as the mean of its middle pair', () => {
+  // 100 at +50 and 100 at −50: median (−50 + 50) / 2 = 0; quartiles at indexes 49.75 and 149.25 of
+  // the sorted 200 sit inside each run, so the spread is 50 − (−50) = 100.
+  assert.deepEqual(centsSummary(take(frames([100, 50], [100, -50]), 200)),
+    { medianOffsetCents: 0, offsetIqrCents: 100, scoredSeconds: 4, percentWithin: 100 });
+  // Exactly ±300 cents, 198 of each: median 0 and spread 600. The replay's 4.5117 and 597.9788 come
+  // from its measured offsets, −294.4777 and +303.5011, not from ±300.
+  const exact = centsSummary(take(frames([198, -300], [198, 300]), 0))!;
+  assert.deepEqual([exact.medianOffsetCents, exact.offsetIqrCents, exact.percentWithin], [0, 600, 0]);
+  const replay = centsSummary(take(frames([198, -294.4777], [198, 303.5011]), 0))!;
+  assert.deepEqual([replay.medianOffsetCents.toFixed(4), replay.offsetIqrCents.toFixed(4)], ['4.5117', '597.9788']);
+});
