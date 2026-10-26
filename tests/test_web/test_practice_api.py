@@ -33,7 +33,9 @@ def test_create_practice_record_persists_off_event_loop(monkeypatch):
 
     monkeypatch.setattr(practice_api, "append_practice_record", persist)
     with pytest.raises(WorkerReachedError):
-        record = practice_api.PracticeRecordCreate(duration_seconds=1, exercise="test")
+        record = practice_api.PracticeRecordCreate(
+            record_id="0a9100d0-0000-4000-8000-000000000001", duration_seconds=1, exercise="test"
+        )
         asyncio.run(practice_api.create_practice_record(record, Response()))
     assert worker_threads and worker_threads[0] != loop_thread
 
@@ -46,6 +48,7 @@ def test_practice_records_api_roundtrip(client, tmp_path, monkeypatch):
     resp = client.post(
         "/api/v1/practice-records",
         json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000002",
             "duration_seconds": 134.0,
             "percent_in_target": 68.0,
             "exercise": "pitch-slides",
@@ -85,7 +88,11 @@ def test_practice_record_server_stamps_the_live_resonance_estimator(client, tmp_
     )
     resp = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 12.0, "median_dispersion_hz": 1105.5},
+        json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000003",
+            "duration_seconds": 12.0,
+            "median_dispersion_hz": 1105.5,
+        },
     )
     assert resp.status_code == 201
     assert resp.json()["dispersion_estimator"] == "live_lpc_f1_f3_v1"
@@ -107,6 +114,7 @@ def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, 
     resp = client.post(
         "/api/v1/practice-records",
         json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000004",
             "duration_seconds": 90.0,
             "exercise": "free practice",
             "median_pitch_hz": 171.0,
@@ -123,7 +131,11 @@ def test_practice_record_accepts_a_bandless_take_via_endpoint(client, tmp_path, 
     # An explicit JSON null is the same contract as omission.
     resp = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 12.0, "percent_in_target": None},
+        json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000005",
+            "duration_seconds": 12.0,
+            "percent_in_target": None,
+        },
     )
     assert resp.status_code == 201
     assert resp.json()["percent_in_target"] is None
@@ -139,6 +151,7 @@ def test_practice_record_guided_fields_roundtrip_via_endpoint(client, tmp_path, 
     resp = client.post(
         "/api/v1/practice-records",
         json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000006",
             "duration_seconds": 42.0,
             "percent_in_target": 71.0,
             "target_low": 145.0,
@@ -172,7 +185,7 @@ def test_practice_save_on_unreadable_file_is_refused(client, tmp_path, monkeypat
     try:
         resp = client.post(
             "/api/v1/practice-records",
-            json={"duration_seconds": 60.0},
+            json={"record_id": "0a9100d0-0000-4000-8000-000000000007", "duration_seconds": 60.0},
         )
     finally:
         path.chmod(0o644)
@@ -193,7 +206,7 @@ def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_pat
 
     resp = client.post(
         "/api/v1/practice-records",
-        json={"duration_seconds": 60.0},
+        json={"record_id": "0a9100d0-0000-4000-8000-000000000008", "duration_seconds": 60.0},
     )
     assert resp.status_code == 201
     assert [item["id"] for item in client.get("/api/v1/practice-records").json()["items"]] == [
@@ -203,10 +216,14 @@ def test_practice_records_with_invalid_utf8_list_empty_then_save(client, tmp_pat
     assert aside.read_bytes() == b"[\xff]"
 
 
-def test_practice_record_post_accepts_and_returns_session_id(client):
+def test_practice_record_post_accepts_and_returns_session_id(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
+    )
     resp = client.post(
         "/api/v1/practice-records",
         json={
+            "record_id": "0a9100d0-0000-4000-8000-000000000009",
             "duration_seconds": 42.0,
             "percent_in_target": 61.5,
             "target_low": 145.0,
@@ -236,7 +253,7 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
         "target_high": 175.0,
         "exercise": "Pitch glide",
         "session_id": "abc12345",
-        "record_id": "recap-fixed-id",
+        "record_id": "f1ed0000-0000-4000-8000-000000000001",
     }
 
     first = client.post("/api/v1/practice-records", json=body)
@@ -245,34 +262,39 @@ def test_practice_record_post_is_idempotent_per_record_id(client, tmp_path, monk
     assert first.status_code == 201
     assert second.status_code == 200
     # Both responses describe the same single record.
-    assert first.json()["id"] == "recap-fixed-id"
-    assert second.json()["id"] == "recap-fixed-id"
+    assert first.json()["id"] == "f1ed0000-0000-4000-8000-000000000001"
+    assert second.json()["id"] == "f1ed0000-0000-4000-8000-000000000001"
 
     listed = client.get("/api/v1/practice-records").json()["items"]
-    assert [r["id"] for r in listed] == ["recap-fixed-id"]
+    assert [r["id"] for r in listed] == ["f1ed0000-0000-4000-8000-000000000001"]
     assert listed[0]["session_id"] == "abc12345"
 
 
-def test_practice_record_record_id_respects_the_64_char_cap(client, tmp_path, monkeypatch):
-    """The record_id field caps at 64 chars (the DTO contract): a 64-char id is
-    accepted, 65 is rejected — so a client can't smuggle an unbounded key."""
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path",
-        lambda: tmp_path / "practice.json",
-    )
-    base = {
+@pytest.mark.parametrize(
+    "record_id",
+    [
+        None,
+        "0123456789ab",
+        "00000000-0000-4000-8000-00000000000A",
+        "{00000000-0000-4000-8000-000000000001}",
+        "x" * 36,
+    ],
+)
+def test_practice_record_create_needs_a_lowercase_uuid_record_id(
+    client, tmp_path, monkeypatch, record_id
+):
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    body = {"duration_seconds": 10.0} if record_id is None else {
         "duration_seconds": 10.0,
-        "percent_in_target": 50.0,
-        "target_low": 145.0,
-        "target_high": 175.0,
+        "record_id": record_id,
     }
 
-    at_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 64})
-    assert at_cap.status_code == 201
-    assert at_cap.json()["id"] == "x" * 64
+    response = client.post("/api/v1/practice-records", json=body)
 
-    over_cap = client.post("/api/v1/practice-records", json={**base, "record_id": "x" * 65})
-    assert over_cap.status_code == 422
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+    assert not path.exists()
 
 
 def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monkeypatch):
@@ -283,7 +305,7 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "free-take",
+            "record_id": "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b",
             "context": context,
         },
     )
@@ -293,7 +315,7 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
     [stored] = json.loads(path.read_text())
     [listed] = listing.json()["items"]
     for row in [response.json(), stored, listed]:
-        assert row["id"] == "free-take"
+        assert row["id"] == "1e2d3c4b-5a69-4788-9a0b-1c2d3e4f5a6b"
         assert row["duration_seconds"] == 5
         assert row["context"]["exercise"] is None
         assert row["context"]["score_method"] is None
@@ -301,25 +323,48 @@ def test_free_practice_context_roundtrips_create_and_list(client, tmp_path, monk
         assert row["context"]["supplied"]["text_ids"] is None
 
 
-def test_practice_record_without_an_id_is_stored_under_its_context_record_id(
+def test_practice_record_without_an_id_is_refused_even_with_a_context(
     client, tmp_path, monkeypatch
 ):
-    monkeypatch.setattr(
-        "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
-    )
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
     context = json.loads(Path("tests/fixtures/web/take_context.json").read_text())
+
     created = client.post(
         "/api/v1/practice-records", json={"duration_seconds": 5, "context": context}
     )
-    assert created.status_code == 201
-    assert created.json()["id"] == "frozen-take"
-    retry = client.post(
-        "/api/v1/practice-records", json={"duration_seconds": 5, "context": context}
+
+    assert created.status_code == 422
+    assert not path.exists()
+
+
+def test_a_stored_twelve_hex_record_lists_links_and_deletes(client, tmp_path, monkeypatch):
+    path = tmp_path / "practice.json"
+    monkeypatch.setattr("vocal_analyzer.web.practice_records.get_practice_path", lambda: path)
+    analysis_runtime._get_job_store().create(
+        Job.new(id="hexanalysis", input={"record_id": "0123456789ab"})
     )
-    assert retry.status_code == 200
-    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
-        "frozen-take"
-    ]
+    path.write_text(
+        json.dumps(
+            [
+                {
+                    "id": "0123456789ab",
+                    "timestamp": "2026-07-01T00:00:00+00:00",
+                    "duration_seconds": 30,
+                    "percent_in_target": None,
+                    "session_id": "hexanalysis",
+                }
+            ]
+        )
+    )
+
+    [listed] = client.get("/api/v1/practice-records").json()["items"]
+    assert (listed["id"], listed["session_id"]) == ("0123456789ab", "hexanalysis")
+    assert client.get("/api/v1/jobs/hexanalysis").status_code == 200
+
+    assert client.delete("/api/v1/practice-records/0123456789ab").status_code == 204
+    assert client.get("/api/v1/practice-records").json()["items"] == []
+    assert json.loads((tmp_path / "practice_deleted_ids.json").read_text()) == ["0123456789ab"]
 
 
 @pytest.mark.parametrize("unit", ["hz", "cents"])
@@ -331,7 +376,7 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "frozen-take",
+            "record_id": "0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c",
             "error_unit": unit,
             "median_offset": 10,
             "offset_iqr": 2,
@@ -344,7 +389,7 @@ def test_practice_offsets_context_and_retry_roundtrip(client, tmp_path, monkeypa
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "frozen-take",
+            "record_id": "0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c",
             "error_unit": unit,
             "median_offset": 10,
             "offset_iqr": 2,
@@ -371,14 +416,14 @@ def test_practice_retry_with_identical_timestamp_returns_200(client, tmp_path, m
             "/api/v1/practice-records",
             json={
                 "duration_seconds": 5,
-                "record_id": "same-time",
+                "record_id": "5a3e0000-0000-4000-8000-000000000001",
             },
         )
         retry = client.post(
             "/api/v1/practice-records",
             json={
                 "duration_seconds": 5,
-                "record_id": "same-time",
+                "record_id": "5a3e0000-0000-4000-8000-000000000001",
             },
         )
     assert first.status_code == 201
@@ -393,7 +438,7 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "reused",
+            "record_id": "4e05ed00-0000-4000-8000-000000000001",
             "error_unit": "hz",
             "median_offset": 10,
         },
@@ -402,7 +447,7 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "reused",
+            "record_id": "4e05ed00-0000-4000-8000-000000000001",
             "error_unit": "hz",
             "median_offset": 12,
         },
@@ -410,9 +455,9 @@ def test_practice_record_id_reused_for_a_different_take_is_refused(client, tmp_p
     assert first.status_code == 201
     assert second.status_code == 409
     assert second.json()["code"] == "practice_record_conflict"
-    assert "reused" in second.json()["message"]
+    assert "4e05ed00-0000-4000-8000-000000000001" in second.json()["message"]
     [row] = client.get("/api/v1/practice-records").json()["items"]
-    assert (row["id"], row["median_offset"]) == ("reused", 10)
+    assert (row["id"], row["median_offset"]) == ("4e05ed00-0000-4000-8000-000000000001", 10)
 
 
 def test_practice_retry_repairs_missing_analysis_link(client, tmp_path, monkeypatch):
@@ -420,12 +465,14 @@ def test_practice_retry_repairs_missing_analysis_link(client, tmp_path, monkeypa
         "vocal_analyzer.web.practice_records.get_practice_path", lambda: tmp_path / "practice.json"
     )
     store = analysis_runtime._get_job_store()
-    store.create(Job.new(id="replacement", input={"record_id": "retry-link"}))
+    store.create(
+        Job.new(id="replacement", input={"record_id": "4e7e0000-0000-4000-8000-000000000001"})
+    )
     first = client.post(
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "retry-link",
+            "record_id": "4e7e0000-0000-4000-8000-000000000001",
             "session_id": "deleted",
             "self_rating": 4,
         },
@@ -435,7 +482,7 @@ def test_practice_retry_repairs_missing_analysis_link(client, tmp_path, monkeypa
         "/api/v1/practice-records",
         json={
             "duration_seconds": 5,
-            "record_id": "retry-link",
+            "record_id": "4e7e0000-0000-4000-8000-000000000001",
             "session_id": "replacement",
             "self_rating": 4,
         },
@@ -460,7 +507,7 @@ def test_practice_retry_refuses_unrelated_analysis(client, tmp_path, monkeypatch
         "/api/v1/practice-records",
         json={
             "duration_seconds": 3,
-            "record_id": "take-a",
+            "record_id": "7a4e0000-0000-4000-8000-00000000000a",
             "session_id": "deleted",
         },
     )
@@ -468,7 +515,7 @@ def test_practice_retry_refuses_unrelated_analysis(client, tmp_path, monkeypatch
         "/api/v1/practice-records",
         json={
             "duration_seconds": 3,
-            "record_id": "take-a",
+            "record_id": "7a4e0000-0000-4000-8000-00000000000a",
             "session_id": "other-analysis",
         },
     )

@@ -24,6 +24,7 @@ export const Profiles: ValidateFunction;
 export const RealtimeConfig: ValidateFunction;
 export const RealtimePacket: ValidateFunction;
 export const RealtimeStart: ValidateFunction;
+export const RecordId: ValidateFunction;
 export const Reference: ValidateFunction;
 export const ReferenceList: ValidateFunction;
 export const Session: ValidateFunction;

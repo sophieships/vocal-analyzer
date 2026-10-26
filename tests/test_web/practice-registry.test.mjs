@@ -6,7 +6,7 @@ import { drain, deferred, boot, storedTake } from './practice-registry-fixture.m
 test('practice modules receive the lifecycle, mount recap nodes, extend saves and lock Start', async t => {
   const c = await boot(t);
   const { hooks, window } = c;
-  t.mock.method(window.crypto, 'randomUUID', () => 'probe-record-id');
+  t.mock.method(window.crypto, 'randomUUID', () => '9e0b1a2c-0000-4000-8000-000000000001');
   const events = [], packets = [];
   let slots, take, locked = false, packetCount = 0, scoredSeconds = 0, startedTakes = 0;
   const marker = window.document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -80,7 +80,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
       assert.equal(summary.exerciseAdherence, 100);
       seen('payload');
       return { phrase_text: `${packetCount} packets`, scored_seconds: scoredSeconds,
-        record_id: 'module-record', session_id: 'module-session', exercise_id: 'module-exercise', duration_seconds: 999 };
+        record_id: '9e0b1a2c-0000-4000-8000-0000000000ff', session_id: 'module-session', exercise_id: 'module-exercise', duration_seconds: 999 };
     },
     onSaved(record) {
       savedLink.textContent = `Saved ${packetCount} packets over ${record.duration_seconds} seconds`;
@@ -148,8 +148,8 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   assert.deepEqual(events, ['saved', 'reset', 'locked', 'sync', 'records']);
   assert.equal(c.creates[0].phrase_text, '3 packets');
   assert.equal(c.creates[1].phrase_text, '3 packets');
-  assert.equal(c.creates[0].record_id, 'probe-record-id');
-  assert.equal(c.creates[1].record_id, 'probe-record-id');
+  assert.equal(c.creates[0].record_id, '9e0b1a2c-0000-4000-8000-000000000001');
+  assert.equal(c.creates[1].record_id, '9e0b1a2c-0000-4000-8000-000000000001');
   assert.equal(c.creates[0].scored_seconds, 0.04);
   assert.equal(c.creates[1].scored_seconds, 0.04);
   assert.equal(c.creates[0].median_pitch_hz, 190);

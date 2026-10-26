@@ -34,7 +34,7 @@ from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.dto.synthesis import SketchRequest, SketchView
-from vocal_analyzer.web.dto.take_context import TakeContextView
+from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
 from vocal_analyzer.web.layout_types import LAYOUT_SURFACES
 from vocal_analyzer.web.preferences import (
     CHANT_LEVEL_MAX,
@@ -117,6 +117,7 @@ def build_schema() -> dict:
     definitions["AppConfig"]["properties"]["analysis_settings"] = settings
     model("Profiles", ProfilesView)
     model("ExerciseLibrary", ExerciseLibraryView)
+    model("RecordId", RecordId)
     model("TakeContext", TakeContextView)
     model("PracticeRecordCreate", PracticeRecordCreate)
     model("PracticeRecord", PracticeRecordView)
@@ -450,6 +451,7 @@ def build_schema() -> dict:
                 "ConfigUpdate",
                 "Profiles",
                 "ExerciseLibrary",
+                "RecordId",
                 "TakeContext",
                 "PracticeRecordCreate",
                 "PracticeRecord",

@@ -19,12 +19,12 @@ def test_recovered_upload_preserves_label_identity_and_reuses_job(client, monkey
         response = client.post(
             "/api/v1/jobs",
             files={"file": ("take.wav", b"audio", "audio/wav")},
-            data={"record_id": "recovered-take", "label": "Recovered label"},
+            data={"record_id": "4ec0e4ed-0000-4000-8000-000000000001", "label": "Recovered label"},
         )
         assert response.status_code == 200
     store = analysis_runtime._get_job_store()
     job = store.get(response.json()["job_id"])
-    assert job.input["record_id"] == "recovered-take"
+    assert job.input["record_id"] == "4ec0e4ed-0000-4000-8000-000000000001"
     assert job.label == "Recovered label"
     assert len(calls) == 1
 
@@ -39,7 +39,7 @@ def test_upload_label_is_trimmed_and_cut_like_a_live_take_label(
     response = client.post(
         "/api/v1/jobs",
         files={"file": ("take.wav", b"audio", "audio/wav")},
-        data={"mode": "hold", "record_id": "long-label-take", "label": label},
+        data={"mode": "hold", "record_id": "10a6e1ab-0000-4000-8000-000000000001", "label": label},
     )
     assert response.status_code == 200
     assert analysis_runtime._get_job_store().get(response.json()["job_id"]).label == stored
@@ -124,3 +124,22 @@ def test_finalization_reuses_take_identity_after_lost_response(tmp_path, monkeyp
     assert job.input["record_id"] == "retry-take"
     assert job.label == "Practice label"
     assert store.resolve_audio_path(job.id, job.audio_path).read_bytes() == b"recorded audio"
+
+
+@pytest.mark.parametrize(
+    "record_id", ["0123456789ab", "4EC0E4ED-0000-4000-8000-000000000001", "x" * 36]
+)
+def test_an_upload_with_a_record_id_other_than_a_lowercase_uuid_is_refused(
+    client, monkeypatch, record_id
+):
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *args, **kwargs: None)
+
+    response = client.post(
+        "/api/v1/jobs",
+        files={"file": ("take.wav", b"audio", "audio/wav")},
+        data={"mode": "hold", "record_id": record_id},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation_failed"
+    assert analysis_runtime._get_job_store().list() == ([], None)

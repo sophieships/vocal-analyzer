@@ -35,9 +35,11 @@ STARTED_AT_PATTERN = (
     r"(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9])$"
 )
 StartedAt = Annotated[str, StringConstraints(pattern=STARTED_AT_PATTERN)]
-# Record references share the practice record id bound (64 characters): a UUID made
-# at Start is 36.
-RecordId = Annotated[str, MinLen(1), MaxLen(64)]
+# The canonical lowercase UUID a take gets at Start.
+UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+# A stored practice record id: a UUID, or the 12 hex characters the installed app
+# made for a create without an id before every create carried one.
+StoredRecordId = Annotated[str, StringConstraints(pattern=f"^({UUID_PATTERN}|[0-9a-f]{{12}})$")]
 SegmentId = Annotated[str, MinLen(1), MaxLen(32)]
 NonEmpty = Annotated[str, MinLen(1)]
 # Sixteen hex characters: effective_goal_fingerprint and definition_digest.
@@ -132,7 +134,7 @@ class TakeScoreMethod(_ContextFields):
 class TakeTarget(_ContextFields):
     anchor_hz: PositiveHz | None
     anchor_source: PitchAnchorSource | None
-    anchor_source_record_id: RecordId | None
+    anchor_source_record_id: StoredRecordId | None
     goal_fingerprint: Fingerprint | None
     goal_low_hz: PositiveHz | None
     goal_high_hz: PositiveHz | None
@@ -167,7 +169,7 @@ class TakeFeedback(_ContextFields):
 
 @dataclass(frozen=True)
 class TakeContext(_ContextFields):
-    record_id: RecordId
+    record_id: StoredRecordId
     started_at: StartedAt
     exercise: TakeExercise | None
     score_method: TakeScoreMethod | None
@@ -175,8 +177,8 @@ class TakeContext(_ContextFields):
     supplied: TakeSupplied
     feedback: TakeFeedback
     sequence_outcome: Literal["complete", "incomplete"] | None = None
-    snapshot_source_record_id: RecordId | None = None
-    assessment_id: RecordId | None = None
+    snapshot_source_record_id: StoredRecordId | None = None
+    assessment_id: StoredRecordId | None = None
     context_version: Literal["take-context-v1"] = "take-context-v1"
 
     def __post_init__(self) -> None:

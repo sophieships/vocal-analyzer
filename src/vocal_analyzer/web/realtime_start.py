@@ -5,8 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, Final
 
+from pydantic import TypeAdapter
+
 from vocal_analyzer.realtime.models import REALTIME_CONFIG_SCHEMA, RealtimeConfig
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.take_context import RecordId
 
 _FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
     {
@@ -29,12 +32,12 @@ _FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
 
 
 def record_id_from_start_message(payload: Mapping[str, Any]) -> str | None:
-    """Return the take's ``finalize.record_id``, which must be 1-64 characters."""
+    """Return the take's ``finalize.record_id``, which must be a RecordId."""
     final = payload.get("finalize")
     record_id = final.get("record_id") if isinstance(final, Mapping) else None
-    if record_id is not None and (not isinstance(record_id, str) or not 1 <= len(record_id) <= 64):
-        raise ValueError("record_id must be 1-64 characters")
-    return record_id
+    if record_id is None:
+        return None
+    return TypeAdapter(RecordId).validate_python(record_id, strict=True)
 
 
 def take_label(label: object) -> str | None:

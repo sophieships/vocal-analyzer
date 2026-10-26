@@ -144,7 +144,7 @@ test('the HTTP client raises the browser store conflict code when the server ans
     {code: 'practice_record_conflict', message: 'Practice record stable already holds a different take.'}, {status: 409});
   const app = createHttpApplication({fetch: server, origin: 'http://localhost:8642', authKey: () => null, authError: () => null,
     eventSource: () => new EventTarget() as EventSource, webSocket: () => { throw new Error('Unexpected socket'); }});
-  await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: 'stable'}),
+  await assert.rejects(app.createPracticeRecord({duration_seconds: 5, record_id: '57ab1e00-0000-4000-8000-000000000001'}),
     (error: unknown) => error instanceof ApplicationError && error.code === 'PRACTICE_RECORD_CONFLICT' && error.status === 409);
 });
 

@@ -8,7 +8,7 @@ from pydantic import ConfigDict, Field, StrictBool, model_validator
 
 from vocal_analyzer.exercises.models import ErrorUnit
 from vocal_analyzer.web.dto._base import BaseDTO
-from vocal_analyzer.web.dto.take_context import TakeContextView
+from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
 from vocal_analyzer.web.practice_record import PracticeRecord, check_practice_details
 
 _TARGET_BAND_FIELDS = ("target_low", "target_high", "percent_in_target")
@@ -129,11 +129,10 @@ class PracticeRecordCreate(PracticeRecordDetails):
     # tracking-only profile has nothing to score against; a fabricated 0%
     # would read as a terrible take on Home). Present on every banded take.
     percent_in_target: float | None = Field(default=None, ge=0, le=100)
-    # Client-minted, stable id for this recap so a retried Save (e.g. the POST
-    # response was lost to a network blip) is idempotent: the store no-ops when
-    # the id already exists instead of writing a duplicate row. Omitting it
-    # keeps the legacy behaviour (server mints a fresh id per request).
-    record_id: str | None = Field(default=None, max_length=64)
+    # The take's id from Start, so a retried Save (e.g. the POST response was
+    # lost to a network blip) is idempotent: the store returns the stored row
+    # when the id already exists instead of writing a duplicate.
+    record_id: RecordId
     # Free-form display label; intentionally not validated against the exercise
     # library — a stale/unknown label is harmless metadata, never an index key.
     exercise: str | None = None

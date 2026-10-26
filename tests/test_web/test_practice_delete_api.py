@@ -19,6 +19,7 @@ def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
     created = client.post(
         "/api/v1/practice-records",
         json={
+            "record_id": "d0d0d0d0-0000-4000-8000-000000000001",
             "duration_seconds": 30.0,
             "percent_in_target": 50.0,
             "target_low": 145.0,
@@ -55,9 +56,10 @@ def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monk
         "vocal_analyzer.web.practice_records.get_practice_path",
         lambda: tmp_path / "practice_records.json",
     )
-    payload = {"record_id": "deleted", "duration_seconds": 3}
+    payload = {"record_id": "de1e7ed0-0000-4000-8000-000000000001", "duration_seconds": 3}
     assert client.post("/api/v1/practice-records", json=payload).status_code == 201
-    assert client.delete("/api/v1/practice-records/deleted").status_code == 204
+    deleted = client.delete("/api/v1/practice-records/de1e7ed0-0000-4000-8000-000000000001")
+    assert deleted.status_code == 204
     response = client.post("/api/v1/practice-records", json=payload)
     assert response.status_code == 409
     assert response.json()["code"] == "practice_record_deleted"
@@ -65,12 +67,14 @@ def test_committed_practice_delete_refuses_delayed_create(client, tmp_path, monk
     assert (
         client.post(
             "/api/v1/practice-records",
-            json={**payload, "record_id": "new"},
+            json={**payload, "record_id": "0e400000-0000-4000-8000-000000000002"},
         ).status_code
         == 201
     )
     assert client.post("/api/v1/practice-records", json=payload).status_code == 409
-    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["new"]
+    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
+        "0e400000-0000-4000-8000-000000000002"
+    ]
 
 
 def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, monkeypatch):
@@ -82,7 +86,7 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
         client.post(
             "/api/v1/practice-records",
             json={
-                "record_id": "kept",
+                "record_id": "cee70000-0000-4000-8000-000000000003",
                 "duration_seconds": 3,
             },
         ).status_code
@@ -91,8 +95,11 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
     path = tmp_path / "practice_deleted_ids.json"
     path.write_text("{")
     for response in [
-        client.post("/api/v1/practice-records", json={"record_id": "new", "duration_seconds": 4}),
-        client.delete("/api/v1/practice-records/kept"),
+        client.post(
+            "/api/v1/practice-records",
+            json={"record_id": "0e400000-0000-4000-8000-000000000002", "duration_seconds": 4},
+        ),
+        client.delete("/api/v1/practice-records/cee70000-0000-4000-8000-000000000003"),
         client.delete("/api/v1/practice-records/unknown"),
     ]:
         assert response.status_code == 503
@@ -103,7 +110,9 @@ def test_unreadable_deletion_history_blocks_both_mutations(client, tmp_path, mon
             "lets deleted practice records be saved again."
         )
     assert path.read_text() == "{"
-    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == ["kept"]
+    assert [row["id"] for row in client.get("/api/v1/practice-records").json()["items"]] == [
+        "cee70000-0000-4000-8000-000000000003"
+    ]
 
 
 def test_deleted_record_refusal_passes_a_validation_handler():

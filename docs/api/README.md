@@ -75,7 +75,10 @@ results may lack them.
 
 ## Practice records
 
-- `POST /api/v1/practice-records` creates a record. A `record_id` already stored returns 200 with
+- `POST /api/v1/practice-records` creates a record. Its `record_id` is required and must be the
+  lowercase UUID the take got at Start; a missing or different id answers 422. Records the
+  installed app stored earlier under 12 hex characters still list and delete. A `record_id`
+  already stored returns 200 with
   the stored row when the body carries the same take and `409 practice_record_conflict` when it
   does not. A `record_id` whose record was deleted returns `409 practice_record_deleted` and writes
   nothing, after a server restart as well.

@@ -32,21 +32,21 @@ test('installed app: saving a recovered take whose record was deleted leaves no 
   await writer.close();
   // The take's record was saved, then deleted on Home, before the recovered take is saved.
   await app.createPracticeRecord(practiceRecord(context(), 3));
-  await app.deletePracticeRecord('frozen-take');
+  await app.deletePracticeRecord('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   requests.length = 0;
 
   const recovery = createTakeRecovery(log, (...args) => app.finalizeRecording(...args), app);
-  await assert.rejects(recovery.save('frozen-take'),
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'),
     { code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again." });
   assert.equal(requests.length, 3);
   assert.equal(requests[0], 'POST /api/v1/jobs');
   assert.equal(requests[1], 'POST /api/v1/practice-records');
   assert.match(requests[2], /^DELETE \/api\/v1\/sessions\/[^/]+$/);
-  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['frozen-take', true, true]]);
-  assert.equal((await recovery.file('frozen-take')).size, 48044);
+  assert.deepEqual((await recovery.list()).map(take => [take.id, take.savable, take.deleted]), [['0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c', true, true]]);
+  assert.equal((await recovery.file('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c')).size, 48044);
 
-  await assert.rejects(recovery.save('frozen-take'), { code: 'practice_record_deleted' });
+  await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), { code: 'practice_record_deleted' });
   assert.equal(requests.length, 3);
-  await recovery.discard('frozen-take');
+  await recovery.discard('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   assert.equal((await recovery.list()).length, 0);
 });

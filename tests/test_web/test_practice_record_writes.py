@@ -36,6 +36,7 @@ def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
 ) -> None:
     path = tmp_path / "practice.json"
     first, _ = append_practice_record(
+        record_id="3a17e500-0000-4000-8000-000000000001",
         duration_seconds=10.0,
         percent_in_target=50.0,
         timestamp="2026-06-04T10:00:00+00:00",
@@ -48,6 +49,7 @@ def test_append_replace_failure_keeps_prior_records_and_cleans_temp(
     monkeypatch.setattr(os, "replace", fail_replace)
     with pytest.raises(OSError, match="simulated replace failure"):
         append_practice_record(
+            record_id="3a17e500-0000-4000-8000-000000000002",
             duration_seconds=20.0,
             percent_in_target=75.0,
             timestamp="2026-06-04T11:00:00+00:00",
@@ -227,31 +229,6 @@ def test_duplicate_record_id_with_divergent_payload_is_refused(tmp_path: Path, c
     assert loaded.percent_in_target == 70.0
 
 
-def test_empty_record_id_mints_a_server_id_and_does_not_dedupe(tmp_path: Path) -> None:
-    """An empty record_id is falsy: it falls through to a server-minted id (not
-    stored as ""), and two empty-id appends stay distinct — the truthiness guard
-    keeps the dedupe key and the stored id from diverging."""
-    path = tmp_path / "practice.json"
-    a, _ = append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-11T00:00:00+00:00",
-        record_id="",
-        path=path,
-    )
-    b, _ = append_practice_record(
-        duration_seconds=10.0,
-        percent_in_target=50.0,
-        timestamp="2026-06-11T00:01:00+00:00",
-        record_id="",
-        path=path,
-    )
-
-    assert a.id and b.id and a.id != ""  # a real minted id, not the empty string
-    assert a.id != b.id
-    assert len(load_practice_records(path)) == 2
-
-
 def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
     """Dedupe keys on the id only — two genuinely different recaps coexist."""
     path = tmp_path / "practice.json"
@@ -276,12 +253,14 @@ def test_distinct_record_ids_both_persist(tmp_path: Path) -> None:
 def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     keep, _ = append_practice_record(
+        record_id="3a17e500-0000-4000-8000-000000000003",
         duration_seconds=30.0,
         percent_in_target=50.0,
         timestamp="2026-06-09T10:00:00+00:00",
         path=path,
     )
     gone, _ = append_practice_record(
+        record_id="3a17e500-0000-4000-8000-000000000004",
         duration_seconds=40.0,
         percent_in_target=60.0,
         timestamp="2026-06-10T10:00:00+00:00",
@@ -297,6 +276,7 @@ def test_delete_removes_only_the_named_record(tmp_path: Path) -> None:
 def test_delete_unknown_id_reports_false(tmp_path: Path) -> None:
     path = tmp_path / "practice.json"
     append_practice_record(
+        record_id="3a17e500-0000-4000-8000-000000000005",
         duration_seconds=30.0,
         percent_in_target=50.0,
         timestamp="2026-06-09T10:00:00+00:00",
@@ -319,6 +299,7 @@ def test_delete_warns_when_the_rewrite_drops_malformed_entries(tmp_path: Path, c
 
     path = tmp_path / "practice.json"
     rec, _ = append_practice_record(
+        record_id="3a17e500-0000-4000-8000-000000000006",
         duration_seconds=30.0,
         percent_in_target=50.0,
         timestamp="2026-06-09T10:00:00+00:00",
