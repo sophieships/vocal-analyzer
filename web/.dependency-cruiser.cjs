@@ -10,6 +10,7 @@
 //   inference/   speaker and transcription inference on top of the worker
 //   adapters     application/{bootstrap,browser,browser-bootstrap,device,http}.ts and adapters/;
 //                the composition roots count as adapters. adapters-import-no-views is their rule.
+//   components/  the UI components; they import shared/ and kernel types only
 //   views        studio/, practice/, and the root *.ts files
 // Every direction rule applies to runtime imports only: a type-only import may point upward.
 // no-circular is runtime-only too; madge (the metrics ratchet) also counts type-only cycles.
@@ -77,6 +78,27 @@ module.exports = {
       comment: 'packages/, storage/, worker/ and inference/ never import the adapters that compose them.',
       from: { path: below('packages', 'storage', 'worker', 'inference') },
       to: { path: ADAPTERS, ...TYPE_ONLY_EXEMPT },
+    },
+    {
+      name: 'components-import-shared-only',
+      severity: 'error',
+      comment: 'A component is a function from props to an element: at run time it imports shared/ and other components only.',
+      from: { path: '^web/app/components/' },
+      to: { path: '^web/app/', pathNot: below('shared', 'components'), ...TYPE_ONLY_EXEMPT },
+    },
+    {
+      name: 'components-take-kernel-types-only',
+      severity: 'error',
+      comment: 'Types a component names come from the kernel, never from storage/, worker/, inference/, packages/, the adapters or the views.',
+      from: { path: '^web/app/components/' },
+      to: { path: '^web/app/', pathNot: below('application', 'shared', 'components') },
+    },
+    {
+      name: 'components-take-no-adapter-types',
+      severity: 'error',
+      comment: 'The adapters in application/ are not the kernel; a component names none of their types.',
+      from: { path: '^web/app/components/' },
+      to: { path: ADAPTERS },
     },
     {
       name: 'adapters-import-no-views',
