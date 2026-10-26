@@ -3,7 +3,7 @@ import { brandMark } from './brand-mark';
 import { chip } from './chip';
 import { markCurrent } from './current-link';
 import { icon } from './icons';
-import { iconButton } from './icon-button';
+import { iconButton } from './button';
 
 export type HeaderState = 'rest' | 'scrolled' | 'back' | 'running';
 
