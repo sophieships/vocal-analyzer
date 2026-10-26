@@ -2,6 +2,7 @@ import './shell';
 import { home } from './home';
 import './practice/pitch-target';
 import './practice/vowel-chains';
+import './practice/resonance-snapshot';
 import './practice';
 import './settings';
 import { app } from './studio/app';

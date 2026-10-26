@@ -1,4 +1,4 @@
-// Vowel chains on Resonance Target, in the booted Practice surface.
+// Vowel chains and the live snapshot reference on Resonance Target, in the booted Practice surface.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -7,11 +7,16 @@ import { boot, drain, storedTake } from './practice-registry-fixture.mjs';
 const catalog = JSON.parse(readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url)));
 const chains = catalog.exercises.feminine_reference.items.find(item => item.id === 'resonance-target').sequences;
 
-async function setup(t) {
+async function setup(t, records = []) {
   const c = await boot(t);
   c.bodies.exercises.items.find(item => item.id === 'resonance-target').sequences = chains;
+  c.M.application.listPracticeRecords = async () => ({ items: records });
   await c.activate();
   await c.pick('resonance-target');
+  // The resonance ring, as the gauge picker saves it.
+  c.bodies.preferences.layout = { practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] };
+  await c.M.prefs.patch({ layout: c.bodies.preferences.layout });
+  await drain();
   const doc = c.window.document;
   const button = name => [...doc.querySelectorAll('.vowel-chains button')].find(node => node.textContent === name || node.getAttribute('aria-label') === name);
   const prompt = doc.querySelector('[data-block="chain_prompt"]');
@@ -71,4 +76,59 @@ test('another exercise hides the chain and saves no chain fields', async t => {
   await c.start();
   const supplied = c.clients.at(-1).storedAtStart.context.supplied;
   assert.deepEqual([supplied.chain_vowel, supplied.chain_index, supplied.chain_step], [null, null, null]);
+});
+
+test('Pin reads the newest take of the current vowel and step from the live estimator', async t => {
+  const take = (id, hz, timestamp, more = {}) => ({ id, median_dispersion_hz: hz, timestamp, dispersion_estimator: catalog.live_resonance_estimator,
+    exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel: null, chain_index: null, chain_step: null, ...more });
+  const { c, doc, button } = await setup(t, [
+    take('ee-old', 1100, '2026-10-01T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1 }),
+    take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, dispersion_estimator: 'lpc_v0' }),
+    take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
+  ]);
+  const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);
+  const caption = () => doc.querySelector('.snapshot-caption').textContent;
+  await c.click(button('ee see'));
+  assert.equal(control('Snapshot').disabled, true);
+  await c.click(control('Pin matching take'));
+  assert.match(caption(), /^Live snapshot reference · saved take from .+ · ee, step 1 · 1100 Hz$/);
+  assert.equal(doc.querySelector('.ring-snapshot-tick').getAttribute('visibility'), 'visible');
+  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('visibility'), 'hidden');
+  await c.click(control('Pin another take (exploration)'));
+  assert.match(caption(), /^Exploration, not your current task · saved take · oo, step 1 · 900 Hz$/);
+  await c.click(button('More complex'));
+  assert.equal(control('Pin matching take').disabled, true);
+  assert.equal(doc.querySelector('.snapshot-controls p:nth-of-type(2)').textContent, 'Pin needs a saved take of ee, step 2.');
+  await c.click(control('Clear'));
+  assert.equal(caption(), '');
+  assert.equal(doc.querySelector('.ring-snapshot-tick').getAttribute('visibility'), 'hidden');
+});
+
+test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
+  const { c, doc, button } = await setup(t);
+  const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);
+  const caption = () => doc.querySelector('.snapshot-caption').textContent;
+  const sing = async values => {
+    for (const [i, hz] of values.entries()) {
+      c.clock.now += 100;
+      c.clients.at(-1).cb.onPacket({ frame: { timestamp_s: i / 10, duration_s: 0.1, voiced: true, f0_hz: 180, rms_dbfs: -20 },
+        resonance: { formant_dispersion_hz: hz } });
+    }
+    await drain();
+  };
+  await c.start();
+  await sing([1160, 1200, 1180, 1170, 1190, 1180]);
+  await c.click(control('Snapshot'));
+  assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
+  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('visibility'), 'visible');
+  assert.equal(doc.querySelector('.ring-snapshot').getAttribute('class'), 'ring-snapshot');
+  await c.stop('first');
+  await c.click(c.hooks.ui.discardBtn);
+  await c.click(button('oo too'));
+  assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
+  await c.start();
+  await sing([900, 920, 910, 905, 915, 910]);
+  await c.click(control('Snapshot'));
+  assert.equal(caption(), 'Live snapshot reference · oo, step 1 · pitch near 180 Hz · 910 Hz');
+  assert.equal(doc.querySelectorAll('.snapshot-caption').length, 1);
 });

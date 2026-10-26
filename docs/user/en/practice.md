@@ -66,6 +66,7 @@ The app keeps scoring in every mode, so the recap is the same whichever you choo
 
 - **Live pitch:** the needle is your pitch now; the hollow tick is your median over the last 4 seconds. The arc is green inside the target band, amber within a semitone of either edge (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge) and blue further out.
 - **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded range showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score.
+- **Live snapshot reference:** under the resonance gauge, **Snapshot** freezes the current reading as a grey tick, with a grey arc over how much it varied. **Pin matching take** puts the reading of your newest saved take of the same vowel chain step there instead, and **Pin another take (exploration)** one of a different step, labelled as an exploration. The caption names the vowel, step and pitch the reference came from. The live reading changes with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, has no target and no score, lasts until you leave the page, and isn't saved.
 - **Live pitch trace:** the last 8 seconds of pitch. Gaps mark moments where the pitch was uncertain; those moments don't count towards any score.
 
 ## Live numbers are not the saved analysis

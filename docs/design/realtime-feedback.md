@@ -82,3 +82,30 @@ Live resonance is experimental and confidence-gated. It is not in the protocol's
 set, but Practice requests it and shows it as a gauge (formant dispersion in Hz by default).
 Whole-recording formant dispersion remains the continuity baseline for history, benchmark
 comparisons and saved reports.
+
+### Live snapshot reference
+
+Practice can freeze one live resonance value as a reference on the resonance gauge: a grey tick at
+the value and, for a value taken from the gauge, a grey arc over how much the reading varied in its
+3-second window. It is neutral: no in-band colour, no goal band, no score. The reference holds for
+the page load and is never stored. Its caption starts "Live snapshot reference" and names the vowel
+chain step and, for a value taken from the gauge, the pitch it was read at.
+
+Two readings from the same live estimator do not share one bias. The live estimate is
+(F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
+964 Hz at 110 Hz to about 671 Hz at 180 Hz (`test_live_dispersion_moves_with_pitch_when_formants_are_fixed`
+in `tests/test_realtime/test_resonance.py`). The vowel and the sounds around it move the reading
+too. So the panel asks for the same vowel at a similar pitch, and Pin picks a saved take only when
+it matches the current task:
+
+- Eligible takes have a finite `median_dispersion_hz` from the current live estimator
+  (`dispersion_estimator` equal to the catalog's `live_resonance_estimator`). The check reads
+  canonical Hz; the display unit (Hz or cm) does not change it.
+- **Pin matching take** uses the newest eligible take whose `chain_vowel` and `chain_step` equal the
+  current ones (both null outside a chain). Without one, Pin is disabled and says what it needs.
+- **Pin another take (exploration)** uses the newest eligible take of another task and labels it
+  "Exploration, not your current task". Only a matching pin is written to the take context as
+  `snapshot_source_record_id`.
+
+Studio, history and assessment keep whole-recording formant dispersion; the snapshot never feeds
+them, the recap's progress figures or the session plan.
