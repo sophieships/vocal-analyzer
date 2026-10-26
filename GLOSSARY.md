@@ -64,6 +64,18 @@ _Avoid_: error, accuracy
 The interquartile range of those offsets, shown as "Middle half of offsets spans N cents"; saved as `offset_iqr`.
 _Avoid_: variance, consistency
 
+**Adaptive target**:
+The saved anchor that Constant Pitch and Chant move 50 cents toward the goal band after a qualifying saved take, or 50 cents back after a stable miss away from it, within 60–700 Hz.
+_Avoid_: auto target, difficulty
+
+**Proposal**:
+The next take's anchor the recap offers, e.g. "target steps up to 185.3 Hz when you save"; written only on Save, and cancelled by "Keep today's target", Discard, a band edit or "Use my recordings".
+_Avoid_: suggestion, step (for a value not yet saved)
+
+**Step context**:
+What a saved anchor was stepped for, stored beside it in `target_overrides.pitch.step_context`: the initial anchor, goal fingerprint, goal edges and direction. A retreat stops at its initial anchor.
+_Avoid_: history
+
 ## Interface copy
 
 "Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.
