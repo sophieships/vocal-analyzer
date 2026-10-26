@@ -240,3 +240,17 @@ export function backendAvailability(capabilities: unknown, backendValue: unknown
     : keyAvailable(key);
   return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };
 }
+
+// The status after a save that stopped partway. `unsaved` names what the form
+// still holds that the stores do not, so Save is enabled exactly when it is non-empty.
+export function partialSaveMessage(dirty: boolean, anySaved: boolean, unsaved: string[], genderFailed: boolean) {
+  if (!dirty) {
+    // Everything Save could send is stored: a failed gender write repeated the
+    // saved value, and only the gender switch can write it again.
+    return genderFailed
+      ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
+      : "Saved your settings, but couldn't read the preferences another tab saved — reload the page to see them.";
+  }
+  if (!anySaved || unsaved.length === 0) return "Couldn't save — try again.";
+  return "Saved the rest, but not your " + unsaved.join(" or ") + " — try Save again.";
+}
