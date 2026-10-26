@@ -40,13 +40,26 @@ def test_a_new_pitch_anchor_outside_60_to_700_hz_is_rejected_before_it_is_stored
     assert "pitch" not in client.get("/api/v1/preferences").json()["target_overrides"]
 
 
-@pytest.mark.parametrize("anchor", [60.0, 700.0])
-def test_the_range_edges_are_accepted(client, anchor):
+@pytest.mark.parametrize(("anchor", "materialized"), [(60.0, 60), (700.0, 700)])
+def test_the_range_edges_are_accepted_and_materialize_in_the_exercise_list(
+    client, anchor, materialized
+):
     response = client.patch(
         "/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": anchor}}}
     )
 
     assert response.status_code == 200
+    library = client.get("/api/v1/exercises").json()
+    assert (library["profile"]["pitch_anchor_hz"], library["profile"]["pitch_anchor_source"]) == (
+        materialized,
+        "saved",
+    )
+    items = _items(library)
+    for exercise in ("chant", "constant-pitch"):
+        assert [point["value"] for point in items[exercise]["targets"]] == [
+            materialized,
+            materialized,
+        ]
 
 
 def test_the_exercise_list_materializes_the_saved_anchor(client):
@@ -63,7 +76,8 @@ def test_the_exercise_list_materializes_the_saved_anchor(client):
     assert (chant["tolerance"], chant["tolerance_unit"]) == (95.0, "cents")
 
 
-def test_the_browser_runtime_materializes_the_saved_anchor():
+@pytest.mark.parametrize(("anchor", "materialized"), [(120.0, 120), (60.0, 60), (700.0, 700)])
+def test_the_browser_runtime_materializes_the_saved_anchor(anchor, materialized):
     spec = importlib.util.spec_from_file_location(
         "browser_entry", REPO_ROOT / "web" / "browser-runtime" / "browser_entry.py"
     )
@@ -73,10 +87,13 @@ def test_the_browser_runtime_materializes_the_saved_anchor():
     request = {
         "reports": [],
         "config": {"goal_profile": "feminine_reference"},
-        "preferences": {"target_overrides": {"pitch": {"anchor": 120.0}}},
+        "preferences": {"target_overrides": {"pitch": {"anchor": anchor}}},
     }
 
     library = json.loads(entry.exercises_json(json.dumps(request)))
 
     assert library["profile"]["pitch_anchor_source"] == "saved"
-    assert [point["value"] for point in _items(library)["constant-pitch"]["targets"]] == [120, 120]
+    assert [point["value"] for point in _items(library)["constant-pitch"]["targets"]] == [
+        materialized,
+        materialized,
+    ]
