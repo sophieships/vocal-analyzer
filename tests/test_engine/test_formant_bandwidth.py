@@ -55,14 +55,14 @@ def test_uniformly_wide_bandwidths_leave_the_choice_to_roughness(
 
 
 @pytest.mark.parametrize("broad_slot", [1, 2], ids=["f2", "f3"])
-def test_corridor_reduces_order_when_coarse_winner_has_a_broad_slot(
+def test_corridor_reduces_order_when_every_plausible_coarse_fit_has_a_broad_slot(
     monkeypatch: pytest.MonkeyPatch, broad_slot: int
 ):
     table = {ceiling: (0.0, (500.0, 1400.0, 2600.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
     widths = [100.0, 100.0, 100.0]
     widths[broad_slot] = 1200.0
     bandwidths = {ceiling: tuple(widths) for ceiling in CORRIDOR_CEILINGS_HZ}
-    table[6500] = (10.0, (500.0, 1400.0, 2600.0))
+    table[6500] = (0.0, (500.0, 1400.0, 1500.0))
     bandwidths[6500] = (100.0, 100.0, 100.0)
     reduced = {
         ceiling: (abs(ceiling - 5250) / 1000 + 0.01, (500.0, 2600.0, 3300.0))
@@ -89,7 +89,7 @@ def test_corridor_reduces_order_when_coarse_winner_has_a_broad_slot(
     ],
     ids=["broad-f1-only", "at-limit", "one-narrow-coarse-fit"],
 )
-def test_corridor_keeps_original_order_when_coarse_winner_has_no_broad_f2_or_f3(
+def test_corridor_keeps_original_order_without_uniform_broad_f2_or_f3(
     monkeypatch: pytest.MonkeyPatch, widths: tuple[float, float, float], narrow_coarse: bool
 ):
     table = {ceiling: (0.0, (500.0, 1500.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
@@ -103,33 +103,6 @@ def test_corridor_keeps_original_order_when_coarse_winner_has_no_broad_f2_or_f3(
     assert selection.formant.max_number_of_formants == 5
     assert not selection.reduced_order_search_ran
     assert {order for order, _ in sound.requested_fits} == {5}
-
-
-@pytest.mark.parametrize(
-    "winner_widths, expected_order, expected_ceiling",
-    [
-        ((100.0, 900.0, 100.0), 4, 4500.0),
-        ((100.0, 100.0, 100.0), 5, 5500.0),
-    ],
-    ids=["broad-fallback-winner", "narrow-fallback-winner"],
-)
-def test_corridor_uses_coarse_roughness_fallback_to_decide_retry(
-    monkeypatch: pytest.MonkeyPatch,
-    winner_widths: tuple[float, float, float],
-    expected_order: int,
-    expected_ceiling: float,
-):
-    table = {ceiling: (10.0, (500.0, 1500.0, 1600.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
-    table[5500] = (0.0, (500.0, 1500.0, 1600.0))
-    bandwidths = {4500: (100.0, 1200.0, 100.0), 5500: winner_widths}
-    reduced = {ceiling: (0.0, (500.0, 1500.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
-
-    selection, _ = _search_scored_table(monkeypatch, table, bandwidths, reduced_table=reduced)
-
-    assert selection is not None
-    assert selection.formant.max_number_of_formants == expected_order
-    assert selection.formant_ceiling_hz == expected_ceiling
-    assert selection.reduced_order_search_ran == (expected_order == 4)
 
 
 @pytest.mark.parametrize("implausible", [False, True], ids=["higher-bandwidth", "implausible"])
