@@ -120,7 +120,7 @@ def _select_formant_analysis_corridor(
     identity-continuity cost (``formant_scoring.FORMANT_IDENTITY_WEIGHT``) against the
     consensus of the plausible coarse candidates' track medians, plus a
     bandwidth cost (``formant_scoring.FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
-    broad surplus pole (#749). If every plausible coarse candidate has an F2
+    broad surplus pole (#749). If the original order's coarse winner has an F2
     or F3 bandwidth above the existing limit, the search also evaluates one
     fewer pole pair. Each order refines against its own coarse consensus and
     retains all its candidates. The final comparison uses one consensus
@@ -231,15 +231,16 @@ def _select_formant_analysis_corridor(
     orders = [max_number_of_formants]
     for index in coarse_indices:
         evaluate(max_number_of_formants, index)
-    plausible_coarse = [
-        candidate for candidate in scored.values() if candidate is not None and candidate.plausible
-    ]
-    if plausible_coarse and all(
-        any(
-            width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
-            for width in candidate.track.bandwidths[1:]
-        )
-        for candidate in plausible_coarse
+    coarse_best = rank(
+        scored,
+        formant_scoring._consensus_medians(
+            [candidate for candidate in scored.values() if candidate is not None]
+        ),
+    )
+    coarse_winner = scored[coarse_best] if coarse_best is not None else None
+    if coarse_winner is not None and any(
+        width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
+        for width in coarse_winner.track.bandwidths[1:]
     ):
         orders.append(max_number_of_formants - 1)
 

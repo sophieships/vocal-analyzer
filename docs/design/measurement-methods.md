@@ -53,9 +53,12 @@ and `h1_a3_db` are version `"2"`: the resonator response correction changed.
 ## Reduced-order formant search
 
 The surplus-pole search (#878) evaluates one fewer Burg pole pair when the
-original order's plausible coarse candidates all have an F2 or F3 median
-bandwidth above 600 Hz. The default original order is five pole pairs; the
-additional order is four. A broad fitted resonance can occupy an F2/F3 slot
+original order's winning coarse fit has an F2 or F3 median bandwidth above
+600 Hz. The coarse winner uses the existing ranking against the plausible
+coarse candidates' consensus, or roughness alone when every coarse fit is
+implausible. If no coarse fit can be scored, the retry stays off. The default
+original order is five pole pairs; the additional order is four.
+A broad fitted resonance can occupy an F2/F3 slot
 between the source's resonances, displacing their indices on strongly tilted
 synthetic vowels. Reducing the fitted order gives the selector a candidate
 without that extra pole.
