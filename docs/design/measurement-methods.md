@@ -20,8 +20,8 @@ units, serialization shape, or implementation refactors preserving the estimator
 Document the scientific change and version bump in the same PR. Never relabel old
 results with today's map. Unchanged methods in the initial map remain implicitly 1.
 
-Stamps can depend on the analysis configuration. With the formant-ceiling search on
-(`optimize_formant_ceiling`, the default), analyses stamp
+Stamps can depend on the executed analysis path. With the ordinary formant-ceiling
+search (`optimize_formant_ceiling`, the default), analyses stamp
 `formants.formant_dispersion_hz` and `formants.vtl_cm` as `"2"` and
 `formants.f1_median`–`f3_median` as `"3"`: the search gained a plausibility floor and
 an identity-continuity cost (#484), which changes the selected ceiling on some
@@ -29,7 +29,8 @@ recordings. Corridor-off results are numerically unchanged and keep version 1. F
 skip `"2"` because it marked per-vowel medians substituted for unavailable
 whole-recording formants before #709.
 
-Per-vowel aggregates `formants.per_vowel.aggregate.f1_median`–`f3_median` are version
+Outside the reduced-order search below, per-vowel aggregates
+`formants.per_vowel.aggregate.f1_median`–`f3_median` are version
 `"4"` (#709). Merging a vowel segment nested inside another one subtracted more than
 the nested segment's length from the merged duration, which could go negative, and
 the stability-times-duration weighted mean then left the range of the segment values.
@@ -48,6 +49,67 @@ broadband noise no longer counts as frication (#565). They were version `"3"` af
 the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz moments on
 canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`
 and `h1_a3_db` are version `"2"`: the resonator response correction changed.
+
+## Reduced-order formant search
+
+The surplus-pole search (#878) evaluates one fewer Burg pole pair when the
+original order's plausible coarse candidates all have an F2 or F3 median
+bandwidth above 600 Hz. The default original order is five pole pairs; the
+additional order is four. A broad fitted resonance can occupy an F2/F3 slot
+between the source's resonances, displacing their indices on strongly tilted
+synthetic vowels. Reducing the fitted order gives the selector a candidate
+without that extra pole.
+
+Each order uses its own coarse-candidate consensus for its existing refinement
+or rescue pass. The final ranking uses one consensus over the plausible coarse
+candidates from both orders, retaining every evaluated fit. Ranking keeps the
+existing squared, median-normalized F1–F3 roughness, missing-frame penalty,
+plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
+ceiling, then the original order. The winning Burg object supplies every
+downstream formant measurement. Whole-recording dispersion remains the fitted
+slope over the available F1–F4 medians, with at least three usable formants, and
+VTL remains its existing unit conversion.
+
+The new versions apply only when the additional order is evaluated, recorded
+by `PreparedFormantAnalysis.reduced_order_search_ran`. They also apply when the
+original order wins, because the candidate set and final consensus changed.
+An ordinary corridor search retains its previous methods; fixed ceilings and
+the pitch heuristic retain theirs.
+
+| Stored measurement under the expanded search | Method |
+|---|---:|
+| Whole-recording F1–F3, including the flat `formants.f1_median`–`f3_median` aliases | 5 |
+| Flat F1–F3 aliases backed only by per-vowel aggregates | 6 |
+| Whole-recording F4 and selected ceiling, including their flat aliases | 2 |
+| Whole-recording dispersion and VTL, including their flat aliases | 3 |
+| Per-vowel aggregate F1–F3 | 6 |
+| Per-vowel selected ceiling | 2 |
+| Per-vowel segment counts, vowel-class counts and mean stability | 4 |
+| Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 |
+| Per-vowel class-summary medians, F1/F2 spread, class and count | 2 |
+| Corrected H1–H2 and H1–A3 | 3 |
+| F0/tilt coherence score and classification | 2 |
+
+The segment gate, stability weights, class assignment and merging all depend
+on the selected formant tracks, so the per-vowel changes include their coverage
+and interval summaries. Corrected harmonic differences use the winning fit's
+frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
+timeline and transcript-segment formants also reuse that fit and carry its
+analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
+pitch use independent extraction paths and retain their methods.
+
+Per-vowel aggregate method 6 also matches its flat aliases. It differs from
+whole-recording method 5 so comparisons that read the nested aggregate can
+identify the estimator change.
+
+The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
+and per-vowel methods. Its existing compatibility check marks predictions
+unavailable with `incompatible_model` after an expanded-order search. This
+omits its four CAPE-V predictions (severity, roughness, breathiness and strain)
+until a model is validated for the new input methods. Ordinary corridor
+analyses retain their prior model compatibility.
+
+## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same
 stamps. Its reports also carry `runtime_sha256`, the SHA-256 of the application

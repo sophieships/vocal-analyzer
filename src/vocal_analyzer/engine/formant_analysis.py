@@ -10,6 +10,8 @@ from dataclasses import dataclass
 import numpy as np
 import parselmouth
 
+from vocal_analyzer.engine import formant_scoring
+
 LOW_FORMANT_CEILING_HZ = 5000.0
 MID_FORMANT_CEILING_HZ = 5250.0
 HIGH_FORMANT_CEILING_HZ = 5500.0
@@ -21,84 +23,6 @@ CORRIDOR_CEILINGS_HZ = (4500, 4750, 5000, 5250, 5500, 5750, 6000, 6250, 6500)
 # neighbours bracketing the coarse winner. The winner is always one of the
 # original nine grid ceilings.
 CORRIDOR_COARSE_STRIDE = 2
-# Cost added per NaN frame in ``_score_formant_track``, in the same
-# dimensionless units as the median-normalized roughness term. 4.0 is the
-# normalized cost of one frame-to-frame jump of twice the track median
-# ((2.0)**2); equivalently, a transient spike to ~2.4x the median (a spike to
-# k*median costs ~2*(k-1)**2 for the jump up plus the jump back down, and
-# 2*(k-1)**2 = 4 at k ~ 2.4). One undefined frame is "worth" that much
-# roughness. This keeps the pre-#432 semantics — NaNs trade off against
-# roughness instead of dominating selection lexicographically (the old 1e6
-# raw-Hz penalty equalled a 1000 Hz jump, comparable to real track roughness;
-# 1e6 in normalized units would not be) — and it preserves the #421 guarantee:
-# a ceiling that emits a spurious finite spike beyond ~2.4x the median accrues
-# MORE cost than a ceiling that honestly leaves the same frame undefined
-# (a #421-scale 14 kHz spike against a ~2.8 kHz median costs ~32 vs 4).
-FORMANT_TRACK_NAN_PENALTY = 4.0
-
-# Plausibility floor for a corridor candidate's F1-F3 track medians (Hz). A
-# candidate outside these bounds is acoustically impossible for a human vocal
-# tract and is excluded from ranking. The bands are deliberately wide: they
-# screen out impossible tracks, not atypical voices, so children and high-F0
-# sopranos stay inside them. Do not narrow them to adult-typical ranges; that
-# would bias the search against high voices. Ordering (F1 < F2 < F3) and the
-# minimum spacings are what reject a tracker that lost F2 and locked onto the
-# next resonance (#476: F2 2640 Hz with F3 - F2 ~ 228 Hz), and the
-# at-most-ceiling check rejects a whole-track out-of-band median (#421).
-PLAUSIBLE_F1_RANGE_HZ = (150.0, 1200.0)
-PLAUSIBLE_F2_RANGE_HZ = (400.0, 4500.0)
-PLAUSIBLE_F3_RANGE_HZ = (1400.0, 5500.0)
-PLAUSIBLE_MIN_F2_F1_SPACING_HZ = 150.0
-PLAUSIBLE_MIN_F3_F2_SPACING_HZ = 300.0
-# Identity-continuity cost. The consensus is the median of each formant's
-# track median across the plausible coarse candidates. A candidate's cost is
-# ``FORMANT_IDENTITY_WEIGHT * sum_k excess_k ** 2`` over F1-F3, where
-# ``excess_k = max(0, |ln(median_k / consensus_k)| - ln(FORMANT_IDENTITY_TOLERANCE_RATIO))``.
-# It penalises a ceiling whose tracker put a different resonance in a formant
-# slot than the other ceilings did.
-#
-# The tolerance makes ordinary ceiling-dependent shifts cost nothing. Raising
-# the ceiling can move a formant estimate by 15-25 % on a steady vowel
-# (KlattGrid /a/ F1 ~800 Hz at 4500-4750 Hz, 930-1020 Hz at 5500 Hz). On such
-# vowels every ceiling's roughness is near zero, so an identity cost without a
-# tolerance decided the search alone and pulled it to the middle of the grid;
-# the #487 campaign measured that as KlattGrid summed |error| 595 -> 1600 Hz.
-# A different resonance in the slot is a much larger ratio: #476's lost F2 sits
-# at 2640 Hz against a ~830 Hz consensus, a ratio of about 3.2.
-FORMANT_IDENTITY_TOLERANCE_RATIO = 1.25
-# Weight of the identity cost, in the same dimensionless units as the
-# roughness term. In the #476 table (``spaa-male-u``) the plausibility floor
-# already rejects the lost-F2 winners (F3 - F2 ~ 220-230 Hz); the weight covers
-# a lost-F2 candidate that still passes the spacing checks. On that table's
-# numbers the F2 term alone costs (ln(2640 / 830) - ln(1.25)) ** 2 ~ 0.87 per
-# unit weight, and it must overcome a roughness advantage of
-# 7.73 - 2.91 = 4.82 over 6250 Hz and 8.38 - 2.91 = 5.47 over 5250 Hz, so any
-# weight above ~6.3 flips that choice. 12 leaves a margin of about 1.9.
-# Provisional: the #487 campaign confirms it against the KlattGrid anchors.
-FORMANT_IDENTITY_WEIGHT = 12.0
-# Bandwidth cost. Burg fits ``max_number_of_formants`` pole pairs below the
-# ceiling. When the ceiling is too low to hold that many resonances, the
-# surplus pole lands between two real formants as a broad, weak peak and takes
-# an F1-F3 slot, pushing the real formant up a slot (#749). The candidate's
-# cost is ``FORMANT_BANDWIDTH_WEIGHT * sum_k excess_k ** 2`` over F1-F3, where
-# ``excess_k = max(0, ln(bandwidth_k / FORMANT_BANDWIDTH_LIMIT_HZ))`` and
-# ``bandwidth_k`` is the median Burg bandwidth over the frames where formant k
-# is defined.
-#
-# On the three #749 klattwerk sketches (F0 110 Hz, dispersion 1050-1150 Hz)
-# the low ceilings that misread F2 or F3 had a median bandwidth of 945-1537 Hz
-# in the misread slot. They were smoother than the correct ceilings by
-# 0.001-0.01 roughness units and had zero identity cost, so neither of the
-# other terms could separate them. The ceilings the search picks with this
-# term (5000, 5500 and 5750 Hz) have F1-F3 bandwidths of at most 278 Hz. A
-# correct track can still carry one broad slot (110/1150/u at 5250 Hz: F3 is
-# 40 Hz off target with a 1802 Hz bandwidth), so the term adds cost instead of
-# excluding the candidate. The 600 Hz limit lies between those two groups, and
-# a 945 Hz slot costs about 2.5 at weight 12.
-# The weight matches ``FORMANT_IDENTITY_WEIGHT``.
-FORMANT_BANDWIDTH_LIMIT_HZ = 600.0
-FORMANT_BANDWIDTH_WEIGHT = 12.0
-
 logger = logging.getLogger(__name__)
 
 
@@ -140,28 +64,11 @@ class PreparedFormantAnalysis:
     # True only when the corridor ceiling search chose the ceiling; a fixed
     # ``max_formant`` or the pitch heuristic leaves it False.
     ceiling_search_ran: bool = False
+    reduced_order_search_ran: bool = False
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
             raise ValueError(f"formant_ceiling_hz must be positive, got {self.formant_ceiling_hz}")
-
-
-FormantMedians = tuple[float, float, float]
-
-
-@dataclass(frozen=True)
-class _TrackScore:
-    """Roughness cost and F1-F3 track and bandwidth medians from one sampling pass.
-
-    ``roughness`` is the median-normalised roughness plus the NaN penalty.
-    ``medians`` holds each formant's median over its finite samples, NaN when a
-    formant has none. ``bandwidths`` holds each formant's median bandwidth over
-    the same samples, NaN when a formant has none.
-    """
-
-    roughness: float
-    medians: FormantMedians
-    bandwidths: FormantMedians
 
 
 @dataclass(frozen=True)
@@ -184,153 +91,7 @@ class _CorridorSelection:
     bandwidth: float = 0.0
     plausible: int = 0
     evaluated: int = 0
-
-
-def _score_formant_track(
-    formant: parselmouth.Formant,
-    voiced_times: np.ndarray,
-) -> _TrackScore:
-    """Score a formant analysis by frame-to-frame F1-F3 roughness cost.
-
-    Lower scores indicate smoother (more physically plausible) formant tracks.
-    Each NaN/missing value adds a fixed penalty. The same samples also yield
-    each formant's track median, which the corridor search uses for its
-    plausibility floor and identity-continuity cost.
-
-    The per-formant roughness is **median-normalized** before summing: each
-    track's squared frame-to-frame diffs are divided by that track's median
-    frequency squared, so every formant contributes a dimensionless *relative*
-    roughness. Without this, raw-Hz squared diffs let F3 (the highest-frequency,
-    largest-absolute-magnitude formant) dominate the sum, and because a lower
-    Burg ceiling compresses every formant toward lower absolute frequencies it
-    systematically accrues a smaller raw-Hz cost — biasing the corridor search
-    toward lower ceilings regardless of true track smoothness (issue #432). This
-    matches the per-formant normalization in the Escudero et al. corridor
-    method that ``select_formant_ceiling_corridor`` implements. Median (rather
-    than per-frame log-Hz) normalization uses one robust scale per track, so a
-    single outlier frame cannot rescale its neighbours' contributions.
-
-    Ceiling selection deliberately does not reuse ``is_formant_within_ceiling``:
-    an out-of-band reading (the #421 case) inflates the *relative* roughness
-    cost past the NaN penalty — a 14 kHz spike against a ~2.8 kHz median costs
-    ~32 in normalized units, versus ``FORMANT_TRACK_NAN_PENALTY`` (4.0, a spike
-    to ~2.4x the median) for honestly leaving the frame undefined — so a
-    ceiling that fabricates a large finite reading loses to one that reports a
-    NaN for the same frame, and the spike ceiling loses the search on its own.
-    The extraction paths apply the stricter ceiling guard once a ceiling has
-    been chosen.
-    """
-    total_cost = 0.0
-    medians: list[float] = []
-    bandwidths: list[float] = []
-
-    for formant_index in (1, 2, 3):
-        values = np.array([formant.get_value_at_time(formant_index, t) for t in voiced_times])
-        nan_mask = np.isnan(values)
-        total_cost += float(np.sum(nan_mask)) * FORMANT_TRACK_NAN_PENALTY
-        valid = values[~nan_mask]
-        median = float(np.median(valid)) if len(valid) else math.nan
-        medians.append(median)
-        defined_times = voiced_times[~nan_mask]
-        widths = np.array([formant.get_bandwidth_at_time(formant_index, t) for t in defined_times])
-        bandwidths.append(float(np.median(widths)) if len(widths) else math.nan)
-        if len(valid) > 1:
-            diffs = np.diff(valid)
-            # Normalize per formant so tracks are compared on relative
-            # (dimensionless) roughness. A non-positive median is a degenerate
-            # track (real formants are positive) with no meaningful roughness
-            # scale; contribute nothing rather than a raw-Hz sum that is not
-            # commensurable with the normalized sibling candidates. Its NaN
-            # penalties above still count.
-            if median > 0.0:
-                total_cost += float(np.sum((diffs / median) ** 2))
-
-    return _TrackScore(
-        roughness=total_cost,
-        medians=(medians[0], medians[1], medians[2]),
-        bandwidths=(bandwidths[0], bandwidths[1], bandwidths[2]),
-    )
-
-
-def _is_plausible_track(medians: FormantMedians, ceiling_hz: float) -> bool:
-    """Return True unless the F1-F3 track medians are acoustically impossible.
-
-    All three medians must be finite, positive and at most the ceiling, fall
-    inside the ``PLAUSIBLE_F*_RANGE_HZ`` bands, and keep F1 < F2 < F3 with at
-    least ``PLAUSIBLE_MIN_F2_F1_SPACING_HZ`` and
-    ``PLAUSIBLE_MIN_F3_F2_SPACING_HZ`` between neighbours.
-    """
-    f1, f2, f3 = medians
-    if not all(math.isfinite(value) and 0.0 < value <= ceiling_hz for value in medians):
-        return False
-    bands = (PLAUSIBLE_F1_RANGE_HZ, PLAUSIBLE_F2_RANGE_HZ, PLAUSIBLE_F3_RANGE_HZ)
-    if not all(low <= value <= high for value, (low, high) in zip(medians, bands, strict=True)):
-        return False
-    return f2 - f1 >= PLAUSIBLE_MIN_F2_F1_SPACING_HZ and f3 - f2 >= PLAUSIBLE_MIN_F3_F2_SPACING_HZ
-
-
-def _identity_cost(medians: FormantMedians, consensus: FormantMedians | None) -> float:
-    """Weighted squared log distance of a candidate's medians from the consensus.
-
-    Only the part of each log distance beyond
-    ``FORMANT_IDENTITY_TOLERANCE_RATIO`` counts.
-    """
-    if consensus is None:
-        return 0.0
-    tolerance = math.log(FORMANT_IDENTITY_TOLERANCE_RATIO)
-    return FORMANT_IDENTITY_WEIGHT * sum(
-        max(0.0, abs(math.log(median / centre)) - tolerance) ** 2
-        for median, centre in zip(medians, consensus, strict=True)
-    )
-
-
-def _bandwidth_cost(bandwidths: FormantMedians) -> float:
-    """Weighted squared log excess of F1-F3 median bandwidths over the limit.
-
-    A NaN bandwidth (a formant with no defined frame) costs nothing here; the
-    NaN penalty and the plausibility floor already handle that track.
-    """
-    limit = FORMANT_BANDWIDTH_LIMIT_HZ
-    return FORMANT_BANDWIDTH_WEIGHT * sum(
-        max(0.0, math.log(width / limit)) ** 2 for width in bandwidths if math.isfinite(width)
-    )
-
-
-@dataclass(frozen=True)
-class _CorridorCandidate:
-    """One scored ceiling inside a corridor search."""
-
-    formant: parselmouth.Formant
-    formant_ceiling_hz: float
-    track: _TrackScore
-    plausible: bool
-
-
-def _ranking_cost(candidate: _CorridorCandidate, consensus: FormantMedians | None) -> float:
-    """Roughness plus identity-continuity plus bandwidth cost of a plausible candidate."""
-    return (
-        candidate.track.roughness
-        + _identity_cost(candidate.track.medians, consensus)
-        + _bandwidth_cost(candidate.track.bandwidths)
-    )
-
-
-def _consensus_medians(candidates: list[_CorridorCandidate]) -> FormantMedians | None:
-    """Median of each formant's track median across plausible *candidates*.
-
-    The median is taken over log frequencies, the scale the identity cost
-    measures distance on. With an odd count this is the ordinary median; with
-    an even count it is the geometric mean of the two middle values, so an even
-    split between two groups (for example one honest and one lost-F2 track)
-    leaves both groups the same identity cost instead of favouring the higher
-    one. Returns None when no candidate is plausible, which leaves the identity
-    cost at zero for the whole search.
-    """
-    medians = [candidate.track.medians for candidate in candidates if candidate.plausible]
-    if not medians:
-        return None
-    f1, f2, f3 = (float(np.exp(np.median(np.log(column)))) for column in zip(*medians, strict=True))
-    return (f1, f2, f3)
+    reduced_order_search_ran: bool = False
 
 
 def _select_formant_analysis_corridor(
@@ -343,11 +104,11 @@ def _select_formant_analysis_corridor(
 
     A coarse pass scores every ``CORRIDOR_COARSE_STRIDE``-th ceiling on the
     grid, then a refine pass scores the un-sampled 250 Hz neighbours bracketing
-    the coarse winner. Each ceiling is Burg-analysed and scored at most once
-    (memoized), so the winner is always one of the original
+    the coarse winner. Each ceiling and model order is Burg-analysed and scored
+    at most once (memoized), so the winner is always one of the original
     ``CORRIDOR_CEILINGS_HZ`` grid points. For a strictly unimodal cost curve
     this returns the same ceiling as the exhaustive sweep while doing six or
-    seven Burg evaluations instead of nine (five coarse, plus one refine
+    seven Burg evaluations per order instead of nine (five coarse, plus one refine
     neighbour at a grid edge or two in the interior). Bounded drift can only
     appear where the cost curve is non-unimodal (more than one local minimum)
     across the grid. If every coarse candidate fails, a rescue pass tries the
@@ -355,38 +116,42 @@ def _select_formant_analysis_corridor(
     means all nine candidates were attempted — identical to the exhaustive
     sweep's failure behavior.
 
-    A candidate's cost is its ``_score_formant_track`` roughness plus an
-    identity-continuity cost (``FORMANT_IDENTITY_WEIGHT``) against the
+    A candidate's cost is its ``formant_scoring._score_formant_track`` roughness plus an
+    identity-continuity cost (``formant_scoring.FORMANT_IDENTITY_WEIGHT``) against the
     consensus of the plausible coarse candidates' track medians, plus a
-    bandwidth cost (``FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
-    broad surplus pole (#749). The coarse
-    consensus is computed once, after the whole coarse pass, and the refine
-    neighbours are costed against it, so the winner does not depend on the
-    order in which ceilings are evaluated. Candidates that fail
-    ``_is_plausible_track`` are excluded from ranking (#476, #421). If no
+    bandwidth cost (``formant_scoring.FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
+    broad surplus pole (#749). If every plausible coarse candidate has an F2
+    or F3 bandwidth above the existing limit, the search also evaluates one
+    fewer pole pair. Each order refines against its own coarse consensus and
+    retains all its candidates. The final comparison uses one consensus
+    recomputed over both orders' coarse candidates, so every compared cost uses
+    the same reference. Candidates that fail
+    ``formant_scoring._is_plausible_track`` are excluded from ranking (#476, #421). If no
     scored candidate is plausible, the search ranks all of them by roughness
     alone and logs a warning rather than failing. Candidates are ranked by
-    ``(cost, grid index)``, so an exact tie resolves to the lower ceiling.
+    ``(cost, grid index, descending model order)``, so an exact tie resolves to
+    the lower ceiling and then the original order.
     """
-    scored: dict[int, _CorridorCandidate | None] = {}
+    scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
 
-    def evaluate(index: int) -> None:
-        """Burg-analyse and score the ceiling at grid *index* (memoized).
+    def evaluate(order: int, index: int) -> None:
+        """Burg-analyse and score one model order and grid ceiling (memoized).
 
         Stores ``None`` for a benign per-candidate failure so a later valid
         ceiling can still win; no ceiling is ever Burg-analysed or scored twice
-        within one search.
+        at the same order within one search.
         """
-        if index in scored:
+        key = (order, index)
+        if key in scored:
             return
 
         ceiling = CORRIDOR_CEILINGS_HZ[index]
         try:
             formant = sound.to_formant_burg(
                 maximum_formant=float(ceiling),
-                max_number_of_formants=max_number_of_formants,
+                max_number_of_formants=order,
             )
-            track = _score_formant_track(formant, voiced_times)
+            track = formant_scoring._score_formant_track(formant, voiced_times)
         except parselmouth.PraatError:
             # A Praat failure in either ``to_formant_burg`` (analysis) or
             # ``get_value_at_time`` inside scoring: a per-candidate problem.
@@ -396,7 +161,7 @@ def _select_formant_analysis_corridor(
                 float(ceiling),
                 exc_info=True,
             )
-            scored[index] = None
+            scored[key] = None
             return
         except (TypeError, ValueError, OverflowError):
             # The numeric/domain failure modes scoring can legitimately raise
@@ -413,10 +178,10 @@ def _select_formant_analysis_corridor(
                 float(ceiling),
                 exc_info=True,
             )
-            scored[index] = None
+            scored[key] = None
             return
 
-        plausible = _is_plausible_track(track.medians, float(ceiling))
+        plausible = formant_scoring._is_plausible_track(track.medians, float(ceiling))
         if not plausible:
             logger.info(
                 "Corridor candidate %.0f Hz excluded as implausible "
@@ -424,60 +189,90 @@ def _select_formant_analysis_corridor(
                 float(ceiling),
                 *track.medians,
             )
-        scored[index] = _CorridorCandidate(
+        scored[key] = formant_scoring._CorridorCandidate(
             formant=formant,
             formant_ceiling_hz=float(ceiling),
             track=track,
             plausible=plausible,
         )
 
-    def rank(indices: Iterable[int], consensus: FormantMedians | None) -> int | None:
-        """Return the best scored grid index among *indices*, or None.
+    def rank(
+        keys: Iterable[tuple[int, int]], consensus: formant_scoring.FormantMedians | None
+    ) -> tuple[int, int] | None:
+        """Return the best scored model order and grid index among *keys*, or None.
 
-        Plausible candidates rank by ``(roughness + identity + bandwidth, index)``. Only
-        when none is plausible do the implausible ones rank, by
-        ``(roughness, index)``.
+        Plausible candidates rank by roughness plus identity and bandwidth;
+        otherwise they rank by roughness alone. Ties use the grid index, then
+        descending model order.
         """
         candidates = [
-            (index, candidate) for index in indices if (candidate := scored.get(index)) is not None
+            (key, candidate) for key in keys if (candidate := scored.get(key)) is not None
         ]
-        plausible = [(index, candidate) for index, candidate in candidates if candidate.plausible]
+        plausible = [(key, candidate) for key, candidate in candidates if candidate.plausible]
         if plausible:
             return min(
                 plausible,
-                key=lambda item: (_ranking_cost(item[1], consensus), item[0]),
+                key=lambda item: (
+                    formant_scoring._ranking_cost(item[1], consensus),
+                    item[0][1],
+                    -item[0][0],
+                ),
             )[0]
         if candidates:
-            return min(candidates, key=lambda item: (item[1].track.roughness, item[0]))[0]
+            return min(
+                candidates,
+                key=lambda item: (item[1].track.roughness, item[0][1], -item[0][0]),
+            )[0]
         return None
 
     ceiling_count = len(CORRIDOR_CEILINGS_HZ)
     coarse_indices = range(0, ceiling_count, CORRIDOR_COARSE_STRIDE)
 
-    # Coarse pass: sample every ``CORRIDOR_COARSE_STRIDE``-th grid point.
+    orders = [max_number_of_formants]
     for index in coarse_indices:
-        evaluate(index)
-    consensus = _consensus_medians(
-        [candidate for index in coarse_indices if (candidate := scored[index]) is not None]
+        evaluate(max_number_of_formants, index)
+    plausible_coarse = [
+        candidate for candidate in scored.values() if candidate is not None and candidate.plausible
+    ]
+    if plausible_coarse and all(
+        any(
+            width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
+            for width in candidate.track.bandwidths[1:]
+        )
+        for candidate in plausible_coarse
+    ):
+        orders.append(max_number_of_formants - 1)
+
+    for order in orders:
+        for index in coarse_indices:
+            evaluate(order, index)
+        consensus = formant_scoring._consensus_medians(
+            [
+                candidate
+                for index in coarse_indices
+                if (candidate := scored[(order, index)]) is not None
+            ]
+        )
+        coarse_best = rank(((order, index) for index in coarse_indices), consensus)
+        if coarse_best is not None:
+            # Refine pass: score the un-sampled 250 Hz neighbours that bracket
+            # this order's coarse winner.
+            for neighbor in (coarse_best[1] - 1, coarse_best[1] + 1):
+                if 0 <= neighbor < ceiling_count:
+                    evaluate(order, neighbor)
+        else:
+            # Rescue pass: try the remaining ceilings when this order's whole
+            # coarse pass failed.
+            for index in range(ceiling_count):
+                evaluate(order, index)
+
+    consensus = formant_scoring._consensus_medians(
+        [
+            candidate
+            for (_, index), candidate in scored.items()
+            if index in coarse_indices and candidate is not None
+        ]
     )
-
-    coarse_best = rank(coarse_indices, consensus)
-    if coarse_best is not None:
-        # Refine pass: score the un-sampled 250 Hz neighbours that bracket the
-        # coarse winner, so an odd-index global minimum adjacent to the winner
-        # is not missed.
-        for neighbor in (coarse_best - 1, coarse_best + 1):
-            if 0 <= neighbor < ceiling_count:
-                evaluate(neighbor)
-    else:
-        # Rescue pass: every coarse candidate failed, so there is no winner to
-        # refine around. Try the remaining un-sampled ceilings (``scored``
-        # doubles as the visited-set) before giving up, preserving the
-        # exhaustive sweep's contract that a lone valid ceiling anywhere on the
-        # grid still wins.
-        for index in range(ceiling_count):
-            evaluate(index)
-
     best_index = rank(scored, consensus)
     if best_index is None:
         logger.warning(
@@ -496,8 +291,10 @@ def _select_formant_analysis_corridor(
         )
     best = scored[best_index]
     assert best is not None
-    identity = _identity_cost(best.track.medians, consensus) if best.plausible else 0.0
-    bandwidth = _bandwidth_cost(best.track.bandwidths) if best.plausible else 0.0
+    identity = (
+        formant_scoring._identity_cost(best.track.medians, consensus) if best.plausible else 0.0
+    )
+    bandwidth = formant_scoring._bandwidth_cost(best.track.bandwidths) if best.plausible else 0.0
     logger.info(
         "Corridor ceiling search selected %.0f Hz "
         "(roughness %.3f, identity %.3f, bandwidth %.3f, plausible %d/%d).",
@@ -516,6 +313,7 @@ def _select_formant_analysis_corridor(
         bandwidth=bandwidth,
         plausible=plausible_count,
         evaluated=len(evaluated),
+        reduced_order_search_ran=len(orders) > 1,
     )
 
 
@@ -612,6 +410,7 @@ def prepare_formant_analysis(
                 formant=corridor_selection.formant,
                 formant_ceiling_hz=corridor_selection.formant_ceiling_hz,
                 ceiling_search_ran=True,
+                reduced_order_search_ran=corridor_selection.reduced_order_search_ran,
             )
         logger.info("Falling back to heuristic formant ceiling after corridor failure.")
     elif optimize_ceiling:
