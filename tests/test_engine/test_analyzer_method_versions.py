@@ -5,11 +5,13 @@ from dataclasses import replace
 import pytest
 
 import vocal_analyzer.engine.analyzer as analyzer_module
+from tests.test_cli.test_display import _comparison_rows, _make_result
 from vocal_analyzer.engine.analyzer import (
     AnalysisConfig,
     analyze_workspace,
     prepare_analysis_workspace,
 )
+from vocal_analyzer.engine.method_versions import analysis_method_versions
 from vocal_analyzer.models.results import FormantResult, WholeRecordingFormantAnalysis
 
 
@@ -37,7 +39,7 @@ def test_per_vowel_method_version_does_not_relabel_whole_recording(
     result = analyze_workspace(workspace, config=config)
     versions = result.analysis_method_version
     per_vowel_f1 = "formants.per_vowel.aggregate.f1_median"
-    assert method_version(versions, per_vowel_f1) == ("5" if expanded_search else "4")
+    assert method_version(versions, per_vowel_f1) == ("6" if expanded_search else "4")
     expected = ("5" if whole else "6") if expanded_search else ("1" if whole else "4")
     assert method_version(versions, "formants.f1_median") == expected
     assert method_version(versions, "formants.formant_dispersion_hz") == (
@@ -80,9 +82,28 @@ def test_ceiling_search_stamps_the_corrected_formant_method(
         assert method_version(versions, field) == ("3" if expanded_search else "2")
     assert method_version(versions, "f0_tilt_coherence.score") == ("2" if expanded_search else "1")
     for field, previous, expanded in (
-        ("formants.per_vowel.aggregate.f2_median", "4", "5"),
+        ("formants.per_vowel.aggregate.f2_median", "4", "6"),
         ("formants.per_vowel.evidence.mean_stability", "3", "4"),
         ("formants.per_vowel.vowel_segments.stability_score", "1", "2"),
         ("formants.per_vowel.vowel_summaries.f2_std", "1", "2"),
     ):
         assert method_version(versions, field) == (expanded if expanded_search else previous)
+
+
+def test_expanded_search_comparison_distinguishes_whole_from_per_vowel_formants():
+    whole = _make_result()
+    whole.formants.per_vowel = None
+    whole.analysis_method_version = analysis_method_versions(
+        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
+    )
+    per_vowel = _make_result()
+    per_vowel.formants.whole_recording = None
+    per_vowel.analysis_method_version = analysis_method_versions(
+        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=True
+    )
+
+    rows = _comparison_rows(whole, per_vowel)
+
+    assert [name for name, line in rows.items() if "Method" in line] == [
+        "F1 median", "F2 median", "F3 median",
+    ]

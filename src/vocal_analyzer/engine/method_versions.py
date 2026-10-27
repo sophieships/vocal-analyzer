@@ -31,7 +31,7 @@ _REDUCED_ORDER_METHOD_VERSIONS: dict[str, str] = {
         )
     },
     "formants.per_vowel.formant_ceiling_hz": "2",
-    **{f"formants.per_vowel.aggregate.f{i}_median": "5" for i in (1, 2, 3)},
+    **{f"formants.per_vowel.aggregate.f{i}_median": "6" for i in (1, 2, 3)},
     **{
         f"formants.per_vowel.evidence.{field}": "4"
         for field in ("segment_count", "vowel_class_count", "mean_stability")

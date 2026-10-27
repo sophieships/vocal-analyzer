@@ -82,7 +82,7 @@ the pitch heuristic retain theirs.
 | Flat F1–F3 aliases backed only by per-vowel aggregates | 6 |
 | Whole-recording F4 and selected ceiling, including their flat aliases | 2 |
 | Whole-recording dispersion and VTL, including their flat aliases | 3 |
-| Per-vowel aggregate F1–F3 | 5 |
+| Per-vowel aggregate F1–F3 | 6 |
 | Per-vowel selected ceiling | 2 |
 | Per-vowel segment counts, vowel-class counts and mean stability | 4 |
 | Per-vowel segment F1–F3, stability, class, interval boundaries and duration | 2 |
@@ -97,6 +97,10 @@ frequencies and bandwidths; F0/tilt coherence uses corrected H1–H2. The stored
 timeline and transcript-segment formants also reuse that fit and carry its
 analysis provenance. Raw H1–H2, CPPS, HNR, LTAS measures, jitter, shimmer and
 pitch use independent extraction paths and retain their methods.
+
+Per-vowel aggregate method 6 also matches its flat aliases. It differs from
+whole-recording method 5 so comparisons that read the nested aggregate can
+identify the estimator change.
 
 The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
 and per-vowel methods. Its existing compatibility check marks predictions
