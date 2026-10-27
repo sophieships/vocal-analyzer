@@ -64,6 +64,7 @@ class PreparedFormantAnalysis:
     # True only when the corridor ceiling search chose the ceiling; a fixed
     # ``max_formant`` or the pitch heuristic leaves it False.
     ceiling_search_ran: bool = False
+    reduced_order_search_ran: bool = False
 
     def __post_init__(self) -> None:
         if self.formant_ceiling_hz <= 0:
@@ -90,6 +91,7 @@ class _CorridorSelection:
     bandwidth: float = 0.0
     plausible: int = 0
     evaluated: int = 0
+    reduced_order_search_ran: bool = False
 
 
 def _select_formant_analysis_corridor(
@@ -311,6 +313,7 @@ def _select_formant_analysis_corridor(
         bandwidth=bandwidth,
         plausible=plausible_count,
         evaluated=len(evaluated),
+        reduced_order_search_ran=len(orders) > 1,
     )
 
 
@@ -407,6 +410,7 @@ def prepare_formant_analysis(
                 formant=corridor_selection.formant,
                 formant_ceiling_hz=corridor_selection.formant_ceiling_hz,
                 ceiling_search_ran=True,
+                reduced_order_search_ran=corridor_selection.reduced_order_search_ran,
             )
         logger.info("Falling back to heuristic formant ceiling after corridor failure.")
     elif optimize_ceiling:

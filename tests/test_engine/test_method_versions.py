@@ -6,7 +6,10 @@ import dataclasses
 import typing
 from collections.abc import Iterator
 
-from vocal_analyzer.engine.method_versions import ANALYSIS_METHOD_VERSIONS
+from vocal_analyzer.engine.method_versions import (
+    ANALYSIS_METHOD_VERSIONS,
+    CONDITIONAL_METHOD_FIELDS,
+)
 from vocal_analyzer.models.results import AnalysisResult
 
 
@@ -31,6 +34,9 @@ def test_every_method_version_key_names_a_result_field() -> None:
     paths = set(_field_paths(AnalysisResult))
     leaves = {path.rsplit(".", 1)[-1] for path in paths}
 
-    unknown = [key for key in ANALYSIS_METHOD_VERSIONS if key not in paths | leaves]
+    unknown = [
+        key for key in (*ANALYSIS_METHOD_VERSIONS, *CONDITIONAL_METHOD_FIELDS)
+        if key not in paths | leaves
+    ]
 
     assert unknown == []

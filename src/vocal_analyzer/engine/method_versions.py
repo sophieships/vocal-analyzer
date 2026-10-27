@@ -17,26 +17,57 @@ ANALYSIS_METHOD_VERSIONS: dict[str, str] = {
     "formants.per_vowel.evidence.mean_stability": "3",
 }
 
-# Fields the analyzer stamps above method 1 only for some recordings (a searched
-# formant ceiling, or per-vowel-only formants); elsewhere they are absent and read
-# as "1". The provenance block writes them explicitly.
-CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = (
-    "formants.formant_dispersion_hz",
-    "formants.vtl_cm",
-    "formants.f1_median",
-    "formants.f2_median",
-    "formants.f3_median",
-)
+_REDUCED_ORDER_METHOD_VERSIONS: dict[str, str] = {
+    **{f"formants.f{i}_median": "5" for i in (1, 2, 3)},
+    **{f"formants.whole_recording.f{i}_median": "5" for i in (1, 2, 3)},
+    **{
+        f"{prefix}.{field}": version
+        for prefix in ("formants", "formants.whole_recording")
+        for field, version in (
+            ("f4_median", "2"),
+            ("formant_ceiling_hz", "2"),
+            ("formant_dispersion_hz", "3"),
+            ("vtl_cm", "3"),
+        )
+    },
+    "formants.per_vowel.formant_ceiling_hz": "2",
+    **{f"formants.per_vowel.aggregate.f{i}_median": "5" for i in (1, 2, 3)},
+    **{
+        f"formants.per_vowel.evidence.{field}": "4"
+        for field in ("segment_count", "vowel_class_count", "mean_stability")
+    },
+    **{
+        f"formants.per_vowel.vowel_segments.{field}": "2"
+        for field in (
+            "start_time", "end_time", "duration", "f1", "f2", "f3",
+            "stability_score", "vowel_class",
+        )
+    },
+    **{
+        f"formants.per_vowel.vowel_summaries.{field}": "2"
+        for field in (
+            "vowel_class", "count", "f1_median", "f2_median", "f3_median", "f1_std", "f2_std",
+        )
+    },
+    "corrected_h1_h2_db": "3",
+    "h1_a3_db": "3",
+    "f0_tilt_coherence.score": "2",
+    "f0_tilt_coherence.classification": "2",
+}
+
+# The provenance block makes every configuration-dependent method explicit.
+CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSIONS)
 
 
-
-def analysis_method_versions(*, ceiling_search_ran: bool, per_vowel_only: bool) -> dict[str, str]:
+def analysis_method_versions(
+    *, ceiling_search_ran: bool, reduced_order_search_ran: bool, per_vowel_only: bool
+) -> dict[str, str]:
     """Return the method versions an analysis stamps on its result.
 
-    The ceiling search's plausibility floor and identity cost (#484) change
-    formants measured at a searched ceiling only; a fixed max_formant or the
-    pitch heuristic keeps method 1. Formant medians taken from per-vowel
-    segments alone, with no whole-recording track, are method 4.
+    The surplus-pole retry (#878) changes the method only when the extra
+    model order is evaluated, even if the original order wins. Flat F1-F3
+    aliases distinguish whole-recording medians (5) from per-vowel-only
+    aggregates (6) under this expanded search.
     """
     method_versions = dict(ANALYSIS_METHOD_VERSIONS)
     if ceiling_search_ran:
@@ -45,9 +76,13 @@ def analysis_method_versions(*, ceiling_search_ran: bool, per_vowel_only: bool) 
             "formants.vtl_cm": "2",
             **{f"formants.f{i}_median": "3" for i in (1, 2, 3)},
         })
+    if reduced_order_search_ran:
+        method_versions.update(_REDUCED_ORDER_METHOD_VERSIONS)
     if per_vowel_only:
-        method_versions.update({f"formants.f{i}_median": "4" for i in (1, 2, 3)})
+        version = "6" if reduced_order_search_ran else "4"
+        method_versions.update({f"formants.f{i}_median": version for i in (1, 2, 3)})
     return method_versions
+
 
 def method_version(value: str | dict[str, str] | None, field: str) -> str:
     """Resolve a measurement's version; pre-versioning results use method 1."""

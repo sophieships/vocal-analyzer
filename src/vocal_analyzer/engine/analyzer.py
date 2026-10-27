@@ -391,6 +391,10 @@ def analyze_workspace(
             if workspace.formant_analysis is not None
             else config.optimize_formant_ceiling
         ),
+        reduced_order_search_ran=(
+            workspace.formant_analysis is not None
+            and workspace.formant_analysis.reduced_order_search_ran
+        ),
         per_vowel_only=(
             formant_result.whole_recording is None and formant_result.per_vowel is not None
         ),

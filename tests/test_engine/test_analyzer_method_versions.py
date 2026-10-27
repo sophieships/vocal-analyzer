@@ -1,0 +1,88 @@
+"""Method provenance from the analyzer's executed formant-search path."""
+
+from dataclasses import replace
+
+import pytest
+
+import vocal_analyzer.engine.analyzer as analyzer_module
+from vocal_analyzer.engine.analyzer import (
+    AnalysisConfig,
+    analyze_workspace,
+    prepare_analysis_workspace,
+)
+from vocal_analyzer.models.results import FormantResult, WholeRecordingFormantAnalysis
+
+
+@pytest.mark.parametrize("whole", [True, False])
+@pytest.mark.parametrize("expanded_search", [True, False])
+def test_per_vowel_method_version_does_not_relabel_whole_recording(
+    sine_200hz, monkeypatch, whole, expanded_search
+):
+    from vocal_analyzer.engine.method_versions import method_version
+    from vocal_analyzer.models.results import FormantAggregate, PerVowelFormantAnalysis
+
+    formants = FormantResult(
+        whole_recording=WholeRecordingFormantAnalysis(400, 1500, 2500, 10) if whole else None,
+        per_vowel=PerVowelFormantAnalysis(FormantAggregate(450, 1550, 2550)),
+    )
+    monkeypatch.setattr(analyzer_module, "extract_formants", lambda *args, **kwargs: formants)
+    config = AnalysisConfig(optimize_formant_ceiling=expanded_search)
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    workspace = replace(
+        workspace,
+        formant_analysis=replace(
+            workspace.formant_analysis, reduced_order_search_ran=expanded_search
+        ),
+    )
+    result = analyze_workspace(workspace, config=config)
+    versions = result.analysis_method_version
+    per_vowel_f1 = "formants.per_vowel.aggregate.f1_median"
+    assert method_version(versions, per_vowel_f1) == ("5" if expanded_search else "4")
+    expected = ("5" if whole else "6") if expanded_search else ("1" if whole else "4")
+    assert method_version(versions, "formants.f1_median") == expected
+    assert method_version(versions, "formants.formant_dispersion_hz") == (
+        "3" if expanded_search else "1"
+    )
+
+
+@pytest.mark.parametrize(
+    ("config", "searched", "expanded_search"),
+    [
+        (AnalysisConfig(optimize_formant_ceiling=True), True, False),
+        (AnalysisConfig(optimize_formant_ceiling=True), True, True),
+        (AnalysisConfig(optimize_formant_ceiling=False), False, False),
+        # A fixed ceiling skips the search even with the search switched on.
+        (AnalysisConfig(optimize_formant_ceiling=True, max_formant=5500.0), False, False),
+    ],
+)
+def test_ceiling_search_stamps_the_corrected_formant_method(
+    sine_200hz, config, searched, expanded_search
+):
+    from vocal_analyzer.engine.method_versions import method_version
+
+    workspace = prepare_analysis_workspace(sine_200hz, config=config, file_path="test.wav")
+    if expanded_search:
+        workspace = replace(
+            workspace,
+            formant_analysis=replace(workspace.formant_analysis, reduced_order_search_ran=True),
+        )
+    result = analyze_workspace(workspace, config=config)
+    versions = result.analysis_method_version
+    resonance_method = "3" if expanded_search else ("2" if searched else "1")
+    assert method_version(versions, "formants.formant_dispersion_hz") == resonance_method
+    assert method_version(versions, "formants.vtl_cm") == resonance_method
+    for i in (1, 2, 3):
+        formant_method = "5" if expanded_search else ("3" if searched else "1")
+        assert method_version(versions, f"formants.f{i}_median") == formant_method
+    for field in ("formants.f4_median", "formants.formant_ceiling_hz"):
+        assert method_version(versions, field) == ("2" if expanded_search else "1")
+    for field in ("voice_quality.corrected_h1_h2_db", "voice_quality.h1_a3_db"):
+        assert method_version(versions, field) == ("3" if expanded_search else "2")
+    assert method_version(versions, "f0_tilt_coherence.score") == ("2" if expanded_search else "1")
+    for field, previous, expanded in (
+        ("formants.per_vowel.aggregate.f2_median", "4", "5"),
+        ("formants.per_vowel.evidence.mean_stability", "3", "4"),
+        ("formants.per_vowel.vowel_segments.stability_score", "1", "2"),
+        ("formants.per_vowel.vowel_summaries.f2_std", "1", "2"),
+    ):
+        assert method_version(versions, field) == (expanded if expanded_search else previous)

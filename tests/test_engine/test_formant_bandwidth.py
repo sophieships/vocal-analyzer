@@ -8,6 +8,7 @@ from tests.test_engine.formant_helpers import (
 )
 from vocal_analyzer.engine.formant_analysis import (
     CORRIDOR_CEILINGS_HZ,
+    prepare_formant_analysis,
 )
 
 _LOW_F0_FRONT_TABLE = {
@@ -74,6 +75,7 @@ def test_corridor_reduces_order_when_every_plausible_coarse_fit_has_a_broad_slot
     assert selection.formant_ceiling_hz == 5250.0
     assert selection.formant.max_number_of_formants == 4
     assert selection.bandwidth == 0.0
+    assert selection.reduced_order_search_ran
     assert {order for order, _ in sound.requested_fits} == {4, 5}
     assert len(sound.requested_fits) == len(set(sound.requested_fits))
 
@@ -99,6 +101,7 @@ def test_corridor_keeps_original_order_without_uniform_broad_f2_or_f3(
 
     assert selection is not None
     assert selection.formant.max_number_of_formants == 5
+    assert not selection.reduced_order_search_ran
     assert {order for order, _ in sound.requested_fits} == {5}
 
 
@@ -114,13 +117,20 @@ def test_corridor_keeps_original_fit_when_reduced_order_ranks_worse(
     }
     reduced_bandwidths = {ceiling: (100.0, 1800.0, 100.0) for ceiling in CORRIDOR_CEILINGS_HZ}
 
-    selection, _ = _search_scored_table(
+    selection, sound = _search_scored_table(
         monkeypatch, table, bandwidths, reduced_table=reduced, reduced_bandwidths=reduced_bandwidths
     )
 
     assert selection is not None
     assert selection.formant.max_number_of_formants == 5
     assert selection.formant_ceiling_hz == 4500.0
+    assert selection.reduced_order_search_ran
+
+    prepared = prepare_formant_analysis(sound, voiced_times=np.linspace(0.1, 1.0, 10))
+
+    assert prepared.ceiling_search_ran
+    assert prepared.reduced_order_search_ran
+    assert prepared.formant.max_number_of_formants == 5
 
 
 def test_corridor_compares_model_orders_against_combined_coarse_consensus(
