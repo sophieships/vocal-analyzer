@@ -10,6 +10,6 @@ The document is split into three files by section, so each stays under the repos
 |---|---|
 | §1 Rationale · §2 Color · §3 Typography | [DESIGN-FOUNDATIONS.md](DESIGN-FOUNDATIONS.md) |
 | §4 The band-scale · §5 Core components · §6 App shell | [DESIGN-COMPONENTS.md](DESIGN-COMPONENTS.md) |
-| §7 Voice and copy · §8 Critique of the draft · §9 For the next sessions | [DESIGN-VOICE.md](DESIGN-VOICE.md) |
+| §7 Voice and copy · §8 Critique of the draft · §9 Status | [DESIGN-VOICE.md](DESIGN-VOICE.md) |
 
 When the last redesigned surface ships, these three files fold into `docs/design/design-system.md` and `docs/design/redesign/` is deleted (see [README.md](README.md)).

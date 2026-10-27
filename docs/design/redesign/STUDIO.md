@@ -5,7 +5,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 ## Library
 - Routes: `#studio` is the library, full width at every width. `#studio/<id>` is one reading. Opening Studio never opens the latest recording by itself; a "Latest: …" link at the top of the library opens it.
 - Grouped by week (This week / Last week / Earlier), newest first, day in each row. Weeks are ISO weeks starting Monday (Sophie, 2026-10-24 on #899).
-- Search over names and transcript words; one filter: All / Recordings / Practice.
+- Search over names; one filter: All / Recordings / Practice. Transcript words join the search once there is a transcript index, which is out of scope for this wave (#1082).
 - Rows: name, date sentence, inline pitch band-scale, value in status ink, always-visible overflow.
 - Selection = open one reading. Multi-pick exists only for Compare: numbered pick circles, footer names the two takes by date.
 - Delete per row with an 8 s UndoBar in place; no bulk delete, no native confirm.
@@ -47,12 +47,12 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 ## Demo data
 - Bands come from the one sample profile in DESIGN.md §7 (feminine: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST), the same as Home.
 
-## Proposed additions to the design system
-- ExplainControl variant with a five-step evidence-tier mark inside the pill, in the Evidence strip's order (DESIGN.md §5).
-- Low-confidence band-scale treatment (hollow dot + spread) and its chip.
-- Lucide `chevron-left` as a 15th glyph for the phone back affordance.
-- A `--scrim` token for the drop overlay and sheets, as `tokens.css` defines it (dark rgba(8,8,12,.55), light rgba(27,26,33,.35)).
-- A phone hero band-scale height (48 px track) for stacked hero rows.
+## Additions to the design system
+- Proposed, not adopted: an ExplainControl variant with a five-step evidence-tier mark inside the pill. The tier strip lives in the explain sheet (DESIGN.md §5).
+- Adopted: the low-confidence band-scale treatment (hollow dot + spread) and its chip, in the Figma library's Band-scale sets; the hedged status phrase is in DESIGN.md §4.
+- Adopted: Lucide `chevron-left` for the phone back affordance (DESIGN.md §5, `web/app/components/icons.ts`).
+- Adopted: `--scrim` for the drop overlay and sheets, in `tokens.css` (dark rgba(8,8,12,.55), light rgba(27,26,33,.35)).
+- Adopted for #1082: a 48 px hero track for the stacked hero rows on phones.
 
 ## Revision 2 (critique checklist)
 - Two-second read: status words up to 16 px / 600; tighter hero rows; phone hero made to fit the first screen.

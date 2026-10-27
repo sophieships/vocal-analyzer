@@ -57,7 +57,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**
   - Undo for: delete recording, delete practice take, discard recap, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
-  - ConfirmSheet for: remove the current runtime.
+  - ConfirmSheet for: remove the current runtime, and restore a backup (followed by an undo, SETTINGS.md).
   - Delete lives in an always-visible ⋯ menu: an action sheet on phones, an anchored popover on desktop.
 - **Empty states** sit where the content will be.
   - Home first visit (Home's copy): "Start with one short recording", with Record a reading / Upload a recording, and the bands drawn with no dot plus "Change profile".
@@ -100,5 +100,5 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 
 ## 8. Open items
 - The brand icon file (assets/Brand) couldn't be read from the system. The canvas uses a stand-in drawn from the README's description.
-- Icons beyond the 14, across sessions: check, chevron-left/up/down, wifi-off, info, loader/progress arc, grip-vertical (plus Home's arrow-up/down and plus, Practice's lock, eye, mic-off and plug, Settings' laptop, folder, database and smartphone). Consolidate into one list in the system.
+- Resolved: the icons from every session are one list of 38 in DESIGN.md §5, the same as the Figma library's Icons page.
 - Practice's own interruption notices should use the kind icons above (not mic-off or plug in the icon slot), so every notice matches.
