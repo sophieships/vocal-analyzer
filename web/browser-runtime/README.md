@@ -42,13 +42,17 @@ comparisons, logs and screenshots). They build and test the same distribution bu
 do not upload its binaries or source archives; this evidence cannot be deployed.
 
 `build-requirements.txt` pins every build tool with its distribution hashes. After
-changing a pin, regenerate the hashes and update `requirements_sha256` in
-`runtime.lock.json`:
+changing a pin, regenerate the hashes from the bare pins and update
+`requirements_sha256` in `runtime.lock.json`. Compile from a pins-only input, not from
+the file itself: `uv pip compile` reads an existing output file as a lock and keeps the
+hashes it already lists for a package, even when that package's version changed.
 
 ```sh
-uv pip compile web/browser-runtime/build-requirements.txt --generate-hashes \
+grep -E '^[A-Za-z0-9_.-]+==' web/browser-runtime/build-requirements.txt | sed 's/ \\$//' > /tmp/build-pins.in
+uv pip compile /tmp/build-pins.in --generate-hashes \
   --python-version 3.13 --python-platform x86_64-unknown-linux-gnu \
   --no-header --no-annotate -o web/browser-runtime/build-requirements.txt
+shasum -a 256 web/browser-runtime/build-requirements.txt
 ```
 
 The script verifies downloaded source hashes before extracting them, uses a pinned
