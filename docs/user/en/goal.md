@@ -33,9 +33,9 @@ Each change saves as you make it, and **Saved** shows beside it. If a change doe
 
 **Gender coding** is a display choice, separate from your goal. It shows or hides the masculine, androgynous and feminine reference bands and the colours that go with them. With it off, you see your values and your own target band only. Turning it off hides labels; it doesn't change or delete any measurement.
 
-- The **Gender coding** switch in Settings, under **Display**, applies everywhere at once.
-- Studio has its own **Gender coding · on** switch, which changes Studio only. Using the Settings switch again sets Studio back to follow it.
-- Practice has no switch and never shows the reference bands.
+- The **Gender coding** switch in Settings, under **Display**, is the default for every page. A preview under it shows your last recording's pitch and resonance with the reference bands and their names while it is on.
+- Under **On each page**, Home, Studio and Practice each have the same switch. A page follows the default until you set it on its own; Home's **Reference ranges** switch and Studio's **Gender coding · on** switch set it too. A page set on its own keeps its setting when you change the default, and offers **Follow the setting above** while it differs.
+- Practice never shows the reference bands yet, whatever its switch says.
 
 How the two settings combine:
 
@@ -51,4 +51,10 @@ Changing your goal or your bands never re-measures a recording. An older report 
 
 ## Resonance in Hz or cm
 
-**Resonance unit**, under **Display**, shows resonance as **Formant dispersion (Hz)** or **Vocal tract length (cm)**. Both are the same measurement. The unit changes Studio's resonance key number and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
+**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes Studio's resonance key number and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
+
+## Timeline and appearance
+
+**Timeline opens at**, under **Display**, sets whether Studio's **Timeline** first shows a **Phrase** (about 12 seconds) or the **Full recording**.
+
+**Appearance**, under **Display**, is **System**, **Dark** or **Light**. **System** follows your device's light or dark setting. The theme button in the header switches between dark and light and saves that choice, which **Appearance** then shows. The choice is kept in this browser.

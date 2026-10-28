@@ -71,7 +71,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
-| Switch | `.va-switch` (`role="switch"`) | | `__status`; row `.va-switch-row`, label `.va-switch-row__label` |
+| Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | UndoBar | `.va-undo` | | `__text`, `__life` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |

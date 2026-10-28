@@ -363,7 +363,7 @@ export function goalServer() {
       getConfig: () => Promise.resolve(config()),
       getProfiles: () => Promise.resolve({
         profiles: [["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"]]
-          .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} })),
+          .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_labels: {}, target_directions: {} })),
         default_profile: "feminine_reference",
       }),
       updateConfig: (update) => {
