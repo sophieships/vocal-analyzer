@@ -206,8 +206,8 @@ test("the Today's session pill wraps at phone width and 200% text and stays one 
 // The phone folds (#1085): at the top of Home and of a Studio reading, what must show above the tab
 // bar, or above the player docked on it. The release's fixture runtime presents a saved report
 // unchanged and answers the exercise library with the catalog's, so Home has its Next row.
-// The fits below overrun on main's layout (46b70d3e, measured in Chromium); each such case is
-// marked failing with its overrun until the layout fits.
+// Each fit below that overruns is marked failing with its overrun, measured in Chromium (Home's on
+// main's layout, 46b70d3e), until the layout fits.
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
@@ -232,23 +232,24 @@ test.describe('the phone folds', () => {
     });
   }
 
-  for (const [name, viewport, overrun] of [
-    ['at 100 %', INSTALLED, 'the third hero scale ends 133 px under the player'],
-    ['at 125 % zoom', INSTALLED_125, 'the first hero scale ends 26 px under the player, the second 211 px and the third 397 px'],
+  // On a phone the reference ranges draw inside the hero track and their words are in the honesty
+  // line, so turning them on moves none of the three scales.
+  for (const [name, viewport, references, overrun] of [
+    ['at 100 %', INSTALLED, 'off', ''],
+    ['at 100 %', INSTALLED, 'on', ''],
+    ['at 125 % zoom', INSTALLED_125, 'off', 'The second hero scale ends 101 px under the player and the third 230 px'],
   ]) {
-    test(`the Studio reading installed ${name} with reference ranges off: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
-      if (overrun) test.fail(true, `On main ${overrun}`);
+    test(`the Studio reading installed ${name} with reference ranges ${references}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
+      if (overrun) test.fail(true, overrun);
       await openFoldReading(page, server.url, viewport);
-      await showReadingReferences(page, false);
+      await showReadingReferences(page, references === 'on');
       expect(await readingFoldProblems(page)).toEqual([]);
     });
   }
 
-  for (const [name, viewport, references] of [['in Safari at 100 %', SAFARI, false], ['installed at 100 % with reference ranges on', INSTALLED, true]]) {
-    test(`the Studio reading ${name} scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar`, async ({ page }) => {
-      await openFoldReading(page, server.url, viewport);
-      await showReadingReferences(page, references);
-      expect(await thirdScaleRevealProblems(page)).toEqual([]);
-    });
-  }
+  test('the Studio reading in Safari at 100 % scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar', async ({ page }) => {
+    await openFoldReading(page, server.url, SAFARI);
+    await showReadingReferences(page, false);
+    expect(await thirdScaleRevealProblems(page)).toEqual([]);
+  });
 });
