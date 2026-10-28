@@ -154,7 +154,7 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   assert.equal(live.textContent, 'resonance 1180 Hz');
   assert.equal(live.getAttribute('aria-hidden'), 'true');
   await c.stop('first');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   await c.click(button('oo too'));
   assert.equal(caption(), 'Live snapshot reference · ee, step 1 · pitch near 180 Hz · 1180 Hz');
   await c.start();

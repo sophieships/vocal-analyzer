@@ -1,6 +1,5 @@
 // The phone fold checks for layout.spec.mjs (#1085): how Home and a Studio reading are opened for
-// them, and what of the first screen ends under the bar it must clear. Every edge is read with
-// getBoundingClientRect, so under a root zoom the content and the bar share one coordinate space.
+// them, and what of the first screen ends under the bar it must clear.
 import { agreeToRuntimeDownload, chooseFeminineReference, expect } from './releases.mjs';
 import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 

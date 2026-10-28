@@ -48,9 +48,11 @@ export function showInterruption(surface: PracticeSurface, interruption: TakeInt
     ui.recapPanel.focus();
   };
   const discard = async () => {
-    const discarded = await decision.discard();
+    // Keep it leaves the notice as it was.
+    const outcome = await decision.discard();
+    if (outcome === 'kept') return;
     closeInterruption();
-    if (discarded) { ui.exerciseSelect.focus(); return; }
+    if (outcome === 'discarded') { ui.exerciseSelect.focus(); return; }
     // The recap shows why the discard failed, beside its own Discard.
     showRecap(surface);
     ui.discardBtn.focus();
@@ -69,7 +71,7 @@ export function showInterruption(surface: PracticeSurface, interruption: TakeInt
 /** The take heard no voice: nothing is kept, the circle reads Try again, and Back to exercises returns to Idle. */
 export async function endWithoutVoice(surface: PracticeSurface) {
   const { ui } = surface;
-  if (!await surface.decision.discard()) {
+  if (await surface.decision.discard(ui.discardBtn, false) !== 'discarded') {
     showRecap(surface);
     ui.discardBtn.focus();
     return;

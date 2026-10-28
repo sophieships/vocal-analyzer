@@ -50,10 +50,10 @@ test('Start persists context before packets; Next, feedback and Finish persist c
   assert.equal(row.context.sequence_outcome, 'complete');
   assert.equal(row.context.feedback.intervals[2].end_s, 5);
   assert.equal(row.context.feedback.excluded_frames, 1);
-  await c.stop('held'); await c.click(c.hooks.ui.discardBtn); await c.start();
+  await c.stop('held'); await c.discard(); await c.start();
   assert.equal(state.take.target.goal_low_hz, 200);
   assert.equal(state.takeDefinition.targets[0].value, 300);
-  await c.stop('second'); await c.click(c.hooks.ui.discardBtn);
+  await c.stop('second'); await c.discard();
 });
 
 test('a rejected v1 start reloads the library once and reports the failure', async t => {
@@ -83,7 +83,7 @@ test('segment feedback forces the display during capture and restores the saved 
   await c.stop('held');
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   assert.equal(c.hooks.state.lastSummary.feedbackMode, 'blind');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });
 
 test('carryover records stage-resolved exposure and the next take starts where the manual sequence stopped', async t => {
@@ -100,9 +100,9 @@ test('carryover records stage-resolved exposure and the next take starts where t
   assert.deepEqual(plain(row.context.supplied.text_ids), ['first', 'second']);
   assert.equal(row.context.feedback.intervals[1].segment_id, 'second');
   assert.equal(row.context.feedback.intervals[1].mode, 'blind');
-  await c.click(c.hooks.ui.discardBtn); await c.start();
+  await c.discard(); await c.start();
   assert.equal(c.clients.at(-1).storedAtStart.context.supplied.start_segment_id, 'second');
-  await c.stop('restarted'); await c.click(c.hooks.ui.discardBtn);
+  await c.stop('restarted'); await c.discard();
 });
 
  test('hidden first segment applies immediately; Stop accepts pending frames and flush duration before closing exposure', async t => {
@@ -118,7 +118,7 @@ test('carryover records stage-resolved exposure and the next take starts where t
   const row = await storedTake(c.window, c.hooks.state.take.record_id);
   assert.equal(row.context.feedback.intervals[0].end_s, 2.1);
   assert.equal(row.context.feedback.excluded_frames, 0);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });
 
 for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cancel startup during ${terminal} clears its log and unlocks Start`, async t => {
@@ -202,5 +202,5 @@ test('a feedback change while the take starts is recorded in its exposure', asyn
   const row = await storedTake(c.window, c.hooks.state.take.record_id);
   assert.deepEqual(row.context.feedback.intervals.map(i => [i.segment_id, i.mode, i.start_s, i.end_s]), [['one', 'blind', 0, 3]]);
   assert.equal(row.practice.feedback_mode, 'blind');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });

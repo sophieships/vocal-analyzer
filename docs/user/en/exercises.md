@@ -44,7 +44,7 @@ A centred median on its own is not a good take: a voice that sat a semitone and 
 
 **Constant Pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings, or a practice anchor you saved. The Practice page names the one in use under **This exercise's target**: **Anchor from your recordings (150 Hz)**, **Default anchor (180 Hz)** or **Saved practice anchor (185.3 Hz)**. Your goal band is the pitch band from [Set your goal](/docs/goal).
 
-After a take with a saved or recording-derived anchor, the recap says where the next take's target will be. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
+After a take with a saved or recording-derived anchor, the recap says where the next take's target will be. The first take after the target stepped names both, for example **New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.**, and compares only with takes at the same target. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
 
 - The target moves half a semitone (50 cents) toward your goal band when your median was within 75 cents of the target and at least 4 in 5 scored moments were within the tolerance.
 - It moves half a semitone back when your median was more than 75 cents off on the side away from your goal band and at least 4 in 5 scored moments were too.

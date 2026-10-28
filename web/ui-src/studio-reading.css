@@ -73,9 +73,27 @@
       margin-left: 0;
     }
   }
-  /* Phone (#900 item 7): the name is in the header, so the title row shows the date; the hero
-     track is 48 px. */
+  /* Phone (#900 item 7, STUDIO.md "Phone reading"): the name is in the header, so the title row
+     shows the date as a caption, straight under the header. The date, the headline, the
+     provenance and the three hero rows stand 8 px apart, so all three scales end above the docked
+     player; the Reference ranges switch and the quality notes stand 16 px. A hero scale draws the
+     Standing geometry in its 48 px track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge
+     numbers; the reference words are in the honesty line, not under the scale. */
   @media (max-width: 639px) {
+    .va-reading {
+      gap: var(--space-2);
+      padding-top: 0;
+    }
+    .va-reading__heroes {
+      gap: var(--space-2);
+    }
+    .va-reading__references,
+    .va-reading__quality {
+      margin-top: var(--space-2);
+    }
+    .va-reading__title {
+      font: var(--text-caption);
+    }
     .va-reading__name {
       position: absolute;
       width: 1px;
@@ -89,6 +107,26 @@
     }
     .va-reading .va-band-scale[data-size="hero"] {
       --bs-h: var(--bs-standing-h);
+      --bs-rail: var(--bs-standing-rail);
+      --bs-band: var(--bs-standing-band);
+      --bs-dot: var(--bs-standing-dot);
+      --bs-ring: var(--bs-standing-ring);
+      --bs-ref: var(--bs-standing-ref);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .bs-head {
+      row-gap: var(--space-0-5);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .va-status-pill {
+      align-self: flex-end;
+    }
+    /* Room under the track for the line of edge numbers, which starts 2 px under the band; 1.4em
+       is that line, the 14 px numbers at the scale's 1.3 line height. */
+    .va-reading .va-band-scale[data-size="hero"] .bs-track {
+      margin-bottom: calc(var(--bs-band) / 2 + var(--space-0-5) + 1.4em - var(--bs-h) / 2);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .bs-ref {
+      padding-top: 0;
+      font-size: 0;
     }
   }
 

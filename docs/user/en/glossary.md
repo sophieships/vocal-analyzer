@@ -31,7 +31,7 @@ Each measurement below shows the same text as its **i** button in Studio's **Eve
 - **[Spectral tilt](/docs/quality#voice-quality-h1)**: how quickly the harmonics of your voice weaken from low to high frequencies, which **Voice quality H1\*** measures.
 - **[ST](/docs/pitch#expressiveness)**: semitone, a twelfth of an octave, a step that sounds the same size at any pitch.
 - **[Take](/docs/first-result#upload-or-record)**: one recording, either a file you upload or a Practice take you save.
-- **[Take recap](/docs/practice#the-recap)**: what Practice shows after **Stop**, where you listen back and can rate the take by ear before you see its numbers.
+- **[Take recap](/docs/practice#the-recap)**: what Practice shows after **Stop**, where you listen back and rate the take by ear (or skip the rating) before its numbers appear.
 - **[Target band](/docs/goal)**: the range you choose as your goal, shaded in Studio, on Home's chart and on Practice's pitch gauge in free practice.
 - **[Tracking only (no target)](/docs/goal#choose-a-base-profile)**: the base profile with no target bands and no masculine, androgynous or feminine labels.
 - **[Voiced](/docs/pitch#voiced)**: sound made while your vocal folds vibrate; pitch and formants are measured only over the voiced parts.

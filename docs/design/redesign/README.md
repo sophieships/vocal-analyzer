@@ -4,7 +4,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 
 | File | What it specifies |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components, app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
+| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
 | [HOME.md](HOME.md) | Home (Session 1) |
 | [STUDIO.md](STUDIO.md) | Studio library, reading and compare (Session 2) |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3) |
@@ -39,7 +39,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
-| ActionBar (Practice) | `.va-action-bar`, a group of a Secondary Discard and the Primary recovering action; on phones it takes the tab bar's place | | |
+| ActionBar (Practice) | `.va-action-bar`, a group of a Secondary Discard and the recovering action (Primary, or Secondary for Save before the rating); on phones it takes the tab bar's place | `--recap` (the recap's bar) | |
 | ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
@@ -62,14 +62,17 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
 | ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`, `practice`, `practice-day`), in a `.va-rows` list | | `__main`, `__name`, `__caption`, `__status`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
-| LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-idle` before a take's first reading; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`) | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
+| LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-idle` before a take's first reading, `data-ramp` while the reference ramp draws; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`, and `data-peek` during a peek) | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-ramp`, `.lg-ramp-step`, `.lg-ramp-label`, `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
 | MicPicker (Practice) | `.va-mic` | | `__main`, `__name`, `__select` (the native select over the name, with two or more inputs), `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main; the explainer sheet `.va-mic-sheet` (`__actions`) |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, Practice's in `.va-practice__notices` and Studio's in `.va-studio-notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
+| Peek (Practice) | `.va-practice__peek`, the "Hold to peek" button under the gauge while a take runs in Glance | | |
 | PhraseCard (Studio reading) | `.va-phrase` in a `.va-phrases` section (`__list`) | | `__title`, `__share` (`__pct`), `__bar`, `__fill` (its width is the share), `__note` |
 | Player (Studio reading) | `.va-player`: the Transport card from 640 px, the strip docked above the TabBar below it | | `__play`, `__title` (`__name`, `__caption`), `__actions` (`__speed`, Re-analyze and More, which are `.va-player__desktop`; Compare's transport has no `__title`, Re-analyze or More), `__track`, `__scrub` (`role="slider"`), `__rail`, `__fill`, `__knob`, `__times` (`__now`, `__total`) |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
+| Rating (Practice recap) | `.va-rating` (`role="radiogroup"`, labelled by its question and described by its caption) | | `__question`, `__caption`, `__options`, `__option` (the label a finger presses), `__input` (the native radio), `__ends` |
 | Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
+| Recap (Practice) | `.va-recap` (`aria-label="Take recap"`) | | `__take` (the take's line), `__intro`, `__rate`, `__error`, `__numbers` (in the page only after the rating or Skip), `__ear`, `__ear-text`, `__standing`, `__stats`, `__deltas` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header` | | `__text`, `__title` (the title and its ExplainControl, when it has one), `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
@@ -79,17 +82,20 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
 | StartChoice (first run) | `.va-start-choice` (one button, named by its title and described by its caption) | | `__icon`, `__text`, `__title`, `__caption` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
+| StatCell | `.va-stat` | | `__label`, `__value` (`.va-num`), `__caption` |
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
 | Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
+| TakePlayer (Practice recap) | `.va-take-player-slot` around `.va-take-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
 | Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
 | Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle` (reads Start, or Try again after a refused microphone or a take with no voice), `__disc`, `__right`, `__level`, `__fill`, `__label` |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
+| Waveform | `.va-waveform` (decorative, `aria-hidden`) | | `__bar` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 
 Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):
