@@ -21,7 +21,7 @@ Find the message you see, or the symptom, and what to do about it.
 
 ## An analysis fails or a report won't open
 
-Studio's status line, under the top rail, says what went wrong, with **Retry** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
+A notice at the top of Studio says what went wrong, with **Try again** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
 
 | Message | What to do |
 |---|---|
@@ -68,7 +68,7 @@ If **Median F0** is about half or double what you expect, the pitch tracker lock
 
 ## Numbers jump between takes
 
-Some variation between takes is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). A **Method changed** cell in **Compare · A / B** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
+Some variation between takes is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
 
 ## Practice won't start or stops
 

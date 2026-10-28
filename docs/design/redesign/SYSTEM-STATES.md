@@ -19,6 +19,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the Studio reading, the Practice take): top of the content column.
+  - Studio keeps one notice per subject in its slot (`#studio-notices`): the app (a problem such as a failed delete, with Dismiss), the followed job (analyzing, failed or stopped), the open reading (did not open, offline, a missing part) and the analyzer download while no job is followed. A failed job the page is following is an error notice "Couldn't finish take.wav" with Try again and Delete, since its row may not be on screen. Studio shows at most three notices, so it does not fold them.
 - **About one item in a list:** in that item's row, failure included (as Home decided).
   - Queued: a chip.
   - Uploading or analyzing: a progress bar in the band-scale slot (under the caption on phones) with Cancel.
