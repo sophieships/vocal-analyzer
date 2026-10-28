@@ -283,7 +283,7 @@
     font: var(--text-caption);
   }
 
-  /* — Stepper: static segments, never a fill — */
+  /* — Stepper: static segments, never a fill; done in ink, current in text 3 (PRACTICE.md decision 12) — */
   .va-stepper {
     display: flex;
     gap: var(--space-1);
@@ -303,8 +303,8 @@
     border-radius: var(--radius-pill);
     background: var(--surface-2);
   }
-  .va-stepper__step[data-state="done"] .va-stepper__segment { background: var(--text-2); }
-  .va-stepper__step[data-state="current"] .va-stepper__segment { background: var(--text-1); }
+  .va-stepper__step[data-state="done"] .va-stepper__segment { background: var(--accent-fill); }
+  .va-stepper__step[data-state="current"] .va-stepper__segment { background: var(--text-3); }
   .va-stepper__step[data-state="current"] { color: var(--text-1); }
 
   /* — Start choice: one button, an icon in a circle beside a title and a caption — */

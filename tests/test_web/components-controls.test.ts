@@ -157,6 +157,14 @@ test('the stepper marks the current step and says each step\'s state', () => {
   assert.deepEqual(items.map(li => li.getAttribute('aria-current')), [null, 'step', null]);
 });
 
+test('a stepper given which steps are done marks those, in any order, and none current at -1', () => {
+  const out = mount(stepper({ label: 'Session', steps: ['Hum', 'Read', 'Speak'], current: 1, done: [false, false, true] }));
+  assert.deepEqual([...out.querySelectorAll('li')].map(li => li.textContent), ['Hum, upcoming', 'Read, current step', 'Speak, done']);
+  const finished = mount(stepper({ label: 'Session', steps: ['Hum', 'Read'], current: -1, done: [true, true] }));
+  assert.deepEqual([...finished.querySelectorAll('li')].map(li => li.textContent), ['Hum, done', 'Read, done']);
+  assert.equal(finished.querySelector('[aria-current]'), null);
+});
+
 test('a start choice is one button named by its title, described by its caption, that runs on press', () => {
   const pressed: string[] = [];
   const choice = mount(startChoice({ icon: 'mic', title: 'Practise live', caption: 'Uses your microphone.',
