@@ -146,7 +146,9 @@ function snapshotSettings(doc) {
     .find((message) => !message.hidden) || null;
   const undo = doc.querySelector('.va-undo');
   return {
+    loadingShown: !!doc.querySelector('.va-skeleton'),
     theme: { stored: doc.defaultView.localStorage.getItem('va-theme'), shown: doc.documentElement.getAttribute('data-theme') },
+    mainHidden: doc.querySelector('main.va-settings').hidden,
     head: {
       title: textOf(doc.querySelector('h1')),
       sentence: textOf(doc.querySelector('.va-settings__head p')),
@@ -241,6 +243,7 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
     getProfiles: async () => profilesDoc,
     getCapabilities: async () => {
       capabilityReads++;
+      if (scenario.slow_capabilities_ms) await new Promise((resolve) => setTimeout(resolve, scenario.slow_capabilities_ms));
       if (scenario.fail_first_capabilities && capabilityReads === 1) throw new Error('capabilities failed');
       return {environment: scenario.environment || 'http'};
     },

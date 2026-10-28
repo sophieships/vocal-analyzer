@@ -15,7 +15,7 @@ import { buildProfileSection, loadProfileSection } from './settings-profile';
 import { buildDisplaySection, displayState, loadDisplay } from './settings-display';
 import { saveChange } from './settings-save';
 import * as S from './settings-summaries';
-import { pageOutline } from './page-outline';
+import { skeleton } from './components/skeleton';
 import { settingsLayout, type SettingsLayout } from './settings-index';
 import { button } from './components/button';
 import { chip } from './components/chip';
@@ -37,7 +37,7 @@ interface SettingsControls {
   authKeyInput: HTMLInputElement;
   authStatus: HTMLParagraphElement;
   buildChip: HTMLElement;
-  outline: HTMLDivElement;
+  outline: HTMLElement;
   loadNotice: HTMLDivElement;
   body: HTMLDivElement;
   layout: SettingsLayout;
@@ -146,10 +146,11 @@ function build() {
 
   // Hidden until the first load has filled in the targets, the environment's sections and the
   // packages, so the page lays out once and a control does not move while it is being pressed.
-  // The outline stands in for it meanwhile.
+  // The Skeleton stands in for it meanwhile.
   var main = el("main", { class: "va-settings", attrs: { hidden: true } });
-  ui.outline = pageOutline("Loading Settings", [{ height: 120 }, { height: 320 }, { height: 72 }, { height: 72 }]);
-  ui.outline.classList.add("va-settings");
+  ui.outline = el("div", { class: "va-settings", children: [
+    skeleton({ shapes: ["row", "standing", "standing", "standing", "row", "row"], label: "Loading Settings" }),
+  ] });
 
   main.appendChild(el("header", { class: "va-settings__head", children: [
     el("div", { class: "va-settings__title", children: [

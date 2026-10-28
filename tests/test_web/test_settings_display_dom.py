@@ -2,8 +2,8 @@
 
 These tests boot settings.ts under jsdom with a stubbed application (settings_harness.py) and read
 what Display shows: the gender-coding switch and its preview, the page switches and how each
-resolves, the resonance unit, timeline and appearance, and "How it reads on Home". The stub stores
-each page's surface_display the way the server merges it.
+resolves, the resonance unit, timeline and appearance, "How it reads on Home", and the loading
+Skeleton. The stub stores each page's surface_display the way the server merges it.
 """
 
 from __future__ import annotations
@@ -25,6 +25,11 @@ _MLX = TRANSCRIPTION_MLX_MISSING
 _DOM_SCENARIOS = {
     "loaded": {"capabilities": _MLX, "last": LAST_HEADLINES},
     "gender_off": {"capabilities": _MLX, "last": LAST_HEADLINES, "steps": [{"gender": True}]},
+    "loading": {
+        "capabilities": _MLX,
+        "slow_capabilities_ms": 300,
+        "steps": [{"snap": "loading"}, {"waitMs": 400}],
+    },
     "studio_follows": {"capabilities": _MLX, "steps": [{"press": "Follow the setting above"}]},
     "home_off": {"capabilities": _MLX, "last": LAST_HEADLINES, "steps": [{"page": "Home"}]},
     "studio_fails": {
@@ -54,6 +59,16 @@ _DOM_SCENARIOS = {
 def settings_page() -> dict[str, dict]:
     """Render every scenario in one node process, keyed by name."""
     return render_settings(_DOM_SCENARIOS)
+
+
+def test_settings_shows_the_skeleton_until_the_first_load_finishes(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["loading"]
+    assert rendered["snaps"]["loading"]["loadingShown"] is True
+    assert rendered["snaps"]["loading"]["mainHidden"] is True
+    assert rendered["loadingShown"] is False
+    assert rendered["mainHidden"] is False
 
 
 def test_display_shows_the_saved_choices_and_which_pages_follow_gender_coding(

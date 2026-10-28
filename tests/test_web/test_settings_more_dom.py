@@ -98,7 +98,7 @@ def test_on_a_desktop_every_section_is_open_under_a_plain_heading(more: dict[str
         "Layout and setup",
     ]
     assert {(s["heading"], s["bodyHidden"]) for s in sections} == {("plain", False)}
-    assert more["desktop_browser"]["outlineShown"] is False
+    assert more["desktop_browser"]["loadingShown"] is False
     assert more["desktop_browser"]["trailingLinks"] == []
 
 

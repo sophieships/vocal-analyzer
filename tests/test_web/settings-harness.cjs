@@ -154,7 +154,6 @@ async function render(scenario) {
       .map((node) => node.getAttribute('href')),
     index: Array.from(doc.querySelectorAll('nav[aria-label="Settings sections"] li'))
       .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
-    outlineShown: !!doc.querySelector('[aria-label="Loading Settings"]'),
     trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))
       .filter((item) => !item.hidden).map((item) => item.querySelector('.va-section').textContent),
     globalCalls,
