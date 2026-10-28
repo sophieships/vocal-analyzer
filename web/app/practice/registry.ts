@@ -57,6 +57,8 @@ export interface PracticeModule {
   onDiscard?(ctx: Take, state: PracticeState): void;
   onReset?(state: PracticeState): void;
   onTransportSync?(state: PracticeState): void;
+  /** The goal band the page names may have changed: the targets loaded, an override was saved, or a take froze or released its band. */
+  onGoalBand?(state: PracticeState): void;
 }
 
 const modules: PracticeModule[] = [];

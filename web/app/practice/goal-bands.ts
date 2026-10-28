@@ -9,6 +9,7 @@ import * as L from '../practice-logic';
 import { genderPrefs } from '../gender-prefs';
 import { prefs as P } from '../prefs';
 import { updateBands } from './live-gauges';
+import { registry } from './registry';
 import type { PracticeSurface } from './surface';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -35,19 +36,25 @@ export function takeLoadFailed(state: PracticeState) {
   return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
 }
 
-// The target line's band: a take's frozen band while it is live or its recap pends, the
-// profile's otherwise; quiet until the first load resolves. The profile is named only while
-// Practice's gender coding is on, and a saved Settings override reads as the custom band.
+/** The goal band: a take's frozen one while it is live or its recap pends, the profile's otherwise. */
+export function goalView(state: PracticeState) {
+  const t = state.take?.target;
+  const band = !t ? state.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
+  return { band, loaded: !!state.take || state.targetLoaded, loadFailed: takeLoadFailed(state) };
+}
+
+// The target line's band (goalView), quiet until the first load resolves. The profile is named
+// only while Practice's gender coding is on, and a saved Settings override reads as the custom
+// band. Modules that name the goal band follow it through `onGoalBand`.
 export function renderTargetAside(state: PracticeState, ui: PracticeUI) {
   if (!ui.targetLine) return;
-  var bands = takeBands(state), t = state.take?.target;
-  var goal = !t ? bands.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
   var prefs = P && P.get ? P.get() : null;
   ui.targetLine.render({
-    band: goal, loaded: !!state.take || state.targetLoaded, loadFailed: takeLoadFailed(state),
+    ...goalView(state),
     custom: prefs?.target_overrides?.pitch?.low != null, profileKey: state.goalProfile,
     coding: genderPrefs.effective("practice") === true,
   });
+  registry.call('onGoalBand', state);
 }
 
 // The live pitch against the take's band by the shared band-status rule. A pitch

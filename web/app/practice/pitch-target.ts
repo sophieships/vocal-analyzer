@@ -13,6 +13,8 @@ import { el } from '../shared/dom-helpers';
 import { STEPPING_KINDS, anchorHz as hz, anchorSource, nextAnchor, offeredAnchor, roundAnchor, savedInitial, stepContext,
   type HoldReason, type StepContext, type TakeEvidence } from './adaptive-target';
 import { centsSummary } from './cents-scoring';
+import { goalView } from './goal-bands';
+import { bandValue } from './target-line';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { TakeContext } from './take-context';
 import type { Exercise, PracticeState } from './types';
@@ -43,7 +45,10 @@ const anchorLine = el('p', { class: 'text-xs text-fog2 mt-1.5', children: [ancho
 const statusText = el('span');
 const retryBtn = el('button', { class: 'reset-link ml-2', text: 'Retry', attrs: { type: 'button', hidden: '' } });
 const status = el('p', { class: 'text-xs mt-2', attrs: { role: 'status', tabindex: '-1' }, children: [statusText, retryBtn] });
-aside.append(el('div', { class: 'set-label', text: "This exercise's target" }), targetLine, anchorLine, status);
+// The goal band beside the exercise's own target, so neither is read as the other (X04).
+const goalLine = el('p', { class: 'font-600 mt-1' });
+aside.append(el('div', { class: 'set-label', text: 'Goal band' }), goalLine,
+  el('div', { class: 'set-label mt-4', text: "This exercise's target" }), targetLine, anchorLine, status);
 
 function say(text: string, again: (() => void) | null = null, focus = false) {
   statusText.textContent = text;
@@ -66,6 +71,7 @@ function renderAside() {
   const source = (state.take ? state.take.target.anchor_source : state.libraryProfile?.pitch_anchor_source) ?? 'default';
   aside.hidden = !def || def.metric !== 'pitch_hz' || anchor === null;
   if (aside.hidden || anchor === null || !def) return;
+  goalLine.textContent = bandValue(goalView(state));
   const value = def.targets[0]?.value;
   const steps = STEPPING_KINDS.includes(def.kind) && value !== undefined;
   targetLine.hidden = !steps;
@@ -283,4 +289,5 @@ registerPracticeModule({
   onReveal: renderRecap,
   onDiscard() { recap = null; },
   onReset() { evidence = recap ? evidence : null; renderAside(); },
+  onGoalBand() { renderAside(); },
 });
