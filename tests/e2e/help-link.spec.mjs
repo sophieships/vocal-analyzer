@@ -1,4 +1,4 @@
-// Settings → More settings opens the user guide, at desktop and phone width. The release carries
+// Settings opens the user guide from the Help row (phone) or the index (desktop). The release carries
 // the browser help pages that global-setup builds as the Pages release does, so the guide that
 // opens is the real one with its docs layout. Settings shows its sections only once it has read
 // the saved settings, which needs the origin private file system.
@@ -22,7 +22,7 @@ for (const [form, viewport] of [['desktop', { width: 1280, height: 800 }], ['pho
       : page.locator('body > nav.va-tabbar').getByRole('link', { name: 'Settings', exact: true });
     await settings.click();
     await expect(page.locator('#settings-view')).toBeVisible();
-    const help = page.locator('#settings-view').getByRole('link', { name: 'Open the user guide', exact: true });
+    const help = page.locator('#settings-view').getByRole('link', { name: /^Help/ });
     await help.scrollIntoViewIfNeeded();
     await expect(help).toBeInViewport({ ratio: 1 });
     const [guide] = await Promise.all([page.waitForEvent('popup'), help.click()]);

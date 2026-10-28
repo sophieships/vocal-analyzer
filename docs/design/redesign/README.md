@@ -66,12 +66,13 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | SectionHeader | `.va-section-header` | | `__text`, `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
 | Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
-| Select | `.va-select`, *planned* | | |
+| Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
+| SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status`; row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | UndoBar | `.va-undo` | | `__text`, `__life` |

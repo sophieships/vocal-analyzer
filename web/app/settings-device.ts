@@ -1,8 +1,9 @@
-// Browser-only Settings sections: storage use, backup export and import, files without a
-// database entry, and the downloaded packages.
+// The browser build's Settings sections, Storage and backup (storage use, backup export and
+// import, files without a database entry) and Analysis runtime (the downloaded packages).
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
 import * as DL from './packages/device-logic';
+import { button } from './components/button';
 import { confirmSheet } from './components/confirm-sheet';
 import { downloadBlob, el, errorMessage } from './shared/dom-helpers';
 import { createPackageControls } from './packages/controls';
@@ -26,14 +27,25 @@ let deviceOps: DeviceOperations | null = null;
 
 // Called after an import, to read the imported preferences and settings again.
 let onImported: () => Promise<unknown> = async () => undefined;
+// Called when what the sections' summaries name changed.
+let onChanged: () => void = () => undefined;
+// What the Summary rows name: the last storage reading, and the runtime's unpacked size, or null
+// when it is not downloaded, or 'damaged'; undefined until read.
+type StorageUsage = Awaited<ReturnType<DeviceOperations["usage"]>>;
+const shown: { usage: StorageUsage | null; runtime: number | null | 'damaged' | undefined } = { usage: null, runtime: undefined };
 
-export function buildDeviceSections(main: HTMLElement, afterImport: () => Promise<unknown>) {
+export function deviceState() {
+  return { ...shown, unindexed: deviceOps ? deviceOps.unindexedFiles().length : 0 };
+}
+
+/** Builds the two sections' content; `changed` runs when what their summaries name changes. */
+export function buildDeviceSections(afterImport: () => Promise<unknown>, changed: () => void) {
   onImported = afterImport;
-  const button = (text: string, onClick: () => void) => el("button", {
-    class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text, attrs: { type: "button" }, on: { click: onClick } });
-  deviceUi.usage = el("p", { class: "text-sm", text: "Checking storage use…" });
-  deviceUi.persistence = el("p", { class: "set-help", attrs: { role: "status" } });
-  deviceUi.persistBtn = button("Keep storage persistent", requestPersistence);
+  onChanged = changed;
+  const action = (label: string, onPress: () => void) => button({ label, kind: "secondary", dense: true, onPress });
+  deviceUi.usage = el("p", { class: "va-body", text: "Checking storage use…" });
+  deviceUi.persistence = el("p", { class: "va-caption", attrs: { role: "status" } });
+  deviceUi.persistBtn = action("Keep storage persistent", requestPersistence);
   deviceUi.persistBtn.style.visibility = "hidden";
   // The Storage use row is as tall from the start as once the store has answered, so the
   // Backup buttons below it stay where a reader first sees them.
@@ -42,49 +54,46 @@ export function buildDeviceSections(main: HTMLElement, afterImport: () => Promis
     DL.usageText({ usage: 888e6, quota: 888e9, persistence: "unavailable" }),
   ];
   const persistenceSizes = (["persistent", "best-effort", "denied", "unavailable"] as const).map(DL.persistenceText);
-  deviceUi.backupStatus = el("p", { class: "set-help", attrs: { role: "status" } });
+  deviceUi.backupStatus = el("p", { class: "va-caption", attrs: { role: "status" } });
   deviceUi.importInput = el("input", { attrs: { type: "file", accept: ".vab", hidden: true, "aria-label": "Backup file" },
     on: { change: function () { if (this.files && this.files[0]) importBackup(this.files[0]); } } });
-  deviceUi.unindexedText = el("div", { class: "set-help" });
-  deviceUi.unindexedStatus = el("p", { class: "set-help", attrs: { role: "status" } });
-  deviceUi.unindexedRow = el("div", { class: "set-row", children: [
-    el("div", { class: "min-w-0", children: [
-      el("div", { class: "set-label", text: "Files without a database entry" }), deviceUi.unindexedText, deviceUi.unindexedStatus,
+  deviceUi.unindexedText = el("p", { class: "va-caption" });
+  deviceUi.unindexedStatus = el("p", { class: "va-caption", attrs: { role: "status" } });
+  deviceUi.unindexedRow = el("div", { class: "va-setting", children: [
+    el("div", { class: "va-setting__text", children: [
+      el("div", { class: "va-setting__label", text: "Files without a database entry" }), deviceUi.unindexedText, deviceUi.unindexedStatus,
     ] }),
-    el("div", { class: "flex flex-wrap gap-2 shrink-0", children: [
-      button("Download files", downloadUnindexed), button("Delete files", deleteUnindexed),
+    el("div", { class: "va-setting__control", children: [
+      action("Download files", downloadUnindexed), action("Delete files", deleteUnindexed),
     ] }),
   ] });
   deviceUi.unindexedRow.hidden = true;
   deviceUi.packages = el("div", {});
 
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-browser-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Storage on this device" }),
+  const storage = [
     settingRow("Storage use",
       "Recordings, analysis results and downloaded packages are stored in this browser, not on a server. "
       + "Unless storage is persistent, the browser can delete them when the device runs low on space.",
-      el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem",
-        children: [reserveSpace(deviceUi.usage, "text-sm", usageSizes),
-          reserveSpace(deviceUi.persistence, "set-help", persistenceSizes), deviceUi.persistBtn] })),
+      el("div", { class: "va-setting__stack", children: [reserveSpace(deviceUi.usage, "va-body", usageSizes),
+        reserveSpace(deviceUi.persistence, "va-caption", persistenceSizes), deviceUi.persistBtn] })),
     settingRow("Backup",
       "Export saves every recording with its audio and results, your preferences and your practice records in one .vab file. "
       + "Import adds the recordings from a backup that are not on this device; it never replaces data saved here.",
-      el("div", { class: "flex flex-col items-end gap-2 shrink-0", style: "max-width:22rem", children: [
-        el("div", { class: "flex flex-wrap gap-2", children: [
-          button("Export backup", exportBackup),
-          button("Import backup", () => deviceUi.importInput.click()),
+      el("div", { class: "va-setting__stack", children: [
+        el("div", { class: "va-setting__control", children: [
+          action("Export backup", exportBackup),
+          action("Import backup", () => deviceUi.importInput.click()),
         ] }),
         deviceUi.importInput, deviceUi.backupStatus,
       ] })),
     deviceUi.unindexedRow,
-  ] }));
-
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-browser-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Downloaded packages" }),
-    el("p", { class: "set-help mb-2", text:
+  ];
+  const runtime = [
+    el("p", { class: "va-caption", text:
       "Analysis runs in this browser with packages downloaded from this site. They are stored with your recordings." }),
     deviceUi.packages,
-  ] }));
+  ];
+  return { storage, runtime };
 }
 
 export function loadDevice() {
@@ -99,7 +108,9 @@ export function loadDevice() {
   });
 }
 
-function showUsage(usage: Awaited<ReturnType<DeviceOperations["usage"]>>) {
+function showUsage(usage: StorageUsage) {
+  shown.usage = usage;
+  onChanged();
   deviceUi.usage.textContent = DL.usageText(usage);
   deviceUi.persistence.textContent = DL.persistenceText(usage.persistence);
   deviceUi.persistBtn.style.visibility =
@@ -151,6 +162,7 @@ function renderUnindexed() {
   const count = deviceOps ? deviceOps.unindexedFiles().length : 0;
   deviceUi.unindexedRow.hidden = count === 0;
   deviceUi.unindexedText.textContent = count ? DL.unindexedText(count) : "";
+  onChanged();
 }
 
 async function downloadUnindexed() {
@@ -200,11 +212,12 @@ function renderPackages() {
       installer: operations.packages, onChange: changed });
     const statusRead = [runtimeControls.ready];
     const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
+    shown.runtime = !runtime ? null : runtime instanceof PackageDamagedError ? "damaged" : DL.packageSizes(runtime.manifest).unpacked;
+    onChanged();
     deviceUi.packages.appendChild(el("div", { attrs: { "data-package": release.runtimeId }, children: [
       runtimeControls.element,
-      el("p", { class: "set-help", text: DL.runtimeHelp(!runtime ? null
-        : runtime instanceof PackageDamagedError ? "damaged" : DL.packageSizes(runtime.manifest).unpacked) }),
-      el("nav", { class: "flex items-center gap-4 text-sm mt-2", attrs: { "aria-label": "Analysis runtime source code and licenses" }, children: [
+      el("p", { class: "va-caption", text: DL.runtimeHelp(shown.runtime ?? null) }),
+      el("nav", { class: "va-setting__links", attrs: { "aria-label": "Analysis runtime source code and licenses" }, children: [
         el("a", { class: "underline underline-offset-2", text: "Source code and licenses", attrs: { href: release.sourcesUrl } }),
         el("a", { class: "underline underline-offset-2", text: "Notices", attrs: { href: release.noticesUrl } }),
       ] }),
@@ -219,7 +232,7 @@ function renderPackages() {
       statusRead.push(controls.ready);
       deviceUi.packages.appendChild(el("div", { attrs: { "data-package": item.id }, children: [
         controls.element,
-        el("p", { class: "set-help", text: DL.otherPackageHelp(manifest) }),
+        el("p", { class: "va-caption", text: DL.otherPackageHelp(manifest) }),
       ] }));
     });
     // Settings is shown once each package's status line is filled in (settings.ts activate).

@@ -17,6 +17,8 @@ const ICONS = {
     'M2 12h2', 'M20 12h2', 'm6.34 17.66-1.41 1.41', 'm19.07 4.93-1.41 1.41'],
   moon: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z'],
   'chevron-left': ['m15 18-6-6 6-6'],
+  'chevron-right': ['m9 18 6-6-6-6'],
+  'chevron-down': ['m6 9 6 6 6-6'],
   check: ['M20 6 9 17l-5-5'],
   'circle-x': [{ circle: { cx: 12, cy: 12, r: 10 } }, 'm15 9-6 6', 'm9 9 6 6'],
   ellipsis: [{ circle: { cx: 12, cy: 12, r: 1 } }, { circle: { cx: 19, cy: 12, r: 1 } }, { circle: { cx: 5, cy: 12, r: 1 } }],
