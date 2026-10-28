@@ -2,9 +2,9 @@
 // when the chain selection changed before Save (#925), and the saved take it was pinned against when
 // the pin matched that task (#1132). The release's fixture runtime has the
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { backupFile } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -48,8 +48,8 @@ async function seedPinnedTake(page, vowel) {
 // `pin` names the snapshot control clicked before Start, if any.
 async function startChainTake(page, pin) {
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
-  if (pin) await page.getByRole('button', { name: 'Resonance', exact: true }).click();
+  await chooseFeminineReference(page);
+  if (pin) await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'oo too', exact: true }).click();
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
@@ -68,7 +68,7 @@ async function startChainTake(page, pin) {
 // After the reload the selection moves to ee, chain 1, step 2 before the recovered take is saved.
 async function changeSelectionAndSave(page) {
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'ee see', exact: true }).click();
   await page.getByRole('button', { name: 'More complex', exact: true }).click();
@@ -113,7 +113,7 @@ for (const [pin, vowel, saved] of [['Pin matching take', 'oo', PINNED], ['Pin an
 test('switching chain, stair, phrase, chant and carryover shows only the chosen task\'s chain text', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   const exercise = page.getByRole('combobox', { name: 'Exercise', exact: true });
   const prompt = page.locator('#practice-view [data-block="chain_prompt"]');
   await exercise.selectOption('resonance-target');

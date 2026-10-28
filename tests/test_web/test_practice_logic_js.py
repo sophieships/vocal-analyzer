@@ -117,23 +117,6 @@ assert.strictEqual(L.pitchAmbiguous({ reasons: ['live_preview'] }), false);
 assert.strictEqual(L.pitchAmbiguous({}), false);
 assert.strictEqual(L.pitchAmbiguous(null), false);
 
-// sessionCells: [pitch dwell time, pitch in-band %]
-const tallies = { inTargetS: 6, pitchScoredS: 10, target: { low: 145, high: 175 } };
-let cells = L.sessionCells(tallies);
-assert.strictEqual(cells.length, 2);
-assert.strictEqual(cells[0].label, 'time in pitch band');
-assert.strictEqual(cells[0].timeS, 6, 'pitch cell 0 is dwell time');
-assert.strictEqual(cells[1].label, 'pitch in the target band');
-assert.strictEqual(cells[1].pct, 60, 'pitch % = inTargetS/pitchScoredS (6/10)');
-// empty denominator -> null pct (honest "—"), never a 0/0 NaN
-const noData = { inTargetS: 0, pitchScoredS: 0, target: { low: 145, high: 175 } };
-assert.strictEqual(L.sessionCells(noData)[1].pct, null, 'no voiced -> null');
-// no pitch band targeted (tracking-only profile) -> both cells null, never a
-// false 0% / 0:00 against a band that doesn't exist.
-const bandless = { inTargetS: 0, pitchScoredS: 10, target: null };
-assert.strictEqual(L.sessionCells(bandless)[0].timeS, null, 'no band -> no dwell clock');
-assert.strictEqual(L.sessionCells(bandless)[1].pct, null, 'no band -> null %');
-
 // summarize with a null band: medians/count stand, % is null (nothing to score)
 const bandlessSummary = L.summarize([150, 160], [1200], null, null);
 assert.strictEqual(bandlessSummary.percentInTarget, null, 'no band -> null %');
@@ -345,12 +328,6 @@ assert.strictEqual(L.percentDelta(70, 62).delta, 8, 'delta is current - average'
 assert.strictEqual(L.percentDelta(55, 62).direction, 'down', 'below average -> down');
 assert.strictEqual(L.percentDelta(62.5, 62).direction, 'flat', 'within deadband -> flat');
 assert.strictEqual(L.percentDelta(null, 62), null, 'null current -> null');
-
-// levelLabel: -inf / null / NaN read as a quiet humanized state, not jargon
-assert.deepStrictEqual(L.levelLabel(-13.94), { text: '-13.9 dBFS', quiet: false });
-assert.deepStrictEqual(L.levelLabel(-Infinity), { text: 'waiting for input', quiet: true });
-assert.deepStrictEqual(L.levelLabel(null), { text: 'waiting for input', quiet: true });
-assert.deepStrictEqual(L.levelLabel(NaN), { text: 'waiting for input', quiet: true });
 
 // levelFraction: -40 dBFS floor, 0 dBFS ceiling, silence -> empty bar
 assert.strictEqual(L.levelFraction(-40), 0);

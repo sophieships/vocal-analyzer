@@ -2,7 +2,7 @@
 // 44 px tall and becomes the section's plain heading; on a desktop an index beside the sections
 // brings each one into view. Settings shows its sections only once it has read the saved
 // settings, which needs the origin private file system.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test('at 390 px a Summary row opens its section in place and closes it again', async ({ page }) => {

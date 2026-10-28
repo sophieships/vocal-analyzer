@@ -65,7 +65,7 @@
       "await": false
     },
     {
-      "click": "[data-inflight^='pending-bad.wav'] button[aria-label='Dismiss bad.wav']"
+      "click": "[data-errored-id^='pending-bad.wav'] button[aria-label='Dismiss bad.wav']"
     }
   ]
 }

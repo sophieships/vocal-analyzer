@@ -252,7 +252,8 @@ test('a committed practice deletion on Home also removes that record\'s unsaved 
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.application.deleteSession = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
-  await c.click(c.window.document.querySelector('button[aria-label="Delete Linked humming"]'));
+  await c.click(c.window.document.querySelector('button[aria-label="More actions for Linked humming"]'));
+  await c.click(c.window.document.querySelector('[role="dialog"] .va-menu-item'));
   await drain();
   // Hidden but not sent: the take stays until the delete is committed.
   assert.deepEqual(c.deletes, []);
@@ -269,11 +270,12 @@ test('undoing a practice deletion keeps the row and sends no create or delete ca
   Object.assign(c.bodies, fixture.fetch);
   c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
   c.M.home.activate(); await drain();
-  const row = () => c.window.document.querySelector('button[aria-label="Delete Linked humming"]');
+  const row = () => c.window.document.querySelector('button[aria-label="More actions for Linked humming"]');
   assert.ok(row());
   await c.click(row());
+  await c.click(c.window.document.querySelector('[role="dialog"] .va-menu-item'));
   assert.equal(row(), null);
-  const undo = c.window.document.querySelector('.va-undo button');
+  const undo = c.window.document.querySelector('.va-undo:not([hidden]) button');
   assert.equal(undo.textContent, 'Undo');
   await c.click(undo);
   assert.ok(row());

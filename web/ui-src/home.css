@@ -160,6 +160,33 @@
   .va-trend__compare {
     gap: var(--space-2);
   }
+
+  /* — Recordings and practice: head, notices, eight rows, then the Studio link — */
+  .va-home-list {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-10) 0 var(--space-14);
+  }
+  .va-home-list__add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+  }
+  .va-home-list__add .va-btn {
+    gap: var(--space-2);
+  }
+  .va-home-list__drop {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-home-list__takes {
+    padding-left: var(--space-6);
+  }
+  .va-home-list__all {
+    justify-self: start;
+  }
 }
 
 /* Desktop: the trend and the Next card share a row when they are neighbours (8 + 4 columns). */
@@ -187,6 +214,13 @@
 
 @layer utilities {
   @media (max-width: 639px) {
+    /* A phone has no files to drop. */
+    .va-home-list__drop {
+      display: none;
+    }
+    .va-home-list__takes {
+      padding-left: var(--space-3);
+    }
     .va-headline {
       gap: var(--space-3);
       padding-top: var(--space-5);

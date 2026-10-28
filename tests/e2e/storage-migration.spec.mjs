@@ -1,7 +1,7 @@
 // A browser that saved recordings with the version-1 store (web/app/storage/README.md) keeps
 // them, their recording files and its preferences when the application opens the store at its
 // current version.
-import { expect, test } from '@playwright/test';
+import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { SPEECH_REPORT, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 const PROVENANCE = { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] };
@@ -56,6 +56,7 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   await (await downloaded).saveAs(backup);
 
   const restored = await browser.newContext();
+  await restored.addInitScript(skipFirstRun);
   try {
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);

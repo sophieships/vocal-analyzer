@@ -1,7 +1,7 @@
 // A recording whose analysis failed exists only as a job (web/app/storage/README.md). A backup
 // keeps it with its audio, so it comes back as a "Couldn't finish" row after the browser's site
 // data is cleared and the backup is imported.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload } from './releases.mjs';
 import { silentWav, skipWithoutFileSystem } from './seed.mjs';
 

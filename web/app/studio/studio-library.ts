@@ -14,8 +14,8 @@ import {pendingDeletes} from '../pending-deletes';
 import * as F from '../recordings-format';
 import {el} from '../shared/dom-helpers';
 import {uploadQueue} from '../upload-queue';
-import {batchNotice, showErrored} from './library-batch-notice';
-import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from './library-job-rows';
+import {batchNotice, showErrored} from '../list-notices';
+import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
 import {parseTimestamp} from './compare-logic';
 import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
@@ -185,7 +185,7 @@ function weekSection(group: L.WeekGroup<ListItem>) {
     el('h2', {class: 'va-week__heading', children: [
       el('span', {text: group.name}), document.createTextNode(' '), el('span', {class: 'va-week__range', text: group.range}),
     ]}),
-    el('div', {class: 'va-week__rows', attrs: {role: 'list'}, children: group.items.map(item => item.node())}),
+    el('div', {class: 'va-rows', attrs: {role: 'list'}, children: group.items.map(item => item.node())}),
   ]});
 }
 

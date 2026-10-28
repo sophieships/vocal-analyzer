@@ -37,11 +37,10 @@ function fakeClock() {
   };
 }
 
-async function page(options: { offline?: boolean; confirm?: boolean } = {}) {
+async function page() {
   const { createPendingDeletes } = await modules();
   const dom = new JSDOM('<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>', { url: 'http://localhost/#home' });
   const clock = fakeClock();
-  const confirms: Array<{ title: string; body: string; confirmLabel: string }> = [];
   const pending = createPendingDeletes({
     window: dom.window,
     document: dom.window.document,
@@ -49,11 +48,9 @@ async function page(options: { offline?: boolean; confirm?: boolean } = {}) {
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
     now: clock.now,
-    offline: () => options.offline === true,
-    confirm: async request => { confirms.push(request); return options.confirm === true; },
   });
   const bar = () => dom.window.document.querySelector('.va-undo') as HTMLElement;
-  return { dom, doc: dom.window.document as Document, clock, pending, bar, confirms };
+  return { dom, doc: dom.window.document as Document, clock, pending, bar };
 }
 
 // A delete that records what happened to it.
@@ -233,26 +230,35 @@ test('rows stay pending until their own delete has been sent', async () => {
   assert.equal(pending.isPending('session:s1'), false);
 });
 
-test('offline, a delete asks first and a declined confirm deletes nothing', async () => {
-  const { clock, pending, bar, confirms } = await page({ offline: true, confirm: false });
+test('an in-row delete hands its list the bar, which stands in the row and leaves the page foot', async () => {
+  const { doc, clock, pending, bar } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events));
+  const list = doc.querySelector('ul')!;
+  pending.defer(item('s1', events, { inRow: { focusNext: () => events.push('focus next') } }));
+  const slot = pending.inRowBar('session:s1');
+  assert.equal(slot, bar());
+  assert.equal(pending.inRowBar('session:s2'), null);
+  list.prepend(slot!);
+  assert.equal(list.firstElementChild!.className, 'va-undo va-undo--row');
+  assert.equal(slot!.textContent, 'Deleted s1.wavUndo');
+  pending.focusUndo();
   await clock.advance(8000);
-  assert.deepEqual(events, []);
-  assert.deepEqual(confirms, [{
-    title: 'Delete s1.wav?',
-    body: "You're offline, so this delete can't wait to be undone: s1.wav is deleted for good as soon as you confirm.",
-    confirmLabel: 'Delete now',
-  }]);
-  assert.equal(bar().hidden, true);
+  assert.deepEqual(events, ['hide s1', 'focus next', 'commit s1', 'committed s1']);
+  assert.equal(pending.inRowBar('session:s1'), null);
+  pending.defer(item('s2', events));
+  assert.equal(bar().parentElement, doc.body);
+  assert.equal(bar().className, 'va-undo');
 });
 
-test('offline, a confirmed delete is sent at once without an undo bar', async () => {
-  const { clock, pending, bar } = await page({ offline: true, confirm: true });
+test('Undo on an in-row bar restores the row and leaves focus to the restore', async () => {
+  const { doc, clock, pending, bar } = await page();
   const events: string[] = [];
-  pending.defer(item('s1', events));
-  await clock.advance(0);
-  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+  pending.defer(item('s1', events, { inRow: { focusNext: () => events.push('focus next') } }));
+  doc.querySelector('ul')!.prepend(pending.inRowBar('session:s1')!);
+  pending.focusUndo();
+  (bar().querySelector('button') as HTMLButtonElement).click();
+  await clock.advance(8000);
+  assert.deepEqual(events, ['hide s1', 'restore s1']);
   assert.equal(bar().hidden, true);
 });
 

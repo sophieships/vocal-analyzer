@@ -3,7 +3,7 @@
 // tests use a release whose fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's
 // own layout is checked at 375 x 667 and 390 x 844 at 100, 125 and 200 % text.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';

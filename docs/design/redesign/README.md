@@ -44,21 +44,25 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
 | BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-title` (the label and its ExplainControl, when it has one), `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-underlay`, `.bs-ref`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot` (`data-confidence="low"`: hollow; `.bs-dot--older`: Compare's older take at `--chart-older-take-alpha`), `.bs-edge` (`.bs-edge--low`), `.bs-overflow`; a low-confidence value adds the neutral Chip "Lower confidence" |
 | BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |
+| Blind card (Practice) | `.va-blind` | | `__title`, `__lead`, `__card`, `__label`, `__focus` |
 | Brand mark | `.va-mark` | | |
 | Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--dense`; `--circle` *planned* | |
 | ChartLegend | `.va-legend` (`data-metric`) | | `__item`, `__sample` (`--line`, `--dashed`, `--lane`; Compare's `--older`, `--dot`, `--older-dot`, the older ones at `--chart-older-take-alpha`) |
 | ChartTrend | `.va-trend-chart` (SVG, `data-metric`) | | `__baseline`, `__value`, `__date` (`--end`), `__line` (`--recordings`, `--practice`), `__dot` (`--recordings`, `--practice`, `--latest`; `data-overflow`) |
-| Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
+| Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot`; an optional trailing icon (the choice chip's chevron) |
+| ChoiceChip (Practice) | `.va-choice-chip`, a Chip that opens a Sheet with one Segmented choice (the Metric chip, the Running feedback chip) | | |
 | Compare (Studio) | `.va-compare` (`#studio-compare`) | | `__head`, `__title`, `__close`, `__transport` (a Segmented and a transport-only Player), `__overlay`, `__canvas`, `__moved`, `__row` (`data-metric`), `__method` |
 | ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
 | EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
 | EverythingMeasured (Studio reading) | `.va-measured` | | `__head`, `__title`, `__families` (a Secondary Dense Button per family); the families it opens are `.va-family` (`data-family`, `data-open`) |
+| ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__title`, `__select` (the native select over the title) |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
-| ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`) | | `__main`, `__name`, `__caption`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
-| LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` *planned* | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
+| ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`, `practice`, `practice-day`), in a `.va-rows` list | | `__main`, `__name`, `__caption`, `__status`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
+| LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-idle` before a take's first reading; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`) | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
+| MicPicker (Practice) | `.va-mic` | | `__name` |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, Studio's in the `.va-studio-notices` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | PhraseCard (Studio reading) | `.va-phrase` in a `.va-phrases` section (`__list`) | | `__title`, `__share` (`__pct`), `__bar`, `__fill` (its width is the share), `__note` |
@@ -72,15 +76,19 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
+| StartChoice (first run) | `.va-start-choice` (one button, named by its title and described by its caption) | | `__icon`, `__text`, `__title`, `__caption` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
+| Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
+| TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
 | Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
-| UndoBar | `.va-undo` | | `__text`, `__life` |
+| Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle`, `__disc`, `__right`, `__level`, `__fill`, `__label` |
+| UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 
 Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):

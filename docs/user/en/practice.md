@@ -10,9 +10,13 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 ## Record a take
 
-The first time you open Practice, it asks you to choose your goal: one of the three reference profiles or **Tracking only (no target)**. It shows no target band until you choose, and doesn't ask again. To change your goal later, use Settings ([Set your goal](/docs/goal)).
+Practice uses the goal you chose in the first-time setup, or **Tracking only (no target)** if you skipped it, in which case it shows no target band. To change your goal later, use Settings ([Set your goal](/docs/goal)).
 
-Choose **Free practice** or an exercise at the top of the page, press **Start**, speak, then press **Stop**. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
+Choose **Free practice** or an exercise from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
+
+Above the gauge, the target line gives your pitch band and where it comes from: your goal profile, named only while Practice's gender coding is on, or **Your custom band**. **Edit** opens Settings, and the **?** explains the measure. The line shows while a pitch gauge does; the **Live gauges** chip under the gauge chooses **Pitch**, **Resonance** or **Both**.
+
+The take's time starts with your voice: after **Start** the gauge reads **Ready when you are** until you speak, and the audio from **Start** on is kept. On a phone, **Start** is the circle in the middle of the tab bar. While a take runs, a bar with the take's time, **Stop**, the input level and **Recording** takes the tab bar's place, and the header shows the exercise and the feedback mode, which you can change there. In Guide the bar also counts the time inside your band (**0:12 inside your band**).
 
 ## Hear the target
 
@@ -57,17 +61,18 @@ Saving a take moves you to the next stage; discarding it keeps you on the same s
 The **Feedback** control sets how much you see while you speak:
 
 - **Guide** shows everything.
-- **Glance** dims the gauges but keeps the band zone at full strength, so you can still tell at a look whether you are inside your band. Hover over the gauges to see them clearly.
-- **Blind** hides the gauges, the **Live pitch trace** and the **This session** figures, and shows "Just you and your ear." Duration, voiced time and input level stay visible.
+- **Glance** hides the number and the words above the gauge and dims the line and the dot, but keeps the band zone at full strength, so you can still tell at a look whether you are inside your band. Hover over the gauge to see it clearly.
+- **Blind** hides the gauges and shows "Just you and your ear." with what to listen for. The take's time, input level and **Recording** stay visible.
+
+Practice remembers the mode you chose.
 
 The app keeps scoring in every mode, so the recap is the same whichever you choose. **Carryover — say it like you'd say it** always uses Blind.
 
 ## The gauges
 
-- **Live pitch:** a vertical scale, higher pitch higher. The dot is your pitch now, at the right-hand end of the last 8 seconds' line; the hollow ring is your median over the last 4 seconds. Your target band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge), blue further out. The scale spans your band plus one band width on each side and holds still for the whole take; a pitch beyond it sits at the end of the scale, keeps its number and is marked **above the scale** or **below the scale**.
-- **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded ribbon showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score, and says so: **no band: live resonance is a rougher estimate**.
+- **Live pitch:** your pitch as a large number above a vertical scale, higher pitch higher. The dot is your pitch now, at the right-hand end of the last 8 seconds' line; the hollow ring is your median over the last 4 seconds. Gaps in the line mark moments where the pitch was uncertain; those moments don't count towards any score. While you are silent the dot turns hollow and the number and words above the scale fade, keeping your last reading. In an exercise with a target line, the line and a shaded ribbon around it run through the gauge and fill green while you are on them, and your dot moves to 62% of the width so the next 3 seconds of the line show ahead of it and the last 5 seconds behind it. Your target band is a zone across the scale that fills green while you are inside it. Outside it, the edge you need to reach lights up: amber within a semitone of the band (about 9 Hz under a 165 Hz edge, 15 Hz over a 255 Hz edge), blue further out. The scale spans your band plus one band width on each side and holds still for the whole take; a pitch beyond it sits at the end of the scale, keeps its number and is marked **above the scale** or **below the scale**.
+- **Live resonance · dispersion:** your formant dispersion over the last 3 seconds, with a shaded ribbon showing how much it varied. It reads **Stabilizing…** until it has heard enough voiced sound. It has no target band and no score, and says so: **Live resonance is a rougher estimate, so it has no band.** With **Both** on a wide screen, pitch takes two thirds of the width.
 - **Live snapshot reference:** under the resonance gauge, **Snapshot** freezes the current reading as a grey line across the resonance scale, with a grey band over how much it varied. **Pin matching take** puts the reading of your newest saved take of the same vowel chain step there instead, and **Pin another take (exploration)** one of a different step, labelled as an exploration. The caption names the vowel, step and pitch the reference came from, and the line's label names its source and the method that read it. A pinned take whose audio is no longer saved is drawn dashed and labelled **audio unavailable**. The live reading changes with pitch and with the sounds around the vowel as well as with resonance, so compare the same vowel at a similar pitch. The reference is experimental, has no target and no score, lasts until you leave the page, and isn't saved.
-- **Live pitch trace:** the last 8 seconds of pitch. Gaps mark moments where the pitch was uncertain; those moments don't count towards any score.
 
 ## Live numbers are not the saved analysis
 
@@ -86,7 +91,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 3. "How close did that sound to the voice you're building?": pick 1 (**not yet**) to 5 (**close**) by ear, then choose **Show results**, or choose **Skip rating** to see the numbers without a rating. The rating locks when the numbers show; **Save and analyze** also locks the rating you picked.
 4. **Now the numbers**, drawn only once you rate or skip: median pitch and live formant dispersion, each drawn as a dot on a scale with your band and named against it (**inside your band**, **near your band, 5 Hz under**), the band percentage, **exercise adherence** for a scored exercise other than **Phrase — read a line**, voiced time, and how the take compares with your recent average of takes with the same exercise, goal band, anchor and feedback. For a pitch exercise it adds the median offset from the target, the spread, the share within tolerance and the scored time ([What the recap says](/docs/exercises#what-the-recap-says)), and for **Constant Pitch** and **Chant** where the next take's target will be, or on your first take the offer of a starting target ([Your first take](/docs/exercises#your-first-take)).
 
-From the moment you press **Stop** until the numbers show, the screen holds no pitch, resonance or percentage from the take: the live gauges, their spoken readouts, the **This session** figures, the voiced share and input level beside the recap are empty, and the **Live pitch trace** shows no line. Your band and the exercise's target stay on screen.
+From the moment you press **Stop** until the numbers show, the screen holds no pitch, resonance or percentage from the take: the live gauges and their spoken readouts are empty. Your band and the exercise's target stay on screen.
 
 Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline, without the take's share, and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.
 

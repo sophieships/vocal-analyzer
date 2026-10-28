@@ -1,5 +1,5 @@
 {
-  "_comment": "Same records as home_clustered.json, but the scenario clicks the cluster's expand toggle after the surface paints — driving clusterRow's expanded branch at runtime (not just as source text): the three same-day takes render as indented practiceRow rows (each with its own % in target and delete affordance), the toggle flips to aria-expanded=true, and the lone earlier take still renders as its own collapsed row. Rows: 1 cluster header + 3 expanded takes + 1 single practice row = 5.",
+  "_comment": "Same records as home_clustered.json; the scenario opens the practice day, so its three takes list under it as Take 3, Take 2 and Take 1, and the earlier take stays its own row.",
   "view": "home",
   "clicks": ["[data-cluster] button[aria-expanded]"],
   "fetch": {

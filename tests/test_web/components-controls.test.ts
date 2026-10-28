@@ -1,6 +1,6 @@
-// Render tests for the Button, Field, Select, Segmented, Switch, Chip, Radio option, Explain
-// control, Save status, Band editor, Summary row, Empty state, Skeleton and Delta in
-// web/app/components/: roles, names and states, and what each does when pressed, typed into or
+// Render tests for the Button, Field, Select, Segmented, Switch, Chip, Radio option, Stepper,
+// Start choice, Explain control, Save status, Band editor, Summary row, Empty state, Skeleton and
+// Delta in web/app/components/: roles, names and states, and what each does when pressed, typed into or
 // stepped with the keyboard.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -19,6 +19,8 @@ import { saveStatus } from '../../web/app/components/save-status';
 import { segmented } from '../../web/app/components/segmented';
 import { bandEditor, type BandEditorProps } from '../../web/app/components/band-editor';
 import { skeleton } from '../../web/app/components/skeleton';
+import { startChoice } from '../../web/app/components/start-choice';
+import { stepper } from '../../web/app/components/stepper';
 import { switchControl } from '../../web/app/components/switch';
 
 // The components touch the document only when called, so the page can come after the imports.
@@ -146,6 +148,24 @@ test('radio rows with nothing chosen keep one tab stop on the first, and choosin
   assert.deepEqual(radios.map(r => r.tabIndex), [0, -1]);
   radios[0].click();
   assert.deepEqual(changes, ['feminine']);
+});
+
+test('the stepper marks the current step and says each step\'s state', () => {
+  const steps = mount(stepper({ label: 'Assessment', steps: ['Hum', 'Read', 'Speak'], current: 1 }));
+  const items = [...steps.querySelectorAll('li')];
+  assert.deepEqual(items.map(li => li.textContent), ['Hum, done', 'Read, current step', 'Speak, upcoming']);
+  assert.deepEqual(items.map(li => li.getAttribute('aria-current')), [null, 'step', null]);
+});
+
+test('a start choice is one button named by its title, described by its caption, that runs on press', () => {
+  const pressed: string[] = [];
+  const choice = mount(startChoice({ icon: 'mic', title: 'Practise live', caption: 'Uses your microphone.',
+    onPress: () => pressed.push('practice') }));
+  assert.equal(nameOf(choice), 'Practise live');
+  assert.equal(doc.getElementById(choice.getAttribute('aria-describedby')!)!.textContent, 'Uses your microphone.');
+  assert.equal(choice.querySelectorAll('button').length, 0);
+  choice.click();
+  assert.deepEqual(pressed, ['practice']);
 });
 
 test('the save status says Saving, then Saved, and a failure offers Retry and what is in effect', async () => {

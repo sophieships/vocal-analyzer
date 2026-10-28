@@ -216,20 +216,21 @@ test('a row caption is a sentence, and Compare names the two picks older first',
   assert.equal(comparePair(['a', 'b'], sameDay)!.text, 'Compare morning.wav and evening.wav');
 });
 
-test('an analyzing row shows its percentage and, where the page can stop it, a Cancel that names the file', async () => {
-  const { jobRow } = await import('../../web/app/studio/library-job-rows');
+test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its label and, where the page can stop it, a Cancel', async () => {
+  const { jobRow } = await import('../../web/app/list-rows');
   const cancelled: string[] = [];
   const ctx = { picking: false, picks: [], practice: {}, targets: {}, nearMargins: {}, busy: {}, onPick() {} };
-  const entry = { filename: 'harbour.wav', status: 'analyzing' as const, percent: 38, hasJob: true };
+  const entry = { filename: 'harbour.wav', status: 'analyzing' as const, progress: 'Measuring resonance', fraction: 0.38, hasJob: true };
   const row = jobRow('job-7', entry, { ...ctx, onCancel: id => { cancelled.push(id); } });
-  assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Analyzing');
+  assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Measuring resonance');
   assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
+  assert.equal(row.querySelector<HTMLElement>('.va-row__bar > i')!.style.width, '38%');
   const cancel = row.querySelector('button')!;
   assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour.wav');
   cancel.click();
   assert.deepEqual(cancelled, ['job-7']);
   assert.equal(jobRow('job-7', entry, ctx).querySelector('button'), null, 'no Cancel without a way to stop it');
-  const waiting = jobRow('job-8', { filename: 'harbour.wav', status: 'queued', percent: 4, hasJob: true }, ctx);
+  const waiting = jobRow('job-8', { filename: 'harbour.wav', status: 'queued', hasJob: true }, ctx);
   assert.equal(waiting.querySelector('.va-row__caption')!.textContent, 'Queued');
   assert.equal(waiting.querySelector('.va-row__pct'), null);
 });

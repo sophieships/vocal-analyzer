@@ -3,9 +3,9 @@
 // together, nothing clips or overlaps, focus shows, and the step is one live region. At 200% the
 // gauge falls below the fold under the practice bar and a long step, so the compact value is the
 // step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, site } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -47,12 +47,12 @@ async function expectTogether(page) {
 
 async function openLongStep(page, size, theme) {
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await page.evaluate(({ size, theme }) => {
     document.documentElement.style.fontSize = `${size / 100 * 16}px`;
     document.documentElement.dataset.theme = theme;
   }, { size, theme });
-  await page.getByRole('button', { name: 'Resonance', exact: true }).click();
+  await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'oo too', exact: true }).click();
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();

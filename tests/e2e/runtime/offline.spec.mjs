@@ -1,7 +1,7 @@
 // With the network off, once the runtime is installed, the page reloads and analyzes a new file.
 // The test serves the release under test on its own port, a separate origin, so that it can close
 // the server.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { openInstalledApplication, readRelease, site } from '../releases.mjs';
 import { SPEECH_MP3, SPEECH_WAV, analyze, expectSpeechMedian, libraryRows } from './studio.mjs';
 

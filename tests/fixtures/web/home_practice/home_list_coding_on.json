@@ -1,0 +1,106 @@
+{
+  "_comment": "home_standings_all_inside.json with gender coding on: the list rows read the same words, since they name the user's own band.",
+  "view": "home",
+  "fetch": {
+    "config": {
+      "analysis_settings": {},
+      "capabilities": {},
+      "goal_profile": "feminine_reference",
+      "goal_profile_chosen": true,
+      "show_classification": true,
+      "supported_backends": [],
+      "supported_models": [],
+      "whisper_backend": "auto",
+      "whisper_model": "tiny"
+    },
+    "exercises": {
+      "items": [],
+      "profile": {
+        "history_count": 2,
+        "pitch_anchor_hz": 200,
+        "pitch_low_hz": 165,
+        "pitch_high_hz": 255,
+        "resonance_anchor_hz": 1200
+      },
+      "session_plan": {
+        "schema_version": "session-plan-v1",
+        "plan_id": "guided-bright",
+        "title": "Balanced & steady",
+        "rationale": "",
+        "stages": [
+          {
+            "exercise_id": "sovte-warmup",
+            "stage_kind": "warmup",
+            "title": "Warmup — straw hum",
+            "duration_s": 120.0
+          },
+          {
+            "exercise_id": "brightness",
+            "stage_kind": "drill",
+            "title": "Brightness",
+            "duration_s": 180.0
+          },
+          {
+            "exercise_id": "phrase-read",
+            "stage_kind": "phrase",
+            "title": "Phrase — read a line",
+            "duration_s": 120.0
+          },
+          {
+            "exercise_id": "carryover-prompt",
+            "stage_kind": "carryover",
+            "title": "Carryover — say it like you'd say it",
+            "duration_s": 120.0
+          }
+        ]
+      }
+    },
+    "sessions": {
+      "items": [
+        {
+          "id": "in-2",
+          "timestamp": "2026-01-14T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "inside-2.wav",
+          "headlines": {
+            "f0": 219.3,
+            "formant_dispersion": 1200,
+            "pitch_expressiveness": 4.2
+          }
+        },
+        {
+          "id": "in-1",
+          "timestamp": "2026-01-07T10:00:00Z",
+          "duration_seconds": 30,
+          "label": "inside-1.wav",
+          "headlines": {
+            "f0": 201,
+            "formant_dispersion": 1250,
+            "pitch_expressiveness": 4.0
+          }
+        }
+      ],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "target_directions": {},
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      }
+    }
+  }
+}

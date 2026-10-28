@@ -66,7 +66,7 @@ def test_practice_summary_renders_recap_for_voiced_take(
         r'<span class="bs-label">Median live resonance</span>\s*'
         r'<span class="bs-value">1230 Hz</span>\s*'
         r'<span class="va-status-pill" data-status="none">'
-        r"no band: live resonance is a rougher estimate</span>",
+        r"Live resonance is a rougher estimate, so it has no band.</span>",
         dom,
     )
     # Save is shown for a voiced take; isolate the Save button markup so a
@@ -124,23 +124,20 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """Blind feedback mode hides the live gauges and reveals the ear-first card,
-    while the session tallies keep accruing from streamed packets.
+    """Blind feedback mode hides the live gauges and reveals the ear-first card.
 
     The scenario seeds surface_display.practice.feedback_mode = "blind" and
     drives five voiced, in-band packets through the live handlePacket path
     (no finishSession). The practice main carries data-fb="blind" (CSS hides
-    the gauge zone, shows the blind card), and the "This session" stat cells
-    render accumulated values — proving the fade is display-only.
+    the gauge zone, shows the blind card), and the transport shows the time
+    but no time inside the band.
     """
     dom = scenario_dom(rendered_scenarios, "practice_blind_feedback.json")
     # The fade attribute drives the CSS that hides the gauges / shows the card.
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
-    assert "blind-card" in dom, "the ear-first blind card is not in the DOM"
+    assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
-    # Stats accumulated despite the gauges being hidden: all five packets were
-    # voiced and in band, so pitch-in-band reads 100%.
-    assert ">100%<" in dom, "session stats did not accumulate under blind mode"
+    assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
     # The feedback control itself renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
         assert f">{label}<" in dom, f"feedback control missing the {label} option"
@@ -204,9 +201,11 @@ def test_practice_contour_tally_counts_every_packet_in_a_batch(
         "100% means only the frame's latest packet was tallied)"
     )
     # A DOM write that moved from per-packet into the coalesced renderLive
-    # (M9) must still paint: the aside level readout shows the last packet's
-    # rms_dbfs (-18 dBFS in this scenario).
-    assert "-18.0 dBFS" in dom, "the coalesced renderLive did not paint the level readout"
+    # (M9) must still paint: the transport's input level shows the last
+    # packet's -18 dBFS, 22 dB above its -40 dBFS floor of a 40 dB span: 55 %.
+    assert 'class="va-transport__fill" style="width: 55%;"' in dom, (
+        "the coalesced renderLive did not paint the input level"
+    )
 
 
 def test_practice_bandless_recap_narrates_the_takes_own_provenance(
@@ -297,9 +296,9 @@ def test_practice_recap_with_only_context_less_history_starts_the_comparison(
     line says the comparison starts with this take instead of calling it the
     first."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_history_without_context.json")
-    assert (
-        "No earlier take with the same setup yet — this one starts the comparison." in dom
-    ), "context-less history line missing"
+    assert "No earlier take with the same setup yet — this one starts the comparison." in dom, (
+        "context-less history line missing"
+    )
     assert "your first for this exercise" not in dom, "a user with history was told it is a first"
 
 

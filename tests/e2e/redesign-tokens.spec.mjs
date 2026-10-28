@@ -1,7 +1,7 @@
 // The redesign tokens (#1078) as each engine computes them on the assembled page, in both themes,
 // beside the shipped tokens and Tailwind's theme variables, whose values must not change. jsdom
 // cannot resolve var(), so this runs in a browser against the release (see README.md).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 
 // The config reduces motion for every spec; these tests read the full durations, and the
 // reduced-motion test asks for reduce itself.
@@ -150,19 +150,17 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
     expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(theme === 'dark' ? 0.8 : 1, 2);
   });
 
-  test(`the ${theme} theme keeps the shipped hairline and Tailwind's small radius`, async ({ page }) => {
+  test(`the ${theme} theme keeps the shipped hairline`, async ({ page }) => {
     await openWithTheme(page, theme);
-    const legacy = await page.evaluate(() => {
+    const border = await page.evaluate(() => {
       const rule = document.createElement('div');
-      rule.className = 'rule rounded-sm';
+      rule.className = 'rule';
       document.body.append(rule);
-      const style = getComputedStyle(rule);
-      const result = { border: style.borderTopColor, radius: style.borderTopLeftRadius };
+      const color = getComputedStyle(rule).borderTopColor;
       rule.remove();
-      return result;
+      return color;
     });
-    expect(legacy.border).toBe(theme === 'dark' ? 'rgb(38, 44, 56)' : 'rgb(222, 216, 203)');
-    expect(legacy.radius).toBe('4px');
+    expect(border).toBe(theme === 'dark' ? 'rgb(38, 44, 56)' : 'rgb(222, 216, 203)');
   });
 }
 

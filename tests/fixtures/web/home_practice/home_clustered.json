@@ -1,5 +1,5 @@
 {
-  "_comment": "Home surface with a duplicate-heavy practice day: three takes of the SAME exercise (Humming glide) on the same calendar day fold into ONE cluster row (home-math clusterPractice), plus a single earlier take of the same exercise a week before. renderRecordings renders the multi-take session as one collapsed cluster row ('3 takes \u00b7 2:00 \u00b7 median 70% in target \u00b7 \u0394 20% vs last time'), and the lone earlier take as a single practice row \u2014 so the wall of near-identical rows becomes two legible rows. The delta compares the Jan-12 session median % (70) to the previous same-exercise session (Jan-05, 50). Individual takes stay hidden until the row is expanded, so exactly two 'Practice' pills render. No analysis sessions, so the stream is practice-only.",
+  "_comment": "Three takes of one exercise on one day fold into one practice day row (clusterPractice), with a single earlier take of the same exercise a week before as its own row.",
   "view": "home",
   "fetch": {
     "sessions": {

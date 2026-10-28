@@ -5,6 +5,9 @@
  * the right-hand end of the trace with a guide line across the width. The domain follows D10 and
  * is set once per take (setScale), so it never moves while the person speaks; a value beyond it
  * pins the marker to the edge and keeps its own number with an over- or under-range cue.
+ * "Now" sits at 86 % of the width, or at 62 % for a moving contour so the path ahead shows. The
+ * pill, the zone and the edge to reach change only after a state has held for 150 ms, and while
+ * the voice is silent the number and the pill stay, dimmed (PRACTICE.md decision 3).
  */
 import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
@@ -33,13 +36,21 @@ export interface LiveFrame {
   trace: string;
   /** What the trace covers: "last 8 s", or the elapsed time captured for a contour. */
   window: string;
+  /** A moving contour's tolerance ribbon and dashed centre line in the plot's 0–100 box; inside while the voice is on it. */
+  ribbon?: { area: string; centre: string; inside: boolean } | null;
+  /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
+  atMs?: number;
 }
 export interface LiveGauge {
   root: HTMLElement; value: HTMLElement; pill: HTMLElement; plot: HTMLElement;
   domain(): Domain;
   setScale(scale: LiveScale): void;
   render(frame: LiveFrame): void;
+  /** A silent frame mid-take: the trace moves on, the number and the pill hold, dimmed. */
+  unvoiced(frame: Pick<LiveFrame, 'trace' | 'window'>): void;
   idle(label: string): void;
+  /** Where "now" sits across the plot, in percent. */
+  nowX(): number;
   setReference(mark: ReferenceMark): void;
 }
 
@@ -57,12 +68,30 @@ function show(node: HTMLElement | SVGElement, on: boolean) {
   }
 }
 
+/** The state a gauge shows: a new state shows once it has held for `holdMs`. */
+function stateHold(holdMs: number) {
+  let shown: BandReading['state'] = 'none';
+  let pending: BandReading['state'] = 'none';
+  let since = 0;
+  return {
+    next(state: BandReading['state'], atMs: number) {
+      if (state !== pending) { pending = state; since = atMs; }
+      if (state !== shown && atMs - since >= holdMs) shown = state;
+      return shown;
+    },
+    reset() { shown = pending = 'none'; },
+  };
+}
+
 /** `numeral` writes a canonical value (Hz) in the unit on show, and `unit` names that unit. */
 export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (value: number) => string; unit: () => string }): LiveGauge {
   const format = (v: number) => props.numeral(v) + ' ' + props.unit();
   let domain: Domain = { min: 0, max: 1 };
   let scale: LiveScale | null = null;
   let mark: ReferenceMark = { variant: 'none' };
+  let now = 86;
+  const hold = stateHold(150);
+  let shown: BandReading = { state: 'none', side: null, text: '', near: null };
   const top = (value: number) => percent(1 - place(value, domain).fraction);
   const span = (range: Range) => percent(place(range.high, domain).fraction - place(range.low, domain).fraction);
   const zone = el('div', { class: 'lg-zone' });
@@ -71,8 +100,10 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   const spread = el('div', { class: 'lg-spread', attrs: { hidden: '' } });
   const reference = referenceNodes();
   const trace = svgEl('path', { class: 'lg-trace-line', d: '', 'vector-effect': 'non-scaling-stroke' });
+  const ribbonArea = svgEl('path', { class: 'lg-ribbon', d: '' });
+  const ribbonCentre = svgEl('path', { class: 'lg-ribbon-centre', d: '', 'vector-effect': 'non-scaling-stroke' });
   const traceBox = svgEl('svg', { class: 'lg-trace', viewBox: '0 0 100 100', preserveAspectRatio: 'none' });
-  traceBox.append(trace);
+  traceBox.append(ribbonArea, ribbonCentre, trace);
   const guide = el('div', { class: 'lg-guide', attrs: { hidden: '' } });
   const marker = el('div', { class: 'lg-marker', attrs: { hidden: '' } });
   const center = el('div', { class: 'lg-center', attrs: { hidden: '' } });
@@ -107,8 +138,11 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   return {
     root, value, pill, plot,
     domain: () => domain,
+    nowX: () => now,
     setScale(next) {
       scale = next;
+      now = next.contour ? 62 : 86;
+      root.style.setProperty('--lg-now', now + '%');
       domain = domainFor(next.band, { near: next.near, contour: next.contour, fallback: next.fallback });
       setText(range, format(domain.min) + ' to ' + format(domain.max));
       setText(unitLabel, props.unit());
@@ -116,9 +150,12 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       drawReference(reference, mark, domain, format);
     },
     render(frame) {
-      const { reading } = frame;
+      if (hold.next(frame.reading.state, frame.atMs ?? Date.now()) === frame.reading.state) shown = frame.reading;
+      const reading = shown;
       const inside = reading.state === 'in' && !!scale?.band && !scale.contour;
       setAttr(root, 'data-status', reading.state);
+      setAttr(root, 'data-voiced', 'true');
+      root.removeAttribute('data-idle');
       if (inside !== zone.hasAttribute('data-inside')) zone.toggleAttribute('data-inside', inside);
       setText(value, frame.value === null ? '—' : props.numeral(frame.value));
       setText(unitLabel, props.unit());
@@ -129,9 +166,13 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       const edge = scale?.band && !scale.contour && reading.side ? (reading.side === 'under' ? scale.band.low : scale.band.high) : null;
       show(target, edge !== null);
       if (edge !== null) { setTop(target, top(edge)); setAttr(target, 'data-status', reading.state === 'out' ? 'out' : 'near'); }
-      const ribbon = frame.spread ?? null;
-      show(spread, !!ribbon);
-      if (ribbon) setTop(spread, top(ribbon.high), span(ribbon));
+      const ribbon = frame.ribbon ?? null;
+      setAttr(ribbonArea, 'd', ribbon?.area ?? '');
+      setAttr(ribbonCentre, 'd', ribbon?.centre ?? '');
+      if (!!ribbon?.inside !== ribbonArea.hasAttribute('data-inside')) ribbonArea.toggleAttribute('data-inside', !!ribbon?.inside);
+      const spreadRange = frame.spread ?? null;
+      show(spread, !!spreadRange);
+      if (spreadRange) setTop(spread, top(spreadRange.high), span(spreadRange));
       if (frame.marker !== null) {
         const at = place(frame.marker, domain);
         setTop(marker, percent(1 - at.fraction));
@@ -147,14 +188,24 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       setAttr(trace, 'd', frame.trace);
       setText(windowLabel, frame.window);
     },
+    unvoiced(frame) {
+      setAttr(root, 'data-voiced', 'false');
+      setAttr(trace, 'd', frame.trace);
+      setText(windowLabel, frame.window);
+    },
     idle(label) {
+      hold.reset();
+      shown = { state: 'none', side: null, text: label, near: null };
       setAttr(root, 'data-status', 'none');
+      setAttr(root, 'data-voiced', 'true');
+      // Idle shows no number: the pill carries the hint ("Ready").
+      root.setAttribute('data-idle', '');
       zone.removeAttribute('data-inside');
       setText(value, '—');
       show(overflow, false);
       setStatusPill(pill, { state: 'none', side: null, text: label, near: null });
       for (const node of [target, spread, marker, guide, center]) show(node, false);
-      setAttr(trace, 'd', '');
+      for (const path of [trace, ribbonArea, ribbonCentre]) setAttr(path, 'd', '');
       setText(windowLabel, '');
     },
     setReference(next) {

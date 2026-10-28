@@ -5,6 +5,9 @@ import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
 import type { BandReading } from '../components/status-pill';
+import type { transport } from '../components/transport';
+import type { choiceChip, micPicker, runningHeader } from './practice-controls';
+import type { targetLine } from './target-line';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -13,18 +16,20 @@ export type Recap = {
   recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
-export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; info: string; min: number; max: number;
+export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; min: number; max: number;
   band?(): L.Band | null; display(): ReturnType<typeof L.createFeedbackDisplay> | ReturnType<typeof L.createRollingEstimate>;
   /** A value read against the gauge's band, by the shared band-status rule. */
   reading(value: number | null): BandReading;
   /** The band, near boundary, contour and fallback that set the gauge's domain. */
   scale(): LiveScale;
   /** The trace samples, oldest first, one per packet; null is a gap. */
-  trace(): ReadonlyArray<number | null>};
+  trace(): ReadonlyArray<number | null>;
+  /** A moving contour's ribbon on the gauge's domain, with "now" at `nowX`; null without one. */
+  ribbon?(domain: {min: number; max: number}, nowX: number): {area: string; centre: string; inside: boolean} | null};
 export type GaugeOptions = {phase: string; marker?: number | null; numeral?: number | null; state?: L.FeedbackState | null; label?: string | null; band?: {lo: number; hi: number} | null; ghost?: number | null};
 export interface Gauge {
   def: GaugeDefinition; view: LiveGauge;
-  hz: HTMLElement; pill: HTMLElement; tip: HTMLSpanElement; live: HTMLParagraphElement; root: HTMLDivElement;
+  hz: HTMLElement; pill: HTMLElement; live: HTMLParagraphElement; root: HTMLDivElement;
   format: {numeral(value: number | null | undefined): string; unit(): string};
   _lastReadout: string; _lastReadoutMs: number;
   updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
@@ -39,53 +44,54 @@ export interface PracticeState {
   libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>; resonanceTrace: Array<number | null>;
-  live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: ReturnType<typeof L.levelLabel>; levelFillPct: string; clipping: number | null; traceColor: string | null} | null;
-  heldJobId: string | null; startMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
+  live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
+  heldJobId: string | null; startMs: number;
+  /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
+  voiceStartMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
-  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean};
+  contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean;
+    /** The latest score's exercise time, and whether that frame was on the path. */
+    nowS?: number; onPath?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
-  goalProfile?: string; goalProfileChosen?: boolean; lastSummary?: Recap | null;
+  goalProfile?: string; lastSummary?: Recap | null;
 }
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
-  transportLabel: HTMLSpanElement;
-  status: HTMLSpanElement;
+  status: HTMLParagraphElement;
+  /** The transport: the time, the time inside the band, the start and stop circle and the level. */
+  transport: ReturnType<typeof transport>;
+  /** The Running header's content: the exercise and the feedback chip. */
+  runningHeader: ReturnType<typeof runningHeader>;
+  feedbackChip: ReturnType<typeof choiceChip>;
+  metricChip: ReturnType<typeof choiceChip>;
+  mic: ReturnType<typeof micPicker>;
+  targetLine: ReturnType<typeof targetLine>;
+  exercisePicker: HTMLDivElement;
+  /** The status line and the sequence controls under the gauge. */
+  takeRow: HTMLDivElement;
+  /** Glance's caption under the dimmed gauge. */
+  glanceCaption: HTMLParagraphElement;
+  listenForLabel: HTMLParagraphElement;
+  listenFor: HTMLParagraphElement;
   /** Says that Practice keeps its takes in memory because the browser blocks site storage. */
   storageNotice: HTMLParagraphElement;
-  liveDot: HTMLSpanElement;
   exerciseSelect: HTMLSelectElement;
   exerciseTitle: HTMLHeadingElement;
   exerciseCopy: HTMLParagraphElement;
-  pitchProvenance: HTMLSpanElement;
-  resProvenance: HTMLSpanElement;
-  timeInTargetText: HTMLDivElement;
-  inTargetPctText: HTMLDivElement;
-  targetText: HTMLSpanElement;
-  resTargetText: HTMLSpanElement;
-  voicedText: HTMLSpanElement;
-  voicedUnit: HTMLSpanElement;
-  durationText: HTMLSpanElement;
-  levelFill: HTMLElement;
-  levelBar: HTMLDivElement;
-  clipText: HTMLDivElement;
-  levelBarText: HTMLSpanElement;
-  trace: SVGPathElement;
-  gaugePicker: HTMLDivElement;
   gaugesRow: HTMLDivElement;
-  feedbackControl: HTMLDivElement;
+  feedbackControl: HTMLElement;
   contourLabel: HTMLSpanElement;
   contourPct: HTMLSpanElement;
   contourTarget: SVGPathElement;
   contourTrace: SVGPathElement;
   contourDot: SVGCircleElement;
   contourStrip: HTMLDivElement;
-  peekHint: HTMLParagraphElement;
   gaugeZone: HTMLDivElement;
   blindCard: HTMLDivElement;
   cueText: HTMLParagraphElement;
   cueCard: HTMLDivElement;
-  gaugeControls: HTMLDivElement;
+  gaugeControls: HTMLElement;
   gaugePanel: HTMLDivElement;
   savedNoteText: HTMLSpanElement;
   savedNote: HTMLParagraphElement;
@@ -99,13 +105,7 @@ export interface PracticeUI {
   freePracticeLink: HTMLButtonElement;
   stepper: HTMLSpanElement;
   sessionControls: HTMLSpanElement;
-  practiceSetup: HTMLDivElement;
-  practiceTransport: HTMLDivElement;
-  bar: HTMLDivElement;
   sessionContext: HTMLParagraphElement;
-  resTargetLabel: HTMLDivElement;
-  timeInTargetLabel: HTMLDivElement;
-  inTargetLabel: HTMLDivElement;
   sketchBlock: HTMLDivElement;
   sketchButtons: Record<string, HTMLButtonElement>;
   sketchAudio: HTMLAudioElement;
@@ -127,15 +127,11 @@ export interface PracticeUI {
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
   loader: HTMLDivElement;
-  goalChoice: HTMLElement;
-  goalChoiceButtons: HTMLDivElement;
-  goalChoiceError: HTMLParagraphElement;
   recapPanel: HTMLDivElement;
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
   main: HTMLElement;
-  gaugeButtons: Record<string, HTMLButtonElement>;
   feedbackButtons: Record<string, HTMLButtonElement>;
   ratingDots: HTMLInputElement[];
   showResultsBtn: HTMLButtonElement;

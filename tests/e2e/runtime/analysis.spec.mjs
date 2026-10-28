@@ -1,5 +1,5 @@
 // Upload, report, saved session, playback and deletion with the real acoustic runtime.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, recordPlayback, recordingFiles, reportNotices } from './studio.mjs';
 
 test('an uploaded WAV is analyzed and saved; after a reload its report opens and its recording plays, and deleting it removes the session and its recording file', async ({ context, page }) => {
