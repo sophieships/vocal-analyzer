@@ -1,5 +1,5 @@
 {
-  "_comment": "Home first loads the practice record alone (its analysis session not yet listed). A reload returns the session too, so the practice row links up and offers Open in Studio: reload must refresh the session list and the practice records together.",
+  "_comment": "Home first loads the practice record alone (its analysis session not yet listed). A reload returns the session too, so the practice row opens in Studio: reload must refresh the session list and the practice records together.",
   "view": "home",
   "fetch": {
     "practiceRecords": {

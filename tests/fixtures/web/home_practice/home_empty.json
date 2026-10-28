@@ -1,5 +1,5 @@
 {
-  "_comment": "Home surface with no sessions and no practice records — exercises renderRecordings' empty early-out: the rows list is empty so the body renders the 'No recordings yet' placeholder paragraph instead of any row-rec, and no Show-all expander appears. state.loaded is true by the time the surface paints, so the placeholder is the 'No recordings yet …' copy (not 'Loading…').",
+  "_comment": "First visit with no sessions and no practice records: the list has no rows, no month line and no notices.",
   "view": "home",
   "fetch": {
     "sessions": {

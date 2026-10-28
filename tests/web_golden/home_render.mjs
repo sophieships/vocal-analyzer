@@ -31,6 +31,9 @@
 //                  "status": 204, "body": {...} }],  // optional, see scenario-fetch.mjs
 //     A step {"undo": "expire"} fires the undo bar's 8 s timer, so a deferred
 //     delete is sent; {"undo": "click"} presses the bar's Undo.
+//     "offline": true,                // optional: navigator.onLine reads false
+//     "withDialog": true,             // optional: serialize the open dialog after the view
+//     "withFocus": true,              // optional: append the focused control's name
 //     "expectConsole": ["substring"], // optional: warnings the scenario must emit
 //     "steps": [...]                  // optional: run after clicks, see runStep
 //   }
@@ -73,6 +76,8 @@ async function buildJsdom(bodies, options = {}) {
   const controls = {
     delayPreferencesPastSafety: Boolean(options.delayPreferencesPastSafety),
     resolvePreferences: null,
+    offline: Boolean(options.offline),
+    dataTimeout: Boolean(options.dataTimeout),
     routes: options.routes || [],
     held: {},
     eventSources: [],
@@ -114,6 +119,8 @@ async function buildJsdom(bodies, options = {}) {
       // jsdom has no structuredClone; the preferences store clones the
       // document for optimistic writes.
       window.structuredClone = structuredClone;
+      // `"offline": true` reports the browser offline, so the server build cannot send a delete.
+      if (controls.offline) Object.defineProperty(window.navigator, "onLine", { get: () => false });
       {
         const realSetTimeout = window.setTimeout.bind(window);
         const realClearTimeout = window.clearTimeout.bind(window);
@@ -133,10 +140,12 @@ async function buildJsdom(bodies, options = {}) {
       // and 10s preference diagnostic immediately. Its preferences response
       // stays pending so the harness can prove the hard first-paint gate turns
       // into an error state, never default content.
-      if (controls.delayPreferencesPastSafety) {
+      // `"dataTimeout": true` fires only the 4 s data timer, so Home paints before a held list answers.
+      const advanced = controls.delayPreferencesPastSafety ? [4000, 10000] : controls.dataTimeout ? [4000] : [];
+      if (advanced.length) {
         const realSetTimeout = window.setTimeout.bind(window);
         window.setTimeout = (callback, delay, ...args) => {
-          if (delay === 4000 || delay === 10000) {
+          if (advanced.includes(delay)) {
             window.queueMicrotask(() => callback(...args));
             return 1;
           }
@@ -211,44 +220,6 @@ async function setHashAndWait(window, hash) {
   });
   window.location.hash = hash;
   await changed;
-}
-
-// Seed in-flight uploads on the Home surface and drive the SSE-progress row
-// patch (M8): the scenario's `homeInflight.jobs` populate state.inflight and a
-// full render paints the rows; each `homeInflight.progress` entry then mutates
-// its job (as subscribeJob.onProgress would) and calls patchInflightRow — the
-// targeted DOM patch that replaced the per-frame full render. Returns are
-// asserted so a patch that reports failure (falling back to a full render in
-// production) fails the scenario loudly.
-function driveHomeInflight(window, seed) {
-  const hooks = window.vaTestModules.homeTestHooks;
-  if (!hooks || typeof hooks.patchInflightRow !== "function" || !hooks.state) {
-    throw new Error(
-      "window.vaTestModules.homeTestHooks is not exposed — home.ts must export " +
-        "homeTestHooks with { state, render, patchInflightRow }.",
-    );
-  }
-  for (const job of seed.jobs || []) {
-    hooks.state.inflight.set(job.id, {
-      filename: job.filename,
-      status: job.status || "analyzing",
-      progress: job.progress || "queued",
-      percent: job.percent || 10,
-    });
-  }
-  hooks.render();
-  for (const step of seed.progress || []) {
-    const entry = hooks.state.inflight.get(step.id);
-    if (!entry) throw new Error(`homeInflight.progress names an unknown job: ${step.id}`);
-    if (step.progress) entry.progress = step.progress;
-    if (step.percent != null) entry.percent = step.percent;
-    const patched = hooks.patchInflightRow(step.id);
-    if (step.expectPatched !== undefined && patched !== step.expectPatched) {
-      throw new Error(
-        `patchInflightRow(${step.id}) returned ${patched}, expected ${step.expectPatched}`,
-      );
-    }
-  }
 }
 
 // One post-paint scenario step. Each step is an object with one action:
@@ -366,6 +337,8 @@ async function renderScenario(scenarioPath) {
 
   const options = {
     delayPreferencesPastSafety: scenario.delayPreferencesPastSafety,
+    offline: scenario.offline,
+    dataTimeout: scenario.dataTimeout,
     routes: [...(scenario.routes || [])],
     expectConsole: scenario.expectConsole || [],
   };
@@ -390,11 +363,6 @@ async function renderScenario(scenarioPath) {
       await setHashAndWait(window, "home");
       window.vaTestModules.home.activate();
       await drainMicrotasks(8);
-      // Optional: seed in-flight uploads and drive the SSE-progress row patch.
-      if (scenario.homeInflight) {
-        driveHomeInflight(window, scenario.homeInflight);
-        await drainMicrotasks(3);
-      }
     }
 
     // Optional post-paint clicks: each selector must match (a selector that
@@ -426,7 +394,21 @@ async function renderScenario(scenarioPath) {
     if (!root) {
       throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
     }
-    return serialize(root);
+    let html = serialize(root);
+    // `"withDialog": true` appends the open dialog (an action sheet sits outside the view).
+    if (scenario.withDialog) {
+      const dialog = window.document.querySelector("[role='dialog']");
+      if (!dialog) throw new Error(`withDialog found no open dialog in ${scenarioPath}`);
+      html += serialize(dialog);
+    }
+    // `"withFocus": true` appends the focused control's accessible name.
+    if (scenario.withFocus) {
+      const focused = window.document.activeElement;
+      const name = focused && (focused.getAttribute("aria-label") || focused.textContent.trim());
+      const text = String(name || focused?.tagName || "none").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+      html += `<p data-harness-focus="">${text}</p>`;
+    }
+    return html;
   } finally {
     closeWindow(window);
   }

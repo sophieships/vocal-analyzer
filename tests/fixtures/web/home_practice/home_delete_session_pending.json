@@ -43,7 +43,10 @@
       ]
     },
     {
-      "click": "button[aria-label='Delete gone.wav']"
+      "click": "[aria-label='More actions for gone.wav']"
+    },
+    {
+      "click": "[role='dialog'] .va-menu-item"
     }
   ]
 }

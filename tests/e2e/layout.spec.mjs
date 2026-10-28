@@ -221,14 +221,14 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
   expect(overflow).toBe(0);
 });
 
-test('Tab reaches the Home upload control, which shows a focus ring and opens the picker on Enter', async ({ page }) => {
+test('Tab reaches Add recordings on Home, which shows a focus ring and opens the picker on Enter', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.goto('/#home');
-  const upload = page.getByLabel('Drop recordings to analyze');
-  const ring = () => upload.evaluate(input => getComputedStyle(input.closest('label')).outlineStyle);
+  const add = page.locator('#home-view').getByRole('button', { name: 'Add recordings' });
+  const ring = () => add.evaluate(button => getComputedStyle(button).boxShadow);
   // A mouse click opens the picker without leaving a keyboard focus ring behind.
   const clicked = page.waitForEvent('filechooser');
-  await page.getByText('Drop recordings to analyze').click();
+  await add.click();
   await clicked;
   expect(await ring()).toBe('none');
   // Waiting for a file chooser turns on Chromium's interception of the picker. On a busy
@@ -236,12 +236,10 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   // then opens unintercepted and no event arrives. The wait starts before the focus steps,
   // whose round trips to the page complete after interception is on.
   const chooser = page.waitForEvent('filechooser');
-  // A fresh profile has no recordings, so the upload control is the first focusable
-  // element after the empty list's placeholder. Studio's hidden library says the same in
-  // its own view.
-  await page.locator('#home-view').getByText('No recordings yet').click();
+  // Clicking the list's heading starts the Tab order there, and Add recordings comes next.
+  await page.locator('#home-view').getByRole('heading', { name: 'Recordings and practice' }).click();
   await page.keyboard.press('Tab');
-  await expect(upload).toBeFocused();
+  await expect(add).toBeFocused();
   expect(await ring()).not.toBe('none');
   await page.keyboard.press('Enter');
   expect((await chooser).isMultiple()).toBe(true);
