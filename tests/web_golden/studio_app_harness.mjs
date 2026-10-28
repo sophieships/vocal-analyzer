@@ -143,7 +143,6 @@ export async function boot(server, storage = {}, hash = "studio", { now } = {}) 
       };
       // jsdom has no layout, so it does not implement scrolling an element into view.
       window.Element.prototype.scrollIntoView = function () {};
-      window.scrollTo = function () {};
       window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
       window.HTMLMediaElement.prototype.pause = function () {};
       window.HTMLMediaElement.prototype.load = function () {
