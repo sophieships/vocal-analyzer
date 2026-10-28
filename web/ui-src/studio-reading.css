@@ -73,9 +73,23 @@
       margin-left: 0;
     }
   }
-  /* Phone (#900 item 7): the name is in the header, so the title row shows the date; the hero
-     track is 48 px. */
+  /* Phone (#900 item 7, STUDIO.md "Phone reading"): the name is in the header, so the title row
+     shows the date as a caption. The date, the headline and the provenance stand 8 px apart, and
+     the hero rows, the Reference ranges switch and the quality notes 16 px. The hero track is
+     48 px. */
   @media (max-width: 639px) {
+    .va-reading {
+      gap: var(--space-2);
+      padding-top: var(--space-2);
+    }
+    .va-reading__heroes,
+    .va-reading__references,
+    .va-reading__quality {
+      margin-top: var(--space-2);
+    }
+    .va-reading__title {
+      font: var(--text-caption);
+    }
     .va-reading__name {
       position: absolute;
       width: 1px;
@@ -89,6 +103,12 @@
     }
     .va-reading .va-band-scale[data-size="hero"] {
       --bs-h: var(--bs-standing-h);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .bs-head {
+      row-gap: var(--space-0-5);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .va-status-pill {
+      align-self: flex-end;
     }
   }
 
