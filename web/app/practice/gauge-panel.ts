@@ -40,7 +40,7 @@ export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
 // Persist the gauge choice as the ring block's fields in the practice
 // layout (catalog-validated server side). Optimistic: the prefs store
 // notifies subscribers immediately and reverts on failure.
-export function setGauges(surface: PracticeSurface, fields: string[]) {
+function setGauges(surface: PracticeSurface, fields: string[]) {
   const { state } = surface;
   if (fields.join(",") === state.gaugeFields.join(",")) return;
   var prefs = P && P.get ? P.get() : null;

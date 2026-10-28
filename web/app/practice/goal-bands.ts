@@ -71,7 +71,7 @@ export function resonanceUnit() {
   return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
 }
 // The aside's resonance-target section label names the unit on show.
-export function updateResUnitLabels(state: PracticeState, ui: PracticeUI) {
+function updateResUnitLabels(state: PracticeState, ui: PracticeUI) {
   if (!ui.resTargetLabel) return;
   ui.resTargetLabel.textContent = state.resonanceUnit === "vtl_cm"
     ? "Resonance target · vocal tract length"

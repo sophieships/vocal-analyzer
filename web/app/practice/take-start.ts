@@ -66,7 +66,7 @@ export function start(surface: PracticeSurface) {
   });
 }
 
-export function startTake(surface: PracticeSurface) {
+function startTake(surface: PracticeSurface) {
   const { state, ui } = surface;
   // Guard on `starting` too, not just `running`: running only flips true on
   // the server's started ack, so during the multi-second startup window

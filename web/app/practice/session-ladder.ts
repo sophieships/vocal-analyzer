@@ -36,7 +36,7 @@ export function effectiveStageKind(state: PracticeState) {
 // The ladder is read-only while the transport is busy or a recap decision is
 // pending: a rung click mid-take would re-arm the exercise under a live
 // stream, and one mid-recap made Save mark the never-practiced rung done.
-export function railLocked(state: PracticeState) {
+function railLocked(state: PracticeState) {
   return state.running || state.starting || state.finishing || !!state.lastSummary;
 }
 
