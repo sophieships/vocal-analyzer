@@ -144,7 +144,7 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
         json={
             "layout": {
                 "studio": [
-                    {"id": "verdict", "type": "verdict"},
+                    {"id": "transcript", "type": "transcript"},
                     {"id": "bay", "type": "patch_bay", "fields": ["formant_dispersion"]},
                 ]
             }
