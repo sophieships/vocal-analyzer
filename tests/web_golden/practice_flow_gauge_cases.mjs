@@ -5,7 +5,7 @@
 
 import { defaultBootBodies } from "./boot-fetch.mjs";
 import {
-  boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, text, voiced,
+  boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
 } from "./practice_flow_fixture.mjs";
 
 export const GAUGE_CASES = {
@@ -110,6 +110,40 @@ export const GAUGE_CASES = {
       idle, liveHz, liveCm: gauges(ctx),
       noBandMentions: pageText.split("rougher estimate").length - 1,
     };
+  },
+
+  // The server keeps sending a resonance value for a few hundred ms after the voice stops (its
+  // trailing window still holds voiced frames). Silent packets carrying 1600 Hz, and the onset
+  // frame the voicing gate refuses, must leave the 1000 Hz readout, trace and recap untouched.
+  async silent_frames_add_nothing_to_resonance() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    await ctx.startTake();
+    const tone = { resonance: { formant_dispersion_hz: 1000 } };
+    const stray = { resonance: { formant_dispersion_hz: 1600 } };
+    await ctx.sing([200, 200, 200, 200, 200, 200], tone);
+    const voicedTrace = [...ctx.state.resonanceTrace];
+    for (let i = 0; i < 10; i++) {
+      ctx.client.cb.onPacket({ ...silent(), ...stray });
+    }
+    ctx.client.cb.onPacket(voiced(200, stray)); // the onset frame after silence
+    await drain();
+    const afterSilence = ctx.state.resonanceTrace.slice(voicedTrace.length);
+    const afterSilenceGauge = gauges(ctx)[0].numeral;
+    ctx.client.cb.onPacket(voiced(200, tone));
+    await drain();
+    const resumed = ctx.state.resonanceTrace.at(-1);
+    ctx.clock.now += 20_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    await ctx.click(ctx.ui.skipRatingBtn);
+    return { voicedTrace, afterSilence, afterSilenceGauge, resumed, recap: recapNumbers(ctx.ui) };
   },
 
   // The target line names the goal profile only while Practice's gender coding is on; a custom
