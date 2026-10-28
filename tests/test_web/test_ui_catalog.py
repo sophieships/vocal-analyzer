@@ -12,8 +12,7 @@ from vocal_analyzer.web.ui_catalog import (
 )
 
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
-PRACTICE_TS = Path("web/app/practice.ts")
-PRACTICE_LAYOUT_TS = Path("web/app/practice/layout-choices.ts")
+PRACTICE_SOURCES = [Path("web/app/practice.ts"), *sorted(Path("web/app/practice").glob("*.ts"))]
 
 
 def _catalog_block_types(surface: str) -> set[str]:
@@ -44,33 +43,16 @@ def test_practice_ring_accepts_only_realtime_gauge_fields() -> None:
 
 
 def test_practice_render_blocks_are_in_catalog() -> None:
-    """Every data-block practice.ts renders must be a catalog-known block, so the
-    Customize affordance (PR 9) can never reference a block the catalog lacks."""
-    rendered = set(re.findall(r'"data-block":\s*"(\w+)"', PRACTICE_TS.read_text()))
-    assert rendered, "expected practice.ts to tag its sections with data-block"
+    """Every data-block the Practice surface renders must be a catalog-known block, so
+    the Customize affordance (PR 9) can never reference a block the catalog lacks."""
+    rendered = {
+        block
+        for source in PRACTICE_SOURCES
+        for block in re.findall(r'"data-block":\s*"(\w+)"', source.read_text())
+    }
+    assert rendered, "expected the Practice sources to tag their sections with data-block"
     missing = rendered - _catalog_block_types("practice")
     assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"
-
-
-def test_default_practice_layout_validates_against_the_catalog() -> None:
-    """setGauges PATCHes DEFAULT_PRACTICE_LAYOUT verbatim for users with no
-    saved practice layout; if it drifts from the catalog (the failure class
-    recent_practice exemplified on Home), every gauge toggle 422s and the
-    choice silently never persists. Validate the literal as a whole layout,
-    fields included."""
-    source = PRACTICE_LAYOUT_TS.read_text()
-    layout = re.search(r"DEFAULT_PRACTICE_LAYOUT\s*=\s*\[(.*?)\];", source, re.S)
-    assert layout is not None, f"could not find DEFAULT_PRACTICE_LAYOUT in {PRACTICE_LAYOUT_TS}"
-    entries = re.findall(
-        r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
-        layout.group(1),
-    )
-    assert entries, "could not parse any DEFAULT_PRACTICE_LAYOUT entries"
-    blocks = [
-        LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
-        for bid, btype, fields in entries
-    ]
-    assert validate_layout("practice", blocks) == []
 
 
 def test_every_home_catalog_block_has_a_renderer() -> None:

@@ -1,0 +1,110 @@
+/*
+ * Section header, Chart/Trend, Chart/Legend and the band lane (docs/design/redesign/DESIGN-COMPONENTS.md,
+ * Charts), built by web/app/components/section-header.ts, trend-chart.ts, chart-legend.ts and
+ * band-lane.ts. Lines take the metric's line token from `data-metric`.
+ */
+@layer components {
+  .va-section-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+  }
+  .va-section-header__text {
+    display: grid;
+    gap: var(--space-1);
+    flex: 1 1 100%;
+  }
+  .va-section-header__controls {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2-5) var(--space-4);
+  }
+
+  .va-trend-chart,
+  .va-legend {
+    --chart-hue: var(--text-2);
+  }
+  :is(.va-trend-chart, .va-legend)[data-metric="pitch"] { --chart-hue: var(--metric-pitch-line); }
+  :is(.va-trend-chart, .va-legend)[data-metric="resonance"] { --chart-hue: var(--metric-resonance-line); }
+  :is(.va-trend-chart, .va-legend)[data-metric="expressiveness"] { --chart-hue: var(--metric-expressiveness-line); }
+  .va-trend-chart {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .va-trend-chart__baseline {
+    stroke: var(--va-line);
+    stroke-width: 1;
+  }
+  .va-trend-chart__value,
+  .va-trend-chart__date {
+    fill: var(--text-3);
+    font: 400 11px / 1 var(--va-font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .va-trend-chart__value,
+  .va-trend-chart__date--end {
+    text-anchor: end;
+  }
+  .va-trend-chart__line {
+    fill: none;
+    stroke: var(--chart-hue);
+    stroke-width: var(--chart-line);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .va-trend-chart__line--practice {
+    stroke-dasharray: var(--chart-dash);
+    stroke-width: 1.75;
+  }
+  .va-trend-chart__dot {
+    fill: var(--chart-hue);
+  }
+  .va-trend-chart__dot--practice {
+    fill: var(--surface-0);
+    stroke: var(--chart-hue);
+    stroke-width: 1.5;
+  }
+
+  /* — The band lane: one neutral lane with 1 px edges at its low and high value — */
+  .va-band-lane__fill {
+    fill: var(--band-lane);
+  }
+  .va-band-lane__edge {
+    stroke: var(--text-3);
+    stroke-width: 1;
+  }
+
+  .va-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-5);
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-legend__item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-legend__sample {
+    flex: none;
+    width: 20px;
+    border-top: var(--chart-line) solid var(--chart-hue);
+  }
+  .va-legend__sample--dashed {
+    border-top-style: dashed;
+    border-top-width: 2px;
+  }
+  .va-legend__sample--lane {
+    height: 12px;
+    border: 1px solid var(--text-3);
+    border-width: 1px 0;
+    background: var(--band-lane);
+  }
+}

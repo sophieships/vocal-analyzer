@@ -139,6 +139,50 @@
     justify-self: start;
     margin-top: auto;
   }
+
+  /* — Trend: section header, chart, notes, then the legend beside the compare link — */
+  .va-trend {
+    display: grid;
+    gap: var(--space-3-5);
+    min-width: 0;
+    padding: var(--space-10) 0 var(--space-6);
+  }
+  .va-trend__empty {
+    padding: var(--space-8) 0;
+  }
+  .va-trend__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-6);
+  }
+  .va-trend__compare {
+    gap: var(--space-2);
+  }
+}
+
+/* Desktop: the trend and the Next card share a row when they are neighbours (8 + 4 columns). */
+@layer components {
+@media (min-width: 1024px) {
+  main.va-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-auto-flow: row dense;
+    column-gap: var(--space-6);
+  }
+  main.va-home > * {
+    grid-column: 1 / -1;
+  }
+  main.va-home > [data-block="progress_chart"]:is(:has(+ [data-block="suggested_focus"]), [data-block="suggested_focus"] + *) {
+    grid-column: 1;
+  }
+  main.va-home > [data-block="suggested_focus"]:is(:has(+ [data-block="progress_chart"]), [data-block="progress_chart"] + *) {
+    grid-column: 2;
+    align-self: start;
+    margin-top: var(--space-10);
+  }
+}
 }
 
 @layer utilities {

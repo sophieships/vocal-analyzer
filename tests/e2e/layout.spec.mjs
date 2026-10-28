@@ -95,8 +95,10 @@ test('hovering a disabled ghost button leaves it unlit, while an enabled one lig
 
 // At rest the phone header shows the wordmark and the theme toggle. When the page's heading
 // scrolls under it, it collapses to 48 px on surface 1 with the page name, and the bars that
-// dock under it follow.
+// dock under it follow. Settings is tall enough to scroll only once it has read the saved
+// settings, which needs the origin private file system.
 test('at phone width the header collapses to the page name once the heading scrolls under it', async ({ page }) => {
+  await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/#settings');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
@@ -250,7 +252,7 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
   await page.setViewportSize({ width: 375, height: 740 });
   await importBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await page.evaluate(() => { location.hash = '#home'; });
-  const chart = page.locator('#home-view svg[aria-label$="trend"]');
+  const chart = page.locator('#home-view .va-trend-chart');
   await expect(chart).toBeVisible();
   // The chart is redrawn at its rendered width after layout, so the size is polled.
   const smallestLabel = () => chart.evaluate(svg => Math.min(...[...svg.querySelectorAll('text')]

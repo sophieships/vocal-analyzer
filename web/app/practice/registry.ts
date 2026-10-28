@@ -15,6 +15,8 @@ export interface PracticeSlots {
 }
 
 type Take = PracticeState['take'];
+/** The take context fields a module may fill. */
+export type ModuleTakeFields = Partial<Pick<NonNullable<Take>, 'snapshot_source_record_id'>>;
 /** What a module may ask the host to do; the host fills it in `build`. */
 export interface PracticeHost {
   syncTransport(): void;
@@ -38,6 +40,8 @@ export interface PracticeModule {
   onContourSetup?(def: Exercise | null, range: { min: number; max: number }, geometry: { width: number; height: number }, state: PracticeState): void;
   onGaugeBuilt?(gauge: Gauge, def: GaugeDefinition, state: PracticeState): void;
   transportLocked?(state: PracticeState): boolean;
+  /** Before the take context is made, so its fields are frozen with it and the take log stores them. */
+  takeContext?(state: PracticeState): ModuleTakeFields;
   onTakeStart?(ctx: Take, state: PracticeState): void;
   onPacket?(score: Contracts['RealtimePacket']['exercise'], gated: boolean, frameS: number, ctx: Take, state: PracticeState, frame: Contracts['RealtimePacket']['frame'], segmentIndex: number | null): void;
   onRenderLive?(state: PracticeState): void;
@@ -115,6 +119,8 @@ export const registry = {
   collect<K extends Hook>(hook: K, ...args: Args<K>): Array<Result<K> | undefined> {
     return modules.map(module => isolated(module, hook, args));
   },
+  /** Every module's take context fields; of two modules returning the same field the last registered wins. */
+  takeContext: (state: PracticeState): ModuleTakeFields => Object.assign({}, ...registry.collect('takeContext', state)),
   transportLocked: (state: PracticeState) => modules.some(module => isolated(module, 'transportLocked', [state])),
   /**
    * The host's save fields plus each module's others. Of two modules returning the same field the first

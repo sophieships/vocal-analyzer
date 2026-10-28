@@ -19,9 +19,9 @@ export function silentWav() {
   return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
 }
 
-// A backup file of `sessions` (saved session records). With `audio`, every session with
-// `has_audio` keeps the silent recording above.
-export function backupFile(sessions, { audio = false } = {}) {
+// A backup file of `sessions` (saved session records) and `settings` (stored key and value rows).
+// With `audio`, every session with `has_audio` keeps the silent recording above.
+export function backupFile(sessions, { audio = false, settings = [] } = {}) {
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
   const wav = audio ? silentWav().buffer : Buffer.alloc(0);
   const body = JSON.stringify({
@@ -33,7 +33,7 @@ export function backupFile(sessions, { audio = false } = {}) {
       provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
     })),
     preferences: { schema_version: 2 },
-    settings: [],
+    settings,
     artifacts: audio ? [{ id: 'take', byteLength: wav.length, mediaType: 'audio/wav', sha256: sha256(wav) }] : [],
   });
   const envelope = Buffer.from(JSON.stringify({ body, sha256: sha256(body) }));

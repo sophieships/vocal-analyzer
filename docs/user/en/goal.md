@@ -8,7 +8,7 @@ category: how-to
 
 Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or set no target and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
 
-Until you choose a goal, the app uses **Tracking only (no target)**: no target bands and no reference labels. Practice asks you to choose a base profile the first time you open it. After that, you change your goal in Settings, under **Your profile and bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's chart. It never changes what is measured.
+Until you choose a goal, the app uses **Tracking only (no target)**: no target bands and no reference labels. Practice asks you to choose a base profile the first time you open it. After that, you change your goal in Settings, under **Your profile and bands**. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's trend. It never changes what is measured.
 
 Earlier versions used the feminine reference until you chose. If you had saved recordings then and never chose a goal, the app keeps the feminine reference for you, and Home asks once whether to keep it or choose a goal. **Keep the feminine reference** saves it as your goal; **Choose a goal** opens Settings.
 
