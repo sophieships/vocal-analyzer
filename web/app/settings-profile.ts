@@ -17,7 +17,7 @@ import type { Range } from './components/status-pill';
 import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
-import { patchPreferences, saveChange } from './settings-save';
+import { patchPreferences, saveChange, saveGoalProfile } from './settings-save';
 import { codingPreview, homePreview, type PreviewInput } from './settings-previews';
 
 type Overrides = NonNullable<Preferences['target_overrides']>;
@@ -127,11 +127,7 @@ function renderProfiles() {
   const hadFocus = profileHost.contains(document.activeElement);
   profileHost.replaceChildren(radioGroup({
     label: 'Profile', rows: true, value: state.inputs.chosen ? state.inputs.profileKey : '', onChange: chooseProfile,
-    options: state.inputs.profiles.map((profile) => {
-      const pitch = profile.target_bands.pitch;
-      return { value: profile.key, label: profile.display_name,
-        caption: pitch ? `Pitch band ${pitch.low}–${pitch.high} Hz to start.` : 'No bands, just your numbers over time.' };
-    }),
+    options: state.inputs.profiles.map(L.profileOption),
   }));
   if (hadFocus) profileHost.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
@@ -140,7 +136,7 @@ function chooseProfile(key: string) {
   const previous = { profileKey: state.inputs.profileKey, chosen: state.inputs.chosen };
   void saveChange(profileStatus, {
     apply() { Object.assign(state.inputs, { profileKey: key, chosen: true }); renderProfiles(); renderBands(); },
-    save: () => application.updateConfig({ goal_profile: key }),
+    save: () => saveGoalProfile(key),
     revert() { Object.assign(state.inputs, previous); renderProfiles(); renderBands(); },
     inEffect: () => previous.chosen ? 'Your profile is still ' + (profileByKey(previous.profileKey)?.display_name || previous.profileKey) + '.'
       : 'You have not picked a profile yet.',
