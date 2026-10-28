@@ -1,6 +1,6 @@
 // A backup exported from one browser profile restores its recordings, reports, settings and
 // practice log in another.
-import { expect, test } from '@playwright/test';
+import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
 import { agreeToRuntimeDownload } from '../releases.mjs';
 import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, practiceLogRow, recordPlayback, reportStatus, savePracticeTake } from './studio.mjs';
@@ -25,6 +25,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
   await expect(page.getByText(/^Backup downloaded \(/)).toBeVisible();
 
   const restored = await browser.newContext();
+  await restored.addInitScript(skipFirstRun);
   try {
     await recordPlayback(restored);
     const other = await restored.newPage();
@@ -48,7 +49,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await expect(await reportStatus(other)).toHaveText('cmu-slt-a0001.wav - loaded from history');
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.
-    await expect(other.locator('#studio-top')).toContainText(/Resonance · formant disp\.\s*\d+\.\d\s*cm/);
+    await expect(other.locator('#studio-top .va-band-scale[data-metric="resonance"] .bs-value')).toHaveText(/^\d+\.\d cm$/);
     await expectPlayback(other);
   } finally {
     await restored.close();

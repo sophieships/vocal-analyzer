@@ -227,22 +227,6 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "Verdict + key numbers",
-            "singleton": true,
-            "type": "verdict"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Perception spectrum",
-            "singleton": true,
-            "type": "spectrum"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
             "label": "Timeline",
             "singleton": true,
             "type": "timeline"

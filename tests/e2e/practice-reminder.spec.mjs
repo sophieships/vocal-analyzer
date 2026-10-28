@@ -2,7 +2,7 @@
 // time zone. Runs against the assembled browser release (see README.md). Settings shows its
 // controls only once it has read the saved settings, which needs the origin private file system.
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN, timezoneId: 'America/New_York' });

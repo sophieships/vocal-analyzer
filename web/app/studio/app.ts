@@ -11,7 +11,9 @@ import * as phraseChips from './phrase-consistency';
 import * as scrubLogic from './scrub-logic';
 import * as compareLogic from './compare-logic';
 import {buildTransportMeta, formatTranscriptionMeta} from './transport-meta';
-import {showReportProfile} from './report-profile';
+import {recordingOf} from './reading';
+import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
+import {shell} from '../shell';
 import {reportDeclined} from './report-declined';
 import {sessionModel} from './session-model';
 import {prefs} from '../prefs';
@@ -91,10 +93,6 @@ const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
-// The library page's scroll position when a row or Compare opened `arg`'s report, and the one
-// Back restores.
-let libraryReturn: {arg: string; scrollY: number} | null = null;
-let returnScrollY: number | null = null;
 
 const audio = new AudioController();
 let currentAudioArtifact: AudioArtifact | null = null;
@@ -170,12 +168,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
   lastLoadedStatus = (data.filename || 'Result')
     + (options && options.session ? ' - loaded from history' : ' - loaded');
   setStatus(lastLoadedStatus);
-  if (typeof transportTitle !== 'undefined' && transportTitle) {
-    transportTitle.textContent = data.filename || data.label || 'Current recording';
-  }
-  if (typeof transportMeta !== 'undefined' && transportMeta) {
-    transportMeta.textContent = buildTransportMeta(data);
-  }
+  showRecording(data);
   await renderResultPayload(result);
   void sketchPanel.show(result, jobId);
   loadedResultId = jobId;
@@ -321,7 +314,7 @@ async function retryErroredJob(jobId: string) {
 if (studioLibrary) {
   studioLibrary.init({
     onSelect: (sessionId) => {
-      libraryReturn = {arg: sessionId, scrollY: window.scrollY};
+      leaveLibrary(sessionId);
       openSession(sessionId);
     },
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
@@ -333,7 +326,7 @@ if (studioLibrary) {
     },
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      libraryReturn = {arg: target.slice('studio/'.length), scrollY: window.scrollY};
+      leaveLibrary(target.slice('studio/'.length));
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
@@ -553,8 +546,6 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   updateTimeDisplay();
-  const headline = document.getElementById('studio-top')?.querySelector<HTMLElement>('.studio-verdict-copy > p');
-  if (headline) showReportProfile(headline, result.presented_profile);
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(result.transcript_status.message);
@@ -577,6 +568,13 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 }
 
+/** Names the loaded recording in the transport and the reading. */
+function showRecording(data: Parameters<typeof buildTransportMeta>[0] & Parameters<typeof recordingOf>[0]) {
+  transportTitle.textContent = data.filename || data.label || 'Current recording';
+  transportMeta.textContent = buildTransportMeta(data);
+  studio.setRecording(recordingOf(data));
+}
+
 async function loadResults(jobId: string) {
   let data;
   try {
@@ -588,15 +586,7 @@ async function loadResults(jobId: string) {
     return;
   }
 
-  if (typeof transportTitle !== 'undefined' && transportTitle) {
-    transportTitle.textContent = data.filename || data.label || 'Current recording';
-  }
-  if (
-    typeof transportMeta !== 'undefined' && transportMeta
-    && typeof buildTransportMeta === 'function'
-  ) {
-    transportMeta.textContent = buildTransportMeta(data);
-  }
+  showRecording(data);
   await renderResultPayload(data.result);
   void sketchPanel.show(data.result, jobId);
   loadedResultId = jobId;
@@ -932,7 +922,8 @@ export const app = {
   setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
-studio.setStatusHandler(setStatus);
+studio.setHandlers({status: setStatus, header: shell.setBack, back: closeSession, upload: triggerUpload,
+  remove() { if (currentSessionId) deleteSession(currentSessionId); }});
 sketchPanel.setHandlers({
   onPlay() {
     audio.pause();
@@ -967,31 +958,26 @@ function showLibraryPage(visible: boolean, sessionId: string | null = null) {
 }
 
 /**
- * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>, and
- * input.css hides the one not shown. Returning to the library restores its scroll position from
- * before the row was opened and focuses `sessionId`'s row.
+ * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
+ * 1024 px input.css hides the one not shown; from 1024 px the library stays as the reading's rail
+ * (studio-reading.css). Returning to the library restores its scroll position from before the row
+ * was opened (library-scroll.ts) and focuses `sessionId`'s row.
  */
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
   if (dashboard.dataset.studioPage === page) return;
   dashboard.dataset.studioPage = page;
-  const opened = page === 'report' && libraryReturn?.arg === shownArg ? libraryReturn : null;
-  libraryReturn = null;
+  studioLibrary.markOpen(page === 'library' ? null : undefined);
   if (!isAnalyzerActive()) {
-    returnScrollY = null;
+    forgetLibraryScroll();
     return;
   }
-  // The page changes under the reader, so the scroll jumps: a smooth scroll (from a page-wide
-  // scroll-behavior) would still run when the new page shows and take the reader's first scroll.
   if (page === 'report') {
-    returnScrollY = opened ? opened.scrollY : null;
-    window.scrollTo({top: 0, behavior: 'instant'});
-    // The opened row is hidden now; move focus to Back.
-    if (opened && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
+    // The opened row is hidden on a phone; move focus to Back.
+    if (showReading(shownArg) && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
     return;
   }
-  window.scrollTo({top: returnScrollY ?? 0, behavior: 'instant'});
-  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: returnScrollY !== null});
-  returnScrollY = null;
+  const kept = showLibrary(element('studio-library'));
+  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: kept});
 }
 
 function hideResults() {

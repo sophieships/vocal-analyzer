@@ -32,7 +32,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/shared/auth-fetch.ts"));
 const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
-const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
 
 // A row click opens that session in the detail pane and marks it active;
 // closing the pane clears the mark.
@@ -261,15 +260,6 @@ async function loadGenerations() {
 
 // ── app.ts shell wiring ─────────────────────────────────────────────────────
 
-function storageEntries(window) {
-  const entries = {};
-  for (let i = 0; i < window.localStorage.length; i += 1) {
-    const key = window.localStorage.key(i);
-    entries[key] = window.localStorage.getItem(key);
-  }
-  return entries;
-}
-
 function libraryPage(doc) {
   return doc.getElementById("dashboard").dataset.studioPage === "library";
 }
@@ -377,53 +367,42 @@ async function backClosesReport() {
   assert.ok(!hidden(doc.getElementById("loading-bar")), "the upload shows its progress bar");
 }
 
-// A report leads with the three headline numbers; every other reading sits
-// in one "All metrics" disclosure after them, closed until the viewer opens
-// it. The viewer's choice survives a reload on the same device; storage that
-// throws leaves the list closed and still openable.
+// A report leads with the reading: the recording's name and date, the headline about each banded
+// metric and the hero scales. "Everything measured" follows them with every family closed; a
+// family's button opens that family's metric bay. The library row of the open recording is
+// marked current, for the desktop rail.
 async function reportHierarchy() {
-  const fullReport = (server) => server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1"
-    ? jsonResponse({ ...sessionPayload("s1"), result: FULL_RESULT })
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1"
+    ? jsonResponse({
+      ...sessionPayload("s1"), label: "Harbour reading", timestamp: "2026-10-15T09:30:00Z", duration_seconds: 24,
+      result: { ...FULL_RESULT, targets: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 },
+        expressiveness: { low: 3.0, high: 6.0 } }, near_margins: { pitch: 1, resonance: 1, expressiveness: 0.5 } },
+    })
     : undefined));
-  const open = async (storage) => {
-    const server = new FakeServer(TWO);
-    fullReport(server);
-    const booted = await boot(server, storage, "studio/s1");
-    return { ...booted, more: booted.doc.getElementById("studio-all-metrics") };
-  };
-
-  const first = await open({});
-  const { doc, more } = first;
-  assert.ok(more, "the report has an All metrics disclosure");
-  assert.strictEqual(more.open, false, "the full metric list starts closed");
-  const cells = more.querySelectorAll('[data-block="patch_bay"] .cell');
-  assert.ok(cells.length > 0, "the disclosure holds the metric bays");
-  assert.ok(!doc.getElementById("studio-bays").querySelector('[data-block="patch_bay"]:not(#studio-all-metrics *)'),
-    "no metric bay sits outside the disclosure");
-  assert.ok(more.querySelector("summary").textContent.includes(String(cells.length)),
-    "the disclosure says how many readings it holds");
+  const { window, doc } = await boot(server, {}, "studio/s1");
   const top = doc.getElementById("studio-top");
-  for (const headline of HEADLINE_METRICS) {
-    const label = Array.from(top.querySelectorAll(".kicker")).find((k) => k.textContent === headline.label);
-    assert.ok(label, `${headline.label} is a headline number`);
-    assert.ok(label.compareDocumentPosition(more) & first.window.Node.DOCUMENT_POSITION_FOLLOWING,
-      `${headline.label} comes before the full metric list`);
-  }
+  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading · 15 Oct, 0:24");
+  // 182.4 Hz is inside 165–255 Hz; 1078 Hz is 97 Hz under 1175 Hz, past the 1-semitone margin.
+  assert.strictEqual(top.querySelector(".va-reading__headline").textContent,
+    "Your pitch sat inside your band; your resonance sat 97 Hz under your band.");
+  assert.deepStrictEqual(Array.from(top.querySelectorAll('.va-band-scale[data-size="hero"] .bs-label'), (n) => n.textContent),
+    ["Pitch", "Resonance", "Expressiveness"]);
 
-  more.open = true;
-  await drain();
-  const reopened = await open(storageEntries(first.window));
-  assert.strictEqual(reopened.more.open, true, "an opened list stays open after a reload");
-  reopened.more.open = false;
-  await drain();
-  const closed = await open(storageEntries(reopened.window));
-  assert.strictEqual(closed.more.open, false, "closing it is remembered too");
+  const card = doc.querySelector('[data-block="everything_measured"]');
+  assert.ok(top.compareDocumentPosition(card) & window.Node.DOCUMENT_POSITION_FOLLOWING, "the card follows the reading");
+  const open = () => Array.from(doc.querySelectorAll(".va-family[data-open]"), (n) => n.dataset.family);
+  assert.deepStrictEqual(open(), [], "every family starts closed");
+  const resonance = Array.from(card.querySelectorAll("button")).find((b) => b.textContent.startsWith("Resonance "));
+  resonance.click();
+  assert.deepStrictEqual(open(), ["Resonance"]);
+  const bay = doc.querySelector('.va-family[data-family="Resonance"] [data-block="patch_bay"]');
+  assert.strictEqual(resonance.textContent, "Resonance " + bay.querySelectorAll(".cell").length,
+    "the button counts the family's cells");
 
-  const privateMode = await open("throws");
-  assert.strictEqual(privateMode.more.open, false, "throwing storage leaves the list closed");
-  privateMode.more.open = true;
-  await drain();
-  assert.strictEqual(privateMode.more.open, true, "the list still opens without storage");
+  const current = Array.from(doc.querySelectorAll('.va-row__main[aria-current="page"]'),
+    (n) => n.closest("[data-session-id]").getAttribute("data-session-id"));
+  assert.deepStrictEqual(current, ["s1"], "the open recording's row is current");
 }
 
 // A page opened at #studio/<id> loads that session once.
@@ -758,7 +737,7 @@ async function hearIt() {
   assert.strictEqual(panel.querySelector("h2").textContent, "Hear it");
   assert.ok(panel.textContent.includes("A synthetic sketch of your measurements, not your voice."));
   assert.ok(doc.getElementById("studio-top").compareDocumentPosition(panel) & window.Node.DOCUMENT_POSITION_FOLLOWING,
-    "the panel follows the verdict");
+    "the panel follows the reading");
   const toggles = Array.from(panel.querySelectorAll('[role="group"] button'));
   const pressed = () => toggles.map((b) => b.getAttribute("aria-pressed"));
   assert.deepStrictEqual(toggles.map((b) => b.textContent), ["This take", "Target"]);

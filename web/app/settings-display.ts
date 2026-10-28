@@ -10,7 +10,7 @@ import { button } from './components/button';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import { segmented } from './components/segmented';
 import { switchControl } from './components/switch';
-import { genderPrefs, resolve, type GenderMode } from './gender-prefs';
+import { GENDER_CODING_CAPTION, genderPrefs, resolve, type GenderMode } from './gender-prefs';
 import type { Preferences } from './prefs';
 import { codingPreviewHost, setProfileDisplay } from './settings-profile';
 import { settingRow } from './settings-row';
@@ -88,8 +88,7 @@ function render() {
   const box = active?.closest('[data-focus]');
   const key = box?.getAttribute('data-focus');
   const index = box ? Array.from(box.querySelectorAll('button')).indexOf(active as HTMLButtonElement) : -1;
-  codingHost.replaceChildren(el('div', { attrs: { 'data-focus': 'display-gender' }, children: [settingRow(null,
-    'Draws the typical ranges for voices heard as masculine, androgynous and feminine faintly under your bands, to compare against, never as a verdict.',
+  codingHost.replaceChildren(el('div', { attrs: { 'data-focus': 'display-gender' }, children: [settingRow(null, GENDER_CODING_CAPTION,
     switchControl({ label: 'Gender coding', checked: state.coding, onChange: setCoding, status: status.gender.root }))] }));
   pagesHost.replaceChildren(...PAGES.map(pageRow));
   unitHost.replaceChildren(segmented<ResonanceUnit>({ label: 'Resonance unit', value: state.resonanceUnit, onChange: setUnit,

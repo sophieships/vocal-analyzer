@@ -3,7 +3,7 @@
 // tests use a release whose fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's
 // own layout is checked at 375 x 667 and 390 x 844 at 100, 125 and 200 % text.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -47,16 +47,22 @@ const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY
 const library = page => page.getByRole('region', { name: 'Library' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
 const backButton = page => page.getByRole('button', { name: 'Close this recording — back to the library' });
+const header = page => page.locator('body > header.va-header');
+const headerBack = page => header(page).getByRole('button', { name: 'Back to Library' });
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 // The report page: no library, the report and Back on screen, the player bar docked under the
-// header and the status region while the report scrolls, and no sideways scrolling. The report
-// page has no h1 on screen for the header to collapse past (the library's is hidden), so the
-// phone header stays at Rest, 56 px, while the report scrolls.
+// header and the status region while the report scrolls, and no sideways scrolling. The phone
+// header is in its Back state, 56 px: "‹ Library", the recording's name, Add recording and More.
 async function expectReportPage(page, name) {
   await expect(page.locator('#transport-title')).toHaveText(name);
   await expect(library(page)).toBeHidden();
   await expect(page.locator('#studio-top')).toBeVisible();
+  await expect(header(page)).toHaveAttribute('data-state', 'back');
+  await expect(headerBack(page)).toBeVisible();
+  await expect(header(page).locator('.va-header__title')).toHaveText(name);
+  await expect(header(page).getByRole('button', { name: 'Add recording' })).toBeVisible();
+  await expect(header(page).getByRole('button', { name: `More for ${name}` })).toBeVisible();
   await expect(backButton(page)).toBeInViewport({ ratio: 1 });
   expect(await horizontalOverflow(page)).toBe(0);
   await page.mouse.wheel(0, 600);
@@ -68,7 +74,7 @@ async function expectReportPage(page, name) {
     const barBox = await page.locator('#player-bar').boundingBox();
     return [Math.round(statusBox.y), Math.round(barBox.y - statusBox.y - statusBox.height)];
   }).toEqual([56, 0]);
-  await expect(page.locator('body > header.va-header')).toHaveAttribute('data-state', 'rest');
+  await expect(header(page)).toHaveAttribute('data-state', 'back');
   await expect(backButton(page)).toBeInViewport({ ratio: 1 });
 }
 
@@ -86,7 +92,7 @@ for (const width of [375, 390]) {
       await expect(page.getByRole('button', { name: 'Add recording' })).toBeInViewport();
       expect(await horizontalOverflow(page)).toBe(0);
 
-      for (const back of [() => backButton(page).click(), () => page.goBack()]) {
+      for (const back of [() => backButton(page).click(), () => headerBack(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18.wav');
         // Centred, so the click needs no further scroll: one under the tab bar would make
         // Playwright scroll again before it presses.
@@ -102,6 +108,7 @@ for (const width of [375, 390]) {
         await expect(page).toHaveURL(/#studio$/);
         await expect(library(page)).toBeVisible();
         await expect(page.locator('#studio-top')).toBeHidden();
+        await expect(header(page)).not.toHaveAttribute('data-state', 'back');
         await expect(row).toBeFocused();
         await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(libraryScroll);
         expect(await horizontalOverflow(page)).toBe(0);

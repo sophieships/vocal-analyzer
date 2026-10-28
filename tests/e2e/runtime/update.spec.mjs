@@ -1,7 +1,7 @@
 // Updating from the release under test (N) to a release N+1 whose runtime has another identity:
 // sessions saved with N stay, N+1 installs and analyzes with its own runtime, and N's runtime is
 // removed. N+1 is assembled from the same build and runtime files, with N as its previous release.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { applicationCaches, assembleRelease, installedManifestSha256, openInstalledApplication, readRelease, site, update } from '../releases.mjs';
 import { SPEECH_MP3, SPEECH_WAV, analyze, expectSpeechMedian, libraryRows } from './studio.mjs';
 

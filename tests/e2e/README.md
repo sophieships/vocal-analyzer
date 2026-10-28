@@ -49,6 +49,8 @@ file system for the application's store, and its persistent contexts drop the pa
 Storage writes. The hard reload test runs only
 in Chromium, through the DevTools protocol.
 
+Every spec takes `test` and `expect` from `fixtures.mjs`. Its context records that first run was skipped before the page loads, because a new profile has no goal chosen and first run would cover the page a spec opens; a context a spec makes itself adds `skipFirstRun` as an init script, and `first-run.spec.mjs` sets `firstRun: true` to meet first run. Such a profile is on tracking only; `chooseFeminineReference` (`releases.mjs`) chooses Feminine reference in Settings for the specs whose Practice cues need a band.
+
 Each test gets a new browser context, so the service worker installs from scratch. A test
 that needs to take the site offline starts its own `startPreview` server and closes it;
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the

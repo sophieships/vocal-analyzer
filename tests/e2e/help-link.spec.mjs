@@ -2,7 +2,7 @@
 // the browser help pages that global-setup builds as the Pages release does, so the guide that
 // opens is the real one with its docs layout. Settings shows its sections only once it has read
 // the saved settings, which needs the origin private file system.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { assembleRelease, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 

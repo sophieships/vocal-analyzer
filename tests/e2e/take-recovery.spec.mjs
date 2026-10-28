@@ -1,9 +1,9 @@
 // A live take whose tab is killed mid-capture is offered on the next load. The release's
 // fixture runtime has a stand-in Pyodide loader that is enough to start live capture
 // (release-fixture.mjs); Chromium supplies a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -13,7 +13,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
   const server = await site(await assembleRelease({ pyodide: true }));
   try {
     await page.goto(`${server.url}#practice`);
-    await chooseGoalIfAsked(page);
+    await chooseFeminineReference(page);
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
