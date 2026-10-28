@@ -76,6 +76,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
+from vocal_analyzer.web.results_view import read_report
 from vocal_analyzer.web.uploads import save_bounded_upload
 
 backup_router = APIRouter()
@@ -172,7 +173,7 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
                     "label": job.label,
                     "filename": job.filename,
                     "timestamp": job.created_at,
-                    "result": job.result,
+                    "result": read_report(job.result)[0] if job.result is not None else None,
                     "has_audio": audio is not None,
                 },
                 "audioId": audio[0] if audio else None,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import subprocess
@@ -10,7 +11,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from tests.helpers.web_api import _seed_job
 from tests.test_web import test_api
+from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.dto.practice import PracticeRecordCreate
 
 
@@ -80,6 +83,53 @@ def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatc
         text=True,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+
+
+CONTRACT_ERRORS = """
+const v = await import(process.argv[1]);
+let text = '';
+for await (const chunk of process.stdin) text += chunk;
+const errors = {};
+for (const [name, value] of JSON.parse(text)) {
+  if (!v[name](value)) errors[name] = v[name].errors.map(e => `${e.instancePath} ${e.message}`);
+}
+console.log(JSON.stringify(errors));
+"""
+
+
+def _contract_errors(*payloads: tuple[str, object]) -> dict[str, list[str]]:
+    """The client validator's complaints about each (contract name, payload), keyed by name."""
+    validators = Path("web/app/application/validators.js").resolve().as_uri()
+    completed = subprocess.run(
+        ["node", "--input-type=module", "-e", CONTRACT_ERRORS, validators],
+        input=json.dumps(payloads),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(completed.stdout)
+
+
+@pytest.mark.requires_node
+def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
+    job_id = test_api._upload_with_analysis(client)
+    legacy = copy.deepcopy(analysis_runtime._get_job_store().get(job_id).result)
+    # Saved before 19 Sep 2026, when residual H1* could be the preferred metric.
+    legacy["analysis"]["voice_quality"] = {
+        "raw_h1_h2_db": 4.2,
+        "corrected_h1_h2_db": 3.1,
+        "residual_h1_db": 1.3,
+        "preferred_metric": "residual_h1",
+    }
+    _seed_job("legacy", status="done", filename="legacy.wav", result=legacy)
+
+    session = client.get("/api/v1/sessions/legacy").json()
+
+    assert session["result"]["analysis"]["voice_quality"] == {
+        "raw_h1_h2_db": 4.2,
+        "corrected_h1_h2_db": 3.1,
+    }
+    assert _contract_errors(("Session", session)) == {}
 
 
 RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())

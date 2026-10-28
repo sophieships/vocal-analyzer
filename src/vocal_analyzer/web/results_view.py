@@ -44,19 +44,30 @@ def _current_effective_profile(*, show_classification: bool | None = None) -> Vo
     )
 
 
+def read_report(stored: dict[str, Any]) -> tuple[dict[str, Any], AnalysisResult | None]:
+    """A stored report with its analysis as the model writes it today, and that analysis.
+
+    A result saved under an older format (such as ``preferred_metric = "residual_h1"``)
+    reaches clients in the current contract. A report without an analysis comes back as it is.
+    """
+    analysis_payload = stored.get("analysis")
+    if not isinstance(analysis_payload, dict):
+        return stored, None
+    result = AnalysisResult.from_dict(analysis_payload)
+    return {**stored, "analysis": result.to_dict()}, result
+
+
 def _result_with_live_metrics(
     stored: dict[str, Any] | None, session_id: str
 ) -> dict[str, Any] | None:
     """Re-derive stored metric displays through the current goal profile and bands (ADR 0010)."""
     if not isinstance(stored, dict):
         return stored
-    analysis_payload = stored.get("analysis")
-    if not isinstance(analysis_payload, dict):
-        return stored
     try:
-        result = AnalysisResult.from_dict(analysis_payload)
+        refreshed, result = read_report(stored)
+        if result is None:
+            return stored
         effective_profile = _current_effective_profile(show_classification=True)
-        refreshed = dict(stored)
         refreshed.update(presentation.present_metrics(result, effective_profile))
         refreshed["presented_profile"] = presentation.presented_profile(effective_profile)
     except Exception:
@@ -75,7 +86,7 @@ def _result_with_live_metrics(
         return {
             **stored,
             "method_versions": presentation.headline_method_versions(
-                analysis_payload.get("analysis_method_version")
+                stored["analysis"].get("analysis_method_version")
             ),
         }
     try:
