@@ -51,7 +51,7 @@ async function startChainTake(page, pin) {
   await chooseFeminineReference(page);
   if (pin) await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
-  await page.getByRole('button', { name: 'oo too', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
@@ -61,7 +61,7 @@ async function startChainTake(page, pin) {
   await start.click();
   await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByText('Listening…')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'ee see', exact: true })).toBeDisabled();
+  await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
 }
 
@@ -70,7 +70,7 @@ async function changeSelectionAndSave(page) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
-  await page.getByRole('button', { name: 'ee see', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('ee');
   await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('ee · chain 1 · step 2 of 5', { exact: true })).toBeVisible();
   const offer = page.getByRole('region', { name: 'Unsaved recordings' });
@@ -92,7 +92,8 @@ test('a reload after Stop and before Save recovers one record with the chain it 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   // The recap replaces the gauges and their step prompt; the locked setup still shows the take's chain.
-  await expect(page.getByRole('button', { name: 'oo too', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toHaveValue('oo');
+  await expect(page.getByRole('button', { name: 'Chain 2', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Chain 2', exact: true })).toBeDisabled();
   await page.reload();
   await changeSelectionAndSave(page);
@@ -117,7 +118,7 @@ test('switching chain, stair, phrase, chant and carryover shows only the chosen 
   const exercise = page.getByRole('combobox', { name: 'Exercise', exact: true });
   const prompt = page.locator('#practice-view [data-block="chain_prompt"]');
   await exercise.selectOption('resonance-target');
-  await page.getByRole('button', { name: 'oo too', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await expect(prompt).toContainText('moon');
   for (const id of ['pitch-stair', 'phrase-read', 'chant', 'carryover-prompt']) {
     await exercise.selectOption(id);

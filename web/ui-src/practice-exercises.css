@@ -1,6 +1,8 @@
 /*
- * Exercise content in Practice's stage: the resonance snapshot's controls
- * (practice/resonance-snapshot.ts) and the vowel chain step (practice/vowel-chains.ts).
+ * Exercise content in Practice: the vowel chain controls in the aside and the chain step above the
+ * live gauges (practice/vowel-chains.ts), the resonance snapshot under the resonance gauge
+ * (resonance-snapshot.ts), the exercise contour strip under the gauges (gauge-panel.ts,
+ * exercise-contour.ts), and the aside's goal band and exercise target (pitch-target.ts).
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
@@ -8,28 +10,66 @@
     opacity: 0.5;
     cursor: not-allowed;
   }
-  /* The vowel chain step (web/app/practice/vowel-chains.ts), just above the live gauges. */
-  .chain-prompt {
-    margin-bottom: 1rem;
+  /* The vowel chain controls in the aside. */
+  .va-vowel-chains {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  .va-vowel-chains[hidden],
+  .va-chain-prompt[hidden] {
+    display: none;
+  }
+  .va-vowel-chains__title {
+    color: var(--text-1);
+    font: var(--text-label);
+    font-weight: 600;
+  }
+  /* A grid, so the Segmented spans the aside's width. */
+  .va-vowel-chains__chains {
+    display: grid;
+  }
+  .va-vowel-chains__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  /* The chain step, just above the live gauges. */
+  .va-chain-prompt {
+    display: grid;
+    gap: var(--space-1);
     text-align: center;
   }
-  .chain-prompt-text {
+  .va-chain-prompt__head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-1) var(--space-3);
+  }
+  .va-chain-prompt__counter {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  /* In rem, so the step grows with the reader's text size. */
+  .va-chain-prompt__text {
+    color: var(--text-1);
+    font: var(--text-section);
     font-size: 1.5rem;
   }
   /* The step row's copy of the resonance value is for phones, where the gauge can fall below a long
      step; it follows the gauge's feedback mode, so Glance and Blind hide it with the number. */
-  .chain-live {
+  .va-chain-prompt__live {
     display: none;
-    color: var(--fog);
+    color: var(--text-2);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
   }
   @media (max-width: 639px) {
-    .chain-prompt {
-      margin-bottom: 0.5rem;
-    }
-    .chain-prompt-text {
+    .va-chain-prompt__text {
       font-size: 1.15rem;
     }
-    .va-practice:not([data-fb="glance"]):not([data-fb="blind"]) .chain-live:not([hidden]) {
+    .va-practice:not([data-fb="glance"]):not([data-fb="blind"]) .va-chain-prompt__live:not([hidden]) {
       display: block;
     }
   }

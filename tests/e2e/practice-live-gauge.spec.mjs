@@ -22,7 +22,7 @@ const measure = page => page.evaluate(() => {
   const box = node => node?.getBoundingClientRect().toJSON() ?? null;
   const pill = gauge?.querySelector('.va-status-pill');
   return {
-    prompt: box(document.querySelector('#practice-view .chain-prompt-text')),
+    prompt: box(document.querySelector('#practice-view .va-chain-prompt__text')),
     pill: box(pill), plot: box(gauge?.querySelector('.lg-plot')),
     clipped: !pill || pill.scrollWidth > pill.clientWidth,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -39,7 +39,7 @@ async function openChainStep(page, size, theme) {
   }, { size, theme });
   await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
-  await page.getByRole('button', { name: 'oo too', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
@@ -95,7 +95,7 @@ test('Glance dims the trace and marker to 30% but not the in-band zone until hov
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
   await expect(zone).toBeHidden();
   await expect(page.locator('#practice-view .va-blind')).toBeVisible();
-  await expect(page.locator('#practice-view .chain-prompt-text')).toBeVisible();
+  await expect(page.locator('#practice-view .va-chain-prompt__text')).toBeVisible();
   await page.getByRole('button', { name: 'Guide', exact: true }).click();
   await expect(zone).toBeVisible();
 });
