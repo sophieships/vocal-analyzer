@@ -80,8 +80,10 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   var pitchAmbiguous = L.pitchAmbiguous(frame);
   var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
   // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict).
-  var disp = resonance?.formant_dispersion_hz ?? null;
+  // (RealtimeResonanceEstimate.to_dict). It is a median over the server's
+  // trailing 300 ms window, so it keeps arriving for a few hundred ms after
+  // the voice stops; the same voicing gate drops it from silent frames.
+  var disp = voiced ? resonance?.formant_dispersion_hz ?? null : null;
 
   // One trace slot per packet. Silence and pitch-ambiguous frames both show
   // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
@@ -117,7 +119,9 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   var pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
   var centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
   var dispView = readouts.dispersionDisplay.update(nowMs, disp);
-  state.resonanceTrace.push(dispView.phase === "idle" ? null : dispView.value);
+  // The trace draws the rolling median only while the voice sounds, so a
+  // silent stretch is a gap like the pitch trace's, not the held median.
+  state.resonanceTrace.push(voiced && dispView.phase !== "idle" ? dispView.value : null);
   if (state.resonanceTrace.length > TRACE_LEN) state.resonanceTrace.shift();
   if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
   // Contour accumulation is also per packet (packet.exercise =

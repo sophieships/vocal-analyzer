@@ -82,3 +82,16 @@ def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
     _, resonance = case["liveCm"]
     assert (resonance["numeral"], resonance["unit"]) == ("14.2", "cm")
     assert resonance["spoken"].startswith("Live resonance · dispersion 14.2 cm")
+
+
+def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
+    """Silent packets still carrying a 1600 Hz resonance value, and the onset
+    frame after them, leave the 1000 Hz estimate alone: the trace has a gap
+    for every one of them, the readout stays 1000 Hz and the recap's median
+    is 1000 Hz."""
+    case = flow["silent_frames_add_nothing_to_resonance"]
+    assert case["voicedTrace"] == [None, 1000, 1000, 1000, 1000, 1000]
+    assert case["afterSilence"] == [None] * 11
+    assert case["afterSilenceGauge"] == "1000"
+    assert case["resumed"] == 1000
+    assert "Resonance 1000 Hz live estimate, no band" in case["recap"]

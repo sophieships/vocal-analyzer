@@ -15,9 +15,10 @@ pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     """A formant-dispersion exercise scores the dispersion samples against the
-    exercise's own band (1100 Hz ± 90: four of five inside), labels the
-    recap as live resonance, and counts every resonance frame toward
-    adherence (the pitch voicing gate does not drop resonance scores). The
+    exercise's own band (1100 Hz ± 90), labels the recap as live resonance,
+    and leaves the onset frame the voicing gate refuses out of the resonance
+    samples (three of the four gated frames inside), while the contour still
+    counts every resonance score frame (four of five within). The
     header names the exercise and the take's length and holds no share, before
     the numbers show and after."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
@@ -28,7 +29,7 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
         "Median pitch 200 Hz inside your band",
         "Median live resonance 1110 Hz inside your band",
         "This exercise's target, about 1010\u20131190 Hz",
-        "Time in your band 80 % of voiced time",
+        "Time in your band 75 % of voiced time",
         "On the contour 80 % within 90 Hz of the path",
         "Voiced time 0:04 of 0:10",
     ]
