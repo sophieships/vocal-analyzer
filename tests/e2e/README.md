@@ -58,8 +58,8 @@ service worker's own requests in Chromium.
 
 `layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
 stylesheet, which the jsdom harnesses cannot apply. `redesign-tokens.spec.mjs` checks the computed
-value of every redesign token in both themes, and that the shipped hairline and Tailwind's
-`.rounded-sm` keep theirs. Their tests that need the application to start skip in engines where
+value of every redesign token in both themes, and that the shipped hairline keeps its colour.
+Their tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS. The phone
 layout tests and the Home chart test seed saved sessions by importing a backup in Settings whose
 report is `tests/fixtures/web/speech_report.json`, the analysis of
