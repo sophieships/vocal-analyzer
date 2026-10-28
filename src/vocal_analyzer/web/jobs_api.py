@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.web import analysis_runtime, uploads
+from vocal_analyzer.web import analysis_runtime, job_records, uploads
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.take_context import RecordId
@@ -213,7 +213,7 @@ async def get_job(job_id: str) -> JSONResponse:
 
 def _get_job_response(job_id: str) -> JSONResponse:
     """Synchronous body of ``get_job`` (runs off the event loop)."""
-    job = analysis_runtime._load_job_record(job_id)
+    job = job_records.load_job_record(job_id)
 
     payload: dict[str, Any] = {
         "id": job.id,
@@ -256,7 +256,7 @@ async def job_events(job_id: str) -> Response:
     # SSE and file responses are transports rather than JSON response models.
     """Stream job progress events to the dashboard via Server-Sent Events."""
     analysis_runtime._expire_jobs()
-    analysis_runtime._load_job_record(job_id)
+    job_records.load_job_record(job_id)
 
     def _iter_events() -> Iterator[str]:
         subscriber = analysis_runtime._event_bus.subscribe(job_id)
@@ -331,8 +331,8 @@ async def job_events(job_id: str) -> Response:
 async def get_audio(job_id: str) -> Response:
     """Serve the uploaded audio file back for playback."""
     analysis_runtime._expire_jobs()
-    job = analysis_runtime._load_job_record(job_id)
-    audio_path = analysis_runtime._require_job_audio(job, message="Audio file not found")
+    job = job_records.load_job_record(job_id)
+    audio_path = job_records.require_job_audio(job, message="Audio file not found")
     return audio_response(job, audio_path)
 
 
@@ -359,9 +359,9 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
     Discard/remove is the existing ``DELETE /sessions/{id}``.
     """
     analysis_runtime._expire_jobs()  # a stale hold should read as deleted here, not flip later
-    job = analysis_runtime._load_job_record(job_id)
+    job = job_records.load_job_record(job_id)
     if job.kind != "analyze":
-        raise analysis_runtime._job_not_found_error()
+        raise job_records.job_not_found_error()
     if job.status not in _SUBMITTABLE_STATUSES:
         # The status rides in details so the client can tell "already
         # submitted — proceed" (queued/analyzing/done) from anything else.
@@ -373,7 +373,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": job.status},
             ),
         )
-    audio_path = analysis_runtime._require_job_audio(
+    audio_path = job_records.require_job_audio(
         job,
         # A retry whose audio was already pruned (retention sweep, manual
         # cleanup) must fail cleanly here, not 500 later in the worker.
