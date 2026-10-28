@@ -95,8 +95,10 @@ test('hovering a disabled ghost button leaves it unlit, while an enabled one lig
 
 // At rest the phone header shows the wordmark and the theme toggle. When the page's heading
 // scrolls under it, it collapses to 48 px on surface 1 with the page name, and the bars that
-// dock under it follow.
+// dock under it follow. Settings is tall enough to scroll only once it has read the saved
+// settings, which needs the origin private file system.
 test('at phone width the header collapses to the page name once the heading scrolls under it', async ({ page }) => {
+  await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/#settings');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
