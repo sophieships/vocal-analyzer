@@ -7,7 +7,7 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 The one idiom for "my value against my band". Parts, in drawing order:
 
 1. **Rail** — the full scale, surface.2, rounded.
-2. **Reference underlay** (optional) — three steps at ref.1/2/3 just below the rail, with words at hero size only. Pitch and resonance only; expressiveness never has one, because its ranges are not gendered.
+2. **Reference underlay** (optional) — three steps at ref.1/2/3 just below the rail, with words at hero size only, and not on phones, where the honesty line names the steps. Pitch and resonance only; expressiveness never has one, because its ranges are not gendered.
 3. **Band** — the person's band as a lozenge on the rail: surface.2 with a 1 px inset `line` edge; **filled with status.in.fill and no edge when the value is inside**. Edge numbers in label style under each end (card and hero sizes).
 4. **Connector** — a 2 px line from the dot to the nearest band edge when the value is outside: status.near colour within the near margin, status.out beyond it. Its length *is* the distance.
 5. **Dot** — the value, a circle in the metric hue with a surface.1 ring so it separates from the band.
@@ -25,7 +25,7 @@ The one idiom for "my value against my band". Parts, in drawing order:
 |---|---|---|---|---|---|---|---|
 | Inline | list rows | 24 px | 4 | 10 | 12 (2 ring) | no | no |
 | Standing (was "card") | Home standings, Practice recap, Studio cells — on the page, not in a card | 48 px | 6 | 16 | 18 (3 ring) | yes | 5 px, no words |
-| Hero | Studio reading | 72 px | 8 | 26 | 30 (3 ring) | yes, 14 px | 8 px, with words |
+| Hero | Studio reading; below 640 px the Standing track, rail, band, dot and underlay | 72 px | 8 | 26 | 30 (3 ring) | yes, 14 px | 8 px, with words |
 
 **Live variant (Practice).** The same parts stood upright, filling the screen. Compared for a phone at arm's length:
 
