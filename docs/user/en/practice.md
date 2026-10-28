@@ -57,7 +57,7 @@ Saving a take moves you to the next stage; discarding it keeps you on the same s
 The **Feedback** control sets how much you see while you speak:
 
 - **Guide** shows everything.
-- **Glance** dims the gauges; hover over them to see them clearly.
+- **Glance** dims the gauges but keeps the band zone at full strength, so you can still tell at a look whether you are inside your band. Hover over the gauges to see them clearly.
 - **Blind** hides the gauges, the **Live pitch trace** and the **This session** figures, and shows "Just you and your ear." Duration, voiced time and input level stay visible.
 
 The app keeps scoring in every mode, so the recap is the same whichever you choose. **Carryover — say it like you'd say it** always uses Blind.

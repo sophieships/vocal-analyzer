@@ -83,12 +83,17 @@ for (const size of [100, 200]) {
   }
 }
 
-test('Glance dims the gauge to 30% and Blind shows the Blind card with the step text kept', async ({ page, browserName }) => {
+test('Glance dims the trace and marker to 30% but not the in-band zone, and Blind shows the Blind card with the step text kept', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await openChainStep(page, 100, 'light');
   const zone = page.locator('#practice-view .gauge-zone');
+  const filter = selector => zone.locator(selector).first().evaluate(node => getComputedStyle(node).filter);
   await page.getByRole('button', { name: 'Glance', exact: true }).click();
-  await expect.poll(() => zone.evaluate(node => getComputedStyle(node).opacity)).toBe('0.3');
+  await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
+  expect(await filter('.lg-marker')).toBe('opacity(0.3) saturate(0.4)');
+  expect(await filter('.lg-zone')).toBe('none');
+  expect(await filter('.lg-plot')).toBe('none');
+  expect(await zone.evaluate(node => getComputedStyle(node).opacity)).toBe('1');
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
   await expect(zone).toBeHidden();
   await expect(page.locator('#practice-view .blind-card')).toBeVisible();
