@@ -1,12 +1,12 @@
 // Saves or discards a live take whose tab closed before it was saved, from the take log.
-import { ApplicationError } from '../application/contracts';
-import type { Contracts } from '../application/contracts';
-import { practiceRecord, submitPracticeAnalysis } from '../application/take-records';
-import type { ApplicationOperations } from '../application/operations';
-import type { TakeWriter } from '../application/take-log';
+import { ApplicationError } from './contracts';
+import type { Contracts } from './contracts';
+import { practiceRecord, submitPracticeAnalysis } from './take-records';
+import type { ApplicationOperations } from './operations';
+import type { TakeWriter } from './take-log';
 import type { TakeLog } from '../storage/takes';
-import { BYTES_PER_SAMPLE, recordingFile } from '../application/wav';
-import type { BrowserLiveOptions } from './live-capture';
+import { BYTES_PER_SAMPLE, recordingFile } from './wav';
+import type { BrowserLiveOptions } from '../worker/live-capture';
 
 /** A live take whose tab closed before the take was saved. */
 export interface InterruptedTake {

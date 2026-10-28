@@ -6,7 +6,7 @@ import test, { mock } from 'node:test';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { ApplicationError } from '../../web/app/application/contracts';
 import { maxRecordingSamples } from '../../web/app/worker/live-capture';
-import { createTakeRecovery } from '../../web/app/worker/take-recovery';
+import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { openTakeLog } from '../../web/app/storage/takes';
 import { request, transaction } from '../../web/app/storage/database';
 import { openBrowserStore } from '../../web/app/storage/store';

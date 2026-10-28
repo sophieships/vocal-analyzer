@@ -13,7 +13,7 @@ import { errorMessage } from '../shared/dom-helpers';
 import { jobProgressText } from '../studio/status-region';
 import type { TakeWriter } from '../application/take-log';
 import { practiceTakeLog } from '../practice-take-log';
-import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/take-recovery';
+import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
 import { createRecapRating } from './recap-rating';
 import { registry } from './registry';
 import { contextFields } from '../application/take-records';
