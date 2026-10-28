@@ -1,9 +1,9 @@
 """Behaviour coverage for the Studio detail pane (web/app/studio/studio.ts).
 
 The pure helpers live in studio-logic.ts and are node-tested in
-test_studio_logic_js.py. These tests render a take under jsdom and drive the
-gender-coding pill (a real dispatched click, since studio's old local el()
-once dropped the handler), the perception spectrum it gates, the .reveal
+test_studio_logic_js.py. These tests render a take under jsdom and read the
+reading's headline, hero scales and provenance, drive the Reference ranges
+switch (a real dispatched click), the "Everything measured" card, the .reveal
 entrance settling, and the resonance-unit preference.
 """
 
@@ -85,56 +85,123 @@ def studio_runs(tmp_path_factory: pytest.TempPathFactory) -> dict:
     reports["none"] = _report_with_warnings(workdir, "none", [])
     return run_studio(
         workdir,
-        {"resonance": None, "readMore": None, "recordingQuality": reports, "pill": None},
+        {
+            "resonance": None,
+            "readMore": None,
+            "recordingQuality": reports,
+            "lowConfidence": None,
+            "measured": None,
+            "reading": None,
+        },
     )
 
 
-def test_gender_pill_click_writes_the_studio_surface_override(studio_runs: dict) -> None:
-    """Clicking the pill must fire toggleGenderCoding → setSurface('studio', …).
+def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs: dict) -> None:
+    """The headline names pitch inside, resonance near and expressiveness outside the demo bands.
 
-    This was a latent bug: studio's old local el() had no ``on`` branch, so the
-    pill (a role="switch" with full ARIA, mirroring Home's working equivalent)
-    silently dropped its click handler and was inert. The shared el() wired
-    it live — this drives a real jsdom click to pin that behavior, including
-    the subscription re-render flipping the pill to its new state.
+    The take is 200 Hz against 165-255 Hz, 1315 Hz against 1175-1300 Hz (15 Hz over, within the
+    1-semitone near margin) and 2.0 ST against 3.0-6.0 ST (1 ST under, past the 0.5 ST margin).
     """
-    out = studio_runs["pill"]
+    on = studio_runs["reading"]["viewOn"]
 
-    # Rendered on: the switch reflects the effective flag.
-    assert out["before"]["checked"] == "true"
-    assert "on" in out["before"]["text"]
-
-    # The click reached the handler and wrote THIS page's override.
-    assert out["calls"] == [["studio", "off"]]
-
-    # The prefs notify re-rendered the take with the pill flipped off.
-    assert out["after"] is not None
-    assert out["after"]["checked"] == "false"
-    assert "off" in out["after"]["text"]
-
-
-def test_perception_spectrum_honors_the_gender_coding_toggle(studio_runs: dict) -> None:
-    """Gender coding off means raw values and the user's own target band
-    only: the masculine/androgynous/feminine spectrum rows disappear and the
-    footnote says where the target band still shows."""
-    out = studio_runs["pill"]
-
-    assert out["viewOn"]["spectrumTracks"] == 2
-    assert "Reference overlay, not a verdict" in out["viewOn"]["text"]
-    assert out["viewOff"]["spectrumTracks"] == 0
-    assert (
-        "Reference bands hidden — your own target band still shows on the meters below."
-        in out["viewOff"]["text"]
+    assert on["title"] == "Harbour reading · 15 Oct, 0:24"
+    assert on["headline"] == (
+        "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over; "
+        "your expressiveness sat 1 ST under your band."
     )
+    assert [(h["label"], h["value"], h["status"], h["edges"]) for h in on["heroes"]] == [
+        ("Pitch", "200 Hz", "inside your band", ["165 Hz", "255 Hz"]),
+        ("Resonance", "1315 Hz", "near your band, 15 Hz over", ["1175 Hz", "1300 Hz"]),
+        ("Expressiveness", "2.0 ST", "1 ST under your band", ["3.0 ST", "6.0 ST"]),
+    ]
+    assert [h["explain"] for h in on["heroes"]] == [
+        "Explain Median pitch",
+        "Explain Formant dispersion",
+        "Explain Expressiveness",
+    ]
+    assert on["editBands"] == "#settings"
+
+
+def test_reference_ranges_switch_writes_the_studio_override_and_hides_the_overlay(
+    studio_runs: dict,
+) -> None:
+    """With gender coding on, the provenance names the profile, pitch and resonance carry the
+    masculine / androgynous / feminine underlay and the caption explains it. Turning the switch
+    off writes Studio's override; the re-render names no profile, draws no underlay, drops the
+    caption and keeps the focus on the switch. The headline and the user's bands stay."""
+    out = studio_runs["reading"]
+    on, off = out["viewOn"], out["viewOff"]
+
+    assert on["provenance"] == "Bands from your feminine reference profile. Edit bands"
+    assert on["switchChecked"] == "true"
+    assert [h["underlay"] for h in on["heroes"]] == [
+        ["masculine", "androgynous", "feminine"],
+        ["masculine", "androgynous", "feminine"],
+        [],
+    ]
+    assert on["caption"] == (
+        "Reference ranges, shaded light to dark: masculine, androgynous, feminine. "
+        "An overlay you turned on, not a verdict."
+    )
+
+    assert out["calls"] == [["studio", "off"]]
+    assert off["provenance"] == "Bands from your reference profile. Edit bands"
+    assert off["switchChecked"] == "false"
+    assert [h["underlay"] for h in off["heroes"]] == [[], [], []]
+    assert off["caption"] is None
+    assert off["headline"] == on["headline"]
+    assert [h["edges"] for h in off["heroes"]] == [h["edges"] for h in on["heroes"]]
+    assert out["focusKept"] is True
+
+
+def test_low_confidence_metric_reads_about_with_a_hollow_dot_and_its_reason(
+    studio_runs: dict,
+) -> None:
+    """A metric the analyzer marks low confidence says "about", draws a hollow dot, carries the
+    Lower confidence chip, and its Explain sheet lists the warning behind it."""
+    out = studio_runs["lowConfidence"]
+
+    assert out["status"] == "about 15 Hz under your band"
+    assert out["dot"] == "low"
+    assert out["chip"] == "Lower confidence"
+    assert out["conditions"] == ["Only 2 seconds were voiced."]
+    assert out["others"] == 1
+
+
+def test_everything_measured_counts_the_take_and_opens_each_family(studio_runs: dict) -> None:
+    """The card counts the take's cells per family; every family starts closed. A family button
+    opens that family and moves to it, a re-render keeps it open, Show everything opens all of
+    them and pressed again closes them."""
+    out = studio_runs["measured"]
+
+    assert out["title"] == "Everything measured"
+    assert out["sentence"] == "5 measurements in three families."
+    assert out["initial"]["open"] == []
+    assert [b["text"] for b in out["initial"]["buttons"]] == [
+        "Show everything",
+        "Pitch 3",
+        "Resonance 1",
+        "Weight & quality 1",
+    ]
+    assert out["afterPitch"]["open"] == ["Pitch"]
+    assert [b["expanded"] for b in out["afterPitch"]["buttons"]] == [
+        "false",
+        "true",
+        "false",
+        "false",
+    ]
+    assert out["scrolledTo"] == ["Pitch"]
+    assert out["afterRerender"] == ["Pitch"]
+    assert out["afterAll"]["open"] == ["Pitch", "Resonance", "Weight & quality"]
+    assert [b["expanded"] for b in out["afterAll"]["buttons"]] == ["true"] * 4
+    assert out["afterNone"] == []
 
 
 def test_reveal_animation_settles_after_render(studio_runs: dict) -> None:
-    """A rendered .reveal block drops the class on animationend, and after a
-    timeout when the event never fires, so no block stays translucent."""
-    out = studio_runs["pill"]
+    """A rendered .reveal block drops the class after a timeout when animationend never fires,
+    so no block stays translucent."""
+    out = studio_runs["reading"]
 
-    assert out["topRevealsBeforeAnimationEnd"] > 0
-    assert out["topRevealsAfterAnimationEnd"] == 0
     assert out["bayRevealsBeforeTimeout"] > 0
     assert out["revealsAfterTimeout"] == 0
 
@@ -144,7 +211,7 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
 ) -> None:
     """studio.ts honors display.resonance_unit and guards its re-render.
 
-    keyNumber renders the formant-dispersion headline through settings-logic.ts:
+    The resonance hero renders formant dispersion through settings-logic.ts:
     1200 Hz shows as 14.6 cm under vtl_cm. A live unit flip (a Settings display
     change, delivered via the shared prefs notification) re-renders the take
     so the headline swaps to 1200 Hz — but the lastResonanceUnit guard must
@@ -204,15 +271,15 @@ def test_metric_explanations_link_to_the_user_guide(studio_runs: dict) -> None:
 def test_studio_shows_only_recording_quality_warnings(studio_runs: dict) -> None:
     """Studio's recording-quality note lists each tagged warning and nothing else.
 
-    Each of the four recording-quality reasons gets its own line in the verdict
-    block. A report whose only warning is untagged (here, voice quality above
+    Each of the four recording-quality reasons gets its own line at the top of
+    the reading. A report whose only warning is untagged (here, voice quality above
     175 Hz) renders no note and keeps that warning off the page.
     """
     out = studio_runs["recordingQuality"]
 
     for reason in _RECORDING_QUALITY_REASONS:
         assert out[reason]["lines"] == [f"Warning for {reason}."]
-        assert out[reason]["inVerdict"] is True
+        assert out[reason]["inReading"] is True
         assert _UNTAGGED_WARNING not in out[reason]["page"]
     assert out["all"]["lines"] == [
         f"Warning for {reason}." for reason in _RECORDING_QUALITY_REASONS

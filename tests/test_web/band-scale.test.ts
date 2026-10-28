@@ -104,3 +104,18 @@ test('the sizes differ in edges and reference words, and expressiveness never ha
   // 3-6 ST is 3 wide: 0-9 ST (the 0.5 ST margin reaches 2.5-6.5), so 4.2 sits at 4.2 / 9 = 46.67 %.
   assert.deepEqual(read(expressive), { value: '4.2 ST', cue: null, pill: 'inside your band', status: 'in', dot: '46.67%', overflow: null });
 });
+
+test('a low-confidence value draws a hollow dot and the Lower confidence chip; an explain control sits beside the label', () => {
+  const explain = document.createElement('button');
+  explain.textContent = '?';
+  const node = scale({ size: 'hero', value: 150, lowConfidence: true, explain });
+  assert.equal(node.querySelector('.bs-dot')!.getAttribute('data-confidence'), 'low');
+  assert.equal(node.querySelector('.va-chip')!.textContent, 'Lower confidence');
+  assert.deepEqual([...node.querySelector('.bs-title')!.children].map(child => child.textContent), ['Median pitch', '?']);
+  const plain = scale({ size: 'hero', value: 150 });
+  assert.equal(plain.querySelector('.bs-dot')!.hasAttribute('data-confidence'), false);
+  assert.equal(plain.querySelector('.va-chip'), null);
+  assert.equal(plain.querySelector('.bs-title'), null);
+  // Without a value there is no dot to mark and no chip.
+  assert.equal(scale({ size: 'hero', value: null, lowConfidence: true }).querySelector('.va-chip'), null);
+});

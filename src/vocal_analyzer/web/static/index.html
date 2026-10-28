@@ -91,7 +91,7 @@
         </button>
       </div>
 
-      <!-- Studio: verdict + key numbers + anchored perception spectrum (studio/studio.ts) -->
+      <!-- Studio: the reading's title, headline, hero band-scales and reference ranges (studio/reading.ts) -->
       <div id="studio-top" class="hidden"></div>
 
       <!-- Studio: "Hear it" synthetic sketches of this take and the target (studio/sketch-panel.ts) -->
@@ -122,15 +122,15 @@
       <!-- Synced transcript — full-width below the timeline -->
       <div id="transcript-card" style="display:none"></div>
 
-      <!-- Main content: grouped patch-bay metrics + evidence legend + vowel charts -->
+      <!-- Main content: "Everything measured" and the families it opens -->
       <div class="main-content hidden" id="main-content">
-        <!-- studio/studio.ts renders the family patch-bays + evidence legend here -->
+        <!-- studio/studio.ts renders the card, the evidence legend and the family patch-bays here -->
         <div id="studio-bays"></div>
 
         <!-- Vowel space (F1 × F2) and per-vowel resonance bars — client-rendered
              by studio/vowel-charts.ts from the per-vowel analysis data (no cards:
              rules + kickers + explanatory sublines, per the design system). -->
-        <div class="vowel-charts-grid hidden" id="vowel-charts-grid">
+        <div class="vowel-charts-grid va-family hidden" id="vowel-charts-grid" data-family="Vowels" aria-label="Vowels">
           <section class="reveal rule pt-7 pb-9">
             <div class="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-12 gap-y-9">
               <div class="lg:pr-12 lg:border-r" style="border-color:var(--line)" id="vowel-space-panel" hidden>

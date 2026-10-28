@@ -30,10 +30,10 @@
 @import "./practice-layout.css";
 @import "./band-scale.css";
 @import "./charts.css";
-@import "./charts.css";
 @import "./home.css";
 @import "./studio-library.css";
 @import "./editability.css";
+@import "./studio-reading.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -240,59 +240,6 @@
       0 0 8px rgba(0, 0, 0, 0.5);
   }
 
-  /* — anchored perception spectrum (Studio) — */
-  .spec {
-    height: 9px;
-    border-radius: 999px;
-    opacity: 0.72;
-    background: linear-gradient(
-      90deg,
-      var(--azure) 0%,
-      var(--azure) 26%,
-      var(--amber-fill) 42%,
-      var(--amber-fill) 58%,
-      var(--rust) 74%,
-      var(--rust) 100%
-    );
-  }
-  .spec-mark {
-    position: absolute;
-    top: -3px;
-    width: 3px;
-    height: 15px;
-    border-radius: 2px;
-    background: var(--chalk);
-    transform: translateX(-50%);
-    box-shadow:
-      0 0 0 2px var(--ink),
-      0 0 8px rgba(0, 0, 0, 0.45);
-  }
-  .spec-cap {
-    position: absolute;
-    top: -25px;
-    transform: translateX(-50%);
-    font-family: var(--font-mono);
-    font-size: 0.72rem;
-    color: var(--chalk);
-    white-space: nowrap;
-  }
-  /* The band names under the spectrum, at its two ends and its middle.
-     Under 14rem across (a 375px phone from ~140% text) the three do not fit
-     one row, so the middle one takes a centred row of its own below the
-     two ends. */
-  .spec-labels {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-  @container studio-main (max-width: 14rem) {
-    .spec-labels > :nth-child(2) {
-      order: 1;
-      flex-basis: 100%;
-      text-align: center;
-    }
-  }
-
   /* — metric "patch bay": bordered grid of readouts (scorelines, not cards) — */
   .bay-wrap {
     overflow: hidden;
@@ -306,30 +253,6 @@
     border-top: 1px solid var(--line);
     border-left: 1px solid var(--line);
     padding: 0.95rem 1.15rem;
-  }
-
-  /* — "All metrics" disclosure under the Studio headline numbers — */
-  .report-more > summary {
-    list-style: none;
-    cursor: pointer;
-  }
-  .report-more > summary::-webkit-details-marker {
-    display: none;
-  }
-  .report-more > summary::after {
-    content: "";
-    width: 0.45rem;
-    height: 0.45rem;
-    border-right: 1.5px solid var(--fog-2);
-    border-bottom: 1.5px solid var(--fog-2);
-    transform: rotate(-45deg);
-    transition: transform 0.2s;
-  }
-  .report-more[open] > summary::after {
-    transform: rotate(45deg);
-  }
-  .report-more > summary:hover .kicker {
-    color: var(--chalk);
   }
 
   /* — evidence dots (quiet markers; one legend explains them) — */
@@ -495,7 +418,8 @@
     display: flex;
   }
   /* — Studio (#analyzer-view) is two pages (#900): the library at #studio and the reading at
-     #studio/<id>. app.ts sets data-studio-page and this hides the page not shown. — */
+     #studio/<id>. app.ts sets data-studio-page and this hides the page not shown; on desktop the
+     library stays as the reading's rail. — */
   #analyzer-view {
     min-height: calc(100vh - var(--shell-top));
   }
@@ -504,9 +428,14 @@
     margin: 0 auto;
     padding: 0 1.5rem;
   }
-  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main,
-  #analyzer-view .dashboard[data-studio-page="report"] .va-library {
+  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main {
     display: none;
+  }
+  /* From 1024 px the library stays beside the reading as a rail (studio-reading.css). */
+  @media (max-width: 1023.98px) {
+    #analyzer-view .dashboard[data-studio-page="report"] .va-library {
+      display: none;
+    }
   }
   /* Home's activity rows share the same quiet destructive affordance. */
   .row-del {
@@ -558,42 +487,6 @@
   @container studio-main (max-width: 14rem) {
     .main-content {
       padding-inline: 0;
-    }
-  }
-  .studio-verdict {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    gap: 3rem;
-  }
-  /* The verdict's headline numbers: two columns on a phone, three from the
-     sm breakpoint, and one when the page is under 14rem across (a 375px
-     phone from ~140% text), where a label such as "Expressiveness" is wider
-     than half the page. */
-  .key-numbers {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  @media (min-width: 40rem) {
-    .key-numbers {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-  @container studio-main (max-width: 14rem) {
-    .key-numbers {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  .studio-verdict-copy {
-    padding-right: 3rem;
-    border-right: 1px solid var(--line);
-  }
-  @media (max-width: 900px) {
-    .studio-verdict {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 2rem;
-    }
-    .studio-verdict-copy {
-      border-right: 0;
-      padding-right: 0;
     }
   }
   .timeline-container {

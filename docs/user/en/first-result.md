@@ -17,21 +17,30 @@ In the browser version, your first analysis asks to download the analysis runtim
 
 A short recording takes a few seconds. When it finishes, Studio opens the report.
 
-## Reading · this take
+## The reading
 
-The first block summarises the take in one sentence, such as "Feminine-leaning pitch, androgynous resonance." Each word (**masculine-leaning**, **androgynous**, **feminine-leaning**) says which reference band your median pitch or resonance falls in. A phrase in amber is outside your target band and beyond its near zone. With gender coding off, the sentence reads **Tracking your voice — gender coding is off.**
+The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over." Home uses the same sentence for your latest recording.
 
-The line under it compares your median pitch with your target band and says how far inside or outside it you are. A value very close to a band edge reads **at the edge of your band**: small differences in the recording can move it that far, so the app doesn't place it on either side. A value just outside the band reads **near your band**, with the distance: within one semitone of a pitch band, or half a semitone of a resonance band. The ✎ link opens Settings, where you change the band. The last sentence says which of pitch and resonance is inside its target band and which is not.
+- **Inside your band**: the value is between the band's two edges.
+- **At the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
+- **Near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
+- A distance on its own, such as **46 Hz under your band**: further outside.
 
-## Key numbers
+The line under it says where the bands come from, such as **Bands from your feminine reference profile.**, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands. With gender coding off, the line reads **Bands from your reference profile.**
 
-- **Median pitch:** the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
-- **Resonance · formant disp.:** the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
+Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. The **?** button beside each name explains the measurement.
+
+- **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
+- **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
 - **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
+
+When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
+
+On a phone, the header shows **‹ Library** to go back, the recording's name, **Add recording** and **⋯**, which holds **Delete recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
 
 ### Recording quality
 
-When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the key numbers, one line per problem:
+When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the **Reference ranges** switch, one line per problem:
 
 - **Recording appears noisy**: the signal-to-noise ratio is below 30 dB. Pitch is the most reliable number; read resonance with caution; the voice-quality numbers, including HNR, are the most likely to be off.
 - **Sample rate is below 16 kHz**: resonance, **Voice quality H1\*** and the sibilant numbers were not measured.
@@ -40,11 +49,11 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 [Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it.
 
-## Perception spectrum
+## Reference ranges
 
-**Pitch (F0)** and **Resonance · formant dispersion** each show your take as a marker on a scale divided into masculine, androgynous and feminine reference bands. The bands summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a marker inside a band does not mean listeners will hear you that way ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)).
+With **Reference ranges** on, the pitch and resonance scales are shaded with masculine, androgynous and feminine reference ranges, light to dark, and the caption says so. The ranges summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a dot inside a range does not mean listeners will hear you that way ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)). Expressiveness has no reference ranges.
 
-The **Gender coding · on** switch turns the bands off for this page only; the default for every page is in Settings. With coding off, the spectrum rows are hidden and only your own target band is drawn. Under the **Tracking only** profile there are no reference bands, so the switch reads **Gender coding · off**. See [Set your goal](/docs/goal#gender-coding).
+The switch changes Studio only; the default for every page is **Gender coding** in Settings. With it off, the shading and the caption go and your own bands stay. Under the **Tracking only** profile there are no reference ranges to show. See [Set your goal](/docs/goal#gender-coding).
 
 ## Hear it
 
@@ -63,11 +72,13 @@ Below it, depending on the take and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch target band. It appears when you have a pitch target.
 - **Transcript** shows the words, in the installed app with transcription.
-- **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear when the analysis found enough different vowels.
+- **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
 
-## All metrics
+## Everything measured
 
-**All metrics** opens every measurement, grouped into **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants**. The number beside it counts the cells. Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
+**Everything measured** counts what the take gave, such as "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give." It has a button per family, **Pitch**, **Resonance**, **Weight & quality**, **Spectral & sibilants**, **Vowels** and **Not measured**, each with its count. A button opens that family below the card; pressed again, it closes it. **Show everything** opens every family at once.
+
+Each cell has an **i** button that explains the measurement in a sentence, and a caption, such as how far the value is from your target. A measurement that couldn't be made for this take usually has no cell; the ones with a reason are listed under **Not measured**. The family pages ([Pitch](/docs/pitch), [Resonance](/docs/resonance), [Weight & quality](/docs/quality), [Spectral & sibilants](/docs/spectral)) explain each cell.
 
 ### Evidence dots
 

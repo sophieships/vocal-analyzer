@@ -85,8 +85,6 @@ _HOME_BLOCKS = (
 
 _STUDIO_BLOCKS = (
     BlockType("transport", "Transport"),
-    BlockType("verdict", "Verdict + key numbers"),
-    BlockType("spectrum", "Perception spectrum"),
     BlockType("timeline", "Timeline"),
     BlockType("transcript", "Transcript"),
     BlockType(

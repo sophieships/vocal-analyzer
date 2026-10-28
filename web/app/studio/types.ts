@@ -1,6 +1,5 @@
 import type { AnalysisReport, MetricDisplay, SessionSummary, TimelineData } from '../application/generated';
 export type Band = NonNullable<NonNullable<AnalysisReport["targets"]>[string]>;
-export type SpectrumRange = NonNullable<AnalysisReport["ranges"]>[string];
 export type Targets = NonNullable<AnalysisReport["targets"]>;
 export type Ranges = NonNullable<AnalysisReport["ranges"]>;
 export type Tolerances = NonNullable<AnalysisReport["band_edge_tolerances"]>;
@@ -12,6 +11,7 @@ export interface Metric extends MetricDisplay {
     p5_hz?: number; p95_hz?: number; iqr_hz?: number; severity?: number; uncertainty_mae?: number;
     segment_count?: number; vowel_class_count?: number; mean_stability?: number;
     evidence_status?: EvidenceDefinition; unavailable_note?: string; reason?: string;
+    confidence?: string; confidence_reasons?: string[];
   };
 }
 export interface StudioReport extends Omit<AnalysisReport, 'metrics' | 'targets' | 'ranges'> {

@@ -17,6 +17,7 @@ import {uploadQueue} from '../upload-queue';
 import {batchNotice, showErrored} from './library-batch-notice';
 import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from './library-job-rows';
 import {parseTimestamp} from './compare-logic';
+import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
 
 /*
@@ -213,7 +214,20 @@ function renderList() {
     return;
   }
   list.replaceChildren(...L.groupByWeek(shown, item => item.at, new Date()).map(weekSection));
+  markOpen(document.getElementById('dashboard')?.dataset.studioPage === 'library' ? null : undefined);
 }
+
+// Beside a reading (the desktop rail), the open recording's row is marked current. Closing a
+// reading replaces the URL without a hashchange, so app.ts calls this as the page switches too,
+// with null for the library page.
+function markOpen(open: string | null = parseRoute().arg) {
+  for (const row of rows()) {
+    const main = row.querySelector('.va-row__main');
+    if (row.getAttribute('data-session-id') === open) main?.setAttribute('aria-current', 'page');
+    else main?.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('hashchange', () => markOpen());
 
 function render() {
   renderNotices();
@@ -368,6 +382,7 @@ export const studioLibrary = {
   removeErrored,
   setErroredBusy,
   focusRow,
+  markOpen,
   rows,
   indexOf,
   labelOf,

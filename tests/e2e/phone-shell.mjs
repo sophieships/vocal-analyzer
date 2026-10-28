@@ -5,11 +5,15 @@ import { expect } from '@playwright/test';
 
 // The phone shell: the header at rest (wordmark and theme toggle) and the tab bar.
 const shellHeader = page => page.locator('body > header.va-header');
-export const shell = page => {
+// The shell's controls with the header in `state` at the top of the page: the wordmark at rest, or
+// Back to the library on a Studio reading.
+export const shell = (page, state = 'rest') => {
   const header = shellHeader(page);
   const tabs = page.locator('body > nav.va-tabbar');
   return [
-    ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
+    state === 'back'
+      ? ['header Back', header.getByRole('button', { name: 'Back to Library', exact: true })]
+      : ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
     ['header theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })],
     ...['Home', 'Studio', 'Settings'].map(name => [`${name} tab`, tabs.getByRole('link', { name, exact: true })]),
     ['action circle', tabs.getByRole('button', { name: /^(Practice|Start a take)$/ })],
@@ -43,8 +47,8 @@ export const hiddenUnderTabBar = page => page.evaluate(() => {
   return bottom > bar.top + 1 ? [`the page's last content ends at ${Math.round(bottom)} px, under the tab bar at ${Math.round(bar.top)} px`] : [];
 });
 
-// Back at the top of the page, where the header is at rest again.
-export async function scrollToTop(page) {
+// Back at the top of the page, where the header is in `state` again: at rest, or Back on a reading.
+export async function scrollToTop(page, state = 'rest') {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(shellHeader(page)).toHaveAttribute('data-state', 'rest');
+  await expect(shellHeader(page)).toHaveAttribute('data-state', state);
 }
