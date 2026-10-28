@@ -3223,6 +3223,23 @@
         "summary": "Auth Check"
       }
     },
+    "/api/v1/backup": {
+      "get": {
+        "description": "Download every saved session, unfinished analysis, preference and setting as one\n``.vab`` file that the installed app and the browser version both restore.",
+        "operationId": "export_backup_api_v1_backup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export Backup"
+      }
+    },
     "/api/v1/benchmarks/compare": {
       "get": {
         "description": "Compare a metric across multiple runs for drill-down charts.",

@@ -26,6 +26,7 @@ from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.analysis_runtime import prune_errored_jobs, reconcile_abandoned_jobs
 from vocal_analyzer.web.api import router
+from vocal_analyzer.web.backup_api import backup_router
 from vocal_analyzer.web.benchmark_api import benchmark_router
 from vocal_analyzer.web.docs_router import docs_router
 from vocal_analyzer.web.errors import (
@@ -295,6 +296,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     app.include_router(sessions_router, prefix="/api/v1")
     app.include_router(synthesis_router, prefix="/api/v1")
     app.include_router(references_router, prefix="/api/v1")
+    app.include_router(backup_router, prefix="/api/v1")
     app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
     app.include_router(realtime_router, prefix="/api/v1")
 
