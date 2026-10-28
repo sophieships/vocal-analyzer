@@ -44,10 +44,8 @@ async function newProfile(browser, run) {
 const browserMode = (browser, run) => ({
   origin,
   stored,
-  // Practice reads the anchor when the page loads, so the page reloads after the import.
   async seedHistory(page, file) {
     await importBackup(page, origin, file, pressRow(page));
-    await page.reload();
   },
   // The export of this profile, imported into a new one.
   async exportAndImport(page) {

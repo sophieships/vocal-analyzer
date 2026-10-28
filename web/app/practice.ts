@@ -202,11 +202,12 @@ function activate() {
   targetSketch.recheckCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each
-    // visit in case a band was edited in Settings.
+    // visit in case a band was edited in Settings, or a recording saved or a backup
+    // imported elsewhere moved the pitch anchor. The refresh keeps today's plan.
     showLoader(false);
     updateBands(state);
     loadTarget(surface);
-    loadExercises();
+    void reloadExercisesAfterTake(true);
     loadProfileName();
     if (!state.pitchReferences) loadReferenceRanges(state).then(() => renderReferenceNote(state, ui));
     loadPracticeRecords(state);

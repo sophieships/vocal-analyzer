@@ -223,6 +223,15 @@ for (const [source, anchor, label] of [['default', 180, 'Default anchor \\(180 H
   });
 }
 
+test('a revisit loads the anchor that recordings saved or imported elsewhere moved', async t => {
+  const c = await setup(t, { anchor: 180, source: 'default' });
+  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  c.library = library(172, 'history');
+  await c.activate();
+  assert.match(aside(c), /Anchor from your recordings \(172 Hz\)/);
+  assert.equal(c.hooks.ui.exerciseSelect.value, 'chant');
+});
+
 test('declining the offer, or a take under 2 s, leaves the default anchor unstepped', async t => {
   const c = await setup(t, { source: 'default' });
   await c.start();
