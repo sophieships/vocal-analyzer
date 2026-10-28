@@ -475,13 +475,12 @@ assert.deepStrictEqual(q(30, 25, 0), { kind: 'fine', reason: null },
   'a mostly voiced clean take is fine');
 assert.strictEqual(q(100, 40, 0).kind, 'fine', '40% voiced is enough');
 assert.strictEqual(q(100, 39, 0).kind, 'little-voice', 'under 40% voiced is too little');
-assert.strictEqual(q(40, 10, 0).reason, 'Mostly silence: only 25% of the take had voice.');
-assert.strictEqual(q(100, 39.9, 0).reason, 'Mostly silence: only 39% of the take had voice.',
-  'the shown share never rounds up to the threshold');
+assert.strictEqual(q(40, 10, 0).reason, 'Most of this take was silence.');
+assert.strictEqual(q(100, 39.9, 0).kind, 'little-voice', '39.9% voiced is still too little');
 assert.strictEqual(q(10, 0, 0).reason, 'No voice was picked up in this take.');
 assert.strictEqual(q(30, 25, 0.02).kind, 'fine', '2% clipping is tolerated');
 assert.deepStrictEqual(q(30, 25, 0.06), { kind: 'clipping',
-  reason: 'The microphone clipped for 6.0% of the take; move it back or lower the gain.' });
+  reason: 'The microphone clipped often in this take; move it back or lower the gain.' });
 assert.strictEqual(q(40, 10, 0.06).kind, 'clipping', 'clipping is named before too little voice');
 assert.strictEqual(q(0, 0, 0).kind, 'fine', 'a zero-length take has no share to judge');
 

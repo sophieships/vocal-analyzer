@@ -16,10 +16,11 @@ import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, reset
 import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
 import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
 import { makeGauge, TRACE_LEN } from './practice/live-gauges';
+import { createTakeFigures } from './practice/take-figures';
 import { bandReading } from './band-status';
 import * as SP from './session-plan-logic';
 import { prefs as P, type Preferences } from './prefs';
-import { el, errorMessage, recordingDownloadButton, setAttr, setClass, setText, svgEl } from './shared/dom-helpers';
+import { el, errorMessage, recordingDownloadButton, setClass, setText, svgEl } from './shared/dom-helpers';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './shared/auth-fetch';
@@ -109,7 +110,9 @@ let recapAudioArtifact: AudioArtifact | null = null;
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
 const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
-  setStatus, clearSessionPanel, showGauges, advanceStage, loadPracticeRecords, watchSavedAnalysis });
+  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis });
+const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands().target });
+const { renderSessionStats, renderTrace, idleGauges } = figures;
 const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
   endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
 const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
@@ -325,29 +328,6 @@ function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
   g._lastReadout = next.text;
   g._lastReadoutMs = next.atMs;
   g.live.textContent = next.text;
-}
-
-// The "this session" cells score pitch per voiced frame against the target band whichever
-// gauges are showing: live resonance is not scored against a band (see
-// dispersionDisplay). The labels name the metric so the number is never an
-// unattributed "in the target band". Values stay neutral ("—") until a take has run.
-function renderSessionStats() {
-  if (!ui.timeInTargetLabel) return;
-  var cells = L.sessionCells({
-    inTargetS: state.inTargetS,
-    pitchScoredS: state.pitchScoredS,
-    target: takeBands().target,
-  });
-  var slots = [[ui.timeInTargetText, ui.timeInTargetLabel], [ui.inTargetPctText, ui.inTargetLabel]];
-  // Before a take the values stay "—" (no data yet); once running (or after
-  // a take) they render the tallies.
-  var live = state.running || state.startMs;
-  cells.forEach(function (cell, i) {
-    setText(slots[i][1], cell.label);
-    if (!live) { setText(slots[i][0], "—"); return; }
-    if (cell.timeS != null) setText(slots[i][0], clock(cell.timeS));
-    else setText(slots[i][0], cell.pct == null ? "—" : cell.pct + "%");
-  });
 }
 
 function rebuildGauges() {
@@ -791,7 +771,7 @@ function build() {
             el("div", { class: "kicker", text: "voiced" }),
             el("div", { class: "mt-1.5", children: [
               ui.voicedText,
-              el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
+              ui.voicedUnit = el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
             ] }),
           ] }),
           el("div", { class: "score-cell px-4", children: [
@@ -1142,13 +1122,6 @@ function syncTransport() {
   registry.call('onTransportSync', state);
 }
 
-// ── readout updates ────────────────────────────────────────────────────────
-function renderTrace(color: string | null) {
-  var range = L.pitchRange(takeBands().target);
-  setAttr(ui.trace, "d", L.tracePath(state.trace, range.min, range.max, 600, 140));
-  if (color) setAttr(ui.trace, "stroke", color);
-}
-
 // ── transport ──────────────────────────────────────────────────────────────
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
@@ -1158,6 +1131,7 @@ function setStatus(msg: string) { ui.status.textContent = msg; }
 // numbers must not keep narrating "this session", and a saved take's live
 // in the practice log and the saved note, not on the panel.
 function clearSessionPanel() {
+  figures.release();
   recapAudioArtifact?.release();
   recapAudioArtifact = null;
   ui.recapAudio?.removeAttribute("src");
@@ -1192,6 +1166,7 @@ function clearSessionPanel() {
   renderTargetAside();
   renderTrace(null);
   ui.voicedText.textContent = "—";
+  ui.voicedUnit.textContent = "%";
   ui.durationText.textContent = "0:00";
   ui.levelFill.style.width = "0%";
   ui.clipText.textContent = "no clipping";
@@ -1389,6 +1364,7 @@ function stop() {
   // decision can run the same full analysis an upload gets. Discard deletes
   // the held job; nothing persists without an explicit Save.
   state.finishing = true;
+  figures.hold();
   syncTransport();
   // Freeze the session length at the click, not after the server round
   // trip, so the recap doesn't inflate by the teardown latency.
@@ -1428,14 +1404,8 @@ function resetTransport(msg: string) {
   pitchCenter.reset();
   dispersionDisplay.reset();
   voicingGate.reset();
-  state.gauges.forEach(function (g) {
-    g.renderIdle("Ready");
-    // Clear the spoken readout + its throttle so the next take announces from
-    // scratch rather than deduping against last take's final reading.
-    g._lastReadout = "";
-    g._lastReadoutMs = 0;
-    if (g.live) g.live.textContent = "";
-  });
+  // The next take announces from scratch rather than deduping against this take's final reading.
+  idleGauges();
   // The aside meter must not freeze at its last live fill through the recap.
   ui.levelBarText.textContent = "";
   ui.levelFill.style.width = "0%";
@@ -1551,7 +1521,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
 // and has already painted the idle state, which a stray paint must not undo.
 function renderLive() {
   const live = state.live;
-  if (!live || !state.running) return;
+  if (!live || !state.running || figures.held()) return;
   // The clock and the voiced tally are session facts, not voicing facts —
   // tick them so silence doesn't freeze the readout.
   setText(ui.durationText, state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00");
@@ -1593,6 +1563,7 @@ async function finishSession(notice = "Stopped.") {
   endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback()) || "guide";
   state.finishing = true;
   state.running = state.starting = false;
+  figures.hold();
   syncTransport();
   setStatus("Finishing…");
   if (takeSegmentMachine && state.client) takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);

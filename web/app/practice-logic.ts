@@ -341,13 +341,12 @@ export type TakeQuality =
 export function takeQuality(take: { durationS: number; voicedS: number; clippingFraction: number }): TakeQuality {
   var clippedPct = take.clippingFraction * 100;
   if (clippedPct > 2) {
-    return { kind: "clipping", reason: "The microphone clipped for " + clippedPct.toFixed(1)
-      + "% of the take; move it back or lower the gain." };
+    return { kind: "clipping", reason: "The microphone clipped often in this take; move it back or lower the gain." };
   }
   var voicedPct = voicedPercent(take.voicedS, take.durationS);
   if (voicedPct != null && voicedPct < 40) {
     return { kind: "little-voice", reason: take.voicedS > 0
-      ? "Mostly silence: only " + Math.floor(voicedPct) + "% of the take had voice."
+      ? "Most of this take was silence."
       : "No voice was picked up in this take." };
   }
   return { kind: "fine", reason: null };

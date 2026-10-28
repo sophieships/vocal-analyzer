@@ -141,9 +141,9 @@ def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
     gets neither; an empty take keeps Discard as its only exit."""
     case = flow["poor_take_recaps"]
     silent, clipped, fine, empty = case["silent"], case["clipped"], case["fine"], case["empty"]
-    assert silent["takeQualityNote"] == "Mostly silence: only 13% of the take had voice."
+    assert silent["takeQualityNote"] == "Most of this take was silence."
     assert clipped["takeQualityNote"] == (
-        "The microphone clipped for 6.0% of the take; move it back or lower the gain."
+        "The microphone clipped often in this take; move it back or lower the gain."
     )
     for poor in (silent, clipped):
         assert poor["primaryAction"] == ["Try again"]

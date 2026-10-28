@@ -58,7 +58,7 @@ The 50-cent step and the 75-cent window are chosen progression parameters; no st
 
 ### Your first take
 
-With no recordings and no saved anchor, the target stays at 180 Hz and does not step. After a usable **Constant Pitch** or **Chant** take, the recap offers the pitch you centred on, for example **Your voice centred near 120 Hz. Practise from there?** **Use 120 Hz** saves it as your practice anchor at once; the take you just recorded stays scored against 180 Hz. **Keep 180 Hz** saves nothing.
+With no recordings and no saved anchor, the target stays at 180 Hz and does not step. After a usable **Constant Pitch** or **Chant** take, the recap offers the pitch you centred on as your starting target, once you rate the take or skip the rating, for example **Your pitch sat near 120 Hz in this take.** **Use 120 Hz as my starting target** saves it as your practice anchor at once, whether you then save or discard the take; the take you just recorded stays scored against 180 Hz. **Keep the default 180 Hz** saves nothing. If the anchor changes before you decide, for example because the recordings it came from were deleted in another tab, the recap says so and saves no step.
 
 ### Going back
 

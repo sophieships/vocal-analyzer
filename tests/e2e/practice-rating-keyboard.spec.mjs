@@ -46,7 +46,7 @@ async function accessibleNames(page) {
 }
 
 // The take's percentages and Hz values: the text of the recap's numbers and of the side panel's
-// "This session" scores, which the page holds before the rating, blurred and inert. Text under
+// "This session" scores, which hold nothing from Stop until the rating or Skip (#953). Text under
 // aria-hidden, such as a band-scale's edge numbers, is never read, so it is left out: the band's
 // edges are known before the take and the target aside already says them.
 async function takeValues(page) {
@@ -283,14 +283,11 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   const group = await stopATake(page);
   const numbers = page.locator('.recap-numbers');
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced$/);
-  const values = await takeValues(page);
-  expect(values.length).toBeGreaterThan(0);
-  if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual([]);
-  // The pitch trace's line keeps the colour of the take's last pitch state, so a blur alone
-  // would still show whether the take ended in the band.
+  expect(await takeValues(page)).toEqual([]);
+  // The pitch trace's line keeps the colour of the take's last pitch state, so it is not drawn
+  // at all: even a blurred line would show whether the take ended in the band.
   const traceLine = page.locator('section[data-block="trace"] svg path');
-  await expect(traceLine).toHaveAttribute('d', /^M /);
-  expect(await lineShown(traceLine)).toBe(false);
+  await expect(traceLine).toHaveAttribute('d', '');
   // Before a pick, Show results is disabled and looks it.
   const opacity = name => page.getByRole('button', { name, exact: true }).evaluate(button => Number(getComputedStyle(button).opacity));
   expect(await opacity('Show results')).toBeLessThan(await opacity('Skip rating'));
@@ -304,9 +301,12 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
 
   await expect(numbers).not.toHaveClass(/\bblurred\b/);
   await expect(numbers).toBeFocused();
+  await expect(traceLine).toHaveAttribute('d', /^M /);
   expect(await lineShown(traceLine)).toBe(true);
   for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: ratingName(n), exact: true })).toBeDisabled();
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(action === 'Show results' ? 1 : 0);
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced · \d+% pitch in the target band$/);
+  const values = await takeValues(page);
+  expect(values.length).toBeGreaterThan(0);
   if (browserName === 'chromium') expect(readValues(values, await accessibleNames(page))).toEqual(values);
 });
