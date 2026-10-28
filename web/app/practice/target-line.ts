@@ -38,6 +38,16 @@ function provenanceText(view: Pick<TargetLineView, 'custom' | 'profileKey' | 'co
   return "from your " + (label ?? "goal") + " profile";
 }
 
+/** A pitch band as Practice prints it, e.g. "165–255 Hz". */
+export const bandText = (band: { low: number; high: number }) => Math.round(band.low) + '–' + Math.round(band.high) + ' Hz';
+
+/** The goal band's value: "—" until the targets first load, then the band, "Couldn't load" or "Not targeted". */
+export function bandValue(view: Pick<TargetLineView, 'band' | 'loaded' | 'loadFailed'>) {
+  if (view.band) return bandText(view.band);
+  if (!view.loaded && !view.loadFailed) return '—';
+  return view.loadFailed ? "Couldn't load" : 'Not targeted';
+}
+
 export function targetLine() {
   const pitch = METRICS.find(metric => metric.key === 'pitch')!;
   const label = el('p', { class: 'va-target-line__label', text: 'Pitch, your band' });
@@ -62,8 +72,7 @@ export function targetLine() {
     render(view: TargetLineView) {
       if (!view.loaded && !view.loadFailed) return;
       setText(label, view.band ? 'Pitch, your band' : 'Pitch');
-      setText(value, view.band ? Math.round(view.band.low) + '–' + Math.round(view.band.high) + ' Hz'
-        : view.loadFailed ? "Couldn't load" : 'Not targeted');
+      setText(value, bandValue(view));
       setText(source, view.band ? provenanceText(view) : '');
     },
   };

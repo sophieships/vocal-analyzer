@@ -7,7 +7,7 @@ import { IDBFactory } from 'fake-indexeddb';
 import { createHttpApplication } from '../../web/app/application/http';
 import { practiceRecord } from '../../web/app/application/take-records';
 import { openTakeLog } from '../../web/app/storage/takes';
-import { createTakeRecovery } from '../../web/app/worker/take-recovery';
+import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { context } from './take-context-fixture';
 
 const origin = process.env.VA_HTTP_ORIGIN;

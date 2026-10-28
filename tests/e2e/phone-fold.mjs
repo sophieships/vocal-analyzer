@@ -93,6 +93,8 @@ export const thirdScaleRevealProblems = page => page.evaluate(selector => {
   if (box.top < header.bottom - 0.5) problems.push(`the third hero scale starts at ${px(box.top)}, under the header, which ends at ${px(header.bottom)}`);
   const padding = tabs.bottom - box.bottom;
   const bars = player.height + tabs.height;
-  if (Math.abs(padding - bars) > 0.5) problems.push(`the bottom scroll padding is ${px(padding)}, not the player and the tab bar's ${px(bars)}`);
+  // A scroll stops on a whole pixel and the scale's edge can fall between two, so the padding can be
+  // off by up to 1 px.
+  if (Math.abs(padding - bars) >= 1) problems.push(`the bottom scroll padding is ${px(padding)}, not the player and the tab bar's ${px(bars)}`);
   return problems;
 }, HERO_SCALES);

@@ -15,10 +15,15 @@
  */
 @import "tailwindcss" source(none);
 @import "./base.css";
-@import "./practice.css";
+@import "./practice-layout.css";
+@import "./practice-idle.css";
+@import "./practice-transport.css";
+@import "./practice-feedback.css";
+@import "./practice-exercises.css";
 @import "./practice-interruptions.css";
 @import "./practice-recap.css";
 @import "./practice-running.css";
+@import "./target-decision.css";
 @import "./benchmarks.css";
 @import "./fonts.css";
 @import "./compare.css";

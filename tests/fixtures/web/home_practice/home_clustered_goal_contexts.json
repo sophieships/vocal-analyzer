@@ -1,0 +1,200 @@
+{
+  "_comment": "B-10 (#954): three same-day Chant takes at 150 Hz. The 10:00 and 12:00 takes share the goal context 155-165 Hz and fold into one practice day; the 11:00 take, under 145-175 Hz, is its own observation.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        }
+      }
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": [
+        {
+          "timestamp": "2026-01-12T10:00:00Z",
+          "exercise": "Chant",
+          "duration_seconds": 40,
+          "percent_in_target": 40,
+          "median_pitch_hz": 150,
+          "id": "c-a",
+          "exercise_id": "chant",
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": "guide",
+          "stage_kind": null,
+          "plan_id": null,
+          "context": {
+            "record_id": "bbbbbbbb-0000-4000-8000-000000000001",
+            "started_at": "2026-01-12T10:00:00Z",
+            "exercise": {
+              "id": "chant",
+              "schema_version": "exercise-definition-v2",
+              "definition_digest": "5d1f0c2a9b7e4e10"
+            },
+            "score_method": {
+              "score_version": "exercise-score-v3",
+              "error_unit": "cents",
+              "tolerance": 95,
+              "tolerance_unit": "cents",
+              "contour_version": "exercise-definition-v2",
+              "separation_policy": null
+            },
+            "target": {
+              "anchor_hz": 150,
+              "anchor_source": "saved",
+              "anchor_source_record_id": null,
+              "goal_low_hz": 155,
+              "goal_high_hz": 165,
+              "goal_direction": null,
+              "goal_fingerprint": "a1b2c3d4e5f60718"
+            },
+            "supplied": {
+              "sequence_id": null,
+              "start_segment_id": null,
+              "text_ids": null,
+              "chain_vowel": null,
+              "chain_index": null,
+              "chain_step": null
+            },
+            "feedback": {
+              "saved_mode": "guide",
+              "intervals": [],
+              "excluded_frames": 0
+            }
+          }
+        },
+        {
+          "timestamp": "2026-01-12T11:00:00Z",
+          "exercise": "Chant",
+          "duration_seconds": 40,
+          "percent_in_target": 90,
+          "median_pitch_hz": 150,
+          "id": "c-b",
+          "exercise_id": "chant",
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": "guide",
+          "stage_kind": null,
+          "plan_id": null,
+          "context": {
+            "record_id": "bbbbbbbb-0000-4000-8000-000000000002",
+            "started_at": "2026-01-12T10:00:00Z",
+            "exercise": {
+              "id": "chant",
+              "schema_version": "exercise-definition-v2",
+              "definition_digest": "5d1f0c2a9b7e4e10"
+            },
+            "score_method": {
+              "score_version": "exercise-score-v3",
+              "error_unit": "cents",
+              "tolerance": 95,
+              "tolerance_unit": "cents",
+              "contour_version": "exercise-definition-v2",
+              "separation_policy": null
+            },
+            "target": {
+              "anchor_hz": 150,
+              "anchor_source": "saved",
+              "anchor_source_record_id": null,
+              "goal_low_hz": 145,
+              "goal_high_hz": 175,
+              "goal_direction": null,
+              "goal_fingerprint": "0f1e2d3c4b5a6978"
+            },
+            "supplied": {
+              "sequence_id": null,
+              "start_segment_id": null,
+              "text_ids": null,
+              "chain_vowel": null,
+              "chain_index": null,
+              "chain_step": null
+            },
+            "feedback": {
+              "saved_mode": "guide",
+              "intervals": [],
+              "excluded_frames": 0
+            }
+          }
+        },
+        {
+          "timestamp": "2026-01-12T12:00:00Z",
+          "exercise": "Chant",
+          "duration_seconds": 40,
+          "percent_in_target": 60,
+          "median_pitch_hz": 150,
+          "id": "c-c",
+          "exercise_id": "chant",
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": "guide",
+          "stage_kind": null,
+          "plan_id": null,
+          "context": {
+            "record_id": "bbbbbbbb-0000-4000-8000-000000000003",
+            "started_at": "2026-01-12T10:00:00Z",
+            "exercise": {
+              "id": "chant",
+              "schema_version": "exercise-definition-v2",
+              "definition_digest": "5d1f0c2a9b7e4e10"
+            },
+            "score_method": {
+              "score_version": "exercise-score-v3",
+              "error_unit": "cents",
+              "tolerance": 95,
+              "tolerance_unit": "cents",
+              "contour_version": "exercise-definition-v2",
+              "separation_policy": null
+            },
+            "target": {
+              "anchor_hz": 150,
+              "anchor_source": "saved",
+              "anchor_source_record_id": null,
+              "goal_low_hz": 155,
+              "goal_high_hz": 165,
+              "goal_direction": null,
+              "goal_fingerprint": "a1b2c3d4e5f60718"
+            },
+            "supplied": {
+              "sequence_id": null,
+              "start_segment_id": null,
+              "text_ids": null,
+              "chain_vowel": null,
+              "chain_index": null,
+              "chain_step": null
+            },
+            "feedback": {
+              "saved_mode": "guide",
+              "intervals": [],
+              "excluded_frames": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}
