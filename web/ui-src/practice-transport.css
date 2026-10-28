@@ -1,0 +1,133 @@
+/*
+ * The Transport (components/transport.ts; PRACTICE.md decisions 7 and 8): time and time in band, the
+ * 72 px circle and the input level. Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* The transport (components/transport.ts): docked in the tab bar's place on phones from Start
+     until the recap resolves, at the foot of the window on wider screens. */
+  .va-transport {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 1180px;
+    margin-inline: auto;
+    padding: var(--space-3) 16px;
+    font-family: var(--va-font-sans);
+  }
+  @media (max-width: 639px) {
+    .va-transport {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      padding: 0 16px env(safe-area-inset-bottom);
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+    }
+    .va-transport:not([data-docked]) {
+      display: none;
+    }
+    /* The views and the release links after them share one stacking level (base.css); the docked
+       transport's view rises above it so the links never paint over the transport. */
+    #practice-view:has(.va-transport[data-docked]) {
+      z-index: 11;
+    }
+  }
+  .va-transport__left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-0-5);
+    font-variant-numeric: tabular-nums;
+  }
+  .va-transport__time {
+    color: var(--text-1);
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .va-transport__band {
+    color: var(--status-in-ink);
+    font-size: 0.8125rem;
+  }
+  .va-transport__circle {
+    display: grid;
+    place-items: center;
+    min-width: 72px;
+    min-height: 72px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .va-transport__disc {
+    display: grid;
+    place-items: center;
+    width: 72px;
+    height: 72px;
+    margin-top: calc(-1 * var(--space-5-5));
+    border-radius: 999px;
+    background: var(--accent-fill);
+    color: var(--accent-on);
+    box-shadow: var(--shadow-fab);
+  }
+  /* Wider screens have no tab bar: the transport stays in view at the foot of the window. */
+  @media (min-width: 640px) {
+    .va-transport {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      max-width: none;
+      padding-inline: max(16px, calc((100% - 1180px) / 2 + 24px));
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+    }
+    .va-transport__disc {
+      margin-top: 0;
+    }
+  }
+  .va-transport__circle:disabled {
+    cursor: default;
+  }
+  .va-transport__circle:disabled .va-transport__disc {
+    background: var(--surface-2);
+    color: var(--text-3);
+    box-shadow: none;
+  }
+  .va-transport__circle:focus-visible {
+    outline: none;
+  }
+  .va-transport__circle:focus-visible .va-transport__disc {
+    box-shadow: var(--shadow-focus);
+  }
+  /* The circle's text is its accessible name; the disc's glyph shows it. */
+  .va-transport__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .va-transport__right {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2);
+    color: var(--text-2);
+    font-size: 0.8125rem;
+  }
+  .va-transport:not([data-running]) .va-transport__right {
+    visibility: hidden;
+  }
+  .va-transport__level {
+    width: 3rem;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .va-transport__fill {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: var(--text-2);
+  }
+}
