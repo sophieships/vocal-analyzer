@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- Settings groups everything after your profile and bands into sections: **Display**, **Analysis defaults** (with **Transcription** and **Speaker references** in the installed app), **Storage and backup** and **Analysis runtime** (browser version), **Remote access** (installed app), and **Layout and setup** (the practice reminder and the layout reset), then **Help** and **Benchmarks**. On a phone each section is a row that names its current values and opens in place; on a computer an index beside the sections jumps to each one.
 - Studio shows an older report against your current profile and bands, as Home, Compare and Practice do. The line under the headline names your current profile, and **Re-present with current profile** is gone ([Your older recordings](/docs/goal#your-older-recordings)).
 - From the moment you press **Stop** until you rate the take or skip the rating, Practice shows no pitch, resonance or percentage from the take: the live gauges, their spoken readouts and the figures beside the recap are empty instead of blurred, so a screen reader cannot read them either. The note about a mostly silent or clipped take no longer gives the take's share.
 - On your first **Constant Pitch** or **Chant** take, the recap offers **Use 120 Hz as my starting target** (with the pitch you centred on) or **Keep the default 180 Hz**, once you rate or skip the rating. Accepting saves it at once, whether you then save or discard the take.
