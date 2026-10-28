@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- A Studio report opens with one sentence about every measurement that has a band, the same sentence Home uses, then a scale each for pitch, resonance and expressiveness. **Reference ranges** replaces the **Gender coding · on** switch and the perception spectrum, and **Everything measured** replaces **All metrics**: a button per family opens it. On a wide screen the library stays beside the report ([Your first result](/docs/first-result#the-reading)).
 - Studio shows an older report against your current profile and bands, as Home, Compare and Practice do. The line under the headline names your current profile, and **Re-present with current profile** is gone ([Your older recordings](/docs/goal#your-older-recordings)).
 - From the moment you press **Stop** until you rate the take or skip the rating, Practice shows no pitch, resonance or percentage from the take: the live gauges, their spoken readouts and the figures beside the recap are empty instead of blurred, so a screen reader cannot read them either. The note about a mostly silent or clipped take no longer gives the take's share.
 - On your first **Constant Pitch** or **Chant** take, the recap offers **Use 120 Hz as my starting target** (with the pitch you centred on) or **Keep the default 180 Hz**, once you rate or skip the rating. Accepting saves it at once, whether you then save or discard the take.
