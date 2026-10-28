@@ -72,6 +72,10 @@ _Avoid_: auto target, difficulty
 The next take's anchor the recap offers, e.g. "target steps up to 185.3 Hz when you save"; written only on Save, and cancelled by "Keep today's target", Discard, a band edit or "Use my recordings".
 _Avoid_: suggestion, step (for a value not yet saved)
 
+**Starting target**:
+The pitch a first usable Constant Pitch or Chant take offers as the saved anchor while the anchor is the 180 Hz default, from the take's median, e.g. "Use 120 Hz as my starting target"; shown only after the rating or Skip, saved at once on accept, and the initial anchor of later steps.
+_Avoid_: first-use anchor, measured anchor
+
 **Step context**:
 What a saved anchor was stepped for, stored beside it in `target_overrides.pitch.step_context`: the initial anchor, goal fingerprint, goal edges and direction. A retreat stops at its initial anchor.
 _Avoid_: history
