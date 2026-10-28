@@ -1,9 +1,6 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import * as L from './practice-logic';
-import { createTakeContext, segmentMachine, type TakeContext } from './practice/take-context';
-import type { TakeWriter } from './storage/takes';
-import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from './practice-take-log';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
@@ -16,28 +13,24 @@ import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resona
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { finishSession, loadPracticeRecords } from './practice/take-finish';
-import { clearSessionPanel, confirmPracticeDownload, deleteHeldJob, persistExposure, resetTransport, segmentAction, showGauges, stop, syncTransport } from './practice/transport';
+import { freezeTake, start } from './practice/take-start';
+import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
 import { rebuildGauges, setGauges, syncGaugePicker } from './practice/gauge-panel';
 import { createTakeFigures } from './practice/take-figures';
-import { startupStatus, watchSavedAnalysis } from './practice/saved-analysis';
-import * as SP from './session-plan-logic';
+import { watchSavedAnalysis } from './practice/saved-analysis';
 import { prefs as P } from './prefs';
-import { el, errorMessage, recordingDownloadButton, svgEl } from './shared/dom-helpers';
+import { el, svgEl } from './shared/dom-helpers';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './shared/auth-fetch';
-import { realtimeClient, type RealtimeController } from './realtime-client';
-import { app } from './studio/app';
 import { phoneLayout } from './phone-layout';
 import { icon } from './components/icons';
 import { shell } from './shell';
 import { GAUGE_CHOICES } from './practice/layout-choices';
 import { createGaugeDefs } from './practice/gauge-defs';
-import { advanceStage, applyActiveStage, effectiveStageKind, enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, setupExerciseContour, stepStage, switchToFreePractice, updateExerciseInfo } from './practice/session-ladder';
+import { advanceStage, applyActiveStage, effectiveStageKind, enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, stepStage, switchToFreePractice, updateExerciseInfo } from './practice/session-ladder';
 
 const view = document.getElementById("practice-view")!;
-
-var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
 
 // ── state ──────────────────────────────────────────────────────────────────
 var state: PracticeState = {
@@ -107,25 +100,6 @@ const library = createLibraryLoader({ state, ui,
   confirmDownload: verb => confirmPracticeDownload(ui, verb), updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
 const { loadExercises, reloadExercisesAfterTake } = library;
 
-async function freezeTake() {
-  const generation = ++run.takeGeneration;
-  const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
-  state.takeDefinition = exercise;
-  state.takeResonanceTarget = structuredClone(state.resonanceTarget);
-  state.takeTargetLoadFailed = state.targetLoadFailed;
-  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)), cursors: state.segmentCursors }, state.sequenceId);
-  run.takeSegmentMachine = selected.machine;
-  selected.machine?.startTake();
-  if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
-  const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
-    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null);
-  if (generation !== run.takeGeneration) return;
-  state.take = context;
-  applyFeedbackMode();
-  updateBands(state);
-  renderTargetAside(state, ui);
-}
-
 const readouts = createLiveReadouts(state);
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
@@ -168,7 +142,7 @@ function build() {
     class: "btn-amber rounded-lg px-4 h-9 text-sm flex items-center justify-center gap-2",
     attrs: { type: "button" },
     on: { click: function (e) {
-      if (!state.running) start();
+      if (!state.running) start(surface);
       else if ((e as MouseEvent).detail < 2) stop(surface);
     } },
     children: [icon("mic", 14), ui.transportLabel],
@@ -310,7 +284,7 @@ function build() {
     ui.blindCard,
     ui.cueCard,
   ] });
-  ui.recapPanel = buildRecap(ui, decision, start);
+  ui.recapPanel = buildRecap(ui, decision, () => start(surface));
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
   ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
@@ -602,176 +576,6 @@ function scoreCell(label: string, valueNode: HTMLElement) {
 // ── transport ──────────────────────────────────────────────────────────────
 function setStatus(msg: string) { ui.status.textContent = msg; }
 
-// The first take on a device downloads the analysis runtime, so Start asks first.
-// Agreeing also builds the exercise list a refusal on opening Practice left empty.
-function start() {
-  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
-  confirmPracticeDownload(ui, "start").then(function (agreed) {
-    if (!agreed) return;
-    startTake();
-    loadExercises();
-  }, function (err) {
-    setStatus("The analysis runtime could not be checked: " + errorMessage(err));
-  });
-}
-
-function startTake() {
-  // Guard on `starting` too, not just `running`: running only flips true on
-  // the server's started ack, so during the multi-second startup window
-  // (mic permission prompt + WS handshake) a second click used to sail past
-  // the guard and create a SECOND RealtimeClient — two mic streams feeding
-  // the same reducers (double-counted tallies) with the first client leaked.
-  // The flag also keeps showGauges() below from re-enabling the Start
-  // button mid-startup; every terminal path (onStarted, or a failure
-  // reaching resetTransport) settles both the flag and the button.
-  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
-  state.starting = true;
-  // A cancel token can only belong to the startup it cancelled; a fresh
-  // take must never inherit one (onStarted would refuse to arm it).
-  state.cancelStartup = false;
-  syncTransport(surface);
-  // Lock the exercise pick with the button: the startup window (mic
-  // permission + WS handshake) is seconds long, and a pick landing inside
-  // it would relabel a take the server armed for the old exercise.
-  ui.exerciseSelect.disabled = true;
-  clearSessionPanel(surface);
-  // Freeze the scoring bands AND their provenance for the whole take
-  // (AFTER clearSessionPanel, which thaws; see takeBands): a targets
-  // refresh resolving mid-take — activate() fires one on every revisit —
-  // must not switch the band under samples already scored against
-  // another, and the recap must narrate the take's own load story.
-  const freezing = freezeTake();
-  ui.savedNote.style.display = "none";
-  // Every callback below is identity-guarded: it acts only while THIS
-  // client is still state.client. A superseded client's terminals can land
-  // arbitrarily late — the canonical case is a startup abandoned during
-  // the mic-permission prompt, whose getUserMedia rejection fires whenever
-  // the prompt finally resolves, possibly after a NEWER take has started.
-  // Unguarded, that stale rejection reset the newer take's transport out
-  // from under it: a hot mic with running=true but state.client null — no
-  // Stop, no leave-stop, only a reload. Identity makes staleness
-  // structural instead of a timing accident.
-  let writer: TakeWriter | undefined;
-  function cancelStart(message = "Practice take cancelled.") {
-    if (writer) {
-      const abandoned = writer;
-      void abandoned.remove().catch(async error => {
-        await abandoned.close();
-        throw error;
-      }).catch(error => setStatus(errorMessage(error)));
-      if (run.takeWriter === writer) run.takeWriter = null;
-    }
-    if (state.client === client) resetTransport(surface, message);
-  }
-  var client: RealtimeController;
-  client = realtimeClient.create({
-    onPacket: packet => handlePacket(surface, packet),
-    // Refuse to arm a startup the surface already cancelled (the leave
-    // path below sets cancelStartup before its stop(), and the client
-    // also suppresses onStarted once a stop was requested — this guard
-    // covers both, so `starting` survives for the terminals to read).
-    onStarted: function () {
-      if (state.client !== client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
-    },
-    // Stop finalizes the WAV into a held job (finalize: hold declared at
-    // start) — Save submits its analysis, Discard deletes it. The recap
-    // appears on either terminal so a legacy discard can't strand the UI.
-    // EXCEPT for a cancelled startup (`starting` still set: the server
-    // never acked a real start; or cancelStartup: the leave path asked for
-    // cancellation before any ack could race the stop) — nothing was
-    // practiced, and a recap would demand a Save/Discard decision about
-    // nothing while locking Start behind it. Drop whatever job the server
-    // minted and reset instead.
-    // `notice` is set when capture ended early (size limit, live preview
-    // failure, tab hidden, microphone lost) and the audio recorded so far was
-    // saved as the held take.
-    onStopped: function (jobId, notice) {
-      if (state.client !== client) return;
-      if (state.starting || state.cancelStartup) {
-        if (jobId) deleteHeldJob(jobId);
-        cancelStart();
-        return;
-      }
-      state.heldJobId = jobId || null;
-      void finishSession(surface, notice ? notice + " The take up to that point was kept — save or discard it." : undefined);
-    },
-    onDiscarded: function () {
-      if (state.client !== client) return;
-      if (state.starting || state.cancelStartup) { cancelStart(); return; }
-      finishSession(surface);
-    },
-    // A drop mid-take must not cost the session: the recap is computed
-    // client-side from packets already streamed, so finish into the recap
-    // (Save still offered) instead of throwing the take away. A cancelled
-    // startup that terminates via an error frame (a zero-audio stop makes
-    // the server refuse finalization as too short) is still a cancel — the
-    // user asked to leave, not a recording that failed.
-    // A take whose audio could not be saved arrives as `recording` and is
-    // offered for download next to the message.
-    onError: async function (msg, recording) {
-      if (state.client !== client) return;
-      if (state.cancelStartup) { cancelStart(); return; }
-      if (state.running && (state.pitchSamples.length || client.captureClock.now() > 0)) {
-        await finishSession(surface, (msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
-      } else {
-        cancelStart(msg || "Microphone error.");
-      }
-      if (recording) ui.status.append(" ", recordingDownloadButton(recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
-    },
-    // The client's status hints ("Live preview running.", "Discarding live
-    // preview…") describe the Studio preview panel, not a practice take —
-    // once the surface is running or finishing it owns its label
-    // ("Listening…", "Finishing…"), so only pre-start hints pass through.
-    onStatus: function (msg) {
-      if (state.client !== client) return;
-      if (!state.running && !state.finishing) setStatus(startupStatus(msg));
-    },
-  });
-  state.client = client;
-  freezing.then(async function () {
-    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
-    const log = await practiceTakeLog();
-    if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
-    writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
-    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
-    run.takeWriter = writer;
-    setupExerciseContour(state, ui);
-    registry.call('onTakeStart', state.take, state);
-    showGauges(surface);
-    return app.getRealtimeConfig();
-  }).then(function (config) {
-    if (state.client !== client || !config) return;
-    if (state.cancelStartup) { cancelStart(); return; }
-    // The server wants the full exercise definition object (RealtimeConfig
-    // rejects a bare id string), so resolve the selected id through the
-    // library map.
-    var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-    if (exercise) config.exercise = exercise;
-    // Practice reads frame pitch, levels, resonance and the exercise score from
-    // each packet (handlePacket); the rolling, sibilant and quality estimates
-    // in the shared realtime config are not computed for a take.
-    config.enabled_metrics = PRACTICE_METRICS;
-    // Hold the finalized WAV for the Save decision instead of auto-running
-    // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold" as const,
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
-    setStatus(startupStatus("Requesting microphone…"));
-    return client.start({ config: config, finalize: finalize, take: run.takeWriter! });
-  }).catch(function (err) {
-    // Same identity guard as the callbacks: a superseded startup's late
-    // rejection (see the closure comment above) is not ours to act on.
-    if (state.client !== client) return;
-    if (state.cancelStartup) { cancelStart(); return; }
-    const staleDefinition = state.takeDefinition?.schema_version as string;
-    if (staleDefinition === 'exercise-definition-v1') void loadExercises(true, true);
-    cancelStart((err && err.message) || "Could not start the microphone.");
-  });
-}
-
 // ── activation ─────────────────────────────────────────────────────────────
 
 // Until its targets are ready, Practice shows the outline of its transport
@@ -894,7 +698,7 @@ export const practiceTestHooks = {
   applyFeedbackMode: applyFeedbackMode,
   watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
   renderTargetAside: () => renderTargetAside(state, ui),
-  freezeTake: freezeTake,
+  freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
   state: state,
   ui: ui,
