@@ -68,7 +68,7 @@ async function expectReportPage(page, name) {
   await expect(page.locator('#status-text')).toHaveText(`${name} - loaded from history`);
   expect(await horizontalOverflow(page)).toBe(0);
   const strip = page.getByRole('region', { name: 'Player' });
-  await expect(strip.getByRole('button', { name: 'Play' })).toBeInViewport({ ratio: 1 });
+  await expect(strip.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(strip.locator('#reanalyze-btn')).toBeHidden();
   const tabBar = await page.locator('.va-tabbar').boundingBox();
   const stripBox = await strip.boundingBox();

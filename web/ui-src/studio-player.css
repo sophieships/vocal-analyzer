@@ -140,7 +140,8 @@
       grid-template-columns: 48px minmax(0, 1fr) auto;
       grid-template-areas: "play track actions";
       height: var(--player-strip-h);
-      padding: 0 var(--gutter);
+      /* The reading's own side padding (#analyzer-view .dashboard), so the strip's controls line up with it. */
+      padding: 0 1.5rem;
       border-top: 1px solid var(--va-line);
       border-radius: 0;
     }
