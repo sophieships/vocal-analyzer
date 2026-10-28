@@ -53,9 +53,8 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     goal = "feminine_reference"
     bands = next(p for p in catalog["profiles"]["profiles"] if p["key"] == goal)["target_bands"]
 
-    pitch, resonance = bands["pitch"], bands["resonance"]
+    pitch = bands["pitch"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
-    assert case["practice"]["resTargetText"] == f"{resonance['low']}\u2013{resonance['high']} Hz"
     assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])
     assert case["homeTargets"] == bands
     assert case["runtimeCalls"] == []
@@ -90,10 +89,10 @@ def test_the_loader_holds_until_targets_settle_and_revisits_skip_it(flow) -> Non
     assert holding["loaderDisplay"] == "flex"
     assert holding["loaderRole"] == "status"
     assert holding["loaderLabel"] == "Loading your practice targets"
-    assert (holding["mainShown"], holding["barShown"]) == (False, False)
+    assert (holding["mainShown"], holding["transportShown"]) == (False, False)
     assert holding["targetText"] == "—"
     revealed = case["revealed"]
-    assert (revealed["loaderShown"], revealed["mainShown"], revealed["barShown"]) == (
+    assert (revealed["loaderShown"], revealed["mainShown"], revealed["transportShown"]) == (
         False,
         True,
         True,
@@ -110,7 +109,6 @@ def test_a_failed_target_refresh_keeps_the_last_band_and_says_so(flow) -> None:
     case = flow["target_refresh_failure_keeps_the_last_band"]
     assert case["loaded"]["targetText"] == "165\u2013255 Hz"
     assert case["after"]["targetText"] == "165\u2013255 Hz"
-    assert case["after"]["resTargetText"] == "1175\u20131300 Hz"
     assert case["after"]["status"] == (
         "Couldn't refresh your target band — scoring against the last loaded band."
     )
@@ -135,7 +133,6 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     before a recap also hands it back."""
     case = flow["take_keeps_its_bands_until_resolved"]
     assert case["midTake"]["targetText"] == "165\u2013255 Hz"
-    assert case["afterSinging"]["cells"][1] == "100%"
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
     assert "100%pitch in the target band" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
@@ -144,8 +141,20 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert failed == {"midTake": "165\u2013255 Hz", "afterReset": "300\u2013400 Hz"}
 
 
-def test_band_provenance_follows_settings_overrides(flow) -> None:
-    case = flow["provenance_follows_overrides"]
-    assert case["profile"] == ["from your feminine reference profile"] * 2
-    assert case["overridden"] == ["your custom band", "from your feminine reference profile"]
-    assert case["editLinks"] == ["#settings", "#settings"]
+def test_the_target_line_names_the_profile_only_with_gender_coding_on(flow) -> None:
+    case = flow["target_line_follows_coding_and_overrides"]
+    assert case["codingOn"] == {
+        "label": "Pitch, your band",
+        "value": "165\u2013255 Hz",
+        "source": "from your feminine reference profile",
+    }
+    assert case["codingOff"] == {
+        "label": "Pitch, your band",
+        "value": "165\u2013255 Hz",
+        "source": "",
+    }
+    # The fake server keeps serving the profile's band; the line names the override's source.
+    custom = {"label": "Pitch, your band", "value": "165\u2013255 Hz", "source": "Your custom band"}
+    assert case["customOff"] == custom
+    assert case["customOn"] == custom
+    assert case["editLinks"] == [["Edit", "#settings"]]

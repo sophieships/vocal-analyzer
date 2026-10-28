@@ -47,7 +47,7 @@ def test_stop_opens_the_recap_in_place_of_the_gauges(flow) -> None:
     assert recap["gaugesShown"] is False
     assert recap["startDisabled"] is True
     assert recap["selectDisabled"] is False
-    assert recap["liveDotIdle"] is True
+    assert recap["transportRunning"] is False
     assert recap["status"] == "Stopped."
     assert recap["saveShown"] is True
     assert case["audioCalls"] == [["job-1"]]
@@ -80,7 +80,7 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False
-    assert saved["cells"] == ["—", "—"]
+    assert saved["transportTime"] == ""
 
 
 def test_save_and_discard_lock_together_while_a_save_is_in_flight(flow) -> None:
@@ -227,7 +227,7 @@ def test_discard_deletes_the_held_take_and_clears_the_panel(flow) -> None:
     assert after["recapShown"] is False
     assert after["gaugesShown"] is True
     assert after["startDisabled"] is False
-    assert after["cells"] == ["—", "—"]
+    assert after["transportTime"] == ""
 
 
 def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> None:

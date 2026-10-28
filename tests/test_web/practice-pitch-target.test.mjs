@@ -7,7 +7,7 @@ import { aside, button, library, numbers, qualifyingTake, reveal, setup, sing } 
 
 test('a qualifying take proposes the next target and saves it only with the take', async t => {
   const c = await setup(t);
-  assert.match(aside(c), /Goal band200–260 Hz/);
+  assert.equal(c.hooks.ui.targetLine.value.textContent, '200–260 Hz');
   assert.match(aside(c), /This exercise's target180 Hz ±95 cents · about 170–190 Hz/);
   assert.match(aside(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-1');
@@ -114,7 +114,7 @@ test('a goal refresh during capture keeps the frozen target and saves no step', 
   await c.activate();
   sing(c, [320, 0, true], [80, 200, false]);
   assert.equal(c.hooks.state.take.target.anchor_hz, 120);
-  assert.match(aside(c), /Goal band130–140 Hz/);
+  assert.equal(c.hooks.ui.targetLine.value.textContent, '130–140 Hz');
   await c.stop('take-1');
   await reveal(c);
   assert.match(numbers(c), /Your goal band or anchor changed during this take, so the next target is not moved/);

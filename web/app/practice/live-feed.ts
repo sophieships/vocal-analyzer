@@ -4,8 +4,6 @@
  */
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
-import { clock } from '../recordings-format';
-import { setClass, setText } from '../shared/dom-helpers';
 import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
 import { pitchReading, takeBands } from './goal-bands';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN } from './live-gauges';
@@ -14,8 +12,6 @@ import type { LiveReadouts, PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
 import type { PracticeState } from './types';
-
-var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
@@ -98,6 +94,8 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   var scoringBands = takeBands(state);
   if (voiced) {
     state.voicedS += frameS;
+    // The transport's clock starts at the first voiced frame (PRACTICE.md decision 8).
+    if (!state.voiceStartMs) state.voiceStartMs = nowMs;
   }
   state.audioS += frameS;
   if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
@@ -133,11 +131,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
     pitchView: pitchView,
     centerView: centerView,
     dispView: dispView,
-    level: L.levelLabel(frame.rms_dbfs ?? null),
-    levelFillPct: (L.levelFraction(frame.rms_dbfs ?? null) * 100).toFixed(0),
-    clipping: packet && packet.input ? packet.input.clipping_fraction : null,
-    // The trace colour tracks the last packet's pitch state (null in silence).
-    traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
+    level: L.levelFraction(frame.rms_dbfs ?? null),
   };
   let segmentIndex: number | null = null;
   if (run.takeSegmentMachine) {
@@ -164,30 +158,23 @@ export function renderLive(surface: PracticeSurface) {
   const { state, ui } = surface;
   const live = state.live;
   if (!live || !state.running || surface.figures.held()) return;
-  // The clock and the voiced tally are session facts, not voicing facts —
-  // tick them so silence doesn't freeze the readout.
-  setText(ui.durationText, (state.startMs ? clock((Date.now() - state.startMs) / 1000) : null) ?? "0:00");
-  var elapsedS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
-  var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
-  setText(ui.voicedText, voicedPct == null ? "—" : String(Math.round(voicedPct)));
-  setText(ui.levelBarText, "· " + live.level.text);
-  setClass(ui.levelBarText, live.level.quiet ? "" : "mono");
-  var levelWidth = live.levelFillPct + "%";
-  if (ui.levelFill.style.width !== levelWidth) ui.levelFill.style.width = levelWidth;
-  setText(ui.clipText, live.clipping != null && live.clipping > 0
-    ? "clipping " + (live.clipping * 100).toFixed(1) + "%"
-    : "no clipping");
+  // The clock is a session fact, not a voicing fact: it ticks through silence once the voice has
+  // started. The time inside the band shows only in Guide, and only against a pitch band.
   var nowMs = Date.now();
+  var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
+  ui.transport.render({
+    elapsedS: state.voiceStartMs ? (nowMs - state.voiceStartMs) / 1000 : 0,
+    inBandS: guide && state.voiceStartMs ? state.inTargetS : null,
+    level: live.level,
+  });
   state.gauges.forEach(function (g) {
     var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);
     announceReadout(state, g, o, nowMs);
   });
-  surface.figures.renderSessionStats();
   // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
   // unless a drill/phrase contour is armed for this exercise.
   renderExerciseContour(state.contour, ui);
-  surface.figures.renderTrace(live.traceColor);
   registry.call('onRenderLive', state);
 }
 

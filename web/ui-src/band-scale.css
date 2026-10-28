@@ -263,7 +263,8 @@
     font: 600 min(0.8125rem, 16px) / 1.2 var(--va-font-sans);
     transition:
       background-color var(--dur-fill) var(--ease),
-      color var(--dur-fill) var(--ease);
+      color var(--dur-fill) var(--ease),
+      opacity var(--dur-fill) var(--ease);
   }
   .va-status-pill[data-status="in"] {
     background: var(--status-in-fill);
@@ -298,10 +299,34 @@
     justify-content: center;
     gap: var(--space-1) var(--space-2);
   }
+  /* The live readout (PRACTICE.md decision 3): 96 px on a phone, 128 px wider, in the metric hue
+     with tabular figures. Resonance beside pitch reads smaller, under its name. */
   .lg-value {
     color: var(--lg-hue);
-    font: 700 2.4rem / 1 var(--va-font-sans);
+    font: 700 96px / 1 var(--va-font-sans);
     font-variant-numeric: tabular-nums;
+  }
+  @media (min-width: 640px) {
+    .lg-value {
+      font-size: 128px;
+    }
+  }
+  .va-gauge[data-metric="resonance"] .lg-value {
+    font-size: 3rem;
+  }
+  .va-gauge[data-idle] :is(.lg-value, .lg-unit) {
+    display: none;
+  }
+  /* Silence mid-take keeps the last number and pill at 40 %, never a 0, and hollows the marker. */
+  .lg-value,
+  .lg-unit {
+    transition: opacity var(--dur-fill) var(--ease);
+  }
+  .va-gauge[data-voiced="false"] :is(.lg-value, .lg-unit, .va-status-pill) {
+    opacity: 0.4;
+  }
+  .va-gauge[data-voiced="false"] .lg-marker {
+    background: transparent;
   }
   .lg-unit,
   .lg-overflow,
@@ -331,6 +356,21 @@
   .lg-spread,
   .lg-ref,
   .lg-ref-spread,
+  /* A moving contour's path: its tolerance ribbon in a neutral fill, sage while the voice is on
+     it, and the prescribed line dashed through it. Never a metric hue (#909). */
+  .lg-ribbon {
+    fill: color-mix(in srgb, var(--text-2) 9%, transparent);
+    transition: fill var(--dur-fill) var(--ease);
+  }
+  .lg-ribbon[data-inside] {
+    fill: var(--status-in-fill);
+  }
+  .lg-ribbon-centre {
+    fill: none;
+    stroke: var(--text-3);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 4;
+  }
   .lg-guide {
     position: absolute;
     left: 0;
@@ -391,7 +431,7 @@
   .lg-marker,
   .lg-center {
     position: absolute;
-    left: 86%;
+    left: var(--lg-now, 86%);
     box-sizing: border-box;
     border-radius: var(--radius-pill);
     transform: translate(-50%, -50%);

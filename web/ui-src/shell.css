@@ -315,6 +315,10 @@
       border-top: 1px solid var(--va-line);
       font-family: var(--va-font-sans);
     }
+    /* Practice's transport takes the tab bar's place while a take runs (shell.setTransport). */
+    .va-tabbar[hidden] {
+      display: none;
+    }
   }
   /* The back button keeps its visible "Library" while it fits; under 20 rem it is the
      chevron alone, named by its aria-label. */

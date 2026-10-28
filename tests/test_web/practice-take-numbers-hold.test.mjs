@@ -1,7 +1,7 @@
 // The ear goes first (U1-03, #949): from Stop until the take is rated or the rating is skipped,
 // nothing on the Practice screen holds a pitch, resonance or percentage number from the take. The
 // holders are emptied, not blurred, so neither sight nor assistive technology reaches them; the
-// rating or Skip shows the recap's numbers and the side panel's figures.
+// rating or Skip shows the recap's numbers.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drain, boot } from './practice-registry-fixture.mjs';
@@ -20,7 +20,10 @@ const liveRegions = c => [...view(c).querySelectorAll('[aria-live], [role="statu
 
 // Both gauges, a band of 150–250 Hz, then ten frames at 190 Hz with a 1200 Hz resonance, painted.
 async function takeInBand(c) {
-  await c.click(c.hooks.ui.gaugeButtons.both);
+  // The fake server stores the gauge choice.
+  c.M.application.patchPreferences = async body => ({ ...structuredClone(c.M.prefs.get()), layout: body.layout });
+  if (c.hooks.state.gauges.length < 2) await c.chooseMetric('Both');
+  assert.equal(c.hooks.state.gauges.length, 2);
   c.hooks.state.target = { low: 150, high: 250 };
   await c.start();
   for (let i = 0; i < 10; i++) c.clients.at(-1).cb.onPacket({
@@ -31,15 +34,17 @@ async function takeInBand(c) {
   c.hooks.renderLive();
 }
 
+const pitchTrace = c => c.hooks.state.gauges[0].root.querySelector('.lg-trace-line').getAttribute('d');
+const recapText = c => c.hooks.ui.recapNumbers.closest('.recap-numbers').textContent;
+
 // What stays numbered after Stop is the band and target setup, never a value from the take: the
-// pitch gauge's band edges and scale, and the aside's goal bands.
-const SETUP = ['250 Hz', '150 Hz', '50 Hz to 350 Hz', '150–250 Hz', '1175–1300 Hz'];
+// pitch gauge's band edges and scale, the resonance gauge's scale, and the target line's band.
+const SETUP = ['250 Hz', '150 Hz', '50 Hz to 350 Hz', '400 Hz to 1600 Hz', '150–250 Hz'];
 
 for (const action of ['showResultsBtn', 'skipRatingBtn', 'saveBtn']) test(`from Stop until ${action}, the screen holds no number from the take`, async t => {
   const c = await boot(t); await c.activate();
   await takeInBand(c);
   const ui = c.hooks.ui;
-  assert.equal(ui.inTargetPctText.textContent, '100%');
   assert.match(view(c).textContent, /190/, 'the live gauge showed the pitch before Stop');
   assert.ok(liveRegions(c).some(text => /190 Hz/.test(text)), 'the gauge announced it');
   // Stop pressed, the server not yet answered; then the recap.
@@ -49,7 +54,7 @@ for (const action of ['showResultsBtn', 'skipRatingBtn', 'saveBtn']) test(`from 
     assert.deepEqual(numbered(c).filter(text => !SETUP.includes(text)), [], phase);
     assert.doesNotMatch(view(c).textContent, /190|1200/, phase);
     for (const text of liveRegions(c)) assert.doesNotMatch(text, /Hz|%|\d\s*cm/, phase + ': ' + text);
-    assert.equal(ui.trace.getAttribute('d'), '', phase);
+    assert.equal(pitchTrace(c), '', phase);
     if (phase === 'finishing') { c.clients.at(-1).cb.onStopped('held-1'); await drain(); }
   }
   await c.click(ui.ratingDots[3]);
@@ -57,13 +62,11 @@ for (const action of ['showResultsBtn', 'skipRatingBtn', 'saveBtn']) test(`from 
   if (action === 'saveBtn') {
     // Save shows the numbers, then clears the panel: the take lives in the practice log now.
     assert.equal(c.creates.length, 1);
-    assert.equal(ui.inTargetPctText.textContent, '—');
+    assert.deepEqual([...c.hooks.state.gauges].map(g => g.hz.textContent), ['—', '—']);
     return;
   }
-  assert.equal(ui.inTargetPctText.textContent, '100%');
-  assert.equal(ui.voicedText.nextElementSibling.textContent, '%');
-  assert.notEqual(ui.trace.getAttribute('d'), '');
-  assert.match(ui.recapNumbers.closest('.recap-numbers').textContent, /100%/);
+  assert.match(recapText(c), /100%/);
+  assert.match(recapText(c), /190 Hz/);
 });
 
 test('a dropped connection holds the numbers too, and Discard leaves the panel ready for the next take', async t => {
@@ -74,8 +77,7 @@ test('a dropped connection holds the numbers too, and Discard leaves the panel r
   await drain();
   assert.deepEqual(numbered(c).filter(text => !SETUP.includes(text)), []);
   await c.click(c.hooks.ui.discardBtn);
-  assert.equal(c.hooks.ui.inTargetPctText.textContent, '—');
-  assert.equal(c.hooks.ui.voicedText.nextElementSibling.textContent, '%');
+  assert.deepEqual([...c.hooks.state.gauges].map(g => g.hz.textContent), ['—', '—']);
   await takeInBand(c);
-  assert.equal(c.hooks.ui.inTargetPctText.textContent, '100%');
+  assert.match(view(c).textContent, /190/);
 });

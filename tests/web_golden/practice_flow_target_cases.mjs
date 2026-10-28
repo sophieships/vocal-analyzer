@@ -17,6 +17,9 @@ export const TARGET_CASES = {
       await ctx.pick("phrase-read");
       await ctx.startTake();
       await ctx.sing([f0, f0]);
+      // The pill names a state once it has held 150 ms.
+      ctx.clock.now += 200;
+      ctx.hooks.renderLive();
       const [pitch] = gauges(ctx);
       results.push({ pill: pitch.pill, status: pitch.status, dwell: ctx.state.inTargetS });
       closeWindow(ctx.window);
@@ -33,7 +36,7 @@ export const TARGET_CASES = {
       await ctx.startTake();
       ctx.client.cb.onPacket(voiced(f0, { frame: { duration_s: 0.02 } }));
       await ctx.sing([f0, f0], { frame: { duration_s: 0.5 } });
-      results.push({ dwell: ctx.state.inTargetS, scored: ctx.state.pitchScoredS, cells: snapshot(ctx).cells });
+      results.push({ dwell: ctx.state.inTargetS, scored: ctx.state.pitchScoredS, inBand: snapshot(ctx).inBand });
       closeWindow(ctx.window);
     }
     return results;
