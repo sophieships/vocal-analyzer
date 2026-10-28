@@ -53,6 +53,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot`; an optional trailing icon (the choice chip's chevron) |
 | ChoiceChip (Practice) | `.va-choice-chip`, a Chip that opens a Sheet with one Segmented choice (the Metric chip, the Running feedback chip) | | |
 | ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
+| ContourStrip (Practice) | `.va-contour-strip` (`data-metric`: `pitch`, `resonance`), under the live gauges in a contour exercise | | `__head`, `__label`, `__value` (the on-contour share, or why no frame scores), `__plot` (SVG: `__target` in a neutral, `__trace` and `__dot` in the metric's hue) |
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
 | EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
 | EverythingMeasured (Studio reading) | `.va-measured` | | `__head`, `__title`, `__families` (a Secondary Dense Button per family); the families it opens are `.va-family` (`data-family`, `data-open`) |
@@ -78,6 +79,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
+| Snapshot (Practice) | `.va-snapshot`, under the resonance gauge: Snapshot, Pin matching take, Pin another take (exploration) and Clear, each a Secondary Dense Button | | `__actions`, `__caption`, `__reason` (why Pin is off), `__note` |
 | StartChoice (first run) | `.va-start-choice` (one button, named by its title and described by its caption) | | `__icon`, `__text`, `__title`, `__caption` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
 | StatCell | `.va-stat` | | `__label`, `__value` (`.va-num`), `__caption` |
@@ -91,10 +93,12 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetDecision (Practice recap) | `.va-target-decision`, above the recap's ActionBar and in the page from Stop | | `__line` (the next take's target; it takes focus when a press or a change removes the control that had it), `__actions` (Secondary Dense Buttons: Keep today's target, or the starting target's two choices) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
+| TargetProvenance (Practice aside) | `.va-target-provenance`: a `dl` of the goal band and this exercise's target with its anchor; Use my recordings and Retry are Quiet Buttons | | `__list`, `__label` (each `dt`), `__value`, `__anchor`, `__status` |
 | Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
 | Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
 | Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle` (reads Start, or Try again after a refused microphone or a take with no voice), `__disc`, `__right`, `__level`, `__fill`, `__label` |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
+| VowelChains (Practice) | `.va-vowel-chains`, a section in the aside: Vowel (a Select), Chain (a Segmented, with two chains or more), Less complex and More complex (Secondary Dense Buttons) | | `__title`, `__chains`, `__steps`; the step above the gauges is `.va-chain-prompt` (`__head`, `__counter`, `__live` (phones only, hidden from assistive technology), `__text` (the one live region)) |
 | Waveform | `.va-waveform` (decorative, `aria-hidden`) | | `__bar` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 

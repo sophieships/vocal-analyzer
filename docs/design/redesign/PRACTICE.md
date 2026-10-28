@@ -147,4 +147,9 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - With the numbers, StepResults give each step's median offset, the spread of the middle half, the share within tolerance and the scored voicing, and the TargetDecision names the next take's target: steps up or down when you save, stays (with the reason), kept, or not moved after a goal or anchor change during the take.
   - With the default 180 Hz anchor nothing shows before the rating; after it, the decision offers the measured pitch as the starting target, or Keep the default 180 Hz, which reads "Next take: target stays at 180 Hz (you kept the default)."
   - A press that replaces the pressed button moves focus to the decision's line.
+- Shipped with the exercise content in the redesigned frame (#1084, item 8):
+  - Resonance Target's vowel chains sit in the aside: Vowel is a Select, because six vowels are more than a Segmented holds; Chain is a Segmented; Less complex and More complex are Secondary Dense buttons. The step's text sits above the gauges.
+  - The contour strip under the gauges draws the target in a neutral and the trace in the exercise metric's hue, and reads "on contour N%" while the take runs.
+  - The resonance snapshot's Snapshot, Pin matching take, Pin another take (exploration) and Clear are Secondary Dense buttons.
+  - In the aside's target block, Use my recordings and Retry are Quiet buttons.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
