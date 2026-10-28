@@ -14,11 +14,11 @@ import { recapNumbers } from './practice/recap-numbers';
 import { createLibraryLoader } from './practice/library-loader';
 import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap } from './practice/types';
-import { resBandText } from './practice/resonance-unit';
+import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, takeLoadFailed, updateProvenance } from './practice/goal-bands';
+import type { PracticeSurface } from './practice/surface';
 import { announceReadout, liveOpts, makeGauge, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
 import { createTakeFigures } from './practice/take-figures';
 import { startupStatus, watchSavedAnalysis } from './practice/saved-analysis';
-import { bandReading } from './band-status';
 import * as SP from './session-plan-logic';
 import { prefs as P, type Preferences } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setClass, setText, svgEl } from './shared/dom-helpers';
@@ -108,17 +108,14 @@ let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
 const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
   setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
-const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands().target });
+const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands(state).target });
 const { renderSessionStats, renderTrace, idleGauges } = figures;
 const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
   endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
 const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
   confirmDownload: confirmPracticeDownload, updateExerciseInfo, applyActiveStage });
+const surface: PracticeSurface = { state, ui, targetSketch, setStatus };
 
-// The scoring bands in effect right now: the take's frozen pair while a take
-// is live or its recap pends, the live profile bands otherwise. state.take
-// is cleared only when the take's story fully resolves (clearSessionPanel),
-// so a recap still narrates the bands its samples were scored against.
 async function freezeTake() {
   const generation = ++takeGeneration;
   const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
@@ -135,18 +132,7 @@ async function freezeTake() {
   state.take = context;
   applyFeedbackMode();
   updateBands(state);
-  renderTargetAside();
-}
-
-function takeBands(): { target: L.Band | null; resonanceTarget: L.Band | null } {
-  if (!state.take) return { target: state.target, resonanceTarget: state.resonanceTarget };
-  const target = state.take.target;
-  const exercise = state.takeDefinition;
-  return {
-    target: exercise?.metric === 'pitch_hz' ? L.exerciseBand(exercise) : target.goal_low_hz !== null && target.goal_high_hz !== null
-      ? { low: target.goal_low_hz, high: target.goal_high_hz, direction: target.goal_direction ?? undefined } : null,
-    resonanceTarget: exercise?.metric === 'formant_dispersion_hz' ? L.exerciseBand(exercise) : state.takeResonanceTarget,
-  };
+  renderTargetAside(state, ui);
 }
 
 function persistExposure() {
@@ -164,30 +150,6 @@ function segmentAction(action: 'next' | 'previous' | 'finish') {
   persistExposure();
 }
 
-// The load-failure provenance for the same scope: while a take is live or
-// deciding, the recap must narrate the take's OWN story ("your target
-// couldn't load" vs "you target no band"), not whatever the latest refresh
-// did after the samples were already scored.
-function takeLoadFailed() {
-  return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
-}
-
-// The aside's goal band and resonance band: a take's frozen pair while it is live or its recap
-// pends, the profile's otherwise; quiet until the first load resolves.
-function renderTargetAside() {
-  if (!ui.targetText) return;
-  if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;
-  var bands = takeBands(), t = state.take?.target;
-  var goal = !t ? bands.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
-  ui.targetText.textContent = goal
-    ? Math.round(goal.low) + "–" + Math.round(goal.high) + " Hz"
-    : takeLoadFailed() ? "Couldn't load" : "Not targeted";
-  ui.resTargetText.textContent = bands.resonanceTarget
-    ? resBandText(bands.resonanceTarget, state.resonanceUnit)
-    : "Not targeted";
-  updateResUnitLabels();
-}
-
 // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
 // inside normal speech, pace the numeral/state so it stays readable, but
 // keep per-frame `raw` for the marker position so scales keep their instant
@@ -200,18 +162,10 @@ var pitchDisplay = L.createFeedbackDisplay({
   refreshMs: 150,
   // No band targeted → no verdict (the gauge's pill says "no band").
   stateFor: function (v) {
-    var reading = pitchReading(v);
+    var reading = pitchReading(state, v);
     return reading.state === "none" ? null : reading.state;
   },
 });
-// The live pitch against the take's band by the shared band-status rule. A pitch
-// exercise's tolerance widens the near reach, as it does for the take's scoring.
-function pitchReading(value: number | null) {
-  var exercise = state.take ? state.takeDefinition : null;
-  return bandReading("pitch", value, takeBands().target, "Hz", {
-    marginSt: state.targets.near_margins.pitch, tolerance: exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined,
-  });
-}
 // A faint "centre" marker alongside the live pitch needle: the running median
 // speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
 // live to show contour — but the training outcome is where the median sits,
@@ -236,38 +190,9 @@ var voicingGate = L.createVoicingGate(2);
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
 var GAUGE_DEFS = createGaugeDefs({
-  state, takeBands, pitchReading, pitchDisplay, dispersionDisplay,
+  state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay, dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
-// ── resonance display unit (display.resonance_unit) ──────────────────────────
-// The resonance gauge reads out formant dispersion in Hz by default (the
-// canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
-// never a 0–100 score) when the user picks it in Settings. Only presentation
-// changes — the gauge's axis stays in Hz. The spoken live-region readout
-// (ringReadout) shares these so it can't drift from the visible numeral+unit.
-function resonanceUnit() {
-  var prefs = P && P.get ? P.get() : null;
-  return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
-}
-// The aside's resonance-target section label names the unit on show.
-function updateResUnitLabels() {
-  if (!ui.resTargetLabel) return;
-  ui.resTargetLabel.textContent = state.resonanceUnit === "vtl_cm"
-    ? "Resonance target · vocal tract length"
-    : "Resonance target · formant dispersion";
-}
-// Re-apply the resonance unit to the already-built DOM after a Settings flip:
-// the gauges' units and band edges, the aside target line and its section label.
-// The live numeral picks up the new unit on the next packet (idle gauges read
-// "—"), so nothing here touches it.
-function applyResonanceUnit() {
-  state.gauges.forEach(function (g) { g.updateBand(); });
-  updateResUnitLabels();
-  if (ui.resTargetText) {
-    ui.resTargetText.textContent = state.resonanceTarget
-      ? resBandText(state.resonanceTarget, state.resonanceUnit) : "Not targeted";
-  }
-}
 
 // ── gauges ──────────────────────────────────────────────────────────────────
 function rebuildGauges() {
@@ -760,36 +685,12 @@ function build() {
 // it lacks is a script and an exercise contour to chase.
 var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
 
-// Where each band actually comes from: a saved Settings override ("your
-// custom band") or the goal profile's reference band, named. Honest
-// provenance — the bands here never derive from a single reading.
-var PROFILE_LABELS: Record<string, string> = {
-  feminine_reference: "feminine reference",
-  masculine_reference: "masculine reference",
-  androgynous_reference: "androgynous reference",
-  custom_tracking_only: "tracking-only",
-};
-
-function provenanceText(overridden: boolean, profileKey?: string) {
-  if (overridden) return "your custom band";
-  var label = profileKey ? PROFILE_LABELS[profileKey] : undefined;
-  return label ? "from your " + label + " profile" : "from your goal profile";
-}
-
-function updateProvenance() {
-  if (!ui.pitchProvenance) return;
-  var prefs = P && P.get ? P.get() : null;
-  var overrides = (prefs && prefs.target_overrides) || {};
-  ui.pitchProvenance.textContent = provenanceText(overrides.pitch?.low != null, state.goalProfile);
-  ui.resProvenance.textContent = provenanceText(!!overrides.resonance, state.goalProfile);
-}
-
 function loadProfileName() {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     state.goalProfileChosen = cfg.goal_profile_chosen;
-    updateProvenance();
+    updateProvenance(state, ui);
     if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     if (!cfg.goal_profile_chosen) return loadGoalChoices();
@@ -829,10 +730,10 @@ function chooseGoal(profileKey: string) {
   application.updateConfig({ goal_profile: profileKey }).then(function (cfg) {
     state.goalProfile = cfg.goal_profile;
     state.goalProfileChosen = cfg.goal_profile_chosen;
-    updateProvenance();
+    updateProvenance(state, ui);
     loadExercises(true);
     // The targets come from the profile just saved; reveal once they load.
-    return loadTarget().then(function () {
+    return loadTarget(surface).then(function () {
       if (isActive()) showLoader(false);
     });
   }, function (err: unknown) {
@@ -988,7 +889,7 @@ function advanceStage() {
 function contourMetricRange(exercise: Exercise | null) {
   return exercise && exercise.metric === "formant_dispersion_hz"
     ? { min: RES_MIN, max: RES_MAX }
-    : L.pitchRange(L.exerciseBand(exercise) || takeBands().target);
+    : L.pitchRange(L.exerciseBand(exercise) || takeBands(state).target);
 }
 
 // Re-arm the live contour for the current selection and tell the registered
@@ -1089,7 +990,7 @@ function clearSessionPanel() {
   state.feedbackMode = savedFeedbackMode(P.get());
   applyFeedbackMode();
   updateBands(state);
-  renderTargetAside();
+  renderTargetAside(state, ui);
   renderTrace(null);
   ui.voicedText.textContent = "—";
   ui.voicedUnit.textContent = "%";
@@ -1323,7 +1224,7 @@ function resetTransport(msg: string) {
     state.feedbackMode = savedFeedbackMode(P.get());
     applyFeedbackMode();
     updateBands(state);
-    renderTargetAside();
+    renderTargetAside(state, ui);
   }
   ui.exerciseSelect.disabled = false;
   pitchDisplay.reset();
@@ -1380,7 +1281,7 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
   // No band targeted → no dwell tally. The tally scores against the take's
   // frozen band (takeBands), never the live profile band a mid-take refresh
   // may have moved.
-  var scoringBands = takeBands();
+  var scoringBands = takeBands(state);
   if (voiced) {
     state.voicedS += frameS;
   }
@@ -1502,7 +1403,7 @@ async function finishSession(notice = "Stopped.") {
   // band is the take's frozen pair (takeBands) — the same one every packet
   // was tallied against — not whatever the profile says by Stop time.
   var takeExercise = state.take && state.takeDefinition;
-  var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands().target;
+  var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands(state).target;
   var summary = L.summarize(
     state.pitchSamples,
     state.dispersionSamples,
@@ -1596,7 +1497,7 @@ async function finishSession(notice = "Stopped.") {
   }
 
   // Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
-  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(), clock(state.voicedS), takeBands());
+  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), clock(state.voicedS), takeBands(state));
   decision.resetRatingGate(clock(durationS) + " practiced", numbers.share, numbers.render);
   var quality = L.takeQuality({
     durationS: durationS,
@@ -1651,49 +1552,6 @@ function summaryPayload(s: Recap) {
   };
 }
 
-// ── target bands from the effective profile (the loop) ─────────────────────
-function loadTarget() {
-  return application.getTargets().then(function (data) {
-    state.targets = structuredClone(data);
-    state.targetLoadFailed = false;
-    state.targetLoaded = true;
-    var t = data && data.targets && data.targets.pitch;
-    if (t && t.low != null && t.high != null) {
-      state.target = { low: t.low, high: t.high, direction: data.target_directions && data.target_directions.pitch };
-    } else {
-      // A tracking-only profile targets no pitch band: say so, the same way
-      // resonance does, AND clear the band itself so no arc, verdict, tally,
-      // or saved record can score against a band the user never set. (Also
-      // the profile-switch path: a band loaded last visit must not survive a
-      // switch to tracking-only.)
-      state.target = null;
-    }
-    var rt = data && data.targets ? data.targets.resonance : null;
-    state.resonanceTarget = rt && rt.low != null && rt.high != null
-      ? { low: rt.low, high: rt.high }
-      : null;
-    // The aside and arcs render through the take-scoped view: mid-take
-    // this refresh updates the PROFILE state above but the display keeps
-    // narrating the frozen pair the samples are scored against.
-    renderTargetAside();
-    updateBands(state);
-    targetSketch.render();
-  }).catch(function (err) {
-    // Every verdict on this surface — gauge pills, trace colour, the saved
-    // record's % in the target band — is computed against these bands, so a failed
-    // refresh must keep the last good bands (not silently null resonance)
-    // and say so where the user can see it. The flag lets the recap tell
-    // "your target couldn't load" apart from "you target no band" — with no
-    // band at all there are NO defaults: the take simply runs unscored.
-    state.targetLoadFailed = true;
-    console.warn("Practice target load failed; keeping the current band.", err);
-    renderTargetAside();
-    setStatus(state.target
-      ? "Couldn't refresh your target band — scoring against the last loaded band."
-      : "Couldn't load your target band — this take won't score pitch against a band.");
-  });
-}
-
 // Load recent practice records so the recap can show a "vs your recent
 // average" delta. Best-effort — a failure never blocks the surface — but
 // tracked: the recap must render "couldn't load", not the factually wrong
@@ -1740,11 +1598,11 @@ function activate() {
     // visit in case a band was edited in Settings.
     showLoader(false);
     updateBands(state);
-    loadTarget();
+    loadTarget(surface);
     loadExercises();
     loadProfileName();
     loadPracticeRecords();
-    updateProvenance();
+    updateProvenance(state, ui);
     return;
   }
   // First visit: hold the loader until prefs (which gauges to show, applied by
@@ -1759,12 +1617,12 @@ function activate() {
     if (revealed) return;
     revealed = true;
     updateBands(state); // draw the real band arc on the prefs-resolved gauges
-    updateProvenance();
+    updateProvenance(state, ui);
     state.ready = true;
     if (isActive()) showLoader(false);
   }
   var prefs = P.load();
-  Promise.allSettled([prefs, loadTarget(), loadProfileName()]).then(reveal);
+  Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
 function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
@@ -1796,7 +1654,7 @@ window.addEventListener("hashchange", function () {
 // wherever it changes — boot load, this surface's picker, or another tab.
 if (P && P.subscribe) {
   P.subscribe(function (prefs) {
-    updateProvenance(); // override edits change the band's provenance line
+    updateProvenance(state, ui); // override edits change the band's provenance line
     // Follow the saved feedback mode (this surface's control, boot, or another tab).
     if (!state.take) state.feedbackMode = savedFeedbackMode(prefs);
     applyFeedbackMode();
@@ -1805,7 +1663,7 @@ if (P && P.subscribe) {
     var unit = resonanceUnit();
     if (unit !== state.resonanceUnit) {
       state.resonanceUnit = unit;
-      if (ui.gaugesRow) applyResonanceUnit();
+      if (ui.gaugesRow) applyResonanceUnit(state, ui);
     }
     var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
     if (fields.join(",") === state.gaugeFields.join(",")) {
@@ -1830,7 +1688,7 @@ export const practiceTestHooks = {
   renderLive: renderLive,
   applyFeedbackMode: applyFeedbackMode,
   watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
-  renderTargetAside: renderTargetAside,
+  renderTargetAside: () => renderTargetAside(state, ui),
   freezeTake: freezeTake,
   segmentAction,
   state: state,
