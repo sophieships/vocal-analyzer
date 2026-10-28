@@ -23,9 +23,10 @@ async function write(path, contents) {
 // capture and for opening a saved report: the version check, starting a live session with the
 // requested configuration, whose packet calls return no packets (with `voiced`, a voiced 200 Hz
 // frame for each of the first ten calls, so a take has a pitch and its recap offers Save), and
-// presenting a report, which returns it unchanged. Any other Python, such as the practice
-// targets, fails. Its WebAssembly memory is one 64 KiB page, well under the size at which the
-// scheduler retires a worker.
+// presenting a report, which returns it unchanged. With `exercises` (the catalog's exercise
+// libraries by goal profile), it also answers the exercise library with the one for the request's
+// goal profile. Any other Python, such as the practice targets, fails. Its WebAssembly memory is
+// one 64 KiB page, well under the size at which the scheduler retires a worker.
 //
 // A voiced 200 Hz realtime packet for each of the first ten chunks of a session, then none: the
 // take has a pitch, and the page then repaints no more than for an unvoiced take.
@@ -35,7 +36,7 @@ const VOICED_PACKET = `index => {
     input: { sample_count: 1600, duration_s: 0.1, rms: 0.1, peak: 0.3, clipping_fraction: 0 },
     frame: { timestamp_s: t, duration_s: 0.1, voiced: true, confidence: 'high', f0_hz: 200, rms_dbfs: -18 } }];
 }`;
-const fakePyodide = voiced => `export async function loadPyodide() {
+const fakePyodide = (voiced, exercises) => `export async function loadPyodide() {
   const globals = new Map();
   return {
     FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
@@ -52,6 +53,7 @@ const fakePyodide = voiced => `export async function loadPyodide() {
         return { get: index => started[index], destroy() {} };
       }
       if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
+      ${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },
@@ -67,15 +69,17 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and live capture runs;
-// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks.
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false } = {}) {
+// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks,
+// and with `exercises` the runtime answers the exercise library, so Home shows its Next card.
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false, exercises = false } = {}) {
+  const libraries = exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
   const contents = {
     'pyodide/pyodide.asm.wasm': Buffer.alloc(assetBytes, fill), 'wheel.whl': Buffer.alloc(assetBytes, fill), 'application.zip': Buffer.alloc(assetBytes, fill),
     'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
     ...pyodide && {
-      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': fakePyodide(voiced),
+      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': fakePyodide(voiced, libraries),
       'pyodide/python_stdlib.zip': Buffer.alloc(10, fill), 'pyodide/pyodide-lock.json': '{}', 'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
     },
   };

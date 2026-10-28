@@ -347,6 +347,11 @@
     margin: 0 auto;
     padding: 0 1.5rem;
   }
+  @media (max-width: 639px) {
+    #analyzer-view .dashboard {
+      padding: 0 var(--gutter);
+    }
+  }
   #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main {
     display: none;
   }

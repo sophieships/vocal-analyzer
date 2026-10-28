@@ -1,11 +1,24 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
-// Glance and Blind displays and its aside's alignment, the sticky header and its phone states, the
-// tab bar's circle, disabled ghost buttons, and keyboard access to Home's upload control.
-// phone-layout.spec.mjs covers the phone layout of every route. Runs against the assembled browser
-// release (see README.md).
+// Glance and Blind displays and its aside's alignment, disabled ghost buttons, keyboard access to
+// Home's upload control, Home's deltas at each width, and the phone folds of Home and the Studio
+// reading. shell-layout.spec.mjs covers the header and the tab bar, and phone-layout.spec.mjs the
+// phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import { chooseFeminineReference } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site } from './releases.mjs';
+import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showHomeReferences, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
+import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
+
+// The phone folds are set on a 390 x 844 iPhone 13 Pro (HOME.md and STUDIO.md, "Fold target"). Each
+// case is the CSS viewport #1085 measured in the iOS 26.1 Simulator, the same in all 3 loads. In
+// the installed app the tab bar adds the 34 px home-indicator inset to its 84 px, which Playwright
+// cannot apply, so that viewport is the measured innerHeight less 34 px. Page zoom at 125 % applies
+// in the installed app as in Safari and divides the CSS viewport by 1.25 (390 / 1.25 = 312 px wide);
+// Dynamic Type changes neither.
+const INSTALLED = { width: 390, height: 763 }; // innerHeight 797, tab bar top 679
+const INSTALLED_125 = { width: 312, height: 604 }; // innerHeight 638, tab bar top 520
+const SAFARI = { width: 390, height: 699 }; // innerHeight 699, tab bar top 615
+const SAFARI_125 = { width: 312, height: 559 }; // innerHeight 559, tab bar top 475
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
@@ -39,19 +52,6 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   await expect(gauge).toBeVisible();
   await expect(readout).toBeVisible();
   await expect(card).toBeHidden();
-});
-
-test('the header stays at the top of the viewport while the page scrolls', async ({ page }) => {
-  await skipWithoutFileSystem(page);
-  await page.setViewportSize({ width: 1280, height: 360 });
-  await page.goto('/#home');
-  await expect(page.locator('#home-view [data-block="recordings"]')).toBeVisible();
-  await page.mouse.wheel(0, 400);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const header = page.locator('body > header.va-header');
-  expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
-  expect((await header.boundingBox()).height).toBe(64);
-  await expect(page.locator('body > nav.va-tabbar')).toBeHidden();
 });
 
 // Runs in every engine, WebKit included: it needs no application store.
@@ -100,107 +100,6 @@ test('hovering a disabled ghost button leaves it unlit, while an enabled one lig
   };
   expect(await lit('ghost-enabled')).toEqual({ border: true, background: true });
   expect(await lit('ghost-disabled')).toEqual({ border: false, background: false });
-});
-
-// At rest the phone header shows the wordmark and the theme toggle. When the page's heading
-// scrolls under it, it collapses to 48 px on surface 1 with the page name, and the bars that
-// dock under it follow. Settings is tall enough to scroll only once it has read the saved
-// settings, which needs the origin private file system.
-test('at phone width the header collapses to the page name once the heading scrolls under it', async ({ page }) => {
-  await skipWithoutFileSystem(page);
-  await page.setViewportSize({ width: 375, height: 667 });
-  await page.goto('/#settings');
-  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  const header = page.locator('body > header.va-header');
-  await expect(header).toHaveAttribute('data-state', 'rest');
-  expect((await header.boundingBox()).height).toBe(56);
-  await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeVisible();
-  await expect(header.getByRole('link', { name: 'Settings' })).toBeHidden();
-  await page.mouse.wheel(0, 600);
-  await expect(header).toHaveAttribute('data-state', 'scrolled');
-  expect((await header.boundingBox()).height).toBe(48);
-  await expect(header.getByText('Settings', { exact: true })).toBeVisible();
-  await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeHidden();
-  const background = await header.evaluate(node => getComputedStyle(node).backgroundColor);
-  const surface1 = await page.evaluate(() => {
-    const probe = document.body.appendChild(document.createElement('i'));
-    probe.style.background = 'var(--surface-1)';
-    const color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    return color;
-  });
-  expect(background).toBe(surface1);
-  expect(await header.evaluate(node => getComputedStyle(node).borderBottomWidth)).toBe('0px');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(header).toHaveAttribute('data-state', 'rest');
-});
-
-// The circle reads Practice off Practice and opens it ready: the microphone opens only from
-// the page that shows the gauge, after Start.
-test('the tab bar circle opens Practice from Home without starting the microphone', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.e2eMicrophoneRequests = 0;
-    const devices = navigator.mediaDevices;
-    if (!devices) return;
-    const request = devices.getUserMedia.bind(devices);
-    devices.getUserMedia = (...args) => { window.e2eMicrophoneRequests += 1; return request(...args); };
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#home');
-  await expect(page.locator('#home-view')).toBeVisible();
-  const tabs = page.locator('body > nav.va-tabbar');
-  await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
-  await expect(page).toHaveURL(/#practice$/);
-  await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
-  await expect(tabs.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
-  expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);
-});
-
-test('the page follows the text size set in the browser', async ({ page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'Only Chromium lets a test change the default text size');
-  const devtools = await page.context().newCDPSession(page);
-  await devtools.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
-  await page.goto('/#home');
-  const home = page.locator('body > header.va-header nav').getByRole('link', { name: 'Home', exact: true });
-  // The header's links are 1rem, up to 20 px.
-  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(20);
-});
-
-// A larger text size widens the header's type; at tablet widths and 125% text every header
-// control stays inside the window, and the current page is underlined.
-test('at tablet width and 125% text the header shows every control without scrolling', async ({ page }) => {
-  for (const width of [700, 768]) {
-    await page.setViewportSize({ width, height: 740 });
-    await page.goto('/#studio');
-    await page.addStyleTag({ content: ':root { font-size: 125% !important; }' });
-    const header = page.locator('body > header.va-header');
-    expect(await header.locator('.va-header__inner').evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
-    const controls = [
-      ...['Home', 'Studio', 'Practice'].map(name => [name, header.getByRole('link', { name, exact: true })]),
-      ['theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })],
-      ['Settings', header.getByRole('link', { name: 'Settings', exact: true })],
-    ];
-    for (const [name, control] of controls) {
-      const { x, width: controlWidth, height } = await control.boundingBox();
-      expect(x + controlWidth, `${name} at ${width} px`).toBeLessThanOrEqual(width);
-      expect(height, `${name} at ${width} px`).toBeGreaterThanOrEqual(44);
-    }
-  }
-});
-
-// The current page's link is underlined and marked for assistive technology; on Settings,
-// which the gear opens, no link is current.
-test('at desktop width the header underlines the current page and none on Settings', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const nav = page.locator('body > header.va-header nav');
-  for (const [hash, name] of [['#home', 'Home'], ['#studio', 'Studio'], ['#practice', 'Practice'], ['#settings', null]]) {
-    await page.goto(`/${hash}`);
-    await expect(nav.locator('[aria-current="page"]'), hash).toHaveCount(name ? 1 : 0);
-    if (!name) continue;
-    const link = nav.getByRole('link', { name, exact: true });
-    await expect(link).toHaveAttribute('aria-current', 'page');
-    expect(await link.evaluate(node => getComputedStyle(node).textDecorationLine), hash).toBe('underline');
-  }
 });
 
 test('at phone width a running analysis shows its status and Cancel, and the header does not overflow', async ({ page }) => {
@@ -317,4 +216,72 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
   // Inside the picker's card.
   expect(pillBox.x).toBeGreaterThanOrEqual(picker.x);
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(picker.x + picker.width);
+});
+
+// The phone folds (#1085): at the top of Home and of a Studio reading, what must show above the tab
+// bar, or above the player docked on it. The release's fixture runtime presents a saved report
+// unchanged and answers the exercise library with the catalog's, so Home has its Next row.
+// Each fit below that overruns is marked failing with its overrun, measured in Chromium, until the
+// layout fits.
+test.describe('the phone folds', () => {
+  let server;
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
+  test.afterAll(async () => { await server?.close(); });
+
+  // Home's reference ranges start off (HOME.md); with them on, the provenance caption gains the
+  // honesty line.
+  for (const [name, viewport, references, overrun] of [
+    ['at 100 % with reference ranges off', INSTALLED, false, ''],
+    ['at 100 % with reference ranges on', INSTALLED, true, "The Next row's Start button ends 28 px under the tab bar"],
+    ['at 125 % zoom with reference ranges off', INSTALLED_125, false, "The Next row's Start button ends 191 px under the tab bar and standing 3 31 px"],
+  ]) {
+    test(`Home installed ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
+      if (overrun) test.fail(true, overrun);
+      await openFoldHome(page, server.url, viewport);
+      await showHomeReferences(page, references);
+      expect(await homeFoldProblems(page)).toEqual([]);
+    });
+  }
+
+  // The seeded recordings share one report, so every metric is steady.
+  test('Home shows its deltas once at each width: one line under the standings on a phone, a delta under each standing on a wider screen', async ({ page }) => {
+    await openFoldHome(page, server.url, INSTALLED);
+    const line = page.locator('#home-view').getByText('Since last time: pitch, resonance and expressiveness steady.', { exact: true });
+    const each = page.locator('#home-view').getByText('steady since last time', { exact: true });
+    await expect(line).toBeVisible();
+    await expect(each).toHaveCount(3);
+    await expect(each.filter({ visible: true })).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(line).toBeHidden();
+    await expect(each.filter({ visible: true })).toHaveCount(3);
+  });
+
+  for (const [name, viewport] of [['at 100 %', SAFARI], ['at 125 % zoom', SAFARI_125]]) {
+    test(`Home in Safari ${name} scrolls, and scrolled to the end its last row ends above the tab bar`, async ({ page }) => {
+      await openFoldHome(page, server.url, viewport);
+      expect(await hiddenUnderTabBar(page)).toEqual([]);
+      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    });
+  }
+
+  // On a phone the reference ranges draw inside the hero track and their words are in the honesty
+  // line, so turning them on moves none of the three scales.
+  for (const [name, viewport, references, overrun] of [
+    ['at 100 %', INSTALLED, 'off', ''],
+    ['at 100 %', INSTALLED, 'on', ''],
+    ['at 125 % zoom', INSTALLED_125, 'off', 'The second hero scale ends 101 px under the player and the third 230 px'],
+  ]) {
+    test(`the Studio reading installed ${name} with reference ranges ${references}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
+      if (overrun) test.fail(true, overrun);
+      await openFoldReading(page, server.url, viewport);
+      await showReadingReferences(page, references === 'on');
+      expect(await readingFoldProblems(page)).toEqual([]);
+    });
+  }
+
+  test('the Studio reading in Safari at 100 % scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar', async ({ page }) => {
+    await openFoldReading(page, server.url, SAFARI);
+    await showReadingReferences(page, false);
+    expect(await thirdScaleRevealProblems(page)).toEqual([]);
+  });
 });

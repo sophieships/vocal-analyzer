@@ -1,4 +1,4 @@
-# Vocal Analyzer — design system: band-scale, components and shell (Session 0, §4–6)
+# Vocal Analyzer — design system: band-scale and components (Session 0, §4–5)
 
 Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 
@@ -7,7 +7,7 @@ Part of the Session 0 design system; [DESIGN.md](DESIGN.md) is the index.
 The one idiom for "my value against my band". Parts, in drawing order:
 
 1. **Rail** — the full scale, surface.2, rounded.
-2. **Reference underlay** (optional) — three steps at ref.1/2/3 just below the rail, with words at hero size only. Pitch and resonance only; expressiveness never has one, because its ranges are not gendered.
+2. **Reference underlay** (optional) — three steps at ref.1/2/3 just below the rail, with words at hero size only, and not on phones, where the honesty line names the steps. Pitch and resonance only; expressiveness never has one, because its ranges are not gendered.
 3. **Band** — the person's band as a lozenge on the rail: surface.2 with a 1 px inset `line` edge; **filled with status.in.fill and no edge when the value is inside**. Edge numbers in label style under each end (card and hero sizes).
 4. **Connector** — a 2 px line from the dot to the nearest band edge when the value is outside: status.near colour within the near margin, status.out beyond it. Its length *is* the distance.
 5. **Dot** — the value, a circle in the metric hue with a surface.1 ring so it separates from the band.
@@ -25,7 +25,7 @@ The one idiom for "my value against my band". Parts, in drawing order:
 |---|---|---|---|---|---|---|---|
 | Inline | list rows | 24 px | 4 | 10 | 12 (2 ring) | no | no |
 | Standing (was "card") | Home standings, Practice recap, Studio cells — on the page, not in a card | 48 px | 6 | 16 | 18 (3 ring) | yes | 5 px, no words |
-| Hero | Studio reading | 72 px | 8 | 26 | 30 (3 ring) | yes, 14 px | 8 px, with words |
+| Hero | Studio reading; below 640 px the Standing track, rail, band, dot and underlay | 72 px | 8 | 26 | 30 (3 ring) | yes, 14 px | 8 px, with words |
 
 **Live variant (Practice).** The same parts stood upright, filling the screen. Compared for a phone at arm's length:
 
@@ -61,26 +61,3 @@ All interactive controls are 44 px tall (40 px in dense rows), radius 12; cards 
 - **Chips / tags.** 28 px, surface.2 and text.2 for types and states ("Practice", "Analyzing…", "Experimental"); status chips in status fill/ink; metric chips carry a dot in the metric hue. Chips describe, never judge.
 - **Delta.** Shape and colour together: an arrow pointing into a small lozenge (toward, sage), out of it (away, dusk), or a dash (steady, stone), followed by words: "11 Hz toward your band since last time", "4 Hz further from your band", "steady". Compares distance to the band, never raw up/down.
 - **Charts (canvas and SVG, both themes).** Lines: metric line token, 2.5 px, round joins; uncertain pitch is a gap. Practice series: same hue, dashed 5/5, hollow dots; the latest reading is the larger dot. Band: one neutral lane (`band.lane`), radius 6, with 1 px solid text.3 edges at its low and high value (plan v2, approved 2026-10-28), edge numbers at the right in text.3 — drawn for every metric with a band, resonance included. The Studio timeline lanes and Compare keep their own fill until they are redesigned and draw the same edges (`web/app/components/band-lane.ts`). Value axis: the band-scale's scale rule (§4), so values outside the band stay on the plot; a value beyond the domain clamps to its edge (the dot carries `data-overflow`). Without a band the axis extends to the values drawn plus a tenth of their spread on each side, and the right edge names the lowest and highest value. Reference underlay: three horizontal steps at ref.1/2/3 behind the band with words at the right, only when coding is on, and never for expressiveness. Playhead: text.1, 2 px, 12 px triangle at the top; click or ←/→ seek ±1 s, Shift ±5 s, the same on every surface. Axes: one baseline in `line`, no gridlines, y numbers inside the plot at the right (so the left edge is flush at 390 px), time as m:ss. Legend: line samples with words on the title row, only when two series are present. Transcript words: surface.2 boxes, the current word at accent 20–25 %. Compare: the newer take at full strength, the older in the same hue at opacity 0.45 (`--chart-older-take-alpha`) — never a second hue. Vowel charts: everything derived from formants in the resonance hue; categories are labels, not colours. Motion: playhead and live trace only; reduced motion steps the playhead at 4 Hz.
-
----
-
-## 6. App shell
-
-**Wordmark and icon.** "Vocal Analyzer" in the text face at 600, −0.01 em. The icon is three rounded bars in accent.on on an ink rounded square (radius 9/32; white bars on near-black in dark, the reverse in light): a value with its band either side — the band-scale, not a waveform. It works at 16 px.
-
-**Desktop (1280).** Header 64 px: wordmark, then Home · Studio · Practice as text links with the link underline (`--underline-thickness` at `--underline-offset`) in ink on the current one, which also carries `aria-current="page"` (none is current on Settings, which the gear opens); at the right, the theme toggle (sun/moon icon button) and Settings (gear). Practice is reached from the nav and from the "Next" card on Home — there is no second header button. Page frame: content max 1120 px, gutters 80 at 1280 (32 below 1024), a 12-column grid with 24 px gaps. Vertical rhythm: 32 px from header to first section, 40 between sections, 56 between the three standings, 24 between cards, 20–22 inside cards, 4 px base. Home's standings are one instrument in one row on the page, the trend sits on the page beside the Next card, and the recordings are rows.
-
-**Phone (390).** Header 56 px: wordmark at the left, theme toggle at the right. It has four states (`data-state` on `.va-header`):
-
-- **Rest:** wordmark and theme toggle.
-- **Scrolled:** once the page's `h1` passes under the header, 48 px on `--surface-1` with the page name in place of the wordmark.
-- **Back:** a sub-page (Studio's reading, a Settings sub-page) shows a chevron with the parent's name ("Library"), the sub-page's title, and at most two trailing icon actions. The button is named "Back to <parent>"; under 20 rem of header the parent's name hides and the chevron stays.
-- **Running:** Practice puts the exercise and feedback chips in the header's slot; the wordmark and the toggle give way to them.
-
-The states are set through `shell.setBack()` and `shell.setHeaderSlot()` (`web/app/shell.ts`); a slot wins over Back, and Back over Scrolled. The three standings stack on the page with 22 px between them; Next is a card below. Bottom tab bar 84 px (plus safe area): Home · Studio · **centre circle** · Settings (Session 5, SYSTEM-STATES.md §5). The centre circle is a raised 60 px ink circle: it reads Practice and opens Practice on Home, Studio and Settings, and reads Start on Practice, where it is Practice's Start: on phones Practice draws no Start of its own. A surface sets the circle with `shell.setActionCircle({label, name?, icon, onActivate})`. Gutters 16; cards full width; one column. While a take runs, the tab bar is replaced by the transport (elapsed time, a 72 px Stop, the input level and "Recording") and the header reduces to the exercise as a label and the feedback chip — chrome recedes.
-
-**Theme.** Follows the system by default; the toggle in the header overrides and the choice also lives in Settings › Display. Settings is the gear at the top right on desktop and the Settings tab on phones; it opens as a page (desktop) or full-height sheet (phone) with Targets first.
-
-**Help and Benchmarks.** Both are rows in Settings → More settings (phone) and in the desktop Settings index; Benchmarks shows only in the installed app, which serves them. The app has no footer (Sophie, 2026-10-24 on #899). The browser build's "Source code and licenses" and "Notices" links, which its licence requires on every page, are a caption line at the end of every page (`#release-links`), not a footer.
-
-**Offline chip.** While the browser reports no connection, a neutral "Offline" chip with the wifi-off icon sits before the theme toggle, on both sizes. Pressing it dispatches `va-offline-notice` so the offline notice can open again.
