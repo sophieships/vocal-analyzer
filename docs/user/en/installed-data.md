@@ -24,9 +24,30 @@ When speaker similarity is installed, each session also stores a speaker embeddi
 
 ## Back up and move
 
-With the server running, open `http://127.0.0.1:8642/api/v1/backup` in your browser (use your own port if you changed it). It downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`, the same kind of file the browser version's **Export backup** makes. It holds every saved session with its recording and result, every recording whose analysis failed, was cancelled or hadn't finished, your preferences (bands, layouts and display settings), your goal, gender coding and analysis defaults, your speaker references and the sessions' speaker embeddings, and your practice records. It doesn't hold the Whisper model choice, the access key or downloaded models. The browser version imports the file with **Import backup**. A backup can be up to 2 GiB, and each recording in it up to 128 MiB.
+With the server running, open `http://127.0.0.1:8642/api/v1/backup` in your browser (use your own port if you changed it). It downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`, the same kind of file the browser version's **Export backup** makes. It holds every saved session with its recording and result, every recording whose analysis failed, was cancelled or hadn't finished, your preferences (bands, layouts and display settings), your goal, gender coding and analysis defaults, your speaker references and the sessions' speaker embeddings, and your practice records. It doesn't hold the Whisper model choice, the access key or downloaded models. The browser version imports the file with **Import backup**, and another installed app restores it as described below. A backup can be up to 2 GiB, and each recording in it up to 128 MiB.
 
-The file contains recordings of your voice, so treat it as private. The server writes it into `backup-staging` in the data folder first, so the data folder's disk needs room for a second copy of your recordings; the copy is removed when the download ends or stops. One backup runs at a time; a second request while one runs gets an error asking you to try again.
+The file contains recordings of your voice, so treat it as private. The server writes it into `backup-staging` in the data folder first, so the data folder's disk needs room for a second copy of your recordings; the copy is removed when the download ends or stops. One backup or restore runs at a time; a second request while one runs gets an error asking you to try again.
+
+### Restore a backup
+
+The installed app restores a backup from either version through its API; Settings has no button for it. Check what a restore would do first, then restore, from the folder that holds the file:
+
+```sh
+curl -F file=@vocal-analyzer-backup-2026-10-28.vab "http://127.0.0.1:8642/api/v1/backup/restore?dry_run=true"
+curl -F file=@vocal-analyzer-backup-2026-10-28.vab http://127.0.0.1:8642/api/v1/backup/restore
+```
+
+Both answer with the number of sessions, unfinished analyses, practice records and speaker references the restore adds (`added`) and skips because they are already here (`skipped`), and the preferences and settings it replaces (`replaced`). The first changes nothing.
+
+A restore never replaces a recording. It adds the sessions, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, gender coding and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
+
+To undo the last restore, which removes what it added and puts your preferences and settings back:
+
+```sh
+curl -X POST http://127.0.0.1:8642/api/v1/backup/restore/undo
+```
+
+A server with an access key needs it on these requests, in an `X-Vocal-Auth` header ([Remote access](/docs/remote-access)).
 
 To copy everything instead, including `config.toml`, copy the data and config folders while the server is stopped. Named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
 
