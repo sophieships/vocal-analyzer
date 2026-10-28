@@ -8,6 +8,7 @@ import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
 import { pitchReading, takeBands } from './goal-bands';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN } from './live-gauges';
 import { registry } from './registry';
+import { renderSessionHeader } from './session-ladder';
 import type { LiveReadouts, PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
@@ -166,7 +167,7 @@ export function renderLive(surface: PracticeSurface) {
   // never reads more than the clock.
   var nowMs = Date.now();
   var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
-  var elapsedS = state.voiceStartMs ? (nowMs - state.voiceStartMs) / 1000 : 0;
+  var elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
     elapsedS: elapsedS,
     inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
@@ -180,6 +181,7 @@ export function renderLive(surface: PracticeSurface) {
   // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
   // unless a drill/phrase contour is armed for this exercise.
   renderExerciseContour(state.contour, ui);
+  renderSessionHeader(state, ui, nowMs);
   registry.call('onRenderLive', state);
 }
 

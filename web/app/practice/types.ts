@@ -9,6 +9,7 @@ import type { transport } from '../components/transport';
 import type { ActionCircleConfig } from '../components/action-circle';
 import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
+import type { sessionHeader } from './session-header';
 import type { targetLine } from './target-line';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
@@ -108,16 +109,17 @@ export interface PracticeUI {
   gaugePanel: HTMLDivElement;
   savedNoteText: HTMLSpanElement;
   savedNote: HTMLParagraphElement;
-  sessionEntryTitle: HTMLSpanElement;
+  /** Free practice's entry to today's session. */
   sessionEntryBtn: HTMLButtonElement;
-  stepPrev: HTMLButtonElement;
-  stepNext: HTMLButtonElement;
-  stepPips: HTMLSpanElement;
-  stepLabel: HTMLSpanElement;
-  stepMeta: HTMLSpanElement;
-  freePracticeLink: HTMLButtonElement;
-  stepper: HTMLSpanElement;
-  sessionControls: HTMLSpanElement;
+  /** The guided session's block above the picker: the session header and the locked chip. */
+  sessionBlock: HTMLDivElement;
+  sessionHeader: ReturnType<typeof sessionHeader>;
+  /** The session header the Running header carries on a phone while a guided take runs. */
+  runningSessionHeader: ReturnType<typeof sessionHeader>;
+  /** "Blind for this stage", on a guided stage that forces Blind. */
+  stageLock: HTMLElement;
+  /** The active stage's kind and length under the picker's title: "Drill, 2 min". */
+  stageCaption: HTMLParagraphElement;
   sessionContext: HTMLParagraphElement;
   sketchBlock: HTMLDivElement;
   sketchButtons: Record<string, HTMLButtonElement>;

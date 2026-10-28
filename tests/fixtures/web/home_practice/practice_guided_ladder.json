@@ -25,5 +25,5 @@
     }
   },
   "practice": { "packets": [] },
-  "clicks": [".session-entry"]
+  "clicks": [".va-exercise-picker > .va-btn"]
 }

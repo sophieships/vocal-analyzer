@@ -221,31 +221,27 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
 
-def test_practice_guided_session_enters_from_the_transport_pill(
+def test_practice_guided_session_enters_from_the_entry_button(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """A server session_plan renders the 'Today's session' entry pill in the
-    transport bar; the scenario clicks it, which swaps the exercise select for
-    the compact stepper: stage 1/4 (the warmup) active, four progress pips,
-    the plan narrative in the sidebar, and the exit-to-free control. Entering
+    """A server session_plan renders the "Today's session is ready" entry button under the
+    exercise picker; the scenario clicks it, which shows the session header above the picker:
+    a Stepper of the four stages with the warmup current, and one button that opens the session
+    sheet. The picker captions the stage and the sidebar carries the plan narrative. Entering
     also arms the active stage's exercise.
     """
     dom = scenario_dom(rendered_scenarios, "practice_guided_ladder.json")
-    assert 'data-block="session_plan"' in dom, "session controls block missing"
-    assert "Today's session" in dom, "entry pill label missing"
-    # The click entered guided mode: the stepper shows the active stage.
-    assert "1/4 · Warmup — straw hum" in dom, "stepper label missing the active stage"
-    assert dom.count('class="step-pip step-pip-') == 4, "expected four progress pips"
-    assert 'class="step-pip step-pip-active"' in dom, "the first pip should be active"
-    assert dom.count('class="step-pip step-pip-upcoming"') == 3, "remaining pips upcoming"
-    assert 'aria-label="Previous stage"' in dom and 'aria-label="Next stage"' in dom
-    # The plan narrative (title + rationale) lands in the sidebar context.
-    assert "Bright &amp; steady" in dom or "Bright & steady" in dom, "plan title missing"
+    assert 'data-block="session_plan"' in dom, "session block missing"
+    states = re.findall(r'class="va-stepper__step" data-state="(\w+)"', dom)
+    assert states == ["current", "upcoming", "upcoming", "upcoming"]
+    assert '<span class="va-stepper__label">Warmup — straw hum</span>' in dom
+    assert '<button aria-haspopup="dialog" class="va-session-header__open" type="button">' in dom
+    assert '<span class="va-session-header__title">Today\'s session</span>' in dom
+    assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
+    assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
+    assert '<h2 class="va-exercise-picker__title">Warmup — straw hum</h2>' in dom, "stage not armed"
+    assert "Bright &amp; steady — resonance" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
-    # The warmup stage's meta rides the stepper.
-    assert "warmup · 2 min" in dom, "active stage meta missing"
-    # The escape hatch is present.
-    assert "exit to free practice" in dom, "exit-to-free control missing"
 
 
 def test_practice_carryover_stage_forces_blind_over_saved_guide(
@@ -257,6 +253,12 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
     control (disabled buttons) so the fade cannot be toggled back mid-stage."""
     dom = scenario_dom(rendered_scenarios, "practice_carryover_blind.json")
     assert 'data-fb="blind"' in dom, "carryover stage did not force blind"
+    assert re.search(
+        r'<span class="va-chip va-chip--neutral" role="note">\s*<svg[^>]*data-icon="lock"'
+        r".*?<span>Blind for this stage</span>",
+        dom,
+        re.S,
+    ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
     # The control is locked: every mode button disabled with the ear-first hint.
     assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"

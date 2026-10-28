@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { accumulateExerciseScore } from '../../web/app/practice-logic.ts';
-import { drain, deferred, boot, storedTake } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, chooseStage, storedTake } from './practice-registry-fixture.mjs';
 
 test('practice modules receive the lifecycle, mount recap nodes, extend saves and lock Start', async t => {
   const c = await boot(t);
@@ -174,7 +174,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   const c = await boot(t);
   await c.activate();
   await c.click(c.hooks.ui.sessionEntryBtn);
-  await c.click(c.hooks.ui.stepNext);
+  await chooseStage(c, 1);
   const requests = [];
   c.M.application.getExercises = () => { const request = deferred(); requests.push(request); return request.promise; };
   const library = title => ({ ...c.bodies.exercises, items: c.bodies.exercises.items.map(ex => ({ ...ex, title: `${ex.title} ${title}` })) });
@@ -204,7 +204,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
   await c.discard();
   await c.click(c.hooks.ui.sessionEntryBtn);
-  await c.click(c.hooks.ui.stepNext);
+  await chooseStage(c, 1);
   let settled = false;
   const full = c.hooks.reloadExercisesAfterTake(false).then(() => { settled = true; });
   const items = c.hooks.reloadExercisesAfterTake(true);
