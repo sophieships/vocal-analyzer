@@ -152,9 +152,6 @@
     .dashboard-main:has(> #studio-player:not(.hidden)) {
       padding-bottom: var(--player-strip-h);
     }
-    html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)) {
-      scroll-padding-bottom: calc(var(--tabbar-h) + var(--player-strip-h) + env(safe-area-inset-bottom));
-    }
   }
 
   /* — Timeline section — */
@@ -252,5 +249,15 @@
   .va-transcript__word.is-current {
     background: color-mix(in srgb, var(--accent-fill) 22%, transparent);
     color: var(--text-1);
+  }
+}
+
+/* The shell sets the phone's scroll padding in the utilities layer (shell.css), which a rule in the
+   components layer cannot override; a scroll into view on a reading also clears the strip. */
+@layer utilities {
+  @media (max-width: 639px) {
+    html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)) {
+      scroll-padding-bottom: calc(var(--tabbar-h) + var(--player-strip-h) + env(safe-area-inset-bottom));
+    }
   }
 }
