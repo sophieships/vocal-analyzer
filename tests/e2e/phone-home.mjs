@@ -1,5 +1,6 @@
 // Home's checks for phone-layout.spec.mjs: the headline's standings and their controls (#1081).
-// `window.e2eName`, which names an element in a problem, is installed by phone-layout.spec.mjs.
+// `window.e2eName`, which names an element in a problem, is installed by defineElementNames in
+// phone-page.mjs.
 
 // Each standing fits the page and its value is not cut off at any text size, and every control in
 // the headline and the Reference ranges switch at the foot is 44 x 44 px to press.

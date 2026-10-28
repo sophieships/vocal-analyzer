@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -34,11 +34,11 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   await expect(transportButtons(page)).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
   await expectGaugeOnFirstScreen(page);
-  // The Feedback label sits on the line of its own control, not at the end of the gauge picker's.
+  // The Feedback label sits directly above its own control.
   const label = await page.locator('#practice-view').getByText('Feedback', { exact: true }).boundingBox();
   const guide = await page.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
-  expect(label.y).toBeGreaterThanOrEqual(guide.y);
-  expect(label.y + label.height).toBeLessThanOrEqual(guide.y + guide.height);
+  expect(label.y + label.height).toBeLessThanOrEqual(guide.y);
+  expect(guide.y - (label.y + label.height)).toBeLessThan(16);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });
@@ -58,12 +58,14 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeHidden();
   await expectGaugeOnFirstScreen(page);
 
-  // Blind mode still hides the trace during the take.
-  const trace = page.locator('#practice-view section[data-block="trace"]');
-  await page.getByRole('button', { name: 'Blind', exact: true }).click();
-  await expect(trace).toBeHidden();
-  await page.getByRole('button', { name: 'Guide', exact: true }).click();
-  await expect(trace).toBeVisible();
+  // The header's feedback chip switches to Blind mid-take, which swaps the gauge for the Blind
+  // card, and back to Guide.
+  const gauge = page.locator('#practice-view .gauge-zone');
+  await chooseChipOption(page, 'Feedback', 'Blind');
+  await expect(gauge).toBeHidden();
+  await expect(page.getByText('Just you and your ear.', { exact: true })).toBeVisible();
+  await chooseChipOption(page, 'Feedback', 'Guide');
+  await expect(gauge).toBeVisible();
 
   // A take shorter than one second of audio is not kept.
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
@@ -94,7 +96,7 @@ test('Tab moves through Practice in the order the controls appear on screen', as
     reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
     await page.keyboard.press(tab);
   }
-  expect(reached).toEqual(expect.arrayContaining(['About the Live pitch gauge', 'Pitch', 'Blind']));
+  expect(reached).toEqual(expect.arrayContaining(['Live gauges: Pitch', 'Guide', 'Blind']));
   // Measured with the page at the top, where the sticky bar is where it scrolls from. Each control
   // is on the row of the one before it and to its right, or on a lower row.
   const outOfOrder = await page.evaluate(() => {

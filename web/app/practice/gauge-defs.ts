@@ -1,6 +1,7 @@
 import { bandReading } from '../band-status';
 import * as L from '../practice-logic';
 import type { BandReading } from '../components/status-pill';
+import { ribbonPaths } from './contour-ribbon';
 import type { Exercise, GaugeDefinition, PracticeState } from './types';
 
 // The pitch domain without a band — covers typical speaking f0 (low-male
@@ -27,7 +28,7 @@ function movingContour(exercise: Exercise | null) {
   return new Set((exercise.targets ?? []).map(point => point.value)).size > 1 ? L.exerciseBand(exercise) : null;
 }
 
-export const RESONANCE_NO_BAND = 'no band: live resonance is a rougher estimate';
+export const RESONANCE_NO_BAND = 'Live resonance is a rougher estimate, so it has no band.';
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields). Each
 // definition reads the live display and the take's bands through the sources
@@ -39,12 +40,6 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
       key: "f0",
       title: "Live pitch",
       unit: "Hz",
-      info: "Your speaking pitch — the fundamental frequency of your voice — right now. "
-        + "Higher pitch draws higher. The dot is the live value at the right-hand end of the last "
-        + "8 seconds' line (watch it move with your intonation); the hollow ring is your running "
-        + "median over the last few seconds, and keeping that median inside the band is the real "
-        + "goal. The band fills while you are inside it; outside it, the edge you need to reach "
-        + "lights up.",
       min: PITCH_MIN,
       max: PITCH_MAX,
       band: function () { return takeBands().target; },
@@ -53,6 +48,11 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
       scale: () => ({ band: takeBands().target, near: pitchReading(null).near,
         contour: movingContour(sources.exercise()), fallback: { min: PITCH_MIN, max: PITCH_MAX } }),
       trace: () => state.trace,
+      ribbon: (domain, nowX) => {
+        const exercise = sources.exercise();
+        if (!movingContour(exercise)) return null;
+        return { ...ribbonPaths(exercise!, state.contour.nowS ?? 0, domain, nowX), inside: !!state.contour.onPath };
+      },
     },
     formant_dispersion: {
       key: "formant_dispersion",
@@ -61,11 +61,6 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
       // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
       // so single-Hz digits would imply precision it doesn't have.
       round: 10,
-      info: "Resonance, shown as formant dispersion — how tightly your vocal-tract resonances are "
-        + "spaced. Lower reads as a longer, darker-sounding tract; higher as a shorter, brighter "
-        + "one. The marker is a rolling median of the last few seconds, not the jumpy instant "
-        + "reading (a low-confidence live estimate), and the shaded ribbon shows how much recent "
-        + "readings spread. It shows “Stabilizing…” until enough voiced sound builds up.",
       min: RES_MIN,
       max: RES_MAX,
       display: function () { return dispersionDisplay; },

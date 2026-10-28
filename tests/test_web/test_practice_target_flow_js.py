@@ -23,16 +23,16 @@ def test_live_pitch_uses_exercise_tolerance_without_extending_dwell(flow) -> Non
 
 def test_goal_dwell_uses_raw_inclusive_band_for_one_second_of_frames(flow) -> None:
     inside, below, low, high = flow["goal_dwell_uses_raw_band"]
-    assert inside == {"dwell": 1, "scored": 1, "cells": ["0:01", "100%"]}
-    assert below == {"dwell": 0, "scored": 1, "cells": ["0:00", "0%"]}
-    assert low == {"dwell": 1, "scored": 1, "cells": ["0:01", "100%"]}
-    assert high == {"dwell": 1, "scored": 1, "cells": ["0:01", "100%"]}
+    inside_band = {"dwell": 1, "scored": 1, "inBand": "0:01 inside your band"}
+    assert inside == inside_band
+    assert below == {"dwell": 0, "scored": 1, "inBand": "0:00 inside your band"}
+    assert low == inside_band
+    assert high == inside_band
 
 
 def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> None:
     case = flow["tracking_only_profile"]
     assert case["idle"]["targetText"] == "Not targeted"
-    assert case["idle"]["resTargetText"] == "Not targeted"
     assert case["gauge"]["edgesHidden"] is True
     assert case["recap"]["headline"] == "0:30 practiced"
     assert case["recap"]["recapDelta"].startswith("No pitch band is targeted")

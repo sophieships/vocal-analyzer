@@ -26,11 +26,3 @@ export function resonanceText(hz: number, unit: string) {
   const def = { key: "formant_dispersion", unit: "Hz", round: 10 } as GaugeDefinition;
   return gaugeNumeralText(def, hz, unit) + " " + gaugeUnitLabel(def, unit);
 }
-/** The resonance target band as text. vtl_cm inverts the axis, so the endpoints swap to keep low ≤ high. */
-export function resBandText(band: L.Band, unit: string) {
-  if (unit === "vtl_cm") {
-    var b = SL.resonanceBand({ low: band.low, high: band.high }, "vtl_cm");
-    return b ? b.low.toFixed(1) + "–" + b.high.toFixed(1) + " cm" : "Not targeted";
-  }
-  return Math.round(band.low) + "–" + Math.round(band.high) + " Hz";
-}

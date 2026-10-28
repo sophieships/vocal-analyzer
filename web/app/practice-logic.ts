@@ -8,8 +8,6 @@ export interface TargetPoint { time_s?: number; value: number }
 export interface Exercise { targets: TargetPoint[]; tolerance: number; tolerance_unit?: ToleranceUnit; scoring_enabled?: boolean }
 export interface Score { metric?: string; observed_value?: number | null; within_target?: boolean | null; error?: number | null; timestamp_s?: number; reason?: string | null }
 export interface ScoreTally { scored: number; within: number; errorSum?: number; errorCount?: number }
-export interface SessionTallies { target: Band | null; inTargetS: number; pitchScoredS: number }
-export interface SessionCell { label: string; timeS?: number | null; pct?: number | null }
 export interface FeedbackView { phase: 'idle' | 'hold' | 'live'; value: number | null; state: FeedbackState | null; raw: number | null }
 export interface RollingView { phase: string; value: number | null; lo: number | null; hi: number | null; count: number; stable: boolean }
 export interface Readout { text: string; atMs: number }
@@ -55,14 +53,6 @@ export function pitchAmbiguous(frame?: { reasons?: string[] } | null) {
     Array.isArray(frame.reasons) &&
     frame.reasons.indexOf("pitch_ambiguous") !== -1
   );
-}
-export function sessionCells(tallies: SessionTallies): SessionCell[] {
-  var banded = tallies.target != null;
-  return [
-    { label: "time in pitch band", timeS: banded ? tallies.inTargetS : null },
-    { label: "pitch in the target band", pct: banded && tallies.pitchScoredS > 0
-      ? Math.round((tallies.inTargetS / tallies.pitchScoredS) * 100) : null },
-  ];
 }
 export function summarize(pitchSamples: number[], dispersionSamples: number[], low: number | null, high: number | null) {
   var banded = low != null && high != null;
@@ -203,16 +193,15 @@ export function targetSketchRequest(o: { pitchTarget: Band | null; resonanceTarg
 export function exerciseBand(exercise?: Exercise | null) {
   if (!exercise || exercise.scoring_enabled === false || !exercise.targets || !exercise.targets.length) return null;
   var values = exercise.targets.map(function (point) { return point.value; });
-  var low = Math.min.apply(null, values), high = Math.max.apply(null, values);
-  if (exercise.tolerance_unit === "cents") {
-    var ratio = centsRatio(exercise.tolerance);
-    return { low: low / ratio, high: high * ratio };
-  }
-  return { low: low - exercise.tolerance, high: high + exercise.tolerance };
+  return { low: toleranceRange(exercise, Math.min.apply(null, values)).low, high: toleranceRange(exercise, Math.max.apply(null, values)).high };
 }
-// The frequency ratio of an interval in cents: 1200 cents is an octave (2x).
-function centsRatio(cents: number) {
-  return Math.pow(2, cents / 1200);
+// A prescribed value widened by the exercise tolerance, in Hz or in cents (1200 cents is an octave, 2x).
+export function toleranceRange(exercise: Pick<Exercise, "tolerance" | "tolerance_unit">, value: number) {
+  if (exercise.tolerance_unit === "cents") {
+    var ratio = Math.pow(2, exercise.tolerance / 1200);
+    return { low: value / ratio, high: value * ratio };
+  }
+  return { low: value - exercise.tolerance, high: value + exercise.tolerance };
 }
 export function accumulateExerciseScore(tally: ScoreTally, score: Score | null | undefined, gatedVoiced: boolean) {
   if (!score || (score.metric === "pitch_hz" && !gatedVoiced) || score.reason ||
@@ -317,12 +306,6 @@ export function contourTracePath(points: (Point | null)[] | null) {
 export function onContourPercent(withinCount: number, scoredCount: number) {
   if (!scoredCount || scoredCount <= 0) return null;
   return Math.round((withinCount / scoredCount) * 100);
-}
-export function levelLabel(dbfs: number | null) {
-  if (dbfs == null || isNaN(dbfs) || !isFinite(dbfs)) {
-    return { text: "waiting for input", quiet: true };
-  }
-  return { text: Number(dbfs).toFixed(1) + " dBFS", quiet: false };
 }
 export function levelFraction(dbfs: number | null) {
   if (dbfs == null || isNaN(dbfs) || !isFinite(dbfs)) return 0;

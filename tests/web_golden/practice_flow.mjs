@@ -29,7 +29,6 @@ import {
   deferred,
   drain,
   boot,
-  mergePrefs,
   voiced,
   exerciseScore,
   shown,
@@ -45,6 +44,7 @@ import {
   warnLogs,
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
+import { GAUGE_CASES } from "./practice_flow_gauge_cases.mjs";
 import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
 import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
@@ -54,6 +54,7 @@ exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
+  ...GAUGE_CASES,
   ...GOAL_CASES,
   ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
@@ -391,14 +392,14 @@ const CASES = {
       loaderRole: loader.getAttribute("role"),
       loaderLabel: loader.getAttribute("aria-label"),
       mainShown: shown(ctx.ui.main),
-      barShown: shown(ctx.ui.bar),
-      targetText: text(ctx.ui.targetText),
+      transportShown: shown(ctx.ui.transportBtn),
+      targetText: text(ctx.ui.targetLine.value),
     };
     targets.resolve(defaultBootBodies().sessions);
     await drain();
     const revealed = {
-      loaderShown: shown(loader), mainShown: shown(ctx.ui.main), barShown: shown(ctx.ui.bar),
-      targetText: text(ctx.ui.targetText),
+      loaderShown: shown(loader), mainShown: shown(ctx.ui.main), transportShown: shown(ctx.ui.transportBtn),
+      targetText: text(ctx.ui.targetLine.value),
     };
     // A warm revisit reveals at once even while its refresh is pending.
     ctx.M.application.getTargets = () => new Promise(() => {});
@@ -500,132 +501,6 @@ const CASES = {
     await ctx.navigate("home");
     await ctx.navigate("practice");
     return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
-  },
-
-  async gauge_picker_persists_the_choice() {
-    const ctx = await boot();
-    const initial = gauges(ctx).map((g) => g.title);
-    const initialLabels = snapshot(ctx).cellLabels;
-    await ctx.click(ctx.ui.gaugeButtons.resonance);
-    const resonance = {
-      gauges: gauges(ctx).map((g) => g.title),
-      pressed: ctx.ui.gaugeButtons.resonance.getAttribute("aria-pressed"),
-      labels: snapshot(ctx).cellLabels,
-    };
-    await ctx.click(ctx.ui.gaugeButtons.both);
-    return {
-      initial, initialLabels, resonance,
-      both: gauges(ctx).map((g) => g.title),
-      patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
-    };
-  },
-
-  async gauge_click_before_preferences_load() {
-    // Neither the preferences GET nor the PATCH has answered when the
-    // click lands. The GET was sent before the click, so it answers with the
-    // stored preferences from before the PATCH.
-    const patched = deferred();
-    const ctx = await boot({
-      pendingPreferences: true,
-      ops: { patchPreferences: () => patched.promise },
-    });
-    await ctx.click(ctx.ui.gaugeButtons.resonance);
-    const beforeLoad = gauges(ctx).map((g) => g.title);
-    const patches = ctx.callsOf("patchPreferences").map((args) => args[0]);
-    patched.resolve(JSON.parse(JSON.stringify(mergePrefs(ctx.bodies.preferences, patches[0]))));
-    await drain();
-    ctx.resolvePreferences();
-    await drain();
-    return { beforeLoad, patches, afterLoad: gauges(ctx).map((g) => g.title) };
-  },
-
-  async feedback_mode_persists_per_field() {
-    const ctx = await boot();
-    const control = text(ctx.ui.feedbackControl);
-    const label = text(ctx.ui.feedbackControl.previousElementSibling);
-    await ctx.click(ctx.ui.feedbackButtons.blind);
-    return {
-      control, label,
-      dataFb: ctx.ui.main.getAttribute("data-fb"),
-      pressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
-      patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
-    };
-  },
-
-  async manual_carryover_pick_practices_blind() {
-    const ctx = await boot({ bodies: guidedBodies() });
-    await ctx.pick("carryover-prompt");
-    const picked = {
-      dataFb: ctx.ui.main.getAttribute("data-fb"),
-      blindPressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
-    };
-    await ctx.takeToRecap();
-    await ctx.click(ctx.ui.saveBtn);
-    const record = lastRecord(ctx);
-    return {
-      picked,
-      record: { feedback_mode: record.feedback_mode, stage_kind: record.stage_kind,
-        plan_id: record.plan_id },
-    };
-  },
-
-  async resonance_readouts() {
-    const bodies = {
-      preferences: {
-        ...defaultBootBodies().preferences,
-        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
-      },
-    };
-    const ctx = await boot({ bodies });
-    const idle = gauges(ctx);
-    const aside = snapshot(ctx).resTargetText;
-    await ctx.startTake();
-    await ctx.sing([200, 200, 200, 200, 200, 200, 200],
-      { resonance: { formant_dispersion_hz: 1234 } });
-    const liveHz = gauges(ctx);
-    const liveCells = snapshot(ctx);
-    await ctx.M.prefs.patch({ display: { resonance_unit: "vtl_cm" } });
-    await drain();
-    ctx.clock.now += 5_000; // past the spoken readout's minimum gap
-    ctx.client.cb.onPacket(voiced(200, { resonance: { formant_dispersion_hz: 1234 } }));
-    await drain();
-    const pageText = ctx.window.document.body.textContent;
-    return {
-      idle, aside, liveHz, liveCells: { cells: liveCells.cells, labels: liveCells.cellLabels }, liveCm: gauges(ctx), asideCm: snapshot(ctx).resTargetText,
-      notComparableMentions: pageText.split("not yet comparable").length - 1,
-    };
-  },
-
-  async gauge_info_tooltips() {
-    const bodies = {
-      preferences: {
-        ...defaultBootBodies().preferences,
-        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
-      },
-    };
-    const ctx = await boot({ bodies });
-    const { document } = ctx.window;
-    return ctx.state.gauges.map((g) => {
-      const button = g.root.querySelector("button.gauge-info");
-      const tip = button && document.getElementById(button.getAttribute("aria-describedby"));
-      return {
-        title: g.def.title,
-        buttonLabel: button && button.getAttribute("aria-label"),
-        tipRole: tip && tip.getAttribute("role"),
-        tipText: tip && tip.textContent,
-      };
-    });
-  },
-
-  async provenance_follows_overrides() {
-    const ctx = await boot();
-    const profile = [text(ctx.ui.pitchProvenance), text(ctx.ui.resProvenance)];
-    const editLinks = Array.from(ctx.window.document.querySelectorAll("#practice-view a"))
-      .filter((a) => a.textContent === "edit target")
-      .map((a) => a.getAttribute("href"));
-    await ctx.M.prefs.patch({ target_overrides: { pitch: { low: 170, high: 240 } } });
-    await drain();
-    return { profile, editLinks, overridden: [text(ctx.ui.pitchProvenance), text(ctx.ui.resProvenance)] };
   },
 
   async rail_describes_the_selected_exercise() {
@@ -941,7 +816,7 @@ const CASES = {
     });
     ctx.hooks.renderLive();
     const unchanged = observer.takeRecords().length;
-    const durationBefore = text(ctx.ui.durationText);
+    const durationBefore = text(ctx.ui.transport.root.querySelector(".va-transport__time"));
     ctx.clock.now += 2_000;
     ctx.hooks.renderLive();
     const afterClockTick = observer.takeRecords().length;
@@ -951,7 +826,7 @@ const CASES = {
       contourActive: ctx.state.contour.active,
       unchanged,
       durationBefore,
-      durationAfter: text(ctx.ui.durationText),
+      durationAfter: text(ctx.ui.transport.root.querySelector(".va-transport__time")),
       afterClockTick,
     };
   },

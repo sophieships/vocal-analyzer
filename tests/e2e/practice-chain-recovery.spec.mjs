@@ -4,7 +4,7 @@
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { backupFile } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -49,7 +49,7 @@ async function seedPinnedTake(page, vowel) {
 async function startChainTake(page, pin) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
-  if (pin) await page.getByRole('button', { name: 'Resonance', exact: true }).click();
+  if (pin) await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'oo too', exact: true }).click();
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();

@@ -78,6 +78,14 @@ export async function startPracticeTake(page) {
   await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
 }
 
+// Chooses `label` through one of Practice's choice chips, named `title` ("Live gauges",
+// "Feedback"): opens the chip's sheet and presses the option, as a person does.
+export async function chooseChipOption(page, title, label) {
+  await page.getByRole('button', { name: new RegExp(`^${title}: `) }).click();
+  await page.getByRole('dialog', { name: title }).getByRole('button', { name: label, exact: true }).click();
+  await expect(page.getByRole('button', { name: `${title}: ${label}`, exact: true })).toBeVisible();
+}
+
 // Seconds of live-take audio the take log has written, the longest take if several are logged.
 // Practice takes and browser-release recordings share the one take log. The log writes every
 // 500 ms, so a take whose log holds N seconds has recorded at least N. Opening an absent database

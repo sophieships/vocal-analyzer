@@ -5,7 +5,7 @@
 // step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, site } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -52,7 +52,7 @@ async function openLongStep(page, size, theme) {
     document.documentElement.style.fontSize = `${size / 100 * 16}px`;
     document.documentElement.dataset.theme = theme;
   }, { size, theme });
-  await page.getByRole('button', { name: 'Resonance', exact: true }).click();
+  await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'oo too', exact: true }).click();
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
