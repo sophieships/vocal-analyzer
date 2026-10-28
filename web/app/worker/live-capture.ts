@@ -3,7 +3,7 @@ import { ApplicationError, validate, validateSettings } from '../application/con
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
 import type { LiveCapture, LiveEvent } from '../application/operations';
 import type { BrowserAnalysisRuntime, LiveLease } from './scheduler';
-import { ARCHIVE_LIMITS } from '../storage/interchange';
+import { ARCHIVE_LIMITS } from '../storage/archive-format';
 import type { TakeLog } from '../storage/takes';
 import { LIVE_PROTOCOL, parseLiveResponse } from './live-protocol';
 import { BYTES_PER_SAMPLE, WAV_HEADER_BYTES, pcm16, recordingFile } from '../application/wav';

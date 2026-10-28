@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.enrollments import save_enrollment
@@ -148,6 +149,24 @@ def seed(installed: InstalledData) -> None:
             target_overrides={"pitch": TargetOverride(low=165.0, high=255.0)},
             display=DisplayPrefs(resonance_unit="vtl_cm"),
         )
+    )
+
+
+# What a restore adds when the backup holds nothing new.
+NOTHING_ADDED = {
+    "sessions": 0,
+    "unfinished_analyses": 0,
+    "practice_records": 0,
+    "speaker_references": 0,
+}
+
+
+def restore(client: TestClient, backup: bytes, **params: str):
+    """POST ``backup`` to the restore endpoint with ``params``."""
+    return client.post(
+        "/api/v1/backup/restore",
+        params=params,
+        files={"file": ("backup.vab", backup, "application/vnd.vocal-analyzer.backup")},
     )
 
 

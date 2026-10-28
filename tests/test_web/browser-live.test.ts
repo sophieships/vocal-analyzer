@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { ApplicationError } from '../../web/app/application/contracts';
-import { ARCHIVE_LIMITS } from '../../web/app/storage/interchange';
+import { ARCHIVE_LIMITS } from '../../web/app/storage/archive-format';
 import { createBrowserLiveRuntime, MAX_PREVIEW_CHUNKS, maxRecordingSamples } from '../../web/app/worker/live-capture';
 import { ANALYSIS_MAX_SECONDS } from '../../web/app/application/audio-length';
 import { FakeWorker, config, flush, recording, twoSeconds, wavReport } from './browser-live-fixture';

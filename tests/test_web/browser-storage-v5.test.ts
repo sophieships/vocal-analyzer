@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
+import { MemoryBlobs, asVersion3, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { BrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
@@ -212,7 +212,8 @@ test('a version 4 database upgrades to version 6 with provenance moved and every
 test('a backup whose session rows keep provenance beside the report imports into the report block', async () => {
   const source = await setup();
   await saved(source.store);
-  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
+  // Version 3 and earlier carried the report inline, beside which a provenance object sat.
+  const archive = await rewriteArchive(await asVersion3(await source.store.exportArchive()), manifest => {
     const [saved] = manifest.sessions;
     delete saved.models;
     saved.session.result = stamped;
@@ -241,9 +242,7 @@ test('a version 3 backup restores the report block, its models and the session i
   const source = await setup();
   const result = { ...stamped, provenance: block(INPUT, 'first') };
   await put(source.store, { one: { session: { ...session('one'), has_audio: false, result }, audioId: null, audioType: null, models: MODELS } });
-  let version: unknown;
-  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => { version = manifest.version; });
-  assert.equal(version, 3);
+  const archive = await asVersion3(await source.store.exportArchive());
   const target = await setup();
   assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
   const record = await target.store.getSessionRecord('one');

@@ -14,12 +14,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.test_web.installed_backup_fixture import (
+    NOTHING_ADDED,
     REPO,
     SPEAKER,
     VECTOR,
     InstalledData,
     _job_with_audio,
     isolate,
+    restore,
     seed,
 )
 from tests.test_web.installed_backup_fixture import REPORT as BASE_REPORT
@@ -39,12 +41,6 @@ from vocal_analyzer.web.preferences import (
 )
 
 BROWSER_EXPORT = REPO / "tests" / "test_web" / "browser-backup-export.ts"
-NOTHING_ADDED = {
-    "sessions": 0,
-    "unfinished_analyses": 0,
-    "practice_records": 0,
-    "speaker_references": 0,
-}
 
 
 def _seed_other_computer(installed: InstalledData) -> None:
@@ -118,14 +114,6 @@ def _state(root: Path) -> dict[str, object]:
     return {"jobs": jobs, "records": records, "tombstones": tombstones, "files": files}
 
 
-def _restore(client: TestClient, backup: bytes, **params: str):
-    return client.post(
-        "/api/v1/backup/restore",
-        params=params,
-        files={"file": ("backup.vab", backup, "application/vnd.vocal-analyzer.backup")},
-    )
-
-
 def _rewrite(backup: bytes, change) -> bytes:
     """``backup`` with its manifest passed through ``change`` and its checksum renewed."""
     length = int.from_bytes(backup[8:12], "big")
@@ -150,11 +138,11 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
     backup, installed, here = setup
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, backup)
+        response = restore(client, backup)
         assert response.status_code == 200, response.json()
         assert response.json() == {
             "dry_run": False,
-            "backup_version": 3,
+            "backup_version": 4,
             "added": {
                 "sessions": 1,
                 "unfinished_analyses": 1,
@@ -214,11 +202,11 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         )
 
 
-def test_undo_keeps_a_setting_changed_after_the_restore(setup) -> None:
+def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
     backup, _, _ = setup
     with TestClient(create_app()) as client:
         before = client.get("/api/v1/preferences").json()["target_overrides"]
-        assert _restore(client, backup).status_code == 200
+        assert restore(client, backup).status_code == 200
         changed = client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"})
         assert changed.status_code == 200
 
@@ -234,7 +222,7 @@ def test_a_dry_run_reports_the_restore_and_changes_nothing(setup) -> None:
     backup, _, here = setup
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, backup, dry_run="true")
+        response = restore(client, backup, dry_run="true")
         assert response.status_code == 200
         assert response.json()["dry_run"] is True
         assert response.json()["added"] == {
@@ -251,14 +239,34 @@ def test_a_backup_from_a_newer_version_is_refused_and_changes_nothing(setup) -> 
     backup, _, here = setup
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, _rewrite(backup, lambda manifest: manifest.update(version=4)))
+        response = restore(client, _rewrite(backup, lambda manifest: manifest.update(version=5)))
         assert response.status_code == 422
         assert response.json()["code"] == "archive_version_unsupported"
         assert response.json()["message"] == (
-            "This backup was made by a newer version of Vocal Analyzer (backup format 4; this "
-            "version reads formats 1 to 3). Update the app and restore it again. Nothing was "
+            "This backup was made by a newer version of Vocal Analyzer (backup format 5; this "
+            "version reads formats 1 to 4). Update the app and restore it again. Nothing was "
             "changed."
         )
+        assert _state(here) == before
+
+
+def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_nothing(
+    setup,
+) -> None:
+    backup, _, here = setup
+
+    def audio_as_report(manifest: dict) -> None:
+        manifest["sessions"][0]["resultId"] = manifest["sessions"][0]["audioId"]
+
+    def two_reports(manifest: dict) -> None:
+        manifest["sessions"][0]["session"]["result"] = BASE_REPORT
+
+    with TestClient(create_app()) as client:
+        before = _state(here)
+        for change in (audio_as_report, two_reports):
+            response = restore(client, _rewrite(backup, change))
+            assert response.status_code == 422
+            assert response.json()["code"] == "archive_invalid"
         assert _state(here) == before
 
 
@@ -271,7 +279,7 @@ def test_a_failure_part_way_takes_the_restore_back(setup, monkeypatch) -> None:
     monkeypatch.setattr(backup_restore, "save_preferences", disk_full)
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, backup)
+        response = restore(client, backup)
         assert response.status_code == 500
         assert response.json()["code"] == "backup_restore_failed"
         assert _state(here) == before
@@ -282,7 +290,7 @@ def test_an_upload_over_the_limit_is_refused_and_not_kept(setup, monkeypatch) ->
     monkeypatch.setattr(backup_api, "ARCHIVE_BYTES", 1000)
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, backup)
+        response = restore(client, backup)
         assert response.status_code == 413
         assert response.json()["code"] == "upload_too_large"
         assert list((here / "data" / "backup-staging").iterdir()) == []
@@ -292,11 +300,11 @@ def test_an_upload_over_the_limit_is_refused_and_not_kept(setup, monkeypatch) ->
 def test_a_restore_the_process_stopped_in_is_taken_back_before_the_next(setup) -> None:
     backup, installed, _ = setup
     with TestClient(create_app()) as client:
-        assert _restore(client, backup).status_code == 200
+        assert restore(client, backup).status_code == 200
         # A crash before the last journal write leaves it at "applying".
         journal = restore_journal.read_journal(installed.data)
         restore_journal.write_journal(installed.data, replace(journal, status="applying"))
-        response = _restore(client, backup)
+        response = restore(client, backup)
         assert response.status_code == 200
         # The stopped restore was removed first, so the same items are added again.
         assert response.json()["added"] == {
@@ -316,13 +324,13 @@ def test_only_the_preference_sections_in_the_backup_are_replaced(setup) -> None:
         ),
     )
     with TestClient(create_app()) as client:
-        response = _restore(client, only_bands, dry_run="true")
+        response = restore(client, only_bands, dry_run="true")
         assert response.json()["replaced"] == [
             "preferences.target_overrides",
             "settings.goal_profile",
             "settings.show_classification",
         ]
-        assert _restore(client, only_bands).status_code == 200
+        assert restore(client, only_bands).status_code == 200
         preferences = client.get("/api/v1/preferences").json()
         assert preferences["target_overrides"] == {"pitch": {"low": 170.0, "high": 260.0}}
         assert preferences["display"]["resonance_unit"] == "vtl_cm"
@@ -332,7 +340,7 @@ def test_refusing_duplicates_changes_nothing(setup) -> None:
     backup, _, here = setup
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, backup, duplicates="refuse")
+        response = restore(client, backup, duplicates="refuse")
         assert response.status_code == 409
         assert response.json()["code"] == "archive_duplicate"
         assert _state(here) == before
@@ -354,7 +362,7 @@ def test_a_browser_backup_restores_into_the_installed_app(tmp_path, monkeypatch)
     assert result.returncode == 0, result.stderr
     installed = isolate(monkeypatch, tmp_path / "here")
     with TestClient(create_app()) as client:
-        response = _restore(client, backup.read_bytes())
+        response = restore(client, backup.read_bytes())
         assert response.status_code == 200
         assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 1}
         session = installed.store.get("browser1")
