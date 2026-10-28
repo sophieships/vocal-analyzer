@@ -1,5 +1,6 @@
 import { ApplicationError } from '../application/contracts';
-import type { TakeLogOperations, TakeLogRecord } from './takes';
+import type { TakeLogRecord } from '../application/take-log';
+import type { TakeLogOperations } from './takes';
 
 /**
  * A take log kept in page memory, for the installed app when the browser does not open IndexedDB.

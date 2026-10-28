@@ -8,7 +8,7 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import { button } from '../components/button';
 import { rating } from '../components/rating';
 import { el, errorMessage } from '../shared/dom-helpers';
-import type { TakeWriter } from '../storage/takes';
+import type { TakeWriter } from '../application/take-log';
 import { earHistory } from './recap-comparison';
 import type { PracticeState, PracticeUI } from './types';
 

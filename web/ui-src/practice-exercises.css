@@ -1,0 +1,36 @@
+/*
+ * Exercise content in Practice's stage: the resonance snapshot's controls
+ * (practice/resonance-snapshot.ts) and the vowel chain step (practice/vowel-chains.ts).
+ * Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  .snapshot-controls .btn-ghost:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  /* The vowel chain step (web/app/practice/vowel-chains.ts), just above the live gauges. */
+  .chain-prompt {
+    margin-bottom: 1rem;
+    text-align: center;
+  }
+  .chain-prompt-text {
+    font-size: 1.5rem;
+  }
+  /* The step row's copy of the resonance value is for phones, where the gauge can fall below a long
+     step; it follows the gauge's feedback mode, so Glance and Blind hide it with the number. */
+  .chain-live {
+    display: none;
+    color: var(--fog);
+  }
+  @media (max-width: 639px) {
+    .chain-prompt {
+      margin-bottom: 0.5rem;
+    }
+    .chain-prompt-text {
+      font-size: 1.15rem;
+    }
+    .va-practice:not([data-fb="glance"]):not([data-fb="blind"]) .chain-live:not([hidden]) {
+      display: block;
+    }
+  }
+}

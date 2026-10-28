@@ -11,13 +11,15 @@
 //   adapters     application/{bootstrap,browser,browser-bootstrap,device,http}.ts and adapters/;
 //                the composition roots count as adapters. adapters-import-no-views is their rule.
 //   components/  the UI components; they import shared/ and kernel types only
-//   views        studio/, practice/, and the root *.ts files
+//   views        studio/, practice/, and the root *.ts files. The Practice views (practice/,
+//                practice.ts, practice-logic.ts) name nothing from the platform folders, types included.
 // Every direction rule applies to runtime imports only: a type-only import may point upward.
 // no-circular is runtime-only too; madge (the metrics ratchet) also counts type-only cycles.
 const TYPE_ONLY_EXEMPT = { dependencyTypesNot: ['type-only'] };
 const ADAPTER_FILES = '(bootstrap|browser|browser-bootstrap|device|http)\\.ts$';
 const KERNEL = '^web/app/application/(?!' + ADAPTER_FILES + ')';
 const ADAPTERS = '^web/app/application/' + ADAPTER_FILES + '|^web/app/adapters/';
+const PRACTICE_VIEWS = '^web/app/practice/|^web/app/practice(-logic)?\\.ts$';
 function below(...folders) {
   return '^web/app/(' + folders.join('|') + ')/';
 }
@@ -99,6 +101,13 @@ module.exports = {
       comment: 'The adapters in application/ are not the kernel; a component names none of their types.',
       from: { path: '^web/app/components/' },
       to: { path: ADAPTERS },
+    },
+    {
+      name: 'practice-views-import-no-platform',
+      severity: 'error',
+      comment: 'A Practice view imports nothing from storage/, worker/, inference/ or packages/, type-only imports included: take data comes through application/ and practice-take-log.ts, and the types it names from the kernel.',
+      from: { path: PRACTICE_VIEWS },
+      to: { path: below('storage', 'worker', 'inference', 'packages') },
     },
     {
       name: 'adapters-import-no-views',

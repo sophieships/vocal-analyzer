@@ -1,6 +1,6 @@
 import { ApplicationError } from '../application/contracts';
-import type { PracticeRecordCreate2 } from '../application/generated';
-import type { AnalysisSettings, Contracts } from '../application/contracts';
+import type { Contracts } from '../application/contracts';
+import type { TakeLogRecord, TakePatch, TakeWriter } from '../application/take-log';
 import { storageError } from './blobs';
 import { request, transaction } from './database';
 import { holdLock } from '../shared/web-locks';
@@ -11,46 +11,10 @@ const FLUSH_INTERVAL_MS = 500;
 const MAX_PENDING_SECONDS = 10;
 type TakeStore = typeof TAKE_STORES[number];
 
-/** What the log records about the live take that writes it. */
-export interface TakeLogRecord {
-  version: 1;
-  /** `practice` for a Practice take, logged under its record id with its context; `recording` for a browser-release recording. */
-  owner: 'practice' | 'recording';
-  id: string;
-  startedAt: string;
-  sampleRate: number;
-  /** The take's recording limit; the log refuses appends beyond it. */
-  maxSamples: number;
-  sampleCount: number;
-  chunkCount: number;
-  settings: AnalysisSettings & { exercise?: NonNullable<Contracts['RealtimeStart']['exercise']> | null };
-  context?: Contracts['TakeContext'];
-  jobId?: string;
-  practice?: Partial<PracticeRecordCreate2>;
-  label: string | null;
-  /** Set when a save found the take's practice record deleted; the take cannot be saved again. */
-  deleted?: boolean;
-}
 export interface LoggedTake {
   id: string;
   /** Null for a log this version cannot read; its bytes can be downloaded or discarded, not saved. */
   record: TakeLogRecord | null;
-}
-type TakePatch = Partial<Pick<TakeLogRecord, 'context' | 'jobId' | 'practice' | 'sampleRate' | 'maxSamples' | 'settings' | 'deleted'>>;
-export interface TakeWriter {
-  readonly id: string;
-  update(patch: TakePatch): Promise<void>;
-  flush(): Promise<void>;
-  /**
-   * Queues 16-bit PCM for the log. Queued audio is written every 500 ms, when the page is hidden
-   * or unloaded, and on `close` or `remove`. A failed write, or queued audio that grows past
-   * 10 seconds because storage is slow, is reported once through `begin`'s `onFailure`.
-   */
-  append(pcm: ArrayBuffer): void;
-  /** Writes what is queued and leaves the log for startup recovery. */
-  close(): Promise<void>;
-  /** Writes what is queued, then deletes the log: the take was saved or the user discarded it. */
-  remove(): Promise<void>;
 }
 
 /** The take log's operations that do not depend on IndexedDB, which the memory take log also has. */
