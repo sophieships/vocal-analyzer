@@ -73,7 +73,7 @@ old rules it stops using. Rename map for the surface PRs:
 | `--class-*` | `--ref-1` / `--ref-2` / `--ref-3` (neutral steps plus words, never a hue) |
 | `--line` | `--va-line` |
 
-`--line-2`, `--amber-deep`, `--mint-deep`, `--azure`, `--f1` to `--f3`,
+`--line-2`, `--amber-deep`, `--azure`, `--f1` to `--f3`,
 `--glow`, `--grain`, `--vignette` and `--font-mono` have no successor; the last
 surface PR that stops using each one deletes it. Benchmarks is not restyled in
 this wave and keeps the shipped tokens it reads. Canvas readers
