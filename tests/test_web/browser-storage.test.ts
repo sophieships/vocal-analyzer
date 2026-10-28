@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
+import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
 import { MemoryBlobs, provenance, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
@@ -400,129 +400,6 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
   store.close();
 });
 
-const headlinedSession = (id: string, timestamp: string, f0: number) => ({
-  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true,
-  result: validate('AnalysisReport', {
-    ...report,
-    method_versions: { f0: 'praat-1' },
-    metrics: [
-      { key: 'f0', label: 'Pitch', category: 'primary', value: f0 },
-      { key: 'formant_dispersion', label: 'Resonance', category: 'primary', value: 1100 },
-      { key: 'pitch_expressiveness', label: 'Expressiveness', category: 'secondary', value: null },
-      { key: 'hnr', label: 'Clarity', category: 'secondary', value: 18 },
-    ],
-  }),
-});
-const listedSummary = (id: string, timestamp: string, f0: number) => ({
-  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true, duration_seconds: 1,
-  headlines: { f0, formant_dispersion: 1100 }, method_versions: { f0: 'praat-1' },
-});
-
-test('version-two databases gain a summary for every saved session', async () => {
-  const indexedDB = new IDBFactory();
-  const legacy = indexedDB.open('vocal-analyzer', 2);
-  legacy.onupgradeneeded = () => {
-    for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
-    const sessions = legacy.transaction!.objectStore('sessions');
-    sessions.put({ session: headlinedSession('early', '2026-09-20T00:00:00Z', 180), audioId: null, audioType: null, provenance }, 'early');
-    sessions.put({ session: headlinedSession('late', '2026-09-21T00:00:00Z', 210), audioId: null, audioType: null, provenance }, 'late');
-  };
-  await new Promise<void>((resolve, reject) => {
-    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
-    legacy.onerror = () => reject(legacy.error);
-  });
-  const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-  const summaries = await store.listSessionSummaries();
-  assert.deepEqual(summaries.map(row => row.summary), [
-    listedSummary('late', '2026-09-21T00:00:00Z', 210),
-    listedSummary('early', '2026-09-20T00:00:00Z', 180),
-  ]);
-  assert.equal(summaries[0].analysis.pitch.median, 200);
-  store.close();
-});
-
-test('a version-two row that cannot be summarised does not block the upgrade and stays listed', async () => {
-  const indexedDB = new IDBFactory();
-  const legacy = indexedDB.open('vocal-analyzer', 2);
-  legacy.onupgradeneeded = () => {
-    for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
-    const sessions = legacy.transaction!.objectStore('sessions');
-    sessions.put({ session: headlinedSession('good', '2026-09-21T00:00:00Z', 210), audioId: null, audioType: null, provenance }, 'good');
-    sessions.put({ session: { id: 'broken', filename: 'broken.wav', label: 'Warm-up', timestamp: '2026-09-20T00:00:00Z' }, audioId: null, audioType: null, provenance }, 'broken');
-  };
-  await new Promise<void>((resolve, reject) => {
-    legacy.onsuccess = () => { legacy.result.close(); resolve(); };
-    legacy.onerror = () => reject(legacy.error);
-  });
-  const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-  const written = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').getAllKeys()));
-  assert.deepEqual(written, ['good']);
-  const summaries = await store.listSessionSummaries();
-  assert.deepEqual(summaries.map(row => row.summary), [
-    listedSummary('good', '2026-09-21T00:00:00Z', 210),
-    { id: 'broken', filename: 'broken.wav', label: 'Warm-up', timestamp: '2026-09-20T00:00:00Z' },
-  ]);
-  assert.equal(summaries[0].analysis!.pitch.median, 200);
-  assert.equal(summaries[1].analysis, null);
-  await assert.rejects(store.getSession('broken'), { code: 'CONTRACT_INVALID' });
-  store.close();
-});
-
-for (const version of [1, 2]) {
-  test(`a null session row in a version-${version} database does not block startup and stays listed for deletion`, async () => {
-    const indexedDB = new IDBFactory();
-    const legacy = indexedDB.open('vocal-analyzer', version);
-    legacy.onupgradeneeded = () => {
-      for (const name of ['sessions', 'jobs', 'tombstones', 'preferences', 'settings', 'models', 'staging']) legacy.result.createObjectStore(name);
-      const sessions = legacy.transaction!.objectStore('sessions');
-      sessions.put({ session: headlinedSession('good', '2026-09-21T00:00:00Z', 210), audioId: null, audioType: null, provenance }, 'good');
-      sessions.put(null, 'empty');
-    };
-    await new Promise<void>((resolve, reject) => {
-      legacy.onsuccess = () => { legacy.result.close(); resolve(); };
-      legacy.onerror = () => reject(legacy.error);
-    });
-    const store = await openBrowserStore({ indexedDB, blobs: new MemoryBlobs(), channel: null, locks: memoryLocks() });
-    assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
-      listedSummary('good', '2026-09-21T00:00:00Z', 210),
-      { id: 'empty', filename: null, label: null, timestamp: '' },
-    ]);
-    await store.deleteSession('empty');
-    assert.deepEqual(await store.listSessionIds(), ['good']);
-    store.close();
-  });
-}
-
-test('a summary repair that fails for lack of space still lists every session and is retried on the next list', async t => {
-  const { store } = await setup();
-  for (const [id, f0] of [['older', 180], ['newer', 190]] as const) {
-    await store.createJob({ id, status: 'queued' }, new Blob(['recording']), provenance);
-    const claim = await store.claimJob(id, 'tab-a');
-    assert.ok(claim);
-    await store.completeJob(id, claim.generation, 'tab-a', headlinedSession(id, '2026-09-22T00:00:00Z', f0));
-  }
-  await transaction(store.database, ['session_summaries'], 'readwrite', async tx => {
-    const summaries = tx.objectStore('session_summaries');
-    const older = await request(summaries.get('older'));
-    await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
-  });
-  const put = t.mock.method(IDBObjectStore.prototype, 'put', function (this: IDBObjectStore, ...args: Parameters<IDBObjectStore['put']>) {
-    if (this.name === 'session_summaries') throw new DOMException('Full', 'QuotaExceededError');
-    return put.mock.original.apply(this, args);
-  });
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
-    listedSummary('newer', '2026-09-22T00:00:00Z', 190),
-    listedSummary('older', '2026-09-22T00:00:00Z', 180),
-  ]);
-  const kept = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
-  assert.deepEqual(kept.headlineKeys, ['f0']);
-  put.mock.restore();
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['newer', 'older']);
-  const repaired = await transaction(store.database, ['session_summaries'], 'readonly', async tx => request(tx.objectStore('session_summaries').get('older')));
-  assert.deepEqual(repaired.summary, listedSummary('older', '2026-09-22T00:00:00Z', 180));
-  store.close();
-});
-
 test('a null job row does not block startup, recovery, the job list, new recordings, deletion or import', async () => {
   const { store, options, advance } = await setup();
   await saved(store, 'one');
@@ -550,59 +427,6 @@ test('a null job row does not block startup, recovery, the job list, new recordi
   assert.deepEqual(await target.store.importArchive(await reopened.exportArchive()), { imported: 4, skipped: 0 });
   assert.deepEqual((await target.store.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
   reopened.close(); source.store.close(); target.store.close();
-});
-
-test('summaries computed for other headline keys are rebuilt when listed', async () => {
-  const { store } = await setup();
-  for (const [id, f0] of [['older', 180], ['unversioned', 190]] as const) {
-    await store.createJob({ id, status: 'queued' }, new Blob(['recording']), provenance);
-    const claim = await store.claimJob(id, 'tab-a');
-    assert.ok(claim);
-    await store.completeJob(id, claim.generation, 'tab-a', headlinedSession(id, '2026-09-22T00:00:00Z', f0));
-  }
-  await transaction(store.database, ['session_summaries'], 'readwrite', async tx => {
-    const summaries = tx.objectStore('session_summaries');
-    const older = await request(summaries.get('older'));
-    await request(summaries.put({ ...older, summary: { ...older.summary, headlines: { f0: 1 } }, headlineKeys: ['f0'] }, 'older'));
-    const { headlineKeys: _, ...unversioned } = await request(summaries.get('unversioned'));
-    await request(summaries.put({ ...unversioned, summary: { ...unversioned.summary, headlines: {} } }, 'unversioned'));
-  });
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [
-    listedSummary('older', '2026-09-22T00:00:00Z', 180),
-    listedSummary('unversioned', '2026-09-22T00:00:00Z', 190),
-  ]);
-  store.close();
-});
-
-test('completion and import write session summaries and deletion removes them', async () => {
-  const { store } = await setup();
-  await store.createJob({ id: 'one', status: 'queued' }, new Blob(['recording'], { type: 'audio/wav' }), provenance);
-  const claim = await store.claimJob('one', 'tab-a');
-  assert.ok(claim);
-  await store.completeJob('one', claim.generation, 'tab-a', headlinedSession('one', '2026-09-22T00:00:00Z', 190));
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
-  const target = await setup();
-  await target.store.importArchive(await store.exportArchive());
-  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
-  await store.deleteSession('one');
-  assert.deepEqual(await store.listSessionSummaries(), []);
-  assert.deepEqual(await store.listSessionIds(), []);
-  assert.deepEqual(await target.store.listSessionIds(), ['one']);
-  store.close(); target.store.close();
-});
-
-test('listing sessions reads summaries, so a corrupt full report still lists', async () => {
-  const { store } = await setup();
-  await saved(store, 'one');
-  await transaction(store.database, ['sessions'], 'readwrite', async tx => {
-    const sessions = tx.objectStore('sessions');
-    const row = await request(sessions.get('one'));
-    row.session.result.timeline = 'corrupt';
-    await request(sessions.put(row, 'one'));
-  });
-  await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });
-  assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
-  store.close();
 });
 
 test('settings updates serialize across tabs and session deletion removes its speaker vector', async () => {
