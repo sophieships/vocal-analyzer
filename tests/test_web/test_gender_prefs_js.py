@@ -117,6 +117,7 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
       surface_display: {
         studio: { gender_coding: 'inherit' },
         practice: { gender_coding: 'inherit' },
+        home: { gender_coding: 'inherit' },
       },
     },
     'global change resets gender coding per field on every surface');

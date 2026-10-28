@@ -149,17 +149,9 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "Welcome / headline",
+            "label": "Headline and standings",
             "singleton": true,
             "type": "hero"
-          },
-          {
-            "accepts_fields": true,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Standing strip (channels)",
-            "singleton": true,
-            "type": "standing_strip"
           },
           {
             "accepts_fields": true,
@@ -173,9 +165,25 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
+            "label": "What to do next",
+            "singleton": true,
+            "type": "suggested_focus"
+          },
+          {
+            "accepts_fields": false,
+            "addable": false,
+            "allowed_fields": [],
             "label": "Recordings library",
             "singleton": true,
             "type": "recordings"
+          },
+          {
+            "accepts_fields": true,
+            "addable": false,
+            "allowed_fields": [],
+            "label": "Standing strip (channels)",
+            "singleton": true,
+            "type": "standing_strip"
           },
           {
             "accepts_fields": false,
@@ -189,14 +197,6 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "Suggested focus",
-            "singleton": true,
-            "type": "suggested_focus"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
             "label": "This month (sessions \u00b7 days in a row \u00b7 practiced)",
             "singleton": true,
             "type": "this_month"
@@ -205,7 +205,7 @@
             "accepts_fields": true,
             "addable": true,
             "allowed_fields": [],
-            "label": "Extra metric channel",
+            "label": "Extra metric",
             "singleton": false,
             "type": "metric_channel"
           }

@@ -28,6 +28,7 @@
 @import "./phrase-consistency.css";
 @import "./practice-layout.css";
 @import "./band-scale.css";
+@import "./home.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -125,11 +126,6 @@
   .delta-up {
     color: var(--mint-ink);
   }
-  /* regression colour for goal-direction-aware trend deltas (review U1) */
-  .delta-down {
-    color: var(--rust);
-  }
-
   /* — separation language: engraved rules, margin labels, scorelines — */
   .rule {
     border-top: 1px solid var(--line);
@@ -151,19 +147,6 @@
     border-radius: 1.5px;
     background: var(--amber-fill);
     box-shadow: 0 0 7px var(--glow);
-  }
-  /* vertical scorelines between channel cells (grid form, used on Home) */
-  .score {
-    display: grid;
-  }
-  .score > div {
-    padding: 0 1.6rem;
-  }
-  .score > div:first-child {
-    padding-left: 0;
-  }
-  .score > div + div {
-    border-left: 1px solid var(--line);
   }
   /* scoreline between flex/grid siblings (used on Studio / Practice) */
   .score-cell {
@@ -225,40 +208,6 @@
   .icon-btn:hover {
     color: var(--chalk);
     border-color: var(--fog-2);
-  }
-
-  /* — segmented LED meter (built by JS from data-* attributes) — */
-  .led {
-    display: flex;
-    gap: 2px;
-    height: 30px;
-    align-items: flex-end;
-  }
-  .led .seg {
-    flex: 1;
-    border-radius: 1.5px;
-    background: var(--line);
-    height: 38%;
-    transform-origin: bottom;
-    transform: scaleY(0.35);
-    opacity: 0.6;
-    transition:
-      transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
-      opacity 0.5s,
-      background 0.5s;
-  }
-  .led .seg.band {
-    height: 100%;
-    background: color-mix(in srgb, var(--mint) 20%, var(--line));
-  }
-  .led.go .seg.on {
-    opacity: 1;
-    transform: scaleY(1);
-    background: linear-gradient(to top, var(--amber-deep), var(--amber-fill));
-  }
-  .led.go .seg.on.band {
-    background: linear-gradient(to top, var(--mint-deep), var(--mint));
-    box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent);
   }
 
   /* — mini target meter for metric cells — */
@@ -1083,7 +1032,6 @@
     display: flex;
   }
   body.editing .cell,
-  body.editing .score > div,
   body.editing .score-cell {
     position: relative;
   }
@@ -1132,15 +1080,12 @@
   }
   /* After Home's first content paint the view is marked "settled": every
      later repaint is a full DOM rebuild (delete, live refresh, prefs change),
-     and replaying the entrance — the reveal rise and the LED sweep — made
+     and replaying the entrance — the reveal rise — made
      each one read as the whole page reloading. */
   #home-view.settled .reveal {
     opacity: 1;
     transform: none;
     animation: none;
-  }
-  #home-view.settled .led .seg {
-    transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
     html {
@@ -1171,17 +1116,6 @@
      (`flex`, `grid`); hidden must win over those. */
   .hidden {
     display: none !important;
-  }
-
-  @media (max-width: 760px) {
-    .score > div {
-      padding: 0 0 1.15rem;
-    }
-    .score > div + div {
-      border-left: 0;
-      border-top: 1px solid var(--line);
-      padding-top: 1.15rem;
-    }
   }
 
   /* A metric cell needs about 8rem across for its widest value ("matched"

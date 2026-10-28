@@ -116,7 +116,7 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
     const practiceNotices = notices().length;
     await ctx.navigate("home");
-    const input = doc.querySelector('#home-view [data-block="hero"] input[type="file"]');
+    const input = doc.querySelector('#home-view input[type="file"]');
     const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
     Object.defineProperty(input, "files", { value: [file] });
     input.dispatchEvent(new ctx.window.Event("change"));

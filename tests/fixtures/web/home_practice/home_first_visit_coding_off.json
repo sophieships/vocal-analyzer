@@ -1,0 +1,17 @@
+{
+  "_comment": "First visit with gender coding off: Your bands names no profile.",
+  "view": "home",
+  "fetch": {
+    "config": {
+      "analysis_settings": {},
+      "capabilities": {},
+      "goal_profile": "feminine_reference",
+      "goal_profile_chosen": true,
+      "show_classification": false,
+      "supported_backends": [],
+      "supported_models": [],
+      "whisper_backend": "auto",
+      "whisper_model": "tiny"
+    }
+  }
+}

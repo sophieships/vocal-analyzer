@@ -418,7 +418,7 @@ async function routesAndCustomize() {
   assert.ok(!hidden(doc.getElementById("empty-state")), "closing shows the default state");
 
   await setHash(window, "home");
-  assert.ok(!hidden(customize), "Customize shows on Home");
+  assert.ok(hidden(customize), "Done is hidden on Home");
   await setHash(window, "practice");
   assert.ok(hidden(customize), "Customize is hidden on Practice");
 }

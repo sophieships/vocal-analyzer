@@ -1,5 +1,5 @@
 {
-  "_comment": "Home standing strip with near margins (#905) and the resonance unit set to vtl_cm. One session: f0 150 Hz against 165-255 Hz is 15 Hz under, beyond the 1 ST reach (165 / 2^(1/12) = 155.74 Hz), so it reads outside. formant_dispersion 1320 Hz against 1175-1300 Hz is inside the 0.5 ST reach (1300 * 2^(1/24) = 1338.09 Hz), so it reads near; in cm the reading is 17500/1320 = 13.26 cm against 13.46-14.89 cm, so it is 0.2 cm UNDER the cm band although it is over the Hz band. Drive: node tests/web_golden/home_render.mjs <this file>.",
+  "_comment": "Home standings with near margins (#905) and the resonance unit set to vtl_cm. One session: f0 150 Hz against 165-255 Hz is 15 Hz under, beyond the 1 ST reach (165 / 2^(1/12) = 155.74 Hz), so it reads outside. formant_dispersion 1320 Hz against 1175-1300 Hz is inside the 0.5 ST reach (1300 * 2^(1/24) = 1338.09 Hz), so it reads near; in cm the reading is 17500/1320 = 13.26 cm against 13.46-14.89 cm, so it is 0.2 cm UNDER the cm band although it is over the Hz band. Drive: node tests/web_golden/home_render.mjs <this file>.",
   "view": "home",
   "fetch": {
     "preferences": {"schema_version": 2, "target_overrides": {}, "layout": {}, "display": {"resonance_unit": "vtl_cm", "default_timeline_zoom": "phrase"}},

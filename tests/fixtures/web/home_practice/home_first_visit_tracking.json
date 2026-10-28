@@ -1,0 +1,32 @@
+{
+  "_comment": "First visit on the tracking-only profile: no bands to preview.",
+  "view": "home",
+  "fetch": {
+    "config": {
+      "analysis_settings": {},
+      "capabilities": {},
+      "goal_profile": "custom_tracking_only",
+      "goal_profile_chosen": true,
+      "show_classification": true,
+      "supported_backends": [],
+      "supported_models": [],
+      "whisper_backend": "auto",
+      "whisper_model": "tiny"
+    },
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "target_directions": {},
+      "targets": {
+        "pitch": null,
+        "resonance": null,
+        "expressiveness": null
+      }
+    }
+  }
+}

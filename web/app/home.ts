@@ -1,16 +1,19 @@
 import * as D from './descriptors';
 import * as M from './home-math';
-import { bandStatus, bandStatusText } from './band-status';
 import * as HL from './home-logic';
-import { ledMeter } from './led-meter';
 import * as F from './recordings-format';
-import * as SL from './settings-logic';
-import { CHANNELS, SIMILARITY_CHANNEL, channelByKey, channelStatus, fmt, type Channel, type ChannelReading } from './home-channels';
+import { CHANNELS, SIMILARITY_CHANNEL, channelBand, channelByKey } from './home-channels';
 import { buildTrendChart, type TrendPoint } from './home-trend-chart';
 import { monthStatsSection } from './home-month-stats';
 import { actionIcon } from './home-icons';
 import { el, errorMessage } from './shared/dom-helpers';
-import { pageOutline, type OutlineRow } from './page-outline';
+import { skeleton } from './components/skeleton';
+import { genderPrefs } from './gender-prefs';
+import { loadHomeExtras, type HomeExtras } from './home/extras';
+import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
+import { nextCard } from './home/next-card';
+import { standings } from './home/standings';
+import type { Plan } from './session-plan-logic';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
@@ -44,6 +47,7 @@ interface HomeState {
   progressView: {field: string | null; range30d: boolean}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
   layoutSaveError: string | null;
+  plan: Plan | null; profile: ProfileInfo | null;
 }
 interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: boolean}
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
@@ -57,202 +61,10 @@ function clock(seconds: number | null | undefined) {
   return F.clock(seconds) || "—";
 }
 
-function todayLabel() {
-  try {
-    return new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-  } catch (_err) {
-    return "Today";
-  }
-}
-
-function firstFinite(values: (number | null | undefined)[]) {
-  for (var i = 0; i < values.length; i++) {
-    const value = values[i];
-    if (value != null && !isNaN(value)) return Number(value);
-  }
-  return null;
-}
-
-function deltaFor(field: string, sessions: Session[]) {
-  var latest = sessions[0] && sessions[0].headlines ? sessions[0].headlines[field] : null;
-  var prior = firstFinite(sessions.slice(1).map(function (s) { return s.headlines && s.headlines[field]; }));
-  if (latest == null || prior == null || isNaN(latest) || isNaN(prior)) return null;
-  return Number(latest) - prior;
-}
-
-// Colour by goal direction, not arrow shape: toward the target band = mint,
-// away from it = rust, no band / no real change = neutral (UX review U1).
-// No chip without two takes to compare: "steady" would claim a change that
-// was never measured.
-function deltaBadge(delta: number | null | undefined, unit: string, digits: number, latest: number | null | undefined, band: M.Range | null) {
-  if (delta == null || isNaN(delta)) return null;
-  if (Math.abs(delta) < 0.05) {
-    return el("span", { class: "text-xs font-700 text-fog2", text: "steady" });
-  }
-  var dir = M.deltaDirection(delta, latest, band);
-  var cls = dir === "good" ? "delta-up" : dir === "bad" ? "delta-down" : "text-fog2";
-  var title = dir === "good"
-    ? "Moving toward your target band since the previous take"
-    : dir === "bad"
-      ? "Moving away from your target band since the previous take"
-      : "Change since the previous take";
-  var up = delta > 0;
-  return el("span", {
-    class: "text-xs font-700 " + cls,
-    attrs: { title: title },
-    text: (up ? "▲ " : "▼ ") + fmt(Math.abs(delta), digits) + " " + unit,
-  });
-}
-
-// The server-resolved band (overrides applied) wins; a channel's static
-// band is only the fallback for payloads that predate it being served.
-function channelBand(channel: Channel, targets: HomeState["targets"]): M.Range | null {
-  if (!channel.target || !targets
-      || !Object.prototype.hasOwnProperty.call(targets, channel.target)) {
-    return channel.band || null;
-  }
-  var configured = targets[channel.target];
-  return configured && configured.low != null && configured.high != null
-    ? [configured.low, configured.high]
-    : null;
-}
-
-
-// The resonance channel's numbers in the chosen display unit. dispersion Hz
-// passes through unchanged (every other channel always does); vtl_cm is a
-// monotonic-decreasing transform (17500/hz) so the value, target band, and
-// per-session delta convert together — the band's endpoints SWAP under the
-// inversion (shared settings-logic.ts resonanceBand). Returns display-space
-// {value, unit, digits, band, delta}; the LED meter keeps the raw Hz scale
-// (it's positional, with no numerals, so "feminine = further right" reads the
-// same as the pitch channel).
-function channelDisplay(channel: Channel, value: number | null | undefined, band: M.Range | null, deltaHz?: number | null): ChannelReading {
-  
-  if (channel.key !== "formant_dispersion" || state.resonanceUnit !== "vtl_cm" || !SL) {
-    return { value: value, unit: channel.unit, digits: channel.digits, band: band, delta: deltaHz };
-  }
-  var r = SL.resonanceReading(value, "vtl_cm");
-  var b = band ? SL.resonanceBand({ low: band[0], high: band[1] }, "vtl_cm") : null;
-  var delta = null;
-  if (deltaHz != null && value != null && r.value != null) {
-    var prior = SL.resonanceReading(value - deltaHz, "vtl_cm").value;
-    if (prior != null) delta = r.value - prior;
-  }
-  return {
-    value: r.value,
-    unit: r.unit,
-    digits: r.digits,
-    band: b ? [b.low, b.high] : null,
-    delta: delta,
-  };
-}
-
-// One value tile: label, big number + unit, the LED band meter, and the target.
-// Shared by the standing strip (3 cells) and a standalone metric_channel block.
-function channelCell(channel: Channel, ctx: HomeContext) {
-  var latest = ctx.state.sessions[0];
-  var rawValue = latest && latest.headlines ? latest.headlines[channel.key] : null;
-  var rawBand = channelBand(channel, ctx.state.targets);
-  // The meter scale expands on BOTH sides: an edited band (or a reading)
-  // outside the channel's display span must stay visible, not clip against
-  // either edge (the target editor's clamp domain is wider than the span).
-  var meterMax = Math.max(
-    channel.max,
-    rawValue == null ? channel.max : rawValue,
-    rawBand ? rawBand[1] : channel.max
-  );
-  var meterMin = Math.min(
-    channel.min,
-    rawValue == null ? channel.min : rawValue,
-    rawBand ? rawBand[0] : channel.min
-  );
-  var d = channelDisplay(channel, rawValue, rawBand, deltaFor(channel.key, ctx.state.sessions));
-  var status = channelStatus(channel, rawValue, rawBand, d, ctx.state.nearMargins);
-  var children = [
-    el("div", {
-      class: "flex items-center justify-between",
-      children: [
-        el("span", { class: "text-fog2 text-xs font-600 tracking-wide uppercase", text: channel.label }),
-        deltaBadge(d.delta, d.unit, d.digits, d.value, d.band),
-      ],
-    }),
-    el("div", {
-      class: "mt-2 flex items-baseline gap-2",
-      children: [
-        el("span", { class: "mono text-[1.9rem] font-600", text: fmt(d.value, d.digits) }),
-        el("span", { class: "text-sm text-fog2", text: d.unit }),
-      ],
-    }),
-    // Meter stays on the raw Hz scale (positional; no numerals shown).
-    ledMeter(meterMin, meterMax, rawValue, rawBand ? rawBand[0] : null, rawBand ? rawBand[1] : null),
-  ];
-  if (d.band) {
-    children.push(
-      el("p", {
-        class: "mt-2.5 text-xs text-fog2",
-        children: [
-          document.createTextNode("Target "),
-          el("span", { class: "mono text-fog", text: fmt(d.band[0], d.digits) + "–" + fmt(d.band[1], d.digits) + " " + d.unit }),
-          status ? document.createTextNode(" · ") : null,
-          // Inside reads mint, beyond the near margin amber, near as plain text.
-          status
-            ? el("span", {
-                class: status.state === "in" ? "delta-up" : status.state === "out" ? "text-amber" : undefined,
-                text: bandStatusText(status, d.unit),
-              })
-            : null,
-        ],
-      })
-    );
-  }
-  return el("div", { children: children });
-}
-
 // ── block render functions ────────────────────────────────────────────────
 
-// Hero subline with the prototype's emphasis: mono numbers, the relation
-// phrase amber when off band / mint when inside it. Plain sentence (no
-// colour) when there is no take or no band to relate to.
-function heroSubline(ctx: HomeContext) {
-  var p = el("p", { class: "mt-2 text-[1.02rem] text-fog" });
-  var latest = ctx.state.sessions[0];
-  var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
-  var band = channelBand(CHANNELS[0], ctx.state.targets);
-  if (f0 == null) {
-    p.textContent = "Upload a recording or start practice to begin tracking your voice.";
-  } else {
-    p.appendChild(document.createTextNode("Your latest take came in at "));
-    p.appendChild(el("span", { class: "mono", style: "color:var(--chalk)", text: fmt(f0, 0) + " Hz" }));
-    var rel = band
-      ? bandStatus("pitch", f0, { low: band[0], high: band[1] }, ctx.state.nearMargins.pitch)
-      : null;
-    if (!rel) {
-      p.appendChild(document.createTextNode("."));
-    } else {
-      // Inside reads mint, beyond the near margin amber, near as plain text.
-      var tone = rel.state === "in" ? "delta-up font-600" : rel.state === "out" ? "text-amber font-600" : null;
-      p.appendChild(document.createTextNode(" — "));
-      p.appendChild(el("span", { class: tone || undefined, text: bandStatusText(rel, "Hz") }));
-      p.appendChild(document.createTextNode("."));
-    }
-  }
-  // Practice-trend clause — a second sentence, and only when the honest
-  // thresholds hold (3+ clustered sessions trending toward band). Sparse or
-  // noisy practice history adds nothing here.
-  var trend = M.practiceTrend(M.clusterPractice(ctx.state.practiceRecords), band);
-  if (trend) {
-    p.appendChild(document.createTextNode(" Your practice medians have "));
-    p.appendChild(el("span", {
-      class: "mono", style: "color:var(--chalk)",
-      text: (trend.rising ? "climbed " : "eased ") + trend.movedHz + " Hz",
-    }));
-    p.appendChild(document.createTextNode(" toward your band " + HL.trendSpanLabel(trend.spanDays) + "."));
-  }
-  return p;
-}
-
 // "Hear your progress" ghost entry — a deep link into Studio's A/B compare
-// (earliest vs latest analyzed take). Only earns a place in the hero once the
+// (earliest vs latest analyzed take). Only earns a place in the trend once the
 // eligibility threshold holds (≥2 analyzed sessions ≥14 days apart, per
 // home-math.compareEligible); returns null otherwise so it stays hidden.
 function hearProgressButton(ctx: HomeContext) {
@@ -269,81 +81,33 @@ function hearProgressButton(ctx: HomeContext) {
   });
 }
 
-// "Welcome back." only for someone who has been here: a device with no
-// analyzed sessions and no practice records is a first visit.
-function heroGreeting(ctx: HomeContext) {
-  var firstVisit = !ctx.state.sessions.length && !ctx.state.practiceRecords.length;
-  return firstVisit ? "Welcome." : "Welcome back.";
+// The inputs the standings, the headline and the Next card read.
+function standingsInput(ctx: HomeContext) {
+  return {
+    sessions: ctx.state.sessions, targets: ctx.state.targets, nearMargins: ctx.state.nearMargins,
+    resonanceUnit: ctx.state.resonanceUnit, underlay: homeCodingOn() && ctx.state.profile ? ctx.state.profile.references : null,
+  };
 }
 
-function renderHero(block: D.Block, ctx: HomeContext) {
-  // Visually hidden rather than `hidden`, so the input stays in the tab
-  // order; the label draws the focus ring while the input has keyboard focus.
-  var picker = el("input", { class: "sr-only", attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "" } });
-  picker.addEventListener("change", function () {
-    if (picker.files && picker.files.length) ctx.upload(picker.files);
-    picker.value = "";
-  });
-  return el("section", {
-    class: "reveal flex flex-col md:flex-row md:items-end md:justify-between gap-6 pt-10 pb-9",
-    attrs: { "data-block": "hero" },
-    children: [
-      el("div", { children: [
-        el("p", { class: "kicker mb-3", text: todayLabel() }),
-        el("h1", { class: "text-[2rem] leading-tight font-700 tracking-tight", text: heroGreeting(ctx) }),
-        heroSubline(ctx),
-      ] }),
-      el("div", { class: "flex flex-wrap items-center gap-3", children: [
-        hearProgressButton(ctx),
-        el("label", {
-          class: "btn-ghost relative rounded-xl px-4 h-11 flex items-center gap-2 text-sm cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
-          children: [
-            actionIcon("upload"),
-            el("span", { text: "Upload recordings" }),
-            picker,
-          ],
-        }),
-        el("a", {
-          class: "btn-amber rounded-xl px-5 h-11 flex items-center gap-2 text-sm",
-          attrs: { href: "#practice" },
-          children: [
-            actionIcon("mic"),
-            el("span", { text: "Start practice" }),
-          ],
-        }),
-      ] }),
-    ],
-  });
+function homeCodingOn() { return genderPrefs.effective("home") === true; }
+
+function renderHeadline(_block: D.Block, ctx: HomeContext) {
+  return headlineBlock({ ...standingsInput(ctx), profile: ctx.state.profile, codingOn: homeCodingOn(),
+    customize: enterEdit });
 }
 
-function renderStrip(block: D.Block, ctx: HomeContext) {
-  var keys = block.fields && block.fields.length ? block.fields : CHANNELS.map(function (c) { return c.key; });
-  var cells = keys
-    .map(function (key) { var ch = channelByKey(key); return ch ? channelCell(ch, ctx) : null; })
-    .filter(Boolean);
-  return el("section", {
-    class: "reveal rule pt-7 pb-8",
-    attrs: { "data-block": "standing_strip" },
-    children: [
-      el("p", { class: "kicker mb-6", text: "Standing · last 30 days" }),
-      el("div", { class: "score grid grid-cols-1 sm:grid-cols-3 gap-y-8", children: cells }),
-    ],
-  });
-}
-
-// A single addable metric channel (Customize "+ Add block"). Renders one cell
-// for its chosen field, reusing the channel metadata; falls back to median
-// pitch if the field isn't a known home channel.
+// "Extra metric" (Customize "Add"): one more standing under the three, for its chosen field.
 function renderMetricChannel(block: D.Block, ctx: HomeContext) {
-  var channel = channelByKey((block.fields && block.fields[0]) || "f0") || CHANNELS[0];
-  return el("section", {
-    class: "reveal rule pt-7 pb-8",
-    attrs: { "data-block": "metric_channel" },
-    children: [
-      el("p", { class: "kicker mb-6", text: channel.label }),
-      el("div", { class: "score max-w-[20rem]", children: [channelCell(channel, ctx)] }),
-    ],
-  });
+  var key = (block.fields && block.fields[0]) || "f0";
+  var index = Math.max(0, CHANNELS.findIndex(function (c) { return c.key === key; }));
+  return el("section", { class: "va-extra-metric", attrs: { "data-block": "metric_channel" },
+    children: [standings(standingsInput(ctx))[index].node] });
+}
+
+function renderNext(_block: D.Block, ctx: HomeContext) {
+  if (!ctx.state.sessions.length) return null;
+  var action = HL.nextAction(ctx.state.plan, standings(standingsInput(ctx)).map(function (s) { return s.read; }));
+  return action ? nextCard(action) : null;
 }
 
 // The chart's segmented control is live (UX review F1): Pitch/Resonance
@@ -485,6 +249,7 @@ function renderProgress(block: D.Block, ctx: HomeContext) {
               : progressSubtitle(points.length, practicePoints.length, range30d),
           }),
         ] }),
+        hearProgressButton(ctx),
         toggles,
       ] }),
       body,
@@ -1133,7 +898,9 @@ function runningUploads(inflight: Map<string, UploadEntry>) {
 // as the visible affordance, format caption BELOW the box so the drop
 // target itself stays scannable.
 function dropzone(ctx: HomeContext) {
-  var input = el("input", { attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "", hidden: "" } });
+  // Visually hidden rather than `hidden`, so the input stays in the tab
+  // order; the label draws the focus ring while the input has keyboard focus.
+  var input = el("input", { class: "sr-only", attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "" } });
   input.addEventListener("change", function () {
     if (input.files && input.files.length) ctx.upload(input.files);
     input.value = "";
@@ -1147,7 +914,7 @@ function dropzone(ctx: HomeContext) {
   });
   return el("div", { children: [
     el("label", {
-      class: "drop rounded-xl px-5 py-7 text-center cursor-pointer block",
+      class: "drop relative rounded-xl px-5 py-7 text-center cursor-pointer block has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
       children: [
         circle,
         el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
@@ -1256,14 +1023,7 @@ function renderRecordings(block: D.Block, ctx: HomeContext) {
       render();
     } },
   });
-  var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [
-    dropzone(ctx),
-    el("div", { class: "rule mt-7 pt-6", children: [
-      el("p", { class: "kicker mb-3", text: "Practice loop" }),
-      el("p", { class: "text-sm text-fog", text: "Practice uses your current target band, then Home tracks saved practice alongside recordings." }),
-      el("a", { class: "btn-ghost rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Open practice", attrs: { href: "#practice" } }),
-    ] }),
-  ] });
+  var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [dropzone(ctx)] });
   return el("section", {
     class: "reveal rule pt-7 pb-16",
     attrs: { "data-block": "recordings" },
@@ -1300,36 +1060,22 @@ function renderUpload(block: D.Block, ctx: HomeContext) {
   });
 }
 
-function renderSuggested(block: D.Block, ctx: HomeContext) {
-  var latest = ctx.state.sessions[0];
-  var f0 = latest && latest.headlines ? latest.headlines.f0 : null;
-  var msg = M.suggestedFocus(f0, ctx.state.targets || {}, ctx.state.nearMargins).message;
-  return el("section", {
-    class: "reveal rule pt-7 pb-9",
-    attrs: { "data-block": "suggested_focus" },
-    children: [
-      el("p", { class: "kicker mb-3", text: "Suggested focus" }),
-      el("p", { class: "font-600 leading-snug max-w-[44rem]", text: msg }),
-      el("a", { class: "btn-ghost rounded-xl mt-4 h-10 inline-flex items-center justify-center gap-2 text-sm px-5", text: "Practice this", attrs: { href: "#practice" } }),
-    ],
-  });
-}
-
-registry.registerBlock("hero", renderHero);
-registry.registerBlock("standing_strip", renderStrip);
+registry.registerBlock("hero", renderHeadline);
 registry.registerBlock("progress_chart", renderProgress);
 registry.registerBlock("recordings", renderRecordings);
 registry.registerBlock("upload", renderUpload);
-registry.registerBlock("suggested_focus", renderSuggested);
+registry.registerBlock("suggested_focus", renderNext);
 registry.registerBlock("metric_channel", renderMetricChannel);
 registry.registerBlock("this_month", function (_block, ctx) { return monthStatsSection(ctx.state); });
 
-// suggested_focus is part of the default flow (prototype: the "Suggested
-// focus → Practice this" loop) — it must stay in the default layout or the
-// loop only exists for users who add it by hand in Customize.
+// Block types the catalog keeps so saved layouts stay valid, which Home no longer renders: the
+// headline carries the standings.
+var RETIRED_HOME_BLOCKS = ["standing_strip"];
+
+// "Headline and standings" (hero) is pinned first. suggested_focus is the Next card, Home's one
+// Practice action, so it stays in the default layout.
 var DEFAULT_HOME_LAYOUT: D.Block[] = [
   { id: "hero", type: "hero" },
-  { id: "strip", type: "standing_strip", fields: ["f0", "formant_dispersion", "pitch_expressiveness"] },
   { id: "progress", type: "progress_chart", fields: ["f0"] },
   { id: "suggested", type: "suggested_focus" },
   { id: "recordings", type: "recordings" },
@@ -1397,6 +1143,8 @@ var state: HomeState = {
   editing: false, draftLayout: [], catalog: null,
   // Last failed layout save, shown in the edit toolbar until the next attempt.
   layoutSaveError: null,
+  // The session plan the Next card offers, and the goal profile's name and reference ranges.
+  plan: null, profile: null,
 };
 
 function syncHomePrefs(prefsState: Preferences | null) {
@@ -1560,19 +1308,18 @@ function ensureToolbar() {
 function currentLayout() {
   var prefs = P && P.get();
   var saved = prefs && prefs.layout ? prefs.layout.home : null;
-  return registry.reconcile(saved, DEFAULT_HOME_LAYOUT);
+  // The headline is pinned first whatever the saved order, and retired blocks are left out.
+  var kept = saved && saved.filter(function (b) { return RETIRED_HOME_BLOCKS.indexOf(b.type) === -1; });
+  var blocks = registry.reconcile(kept, DEFAULT_HOME_LAYOUT);
+  return [DEFAULT_HOME_LAYOUT[0]].concat(blocks.filter(function (b) { return b.type !== "hero"; }));
 }
 
-// Until the first load settles, Home shows the outline of its default
-// sections (hero, standing strip, trend chart, focus, recordings); a failed
+// Until the first load settles, Home shows a skeleton in its sections' shapes; a failed
 // preferences read replaces it with the recovery message.
-var HOME_OUTLINE: OutlineRow[] = [
-  { height: 96 }, { height: 104, columns: 3 }, { height: 220 }, { height: 64 }, { height: 180 },
-];
 function renderLoader(main: HTMLElement) {
   while (main.firstChild) main.removeChild(main.firstChild);
   if (state.prefsError === null) {
-    main.appendChild(pageOutline("Loading your progress", HOME_OUTLINE));
+    main.appendChild(skeleton({ shapes: ["standing", "standing", "standing", "chart", "row", "row"] }));
     return;
   }
   // Fill the viewport below the header and centre the message both ways.
@@ -1610,6 +1357,7 @@ function paint() {
   // Hold the loader until the first load settles (state.ready), then content.
   if (!state.ready) { renderLoader(main); return; }
   registry.renderLayout(main, currentLayout(), ctx());
+  if (state.sessions.length) main.appendChild(referencesSwitch(homeCodingOn(), "foot"));
   trackFailureVisibility();
   syncNotice();
   state.paintedResonanceUnit = state.resonanceUnit;
@@ -1627,7 +1375,7 @@ function paint() {
 // True when the surface already shows real content (not the loader / empty).
 function homeHasContent() {
   var main = view.querySelector<HTMLElement>("main.va-home");
-  return !!(main && main.children.length && !main.querySelector('[role="status"]:not([data-list-notice])'));
+  return !!(main && main.children.length && !main.querySelector(":scope > .va-skeleton"));
 }
 
 // Surgically update one in-flight upload row's progress bar + label in place.
@@ -1674,6 +1422,8 @@ function dataSig() {
     (uploadQueue.finishedBatch() || { id: 0 }).id,
     JSON.stringify(state.targets),
     JSON.stringify(state.similarityTrajectory),
+    JSON.stringify(state.plan),
+    JSON.stringify(state.profile),
   ].join("|");
 }
 
@@ -1687,7 +1437,9 @@ function refresh() {
   var before = dataSig();
   var refreshEpoch = ++state.refreshEpoch;
   state.suppressRender = true;
-  return Promise.allSettled([loadSessions(), loadPractice()]).then(function () {
+  var sessionsLoaded = loadSessions();
+  loadHomeExtras(recorded(sessionsLoaded), showExtra);
+  return Promise.allSettled([sessionsLoaded, loadPractice()]).then(function () {
     if (refreshEpoch !== state.refreshEpoch) return;
     state.suppressRender = false;
     if (dataSig() !== before) render();
@@ -1731,6 +1483,8 @@ function syncHomeCustomize() {
   // An empty save would silently restore the defaults (reconcile fallback).
   // Set before the route check so leaving Home mid-edit re-enables it.
   btn.disabled = state.editing && state.draftLayout.length === 0;
+  // Customize sits in the headline's subline; this button is Done while Customize is open.
+  btn.hidden = !state.editing;
   if (!isHomeActive()) return;
   label.textContent = state.editing ? "Done" : "Customize";
 }
@@ -1830,7 +1584,9 @@ function editBlock(block: D.Block) {
     on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
   var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
     on: { click: function () { hideBlock(block.id); } } });
-  var children = [el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
+  // The headline and standings are pinned first: they neither move nor hide.
+  var pinned = block.type === "hero";
+  var children = [pinned ? null : el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
   return el("div", {
     class: "edit-block relative", attrs: { "data-block-id": block.id },
     on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
@@ -1948,6 +1704,18 @@ function loadSessions() {
   });
 }
 
+// Repaints only when an extra changed, so a warm revisit with the same plan does not rebuild Home.
+function showExtra<K extends keyof HomeExtras>(key: K, value: HomeExtras[K]) {
+  if (JSON.stringify(state[key]) === JSON.stringify(value)) return;
+  state[key] = value as (typeof state)[K];
+  render();
+}
+
+// Settles true when the recordings loaded and there is at least one.
+function recorded(sessionsLoaded: Promise<unknown>) {
+  return Promise.allSettled([sessionsLoaded]).then(function () { return state.sessions.length > 0; });
+}
+
 // ── multi-file upload + background queue + live refresh ────────────────────
 // Holds the runtime download disclosure above the page, outside the content
 // that each render rebuilds.
@@ -2040,7 +1808,9 @@ function activate() {
         syncHomePrefs(loaded);
       })
     : Promise.resolve();
-  var bootFetches = Promise.allSettled([loadSessions(), loadPractice()]);
+  var bootSessions = loadSessions();
+  loadHomeExtras(recorded(bootSessions), showExtra);
+  var bootFetches = Promise.allSettled([bootSessions, loadPractice()]);
   var bootReady = Promise.race([
     bootFetches,
     new Promise(function (resolve) { setTimeout(resolve, 4000); }),
@@ -2087,7 +1857,8 @@ function onPrefsChange() {
   syncHomePrefs(P && P.get ? P.get() : null);
   if (isHomeActive()) render();
 }
-P.subscribe(onPrefsChange);
+// Covers the preferences store and the global gender-coding default.
+genderPrefs.subscribe(onPrefsChange);
 
 // reload() is the coalesced refresh(): BOTH lists reload together (a
 // practice row's linked/analyzing state derives from sessions AND practice

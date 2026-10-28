@@ -65,17 +65,18 @@ class SurfaceCatalog:
 # These per-surface declarations are the block vocabulary the surface renderers
 # implement; surface PRs extend them as blocks are built.
 _HOME_BLOCKS = (
-    BlockType("hero", "Welcome / headline"),
-    BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
+    BlockType("hero", "Headline and standings"),
     BlockType("progress_chart", "Progress over time", accepts_fields=True),
+    BlockType("suggested_focus", "What to do next"),
     BlockType("recordings", "Recordings library"),
     # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
+    # The headline carries the standings now, so Home leaves a saved standing strip out.
+    BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
     BlockType("upload", "Upload dropzone"),
-    BlockType("suggested_focus", "Suggested focus"),
     BlockType("this_month", "This month (sessions · days in a row · practiced)"),
     BlockType(
         "metric_channel",
-        "Extra metric channel",
+        "Extra metric",
         addable=True,
         singleton=False,
         accepts_fields=True,

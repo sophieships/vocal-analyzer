@@ -16,6 +16,7 @@ export const BOOT_ROUTES = [
   [/\/api\/v1\/preferences/, "preferences"],
   [/\/api\/v1\/profiles/, "profiles"],
   [/\/api\/v1\/exercises/, "exercises"],
+  [/\/api\/v1\/profiles/, "profiles"],
   [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
 ];
 
@@ -74,6 +75,28 @@ export function defaultBootBodies() {
       },
     },
     uiCatalog: { fields: [], surfaces: [] },
+    // The built-in profiles as GET /api/v1/profiles serves them.
+    profiles: {
+      default_profile: "custom_tracking_only",
+      profiles: [
+        referenceProfile("feminine", "up", [165, 255], [1175, 1300]),
+        referenceProfile("masculine", "down", [90, 155], [990, 1100]),
+        referenceProfile("androgynous", "center", [145, 175], [1100, 1175]),
+        { key: "custom_tracking_only", display_name: "Tracking only (no target)", description: "Raw measurements.",
+          target_labels: {}, classify_metrics: [], target_bands: {}, target_directions: {} },
+      ],
+    },
+  };
+}
+
+function referenceProfile(label, direction, pitch, resonance) {
+  return {
+    key: `${label}_reference`, display_name: `${label[0].toUpperCase()}${label.slice(1)} reference`,
+    description: "Overlay targets.", classify_metrics: ["pitch", "resonance"],
+    target_labels: { pitch: label, resonance: label, expressiveness: label },
+    target_bands: { pitch: { low: pitch[0], high: pitch[1] }, resonance: { low: resonance[0], high: resonance[1] },
+      expressiveness: { low: 3.0, high: 6.0 } },
+    target_directions: { pitch: direction, resonance: direction, expressiveness: "center" },
   };
 }
 

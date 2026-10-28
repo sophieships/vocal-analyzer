@@ -1,17 +1,21 @@
-// Render tests for the Button, Field, Chip, Radio option, Explain control, Save status and Band
-// editor in web/app/components/: roles, names and states, and what each does when pressed, typed
-// into or stepped with the keyboard.
+// Render tests for the Button, Field, Switch, Chip, Radio option, Explain control, Save status,
+// Band editor, Empty state, Skeleton and Delta in web/app/components/: roles, names and states,
+// and what each does when pressed, typed into or stepped with the keyboard.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { button } from '../../web/app/components/button';
 import { chip } from '../../web/app/components/chip';
+import { delta } from '../../web/app/components/delta';
+import { emptyState } from '../../web/app/components/empty-state';
 import { explainControl } from '../../web/app/components/explain-control';
 import { numberField } from '../../web/app/components/field';
 import { radioGroup } from '../../web/app/components/radio-option';
 import { saveStatus } from '../../web/app/components/save-status';
 import { bandEditor, type BandEditorProps } from '../../web/app/components/band-editor';
+import { skeleton } from '../../web/app/components/skeleton';
+import { switchControl } from '../../web/app/components/switch';
 
 // The components touch the document only when called, so the page can come after the imports.
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
@@ -44,6 +48,8 @@ const key = (node: Element, name: string, shiftKey = false) => {
   node.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true }));
   node.dispatchEvent(new dom.window.KeyboardEvent('keyup', { key: name, shiftKey, bubbles: true }));
 };
+
+const settle = () => new Promise(r => setImmediate(r));
 
 test('a button runs its action on press, and a disabled one does not', () => {
   const pressed: string[] = [];
@@ -205,4 +211,56 @@ test('a band typed into a field saves, and one the check refuses says why and sa
   low.dispatchEvent(new dom.window.Event('change'));
   assert.deepEqual(commits, [{ low: 150, high: 255 }]);
   assert.equal(node.querySelector('[role="slider"]')!.getAttribute('aria-valuenow'), '150');
+});
+
+test('the switch is named by its label, and says Saved once the save resolves', async () => {
+  const saved: boolean[] = [];
+  const row = mount(switchControl({ label: 'Reference ranges', checked: false, onChange: async c => { saved.push(c); } }));
+  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
+  const status = row.querySelector('[role="status"]')!;
+  assert.equal(nameOf(control), 'Reference ranges');
+  assert.equal(control.getAttribute('aria-checked'), 'false');
+  control.click();
+  assert.equal(control.getAttribute('aria-checked'), 'true');
+  await settle();
+  assert.deepEqual(saved, [true]);
+  assert.equal(status.textContent, 'Saved');
+});
+
+test('a switch whose save fails turns back and says it was not saved', async () => {
+  const row = mount(switchControl({ label: 'Reference ranges', checked: true, onChange: async () => { throw new Error('the server did not answer'); } }));
+  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
+  control.click();
+  await settle();
+  assert.equal(control.getAttribute('aria-checked'), 'true');
+  assert.equal(row.querySelector('[role="status"]')!.textContent, 'Not saved: the server did not answer');
+});
+
+test('an empty state offers at most its one action, as the Primary', () => {
+  const pressed: string[] = [];
+  const first = mount(emptyState({ title: 'Start with one short recording.', body: 'Read aloud for about 30 seconds.',
+    action: { label: 'Record a reading', onPress: () => pressed.push('record') }, note: 'Opens Practice with a passage to read.' }));
+  const actions = [...first.querySelectorAll('button')];
+  assert.deepEqual(actions.map(nameOf), ['Record a reading']);
+  assert.ok(actions[0].classList.contains('va-btn--primary'));
+  actions[0].click();
+  assert.deepEqual(pressed, ['record']);
+  assert.equal(first.querySelector('.va-empty__note')!.textContent, 'Opens Practice with a passage to read.');
+  const history = mount(emptyState({ title: 'No takes yet', body: 'Your takes appear here after you stop one.' }));
+  assert.equal(history.querySelectorAll('button').length, 0);
+  assert.equal(history.querySelector('h2')!.textContent, 'No takes yet');
+});
+
+test('a skeleton is announced once as loading', () => {
+  const loading = mount(skeleton({ shapes: ['standing', 'row', 'row'] }));
+  assert.equal(loading.getAttribute('role'), 'status');
+  assert.equal(loading.textContent, 'Loading your progress');
+});
+
+test('a delta carries a glyph beside its words, except a plain change without a band', () => {
+  const toward = mount(delta({ kind: 'toward', text: '21 Hz toward your band since last time' }));
+  assert.equal(toward.textContent, '21 Hz toward your band since last time');
+  assert.equal(toward.querySelector('.va-delta__glyph')!.getAttribute('aria-hidden'), 'true');
+  const plain = mount(delta({ kind: 'plain', text: '11 Hz higher than last time' }));
+  assert.equal(plain.querySelector('.va-delta__glyph'), null);
 });

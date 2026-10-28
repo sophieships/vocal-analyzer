@@ -1,0 +1,224 @@
+/*
+ * Home's headline, standings, provenance and Next card (docs/design/redesign/HOME.md), built by
+ * web/app/home/ and web/app/components/delta.ts. Desktop: three 336 px standings with a 56 px gap
+ * and a 360 × 204 Next card. Phone: compact standings (the number beside a 40 px scale, the status
+ * in the head row) and a 64 px Next row.
+ */
+@layer components {
+  .va-headline {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-8) 0 var(--space-6);
+  }
+  .va-headline__title {
+    max-width: 48rem;
+    color: var(--text-1);
+    font: var(--text-page);
+  }
+  .va-headline__sub {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-3);
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-headline__bands {
+    color: var(--text-1);
+    font: var(--text-section);
+  }
+  .va-caption {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-link {
+    position: relative;
+    display: inline-block;
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: var(--underline-offset);
+  }
+  /* 44 × 44 to press however short the word. */
+  .va-link::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--target-min));
+    height: max(100%, var(--target-min));
+    transform: translate(-50%, -50%);
+  }
+
+  /* — Standings: on the page, not in cards — */
+  .va-standings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 336px));
+    gap: var(--space-6) var(--space-14);
+  }
+  .va-standing {
+    display: grid;
+    gap: var(--space-1-5);
+    min-width: 0;
+  }
+  .va-standing .bs-label {
+    flex-basis: 100%;
+    color: var(--bs-hue);
+  }
+  .va-standing .bs-value {
+    font: var(--text-hnum);
+    overflow-wrap: anywhere;
+  }
+
+  /* — Delta: a glyph and words; sage only once the value is inside the band — */
+  .va-delta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-delta__glyph::before {
+    content: "–";
+  }
+  .va-delta--inside { color: var(--status-in-ink); }
+  .va-delta--inside .va-delta__glyph::before { content: "→●"; }
+  .va-delta--toward { color: var(--status-near-ink); }
+  .va-delta--toward .va-delta__glyph::before { content: "→○"; }
+  .va-delta--away { color: var(--status-out-ink); }
+  .va-delta--away .va-delta__glyph::before { content: "○→"; }
+
+  .va-provenance {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-6);
+  }
+  .va-provenance .va-switch-row__label {
+    flex: none;
+    font: var(--text-caption);
+    color: var(--text-2);
+  }
+  .va-references--foot {
+    display: none;
+    padding: var(--space-4) 0;
+  }
+
+  /* — Next: one card; Start opens Practice with the session ready — */
+  .va-next {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    max-width: 360px;
+    min-height: 204px;
+    margin: var(--space-6) 0;
+    padding: var(--space-5);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+  }
+  .va-next__head {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-next__label {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-next__title {
+    color: var(--text-1);
+    font: var(--text-section);
+  }
+  .va-next__caption,
+  .va-next__sentence {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-next .va-btn {
+    justify-self: start;
+    margin-top: auto;
+  }
+}
+
+@layer utilities {
+  @media (max-width: 639px) {
+    .va-headline {
+      gap: var(--space-3);
+      padding-top: var(--space-5);
+    }
+    .va-standings {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-3-5);
+    }
+    .va-standing .va-band-scale {
+      --bs-h: 40px;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-4);
+    }
+    .va-standing .bs-head {
+      display: contents;
+    }
+    .va-standing .bs-label {
+      grid-row: 1;
+      grid-column: 1;
+    }
+    .va-standing .va-status-pill {
+      grid-row: 1;
+      grid-column: 2;
+      justify-self: end;
+    }
+    .va-standing .bs-overflow {
+      grid-column: 1 / -1;
+    }
+    .va-standing .bs-value {
+      grid-row: 2;
+      grid-column: 1;
+      font: var(--text-page);
+    }
+    .va-standing .bs-track {
+      grid-row: 2;
+      grid-column: 2;
+    }
+    .va-provenance .va-switch-row {
+      display: none;
+    }
+    .va-references--foot {
+      display: flex;
+    }
+    .va-next {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 0 var(--space-3);
+      max-width: none;
+      min-height: 64px;
+      margin: var(--space-3) 0;
+      padding: var(--space-2) var(--space-4);
+    }
+    .va-next__head {
+      display: block;
+      font: 600 1rem / 1.3 var(--va-font-sans);
+    }
+    .va-next__label,
+    .va-next__title {
+      font: inherit;
+      color: var(--text-1);
+    }
+    .va-next__label::after {
+      content: ": ";
+    }
+    .va-next__caption {
+      grid-column: 1;
+    }
+    .va-next__sentence,
+    .va-next__wide {
+      display: none;
+    }
+    .va-next .va-btn {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      margin: 0;
+    }
+  }
+}

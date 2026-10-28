@@ -61,7 +61,11 @@ def test_every_home_catalog_block_has_a_renderer() -> None:
     home_js = Path("web/app/home.ts").read_text()
     registered = set(re.findall(r'registerBlock\("(\w+)"', home_js))
     assert registered, "expected home.ts to register block renderers"
-    orphans = _catalog_block_types("home") - registered
+    # Retired types stay in the catalog so saved layouts validate; Home drops them on load.
+    retired = re.search(r"RETIRED_HOME_BLOCKS = \[([^\]]*)\]", home_js)
+    assert retired is not None, "expected home.ts to list its retired block types"
+    retired_types = set(re.findall(r'"(\w+)"', retired.group(1)))
+    orphans = _catalog_block_types("home") - registered - retired_types
     assert not orphans, f"home catalog blocks with no renderer: {sorted(orphans)}"
 
 
@@ -79,7 +83,7 @@ def test_default_home_layout_validates_against_the_catalog() -> None:
         r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
         layout.group(1),
     )
-    assert len(entries) >= 6, "could not parse the DEFAULT_HOME_LAYOUT entries"
+    assert len(entries) >= 5, "could not parse the DEFAULT_HOME_LAYOUT entries"
     blocks = [
         LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
         for bid, btype, fields in entries
