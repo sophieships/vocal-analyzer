@@ -233,17 +233,20 @@ test.describe('the phone folds', () => {
     expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   });
 
-  test('the Studio reading installed at 100 % with reference ranges off: the headline, the provenance and the three hero scales end above the docked player', async ({ page }) => {
-    test.fail(true, 'On main the third hero scale ends 99 px under the player');
-    await openFoldReading(page, server.url, INSTALLED);
-    await showReadingReferences(page, false);
-    expect(await readingFoldProblems(page)).toEqual([]);
-  });
+  // On a phone the reference ranges draw inside the hero track and their words are in the honesty
+  // line, so turning them on leaves the three scales where they were.
+  for (const references of ['off', 'on']) {
+    test(`the Studio reading installed at 100 % with reference ranges ${references}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
+      await openFoldReading(page, server.url, INSTALLED);
+      await showReadingReferences(page, references === 'on');
+      expect(await readingFoldProblems(page)).toEqual([]);
+    });
+  }
 
-  for (const [name, viewport, zoom, references] of [['installed at 125 % zoom', INSTALLED, true, false], ['in Safari at 100 %', SAFARI, false, false], ['installed at 100 % with reference ranges on', INSTALLED, false, true]]) {
+  for (const [name, viewport, zoom] of [['installed at 125 % zoom', INSTALLED, true], ['in Safari at 100 %', SAFARI, false]]) {
     test(`the Studio reading ${name} scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar`, async ({ page }) => {
       await openFoldReading(page, server.url, viewport);
-      await showReadingReferences(page, references);
+      await showReadingReferences(page, false);
       if (zoom) await page.addStyleTag({ content: ZOOM_125 });
       expect(await thirdScaleRevealProblems(page)).toEqual([]);
     });
