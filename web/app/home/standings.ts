@@ -1,8 +1,9 @@
 /*
  * Home's three standings (HOME.md, Hierarchy 1): Pitch, Resonance and Expressiveness of the latest
  * recording, each a Standing band-scale with its status phrase and the Delta since the previous
- * recording. Positions stay canonical (Hz or ST); resonance numbers and phrases follow the
- * resonance-unit preference.
+ * recording, and the same deltas as the one "Since last time" line a phone shows in their place.
+ * Positions stay canonical (Hz or ST); resonance numbers and phrases follow the resonance-unit
+ * preference.
  */
 import { bandScale } from '../components/band-scale';
 import { delta } from '../components/delta';
@@ -55,4 +56,14 @@ export function standings(input: StandingsInput): Standing[] {
     ] });
     return { read, node };
   });
+}
+
+/** "Since last time: resonance 21 Hz toward your band; pitch and expressiveness steady.", or null without a delta. */
+export function deltaLine(reads: HL.MetricRead[]): HTMLElement | null {
+  const clauses = HL.sinceLastTime(reads);
+  if (!clauses.length) return null;
+  const line = el('p', { class: 'va-deltas', text: 'Since last time: ' });
+  clauses.forEach((clause, i) => line.append(...(i ? ['; '] : []), delta(clause, 'span')));
+  line.append('.');
+  return line;
 }

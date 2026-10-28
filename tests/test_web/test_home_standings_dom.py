@@ -29,8 +29,22 @@ def _hero(dom: str) -> str:
 
 def _standing(dom: str, metric: str) -> str:
     start = dom.index(f'<div class="va-standing" data-metric="{metric}">')
-    end = dom.find('<div class="va-standing"', start + 1)
-    return dom[start : end if end != -1 else dom.index('class="va-provenance"', start)]
+    ends = ('<div class="va-standing"', '<p class="va-deltas">', 'class="va-provenance"')
+    return dom[start : min(end for end in (dom.find(e, start + 1) for e in ends) if end != -1)]
+
+
+def _line(dom: str) -> tuple[str, list[tuple[str, bool, str]]]:
+    """The phone's "Since last time" line: its text (without the serializer's indentation before
+    punctuation), and each clause's kind, whether it has the glyph, and its words."""
+    match = re.search(r'<p class="va-deltas">(.*?)</p>', dom, re.DOTALL)
+    assert match is not None, "no Since last time line"
+    clauses = re.findall(
+        r'<span class="va-delta va-delta--(\w+)">\s*(<span [^>]*class="va-delta__glyph"></span>)?'
+        r"\s*<span>([^<]*)</span>\s*</span>",
+        match.group(1),
+    )
+    text = re.sub(r"\s+([;.])", r"\1", _text(match.group(1)))
+    return text, [(kind, bool(glyph), words) for kind, glyph, words in clauses]
 
 
 def _headline(dom: str) -> str:
@@ -92,12 +106,32 @@ def test_standings_show_value_status_and_the_delta_since_last_time(
     assert "<span>moved inside since last time</span>" in expressiveness
 
 
+def test_a_phone_says_the_deltas_in_one_line_since_last_time(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """The same deltas as under the standings, one clause each, with its kind's colour and glyph."""
+    dom = scenario_dom(rendered_scenarios, "home_standings_history.json")
+    assert _line(dom) == (
+        "Since last time: pitch 21 Hz toward your band; resonance 21 Hz further from your band; "
+        "expressiveness moved inside.",
+        [
+            ("toward", True, "pitch 21 Hz toward your band"),
+            ("away", True, "resonance 21 Hz further from your band"),
+            ("inside", True, "expressiveness moved inside"),
+        ],
+    )
+
+
 def test_unchanged_distance_reads_steady(rendered_scenarios: dict[str, str]) -> None:
     dom = scenario_dom(rendered_scenarios, "home_standings_all_inside.json")
     for metric in ("pitch", "resonance", "expressiveness"):
         standing = _standing(dom, metric)
         assert 'class="va-delta va-delta--steady"' in standing, metric
         assert "<span>steady since last time</span>" in standing, metric
+    assert _line(dom) == (
+        "Since last time: pitch, resonance and expressiveness steady.",
+        [("steady", True, "pitch, resonance and expressiveness steady")],
+    )
 
 
 def test_one_recording_hides_the_delta_and_says_when_direction_shows(
@@ -122,6 +156,14 @@ def test_tracking_only_states_values_without_bands_or_coloured_deltas(
     assert "va-delta__glyph" not in pitch
     assert "<span>steady since last time</span>" in _standing(dom, "resonance")
     assert "<span>0.5 ST higher than last time</span>" in _standing(dom, "expressiveness")
+    assert _line(dom) == (
+        "Since last time: pitch 11 Hz higher; expressiveness 0.5 ST higher; resonance steady.",
+        [
+            ("plain", False, "pitch 11 Hz higher"),
+            ("plain", False, "expressiveness 0.5 ST higher"),
+            ("plain", False, "resonance steady"),
+        ],
+    )
     assert _text(_next(dom)) == (
         "Next Phrase — read a line 2 minutes. Read one line aloud. Start practice"
     )

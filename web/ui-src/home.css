@@ -87,6 +87,18 @@
   .va-delta--toward .va-delta__glyph::before { content: "→○"; }
   .va-delta--away { color: var(--status-out-ink); }
   .va-delta--away .va-delta__glyph::before { content: "○→"; }
+  /* The phone's one line of deltas; each width shows one copy, so a screen reader hears one. */
+  .va-deltas {
+    display: none;
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-deltas .va-delta {
+    display: inline;
+  }
+  .va-deltas .va-delta__glyph {
+    margin-inline-end: var(--space-1-5);
+  }
 
   .va-provenance {
     display: flex;
@@ -258,6 +270,12 @@
     .va-standing .bs-track {
       grid-row: 2;
       grid-column: 2;
+    }
+    .va-headline .va-standing .va-delta {
+      display: none;
+    }
+    .va-deltas {
+      display: block;
     }
     .va-provenance .va-switch-row {
       display: none;

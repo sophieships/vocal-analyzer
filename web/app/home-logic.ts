@@ -202,6 +202,23 @@ export function headline(reads: MetricRead[]): string | null {
 }
 
 /**
+ * The deltas as the clauses of one "Since last time" line: metrics with the same change named
+ * together, as the headline groups them, each clause with its delta kind for the colour and
+ * glyph. A change leads and "steady" comes last: "resonance 21 Hz toward your band", "pitch and
+ * expressiveness steady". Steady with a band and without one share a clause, with the banded
+ * kind. Empty when no metric has a delta.
+ */
+export function sinceLastTime(reads: MetricRead[]): Array<{ kind: DeltaKind; text: string }> {
+  var deltas = reads.flatMap(read => {
+    var delta = deltaChange(read);
+    return delta ? [{ metric: read.metric, ...delta }] : [];
+  });
+  return grouped(deltas, delta => delta.change)
+    .sort((a, b) => Number(a[0].change === 'steady') - Number(b[0].change === 'steady'))
+    .map(g => ({ kind: (g.find(delta => delta.kind !== 'plain') || g[0]).kind, text: names(g) + ' ' + g[0].change }));
+}
+
+/**
  * The metric furthest outside its band, as a fraction of the nearer edge (the rule the session
  * plan uses), or null when every banded metric is inside.
  */

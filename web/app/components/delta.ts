@@ -7,9 +7,10 @@ import { el } from '../shared/dom-helpers';
  */
 type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
 
-// Delta: the change since the last recording as distance to the band, a glyph and words.
-export function delta(props: { kind: DeltaKind; text: string }): HTMLElement {
-  return el('p', { class: 'va-delta va-delta--' + props.kind, children: [
+// Delta: the change since the last recording as distance to the band, a glyph and words. A
+// `span` is one clause of a line that holds several.
+export function delta(props: { kind: DeltaKind; text: string }, tag: 'p' | 'span' = 'p'): HTMLElement {
+  return el(tag, { class: 'va-delta va-delta--' + props.kind, children: [
     props.kind === 'plain' ? null : el('span', { class: 'va-delta__glyph', attrs: { 'aria-hidden': 'true' } }),
     el('span', { text: props.text }),
   ] });
