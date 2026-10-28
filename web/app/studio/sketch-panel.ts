@@ -38,7 +38,7 @@ let loading: SketchSide | null = null;
 let generation = 0;
 let view: View | null = null;
 let onPlay: () => void = () => {};
-let onStatus: (message: string, error: boolean) => void = () => {};
+let onStatus: (title: string, caption: string) => void = () => {};
 
 function host() { return document.getElementById('studio-sketch'); }
 
@@ -153,7 +153,7 @@ async function choose(side: SketchSide) {
     const code = error instanceof ApplicationError ? error.code : null;
     if (code === SIDE_UNAVAILABLE) sketches[side] = null;
     else if (code && SYNTHESIS_ABSENT.has(code)) klattwerk = false;
-    else onStatus('The sketch could not be made: ' + errorMessage(error), true);
+    else onStatus('Couldn\'t make the sketch', errorMessage(error));
     selected = previous;
   } finally {
     if (token === generation) loading = null;
@@ -213,7 +213,7 @@ export const sketchPanel = {
   show: showSketchPanel,
   clear: clearSketchPanel,
   pause: pauseSketch,
-  setHandlers(handlers: { onPlay: () => void; onStatus: (message: string, error: boolean) => void }) {
+  setHandlers(handlers: { onPlay: () => void; onStatus: (title: string, caption: string) => void }) {
     onPlay = handlers.onPlay;
     onStatus = handlers.onStatus;
   },

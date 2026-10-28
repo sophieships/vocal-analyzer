@@ -309,31 +309,6 @@
     background: color-mix(in srgb, var(--amber-fill) 16%, transparent);
     color: var(--amber-ink);
   }
-  /* — page loading bar (#loading-bar), shown while an analysis runs — */
-  .loading-bar {
-    height: 3px;
-    background: var(--line);
-    position: relative;
-    overflow: hidden;
-  }
-  .loading-bar::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: -40%;
-    width: 40%;
-    height: 100%;
-    background: var(--amber-fill);
-    animation: loading 1.5s ease-in-out infinite;
-  }
-  @keyframes loading {
-    0% {
-      left: -40%;
-    }
-    100% {
-      left: 100%;
-    }
-  }
   /* — file drop overlay (#drop-overlay), shown while a file is dragged over
      the page — */
   .drop-overlay {
@@ -418,35 +393,6 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
     gap: 1rem;
-  }
-  /* — Studio status region (studio/status-region.ts): docks under the header so
-     progress, errors and Cancel stay on screen while the page scrolls — */
-  .studio-status {
-    position: sticky;
-    top: var(--shell-top);
-    z-index: 30;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    padding: 0.6rem 1.5rem;
-    border-bottom: 1px solid var(--line);
-    background: var(--ink);
-  }
-  .studio-status-text {
-    flex: 1 1 16rem;
-    min-width: 0;
-    font-size: 0.85rem;
-    color: var(--fog);
-    overflow-wrap: anywhere;
-  }
-  .studio-status.is-error .studio-status-text {
-    color: var(--rust);
-  }
-  .studio-status-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
   }
   /* — entrance animation (disabled under reduced-motion for a11y) — */
   .reveal {

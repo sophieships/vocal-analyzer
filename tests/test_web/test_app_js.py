@@ -30,9 +30,7 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     assert result["mainContentHidden"] is False
     assert result["timelineHidden"] is False
     assert result["transcriptSetDataCalls"] == 1
-    assert result["statusMessages"] == [
-        "Results loaded with warnings. Summary unavailable: summary boom"
-    ]
+    assert result["notices"] == [["missingParts", ["Summary unavailable: summary boom"]]]
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
 
@@ -46,9 +44,14 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
         }
     )
 
-    assert result["statusMessages"] == [
-        "Results loaded with warnings. "
-        "Summary unavailable: summary boom Transcription unavailable for this recording."
+    assert result["notices"] == [
+        [
+            "missingParts",
+            [
+                "Summary unavailable: summary boom",
+                "Transcription unavailable for this recording.",
+            ],
+        ]
     ]
     assert result["transcriptClearCalls"] == 1
 
@@ -71,7 +74,10 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     # job watcher's onDone) already refreshed, and a second pass
     # double-fetched /sessions for every completed job.
     assert result["libraryRefreshCalls"] == 0
-    assert result["statusMessages"] == ["Failed to load audio: Audio loading timed out."]
+    assert result["notices"] == [
+        ["missingParts", []],
+        ["problem", "Couldn't load the audio", "Audio loading timed out."],
+    ]
 
 
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
@@ -170,7 +176,11 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         let focusBackAfterRender = false;
         const shell = {{ focusBack() {{}} }};
-        const statusMessages = [];
+        const noticeCalls = [];
+        const notices = {{
+          missingParts(lines) {{ noticeCalls.push(['missingParts', lines]); }},
+          problem(title, caption) {{ noticeCalls.push(['problem', title, caption]); }},
+        }};
         const timeline = {{
           setData() {{}},
         }};
@@ -199,9 +209,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         function renderTimelineHead() {{}}
         let currentSessionId = null;
         function showRecording() {{}}
-        function setStatus(message) {{
-          statusMessages.push(message);
-        }}
         function requestAnimationFrame(callback) {{
           callback();
           return 1;
@@ -241,7 +248,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             timelineHidden: timelineContainer.classList.contains('hidden'),
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
-            statusMessages,
+            notices: noticeCalls,
             libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
           }}));
@@ -291,7 +298,9 @@ def _run_load_audio_scenario(
           setAudio(available) {{ transportCalls.push(available); }},
           setReanalyze(enabled) {{ reanalyzeCalls.push(enabled); }},
         }};
-        function setStatus() {{}}
+        const notices = {{ problem() {{}}, done() {{}} }};
+        const mainContent = {{ classList: {{ contains: () => false }} }};
+        function standInForReport() {{}}
         async function renderResultPayload() {{}}
         function showRecording() {{}}
         const sketchPanel = {{show() {{}}}};
@@ -302,8 +311,7 @@ def _run_load_audio_scenario(
         }}
         const window = {{}};
         let studioLoadGeneration = 0;
-        let lastLoadedStatus = '';
-        const studioLibrary = {{setActive() {{}}}};
+        const studioLibrary = {{setActive() {{}}, labelOf: () => ''}};
         function errorMessage(error) {{return error.message;}}
         // The runtime is installed: opening a report asks nothing.
         async function reportRuntimeAgreed() {{ return true; }}

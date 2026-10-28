@@ -99,7 +99,7 @@ test.describe('phone layout of every route', () => {
       shell: 'back',
       async open(page) {
         await page.goto(`${server.url}#studio/take-3`);
-        const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
         await agreeToRuntimeDownload(page, 'open', loaded);
         await expect(loaded).toBeVisible();
         // The metric cards and vowel charts sit in families "Everything measured" opens; open them all

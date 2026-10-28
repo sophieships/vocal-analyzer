@@ -8,7 +8,7 @@ import { ApplicationError } from '../application/contracts';
 import type { PracticeRecordCreate2 } from '../application/generated';
 import { authErrorMessage } from '../shared/auth-fetch';
 import { el, errorMessage } from '../shared/dom-helpers';
-import { jobProgressText } from '../studio/status-region';
+import { jobProgressText } from '../studio/studio-notices';
 import type { TakeWriter } from '../storage/takes';
 import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/take-recovery';
