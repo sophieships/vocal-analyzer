@@ -10,22 +10,12 @@ import { resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
-// Sophie's service (8642), the Vite dev server and the docs preview keep their own ports.
-const RESERVED = new Set([8642, 8651, 8788]);
-
-const probePort = () => new Promise((done, fail) => {
+const freePort = () => new Promise((done, fail) => {
   const probe = createServer().once('error', fail).listen(0, '127.0.0.1', () => {
     const { port } = probe.address();
     probe.close(() => done(port));
   });
 });
-
-async function freePort() {
-  for (;;) {
-    const port = await probePort();
-    if (!RESERVED.has(port)) return port;
-  }
-}
 
 async function untilServing(origin, child) {
   const deadline = Date.now() + 90_000;
