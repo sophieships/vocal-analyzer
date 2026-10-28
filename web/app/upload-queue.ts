@@ -17,9 +17,12 @@ import {canTryAgain, type FailedJob} from './job-rows';
 
 export interface UploadEntry {
   filename: string;
+  /** Queued until the analyzer reports progress on it. */
   status: 'queued' | 'analyzing' | 'error';
+  /** The analyzer's words for what it is doing, e.g. "Measuring resonance". */
   progress?: string;
-  percent?: number;
+  /** The analyzer's progress, 0–1. */
+  fraction?: number;
   message?: string;
   code?: string;
   /** False while the file is still being uploaded and the entry is keyed by a temporary id. */
@@ -129,7 +132,7 @@ function watch(jobId: string, filename: string) {
       if (!entry) return;
       entry.status = 'analyzing';
       if (event.progress.message) entry.progress = event.progress.message;
-      entry.percent = Math.min(95, (entry.percent || 10) + 12);
+      entry.fraction = event.progress.fraction;
       emit({type: 'progress', id: jobId});
     } else if (event.type === 'done') {
       subscription.close();
@@ -157,7 +160,7 @@ function watch(jobId: string, filename: string) {
 function start(list: File[]) {
   for (const file of list) {
     const tempId = uploadId(file);
-    jobs.set(tempId, {filename: file.name, status: 'queued', progress: 'uploading', percent: 4, hasJob: false});
+    jobs.set(tempId, {filename: file.name, status: 'queued', hasJob: false});
     emit({type: 'changed'});
     startAnalysisWithinCap(application, file, {}, askAboutLength).then(data => {
       jobs.delete(tempId);
@@ -167,7 +170,7 @@ function start(list: File[]) {
         return;
       }
       rekeyBatch(tempId, data.job_id);
-      jobs.set(data.job_id, {filename: file.name, status: 'analyzing', progress: 'analyzing', percent: 10, hasJob: true});
+      jobs.set(data.job_id, {filename: file.name, status: 'queued', hasJob: true});
       emit({type: 'changed'});
       watch(data.job_id, file.name);
     }).catch(error => {
@@ -276,7 +279,7 @@ export const uploadQueue = {
     startBatch(requeued.map(job => ({key: job.id, filename: job.filename || job.id, jobId: job.id})));
     for (const job of requeued) {
       const filename = job.filename || job.label || job.id;
-      jobs.set(job.id, {filename, status: 'queued', progress: 'queued', percent: 4, hasJob: true});
+      jobs.set(job.id, {filename, status: 'queued', hasJob: true});
       queued.push(job.id);
       emit({type: 'retried', id: job.id});
       watch(job.id, filename);

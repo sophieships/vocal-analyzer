@@ -2,10 +2,9 @@ import type {ErrorInfo} from './application/contracts';
 import {el} from './shared/dom-helpers';
 
 /*
- * Analysis jobs as rows, shared by Home's Recordings list and the Studio library:
- * the row states (Queued, Analyzing, Couldn't finish, Cancelled), why a job
- * failed, whether trying it again can succeed, the "Try again" control and the
- * list Notice. Each surface lays the pieces out in its own row markup.
+ * Analysis jobs as rows, shared by Home's list and the Studio library (list-rows.ts): the row
+ * states (Queued, Uploading, Analyzing, Couldn't finish, Not analyzed), why a job failed and
+ * whether trying it again can succeed.
  */
 
 export interface JobFailure {text: string; retryable: boolean}
@@ -67,14 +66,14 @@ const STATE_LABELS: Record<JobRowState, string> = {
   uploading: 'Uploading',
   analyzing: 'Analyzing',
   failed: "Couldn't finish",
-  cancelled: 'Cancelled',
+  cancelled: 'Not analyzed',
 };
 
 export function stateLabel(state: JobRowState): string {
   return STATE_LABELS[state];
 }
 
-/** A failed job reads as Cancelled when the person stopped it (browser build only), else as Couldn't finish. */
+/** A failed job reads as Not analyzed when the person stopped it (browser build only), else as Couldn't finish. */
 export function failedState(job: Pick<FailedJob, 'code'>): JobRowState {
   return job.code === 'CANCELLED' ? 'cancelled' : 'failed';
 }
