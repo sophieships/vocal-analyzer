@@ -17,24 +17,29 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import sqlite3
 import threading
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO, Any
+from typing import IO, Any, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, UploadFile
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
 from vocal_analyzer import __version__
 from vocal_analyzer.config import load_config
 from vocal_analyzer.models.profiles import get_profile
+from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.backup_archive import (
+    ARCHIVE_BYTES,
     MAX_ITEMS,
     ArchiveError,
     ArtifactSource,
     discard_staged_archive,
+    new_staged_upload,
+    read_archive,
     staging_directory,
     sweep_staging,
     write_staged_archive,
@@ -46,18 +51,31 @@ from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.api import config_view_response, profile_view
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
+from vocal_analyzer.web.backup_restore import (
+    apply_restore,
+    plan_restore,
+    recover_stopped_restore,
+    summary,
+    undo_journal,
+)
+from vocal_analyzer.web.dto.backup import RestoreSummaryView, RestoreUndoView
 from vocal_analyzer.web.dto.practice import PracticeRecordView
 from vocal_analyzer.web.errors import (
+    CODE_ARCHIVE_DUPLICATE,
     CODE_ARCHIVE_INVALID,
     CODE_BACKUP_BUSY,
     CODE_BACKUP_EXPORT_FAILED,
+    CODE_BACKUP_RESTORE_FAILED,
     CODE_PRACTICE_HISTORY_UNREADABLE,
+    CODE_RESTORE_UNDO_UNAVAILABLE,
+    CODE_UPLOAD_TOO_LARGE,
     ApiError,
     RaisedApiError,
 )
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
+from vocal_analyzer.web.uploads import save_bounded_upload
 
 backup_router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -316,3 +334,90 @@ async def export_backup() -> StreamingResponse:
     except BaseException:
         backup_lock.release()
         raise
+
+
+def _api_error(code: str, message: str, status: int) -> RaisedApiError:
+    return RaisedApiError(ApiError(code=code, message=message, status=status))
+
+
+def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
+    store = analysis_runtime._get_job_store()
+    try:
+        archive = read_archive(path)
+        if not dry_run:
+            recover_stopped_restore(store)
+        plan = plan_restore(archive, store)
+        if duplicates == "refuse" and any(plan.skipped.values()):
+            raise _api_error(
+                CODE_ARCHIVE_DUPLICATE,
+                "Some of this backup is already here, and duplicates=refuse was asked for. "
+                "Nothing was changed.",
+                409,
+            )
+        if not dry_run:
+            apply_restore(plan, store)
+        return summary(plan, dry_run=dry_run)
+    except ArchiveError as exc:
+        raise _api_error(exc.code, str(exc), 422) from exc
+    except PracticeHistoryUnreadableError as exc:
+        raise _api_error(CODE_PRACTICE_HISTORY_UNREADABLE, str(exc), 503) from exc
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        logger.exception("Backup restore failed.")
+        raise _api_error(
+            CODE_BACKUP_RESTORE_FAILED,
+            "The restore could not finish; what it had added was removed and your settings "
+            "were put back.",
+            500,
+        ) from exc
+
+
+@backup_router.post("/backup/restore", response_model=RestoreSummaryView)
+async def restore_backup(
+    file: UploadFile, dry_run: bool = False, duplicates: Literal["skip", "refuse"] = "skip"
+) -> dict[str, Any]:
+    """Restore a ``.vab`` backup from either build. It adds the sessions, unfinished
+    analyses, practice records and speaker references this app does not have, skips the
+    ones it has, and replaces preferences and the goal, gender-coding and analysis settings.
+    ``dry_run`` reports the same without changing anything. A backup from a newer version
+    is refused with 422 ``archive_version_unsupported``, an invalid one with 422
+    ``archive_invalid``; either way nothing changes."""
+    acquire_backup_lock()
+    try:
+        staging = staging_directory(analysis_runtime._get_job_store().root)
+        await asyncio.to_thread(sweep_staging, staging)
+        path = await asyncio.to_thread(new_staged_upload, staging)
+        try:
+            if await save_bounded_upload(file, path, limit=ARCHIVE_BYTES):
+                raise _api_error(CODE_UPLOAD_TOO_LARGE, "A backup is at most 2 GiB.", 413)
+            return await asyncio.to_thread(_restore, path, dry_run, duplicates)
+        finally:
+            discard_staged_archive(path)
+    finally:
+        backup_lock.release()
+
+
+def _undo() -> dict[str, Any]:
+    store = analysis_runtime._get_job_store()
+    try:
+        journal = restore_journal.read_journal(store.root)
+        if journal is None:
+            raise _api_error(CODE_RESTORE_UNDO_UNAVAILABLE, "There is no restore to undo.", 404)
+        return {"removed": undo_journal(journal, store)}
+    except PracticeHistoryUnreadableError as exc:
+        raise _api_error(CODE_PRACTICE_HISTORY_UNREADABLE, str(exc), 503) from exc
+    except (OSError, sqlite3.Error, ValueError) as exc:
+        logger.exception("Undoing the backup restore failed.")
+        raise _api_error(
+            CODE_BACKUP_RESTORE_FAILED, "The restore could not be undone. Try again.", 500
+        ) from exc
+
+
+@backup_router.post("/backup/restore/undo", response_model=RestoreUndoView)
+async def undo_restore() -> dict[str, Any]:
+    """Undo the last restore: remove what it added and put preferences and settings back
+    as they were. 404 ``restore_undo_unavailable`` when there is nothing to undo."""
+    acquire_backup_lock()
+    try:
+        return await asyncio.to_thread(_undo)
+    finally:
+        backup_lock.release()
