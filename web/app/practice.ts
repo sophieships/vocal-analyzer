@@ -1,8 +1,7 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
-import type { AudioArtifact } from './application/operations';
 import * as L from './practice-logic';
-import { createTakeContext, segmentMachine, copyExposure, type TakeContext, type SegmentMachine } from './practice/take-context';
+import { createTakeContext, segmentMachine, copyExposure, type TakeContext } from './practice/take-context';
 import type { TakeWriter } from './storage/takes';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from './practice-take-log';
 import { registry, type PracticeSlots } from './practice/registry';
@@ -15,7 +14,8 @@ import { createLibraryLoader } from './practice/library-loader';
 import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, takeLoadFailed, updateProvenance } from './practice/goal-bands';
-import type { PracticeSurface } from './practice/surface';
+import type { PracticeSurface, TakeRun } from './practice/surface';
+import { clearSessionPanel, confirmPracticeDownload, deleteHeldJob, persistExposure, resetTransport, segmentAction, showGauges, showRecap, stop, syncTransport } from './practice/transport';
 import { announceReadout, liveOpts, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
 import { rebuildGauges, setGauges, syncGaugePicker } from './practice/gauge-panel';
 import { createTakeFigures } from './practice/take-figures';
@@ -23,7 +23,6 @@ import { startupStatus, watchSavedAnalysis } from './practice/saved-analysis';
 import * as SP from './session-plan-logic';
 import { prefs as P } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setClass, setText, svgEl } from './shared/dom-helpers';
-import { confirmRuntimeDownload } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './shared/auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
@@ -31,9 +30,6 @@ import { app } from './studio/app';
 import { phoneLayout } from './phone-layout';
 import { icon } from './components/icons';
 import { shell } from './shell';
-import { stopIcon } from './practice/icons';
-import { takeActivity } from './take-activity';
-import type { PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
 import { GAUGE_CHOICES } from './practice/layout-choices';
 import { createGaugeDefs } from './practice/gauge-defs';
@@ -97,59 +93,45 @@ var state: PracticeState = {
 };
 // DOM handles created in build()
 var ui = {} as PracticeUI;
-var slots: PracticeSlots;
-let takeWriter: TakeWriter | null = null;
-let takePractice: Partial<PracticeRecordCreate2> = {};
-let endingFeedback: SP.FeedbackMode | null = null;
-let takeSegmentMachine: SegmentMachine | null = null;
-let takeGeneration = 0;
-let sequenceControls: HTMLElement | undefined;
-let recapAudioArtifact: AudioArtifact | null = null;
-// Resolves to the release of the Web Lock the current recap holds for its held take.
-let recapLock: Promise<(() => Promise<void>) | null> | null = null;
-const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
-const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
-  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
+const run: TakeRun = {
+  takeWriter: null,
+  takePractice: {},
+  endingFeedback: null,
+  takeSegmentMachine: null,
+  takeGeneration: 0,
+  sequenceControls: undefined,
+  recapAudioArtifact: null,
+  recapLock: null,
+};
+const targetSketch = createTargetSketch({ state, ui, confirmDownload: verb => confirmPracticeDownload(ui, verb) });
+const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands(state).target });
-const { renderSessionStats, renderTrace, idleGauges } = figures;
-const fading = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
-  endingFeedback: () => endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure, setStatus });
+const { renderSessionStats, renderTrace } = figures;
+const fading = createFeedbackFading({ state, ui, machine: () => run.takeSegmentMachine,
+  endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus });
 const { forcedFeedback, applyFeedbackMode, feedbackControl } = fading;
-const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
-  confirmDownload: confirmPracticeDownload, updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
+const library = createLibraryLoader({ state, ui,
+  confirmDownload: verb => confirmPracticeDownload(ui, verb), updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
+const { loadExercises, reloadExercisesAfterTake } = library;
 
 async function freezeTake() {
-  const generation = ++takeGeneration;
+  const generation = ++run.takeGeneration;
   const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
   state.takeDefinition = exercise;
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;
   const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)), cursors: state.segmentCursors }, state.sequenceId);
-  takeSegmentMachine = selected.machine;
+  run.takeSegmentMachine = selected.machine;
   selected.machine?.startTake();
-  if (sequenceControls) sequenceControls.hidden = !selected.machine;
+  if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
   const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
     state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null);
-  if (generation !== takeGeneration) return;
+  if (generation !== run.takeGeneration) return;
   state.take = context;
   applyFeedbackMode();
   updateBands(state);
   renderTargetAside(state, ui);
-}
-
-function persistExposure() {
-  if (!state.take) return;
-  if (takeSegmentMachine) copyExposure(state.take, takeSegmentMachine);
-  if (takeWriter) {
-    void takeWriter.update({ context: state.take }).catch(error => setStatus(errorMessage(error)));
-  }
-  applyFeedbackMode();
-}
-
-function segmentAction(action: 'next' | 'previous' | 'finish') {
-  if (!takeSegmentMachine || !state.client || !state.running) return;
-  takeSegmentMachine[action](state.client.captureClock.now());
-  persistExposure();
 }
 
 // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
@@ -195,7 +177,10 @@ var GAUGE_DEFS = createGaugeDefs({
   state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay, dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
-const surface: PracticeSurface = { state, ui, gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, setStatus };
+const surface: PracticeSurface = {
+  state, ui, run, slots: undefined as unknown as PracticeSlots, readouts: { pitchDisplay, pitchCenter, dispersionDisplay, voicingGate },
+  gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, library, setStatus,
+};
 
 // Phones show the guided-session controls on a row under Start/Stop and the
 // gauge and feedback pickers under the gauges. Both move in the DOM, not by
@@ -211,7 +196,7 @@ function placeForLayout() {
     ui.practiceSetup.appendChild(ui.sessionControls);
     ui.gaugePanel.insertBefore(ui.gaugeControls, ui.gaugeZone);
   }
-  registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", slots, state);
+  registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", surface.slots, state);
   if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
 }
 
@@ -228,7 +213,7 @@ function build() {
     attrs: { type: "button" },
     on: { click: function (e) {
       if (!state.running) start();
-      else if ((e as MouseEvent).detail < 2) stop();
+      else if ((e as MouseEvent).detail < 2) stop(surface);
     } },
     children: [icon("mic", 14), ui.transportLabel],
   });
@@ -561,12 +546,12 @@ function build() {
       return s;
     })(),
   ] }));
-  slots = {
+  surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.practiceSetup, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
     recapAfterNumbers: ui.recapAfterNumbers, asideFooter: el("div"), main,
   };
-  main.querySelector("aside")!.appendChild(slots.asideFooter);
+  main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
   ui.main = main;
   view.appendChild(main);
 
@@ -580,12 +565,12 @@ function build() {
   view.appendChild(ui.goalChoice);
   const segments = el('div', { attrs: { 'aria-label': 'Sequence controls' } });
   for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
-    segments.appendChild(el('button', { text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(action) } }));
+    segments.appendChild(el('button', { text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(surface, action) } }));
   }
   segments.hidden = true;
-  slots.transportRow.appendChild(segments);
-  sequenceControls = segments;
-  registry.build(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
+  surface.slots.transportRow.appendChild(segments);
+  run.sequenceControls = segments;
+  registry.build(surface.slots, state, { syncTransport: () => syncTransport(surface), reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
   rebuildGauges(surface);
@@ -658,112 +643,14 @@ function scoreCell(label: string, valueNode: HTMLElement) {
   ] });
 }
 
-function showRecap() {
-  ui.gaugePanel.style.display = "none";
-  ui.savedNote.style.display = "none";
-  ui.recapPanel.style.display = "";
-  renderSessionPlan(state, ui); // the rail locks while the recap decision pends
-  syncTransport();
-}
-
-function showGauges() {
-  ui.recapPanel.style.display = "none";
-  ui.gaugePanel.style.display = "";
-  syncTransport();
-  renderSessionPlan(state, ui); // re-render the rail with the current lock state
-}
-
-// The transport button reads Stop while a take runs and Start otherwise.
-// It is disabled while a take starts up (Start clicked, no server ack yet),
-// while Stop finishes, and while a recap pends: the recap holds ONE decision
-// (Save / Discard), a Start mid-decision would silently abandon the unsaved
-// take and strand its held job, and Save is the screen's one primary action
-// until then, so the button drops to secondary.
-function syncTransport() {
-  var btn = ui.transportBtn;
-  var label = state.running ? "Stop" : "Start";
-  if (ui.transportLabel.textContent !== label) {
-    ui.transportLabel.textContent = label;
-    btn.replaceChild(state.running ? stopIcon() : icon("mic", 14), btn.firstChild as Node);
-  }
-  var recapPending = !state.running && !!state.lastSummary;
-  btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));
-  btn.title = recapPending ? "Save or discard the finished take first" : "";
-  btn.classList.toggle("btn-amber", !recapPending);
-  btn.classList.toggle("btn-ghost", recapPending);
-  if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
-  else ui.bar.removeAttribute("data-take");
-  takeActivity.set(state.running || state.starting);
-  targetSketch.render();
-  registry.call('onTransportSync', state);
-}
-
 // ── transport ──────────────────────────────────────────────────────────────
 function setStatus(msg: string) { ui.status.textContent = msg; }
-
-// Wipe one take's story off the session panel: tallies, samples, trace, and
-// the aside's cells all back to their idle "—" state. Runs when a take
-// starts (a fresh story) AND when the recap resolves — a discarded take's
-// numbers must not keep narrating "this session", and a saved take's live
-// in the practice log and the saved note, not on the panel.
-function clearSessionPanel() {
-  figures.release();
-  recapAudioArtifact?.release();
-  recapAudioArtifact = null;
-  ui.recapAudio?.removeAttribute("src");
-  state.pitchSamples = [];
-  state.dispersionSamples = [];
-  state.trace = [];
-  state.resonanceTrace = [];
-  state.heldJobId = null;
-  state.startMs = 0;
-  state.stoppedAtMs = 0;
-  state.voicedS = 0;
-  state.pitchScoredS = 0;
-  state.inTargetS = 0;
-  state.audioS = 0;
-  state.clippedS = 0;
-  state.selfRating = null;
-  state.live = null;
-  pitchDisplay.reset();
-  pitchCenter.reset();
-  dispersionDisplay.reset();
-  voicingGate.reset();
-  // The take's story is over: thaw the scoring bands and redraw the arcs
-  // and aside from the live profile pair (they may have moved while the
-  // take held its frozen ones). startTake() re-freezes right after this runs.
-  takeGeneration++;
-  state.take = null;
-  takeSegmentMachine = null;
-  if (sequenceControls) sequenceControls.hidden = true;
-  state.feedbackMode = savedFeedbackMode(P.get());
-  applyFeedbackMode();
-  updateBands(state);
-  renderTargetAside(state, ui);
-  renderTrace(null);
-  ui.voicedText.textContent = "—";
-  ui.voicedUnit.textContent = "%";
-  ui.durationText.textContent = "0:00";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
-  renderSessionStats(); // reset the cells to "—"
-  slots.recapHeadline.replaceChildren();
-  slots.recapNumbers.replaceChildren();
-  slots.recapAfterNumbers.replaceChildren();
-  registry.call('onReset', state);
-}
-
-// Practice's question before it downloads the analysis runtime; `verb` names
-// the action on the agree button.
-function confirmPracticeDownload(verb: string) {
-  return confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, verb);
-}
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
 // Agreeing also builds the exercise list a refusal on opening Practice left empty.
 function start() {
   if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
-  confirmPracticeDownload("start").then(function (agreed) {
+  confirmPracticeDownload(ui, "start").then(function (agreed) {
     if (!agreed) return;
     startTake();
     loadExercises();
@@ -786,12 +673,12 @@ function startTake() {
   // A cancel token can only belong to the startup it cancelled; a fresh
   // take must never inherit one (onStarted would refuse to arm it).
   state.cancelStartup = false;
-  syncTransport();
+  syncTransport(surface);
   // Lock the exercise pick with the button: the startup window (mic
   // permission + WS handshake) is seconds long, and a pick landing inside
   // it would relabel a take the server armed for the old exercise.
   ui.exerciseSelect.disabled = true;
-  clearSessionPanel();
+  clearSessionPanel(surface);
   // Freeze the scoring bands AND their provenance for the whole take
   // (AFTER clearSessionPanel, which thaws; see takeBands): a targets
   // refresh resolving mid-take — activate() fires one on every revisit —
@@ -816,9 +703,9 @@ function startTake() {
         await abandoned.close();
         throw error;
       }).catch(error => setStatus(errorMessage(error)));
-      if (takeWriter === writer) takeWriter = null;
+      if (run.takeWriter === writer) run.takeWriter = null;
     }
-    if (state.client === client) resetTransport(message);
+    if (state.client === client) resetTransport(surface, message);
   }
   var client: RealtimeController;
   client = realtimeClient.create({
@@ -829,7 +716,7 @@ function startTake() {
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap
@@ -893,10 +780,10 @@ function startTake() {
     writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
       settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
-    takeWriter = writer;
+    run.takeWriter = writer;
     setupExerciseContour(state, ui);
     registry.call('onTakeStart', state.take, state);
-    showGauges();
+    showGauges(surface);
     return app.getRealtimeConfig();
   }).then(function (config) {
     if (state.client !== client || !config) return;
@@ -917,7 +804,7 @@ function startTake() {
       label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
     };
     setStatus(startupStatus("Requesting microphone…"));
-    return client.start({ config: config, finalize: finalize, take: takeWriter! });
+    return client.start({ config: config, finalize: finalize, take: run.takeWriter! });
   }).catch(function (err) {
     // Same identity guard as the callbacks: a superseded startup's late
     // rejection (see the closure comment above) is not ours to act on.
@@ -927,71 +814,6 @@ function startTake() {
     if (staleDefinition === 'exercise-definition-v1') void loadExercises(true, true);
     cancelStart((err && err.message) || "Could not start the microphone.");
   });
-}
-
-function stop() {
-  // The `finishing` guard makes Stop single-shot: the server round trip
-  // runs seconds, and a second impatient click used to re-run this body —
-  // un-freezing the stoppedAtMs snapshot (inflating the recap and the
-  // saved duration by the wait) and sending a duplicate stop control frame.
-  if (!state.running || state.finishing || !state.client) return;
-  // Finish with `stop`: the server writes the durable WAV into a held job
-  // (analysis deferred — finalize: hold was declared at start) so the Save
-  // decision can run the same full analysis an upload gets. Discard deletes
-  // the held job; nothing persists without an explicit Save.
-  state.finishing = true;
-  figures.hold();
-  syncTransport();
-  // Freeze the session length at the click, not after the server round
-  // trip, so the recap doesn't inflate by the teardown latency.
-  state.stoppedAtMs = Date.now();
-  setStatus("Finishing…");
-  state.client.stop();
-}
-
-function resetTransport(msg: string) {
-  state.running = false;
-  state.starting = false;
-  state.finishing = false;
-  state.cancelStartup = false;
-  state.client = null;
-  state.feedbackMode = savedFeedbackMode(P.get());
-  applyFeedbackMode();
-  // Drop the live render snapshot so a rAF frame queued before Stop (or a
-  // stale one surviving into the next take) can never repaint old data —
-  // renderLive's guard then holds by invariant, not timing.
-  state.live = null;
-  ui.liveDot.classList.add("idle");
-  reloadDeferred();
-  // Failure paths end here without a recap: thaw the frozen bands so the
-  // idle gauges follow the profile again. While a recap pends the freeze
-  // stays — its cells still narrate the bands the take was scored against
-  // — and clearSessionPanel thaws when the decision resolves.
-  if (!state.lastSummary) {
-    takeGeneration++;
-    state.take = null;
-    state.feedbackMode = savedFeedbackMode(P.get());
-    applyFeedbackMode();
-    updateBands(state);
-    renderTargetAside(state, ui);
-  }
-  ui.exerciseSelect.disabled = false;
-  pitchDisplay.reset();
-  pitchCenter.reset();
-  dispersionDisplay.reset();
-  voicingGate.reset();
-  // The next take announces from scratch rather than deduping against this take's final reading.
-  idleGauges();
-  // The aside meter must not freeze at its last live fill through the recap.
-  ui.levelBarText.textContent = "";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
-  // Failure paths (a startup error, a too-short take) end here without a
-  // recap; the rail must unlock again. Recap paths re-lock via showRecap.
-  if (!state.lastSummary) registry.call('onReset', state);
-  syncTransport();
-  renderSessionPlan(state, ui);
-  setStatus(msg || "Ready");
 }
 
 // Ingest one packet's DATA every time (trace, tallies, rolling estimates,
@@ -1075,16 +897,16 @@ function handlePacket(packet: Contracts["RealtimePacket"]) {
     traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
   };
   let segmentIndex: number | null = null;
-  if (takeSegmentMachine) {
-    const before = JSON.stringify(takeSegmentMachine.intervals());
-    takeSegmentMachine.onFrame(frame, packet.exercise ?? null, voiced);
-    const interval = takeSegmentMachine.attribute(frame);
+  if (run.takeSegmentMachine) {
+    const before = JSON.stringify(run.takeSegmentMachine.intervals());
+    run.takeSegmentMachine.onFrame(frame, packet.exercise ?? null, voiced);
+    const interval = run.takeSegmentMachine.attribute(frame);
     if (interval) {
       const sequence = state.takeDefinition!.sequences!.find(sequence => sequence.id === interval.sequence_id)!;
       segmentIndex = sequence.segments.findIndex(segment => segment.id === interval.segment_id);
     }
-    if (state.take) copyExposure(state.take, takeSegmentMachine);
-    if (before !== JSON.stringify(takeSegmentMachine.intervals())) persistExposure();
+    if (state.take) copyExposure(state.take, run.takeSegmentMachine);
+    if (before !== JSON.stringify(run.takeSegmentMachine.intervals())) persistExposure(surface);
   }
   registry.call('onPacket', packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex);
   scheduleLiveRender();
@@ -1136,14 +958,14 @@ var scheduleLiveRender = L.createFrameScheduler<void>(
 
 // ── post-Stop summary ────────────────────────────────────────────────────
 async function finishSession(notice = "Stopped.") {
-  endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), forcedFeedback()) || "guide";
+  run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), forcedFeedback()) || "guide";
   state.finishing = true;
   state.running = state.starting = false;
   figures.hold();
-  syncTransport();
+  syncTransport(surface);
   setStatus("Finishing…");
-  if (takeSegmentMachine && state.client) takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
-  persistExposure();
+  if (run.takeSegmentMachine && state.client) run.takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
+  persistExposure(surface);
   registry.call('onTakeEnd', state.take, state);
   var endMs = state.stoppedAtMs || Date.now();
   var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
@@ -1193,7 +1015,7 @@ async function finishSession(notice = "Stopped.") {
     // The mode resolves against the EFFECTIVE stage kind — a manually picked
     // carryover exercise practices blind and must record blind — while the
     // recorded stage_kind stays the machine's (null outside the plan).
-    feedbackMode: endingFeedback,
+    feedbackMode: run.endingFeedback,
     stageKind: stageKind,
     // Plan attribution rides the stage: a free-practice take is not part of
     // the plan just because a plan exists today (the machine boots free, so
@@ -1201,27 +1023,27 @@ async function finishSession(notice = "Stopped.") {
     // the contract both fields document.
     planId: stageKind && state.plan ? state.plan.planId : null,
   };
-  takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
+  run.takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
   let writeError: unknown;
-  if (takeWriter) {
-    try { await takeWriter.update({ context: state.take!, practice: takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }
+  if (run.takeWriter) {
+    try { await run.takeWriter.update({ context: state.take!, practice: run.takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }
     catch (error) { writeError = error; }
   }
   state.heldJobId = null;
-  endingFeedback = null;
-  resetTransport(writeError ? errorMessage(writeError) : notice);
+  run.endingFeedback = null;
+  resetTransport(surface, writeError ? errorMessage(writeError) : notice);
 
   // Listen-back player: point it at the held take's audio, or hide it when
   // there is no held job (a connection drop left no audio to review). A
   // fresh recap re-arms the player; a load failure swaps in the gone-note.
-  recapAudioArtifact?.release();
-  recapAudioArtifact = null;
+  run.recapAudioArtifact?.release();
+  run.recapAudioArtifact = null;
   ui.recapAudio.removeAttribute("src");
   const recap = state.lastSummary;
   // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
   // take out of held, so the lock is released only when the next recap replaces this one.
-  void recapLock?.then(release => release?.());
-  recapLock = recap.heldJobId && "locks" in navigator
+  void run.recapLock?.then(release => release?.());
+  run.recapLock = recap.heldJobId && "locks" in navigator
     ? holdLock(navigator.locks, heldRecapLock(recap.heldJobId)).catch(error => {
       console.warn("Another tab may offer this take for recovery while its recap is open.", error);
       return null;
@@ -1233,7 +1055,7 @@ async function finishSession(notice = "Stopped.") {
     ui.recapPlayer.style.display = "";
     application.jobAudio(recap.heldJobId).then(artifact => {
       if (state.lastSummary !== recap) { artifact.release(); return; }
-      recapAudioArtifact = artifact;
+      run.recapAudioArtifact = artifact;
       ui.recapAudio.setAttribute("src", artifact.url);
     }).catch(error => {
       if (state.lastSummary !== recap) return;
@@ -1274,19 +1096,11 @@ async function finishSession(notice = "Stopped.") {
   ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
   ui.saveError.style.display = "none";
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
-    slots.recapHeadline.append(...(nodes?.headline || []));
-    slots.recapNumbers.append(...(nodes?.numbers || []));
-    slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
+    surface.slots.recapHeadline.append(...(nodes?.headline || []));
+    surface.slots.recapNumbers.append(...(nodes?.numbers || []));
+    surface.slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
   }
-  showRecap();
-}
-
-// Delete a held take's WAV/job. On failure the job lingers until the
-// server watchdog reaps it — log loudly, never block the next take.
-function deleteHeldJob(jobId: string) {
-  application.deleteSession(jobId).catch(function (err) {
-    console.error("Practice discard failed to delete the held take", err);
-  });
+  showRecap(surface);
 }
 
 function summaryPayload(s: Recap) {
@@ -1391,7 +1205,7 @@ window.addEventListener("hashchange", function () {
   // onStarted's own token check).
   if (state.client && (state.running || state.starting) && !state.finishing) {
     if (state.running) {
-      stop();
+      stop(surface);
     } else {
       state.cancelStartup = true;
       state.client.stop();
@@ -1431,7 +1245,7 @@ export const practiceTestHooks = {
   registry,
   reloadExercisesAfterTake,
   loadExercises,
-  syncTransport,
+  syncTransport: () => syncTransport(surface),
   finishSession: finishSession,
   handlePacket: handlePacket,
   renderLive: renderLive,
@@ -1439,7 +1253,7 @@ export const practiceTestHooks = {
   watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
   renderTargetAside: () => renderTargetAside(state, ui),
   freezeTake: freezeTake,
-  segmentAction,
+  segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
   state: state,
   ui: ui,
 };
