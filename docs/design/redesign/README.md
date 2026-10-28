@@ -84,10 +84,12 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
 | Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
+| StepResults (Practice recap) | `.va-step-results`, in the recap's numbers | | `__step` (one per scored step), `__name` (only when the take has more than one step), `__line` (median offset, spread of the middle half, share within tolerance, scored voicing; or "No voiced frames were scored") |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
 | TakePlayer (Practice recap) | `.va-take-player-slot` around `.va-take-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
+| TargetDecision (Practice recap) | `.va-target-decision`, above the recap's ActionBar and in the page from Stop | | `__line` (the next take's target; it takes focus when a press or a change removes the control that had it), `__actions` (Secondary Dense Buttons: Keep today's target, or the starting target's two choices) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
 | Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
