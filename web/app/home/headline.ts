@@ -44,7 +44,7 @@ export function loadProfileInfo(): Promise<ProfileInfo> {
     });
 }
 
-export function setReferences(on: boolean) {
+function setReferences(on: boolean) {
   return genderPrefs.setSurface('home', on ? 'on' : 'off').then(() => undefined);
 }
 
