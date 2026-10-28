@@ -7,7 +7,7 @@ import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { createLibraryLoader } from './practice/library-loader';
-import type { GaugeDefinition, PracticeState, PracticeUI } from './practice/types';
+import type { PracticeState, PracticeUI } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, updateProvenance } from './practice/goal-bands';
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
