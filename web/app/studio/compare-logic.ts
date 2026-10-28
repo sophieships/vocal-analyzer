@@ -1,5 +1,5 @@
 import type { SessionSummary } from '../application/generated';
-import type { Band, Targets, CompareSide } from './types';
+import type { Band, Targets, CompareSide, CompareModel } from './types';
 import * as M from './timeline-math';
 type ComparableSession = Pick<SessionSummary, 'method_versions' | 'headlines'>;
 /*
@@ -152,3 +152,17 @@ export function compareArg(aId: string, bId: string) {
     return "studio/" + aId + "/vs/" + bId;
   }
 
+type OverlayGrid = NonNullable<ReturnType<typeof sampleOverlay>>['pitch'];
+
+function valuesFromGrid(grid: OverlayGrid | null | undefined) {
+  return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
+}
+
+// The value range one overlay lane spans: both takes' values, the band, and for pitch the
+// reference ranges. The ranges are a server-wide constant (results_view.FRONTEND_RANGES), so one
+// side's copy covers both takes.
+export function overlayBounds(model: CompareModel, laneKey: string, gridA: OverlayGrid | null | undefined, gridB: OverlayGrid | null | undefined, target: Band | null | undefined) {
+  var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
+  var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
+  return M.laneBounds(vals, laneKey === "pitch" ? side.pitch : null, target);
+}

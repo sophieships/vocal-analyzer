@@ -125,14 +125,6 @@
     justify-content: space-between;
     gap: 0.75rem;
   }
-  .va-mic {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    min-height: 44px;
-    color: var(--fog);
-    font-size: 0.85rem;
-  }
   /* While a take runs, the readout and the transport hold the screen: the exercise picker and
      the target line give way. On phones the controls go too, and the Running header's feedback
      chip changes the mode; wider screens keep Feedback and Metric under the gauge. */

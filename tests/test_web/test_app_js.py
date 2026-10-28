@@ -12,7 +12,6 @@ import pytest
 from tests.test_web.ts_source import extract_function_source, javascript_source
 
 APP_JS_PATH = Path("web/app/studio/app.ts")
-TRANSPORT_META_PATH = Path("web/app/studio/transport-meta.ts")
 
 
 @pytest.mark.requires_node
@@ -55,28 +54,6 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
 
 
 @pytest.mark.requires_node
-def test_load_results_adds_resolved_whisper_backend_to_transport_meta() -> None:
-    result = _run_load_results_scenario(
-        {
-            "buildSummaryThrows": False,
-            "transcriptStatus": {
-                "state": "available",
-                "model": "small",
-                "requested_backend": "auto",
-                "backend": "mlx",
-            },
-            "transcript": {
-                "model_name": "small",
-                "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
-                "vowel_formants": [],
-            },
-        }
-    )
-
-    assert result["transportMetaText"] == "Whisper small · auto -> mlx"
-
-
-@pytest.mark.requires_node
 def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     result = _run_load_results_scenario(
         {
@@ -100,10 +77,6 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
 def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     source = javascript_source(APP_JS_PATH)
     helper_source = extract_function_source(source, "function setSummaryFallbackState(message)")
-    transcription_meta_source = extract_function_source(
-        javascript_source(TRANSPORT_META_PATH),
-        "function formatTranscriptionMeta(result)",
-    )
     render_source = extract_function_source(source, "async function renderResultPayload(result)")
     load_results_source = extract_function_source(source, "async function loadResults(jobId)")
     config_json = json.dumps(config)
@@ -112,7 +85,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         f"""
         const config = {config_json};
         {helper_source}
-        {transcription_meta_source}
         {render_source}
         {load_results_source}
 
@@ -145,12 +117,12 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }}
 
         const elements = {{
-          'player-bar': createElement('player-bar'),
+          'studio-player': createElement('studio-player'),
           'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
           'studio-bays': createElement('studio-bays'),
         }};
-        elements['player-bar'].classList.add('hidden');
+        elements['studio-player'].classList.add('hidden');
         elements['timeline-container'].classList.add('hidden');
         elements['main-content'].classList.add('hidden');
 
@@ -184,17 +156,20 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
         const studio = window.VocalAnalyzerStudio;
-        const phraseChips = {{render() {{}}, clear() {{}}}};
+        const phraseCards = {{render() {{}}, clear() {{}}}};
         const sketchPanel = {{show() {{}}}};
         const genderPrefs = {{async ready() {{}}}};
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
-        const playerBar = elements['player-bar'];
+        const playerHost = elements['studio-player'];
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
         function showLibraryPage() {{}}
-        const transportMeta = createElement('transport-meta');
-        const playBtn = {{ innerHTML: '' }};
+        const transport = {{
+          setAudio() {{}}, setPlaying() {{}}, setReanalyze() {{}}, setRecording() {{}},
+        }};
+        let focusBackAfterRender = false;
+        const shell = {{ focusBack() {{}} }};
         const statusMessages = [];
         const timeline = {{
           setData() {{}},
@@ -220,12 +195,8 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         let loadedResultId = null;
         let currentAudioArtifact = null;
-        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
-        const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
-        function setTransportAudio() {{}}
-        function setPlayIcon() {{}}
-        function updateTimeDisplay() {{}}
-        function applyPreferredZoom() {{}}
+        function syncTime() {{}}
+        function renderTimelineHead() {{}}
         let currentSessionId = null;
         function showRecording() {{}}
         function setStatus(message) {{
@@ -273,7 +244,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             statusMessages,
             libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
-            transportMetaText: transportMeta.textContent,
           }}));
         }})().catch((error) => {{
           console.error(error);
@@ -292,55 +262,12 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
     return json.loads(completed.stdout.strip())
 
 
-def _run_apply_preferred_zoom(prefs_payload: str) -> list[str]:
-    """Run the real applyPreferredZoom with a spy timeline and a fake prefs store.
-
-    `prefs_payload` is the JS expression `prefs.get()` returns.
-    Returns the modes passed to timeline.setZoomMode.
-    """
-    fn = extract_function_source(javascript_source(APP_JS_PATH), "function applyPreferredZoom()")
-    script = textwrap.dedent(
-        f"""
-        const calls = [];
-        const timeline = {{ setZoomMode(mode) {{ calls.push(mode); return mode; }} }};
-        function syncZoomButtons() {{}}
-        const prefs = {{ get() {{ return {prefs_payload}; }} }};
-        {fn}
-        applyPreferredZoom();
-        console.log(JSON.stringify(calls));
-        """
-    )
-    completed = subprocess.run(
-        ["node", "--import", "tsx", "-e", script],
-        check=True,
-        capture_output=True,
-        text=True,
-        cwd=Path.cwd(),
-    )
-    return json.loads(completed.stdout.strip())
-
-
-@pytest.mark.requires_node
-def test_apply_preferred_zoom_honors_full_preference() -> None:
-    # The whole point of the wiring (decision #11): a saved 'full' default opens
-    # the timeline at full, not phrase.
-    assert _run_apply_preferred_zoom('{"display": {"default_timeline_zoom": "full"}}') == ["full"]
-
-
-@pytest.mark.requires_node
-def test_apply_preferred_zoom_defaults_to_phrase() -> None:
-    # No prefs loaded, and prefs present but missing the display field, both fall
-    # back to phrase rather than passing undefined to setZoomMode.
-    assert _run_apply_preferred_zoom("null") == ["phrase"]
-    assert _run_apply_preferred_zoom('{"display": {}}') == ["phrase"]
-
-
 def _run_load_audio_scenario(
     session: bool, has_audio: bool | None = None, *, repeat: bool = False
 ) -> dict[str, object]:
     """Run the real loadJob/loadSession with a spy audio loader.
 
-    Returns the URL it loads plus the setTransportAudio calls. Guards the
+    Returns the URL it loads plus the player's setAudio and setReanalyze calls. Guards the
     history-load '00:00 / 00:00' bug (a session must load audio from the
     session endpoint, not the expired job endpoint) and the F2 fix (a
     has_audio:false payload skips the request and disables the transport).
@@ -355,19 +282,16 @@ def _run_load_audio_scenario(
         let audioUrl = null;
         let releaseCount = 0;
         const audio = {{ pause() {{}}, load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
-        const playBtn = {{}};
-        const reanalyzeBtn = {{ disabled: true, style: {{}} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
         let currentAudioArtifact = null;
-        const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
         const transportCalls = [];
-        function setTransportAudio(available, note) {{
-          transportCalls.push({{ available, note: note || null }});
-        }}
-        function setPlayIcon() {{}}
+        const reanalyzeCalls = [];
+        const transport = {{
+          setAudio(available) {{ transportCalls.push(available); }},
+          setReanalyze(enabled) {{ reanalyzeCalls.push(enabled); }},
+        }};
         function setStatus() {{}}
-        function updateTimeDisplay() {{}}
         async function renderResultPayload() {{}}
         function showRecording() {{}}
         const sketchPanel = {{show() {{}}}};
@@ -400,9 +324,7 @@ def _run_load_audio_scenario(
             audioUrl,
             releaseCount,
             transportCalls,
-            reanalyzeDisabled: reanalyzeBtn.disabled,
-            reanalyzeDisplay: reanalyzeBtn.style.display === undefined
-              ? null : reanalyzeBtn.style.display,
+            reanalyzeCalls,
           }}));
         }})()
           .catch((e) => {{ console.error(e); process.exit(1); }});
@@ -424,9 +346,8 @@ def test_session_audio_loads_from_session_endpoint() -> None:
     # session endpoint — else the player stays at "00:00 / 00:00" (the bug).
     result = _run_load_audio_scenario(session=True)
     assert result["audioUrl"] == "/api/v1/sessions/sess-1/audio"
-    assert result["transportCalls"] == [{"available": True, "note": None}]
-    assert result["reanalyzeDisabled"] is False
-    assert result["reanalyzeDisplay"] == ""  # visible when a re-run is possible
+    assert result["transportCalls"] == [True]
+    assert result["reanalyzeCalls"] == [True]  # a re-run is possible
 
 
 @pytest.mark.requires_node
@@ -438,16 +359,13 @@ def test_job_audio_loads_from_job_endpoint() -> None:
 @pytest.mark.requires_node
 def test_session_without_audio_skips_request_and_disables_transport() -> None:
     # has_audio:false means playback is impossible — the client must not fire
-    # a doomed audio request, and the transport must disable with the note.
+    # a doomed audio request, and the player must disable.
     result = _run_load_audio_scenario(session=True, has_audio=False)
     assert result["audioUrl"] is None
-    assert result["transportCalls"] == [
-        {"available": False, "note": "playback unavailable for this recording"}
-    ]
-    # Re-analyze needs the stored audio: without it the button hides instead
-    # of offering a re-run that can only fail.
-    assert result["reanalyzeDisabled"] is True
-    assert result["reanalyzeDisplay"] == "none"
+    assert result["transportCalls"] == [False]
+    # Re-analyze needs the stored audio: without it the button ends disabled
+    # instead of offering a re-run that can only fail.
+    assert result["reanalyzeCalls"] == [True, False]
 
 
 @pytest.mark.requires_node

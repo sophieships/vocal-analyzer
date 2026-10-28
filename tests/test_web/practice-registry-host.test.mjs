@@ -142,7 +142,8 @@ test('a module whose onTakeStart throws gets no later hook, saves null fields an
   await c.click(c.hooks.ui.discardBtn);
 
   assert.deepEqual(after, []);
-  assert.equal(soundPackets, 3);
+  // The three sent to the first take, and the two voiced frames c.stop gives the silent second take.
+  assert.equal(soundPackets, 5);
   assert.equal(c.creates.length, 1);
   // Both record stores save a field the body leaves out as null.
   assert.equal('phrase_text' in c.creates[0], false);

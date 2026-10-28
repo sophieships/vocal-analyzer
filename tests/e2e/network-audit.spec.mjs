@@ -16,7 +16,7 @@ test.use({ launchOptions: fakeMicrophone() });
 test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   const served = [];
-  const assembled = await assembleRelease({ pyodide: true });
+  const assembled = await assembleRelease({ pyodide: true, voiced: true });
   // The release's Content-Security-Policy refuses a request to another origin before the browser
   // reports it. With a report URI added to every policy, the page, its workers and the service
   // worker post each refusal to the server, where the audit sees it as a POST.

@@ -1,9 +1,9 @@
-// jsdom harness for the Studio phrase-consistency chips (web/app/studio/phrase-consistency.ts).
+// jsdom harness for the Studio phrase cards (web/app/studio/phrase-consistency.ts).
 //
 // Usage: node phrase_render.mjs
-// Renders the chips directly (no full app boot) into a minimal DOM with a
-// transcript card, and asserts the additive insertion, the drifted/in-band
-// chip split, word naming, and the no-band / no-transcript degrade paths.
+// Renders the cards directly (no full app boot) into a minimal DOM with a
+// transcript card, and asserts the insertion before the transcript, each card's
+// wording and fill width, and the no-band / no-transcript degrade paths.
 // Prints "OK" on success; throws (non-zero exit) on the first failure.
 
 import assert from "node:assert";
@@ -34,8 +34,8 @@ const script = window.document.createElement("script");
 script.textContent = (await bundleModule("web/app/studio/phrase-consistency.ts", "phraseModule")).toString();
 window.document.body.appendChild(script);
 
-const Chips = window.phraseModule;
-assert.ok(Chips && typeof Chips.render === "function", "phrase chips module attached");
+const Cards = window.phraseModule;
+assert.ok(Cards && typeof Cards.render === "function", "phrase cards module attached");
 const doc = window.document;
 
 const band = { pitch: { low: 165, high: 255 } };
@@ -47,34 +47,47 @@ const contour = [
 ];
 const words = [{ text: "going", start: 0.02, end: 0.05 }];
 
-Chips.render({ timeline: { pitch_contour: contour, word_segments: words }, targets: band });
+Cards.render({ timeline: { pitch_contour: contour, word_segments: words }, targets: band });
 assert.strictEqual(sawError, false, "render produced no error");
 
 const card = doc.getElementById("phrase-consistency-card");
-assert.ok(card, "chips card mounted");
-// Inserted just before the transcript card (chips read "over the transcript").
+assert.ok(card, "the cards mount");
+// Inserted just before the transcript card .
 assert.strictEqual(card.nextElementSibling && card.nextElementSibling.id, "transcript-card",
   "card sits immediately before the transcript");
 
-const chips = card.querySelectorAll(".pc-chip");
-assert.strictEqual(chips.length, 2, "one chip per phrase");
-assert.ok(chips[0].classList.contains("drifted"), "phrase 1 drifted -> amber chip");
-assert.ok(/going/.test(chips[0].textContent), "drifted chip names the word");
-assert.ok(/below/.test(chips[0].textContent), "drifted chip states the direction");
-assert.ok(!chips[1].classList.contains("drifted"), "phrase 2 stayed in band -> calm chip");
+// Each card: the title, the share inside, a bar filled to that share, and the note. Phrase 1
+// has two of its four 10 ms frames in the band (50 %) and its furthest excursion, 140 Hz at
+// 0.03 s, falls in "going"; phrase 2 has both frames in the band.
+const cards = () => [...doc.querySelectorAll("#phrase-consistency-card .va-phrase")].map((li) => ({
+  title: li.querySelector(".va-phrase__title").textContent,
+  share: li.querySelector(".va-phrase__share").textContent,
+  fill: li.querySelector(".va-phrase__fill").style.width,
+  note: li.querySelector(".va-phrase__note").textContent,
+}));
+assert.deepStrictEqual(cards(), [
+  { title: "Phrase 1, 0:00–0:00", share: "50 % inside", fill: "50%", note: 'Dipped under your band at "going".' },
+  { title: "Phrase 2, 0:02–0:02", share: "100 % inside", fill: "100%", note: "Stayed inside your band." },
+]);
 
 // Re-render is idempotent: exactly one card, not two.
-Chips.render({ timeline: { pitch_contour: contour, word_segments: words }, targets: band });
+Cards.render({ timeline: { pitch_contour: contour, word_segments: words }, targets: band });
 assert.strictEqual(doc.querySelectorAll("#phrase-consistency-card").length, 1, "re-render replaces, not appends");
 
-// Degrade: no transcript words -> chips still render, without a word name.
-Chips.render({ timeline: { pitch_contour: contour }, targets: band });
+// Degrade: no transcript words -> the cards still render, the note gives the time.
+Cards.render({ timeline: { pitch_contour: contour }, targets: band });
 const degraded = doc.getElementById("phrase-consistency-card");
-assert.ok(degraded, "chips still render without a transcript");
-assert.ok(!/going/.test(degraded.textContent), "no word name without a transcript");
+assert.ok(degraded, "the cards still render without a transcript");
+assert.strictEqual(cards()[0].note, "Dipped under your band at 0:00.", "without words the note gives the time");
+
+// Over the band: one of two frames at 300 Hz.
+Cards.render({ timeline: { pitch_contour: [[0, 200], [0.01, 300]] }, targets: band });
+assert.deepStrictEqual(cards(), [
+  { title: "Phrase 1, 0:00–0:00", share: "50 % inside", fill: "50%", note: "Rose over your band at 0:00." },
+]);
 
 // No band -> nothing to judge; the card is cleared.
-Chips.render({ timeline: { pitch_contour: contour }, targets: {} });
+Cards.render({ timeline: { pitch_contour: contour }, targets: {} });
 assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "no band -> card removed");
 
 process.stdout.write("OK\n");

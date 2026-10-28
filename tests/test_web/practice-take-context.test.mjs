@@ -109,7 +109,7 @@ test('carryover records stage-resolved exposure and the next take starts where t
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'flush', title: 'Flush', start: 'first', end: 'stop',
     segments: [{id: 'hidden', feedback: 'hidden'}]}];
-  await c.start();
+  await c.start(); c.voice();
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
   c.clock.capture = 2; await c.click(c.hooks.ui.transportBtn);
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
@@ -147,7 +147,7 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cance
 });
 
  test('Stop waits for its final context write and reports failure while keeping audio for Save retry', async t => {
-  const c = await boot(t); await c.activate(); await c.start();
+  const c = await boot(t); await c.activate(); await c.start(); c.voice();
   const writer = c.clients.at(-1).options.take, pending = deferred();
   writer.append(new ArrayBuffer(96000));
   const update = writer.update.bind(writer); let fail = true;

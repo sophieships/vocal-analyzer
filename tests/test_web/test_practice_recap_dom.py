@@ -3,8 +3,8 @@
 Each scenario under ``tests/fixtures/web/home_practice`` seeds the boot-time fetch bodies and
 a finished take; ``tests/web_golden/home_render.mjs`` drives practice.ts finishSession and
 serializes ``#practice-view``. The tests assert the branch each scenario forces: the recap
-headline and per-metric stats, the sampleCount-gated Save button (shown for a voiced take,
-hidden for an empty or aborted take), the comparison line and the guided-session controls.
+headline and per-metric stats, the notice in place of the recap for a take that heard no voice,
+the comparison line and the guided-session controls.
 Live-mic streaming is out of scope; only the post-stop DOM is driven.
 """
 
@@ -76,28 +76,25 @@ def test_practice_summary_renders_recap_for_voiced_take(
     assert "Discard" in dom, "Discard action missing from the recap"
 
 
-def test_practice_summary_hides_save_for_empty_take(rendered_scenarios: dict[str, str]) -> None:
-    """finishSession hides Save when the take has no voiced samples.
-
-    sampleCount === 0 -> the recap still shows, but the Save button is
-    display:none so an empty/aborted take cannot enter the practice log.
-    Median pitch/dispersion render as the em-dash placeholder.
-    """
-    dom = scenario_dom(rendered_scenarios, "practice_summary_empty.json")
-    assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(r"<p[^>]*>0:12 practiced · 0% pitch in the target band</p>", dom), (
-        "empty-take headline wrong"
+def test_a_take_that_heard_no_voice_ends_in_a_notice_not_a_recap(
+    rendered_scenarios: dict[str, str],
+) -> None:
+    """finishSession discards a take with no voiced samples: the recap stays
+    hidden, a warning notice says no voice was heard, and the transport reads
+    Try again."""
+    dom = scenario_dom(rendered_scenarios, "practice_no_voice.json")
+    assert re.search(r'<div[^>]*data-block="summary"[^>]*style="display: ?none', dom), (
+        "the recap shows for a take that heard no voice"
     )
-    assert re.search(r"<div[^>]*>0%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
-    save = _save_button(dom)
-    assert "display: none" in save, "Save button should be hidden for an empty take"
-    # With no samples the median pitch scale reads the em-dash and has no dot or status.
     assert re.search(
-        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">—</span>\s*</div>',
+        r'<section class="va-notice va-notice--warning"[^>]*>.*?'
+        r'<p class="va-notice__title">No voice was heard in this take</p>',
         dom,
-    ), "empty-take median pitch did not render the em-dash placeholder"
-    # Discard stays available so the user can clear the empty recap.
-    assert "Discard" in dom, "Discard action missing from the empty recap"
+        re.S,
+    ), "no-voice notice missing"
+    back = r'<button class="va-btn va-btn--quiet[^"]*"[^>]*>\s*(<[^>]*>\s*)*Back to exercises'
+    assert re.search(back, dom)
+    assert '<span class="va-transport__label">Try again</span>' in dom
 
 
 def test_practice_summary_scores_no_resonance_against_the_offline_band(

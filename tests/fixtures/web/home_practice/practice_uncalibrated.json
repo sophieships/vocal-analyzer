@@ -44,14 +44,8 @@
       "high": 1300
     },
     "packets": [
-      {
-        "frame": {
-          "voiced": false,
-          "f0_hz": null,
-          "duration_s": 0.5,
-          "rms_dbfs": -80
-        }
-      }
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -20 } },
+      { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 0.5, "rms_dbfs": -20 } }
     ],
     "finish": true,
     "durationSeconds": 3,

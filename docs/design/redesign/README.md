@@ -39,6 +39,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
+| ActionBar (Practice) | `.va-action-bar`, a group of a Secondary Discard and the Primary recovering action; on phones it takes the tab bar's place | | |
 | ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
@@ -61,13 +62,15 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
 | ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`, `practice`, `practice-day`), in a `.va-rows` list | | `__main`, `__name`, `__caption`, `__status`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
 | LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-idle` before a take's first reading; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`) | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
-| MicPicker (Practice) | `.va-mic` | | `__name` |
-| Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
+| MicPicker (Practice) | `.va-mic` | | `__main`, `__name`, `__select` (the native select over the name, with two or more inputs), `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main; the explainer sheet `.va-mic-sheet` (`__actions`) |
+| Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, and Practice's in `.va-practice__notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
+| PhraseCard (Studio reading) | `.va-phrase` in a `.va-phrases` section (`__list`) | | `__title`, `__share` (`__pct`), `__bar`, `__fill` (its width is the share), `__note` |
+| Player (Studio reading) | `.va-player`: the Transport card from 640 px, the strip docked above the TabBar below it | | `__play`, `__title` (`__name`, `__caption`), `__actions` (`__speed`, Re-analyze and More, which are `.va-player__desktop`), `__track`, `__scrub` (`role="slider"`), `__rail`, `__fill`, `__knob`, `__times` (`__now`, `__total`) |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
 | Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
-| SectionHeader | `.va-section-header` | | `__text`, `__controls`; title `.va-section` |
+| SectionHeader | `.va-section-header` | | `__text`, `__title` (the title and its ExplainControl, when it has one), `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
 | Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
 | Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
@@ -82,7 +85,9 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
-| Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle`, `__disc`, `__right`, `__level`, `__fill`, `__label` |
+| Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
+| Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
+| Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle` (reads Start, or Try again after a refused microphone or a take with no voice), `__disc`, `__right`, `__level`, `__fill`, `__label` |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 

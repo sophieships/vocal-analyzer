@@ -15,10 +15,10 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   const rows = libraryRows(page);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('cmu-slt-a0001.wav');
-  await expect(rows.first()).toContainText(`median ${median} Hz`);
+  await expect(rows.first()).toContainText(`${median} Hz`);
   const open = rows.first().getByRole('button', { name: /^cmu-slt-a0001\.wav / });
   await open.click();
-  await expect(open).toHaveAttribute('aria-pressed', 'true');
+  await expect(open).toHaveAttribute('aria-current', 'page');
   await expect(await reportStatus(page)).toHaveText('cmu-slt-a0001.wav - loaded from history');
   expect(await medianPitch(page)).toBe(median);
   await expectPlayback(page);

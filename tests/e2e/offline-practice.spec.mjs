@@ -9,7 +9,7 @@ test.use({ launchOptions: fakeMicrophone() });
 
 test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true });
+  const { release, dir } = await assembleRelease({ pyodide: true, voiced: true });
   const server = await site({ dir });
   try {
     await openInstalledApplication(page, server.url);

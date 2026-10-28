@@ -67,6 +67,7 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
       setText(title, config.title);
       actions.replaceChildren(...(config.actions || []).slice(0, 2));
     },
+    focusBack() { if (!back.hidden) back.focus(); },
     setSlot(content: Node | null) { slot.replaceChildren(...(content ? [content] : [])); },
     setTheme(theme: 'light' | 'dark') {
       const next = theme === 'dark' ? 'light' : 'dark';

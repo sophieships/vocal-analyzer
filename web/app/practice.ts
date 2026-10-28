@@ -13,7 +13,7 @@ import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { finishSession, loadPracticeRecords } from './practice/take-finish';
 import { freezeTake, start } from './practice/take-start';
-import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, showGauges, stop, syncTransport } from './practice/transport';
+import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, setStartLabel, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
 import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gauge-panel';
 import { buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
@@ -22,6 +22,8 @@ import { takeKeys } from './practice/practice-controls';
 import { genderPrefs } from './gender-prefs';
 import { createTakeFigures } from './practice/take-figures';
 import { watchSavedAnalysis } from './practice/saved-analysis';
+import { createMicrophone } from './practice/microphone';
+import type { TakeInterruption } from './practice/interruptions';
 import { prefs as P } from './prefs';
 import { el } from './shared/dom-helpers';
 import { pageOutline } from './page-outline';
@@ -109,7 +111,7 @@ var GAUGE_DEFS = createGaugeDefs({
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
 const surface: PracticeSurface = {
-  state, ui, run, slots: undefined as unknown as PracticeSlots, readouts,
+  state, ui, run, slots: undefined as unknown as PracticeSlots, readouts, microphone: undefined as unknown as ReturnType<typeof createMicrophone>,
   gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, library, decision, setStatus,
 };
 
@@ -123,6 +125,11 @@ function placeForLayout() {
 
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
+  var main = el("main", { class: "va-practice" });
+  ui.main = main;
+  // The take's notices sit at the top of the content column: the browser's prompt, an interruption.
+  ui.noticeSlot = el("div", { class: "va-practice__notices" });
+  surface.microphone = createMicrophone({ noticeSlot: ui.noticeSlot, main, setStartLabel: label => setStartLabel(surface, label) });
   buildTransportControls(surface);
   buildSessionControls(surface);
   buildGaugePanel(surface);
@@ -133,15 +140,13 @@ function build() {
     ui.savedNoteText,
     el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
   ] });
-  var main = el("main", { class: "va-practice", children: [ui.storageNotice] });
-  main.appendChild(buildHero(surface));
+  main.append(ui.storageNotice, buildHero(surface));
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
     recapAfterNumbers: ui.recapAfterNumbers, asideFooter: el("div"), main,
   };
   main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
-  ui.main = main;
   view.append(main, ui.transport.root);
 
   buildSequenceControls(surface);
@@ -287,7 +292,7 @@ export const practiceTestHooks = {
   reloadExercisesAfterTake,
   loadExercises,
   syncTransport: () => syncTransport(surface),
-  finishSession: (notice?: string) => finishSession(surface, notice),
+  finishSession: (interruption?: TakeInterruption) => finishSession(surface, interruption),
   handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,

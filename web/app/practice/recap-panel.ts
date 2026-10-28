@@ -1,6 +1,7 @@
 /*
  * The recap panel that replaces the gauges in the hero after Stop. Read order matches decision
- * order: headline, the numbers, then the one decision this state holds — Save or Discard.
+ * order: headline, the numbers, then the one decision this state holds — Save or Discard. It takes
+ * focus when Review the take opens it after an interruption, so it is focusable from script.
  */
 import { el } from '../shared/dom-helpers';
 import type { createRecapDecision } from './recap-decision';
@@ -55,7 +56,7 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   // Save and Discard failures report here, under the buttons the user just clicked —
   // the top-bar status line is across the page and easy to miss. An alert, so it is announced.
   ui.saveError = el("p", { class: "text-xs mt-3", style: "display:none;color:var(--rust)", attrs: { role: "alert" } });
-  return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary" }, style: "display:none", children: [
+  return el("div", { class: "w-full flex flex-col items-center text-center", attrs: { "data-block": "summary", tabindex: "-1" }, style: "display:none", children: [
     el("p", { class: "kicker justify-center mb-2", text: "Take recap" }),
     ui.summaryHeadline,
     ui.recapHeadline = el("div", { class: "w-full" }),

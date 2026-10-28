@@ -123,7 +123,14 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
       clients.at(-1).cb.onStarted({});
       await drain();
     },
+    // Two voiced frames at 200 Hz (the gate drops the onset frame): a take that heard no voice ends
+    // without a recap.
+    voice() {
+      for (let frame = 0; frame < 2; frame++) clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 200, duration_s: 1.0, rms_dbfs: -18 } });
+    },
+    // Stops the take into held job `id`, giving a take the test sent no voice its two voiced frames.
     async stop(id) {
+      if (hooks.state.running && !hooks.state.pitchSamples.length) this.voice();
       clock.now += 5_000;
       await click(hooks.ui.transportBtn);
       clients.at(-1).cb.onStopped(id);
