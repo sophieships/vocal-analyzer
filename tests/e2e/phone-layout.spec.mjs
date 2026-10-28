@@ -106,8 +106,7 @@ test.describe('phone layout of every route', () => {
         await expect(page.locator('#vowel-space-host svg')).toBeVisible();
       },
       actions: page => [
-        button(page, 'Close this recording — back to the library'),
-        button(page, 'Play or pause'),
+        button(page, 'Play'),
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
         button(page, 'Show everything'),

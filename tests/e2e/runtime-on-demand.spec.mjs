@@ -85,7 +85,7 @@ test('a saved report on a device without the runtime opens only after the user a
     await expect(declined).toContainText('needs the analysis runtime');
     await expect(declined.getByRole('button', { name: 'Ask again' })).toBeVisible();
     await expect(notice).toHaveCount(0);
-    await expect(page.locator('#player-bar')).toBeHidden();
+    await expect(page.getByRole('region', { name: 'Player' })).toBeHidden();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
     await page.goBack();

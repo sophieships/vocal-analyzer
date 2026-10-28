@@ -1,0 +1,255 @@
+/*
+ * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1, 4 and 5): the
+ * Player (components/player.ts), the Timeline section (studio/timeline-head.ts and timeline.ts),
+ * the phrase cards (studio/phrase-consistency.ts) and the transcript (studio/transcript.ts).
+ * From 640 px the Player is the reading's Transport card; below that it is the 69 px strip
+ * docked above the tab bar, and the Timeline is hidden (no phone timeline in this wave).
+ */
+@layer components {
+  /* — Player — */
+  .va-player {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    grid-template-areas: "play title actions" "track track track";
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-4) var(--space-5);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-player__play {
+    grid-area: play;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent-fill);
+    color: var(--accent-on);
+    cursor: pointer;
+  }
+  .va-player__title {
+    grid-area: title;
+    min-width: 0;
+  }
+  .va-player__name {
+    overflow: hidden;
+    font: 600 16px/1.4 var(--va-font-sans);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .va-player__caption {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-player__actions {
+    grid-area: actions;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-player__speed {
+    min-width: 49px;
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--text-1);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+    cursor: pointer;
+  }
+  .va-player__track {
+    grid-area: track;
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  /* The rail is 16 px tall; the slider's hit area reaches 44 px. */
+  .va-player__scrub {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 16px;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .va-player__scrub::before {
+    content: "";
+    position: absolute;
+    inset: -14px 0;
+  }
+  .va-player__rail {
+    position: relative;
+    flex: 1;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+  }
+  .va-player__fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: var(--radius-pill);
+    background: var(--text-1);
+  }
+  .va-player__knob {
+    position: absolute;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    border-radius: var(--radius-pill);
+    background: var(--text-1);
+    transform: translate(-50%, -50%);
+  }
+  .va-player__times {
+    display: flex;
+    justify-content: space-between;
+    color: var(--text-2);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-player__play:disabled,
+  .va-player__speed:disabled,
+  .va-player__scrub[aria-disabled="true"] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .va-player__scrub[aria-disabled="true"] {
+    pointer-events: none;
+  }
+  .va-player__play:focus-visible,
+  .va-player__speed:focus-visible,
+  .va-player__scrub:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-player__scrub:focus-visible {
+    border-radius: var(--radius-pill);
+  }
+  @media (max-width: 639px) {
+    .va-player {
+      position: fixed;
+      right: 0;
+      bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      left: 0;
+      z-index: 40;
+      grid-template-columns: 48px minmax(0, 1fr) auto;
+      grid-template-areas: "play track actions";
+      height: var(--player-strip-h);
+      padding: 0 var(--gutter);
+      border-top: 1px solid var(--va-line);
+      border-radius: 0;
+    }
+    .va-player__desktop {
+      display: none;
+    }
+    /* The reading scrolls clear of the strip and the tab bar: the page already pads the tab bar. */
+    .dashboard-main:has(> #studio-player:not(.hidden)) {
+      padding-bottom: var(--player-strip-h);
+    }
+    html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)) {
+      scroll-padding-bottom: calc(var(--tabbar-h) + var(--player-strip-h) + env(safe-area-inset-bottom));
+    }
+  }
+
+  /* — Timeline section — */
+  .va-timeline {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) 0;
+  }
+  .va-section-header__title {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-timeline .va-section-header__text {
+    flex: 1 1 auto;
+  }
+  .va-timeline .va-section-header__controls {
+    flex: 0 0 auto;
+  }
+  #timeline-canvas {
+    display: block;
+    width: 100%;
+    cursor: crosshair;
+  }
+  @media (max-width: 639px) {
+    .va-timeline {
+      display: none;
+    }
+  }
+
+  /* — Phrase cards — */
+  .va-phrases__list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+    gap: var(--space-3);
+    padding: 0;
+    list-style: none;
+  }
+  .va-phrase {
+    display: grid;
+    gap: var(--space-1-5);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-phrase__title,
+  .va-phrase__note {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-phrase__share {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-phrase__pct {
+    color: var(--text-1);
+    font: 600 16px/1.3 var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-phrase__bar {
+    display: block;
+    height: 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .va-phrase__fill {
+    display: block;
+    height: 100%;
+    border-radius: var(--radius-pill);
+    background: var(--status-in-ink);
+  }
+
+  /* — Transcript — */
+  .va-transcript {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-6) 0;
+    color: var(--text-1);
+  }
+  .va-transcript__text {
+    max-width: 65ch;
+    color: var(--text-2);
+    font: var(--text-body);
+  }
+  .va-transcript__word {
+    border-radius: var(--va-radius-xs);
+    cursor: pointer;
+  }
+  .va-transcript__word.is-spoken {
+    color: var(--text-1);
+  }
+  .va-transcript__word.is-current {
+    background: color-mix(in srgb, var(--accent-fill) 22%, transparent);
+    color: var(--text-1);
+  }
+}

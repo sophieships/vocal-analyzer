@@ -103,4 +103,77 @@
     }
   }
 
+  /* — The compare transport's play and speed buttons, clock and scrubber (studio/compare.ts) — */
+  .play-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    background: linear-gradient(180deg, var(--amber-fill), var(--amber-deep));
+    color: #1a1205;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .speed-btn {
+    height: 2rem;
+    border: 1px solid var(--line-2);
+    border-radius: 0.5rem;
+    background: transparent;
+    color: var(--chalk);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0 0.75rem;
+    cursor: pointer;
+  }
+  .play-btn:disabled,
+  .speed-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  /* Fixed width so the scrubber does not shift as the clock text changes. */
+  .time-display {
+    width: 110px;
+    flex-shrink: 0;
+  }
+  .scrub {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+    cursor: pointer;
+  }
+  /* Invisible overlay widening the click/drag hit area beyond the 4px track. */
+  .scrub::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+  .scrub.disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+  }
+  .scrub > i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--amber-fill);
+  }
+  .scrub > b {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    background: var(--amber-fill);
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px var(--ink);
+  }
 }

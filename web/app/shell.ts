@@ -110,6 +110,8 @@ export const shell = {
     if (config) top.setBack(config);
     syncHeaderState(parseRoute().route);
   },
+  /** Focuses the phone header's Back while it shows. */
+  focusBack() { top.focusBack(); },
   /** The phone header's Running state shows `content`; null returns to the page's own state. */
   setHeaderSlot(content: Node | null) {
     running = content !== null;

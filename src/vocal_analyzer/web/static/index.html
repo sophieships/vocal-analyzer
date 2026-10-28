@@ -71,25 +71,8 @@
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
 
-      <!-- Player bar (prototype Studio transport) -->
-      <div class="player-bar hidden" id="player-bar">
-        <button type="button" id="close-session-btn" class="icon-btn rounded-lg w-8 h-8 grid place-items-center shrink-0" title="Close this recording" aria-label="Close this recording — back to the library">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 6l-6 6 6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </button>
-        <button class="play-btn" id="play-btn" title="Play/Pause">&#9654;</button>
-        <div class="min-w-0 studio-transport-title">
-          <div class="font-600 truncate leading-tight" id="transport-title">Current recording</div>
-          <div class="text-xs text-fog2 mono" id="transport-meta">analyzed locally</div>
-        </div>
-        <div class="studio-scrub flex-1 flex items-center gap-3 min-w-0">
-          <span class="time-display mono text-xs text-fog2" id="time-display">00:00 / 00:00</span>
-          <div class="scrub flex-1" id="scrub" role="slider" tabindex="0" aria-label="Seek within recording" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><i></i><b></b></div>
-        </div>
-        <button class="speed-btn" id="speed-btn" title="Playback speed">1x</button>
-        <button class="btn-ghost rounded-lg px-3 h-8 text-xs shrink-0 hidden sm:inline-flex items-center gap-1.5" type="button" id="reanalyze-btn" disabled title="Re-run analysis on this recording with saved Settings">
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4v6h6M20 20v-6h-6M20 9a8 8 0 00-14-3M4 15a8 8 0 0014 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Re-analyze
-        </button>
-      </div>
+      <!-- Studio: the Player, the desktop Transport card and the phone strip (components/player.ts) -->
+      <div id="studio-player" class="hidden"></div>
 
       <!-- Studio: the reading's title, headline, hero band-scales and reference ranges (studio/reading.ts) -->
       <div id="studio-top" class="hidden"></div>
@@ -97,30 +80,14 @@
       <!-- Studio: "Hear it" synthetic sketches of this take and the target (studio/sketch-panel.ts) -->
       <div id="studio-sketch" class="hidden"></div>
 
-      <!-- Timeline — smoothed contours over a real Hz axis (studio/timeline.ts) -->
-      <div class="timeline-container hidden" id="timeline-container">
-        <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
-          <div>
-            <p class="kicker">Timeline</p>
-            <p class="text-xs mt-2 text-fog2">Pitch &amp; resonance (formant dispersion) over the recording · shaded bands = your targets</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-4">
-            <div class="flex flex-wrap items-center gap-3 text-[.62rem] text-fog2">
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 rounded" style="background:var(--amber-ink);display:inline-block"></span>Pitch</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-0.5 rounded" style="background:var(--mint);display:inline-block"></span>Formant&nbsp;dispersion</span>
-              <span class="flex items-center gap-1.5"><span class="w-2.5 h-2 rounded-sm" style="background:color-mix(in srgb,var(--mint) 32%,transparent);display:inline-block"></span>Target</span>
-            </div>
-            <div class="seg" id="timeline-zoom" role="group" aria-label="Timeline zoom">
-              <button type="button" data-zoom="phrase" class="on">Phrase</button>
-              <button type="button" data-zoom="full">Full</button>
-            </div>
-          </div>
-        </div>
+      <!-- Timeline, desktop only: the header with Zoom (studio/timeline-head.ts) and the lanes (studio/timeline.ts) -->
+      <section class="timeline-container va-timeline hidden" id="timeline-container" aria-labelledby="timeline-title">
+        <div id="timeline-head"></div>
         <canvas id="timeline-canvas"></canvas>
-      </div>
+      </section>
 
-      <!-- Synced transcript — full-width below the timeline -->
-      <div id="transcript-card" style="display:none"></div>
+      <!-- The transcript, synced to playback (studio/transcript.ts); the phrase cards go just before it -->
+      <section id="transcript-card" class="va-transcript" aria-labelledby="transcript-title" hidden></section>
 
       <!-- Main content: "Everything measured" and the families it opens -->
       <div class="main-content hidden" id="main-content">
