@@ -65,12 +65,14 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | MicPicker (Practice) | `.va-mic` | | `__main`, `__name`, `__select` (the native select over the name, with two or more inputs), `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main; the explainer sheet `.va-mic-sheet` (`__actions`) |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, and Practice's in `.va-practice__notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
+| PhraseCard (Studio reading) | `.va-phrase` in a `.va-phrases` section (`__list`) | | `__title`, `__share` (`__pct`), `__bar`, `__fill` (its width is the share), `__note` |
+| Player (Studio reading) | `.va-player`: the Transport card from 640 px, the strip docked above the TabBar below it | | `__play`, `__title` (`__name`, `__caption`), `__actions` (`__speed`, Re-analyze and More, which are `.va-player__desktop`), `__track`, `__scrub` (`role="slider"`), `__rail`, `__fill`, `__knob`, `__times` (`__now`, `__total`) |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
 | Rating (Practice recap) | `.va-rating` (`role="radiogroup"`, labelled by its question and described by its caption) | | `__question`, `__caption`, `__options`, `__option` (the label a finger presses), `__input` (the native radio), `__ends` |
 | Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
 | Recap (Practice) | `.va-recap` (`aria-label="Take recap"`) | | `__take` (the take's line), `__intro`, `__rate`, `__error`, `__numbers` (in the page only after the rating or Skip), `__ear`, `__ear-text`, `__standing`, `__stats`, `__deltas` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
-| SectionHeader | `.va-section-header` | | `__text`, `__controls`; title `.va-section` |
+| SectionHeader | `.va-section-header` | | `__text`, `__title` (the title and its ExplainControl, when it has one), `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
 | Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
 | Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
@@ -87,6 +89,8 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | TakePlayer (Practice recap) | `.va-player-slot` around `.va-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
+| Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |
+| Transcript (Studio reading) | `.va-transcript` | | `__text`, `__word` (`.is-spoken`, `.is-current`) |
 | Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle` (reads Start, or Try again after a refused microphone or a take with no voice), `__disc`, `__right`, `__level`, `__fill`, `__label` |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
 | Waveform | `.va-waveform` (decorative, `aria-hidden`) | | `__bar` |

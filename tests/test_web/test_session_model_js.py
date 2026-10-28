@@ -18,7 +18,7 @@ def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     source = javascript_source(SESSION_MODEL_PATH)
     helpers = "\n".join(
         [
-            "const {metricValue} = require('./web/app/studio/transport-meta.ts');",
+            "const {metricValue} = require('./web/app/studio/metric-value.ts');",
             extract_function_source(source, "function sessionModel(id, payload)"),
         ]
     )

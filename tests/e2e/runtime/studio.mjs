@@ -82,9 +82,11 @@ export const runtimePackage = page => page.locator('[data-package]').filter({ ha
 
 // Plays the open recording and waits until its playback position has advanced past one second.
 export async function expectPlayback(page) {
-  await page.getByRole('button', { name: 'Play or pause' }).click();
+  const player = page.getByRole('region', { name: 'Player' });
+  await player.getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(() => page.evaluate(() => Math.max(0, ...window.playedMedia.map(media => media.error ? 0 : media.currentTime)))).toBeGreaterThan(1);
-  await expect(page.locator('#time-display')).toHaveText(/^00:0[1-9] \/ 00:03$/);
+  await expect(player.locator('.va-player__now')).toHaveText(/^0:0[1-3]$/);
+  await expect(player.locator('.va-player__total')).toHaveText('0:03');
 }
 
 // Records a Practice take of three seconds from the fake microphone, saves it and waits until its

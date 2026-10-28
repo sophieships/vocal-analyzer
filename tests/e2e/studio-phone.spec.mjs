@@ -46,14 +46,15 @@ const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY
 
 const library = page => page.getByRole('region', { name: 'Library' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
-const backButton = page => page.getByRole('button', { name: 'Close this recording — back to the library' });
 const header = page => page.locator('body > header.va-header');
 const headerBack = page => header(page).getByRole('button', { name: 'Back to Library' });
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-// The report page: no library, the report and Back on screen, the player bar docked under the
-// header and the status region while the report scrolls, and no sideways scrolling. The phone
-// header is in its Back state, 56 px: "‹ Library", the recording's name, Add recording and More.
+// The report page: no library, the report and Back on screen, the 69 px player strip docked on
+// the tab bar, and no sideways scrolling. The phone header is in its Back state, 56 px:
+// "‹ Library", the recording's name, Add recording and More; its Back is the one way back to the
+// library. Scrolled to the end, the reading clears the strip and the tab bar: the page's bottom
+// padding is the two together.
 async function expectReportPage(page, name) {
   await expect(page.locator('#transport-title')).toHaveText(name);
   await expect(library(page)).toBeHidden();
@@ -63,19 +64,24 @@ async function expectReportPage(page, name) {
   await expect(header(page).locator('.va-header__title')).toHaveText(name);
   await expect(header(page).getByRole('button', { name: 'Add recording' })).toBeVisible();
   await expect(header(page).getByRole('button', { name: `More for ${name}` })).toBeVisible();
-  await expect(backButton(page)).toBeInViewport({ ratio: 1 });
-  expect(await horizontalOverflow(page)).toBe(0);
-  await page.mouse.wheel(0, 600);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const status = page.locator('#studio-status');
+  await expect(page.getByRole('button', { name: 'Close this recording — back to the library' })).toHaveCount(0);
   await expect(page.locator('#status-text')).toHaveText(`${name} - loaded from history`);
-  await expect.poll(async () => {
-    const statusBox = await status.boundingBox();
-    const barBox = await page.locator('#player-bar').boundingBox();
-    return [Math.round(statusBox.y), Math.round(barBox.y - statusBox.y - statusBox.height)];
-  }).toEqual([56, 0]);
+  expect(await horizontalOverflow(page)).toBe(0);
+  const strip = page.getByRole('region', { name: 'Player' });
+  await expect(strip.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(strip.locator('#reanalyze-btn')).toBeHidden();
+  const tabBar = await page.locator('.va-tabbar').boundingBox();
+  const stripBox = await strip.boundingBox();
+  expect([Math.round(stripBox.height), Math.round(tabBar.y - stripBox.y - stripBox.height)]).toEqual([69, 0]);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => page.evaluate(() => {
+    const padding = element => parseFloat(getComputedStyle(element).paddingBottom);
+    const end = document.getElementById('main-content').getBoundingClientRect().bottom;
+    const stripTop = document.querySelector('.va-player').getBoundingClientRect().top;
+    return [padding(document.body) + padding(document.getElementById('dashboard-main')), end <= stripTop];
+  })).toEqual([84 + 69, true]);
   await expect(header(page)).toHaveAttribute('data-state', 'back');
-  await expect(backButton(page)).toBeInViewport({ ratio: 1 });
+  await expect(headerBack(page)).toBeInViewport({ ratio: 1 });
 }
 
 for (const width of [375, 390]) {
@@ -92,7 +98,7 @@ for (const width of [375, 390]) {
       await expect(page.getByRole('button', { name: 'Add recording' })).toBeInViewport();
       expect(await horizontalOverflow(page)).toBe(0);
 
-      for (const back of [() => backButton(page).click(), () => headerBack(page).click(), () => page.goBack()]) {
+      for (const back of [() => headerBack(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18.wav');
         // Centred, so the click needs no further scroll: one under the tab bar would make
         // Playwright scroll again before it presses.
@@ -101,7 +107,9 @@ for (const width of [375, 390]) {
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
         await expect(page).toHaveURL(/#studio\/seed-18$/);
-        await agreeToRuntimeDownload(page, 'open', backButton(page));
+        await agreeToRuntimeDownload(page, 'open', headerBack(page));
+        // The opened row is gone with the library, so the focus moves to Back.
+        await expect(headerBack(page)).toBeFocused();
         await expectReportPage(page, 'take-18.wav');
 
         await back();
@@ -118,9 +126,9 @@ for (const width of [375, 390]) {
     test('a deep link opens the report page, and Back goes to the library on its row', async ({ page }) => {
       await page.goto(`${server.url}#studio/seed-05`);
       await page.reload();
-      await agreeToRuntimeDownload(page, 'open', backButton(page));
+      await agreeToRuntimeDownload(page, 'open', headerBack(page));
       await expectReportPage(page, 'take-05.wav');
-      await backButton(page).click();
+      await headerBack(page).click();
       await expect(page).toHaveURL(/#studio$/);
       await expect(rowButton(page, 'take-05.wav')).toBeFocused();
       await expect(rowButton(page, 'take-05.wav')).toBeInViewport();

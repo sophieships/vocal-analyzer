@@ -1,10 +1,8 @@
-import type { AnalysisReport } from '../application/contracts';
-import type { TranscriptResult, TranscriptSegment, VowelFormant } from '../application/generated';
+import type { TranscriptResult } from '../application/generated';
+import { el } from '../shared/dom-helpers';
 /**
- * SyncTranscript — karaoke-style synchronized transcript with descriptive resonance cues.
- *
- * Words with measured vowel-formant data are highlighted descriptively rather than
- * being mapped onto gendered F2 categories.
+ * SyncTranscript: the reading's "Transcript" heading and paragraph. The word being spoken is
+ * marked current and the words before it spoken as playback runs; pressing a word plays from it.
  */
 
 export class SyncTranscript {
@@ -21,117 +19,26 @@ export class SyncTranscript {
     this._seekFn = null;
 
     this._container.addEventListener('click', (e) => {
-      const wordEl = (e.target as Element).closest<HTMLElement>('.transcript-word');
+      const wordEl = (e.target as Element).closest<HTMLElement>('.va-transcript__word');
       if (!wordEl || !this._seekFn) return;
       const time = parseFloat(wordEl.dataset.start!);
       if (!isNaN(time)) this._seekFn(time);
     });
   }
 
-  setData(transcript: TranscriptResult, _ranges?: AnalysisReport["ranges"]) {
+  setData(transcript: TranscriptResult) {
     this._words = [];
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
-    this._container.replaceChildren();
-
-    // Header row: kicker-style heading, the seek affordance, and a ⓘ that
-    // folds the old always-on color legend into an on-demand explainer.
-    const header = document.createElement('div');
-    header.className = 'transcript-header';
-    const heading = document.createElement('h2');
-    heading.textContent = 'Transcript';
-    header.appendChild(heading);
-
-    const aside = document.createElement('span');
-    aside.className = 'transcript-hint';
-    aside.appendChild(document.createTextNode('click a word to seek'));
-    const infoBtn = document.createElement('button');
-    infoBtn.type = 'button';
-    infoBtn.className = 'info-btn';
-    infoBtn.textContent = 'i';
-    infoBtn.setAttribute('aria-expanded', 'false');
-    infoBtn.setAttribute('aria-label', 'Explain the transcript colors');
-    infoBtn.title = 'What do the colors mean?';
-    aside.appendChild(infoBtn);
-    header.appendChild(aside);
-    this._container.appendChild(header);
-
-    const help = document.createElement('p');
-    help.className = 'transcript-help';
-    help.textContent =
-      'Amber words carry a measured vowel resonance; grey words have no '
-      + 'measurement. Words brighten as they are spoken.';
-    help.setAttribute('hidden', '');
-    infoBtn.addEventListener('click', () => {
-      const opening = help.hasAttribute('hidden');
-      if (opening) help.removeAttribute('hidden');
-      else help.setAttribute('hidden', '');
-      infoBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
-    });
-    this._container.appendChild(help);
-
-    const body = document.createElement('p');
-    body.className = 'transcript-body';
-
-    // Build a lookup from (start, end) -> vowel formant data
-    // Each vowel_formant has {segment: {text, start, end}, f2_median, ...}
-    const formantMap = new Map<string, VowelFormant>();
-    if (transcript.vowel_formants) {
-      for (const vf of transcript.vowel_formants) {
-        const seg = vf.segment;
-        const key = seg.start.toFixed(3) + ':' + seg.end.toFixed(3);
-        formantMap.set(key, vf);
-      }
-    }
-
-    // Segments are flat: [{text, start, end}, ...]
-    let wordIndex = 0;
+    const body = el('p', { class: 'va-transcript__text' });
     for (const seg of transcript.segments) {
-      const span = document.createElement('span');
-      span.className = 'transcript-word';
-      span.dataset.index = String(wordIndex);
-      span.dataset.start = String(seg.start);
-      span.dataset.end = String(seg.end);
-      span.textContent = seg.text;
-
-      // Mark whether this word has measured vowel-formant data.
-      const cls = this._classifyWord(seg, formantMap);
-      span.classList.add('word-' + cls);
-
-      body.appendChild(span);
-      body.appendChild(document.createTextNode(' '));
-
+      const span = el('span', { class: 'va-transcript__word', text: seg.text,
+        attrs: { 'data-start': seg.start, 'data-end': seg.end } });
+      body.append(span, ' ');
       this._words.push({ el: span, start: seg.start, end: seg.end });
-      wordIndex++;
     }
-
-    this._container.appendChild(body);
-
-    this._container.style.display = 'block';
-  }
-
-  /**
-   * Describe whether a word has measured per-word formant data.
-   * Matches word against vowel_formants by matching or contained timestamps, then
-   * returns a descriptive token rather than a gender category.
-   */
-  _classifyWord(word: TranscriptSegment, formantMap: Map<string, VowelFormant>) {
-    // Try exact key match first
-    const key = word.start.toFixed(3) + ':' + word.end.toFixed(3);
-    const vf = formantMap.get(key);
-    if (vf && vf.f2_median != null) {
-      return 'measured';
-    }
-
-    // Fallback: find any vowel formant fully contained within this word's time range.
-    for (const [, entry] of formantMap) {
-      const s = entry.segment;
-      if (s.start >= word.start && s.end <= word.end && entry.f2_median != null) {
-        return 'measured';
-      }
-    }
-
-    return 'neutral';
+    this._container.replaceChildren(el('h2', { class: 'va-section', text: 'Transcript', attrs: { id: 'transcript-title' } }), body);
+    this._container.hidden = false;
   }
 
   /**
@@ -147,8 +54,8 @@ export class SyncTranscript {
     // Remove active from previous
     if (this._activeIndex >= 0 && this._activeIndex < this._words.length) {
       const prev = this._words[this._activeIndex].el;
-      prev.classList.remove('active');
-      prev.classList.add('spoken');
+      prev.classList.remove('is-current');
+      prev.classList.add('is-spoken');
     }
 
     if (idx === -1) {
@@ -158,8 +65,8 @@ export class SyncTranscript {
       const from = Math.max(0, this._activeIndex + 1);
       for (let i = from; i < idx; i++) {
         const w = this._words[i].el;
-        w.classList.remove('active');
-        w.classList.add('spoken');
+        w.classList.remove('is-current');
+        w.classList.add('is-spoken');
       }
     } else if (idx < this._activeIndex) {
       // Seeking backward — preserve only the words before the new cursor.
@@ -171,8 +78,8 @@ export class SyncTranscript {
 
     if (idx >= 0 && idx < this._words.length) {
       const active = this._words[idx].el;
-      active.classList.add('active');
-      active.classList.remove('spoken');
+      active.classList.add('is-current');
+      active.classList.remove('is-spoken');
       if (this._needsScroll(active)) {
         active.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' });
       }
@@ -222,12 +129,8 @@ export class SyncTranscript {
   _syncSpokenState(lastSpokenIndex: number) {
     for (let i = 0; i < this._words.length; i++) {
       const word = this._words[i].el;
-      word.classList.remove('active');
-      if (i <= lastSpokenIndex) {
-        word.classList.add('spoken');
-      } else {
-        word.classList.remove('spoken');
-      }
+      word.classList.remove('is-current');
+      word.classList.toggle('is-spoken', i <= lastSpokenIndex);
     }
   }
 
@@ -244,7 +147,7 @@ export class SyncTranscript {
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
     this._container.replaceChildren();
-    this._container.style.display = 'none';
+    this._container.hidden = true;
   }
 
   /** Register a click-to-seek callback. */
