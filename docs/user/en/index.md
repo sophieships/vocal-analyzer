@@ -27,7 +27,7 @@ Vocal Analyzer comes in two versions with the same Studio, Practice and measurem
 | Longest recording analyzed | 2 minutes | No length limit; uploads up to 500 MB |
 | Without a network | Works once the runtime is downloaded | Needs the server running, not the internet |
 | Transcript and speaker similarity | No | Optional extras |
-| Backups | **Export backup** and **Import backup** in Settings | The data folder; no backup button |
+| Backups | **Export backup** and **Import backup** in Settings | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |
 
 Most people should start with the browser version. The installed app is for people who want transcripts, speaker similarity, longer recordings or the command line, and who can run a server.
