@@ -1,0 +1,172 @@
+/*
+ * Practice's Idle controls above the gauge (S1, S5; PRACTICE.md decision 12): the exercise picker
+ * with the guided session's entry and stepper (practice/transport-bar.ts, session-ladder.ts) and the
+ * target line (practice/target-line.ts). Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* The exercise picker: the title is the face, the native select covers it to take the click. */
+  .va-exercise-picker {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--raise);
+  }
+  .va-exercise-picker__main {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-height: 44px;
+  }
+  .va-exercise-picker__title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--chalk);
+  }
+  .va-exercise-picker__select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .va-exercise-picker__main:has(:focus-visible) {
+    outline: 2px solid var(--focus, var(--amber-ink));
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+  .va-exercise-picker[data-guided] .va-exercise-picker__main > svg {
+    display: none;
+  }
+  .va-target-line:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+  }
+  .va-target-line__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .va-target-line__label {
+    color: var(--fog);
+    font-size: 0.85rem;
+  }
+  .va-target-line__value {
+    color: var(--metric-pitch-ink, var(--chalk));
+    font-size: 1.75rem;
+    line-height: 1.2;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .va-target-line__caption {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    color: var(--fog);
+    font-size: 0.85rem;
+  }
+  /* Edit is pressed over 44 px; the extra height is drawn outside the line's box. */
+  .va-target-line__caption .va-link {
+    display: inline-block;
+    padding-block: max(0px, (44px - 1lh) / 2);
+    margin-block: min(0px, (1lh - 44px) / 2);
+  }
+
+  /* — guided session — */
+  /* Free mode: an entry pill under the exercise picker. */
+  .session-entry {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.9rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--chalk);
+    /* At large text sizes on a phone the title wraps under its label (#971). */
+    flex-wrap: wrap;
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .session-entry:hover:not(:disabled) {
+    background: var(--raise);
+    border-color: var(--line-2);
+  }
+  .session-entry:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+  /* Guided mode: the stepper that replaces the select in the picker. */
+  .session-stepper {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .step-btn {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.9rem;
+    line-height: 1;
+    color: var(--fog);
+    transition:
+      background 0.2s,
+      border-color 0.2s;
+  }
+  .step-btn:hover:not(:disabled) {
+    background: var(--raise);
+    color: var(--chalk);
+  }
+  .step-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .step-pips {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+  }
+  .step-pip {
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: transparent;
+  }
+  .step-pip-done {
+    border-color: var(--mint-deep);
+    background: var(--mint-deep);
+  }
+  .step-pip-active {
+    border-color: var(--amber-deep);
+    background: var(--amber-ink);
+    box-shadow: 0 0 7px var(--glow);
+  }
+  /* The exit control is a <button> wearing the link style — strip the UA
+     button chrome so it reads like the other pencil links. */
+  .session-stepper .edit-pencil {
+    background: none;
+    border: none;
+    padding: 0;
+    white-space: nowrap;
+  }
+  .session-stepper .edit-pencil:disabled {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+}

@@ -15,7 +15,11 @@
  */
 @import "tailwindcss" source(none);
 @import "./base.css";
-@import "./practice.css";
+@import "./practice-layout.css";
+@import "./practice-idle.css";
+@import "./practice-transport.css";
+@import "./practice-feedback.css";
+@import "./practice-exercises.css";
 @import "./practice-interruptions.css";
 @import "./practice-recap.css";
 @import "./benchmarks.css";
