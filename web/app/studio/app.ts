@@ -11,7 +11,8 @@ import * as phraseChips from './phrase-consistency';
 import * as scrubLogic from './scrub-logic';
 import * as compareLogic from './compare-logic';
 import {buildTransportMeta, formatTranscriptionMeta} from './transport-meta';
-import {showReportProfile} from './report-profile';
+import {recordingOf} from './reading';
+import {shell} from '../shell';
 import {reportDeclined} from './report-declined';
 import {sessionModel} from './session-model';
 import {prefs} from '../prefs';
@@ -170,12 +171,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
   lastLoadedStatus = (data.filename || 'Result')
     + (options && options.session ? ' - loaded from history' : ' - loaded');
   setStatus(lastLoadedStatus);
-  if (typeof transportTitle !== 'undefined' && transportTitle) {
-    transportTitle.textContent = data.filename || data.label || 'Current recording';
-  }
-  if (typeof transportMeta !== 'undefined' && transportMeta) {
-    transportMeta.textContent = buildTransportMeta(data);
-  }
+  showRecording(data);
   await renderResultPayload(result);
   void sketchPanel.show(result, jobId);
   loadedResultId = jobId;
@@ -553,8 +549,6 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   updateTimeDisplay();
-  const headline = document.getElementById('studio-top')?.querySelector<HTMLElement>('.studio-verdict-copy > p');
-  if (headline) showReportProfile(headline, result.presented_profile);
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(result.transcript_status.message);
@@ -577,6 +571,13 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 }
 
+/** Names the loaded recording in the transport and the reading. */
+function showRecording(data: Parameters<typeof buildTransportMeta>[0] & Parameters<typeof recordingOf>[0]) {
+  transportTitle.textContent = data.filename || data.label || 'Current recording';
+  transportMeta.textContent = buildTransportMeta(data);
+  studio.setRecording(recordingOf(data));
+}
+
 async function loadResults(jobId: string) {
   let data;
   try {
@@ -588,15 +589,7 @@ async function loadResults(jobId: string) {
     return;
   }
 
-  if (typeof transportTitle !== 'undefined' && transportTitle) {
-    transportTitle.textContent = data.filename || data.label || 'Current recording';
-  }
-  if (
-    typeof transportMeta !== 'undefined' && transportMeta
-    && typeof buildTransportMeta === 'function'
-  ) {
-    transportMeta.textContent = buildTransportMeta(data);
-  }
+  showRecording(data);
   await renderResultPayload(data.result);
   void sketchPanel.show(data.result, jobId);
   loadedResultId = jobId;
@@ -932,7 +925,8 @@ export const app = {
   setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
-studio.setStatusHandler(setStatus);
+studio.setHandlers({status: setStatus, header: shell.setBack, back: closeSession, upload: triggerUpload,
+  remove() { if (currentSessionId) deleteSession(currentSessionId); }});
 sketchPanel.setHandlers({
   onPlay() {
     audio.pause();
@@ -974,6 +968,7 @@ function showLibraryPage(visible: boolean, sessionId: string | null = null) {
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
   if (dashboard.dataset.studioPage === page) return;
   dashboard.dataset.studioPage = page;
+  studioLibrary.markOpen(page === 'library' ? null : undefined);
   const opened = page === 'report' && libraryReturn?.arg === shownArg ? libraryReturn : null;
   libraryReturn = null;
   if (!isAnalyzerActive()) {

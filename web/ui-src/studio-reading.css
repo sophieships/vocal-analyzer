@@ -1,0 +1,146 @@
+/*
+ * A Studio reading at #studio/<id> (docs/design/redesign/STUDIO.md, Reading), built by
+ * web/app/studio/reading.ts and studio.ts: the title row, the headline, the provenance, the three
+ * hero band-scales, the Reference ranges switch and the "Everything measured" card with the
+ * families it opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky
+ * 330 px rail with a 24 px gap and a 766 px reading; below that the reading is its own page.
+ */
+@layer components {
+  .va-reading {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) 0 var(--space-8);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-reading__title {
+    font: 600 16px/1.4 var(--va-font-sans);
+  }
+  .va-reading__sep,
+  .va-reading__when {
+    color: var(--text-2);
+    font-weight: 400;
+  }
+  .va-reading__headline {
+    font: var(--text-section);
+  }
+  .va-reading__provenance {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-reading__heroes {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .va-reading__references {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-reading__quality {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-reading__quality-title {
+    color: var(--text-1);
+    font: var(--text-label);
+  }
+
+  /* — Hero rows: label and Explain, the number, the status; the scale beside them on desktop — */
+  .va-reading .va-band-scale[data-size="hero"] .bs-title {
+    display: inline-flex;
+    flex-basis: 100%;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-reading .va-band-scale[data-size="hero"] .bs-value {
+    font: 600 32px/1.1 var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-band-scale[data-size="hero"] .va-status-pill {
+    margin-left: auto;
+  }
+  .bs-dot[data-confidence="low"] {
+    background: var(--surface-1);
+    border-color: var(--bs-hue);
+  }
+  @media (min-width: 640px) {
+    .va-reading .va-band-scale[data-size="hero"] {
+      grid-template-columns: minmax(11rem, 14rem) minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-8);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .va-status-pill {
+      margin-left: 0;
+    }
+  }
+  /* Phone (#900 item 7): the name is in the header, so the title row shows the date; the hero
+     track is 48 px. */
+  @media (max-width: 639px) {
+    .va-reading__name {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .va-reading__sep {
+      display: none;
+    }
+    .va-reading .va-band-scale[data-size="hero"] {
+      --bs-h: var(--bs-standing-h);
+    }
+  }
+
+  /* — Everything measured: the card, and each family's detail closed until its button opens it — */
+  .va-measured {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-5);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-measured__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+  .va-measured__title {
+    font: var(--text-section);
+  }
+  .va-measured__families {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .main-content .va-family:not([data-open]) {
+    display: none;
+  }
+  #studio-bays:not(:has(.va-family[data-open]:not([data-family="Not measured"]))) [data-block="evidence_legend"] {
+    display: none;
+  }
+
+  /* — Desktop: the library rail beside the reading — */
+  @media (min-width: 1024px) {
+    #analyzer-view .dashboard[data-studio-page="report"] {
+      display: grid;
+      grid-template-columns: 330px minmax(0, 766px);
+      justify-content: center;
+      align-items: start;
+      column-gap: var(--space-6);
+    }
+    #analyzer-view .dashboard[data-studio-page="report"] .va-library {
+      position: sticky;
+      top: var(--shell-top);
+      max-height: calc(100vh - var(--shell-top));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      margin: 0;
+      padding-inline-end: var(--space-1);
+    }
+  }
+}

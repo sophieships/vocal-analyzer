@@ -98,8 +98,8 @@ test.describe('phone layout of every route', () => {
         await agreeToRuntimeDownload(page, 'open', loaded);
         await expect(loaded).toBeVisible();
         await expect(page.locator('#vowel-space-host svg')).toBeVisible();
-        // The metric cards sit in the closed "All metrics" disclosure; open it to include them.
-        await page.locator('#studio-all-metrics > summary').click();
+        // The metric cards sit in families "Everything measured" opens; open them all to include them.
+        await page.getByRole('button', { name: 'Show everything' }).click();
         await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
       },
       actions: page => [
@@ -107,7 +107,9 @@ test.describe('phone layout of every route', () => {
         button(page, 'Play or pause'),
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
-        ['All metrics disclosure', page.locator('#studio-all-metrics > summary')],
+        button(page, 'Show everything'),
+        ['Reference ranges switch', page.getByRole('switch', { name: 'Reference ranges' })],
+        ['Edit bands link', page.getByRole('link', { name: 'Edit bands' })],
       ],
     },
     {

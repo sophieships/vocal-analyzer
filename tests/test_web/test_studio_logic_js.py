@@ -52,25 +52,6 @@ assert.strictEqual(L.verdictText([]), GENDER_OFF, 'no metrics => gender off');
 assert.strictEqual(L.genderCodingOn(metrics('feminine', '')), true, 'one class => on');
 assert.strictEqual(L.genderCodingOn(metrics('', '')), false, 'no class => off');
 
-// stripClassifications: pure — annotations gone, inputs untouched, other
-// fields intact. Feeding the result to the consumers must produce exactly
-// the coding-off render (that equivalence is what lets the per-surface
-// toggle gate the whole surface in one place).
-var annotated = [
-  { key: 'f0', classification: 'feminine', value: 210 },
-  { key: 'formant_dispersion', classification: 'androgynous', value: 1100 },
-  { key: 'hnr_db', value: 18 },
-  null,
-];
-var stripped = L.stripClassifications(annotated);
-assert.strictEqual(L.genderCodingOn(stripped), false, 'stripped reads as coding off');
-assert.strictEqual(L.verdictText(stripped), GENDER_OFF, 'stripped verdict is the off line');
-assert.strictEqual(stripped[0].value, 210, 'other fields survive');
-assert.strictEqual('classification' in stripped[0], false, 'annotation removed');
-assert.strictEqual(stripped[2], annotated[2], 'untouched entries pass through by reference');
-assert.strictEqual(annotated[0].classification, 'feminine', 'input not mutated');
-assert.deepStrictEqual(L.stripClassifications(null), [], 'null input => empty');
-
 // familyOf / isLead: server-supplied family wins; otherwise the fallback map
 assert.strictEqual(L.familyOf({ key: 'f0', family: 'Pitch' }), 'Pitch');
 assert.strictEqual(L.familyOf({ key: 'formant_dispersion' }), 'Resonance', 'fallback by key');
@@ -90,13 +71,7 @@ assert.strictEqual(L.shortLabelOf({ key: 'formant_dispersion' }), 'Formant dispe
 assert.strictEqual(L.shortLabelOf({ key: 'mystery', label: 'Mystery Metric' }), 'Mystery Metric');
 assert.strictEqual(L.shortLabelOf({ key: 'mystery' }), 'mystery');
 
-// verdictDetail: computed subline parts (text / mono / edit link)
-function leads(pitchHz, dispHz) {
-  return [
-    { key: 'f0', value: pitchHz },
-    { key: 'formant_dispersion', value: dispHz },
-  ];
-}
+// cellStatus: the caption under each cell, against the user's bands
 var T = {
   pitch: { low: 145, high: 175 },
   resonance: { low: 1175, high: 1600 },
@@ -110,71 +85,11 @@ var T = {
   assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'inside your band' });
   assert.strictEqual(L.verdictText([metric]), verdict);
 });
-function flat(parts) {
-  return parts
-    .map(function (p) { return p.edit ? '✎' : (p.mono != null ? p.mono : p.text); })
-    .join('');
-}
-
-// pitch below band, resonance in band — the prototype's exact sentence shape
-var d1 = L.verdictDetail(leads(126, 1300), T);
-assert.strictEqual(
-  flat(d1),
-  'Median 126 Hz — 19 Hz under your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
-);
-assert.ok(d1.some(function (p) { return p.mono === '126 Hz'; }), 'value is a mono part');
-assert.ok(d1.some(function (p) { return p.edit; }), 'edit pencil present');
-
-// both in band
-assert.strictEqual(
-  flat(L.verdictDetail(leads(160, 1300), T)),
-  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well too — both leads are in their target bands.'
-);
-
-// resonance off, pitch in — resonance leads
-assert.strictEqual(
-  flat(L.verdictDetail(leads(160, 1100), T)),
-  'Formant dispersion 1100 Hz — 75 Hz under your 1175\u20131600 Hz target band ✎.' +
-  ' Pitch is tracking well; resonance is the lever with the most headroom.'
-);
-
-// both off — pitch leads, resonance named as off too
-assert.strictEqual(
-  flat(L.verdictDetail(leads(190, 1100), T)),
-  'Median 190 Hz — 15 Hz over your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is off band too — pitch is usually the stronger lever.'
-);
-
-// only pitch has a band
-assert.strictEqual(
-  flat(L.verdictDetail(leads(126, 1300), { pitch: T.pitch })),
-  'Median 126 Hz — 19 Hz under your 145\u2013175 Hz target band ✎.' +
-  ' Pitch height is the lever with the most headroom.'
-);
-
 // sub-half-Hz miss: never the self-contradictory "0 Hz under your band"
-assert.strictEqual(
-  flat(L.verdictDetail(leads(144.7, 1300), T)),
-  'Median 145 Hz — just under your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
-);
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 144.7 }, T),
   { caption: 'just under your band' }
 );
-
-// pitch-only band, in-band value: lead sentence stands alone (no closing)
-assert.strictEqual(
-  flat(L.verdictDetail(leads(160, 1300), { pitch: T.pitch })),
-  'Median 160 Hz sits inside your 145\u2013175 Hz target band ✎.'
-);
-
-// no targets at all (tracking-only / legacy payloads) -> null (caller falls back)
-assert.strictEqual(L.verdictDetail(leads(126, 1300), null), null);
-assert.strictEqual(L.verdictDetail(leads(126, 1300), {}), null);
-assert.strictEqual(L.verdictDetail([], T), null, 'no lead metrics -> null');
 
 // Band-edge tolerances from the report (#674): a value within the tolerance
 // of an edge, on either side, reads "at the edge"; outside it, in or out.
@@ -200,34 +115,6 @@ assert.deepStrictEqual(
   { caption: '2 Hz over your band' }
 );
 
-assert.strictEqual(
-  flat(L.verdictDetail(leads(144, 1300), T, TOL)),
-  'Median 144 Hz is at the edge of your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well; pitch is too close to its band edge to say which side it is on.'
-);
-assert.strictEqual(
-  flat(L.verdictDetail(leads(146, 1300), T, TOL)),
-  'Median 146 Hz is at the edge of your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well; pitch is too close to its band edge to say which side it is on.',
-  'either side of the edge gives the same advice'
-);
-assert.strictEqual(
-  flat(L.verdictDetail(leads(142, 1300), T, TOL)),
-  'Median 142 Hz — 3 Hz under your 145\u2013175 Hz target band ✎.' +
-  ' Resonance is tracking well; pitch height is the lever with the most headroom.'
-);
-assert.strictEqual(
-  flat(L.verdictDetail(leads(146, 1100), T, TOL)),
-  'Formant dispersion 1100 Hz — 75 Hz under your 1175\u20131600 Hz target band ✎.' +
-  ' Resonance is the lever with the most headroom.',
-  'an off-band resonance leads over a pitch at its edge'
-);
-assert.strictEqual(
-  flat(L.verdictDetail(leads(160, 1170), T, TOL)),
-  'Formant dispersion 1170 Hz — 5 Hz under your 1175\u20131600 Hz target band ✎.' +
-  ' Pitch is tracking well; resonance is the lever with the most headroom.',
-  'no resonance tolerance: dispersion keeps in/out wording'
-);
 assert.deepStrictEqual(
   L.cellStatus({ key: 'f0', value: 146 }, T, TOL),
   { caption: 'at the edge of your band' }
@@ -257,36 +144,49 @@ assert.deepStrictEqual(
   { caption: '0.3 ST under your band' }
 );
 
-// verdictParts: the OFF-band lead's phrase is emphasized; in-band stays plain
-function classified(pHz, dHz) {
-  return [
-    { key: 'f0', value: pHz, classification: 'masculine' },
-    { key: 'formant_dispersion', value: dHz, classification: 'androgynous' },
-  ];
-}
-var vp = L.verdictParts(classified(126, 1300), T); // pitch off, resonance in
-assert.deepStrictEqual(vp, [
-  { text: 'Masculine-leaning pitch', emphasis: true },
-  { text: ', ', emphasis: false },
-  { text: 'androgynous resonance', emphasis: false },
-  { text: '.', emphasis: false },
-]);
-assert.ok(
-  L.verdictParts(classified(160, 1300), T).every(function (p) { return !p.emphasis; }),
-  'all in band -> no emphasis'
+// measuredSummary: the "Everything measured" sentence. Families and vowel charts are words,
+// measurements and the things not measured are numerals; empty parts are left out.
+assert.strictEqual(
+  L.measuredSummary({ measurements: 18, families: 4, vowelCharts: 2, unmeasured: 3 }),
+  "18 measurements in four families, two vowel charts, and 3 things this recording couldn't give."
 );
-assert.ok(
-  L.verdictParts(classified(126, 1300), null).every(function (p) { return !p.emphasis; }),
-  'no targets -> no emphasis'
+assert.strictEqual(
+  L.measuredSummary({ measurements: 1, families: 1, vowelCharts: 1, unmeasured: 1 }),
+  "1 measurement in one family, one vowel chart, and 1 thing this recording couldn't give."
 );
-assert.ok(
-  L.verdictParts(classified(144, 1300), T, TOL).every(function (p) { return !p.emphasis; }),
-  'a pitch at its band edge is not emphasized as off target'
+assert.strictEqual(
+  L.measuredSummary({ measurements: 5, families: 3, vowelCharts: 0, unmeasured: 2 }),
+  "5 measurements in three families and 2 things this recording couldn't give."
+);
+assert.strictEqual(
+  L.measuredSummary({ measurements: 5, families: 3, vowelCharts: 0, unmeasured: 0 }),
+  '5 measurements in three families.'
+);
+
+// confidenceConditions: the recording-quality warnings whose reason a low-confidence metric
+// names, in the report's order; none for a metric that is not low confidence.
+var warnings = [
+  { key: 'warning_0', category: 'warning', formatted_value: 'Background noise is high.',
+    extras: { reason: 'low_snr' } },
+  { key: 'warning_1', category: 'warning', formatted_value: 'The recording clipped.',
+    extras: { reason: 'clipping_detected' } },
+  { key: 'warning_2', category: 'warning', formatted_value: 'Untagged note.', extras: {} },
+];
+assert.deepStrictEqual(
+  L.confidenceConditions(
+    { key: 'f0',
+      extras: { confidence: 'low', confidence_reasons: ['clipping_detected', 'low_snr'] } },
+    warnings
+  ),
+  ['Background noise is high.', 'The recording clipped.']
 );
 assert.deepStrictEqual(
-  L.verdictParts([], T),
-  [{ text: 'Tracking your voice — gender coding is off.', emphasis: false }],
-  'no classifications -> gender-off line'
+  L.confidenceConditions({ key: 'f0', extras: { confidence_reasons: ['low_snr'] } }, warnings),
+  []
+);
+assert.deepStrictEqual(
+  L.confidenceConditions({ key: 'f0', extras: { confidence: 'low' } }, warnings),
+  []
 );
 
 // splitValueUnit: Hz rounds; other units peel off the formatted value

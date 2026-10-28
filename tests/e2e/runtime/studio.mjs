@@ -35,15 +35,19 @@ export async function upload(page, file) {
 // analysis in a browser profile also downloads the runtime.
 export async function analyze(page, file) {
   await upload(page, file);
-  await expect(page.locator('#studio-top')).toContainText(/Median pitch\s*\d+\s*Hz/i, { timeout: 240_000 });
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout: 240_000 });
   return medianPitch(page);
 }
 
 // The median pitch that the open report shows, in Hz.
 export async function medianPitch(page) {
-  const top = page.locator('#studio-top');
-  await expect(top).toContainText(/Median pitch\s*\d+\s*Hz/i);
-  return Number(/Median pitch\s*(\d+)\s*Hz/i.exec(await top.innerText())[1]);
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/);
+  return Number(/^(\d+) Hz$/.exec(await pitchValue(page).innerText())[1]);
+}
+
+// The number on the reading's pitch scale: the median pitch.
+function pitchValue(page) {
+  return page.locator('#studio-top .va-band-scale[data-metric="pitch"] .bs-value');
 }
 
 export function expectSpeechMedian(hz) {
