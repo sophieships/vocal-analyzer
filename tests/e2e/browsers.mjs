@@ -31,3 +31,34 @@ export function deniedMicrophone() {
     } else await use({});
   }, { scope: 'worker' }];
 }
+
+// An init script (for `context.addInitScript`) that makes the microphone a synthetic voice: a
+// sawtooth whose pitch follows `window.e2eTone`, a list of [Hz, seconds] steps that repeats, read
+// each time the page opens the microphone. The browser's own device opens and closes first, so the
+// site holds the microphone permission and the device names a granted browser lists; use it with
+// `fakeMicrophone()`. The tone goes only into the capture stream, never to the speakers.
+export function toneMicrophone() {
+  window.e2eTone = [[180, 1]];
+  const open = navigator.mediaDevices?.getUserMedia?.bind(navigator.mediaDevices);
+  if (!open) return;
+  navigator.mediaDevices.getUserMedia = async constraints => {
+    (await open(constraints)).getTracks().forEach(track => track.stop());
+    const context = new AudioContext();
+    const voice = context.createOscillator();
+    voice.type = 'sawtooth';
+    const gain = context.createGain();
+    gain.gain.value = 0.15;
+    const capture = context.createMediaStreamDestination();
+    voice.connect(gain).connect(capture);
+    let at = context.currentTime;
+    while (at < context.currentTime + 600) for (const [hz, seconds] of window.e2eTone) { voice.frequency.setValueAtTime(hz, at); at += seconds; }
+    voice.start();
+    // A context made before the page's first user gesture stays suspended, and its stream silent.
+    void context.resume();
+    const [track] = capture.stream.getAudioTracks();
+    const stop = track.stop.bind(track);
+    // The page can stop the track more than once; the context closes once.
+    track.stop = () => { stop(); if (context.state !== 'closed') void context.close(); };
+    return capture.stream;
+  };
+}

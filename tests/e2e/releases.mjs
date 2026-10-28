@@ -107,12 +107,12 @@ export const loggedTakeSeconds = page => page.evaluate(async () => {
 });
 
 // An action that needs the runtime first asks to download it, unless the runtime is installed
-// or the page already asked. Agrees when the page asks; `started` shows once the action went
-// ahead without asking.
-export async function agreeToRuntimeDownload(page, verb, started) {
+// or the page already asked. Agrees when the page asks, with `pressAgree` (a click unless given);
+// `started` shows once the action went ahead without asking.
+export async function agreeToRuntimeDownload(page, verb, started, pressAgree = agree => agree.click()) {
   const agree = page.getByRole('region', { name: 'Analysis runtime download' }).getByRole('button', { name: `Download and ${verb}` });
   await expect(agree.or(started).first()).toBeVisible();
-  if (await agree.isVisible()) await agree.click();
+  if (await agree.isVisible()) await pressAgree(agree);
 }
 
 // The SHA-256 of the runtime manifest that the worker serves from the installed package, or

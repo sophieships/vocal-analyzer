@@ -18,7 +18,7 @@ from vocal_analyzer.storage.enrollments import (
     EnrollmentNotFoundError,
     load_enrollment,
 )
-from vocal_analyzer.storage.jobs import SessionHeadline
+from vocal_analyzer.storage.job_rows import SessionHeadline
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, load_session_embedding
 from vocal_analyzer.web import analysis_runtime, session_embedding_sidecar

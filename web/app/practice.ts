@@ -160,15 +160,18 @@ function build() {
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
 
-function loadProfileName() {
+// Resolves whether the goal changed since the last load; a change reloads the list with a new plan.
+function loadProfileName(): Promise<boolean> {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
     renderTargetAside(state, ui);
     if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
+    return goalChanged;
   }).catch(function (err) {
     console.warn("Practice profile name load failed; provenance stays generic.", err);
+    return false;
   });
 }
 
@@ -202,12 +205,13 @@ function activate() {
   targetSketch.recheckCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each
-    // visit in case a band was edited in Settings.
+    // visit in case a band was edited in Settings, or a recording saved or a backup
+    // imported elsewhere moved the pitch anchor. Without a goal change the list
+    // refresh keeps today's plan.
     showLoader(false);
     updateBands(state);
     loadTarget(surface);
-    loadExercises();
-    loadProfileName();
+    loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
     if (!state.pitchReferences) loadReferenceRanges(state).then(() => renderReferenceNote(state, ui));
     loadPracticeRecords(state);
     renderTargetAside(state, ui);

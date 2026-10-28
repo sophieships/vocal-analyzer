@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- When you return to Practice after saving a recording in Studio or importing a backup, its exercises use the pitch anchor from those recordings. Before, Practice kept the old anchor until the page was reloaded.
 - On a phone, Home's three standings are shorter, with each number beside its scale, and what changed since your last recording is one line under them, such as **Since last time: resonance 21 Hz toward your band; pitch and expressiveness steady.** On a wider screen each standing keeps its own line.
 - In **Today's session**, a bar above the exercise shows each stage and how many are done; while a take runs it names the stage and shows the take's time against the stage's length, such as **0:48 of 2:00**. Press it to open the session: choose any stage, set **Feedback**, or press **Switch to free practice**. The arrows and **exit to free practice** are gone, and the carryover stage says **Blind for this stage** ([Practise](/docs/practice#todays-session)).
 - Beside a pitch exercise, Practice names your **Goal band** above **This exercise's target** and its anchor, so the band you aim for and the note the exercise holds read apart; on tracking only the goal band reads **Not targeted** ([Exercises](/docs/exercises#how-the-target-steps)).

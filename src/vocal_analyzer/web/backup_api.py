@@ -45,7 +45,8 @@ from vocal_analyzer.storage.backup_archive import (
     write_staged_archive,
 )
 from vocal_analyzer.storage.enrollments import list_enrollments
-from vocal_analyzer.storage.jobs import Job, JobReadError, JobStatus, JobStore
+from vocal_analyzer.storage.job_rows import JobStatus
+from vocal_analyzer.storage.jobs import Job, JobReadError, JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime
