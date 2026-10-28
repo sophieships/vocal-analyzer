@@ -214,13 +214,14 @@
   .va-release-links:empty {
     display: none;
   }
-  /* Home's Done row: Customize itself opens from the headline's subline. */
-  .va-home-actions:has(> .hidden, > [hidden]) {
-    display: none;
-  }
 }
 
 @layer utilities {
+  /* Home's Done row: Customize itself opens from the headline's subline. Hidden, the row takes
+     no room on any page; it sits in this layer to win over the row's own `flex` utility. */
+  .va-home-actions:has(> .hidden, > [hidden]) {
+    display: none;
+  }
   @media (max-width: 1023.98px) {
     .va-header__inner,
     .va-release-links {
