@@ -407,40 +407,6 @@ export async function saveGoalInSettings(ctx, label) {
   await ctx.click(radio);
 }
 
-// The installed app with the optional synthesizer.
-export function synthesisCapabilities() {
-  return Promise.resolve({
-    environment: "http", analysis: true, live: true, cancel: false,
-    optional: { synthesis: { klattwerk: true } },
-  });
-}
-
-export function sketchResult(url, released) {
-  return { params: {}, audio: { url, release() { released.push(url); } } };
-}
-
-// jsdom never plays media; mark the element as playing so a pause shows.
-export function playing(audio) {
-  Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: false });
-  audio.pause = function () { this.paused = true; };
-}
-
-// What the "Hear the target" block shows.
-export function sketchView(ctx) {
-  const block = ctx.ui.sketchBlock;
-  return {
-    shown: shown(block),
-    heading: text(block.querySelector(".set-label")),
-    vowels: [...block.querySelectorAll("button")].map((b) => ({
-      label: text(b), pressed: b.getAttribute("aria-pressed"), disabled: b.disabled,
-    })),
-    players: block.querySelectorAll("audio").length,
-    playerShown: shown(ctx.ui.sketchAudio),
-    src: ctx.ui.sketchAudio.getAttribute("src"),
-    note: text(ctx.ui.sketchNote),
-  };
-}
-
 export function errorLogs(ctx) {
   return ctx.logs.filter(([level]) => level === "error").map(([, message]) => message);
 }

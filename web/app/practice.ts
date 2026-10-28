@@ -2,7 +2,6 @@ import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
 import * as L from './practice-logic';
 import { registry, type PracticeSlots } from './practice/registry';
-import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
@@ -13,7 +12,7 @@ import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { finishSession, loadPracticeRecords } from './practice/take-finish';
 import { freezeTake, start } from './practice/take-start';
-import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, setStartLabel, showGauges, stop, syncTransport } from './practice/transport';
+import { clearSessionPanel, persistExposure, segmentAction, setStartLabel, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
 import { buildGaugePanel, rebuildGauges, renderReferenceNote, syncGaugePicker } from './practice/gauge-panel';
 import { buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
@@ -95,7 +94,6 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const targetSketch = createTargetSketch({ state, ui, confirmDownload: () => confirmPracticeDownload(ui) });
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
   setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui });
@@ -115,7 +113,7 @@ var GAUGE_DEFS = createGaugeDefs({
 });
 const surface: PracticeSurface = {
   state, ui, run, slots: undefined as unknown as PracticeSlots, readouts, microphone: undefined as unknown as ReturnType<typeof createMicrophone>,
-  gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, library, decision, setStatus,
+  gaugeDefs: GAUGE_DEFS, figures, fading, library, decision, setStatus,
 };
 
 // The registry modules place their own parts for the layout (a chain step above the gauges).
@@ -202,7 +200,6 @@ function activate() {
   P.load().then(() => registry.call('onActivate', P.get()!, state), error => {
     console.warn("Practice module activation skipped: preferences could not load.", error);
   });
-  targetSketch.recheckCapability();
   if (state.ready) {
     // Revisit: targets are cached, so reveal immediately, then refresh each
     // visit in case a band was edited in Settings, or a recording saved or a backup

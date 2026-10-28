@@ -19,14 +19,6 @@ interface Pending { answered: Promise<boolean>; notice: HTMLElement | null; plac
 let pending: Pending | null = null;
 
 /**
- * True when an action may use the analysis runtime without asking: the native build, or the user
- * agreed to the download on this page and it finished. Requests nothing.
- */
-export function runtimeConsented(): boolean {
-  return !device || agreed;
-}
-
-/**
  * True when an action may use the analysis runtime without asking and without a download: the
  * native build, the download finished on this page, or the runtime is installed. Reads only local storage.
  */

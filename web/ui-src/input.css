@@ -379,27 +379,10 @@
     padding: 1.5rem;
   }
   /* Below 14rem across (a 375px phone from ~140% text) the metric bays and vowel charts keep
-     only the page's own gutter, as the report's blocks above them do. A row label alone is
-     about 10rem across, so the sketch table's three columns do not fit: each row label takes a
-     line of its own above its take and target values. */
+     only the page's own gutter, as the report's blocks above them do. */
   @container studio-main (max-width: 14rem) {
     .main-content {
       padding-inline: 0;
-    }
-    .sketch-table,
-    .sketch-table thead,
-    .sketch-table tbody {
-      display: block;
-    }
-    .sketch-table tr {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .sketch-table th[scope="row"] {
-      grid-column: 1 / -1;
-    }
-    .sketch-table thead td:empty {
-      display: none;
     }
   }
   .vowel-charts-grid {

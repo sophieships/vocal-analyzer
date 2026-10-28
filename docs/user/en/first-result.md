@@ -55,15 +55,6 @@ With **Reference ranges** on, the pitch and resonance scales are shaded with mas
 
 The switch changes Studio only; the default for every page is **Gender coding** in Settings. With it off, the shading and the caption go and your own bands stay. Under the **Tracking only** profile there are no reference ranges to show. See [Set your goal](/docs/goal#gender-coding).
 
-## Hear it
-
-In the browser version, and in the installed app with the synthesizer, **Hear it** plays a short synthetic vowel made from numbers. The panel says: "A synthetic sketch of your measurements, not your voice."
-
-- **This take** plays a sketch of this take's median pitch and whole-recording F1–F3.
-- **Target** plays a sketch from the middle of your pitch and resonance target bands.
-
-Each sketch is made the first time you press its button; switching between them afterwards is immediate. The table below lists what each sketch uses: pitch, formant dispersion (in cm when **Resonance unit** is **cm**), and F1–F3. The target's F1–F3, and each sketch's **Spectral tilt** and **Open quotient**, appear once that sketch has been made. While a Practice take is starting, running or finishing, the buttons are disabled and the panel reads **Stop the take first**. The panel is absent in the browser version and in an installed app without the synthesizer.
-
 ## Timeline
 
 The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.

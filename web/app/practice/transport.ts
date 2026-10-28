@@ -7,7 +7,6 @@ import { prefs as P } from '../prefs';
 import { confirmRuntimeDownload } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { shell } from '../shell';
-import { takeActivity } from '../take-activity';
 import { savedFeedbackMode } from './feedback-fading';
 import { renderTargetAside } from './goal-bands';
 import { updateBands } from './live-gauges';
@@ -60,10 +59,8 @@ export function syncTransport(surface: PracticeSurface) {
   renderSessionHeader(state, ui);
   shell.setHeaderSlot(state.running && window.location.hash === "#practice"
     ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
-  takeActivity.set(state.running || state.starting);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
-  surface.targetSketch.render();
   registry.call('onTransportSync', state);
 }
 

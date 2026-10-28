@@ -7,7 +7,7 @@ import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
 import { resolveTargets } from './targets';
-import { audioArtifact, sketchResult } from './operations';
+import { audioArtifact } from './operations';
 import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
 import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
@@ -19,7 +19,7 @@ import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
 
 export interface BrowserContext {
   store: BrowserStore;
-  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'synthesize' | 'cancel' | 'dispose'>;
+  runtime: Pick<BrowserAnalysisRuntime, 'analyze' | 'presentReport' | 'cancel' | 'dispose'>;
   identity: AnalysisProvenance['runtime'];
   models?: AnalysisProvenance['models'];
   live?: Pick<ApplicationOperations, 'startLive'>;
@@ -154,13 +154,6 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
   const operations: BrowserApplication = {
-    async synthesizeSketch(request) {
-      validate('SketchRequest', request);
-      const ctx = await contextForUse();
-      const report = request.kind === 'take' ? (await ctx.store.getSession(request.session_id!)).result ?? undefined : undefined;
-      const context = {config: await operations.getConfig(), preferences: (await readPreferences()).value};
-      return sketchResult(await ctx.runtime.synthesize(request, report, context));
-    },
     async getCatalog() { return structuredClone(defaults.catalog); },
     async getProfiles() { return structuredClone(defaults.profiles); },
     async getConfig() {

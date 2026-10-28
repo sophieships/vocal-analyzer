@@ -18,7 +18,6 @@ from scripts.ci_changes import (
     [
         "src/vocal_analyzer/exercises/library.py",
         "src/vocal_analyzer/realtime/session.py",
-        "src/vocal_analyzer/synthesis/klatt.py",
         "web/browser-runtime/operations.py",
         "web/browser-runtime/build.py",
         "spikes/praat_browser/compare.py",

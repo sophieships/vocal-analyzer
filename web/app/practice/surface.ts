@@ -14,7 +14,6 @@ import type { createRecapDecision } from './recap-decision';
 import type { PracticeSlots } from './registry';
 import type { SegmentMachine } from './take-context';
 import type { createTakeFigures } from './take-figures';
-import type { createTargetSketch } from './target-sketch';
 import type { GaugeDefinition, PracticeState, PracticeUI } from './types';
 
 /** The current take's handles, from Start until its recap resolves. */
@@ -48,7 +47,6 @@ export interface PracticeSurface {
   readouts: LiveReadouts;
   /** The gauges the ring block can carry (catalog: ring.allowed_fields). */
   gaugeDefs: Record<string, GaugeDefinition>;
-  targetSketch: ReturnType<typeof createTargetSketch>;
   figures: ReturnType<typeof createTakeFigures>;
   fading: ReturnType<typeof createFeedbackFading>;
   library: ReturnType<typeof createLibraryLoader>;

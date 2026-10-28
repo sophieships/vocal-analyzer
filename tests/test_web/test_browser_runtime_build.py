@@ -281,32 +281,7 @@ def test_compiled_key_changes_with_each_input(tmp_path: Path, monkeypatch) -> No
     assert build.compiled_key(work) != baseline
 
 
-def test_synthesis_wheel_copies_the_pinned_klattwerk_wheel(tmp_path: Path) -> None:
-    build = load_build()
-
-    copied = build.synthesis_wheel(tmp_path / "synthesis")
-
-    assert copied == tmp_path / "synthesis/klattwerk_lite-0.2.1-py3-none-any.whl"
-    assert build.sha256(copied) == (
-        "8dcd7765f6120eafd3b828d7654ee8008423db79ccd6b1e7125e524a09d96055"
-    )
-
-
-def test_synthesis_wheel_rejects_a_wheel_that_differs_from_the_lock(
-    tmp_path: Path, monkeypatch
-) -> None:
-    build = load_build()
-    recipe = tmp_path / "recipe"
-    (recipe / "vendor").mkdir(parents=True)
-    (recipe / "vendor/klattwerk_lite-0.2.1-py3-none-any.whl").write_bytes(b"not the wheel")
-    monkeypatch.setattr(build, "HERE", recipe)
-
-    with pytest.raises(ValueError, match="SHA-256 mismatch"):
-        build.synthesis_wheel(tmp_path / "synthesis")
-    assert not (tmp_path / "synthesis").exists()
-
-
-def test_application_bundle_carries_the_sketch_service(tmp_path: Path) -> None:
+def test_application_bundle_carries_the_entry_and_annotated_types(tmp_path: Path) -> None:
     build = load_build()
 
     build.application_bundle(tmp_path / "application.zip", Path(annotated_types.__file__).parent)
@@ -315,9 +290,6 @@ def test_application_bundle_carries_the_sketch_service(tmp_path: Path) -> None:
         names = set(archive.namelist())
     assert {
         "browser_entry.py",
-        "vocal_analyzer/synthesis/service.py",
-        "vocal_analyzer/synthesis/render.py",
-        "vocal_analyzer/synthesis/sketch.py",
         "annotated_types/__init__.py",
     } <= names
     assert "annotated_types/test_cases.py" not in names

@@ -11,8 +11,7 @@
     "pyodide_build": "0.39.0",
     "pybind11": "2.13.6",
     "platformdirs": "4.11.12",
-    "annotated_types": "0.7.0",
-    "klattwerk": "0.2.1"
+    "annotated_types": "0.7.0"
   },
   "abi": "cp313-cp313-pyemscripten_2025_0_wasm32",
   "parity": {
@@ -76,12 +75,6 @@
       "sha256": "aff07c09a53a08bc8cfccb9c85b05f1aa9a2a6f23728d790723543408344ce89"
     }
   },
-  "synthesis": {
-    "path": "vendor/klattwerk_lite-0.2.1-py3-none-any.whl",
-    "sha256": "8dcd7765f6120eafd3b828d7654ee8008423db79ccd6b1e7125e524a09d96055",
-    "release": "https://github.com/sophieships/klattwerk/releases/tag/v0.2.1",
-    "revision": "ae2f6eef59d342b58e63125f85d638211b5e48c0"
-  },
   "notices": {
     "pyodide": [
       "pyodide_source/LICENSE",
@@ -129,9 +122,6 @@
       "emscripten/system/lib/libcxx/LICENSE.TXT",
       "emscripten/system/lib/libcxxabi/LICENSE.TXT",
       "emscripten/system/lib/compiler-rt/LICENSE.TXT"
-    ],
-    "klattwerk": [
-      "klattwerk/LICENSE"
     ]
   },
   "build": {

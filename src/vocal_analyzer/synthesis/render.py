@@ -1,16 +1,8 @@
-"""Lazy optional rendering of measurement sketches."""
+"""Lazy optional rendering of target sketches."""
 
-import wave
-from dataclasses import replace
-from io import BytesIO
 from typing import cast
 
-import numpy as np
-import parselmouth
-
-from vocal_analyzer.engine.voice_quality_perturbation import extract_ltas_measures
-
-from .sketch import SketchParams, SketchUnavailable
+from .sketch import SketchParams
 
 
 class SynthesisUnavailable(RuntimeError):  # noqa: N818
@@ -57,16 +49,3 @@ def render_sketch(params: SketchParams, *, seed: int = 0) -> bytes:
     samples = klattwerk.synthesize(track, config, seed=seed)
     return cast(bytes, klattwerk.render_wav_bytes(samples, config.sample_rate))
 
-
-def match_tilt(params: SketchParams, *, seed: int = 0) -> SketchParams:
-    """Match measured LTAS slope relative to this sketch's untilted baseline."""
-    if params.measured_slope_db_per_oct is None:
-        return params
-    with wave.open(BytesIO(render_sketch(replace(params, tilt_db=0.0), seed=seed))) as wav:
-        samples = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2") / 32768.0
-        sound = parselmouth.Sound(samples, sampling_frequency=wav.getframerate())
-    measures = extract_ltas_measures(sound)
-    if measures is None or measures.spectral_slope_db_per_oct is None:
-        raise SketchUnavailable("Untilted reference spectral slope unavailable")
-    tilt = 3.7 * (measures.spectral_slope_db_per_oct - params.measured_slope_db_per_oct)
-    return replace(params, tilt_db=min(24.0, max(0.0, tilt)))

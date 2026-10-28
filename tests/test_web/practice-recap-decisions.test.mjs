@@ -183,10 +183,10 @@ test('each failed Discard is announced under the recap buttons and focus returns
 
 test('a page error after the take is discarded is thrown out of the click, not shown as a Discard failure', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
-  // The gauges fail to render once the recap is hidden.
-  const sketch = c.hooks.ui.sketchButtons.a.classList, toggle = sketch.toggle.bind(sketch);
-  sketch.toggle = (...args) => {
-    if (c.hooks.ui.recapPanel.style.display === 'none') throw new c.window.Error('gauge render failed');
+  // The transport fails to render once the recap is hidden.
+  const root = c.hooks.ui.transport.root, toggle = root.toggleAttribute.bind(root);
+  root.toggleAttribute = (...args) => {
+    if (c.hooks.ui.recapPanel.style.display === 'none') throw new c.window.Error('transport render failed');
     return toggle(...args);
   };
   // Catch the click's rejection here instead of in the test runner, which fails the test on it.
@@ -197,7 +197,7 @@ test('a page error after the take is discarded is thrown out of the click, not s
   const alerts = alertsAdded(c);
   await c.discard();
   await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(uncaught, ['gauge render failed']);
+  assert.deepEqual(uncaught, ['transport render failed']);
   assert.deepEqual(alerts(), []);
   assert.equal(c.hooks.state.lastSummary, null);
 });

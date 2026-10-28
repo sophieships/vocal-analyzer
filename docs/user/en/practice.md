@@ -18,10 +18,6 @@ Above the gauge, the target line gives your pitch band and where it comes from: 
 
 The take's time starts with your voice: after **Start** the gauge reads **Ready when you are** until you speak, and the audio from **Start** on is kept. On a phone, **Start** is the circle in the middle of the tab bar. While a take runs, a bar with the take's time, **Stop**, the input level and **Recording** takes the tab bar's place, and the header shows the exercise and the feedback mode, which you can change there. In Guide the bar also counts the time inside your band (**0:12 inside your band**).
 
-## Hear the target
-
-In the browser version, and in the installed app with the optional speech synthesizer, the panel beside the gauges has **Hear the target**. Choose **ah**, **ee** or **oo** and play a short synthetic vowel at the middle of your pitch target band, with the resonance at the middle of your resonance target band. It is a sketch of your target bands, not a voice to imitate exactly. It needs both bands, so it doesn't appear with **Tracking only (no target)**. It can't play during a take, so it never sounds into the microphone: from **Start** until the take has ended, it reads **Stop the take first**. In the browser version the sound is made by the analysis runtime, so on a device without it the first vowel you choose asks before downloading it.
-
 ## The exercises
 
 | Exercise | What you do | Scored |

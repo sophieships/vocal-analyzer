@@ -13,7 +13,6 @@ patches). Every case runs in a fresh JSDOM.
 Siblings: ``test_practice_gauges_js.py`` covers the live gauges and their
 picker, ``test_practice_take_clock_js.py`` the Transport's clock and time
 inside the band, ``test_practice_targets_js.py`` the target bands and
-``test_practice_hear_target_js.py`` Hear the target and
 ``test_practice_runtime_consent_js.py`` the analyzer download consent;
 ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
 its Save and Discard; ``test_practice_interruptions_js.py`` the microphone's

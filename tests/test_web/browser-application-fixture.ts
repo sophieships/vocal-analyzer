@@ -26,7 +26,6 @@ export async function setup(locks: LockManager | null = memoryLocks()) {
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
-    async synthesize() {assert.fail('No sketch was requested.');},
   }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
   return {context, options, files, advance: (delta: number) => { now += delta; }};
 }

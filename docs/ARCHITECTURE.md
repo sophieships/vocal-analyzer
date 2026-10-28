@@ -274,7 +274,6 @@ Swagger UI is at `/api/docs`, ReDoc at `/api/redoc`, the schema at `/api/openapi
 | `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker plumbing in `web/analysis_runtime.py` |
 | `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
 | `web/references_api.py:references_router` | `/api/v1` | Speaker references |
-| `web/synthesis_api.py:synthesis_router` | `/api/v1` | A synthesised voice sketch from a saved take or from the current targets |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
 | `web/realtime_api.py:realtime_router` | `/api/v1` | The live-preview WebSocket (§9) |
 | `web/docs_router.py:docs_router` | none | The pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |

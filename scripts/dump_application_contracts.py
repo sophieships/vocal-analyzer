@@ -36,7 +36,6 @@ from vocal_analyzer.web.dto.preferences import PreferencesPatch
 from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
-from vocal_analyzer.web.dto.synthesis import SketchRequest, SketchView
 from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
 from vocal_analyzer.web.layout_types import LAYOUT_SURFACES
 from vocal_analyzer.web.preferences import (
@@ -128,8 +127,6 @@ def build_schema() -> dict:
     model("ReferenceList", ReferenceList)
     model("Reference", ReferenceView)
     model("SimilarityTrajectory", SimilarityTrajectoryView)
-    model("SketchRequest", SketchRequest)
-    model("SketchView", SketchView)
     definitions["Targets"] = obj(
         {
             "targets": {
@@ -384,8 +381,6 @@ def build_schema() -> dict:
                 "ReferenceList",
                 "Reference",
                 "SimilarityTrajectory",
-                "SketchRequest",
-                "SketchView",
                 "Targets",
                 "AuthStatus",
                 "AuthCheck",

@@ -13,7 +13,7 @@ runner = CliRunner()
 # Optional dependencies doctor probes via find_spec. The tests toggle only
 # these and delegate every other lookup to the real resolver so typer/rich
 # internals are unaffected.
-_OPTIONAL = {"faster_whisper", "mlx_whisper", "onnxruntime", "fastapi", "uvicorn", "klattwerk"}
+_OPTIONAL = {"faster_whisper", "mlx_whisper", "onnxruntime", "fastapi", "uvicorn"}
 
 
 def _patch_find_spec(monkeypatch, present: bool) -> None:
@@ -36,8 +36,6 @@ def test_doctor_flags_missing_extras_with_install_hints(monkeypatch) -> None:
     assert "missing" in result.output
     # Missing extras point at the command that installs all of them together.
     assert "make sync" in result.output
-    assert "synthesis" in result.output
-    assert "private repository" in result.output
 
 
 def test_doctor_reports_available_when_specs_resolve(monkeypatch) -> None:

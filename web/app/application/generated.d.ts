@@ -753,32 +753,6 @@ export type Id11 = string;
 export type Kind2 = "earliest_session" | "speaker_reference";
 export type Label5 = string;
 export type UnavailableSessionCount = number;
-export type SketchRequest = SketchRequest1 & SketchRequest2;
-export type SketchRequest1 =
-  | {
-      kind?: "take";
-      session_id: string;
-      vowel?: null;
-    }
-  | {
-      kind?: "target";
-      session_id?: null;
-    };
-export type DurationS5 = number;
-export type Kind3 = "take" | "target";
-export type SessionId3 = string | null;
-export type Vowel = ("a" | "i" | "u") | null;
-export type AhDb = number;
-export type BandwidthsHz = number[];
-export type DurationS6 = number;
-export type F0Hz1 = number;
-export type FormantsHz = number[];
-export type MeasuredSlopeDbPerOct = number | null;
-export type Oq = number;
-export type Provenance = string[];
-export type TiltDb = number;
-export type Vowel1 = string | null;
-export type WavBase64 = string;
 export type AssessmentId1 = string | null;
 export type ContextVersion1 = "take-context-v1";
 export type RecordId3 = string;
@@ -824,15 +798,6 @@ export type WorkerEvent =
       requestId: string;
       result: ExerciseLibraryView;
       type: "exercises-result";
-      version: 1;
-    }
-  | {
-      generation: number;
-      heapBytes: number;
-      jobId: string;
-      requestId: string;
-      result: SketchView;
-      type: "synthesis-result";
       version: 1;
     }
   | {
@@ -1432,17 +1397,6 @@ export type WorkerRequest =
       version: 1;
     }
   | {
-      config: AppConfigView;
-      generation: number;
-      jobId: string;
-      preferences: Preferences;
-      report?: AnalysisReport;
-      requestId: string;
-      sketch: SketchRequest;
-      type: "synthesize";
-      version: 1;
-    }
-  | {
       generation: number;
       jobId: string;
       requestId: string;
@@ -1495,8 +1449,6 @@ export interface ApplicationContracts {
   SessionArchive?: SessionArchive;
   SessionList?: SessionList;
   SimilarityTrajectory?: SimilarityTrajectoryView;
-  SketchRequest?: SketchRequest;
-  SketchView?: SketchView;
   TakeContext?: TakeContextView1;
   Targets?: Targets2;
   WorkerEvent?: WorkerEvent;
@@ -2803,28 +2755,6 @@ export interface SimilarityTrajectoryReferenceView {
   id: Id11;
   kind: Kind2;
   label: Label5;
-}
-export interface SketchRequest2 {
-  duration_s?: DurationS5;
-  kind: Kind3;
-  session_id?: SessionId3;
-  vowel?: Vowel;
-}
-export interface SketchView {
-  params: SketchParamsView;
-  wav_base64: WavBase64;
-}
-export interface SketchParamsView {
-  ah_db: AhDb;
-  bandwidths_hz: BandwidthsHz;
-  duration_s: DurationS6;
-  f0_hz: F0Hz1;
-  formants_hz: FormantsHz;
-  measured_slope_db_per_oct: MeasuredSlopeDbPerOct;
-  oq: Oq;
-  provenance: Provenance;
-  tilt_db: TiltDb;
-  vowel: Vowel1;
 }
 export interface TakeContextView1 {
   assessment_id?: AssessmentId1;

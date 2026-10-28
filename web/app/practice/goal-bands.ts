@@ -126,7 +126,6 @@ export function loadTarget(surface: PracticeSurface) {
     // narrating the frozen pair the samples are scored against.
     renderTargetAside(state, ui);
     updateBands(state);
-    surface.targetSketch.render();
   }).catch(function (err) {
     // Every verdict on this surface — gauge pills, trace colour, the saved
     // record's % in the target band — is computed against these bands, so a failed

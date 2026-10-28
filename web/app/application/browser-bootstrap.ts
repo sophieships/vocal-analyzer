@@ -141,7 +141,6 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     runtime: {
       analyze: (task, progress, signal) => withRuntime(runtime => runtime.analyze(task, progress, signal)),
       presentReport: (report, context) => withRuntime(runtime => runtime.presentReport(report, context)),
-      synthesize: (sketch, report, context) => withRuntime(runtime => runtime.synthesize(sketch, report, context)),
       cancel: id => engine?.cancel(id),
       dispose: () => {disposed = true; speaker.cancel(); engine?.dispose();},
     },
@@ -154,8 +153,6 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
       const capability = await speaker.capability();
       return {
         transcription: { faster_whisper: false, mlx: false },
-        // The release's runtime carries klattwerk's render wheel (web/browser-runtime/build.py).
-        synthesis: { klattwerk: true },
         speaker_similarity: { onnxruntime: capability.state !== 'unsupported', model_present: capability.state === 'available',
           available: capability.state === 'available', uninstalled: capability.state === 'uninstalled', incompatible: capability.state === 'incompatible',
           unsupported: capability.state === 'unsupported', failed: capability.state === 'failed' },

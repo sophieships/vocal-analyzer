@@ -90,7 +90,6 @@ BROWSER_RUNTIME_PATHS = (
     "src/vocal_analyzer/visualizations/**",
     "src/vocal_analyzer/exercises/**",
     "src/vocal_analyzer/realtime/**",
-    "src/vocal_analyzer/synthesis/**",
     # The native oracle's repo imports, with the packages that hold them.
     "benchmarks/__init__.py",
     "benchmarks/metric_lookup.py",
