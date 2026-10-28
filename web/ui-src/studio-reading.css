@@ -124,6 +124,16 @@
     display: none;
   }
 
+  /* — The Studio's notices (studio/studio-notices.ts): above the library, and at the top of the
+     reading's column beside the rail; empty, the slot takes no room. — */
+  .va-studio-notices {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .va-studio-notices:not(:empty) {
+    padding-top: var(--space-4);
+  }
+
   /* — Desktop: the library rail beside the reading — */
   @media (min-width: 1024px) {
     #analyzer-view .dashboard[data-studio-page="report"] {
@@ -133,7 +143,14 @@
       align-items: start;
       column-gap: var(--space-6);
     }
+    #analyzer-view .dashboard[data-studio-page="report"] .va-studio-notices {
+      grid-area: 1 / 2;
+    }
+    #analyzer-view .dashboard[data-studio-page="report"] .dashboard-main {
+      grid-area: 2 / 2;
+    }
     #analyzer-view .dashboard[data-studio-page="report"] .va-library {
+      grid-area: 1 / 1 / span 2;
       position: sticky;
       top: var(--shell-top);
       max-height: calc(100vh - var(--shell-top));

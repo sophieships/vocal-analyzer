@@ -32,6 +32,8 @@ export interface BandScaleProps {
   explain?: HTMLElement;
   /** Low confidence: a hollow dot and the "Lower confidence" chip. */
   lowConfidence?: boolean;
+  /** An older take's value, drawn as a second dot at --chart-older-take-alpha (Compare). */
+  older?: number | null;
 }
 
 const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
@@ -64,6 +66,7 @@ export function bandScale(props: BandScaleProps): HTMLElement {
         el('span', { class: 'bs-edge', style: `left:${percent(at(band.high))}`, text: format(band.high) }));
     }
   }
+  if (props.older != null) track.append(el('span', { class: 'bs-dot bs-dot--older', style: `left:${percent(at(props.older))}` }));
   if (value !== null) {
     if (band && reading.side) {
       const connector = span('bs-connector', at(value), at(reading.side === 'under' ? band.low : band.high));

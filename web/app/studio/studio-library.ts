@@ -78,12 +78,16 @@ const notices = el('div', {class: 'va-library__notices'});
 const pickBar = el('div', {class: 'va-library__pick', attrs: {role: 'status'}});
 const list = el('div', {class: 'va-library__list'});
 let noticeKey = '';
+// A delete from this list shows its Undo bar in the deleted row's place: between the rows that
+// were beside it, found again by id after the list re-renders.
+let undoSlot: {key: string; next: string | null; previous: string | null} | null = null;
 
 if (host) {
   host.append(
     el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Library'}), add]}),
     tools, notices, pickBar, list,
   );
+  host.addEventListener('keydown', event => { if (event.key === 'Escape' && state.picking) cancelPicking(); });
 }
 
 function rowContext(): RowContext {
@@ -100,6 +104,12 @@ function setPicking(on: boolean) {
   render();
 }
 
+/** Leaves picking from Cancel or Escape, back to the Compare that started it. */
+function cancelPicking() {
+  setPicking(false);
+  compare.focus();
+}
+
 function pick(id: string) {
   const at = state.picks.indexOf(id);
   if (at >= 0) state.picks.splice(at, 1);
@@ -113,13 +123,14 @@ function renderPickBar() {
   if (!state.picking) { pickBar.replaceChildren(); return; }
   const pair = L.comparePair(state.picks, state.sessions);
   pickBar.replaceChildren(
-    el('p', {class: 'va-library__pick-text', text: pair ? pair.text : 'Pick two recordings to compare.'}),
+    el('p', {class: 'va-library__pick-text', text: pair ? pair.text
+      : state.picks.length ? '1 of 2 picked. Pick one more.' : 'Pick two recordings to compare.'}),
     button({label: 'Compare these', kind: 'secondary', dense: true, disabled: !pair, onPress: () => {
       if (!pair) return;
       setPicking(false);
       state.callbacks.onCompare?.(pair.aId, pair.bId);
     }}),
-    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: () => setPicking(false)}),
+    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: cancelPicking}),
   );
 }
 
@@ -181,12 +192,44 @@ function weekSection(group: L.WeekGroup<ListItem>) {
   ]});
 }
 
+function renderList() {
+  renderRows();
+  placeUndo();
+}
+
+const rowId = (row: Element | null | undefined) => row?.getAttribute('data-session-id') ?? row?.getAttribute('data-errored-id') ?? null;
+
+/**
+ * Keeps `sessionId`'s place for its delete's Undo bar, as pending-deletes' `inRow`, whose
+ * `focusNext` focuses the row then in that place; undefined when the row isn't listed.
+ */
+function undoInRow(sessionId: string) {
+  const row = rowOf(sessionId);
+  if (!row) return undefined;
+  const at = [...rows()].indexOf(row);
+  undoSlot = {key: 'session:' + sessionId, next: rowId(row.nextElementSibling), previous: rowId(row.previousElementSibling)};
+  return {focusNext: () => pendingDeletes.focusRowAt(rows(), at)};
+}
+
+function placeUndo() {
+  const bar = undoSlot && pendingDeletes.inRowBar(undoSlot.key);
+  if (!undoSlot || !bar) { undoSlot = null; return; }
+  const slot = el('div', {class: 'va-undo-slot', attrs: {role: 'listitem'}, children: [bar]});
+  const next = undoSlot.next && rowOf(undoSlot.next);
+  const previous = undoSlot.previous && rowOf(undoSlot.previous);
+  if (next) next.before(slot);
+  else if (previous) previous.after(slot);
+  else (list.querySelector('.va-rows') ?? list).append(slot);
+}
+
 // The body under the controls: Skeleton rows while the first load runs, the error notice alone
 // when it failed, the Empty state with the one Upload action, no matches, or the week groups.
-function renderList() {
+function renderRows() {
   if (!host) return;
   const any = hasRows();
-  add.hidden = state.loaded && !any;
+  // While a delete's Undo bar holds the last row's place, the list stays and the Empty state waits.
+  const undoing = !!undoSlot && !!pendingDeletes.inRowBar(undoSlot.key);
+  add.hidden = state.loaded && !any && !undoing;
   tools.hidden = !any;
   compare.hidden = state.sessions.length < 2;
   compare.setAttribute('aria-pressed', String(state.picking));
@@ -195,6 +238,10 @@ function renderList() {
   if (link) { latest.href = link.href; latest.textContent = link.text; }
   if (!state.loaded) {
     list.replaceChildren(...(state.failed ? [] : [skeleton({shapes: ['row', 'row', 'row'], label: 'Loading your recordings'})]));
+    return;
+  }
+  if (!any && undoing) {
+    list.replaceChildren(el('div', {class: 'va-rows', attrs: {role: 'list'}}));
     return;
   }
   if (!any) {
@@ -280,13 +327,23 @@ function refresh() {
     Object.assign(state, next, {loaded: true, failed: false});
     state.picks = state.picks.filter(id => state.sessions.some(s => s.id === id));
     if (!unchanged) render();
+    else if (undoSlot && !hasRows()) settleLastDelete();
   }, error => {
     if (call !== refreshes) return;
-    // A loaded list stays on screen; with nothing loaded the error notice shows with Try again.
+    // A loaded list stays on screen untouched, with the focus in it; with nothing loaded the
+    // error notice shows with Try again.
     console.warn('Studio library refresh failed; keeping the current list.', error);
     state.failed = true;
-    render();
+    if (!state.loaded || !hasRows()) render();
   });
+}
+
+// The last row's delete was sent: the Empty state takes the list's place, and focus, which was
+// on the closed bar, moves to its Upload action.
+function settleLastDelete() {
+  const hadFocus = document.activeElement === document.body || list.contains(document.activeElement);
+  renderList();
+  if (hadFocus) list.querySelector<HTMLElement>('.va-empty button')?.focus();
 }
 
 // Drops a session or failure the delete just hid, so its row leaves at once; the reconciling
@@ -379,9 +436,12 @@ export const studioLibrary = {
   },
   refresh,
   removeLocal,
+  undoInRow,
   removeErrored,
   setErroredBusy,
   focusRow,
+  /** Focuses Compare, for leaving the compare view. */
+  focusCompare() { compare.focus(); },
   markOpen,
   rows,
   indexOf,
