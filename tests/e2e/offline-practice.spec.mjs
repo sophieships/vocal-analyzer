@@ -20,8 +20,9 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();
-    await expect(page.getByText('Take recap')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
+    await page.getByRole('button', { name: 'Discard the take', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Start' })).toBeEnabled();
     // The second take's length is read from the take log, so the first take's log must be gone.
     await expect.poll(() => loggedTakeSeconds(page)).toBe(0);
@@ -41,8 +42,8 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
-    await expect(page.getByText('Take recap')).toBeVisible();
-    await expect(page.getByText(/^0:0[2-9] practiced$/)).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+    await expect(page.getByText(/ take, 0:0[2-9]$/)).toBeVisible();
   } finally {
     await server.close();
   }

@@ -107,14 +107,14 @@ export async function finishSession(surface: PracticeSurface, interruption?: Tak
   else showRecap(surface);
 }
 
-// Listen-back player: point it at the held take's audio, or hide it when
-// there is no held job (a connection drop left no audio to review). A
-// fresh recap re-arms the player; a load failure swaps in the gone-note.
+// Listen-back player: the take's length and levels, pointed at the held take's audio, or hidden
+// when there is no held job (a connection drop left no audio to review). A fresh recap re-arms
+// the player; a load failure says the audio is gone.
 function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
   const { state, ui, run } = surface;
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
-  ui.recapAudio.removeAttribute("src");
+  ui.recapPlayer.setTake(recap.duration, state.levels);
   // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
   // take out of held, so the lock is released only when the next recap replaces this one.
   void run.recapLock?.then(release => release?.());
@@ -124,46 +124,34 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
       return null;
     })
     : null;
-  if (recap.heldJobId) {
-    ui.recapAudio.style.display = "";
-    ui.recapAudioGone.style.display = "none";
-    ui.recapPlayer.style.display = "";
-    application.jobAudio(recap.heldJobId).then(artifact => {
-      if (state.lastSummary !== recap) { artifact.release(); return; }
-      run.recapAudioArtifact = artifact;
-      ui.recapAudio.setAttribute("src", artifact.url);
-    }).catch(error => {
-      if (state.lastSummary !== recap) return;
-      console.warn("Practice take audio could not load", error);
-      ui.recapAudio.style.display = "none";
-      ui.recapAudioGone.style.display = "";
-    });
-  } else {
-    ui.recapPlayer.style.display = "none";
-  }
+  ui.recapPlayer.root.hidden = !recap.heldJobId;
+  if (!recap.heldJobId) return;
+  application.jobAudio(recap.heldJobId).then(artifact => {
+    if (state.lastSummary !== recap) { artifact.release(); return; }
+    run.recapAudioArtifact = artifact;
+    ui.recapPlayer.load(artifact.url);
+  }).catch(error => {
+    if (state.lastSummary !== recap) return;
+    console.warn("Practice take audio could not load", error);
+    ui.recapPlayer.setGone(true);
+  });
 }
 
-// Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
+// Fresh recap: the take's line and player, the Rating, and the numbers waiting for the ear.
 function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
   stageKind: ReturnType<typeof activeStageKind>) {
   const { state, ui } = surface;
-  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), clock(state.voicedS) ?? "0:00", takeBands(state));
-  surface.decision.resetRatingGate((clock(durationS) ?? "0:00") + " practiced", numbers.share, numbers.render);
+  ui.summaryHeadline.textContent = (recap.exerciseTitle ?? "Free practice") + " take, " + (clock(durationS) ?? "0:00");
+  surface.decision.resetRatingGate(recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), durationS, takeBands(state)));
   var quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,
     clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
   });
   ui.takeQualityNote.textContent = quality.reason || "";
-  ui.takeQualityNote.style.display = quality.reason ? "" : "none";
-  // A poor take makes Try again the primary action and keeps Save.
-  var retryFirst = quality.kind !== "fine";
-  ui.tryAgainBtn.style.display = retryFirst ? "" : "none";
-  ui.saveBtn.classList.toggle("btn-amber", !retryFirst);
-  ui.saveBtn.classList.toggle("btn-ghost", retryFirst);
+  ui.takeQualityNote.hidden = !quality.reason;
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
-  ui.tryAgainBtn.disabled = false;
   // The "moves you to the next stage" hint only applies inside a guided ladder.
   ui.saveHint.style.display = stageKind ? "" : "none";
   ui.saveError.style.display = "none";

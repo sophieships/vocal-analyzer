@@ -22,6 +22,7 @@ export function showRecap(surface: PracticeSurface) {
   ui.gaugePanel.style.display = "none";
   ui.savedNote.style.display = "none";
   ui.recapPanel.style.display = "";
+  ui.main.setAttribute("data-recap", "");
   renderSessionPlan(state, ui); // the rail locks while the recap decision pends
   syncTransport(surface);
 }
@@ -29,6 +30,7 @@ export function showRecap(surface: PracticeSurface) {
 export function showGauges(surface: PracticeSurface) {
   const { state, ui } = surface;
   ui.recapPanel.style.display = "none";
+  ui.main.removeAttribute("data-recap");
   ui.gaugePanel.style.display = "";
   syncTransport(surface);
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
@@ -80,7 +82,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   surface.figures.release();
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
-  ui.recapAudio?.removeAttribute("src");
+  ui.recapPlayer?.clear();
   state.pitchSamples = [];
   state.dispersionSamples = [];
   state.trace = [];
@@ -89,6 +91,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.startMs = 0;
   state.voiceStartMs = 0;
   state.stoppedAtMs = 0;
+  state.levels = [];
   state.voicedS = 0;
   state.pitchScoredS = 0;
   state.inTargetS = 0;

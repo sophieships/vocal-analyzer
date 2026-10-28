@@ -35,13 +35,14 @@ async function takeInBand(c) {
 }
 
 const pitchTrace = c => c.hooks.state.gauges[0].root.querySelector('.lg-trace-line').getAttribute('d');
-const recapText = c => c.hooks.ui.recapNumbers.closest('.recap-numbers').textContent;
+const recapText = c => c.hooks.ui.recapPanel.textContent;
 
 // What stays numbered after Stop is the band and target setup, never a value from the take: the
 // pitch gauge's band edges and scale, the resonance gauge's scale, and the target line's band.
 const SETUP = ['250 Hz', '150 Hz', '50 Hz to 350 Hz', '400 Hz to 1600 Hz', '150–250 Hz'];
 
-for (const action of ['showResultsBtn', 'skipRatingBtn', 'saveBtn']) test(`from Stop until ${action}, the screen holds no number from the take`, async t => {
+const ACTIONS = { rating: ui => ui.ratingRadios[3], skip: ui => ui.skipRatingBtn, save: ui => ui.saveBtn };
+for (const action of Object.keys(ACTIONS)) test(`from Stop until the ${action}, the screen holds no number from the take`, async t => {
   const c = await boot(t); await c.activate();
   await takeInBand(c);
   const ui = c.hooks.ui;
@@ -57,15 +58,15 @@ for (const action of ['showResultsBtn', 'skipRatingBtn', 'saveBtn']) test(`from 
     assert.equal(pitchTrace(c), '', phase);
     if (phase === 'finishing') { c.clients.at(-1).cb.onStopped('held-1'); await drain(); }
   }
-  await c.click(ui.ratingDots[3]);
-  await c.click(ui[action]);
-  if (action === 'saveBtn') {
+  await c.click(ACTIONS[action](ui));
+  if (action === 'save') {
     // Save shows the numbers, then clears the panel: the take lives in the practice log now.
     assert.equal(c.creates.length, 1);
     assert.deepEqual([...c.hooks.state.gauges].map(g => g.hz.textContent), ['—', '—']);
     return;
   }
-  assert.match(recapText(c), /100%/);
+  const cell = [...c.hooks.ui.summaryStats.querySelectorAll('.va-stat')].find(node => node.querySelector('.va-stat__label').textContent === 'Time in your band');
+  assert.equal(cell.querySelector('.va-stat__value').textContent, '100 %');
   assert.match(recapText(c), /190 Hz/);
 });
 
@@ -76,7 +77,7 @@ test('a dropped connection holds the numbers too, and Discard leaves the panel r
   c.clients.at(-1).cb.onStopped('held-1');
   await drain();
   assert.deepEqual(numbered(c).filter(text => !SETUP.includes(text)), []);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   assert.deepEqual([...c.hooks.state.gauges].map(g => g.hz.textContent), ['—', '—']);
   await takeInBand(c);
   assert.match(view(c).textContent, /190/);

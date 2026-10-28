@@ -83,6 +83,13 @@ export function offeredAnchor(anchorHz: number, evidence: TakeEvidence) {
 }
 
 export const roundAnchor = (hz: number) => Math.round(hz * 10) / 10;
+/** An anchor as text: "180 Hz", or "185.3 Hz" when it has a tenth. */
+export const anchorHz = (value: number) => (Math.round(value * 10) % 10 ? roundAnchor(value).toFixed(1) : String(Math.round(value))) + ' Hz';
+const SOURCE_TEXT: Record<string, string> = { default: 'Default anchor', history: 'Anchor from your recordings',
+  assessment: 'Anchor from your assessment', saved: 'Saved practice anchor' };
+/** Where an anchor came from, in the glossary's interface copy: "Default anchor (180 Hz)". */
+export const anchorSource = (source: string | null | undefined, value: number) =>
+  (SOURCE_TEXT[source ?? 'default'] ?? SOURCE_TEXT.default) + ' (' + anchorHz(value) + ')';
 
 export function stepContext(initialHz: number, target: TakeContext['target']): StepContext {
   return { initial_anchor_hz: roundAnchor(initialHz), goal_fingerprint: target.goal_fingerprint,

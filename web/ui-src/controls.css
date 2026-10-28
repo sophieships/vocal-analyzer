@@ -34,7 +34,9 @@
     justify-content: center;
     gap: var(--space-2);
     min-height: var(--control-h);
-    padding: 0 var(--space-4-5);
+    /* 4 px above and below the label: at large text the button grows before the font's line box
+       meets its edge. */
+    padding: var(--space-1) var(--space-4-5);
     border-radius: var(--radius-control);
     font: 500 1rem / 1.2 var(--va-font-sans);
   }
@@ -48,7 +50,7 @@
     border: 1px solid var(--va-line);
   }
   .va-btn--quiet {
-    padding: 0 var(--space-1);
+    padding: var(--space-1);
     color: var(--accent-ink);
     text-decoration: underline;
     text-underline-offset: var(--underline-offset);

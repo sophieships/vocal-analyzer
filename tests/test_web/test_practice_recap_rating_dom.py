@@ -2,8 +2,8 @@
 
 ``tests/web_golden/home_render.mjs`` drives practice.ts finishSession for each scenario under
 ``tests/fixtures/web/home_practice`` and serializes ``#practice-view``. These tests assert the
-listen-back player, the 1-5 self-rating and the numbers it holds back until the rating or Skip
-rating shows them.
+listen-back player, the 1-5 rating and the numbers it keeps out of the page until the rating or
+Skip to the numbers shows them.
 """
 
 from __future__ import annotations
@@ -17,65 +17,86 @@ from tests.test_web.home_practice_harness import scenario_dom
 pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
 
 
-def test_practice_recap_is_ear_first_with_listen_back_and_gated_numbers(
+def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """The redesigned recap leads with the ear: a listen-back player for the
-    held take, a 1-5 self-rating, and the objective numbers blurred until the
-    user shows them with "Show results" or "Skip rating".
+    """The recap leads with the ear: a listen-back player for the held take,
+    a 1-5 rating, and none of the take's numbers in the page until the rating
+    or "Skip to the numbers" shows them.
 
     The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
-    averaging 70% in band; the take reads 100% in band, so the delta caption
-    reports the gain. The numbers block still carries the `blurred` gate class
-    and is inert, so assistive technology cannot read it either (unrated in
-    the render), proving the ear-first reveal.
-    """
+    averaging 70 % in the band; the take reads 100 % in the band, so once shown
+    the comparison reports the gain of 30 points."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
-    assert 'data-block="summary"' in dom, "recap block missing"
-    # Listen-back player for the held take.
-    assert "Listen back first" in dom, "listen-back player missing for a held take"
-    assert "<audio" in dom, "recap audio element missing"
-    assert "/jobs/held-abc123/audio" in dom, "audio not pointed at the held take"
-    # Ear-first self-rating with the numbers gated behind the `blurred` class.
-    assert "by ear — before the numbers" in dom, "self-rating prompt missing"
-    assert dom.count('class="rate-dot"') == 5, "self-rating dots missing"
-    assert re.search(r'<div class="recap-numbers blurred[^"]*"[^>]* inert=""', dom), (
-        "numbers should stay blurred and inert until rated"
+    recap = re.search(r'<section[^>]*data-block="summary".*?</section>', dom, re.S)
+    assert recap is not None, "recap block missing"
+    recap_html = recap.group(0)
+    assert '<p class="va-recap__take">Pitch Glide take, 0:45</p>' in recap_html
+    assert '<h2 class="va-section">Listen back first</h2>' in recap_html
+    assert '<p class="va-caption">Hear it before you see anything about it.</p>' in recap_html
+    assert '<audio preload="none" src="/api/v1/jobs/held-abc123/audio"></audio>' in recap_html
+    assert 'aria-label="Play the take"' in recap_html
+    assert "Your ear goes first. The numbers follow once you&#39;ve rated." in recap_html or (
+        "Your ear goes first. The numbers follow once you've rated." in recap_html
     )
-    assert re.search(r"<button[^>]*>Skip rating</button>", dom), "Skip rating button missing"
-    show = re.search(r"<button[^>]*>Show results</button>", dom)
-    assert show is not None and "disabled" in show.group(0), "Show results enabled before a pick"
-    # The veiled block carries no number yet: no stat cells and no comparison line.
-    numbers = re.search(
-        r'<div class="recap-numbers[^>]*>(.*?)</div>\s*<div class="w-full">', dom, re.S
+    assert re.search(
+        r'<button class="va-btn va-btn--quiet" type="button">Skip to the numbers</button>',
+        recap_html,
     )
-    assert numbers is not None, "numbers block missing"
-    assert "%" not in numbers.group(1) and "average" not in numbers.group(1), (
-        "the veiled numbers block carries a number before the rating"
+    # Before the rating the recap holds no number with a unit, no Stat cell and no comparison.
+    assert not re.search(r"\d\s*(Hz|%)", recap_html), (
+        "a number from the take is in the page before the rating"
     )
-    # Skip rating shows the delta vs the recent average (100% take vs a 70% average = +30).
+    assert "va-stat" not in recap_html and "va-delta" not in recap_html
+    # Discard and Save are both Secondary until the rating; Play is the only filled control.
+    assert re.findall(
+        r'<button class="va-btn va-btn--(\w+)" type="button">(Discard|Save and analyze)</button>',
+        recap_html,
+    ) == [
+        ("secondary", "Discard"),
+        ("secondary", "Save and analyze"),
+    ]
+    # Skip to the numbers shows them, with the comparison (100 % against a 70 % average = +30).
     revealed = scenario_dom(rendered_scenarios, "practice_recap_earfirst_revealed.json")
-    assert "Up 30 points from your recent 70% average." in revealed, "recap delta caption wrong"
+    assert "<span>30 points more time in your band than your recent 70 %</span>" in revealed
+    assert '<p class="va-recap__ear-text" tabindex="-1">You skipped the rating.</p>' in revealed
+    assert (
+        '<button class="va-btn va-btn--primary" type="button">Save and analyze</button>' in revealed
+    )
 
 
-def test_practice_self_rating_is_one_named_radio_group(
+def test_practice_rating_is_one_named_radio_group(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """The five self-rating dots are radios sharing one name inside a fieldset whose
-    legend asks the question, so assistive technology reads one single choice, and
-    each radio is named "<n> of 5", the end radios with the scale's end words. None is
-    checked on a fresh recap."""
+    """The five rating options are radios sharing one name inside a radiogroup
+    labelled by the question and described by its caption, so assistive
+    technology reads one single choice, and each radio is named "<n> of 5", the
+    end radios with the scale's end words. None is checked on a fresh recap."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
-    fieldset = re.search(r"<fieldset[^>]*>(.*?)</fieldset>", dom, re.S)
-    assert fieldset is not None, "self-rating group missing"
-    group = fieldset.group(1)
-    legend = re.search(r"<legend[^>]*>(.*?)</legend>", group)
-    assert legend is not None
-    assert legend.group(1) == "How close did that sound to the voice you're building?"
-    radios = re.findall(r"<input[^>]*>", group)
+    group = re.search(
+        r'<div aria-describedby="([^"]+)" aria-labelledby="([^"]+)" class="va-rating" '
+        r'role="radiogroup">(.*?)</div>\s*<p class="va-caption">',
+        dom,
+        re.S,
+    )
+    assert group is not None, "rating group missing"
+    described, labelled, body = group.groups()
+    assert re.search(
+        rf'<h3 class="va-rating__question" id="{labelled}">'
+        r"How close did that sound to the voice you're building\?</h3>",
+        body,
+    )
+    assert re.search(
+        rf'<p class="va-rating__caption" id="{described}">'
+        r"Go with your first impression after listening\.</p>",
+        body,
+    )
+    radios = re.findall(r"<input[^>]*>", body)
     assert len(radios) == 5
-    names = ["1 of 5, not yet", "2 of 5", "3 of 5", "4 of 5", "5 of 5, close"]
+    names = ["1 of 5, Far from it", "2 of 5", "3 of 5", "4 of 5", "5 of 5, Very close"]
+    radio_name = re.search(r'name="([^"]+)"', radios[0]).group(1)
     for name, radio in zip(names, radios, strict=True):
-        assert 'type="radio"' in radio and 'name="self-rating"' in radio
+        assert 'type="radio"' in radio and f'name="{radio_name}"' in radio
         assert f'aria-label="{name}"' in radio
         assert "checked" not in radio and "disabled" not in radio
+    assert '<div aria-hidden="true" class="va-rating__ends">' in body

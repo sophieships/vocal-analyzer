@@ -46,7 +46,10 @@ export interface PracticeModule {
   onPacket?(score: Contracts['RealtimePacket']['exercise'], gated: boolean, frameS: number, ctx: Take, state: PracticeState, frame: Contracts['RealtimePacket']['frame'], segmentIndex: number | null): void;
   onRenderLive?(state: PracticeState): void;
   onTakeEnd?(ctx: Take, state: PracticeState): void;
+  /** `numbers` and `afterNumbers` enter the page only when the rating or Skip reveals the numbers. */
   recapNodes?(summary: Recap, ctx: Take): { headline?: Node[]; numbers?: Node[]; afterNumbers?: Node[] };
+  /** The rating or Skip put the recap's numbers in the page. */
+  onReveal?(state: PracticeState): void;
   savePayload?(ctx: Take, summary: Recap): Partial<Contracts['PracticeRecordCreate']>;
   onSaved?(record: Contracts['PracticeRecord'], state: PracticeState): void;
   onDiscard?(ctx: Take, state: PracticeState): void;

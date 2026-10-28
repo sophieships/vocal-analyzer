@@ -7,6 +7,7 @@ import type { LiveGauge, LiveScale } from '../components/live-gauge';
 import type { BandReading, Range } from '../components/status-pill';
 import type { transport } from '../components/transport';
 import type { ActionCircleConfig } from '../components/action-circle';
+import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { targetLine } from './target-line';
 
@@ -48,7 +49,9 @@ export interface PracticeState {
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
   heldJobId: string | null; startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
-  voiceStartMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
+  voiceStartMs: number; stoppedAtMs: number;
+  /** The take's input level (0–1) per frame, for the recap's Waveform. */
+  levels: number[]; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean;
@@ -120,30 +123,29 @@ export interface PracticeUI {
   sketchButtons: Record<string, HTMLButtonElement>;
   sketchAudio: HTMLAudioElement;
   sketchNote: HTMLParagraphElement;
+  /** The recap's first line: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
-  recapAudio: HTMLAudioElement;
-  recapAudioGone: HTMLParagraphElement;
-  recapPlayer: HTMLDivElement;
+  recapIntro: HTMLDivElement;
+  recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;
   summaryStats: HTMLDivElement;
-  recapDelta: HTMLParagraphElement;
+  recapDelta: HTMLDivElement;
   takeQualityNote: HTMLParagraphElement;
   numbersBlock: HTMLDivElement;
   saveBtn: HTMLButtonElement;
   discardBtn: HTMLButtonElement;
-  tryAgainBtn: HTMLButtonElement;
-  summaryActions: HTMLDivElement;
+  summaryActions: HTMLElement;
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
   loader: HTMLDivElement;
-  recapPanel: HTMLDivElement;
+  recapPanel: HTMLElement;
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
   main: HTMLElement;
   feedbackButtons: Record<string, HTMLButtonElement>;
-  ratingDots: HTMLInputElement[];
-  showResultsBtn: HTMLButtonElement;
+  ratingRadios: HTMLInputElement[];
+  /** "Skip to the numbers". */
   skipRatingBtn: HTMLButtonElement;
 }

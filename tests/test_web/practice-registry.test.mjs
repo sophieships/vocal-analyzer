@@ -29,7 +29,8 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
         const node = window.document.createElement('span');
         node.textContent = name;
         mounts[name].append(node);
-        assert.equal(node.isConnected, true);
+        // The number slots join the page only when the rating or Skip reveals the take's numbers.
+        assert.equal(node.isConnected, !['recapNumbers', 'recapAfterNumbers'].includes(name));
       }
       mounts.gaugeZone.append(marker);
       mounts.asideFooter.append(libraryNote, savedLink);
@@ -133,8 +134,10 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     assert.equal(slots.recapHeadline.textContent, 'probe headline: 3 packets');
     assert.equal(slots.recapNumbers.textContent, 'probe numbers: 3 packets');
     assert.equal(slots.recapAfterNumbers.textContent, 'probe afterNumbers: 3 packets');
-    assert.equal(slots.recapNumbers.closest('.recap-numbers'), hooks.ui.numbersBlock);
-    assert.equal(slots.recapAfterNumbers.previousElementSibling, hooks.ui.numbersBlock);
+    // Both number slots wait outside the page with the rest of the take's numbers until the rating.
+    assert.equal(slots.recapNumbers.parentElement, hooks.ui.numbersBlock);
+    assert.equal(slots.recapAfterNumbers.parentElement, hooks.ui.numbersBlock);
+    assert.equal(hooks.ui.numbersBlock.isConnected, false);
   }
   await fullTake('held-save');
   events.length = 0;
@@ -161,7 +164,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
   assert.equal(slots.recapNumbers.childNodes.length, 0);
   await fullTake('held-discard');
   events.length = 0;
-  await c.click(hooks.ui.discardBtn);
+  await c.discard();
   assert.deepEqual(events, ['discard', 'reset', 'locked', 'sync']);
   assert.equal(c.creates.length, 2);
   assert.deepEqual(c.deletes, ['held-discard']);
@@ -199,7 +202,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   requests[1].resolve(library('new goal'));
   await drain();
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   await c.click(c.hooks.ui.sessionEntryBtn);
   await c.click(c.hooks.ui.stepNext);
   let settled = false;
@@ -308,5 +311,5 @@ test('modules receive frame values and host-attributed indexes across a boundary
   for (const [timestamp_s, f0_hz] of [[0.98, 190], [0.99, 200], [1, 210]])
     client.cb.onPacket({frame: {timestamp_s, duration_s: 0.02, voiced: true, f0_hz, rms_dbfs: -20}});
   assert.deepEqual(seen, [[0, 0.02, 180, 0], [0.98, 0.02, 190, 0], [0.99, 0.02, 200, null], [1, 0.02, 210, 1]]);
-  await c.stop('attributed'); await c.click(c.hooks.ui.discardBtn);
+  await c.stop('attributed'); await c.discard();
 });

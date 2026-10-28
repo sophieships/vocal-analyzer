@@ -139,7 +139,7 @@ test('a module whose onTakeStart throws gets no later hook, saves null fields an
   await c.activate();
   await c.start();
   await c.stop('held-second');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 
   assert.deepEqual(after, []);
   // The three sent to the first take, and the two voiced frames c.stop gives the silent second take.

@@ -193,6 +193,11 @@ export async function boot(options = {}) {
       node.click();
       await drain();
     },
+    // Discard the recap's take: Discard, then the Confirm sheet's Discard the take.
+    async discard() {
+      await ctx.click(hooks.ui.discardBtn);
+      await ctx.click(confirmButton(window, "Discard the take"));
+    },
     async pick(value) {
       const select = hooks.ui.exerciseSelect;
       select.value = value;
@@ -278,13 +283,15 @@ export function text(node) {
   return node ? node.textContent : null;
 }
 
-// The recap's numbers in reading order: each band-scale's label, value, range cue and status,
-// then the stat cells.
+// The recap's numbers in reading order: each Standing's label, value, range cue and status, the
+// line naming the band they were scored on, then each Stat cell's label, value and caption.
 export function recapNumbers(ui) {
-  const scales = Array.from(ui.recapScales.children).map((scale) =>
-    [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]
-      .map((part) => text(scale.querySelector(part))).filter(Boolean).join(" "));
-  return [...scales, ...Array.from(ui.summaryStats.children).map(text)];
+  const parts = (node, selectors) => selectors.map((part) => text(node.querySelector(part))).filter(Boolean).join(" ");
+  const scales = Array.from(ui.recapScales.children).map((node) => node.classList.contains("va-band-scale")
+    ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
+  const cells = Array.from(ui.summaryStats.children).map((node) => node.classList.contains("va-stat")
+    ? parts(node, [".va-stat__label", ".va-stat__value", ".va-stat__caption"]) : text(node));
+  return [...scales, ...cells];
 }
 
 // What the transport and recap show right now.
@@ -306,12 +313,11 @@ export function snapshot(ctx) {
     gaugesShown: shown(ui.gaugePanel),
     headline: text(ui.summaryHeadline),
     stats: recapNumbers(ui),
-    recapDelta: text(ui.recapDelta),
+    recapDelta: Array.from(ui.recapDelta.children).map(text).join(" | ") || null,
     saveShown: shown(ui.saveBtn),
-    tryAgainShown: shown(ui.tryAgainBtn),
-    primaryAction: [ui.discardBtn, ui.saveBtn, ui.tryAgainBtn]
-      .filter((btn) => shown(btn) && btn.classList.contains("btn-amber")).map(text),
-    takeQualityNote: shown(ui.takeQualityNote) ? text(ui.takeQualityNote) : null,
+    primaryAction: [ui.discardBtn, ui.saveBtn]
+      .filter((btn) => shown(btn) && btn.classList.contains("va-btn--primary")).map(text),
+    takeQualityNote: shown(ui.takeQualityNote) && !ui.takeQualityNote.hidden ? text(ui.takeQualityNote) : null,
     saveDisabled: ui.saveBtn.disabled,
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
@@ -473,4 +479,11 @@ export function runCases(CASES) {
     process.stderr.write(`harness failed: ${err.stack || err.message}\n`);
     process.exit(1);
   });
+}
+
+// The open Confirm sheet's button named `label`.
+export function confirmButton(window, label) {
+  const button = [...window.document.querySelectorAll(".va-confirm button")].find((node) => node.textContent === label);
+  if (!button) throw new Error(`no "${label}" in an open Confirm sheet`);
+  return button;
 }

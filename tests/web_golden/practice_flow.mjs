@@ -183,7 +183,7 @@ const CASES = {
     // 5 s of voice in a 30 s take.
     await ctx.takeToRecap({ jobId: "job-1", seconds: 30 });
     const silent = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200, 200], { input: { clipping_fraction: 0.06 } });
     ctx.clock.now += 5_000;
@@ -191,7 +191,7 @@ const CASES = {
     ctx.client.cb.onStopped("job-2");
     await drain();
     const clipped = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.takeToRecap({ jobId: "job-3", seconds: 5 });
     const fine = snapshot(ctx);
     return { silent, clipped, fine };
@@ -399,7 +399,7 @@ const CASES = {
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
     const recap = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     return { midTake, afterSinging, recap, afterDiscard: snapshot(ctx) };
   },
 
@@ -508,36 +508,22 @@ const CASES = {
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
     const afterSave = label();
-    // An empty take (no voiced audio) dismissed with Discard keeps the rung.
+    // An empty take (no voiced audio) is discarded on its own and keeps the rung.
     await ctx.startTake();
     ctx.clock.now += 3_000;
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-2");
     await drain();
     const emptySaveShown = shown(ctx.ui.saveBtn);
-    await ctx.click(ctx.ui.discardBtn);
     const afterEmptyDiscard = label();
     // Discarding a real take keeps the rung, so the user can do it again.
     await ctx.takeToRecap({ jobId: "job-3", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     const afterRealDiscard = label();
-    // Try again on a mostly silent take keeps the rung and starts a new take.
-    await ctx.takeToRecap({ jobId: "job-6", seconds: 30, f0s: [200, 200, 200, 200, 200] });
-    const clientsBeforeRetry = ctx.clients.length;
-    await ctx.click(ctx.ui.tryAgainBtn);
-    await drain();
-    const afterTryAgain = {
-      label: label(), newTake: ctx.clients.length === clientsBeforeRetry + 1,
-      deleted: ctx.callsOf("deleteSession").map((call) => call[0]),
-    };
-    ctx.client.cb.onStarted({});
-    await ctx.sing([200, 200, 200, 200, 200]);
-    ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-7");
-    await drain();
+    // The next saved take moves on from the rung the discards kept.
+    await ctx.takeToRecap({ jobId: "job-7", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
-    const afterSaveAfterRetry = label();
+    const afterSaveAfterDiscards = label();
     // Finish the remaining rungs.
     await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
@@ -549,7 +535,7 @@ const CASES = {
       running, recapLocked, labelAfterLockedClick, labelAfterRecapPick, afterSave,
       record: { stage_kind: record.stage_kind, plan_id: record.plan_id,
         exercise_id: record.exercise_id, self_rating: record.self_rating },
-      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterTryAgain, afterSaveAfterRetry,
+      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterSaveAfterDiscards,
       completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
     };
   },

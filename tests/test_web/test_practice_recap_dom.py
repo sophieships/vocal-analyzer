@@ -32,43 +32,44 @@ def _save_button(dom: str) -> str:
     return match.group(0)
 
 
+def _stat(dom: str, label: str) -> tuple[str, str] | None:
+    """Return the (value, caption) of the recap's Stat cell named ``label``."""
+    match = re.search(
+        rf'<p class="va-stat__label">{re.escape(label)}</p>\s*'
+        r'<p class="va-stat__value va-num">([^<]*)</p>\s*<p class="va-stat__caption">([^<]*)</p>',
+        dom,
+    )
+    return (match.group(1), match.group(2)) if match else None
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 
 def test_practice_summary_renders_recap_for_voiced_take(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """finishSession renders the recap headline, stats, and a visible Save.
+    """finishSession renders the recap header, Standing, Stat cells and a visible Save.
 
-    The seeded take has 8 pitch samples, 7 inside the 165-255 band -> 88%
-    pitch in band; the median of {160,170,175,180,185,190,195,200} is
-    (180+185)/2 = 182.5 -> "183 Hz". Over 65 s -> "1:05 practiced"; Skip
-    rating shows the numbers and adds the 88% to the headline.
-    sampleCount > 0 so the Save button is visible (not display:none).
+    The seeded take has 8 pitch samples, 7 inside the 165-255 band, and 42 of
+    its 60 voiced seconds inside it: 70 % would be the seconds, but the share
+    counts samples, 7 / 8 -> 88 %. The median of
+    {160,170,175,180,185,190,195,200} is (180+185)/2 = 182.5 -> "183 Hz". The
+    take ran 65 s -> "Sustained ah take, 1:05". The dispersion median of
+    {1180,1200,1250,1300} = 1225 rounds to the nearest 10 Hz, 1230, and live
+    resonance has no band. Skip to the numbers shows them.
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(r"<p[^>]*>1:05 practiced · 88% pitch in the target band</p>", dom), (
-        "recap headline wrong"
-    )
-    assert re.search(r"<div[^>]*>88%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
-    for label in ("pitch in the target band", "voiced time"):
-        assert f">{label}<" in dom, f"missing recap stat: {label}"
-    # The medians are band-scales: 182.5 rounds to 183 Hz, inside 165-255. The
-    # dispersion median of {1180,1200,1250,1300} = 1225 rounds to the nearest
-    # 10 Hz, 1230, and live resonance has no band.
+    assert '<p class="va-recap__take">Sustained ah take, 1:05</p>' in dom
     assert re.search(
         r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">183 Hz</span>\s*'
         r'<span class="va-status-pill" data-status="in">inside your band</span>',
         dom,
     )
-    assert re.search(
-        r'<span class="bs-label">Median live resonance</span>\s*'
-        r'<span class="bs-value">1230 Hz</span>\s*'
-        r'<span class="va-status-pill" data-status="none">'
-        r"Live resonance is a rougher estimate, so it has no band.</span>",
-        dom,
-    )
+    assert '<p class="va-caption">This exercise\'s target, about 165\u2013255 Hz</p>' in dom
+    assert _stat(dom, "Time in your band") == ("88 %", "of voiced time")
+    assert _stat(dom, "Resonance") == ("1230 Hz", "live estimate, no band")
+    assert _stat(dom, "Voiced time") == ("1:00", "of 1:05")
     # Save is shown for a voiced take; isolate the Save button markup so a
     # display:none on it (the empty-take branch) would fail this assertion.
     save = _save_button(dom)
@@ -83,7 +84,7 @@ def test_a_take_that_heard_no_voice_ends_in_a_notice_not_a_recap(
     hidden, a warning notice says no voice was heard, and the transport reads
     Try again."""
     dom = scenario_dom(rendered_scenarios, "practice_no_voice.json")
-    assert re.search(r'<div[^>]*data-block="summary"[^>]*style="display: ?none', dom), (
+    assert re.search(r'<section[^>]*data-block="summary"[^>]*style="display: ?none', dom), (
         "the recap shows for a take that heard no voice"
     )
     assert re.search(
@@ -101,21 +102,18 @@ def test_practice_summary_scores_no_resonance_against_the_offline_band(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """A take with a targeted resonance band and live dispersion samples
-    inside it: the recap reports the dispersion median (1230 Hz) but no
-    resonance score, while the pitch stats still render."""
+    inside it: the recap reports the dispersion median (1230 Hz) as a Stat
+    cell with no band and no resonance score, while the pitch numbers still
+    render."""
     dom = scenario_dom(rendered_scenarios, "practice_summary_resonance.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert re.search(
-        r'<span class="bs-label">Median live resonance</span>\s*'
-        r'<span class="bs-value">1230 Hz</span>',
-        dom,
+    assert _stat(dom, "Resonance") == ("1230 Hz", "live estimate, no band")
+    assert 'data-metric="resonance" data-size="standing"' not in dom, (
+        "the recap placed live resonance on a band"
     )
-    assert "zone<" not in dom, "the recap scored live resonance against a band"
-    assert "resonance in the target band" not in dom, (
-        "the recap scored live resonance against a band"
-    )
-    for label in (">Median pitch<", ">pitch in the target band<", ">voiced time<"):
-        assert label in dom, f"missing baseline recap stat: {label}"
+    assert ">Median pitch<" in dom
+    assert _stat(dom, "Time in your band") == ("88 %", "of voiced time")
+    assert _stat(dom, "Voiced time") == ("0:35", "of 0:40")
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -147,12 +145,12 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     recap's median or in-band percentage."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert re.search(r"<div[^>]*>50%</div>\s*<div[^>]*>pitch in the target band</div>", dom)
+    assert _stat(dom, "Time in your band") == ("50 %", "of voiced time")
     assert re.search(
         r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
-    assert ">67%<" not in dom
+    assert ">67 %<" not in dom
 
 
 def test_practice_live_contour_score_renders_from_packets(
@@ -218,7 +216,7 @@ def test_practice_bandless_recap_narrates_the_takes_own_provenance(
     assert "couldn't be loaded" not in dom, (
         "the recap blamed a load failure that postdates the take's scoring"
     )
-    assert "% pitch in the target band" not in dom, "a band-less take must not carry an in-band %"
+    assert _stat(dom, "Time in your band") is None, "a band-less take must not carry an in-band %"
     assert ">Not targeted<" in dom, "the aside must carry the frozen band-less story"
     assert "Couldn't load" not in dom, "the aside leaked the post-take load failure"
 
@@ -293,7 +291,7 @@ def test_practice_recap_with_only_context_less_history_starts_the_comparison(
     line says the comparison starts with this take instead of calling it the
     first."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_history_without_context.json")
-    assert "No earlier take with the same setup yet — this one starts the comparison." in dom, (
+    assert "No earlier take with the same setup yet. This one starts the comparison." in dom, (
         "context-less history line missing"
     )
     assert "your first for this exercise" not in dom, "a user with history was told it is a first"
@@ -305,11 +303,10 @@ def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(
     """A Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance is served as
     unscored-narrow-span; a flat 180 Hz voice streams frames with an observed
     value and the reason but no verdict. Nothing is tallied, so the live
-    strip and the recap show "steps too close to score" and no adherence
+    strip and the recap show "steps too close to score" and no On the contour
     percentage (the scenario's expectedSummary pins adherence null)."""
     dom = scenario_dom(rendered_scenarios, "practice_narrow_contour.json")
-    assert re.search(
-        r"<div[^>]*>steps too close to score</div>\s*<div[^>]*>exercise adherence</div>", dom
-    ), "recap did not show the narrow-contour reason in the adherence cell"
+    assert _stat(dom, "On the contour") == ("—", "steps too close to score"), (
+        "recap did not show the narrow-contour reason in the On the contour cell"
+    )
     assert "on contour" not in dom
-    assert not re.search(r"<div[^>]*>\d+%</div>\s*<div[^>]*>exercise adherence</div>", dom)

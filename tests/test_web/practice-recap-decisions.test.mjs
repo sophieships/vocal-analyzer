@@ -4,17 +4,26 @@ import { readFileSync } from 'node:fs';
 import { IDBObjectStore, IDBKeyRange } from 'fake-indexeddb';
 import { openTakeLog } from '../../web/app/storage/takes.ts';
 import { context } from './take-context-fixture.ts';
-import { drain, deferred, boot, storedTake, conflictingStore, alertsAdded } from './practice-registry-fixture.mjs';
+import { drain, deferred, boot, storedTake, conflictingStore, alertsAdded, confirmButton } from './practice-registry-fixture.mjs';
 
-test('Discard synchronously locks every recap decision until deletion settles', async t => {
+test('Discard asks first; Keep it keeps the take, and Discard the take locks every recap decision until deletion settles', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
   const pending = deferred(); let deletes = 0;
   c.M.application.deleteSession = async () => { deletes++; await pending.promise; };
-  c.hooks.ui.discardBtn.click();
+  await c.click(c.hooks.ui.discardBtn);
+  const sheet = c.window.document.querySelector('.va-confirm');
+  assert.equal(sheet.querySelector('h2').textContent, 'Discard this take?');
+  assert.match(sheet.textContent, /It was never saved, so its recording and numbers are deleted for good\./);
+  await c.click(confirmButton(c.window, 'Keep it'));
+  assert.equal(deletes, 0);
+  assert.notEqual(c.hooks.state.lastSummary, null);
+  assert.equal(c.hooks.ui.recapPanel.style.display, '');
+  await c.click(c.hooks.ui.discardBtn);
+  confirmButton(c.window, 'Discard the take').click();
+  c.hooks.ui.saveBtn.click(); c.hooks.ui.discardBtn.click(); await drain();
   assert.equal(c.hooks.ui.saveBtn.disabled, true);
   assert.equal(c.hooks.ui.discardBtn.disabled, true);
-  assert.equal(c.hooks.ui.tryAgainBtn.disabled, true);
-  c.hooks.ui.saveBtn.click(); c.hooks.ui.tryAgainBtn.click(); await drain();
+  assert.equal(c.window.document.querySelector('.va-confirm'), null);
   assert.equal(c.creates.length, 0); assert.equal(deletes, 1);
   pending.resolve(); await drain(); assert.equal(c.hooks.state.lastSummary, null);
 });
@@ -30,7 +39,7 @@ test('finalization displays the ending segment feedback through the final write'
   assert.equal(c.hooks.state.finishing, true); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
   pending.resolve(); await drain();
   assert.equal(c.hooks.state.finishing, false); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });
 
 
@@ -77,15 +86,14 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   assert.equal(display, 'blind'); assert.equal(running, false); assert.equal(finishing, true);
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   assert.equal(c.hooks.state.lastSummary.feedbackMode, 'blind');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });
 
-test('each take log write that fails in Save after Show results is announced and focus returns to Save', async t => {
+test('each take log write that fails in Save after the rating is announced and focus returns to Save', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   conflictingStore(c);
   await c.start(); await c.stop('held-1');
-  await c.click(c.hooks.ui.ratingDots[3]);
-  await c.click(c.hooks.ui.showResultsBtn);
+  await c.click(c.hooks.ui.ratingRadios[3]);
   const writer = c.clients.at(-1).options.take;
   writer.update = async () => { throw new c.window.Error('The browser storage is full.'); };
   const alerts = alertsAdded(c);
@@ -121,7 +129,7 @@ test('a 409 for a take already in the practice log says so, and Discard keeps it
   assert.equal(c.hooks.ui.discardBtn.disabled, false);
   // Save stays disabled, so focus moves to Discard, the one action left.
   assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   assert.deepEqual(c.deletes, []);
   assert.equal(c.hooks.state.lastSummary, null);
   assert.equal(await storedTake(c.window, id), undefined);
@@ -145,7 +153,7 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   assert.equal((await storedTake(c.window, id)).deleted, true);
   await c.click(c.hooks.ui.saveBtn);
   assert.equal(c.creates.length, 1);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   assert.equal(c.hooks.state.lastSummary, null);
   assert.equal(await storedTake(c.window, id), undefined);
 });
@@ -160,7 +168,7 @@ test('each failed Discard is announced under the recap buttons and focus returns
   c.hooks.ui.discardBtn.addEventListener('focus', () => shownAtFocus.push(c.hooks.ui.saveError.style.display !== 'none'));
   for (const attempt of [1, 2]) {
     c.window.document.activeElement.blur();
-    await c.click(c.hooks.ui.discardBtn);
+    await c.discard();
     assert.equal(c.hooks.ui.discardBtn.disabled, false, `attempt ${attempt}`);
     assert.equal(c.window.document.activeElement, c.hooks.ui.discardBtn, `attempt ${attempt}`);
   }
@@ -169,26 +177,8 @@ test('each failed Discard is announced under the recap buttons and focus returns
   assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
   assert.notEqual(c.hooks.state.lastSummary, null);
   writer.remove = remove;
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   assert.equal(c.hooks.state.lastSummary, null);
-});
-
-test('a failed Try again is announced, gives focus back to Try again and starts no take', async t => {
-  const c = await boot(t); await c.activate(); await c.start();
-  const writer = c.clients.at(-1).options.take;
-  // A few voiced frames in a five-second take: mostly silence, so the recap offers Try again first.
-  for (let i = 0; i < 5; i++) c.clients.at(-1).cb.onPacket({ frame: { voiced: true, f0_hz: 190, duration_s: 0.02, rms_dbfs: -20 }, exercise: null });
-  await drain();
-  await c.stop('held');
-  assert.equal(c.hooks.ui.tryAgainBtn.style.display, '');
-  writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
-  const alerts = alertsAdded(c);
-  c.window.document.activeElement.blur();
-  await c.click(c.hooks.ui.tryAgainBtn);
-  assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked."]);
-  assert.equal(c.window.document.activeElement, c.hooks.ui.tryAgainBtn);
-  assert.equal(c.clients.length, 1);
-  assert.notEqual(c.hooks.state.lastSummary, null);
 });
 
 test('a page error after the take is discarded is thrown out of the click, not shown as a Discard failure', async t => {
@@ -205,7 +195,7 @@ test('a page error after the take is discarded is thrown out of the click, not s
   process.on('unhandledRejection', error => uncaught.push(error.message));
   t.after(() => { process.removeAllListeners('unhandledRejection'); runner.forEach(l => process.on('unhandledRejection', l)); });
   const alerts = alertsAdded(c);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   await new Promise(resolve => setTimeout(resolve, 0));
   assert.deepEqual(uncaught, ['gauge render failed']);
   assert.deepEqual(alerts(), []);
@@ -238,7 +228,7 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   const review = [...shown.querySelectorAll('button')].find(node => node.textContent === 'Review the take');
   await c.click(review);
   assert.equal(c.hooks.ui.recapPanel.style.display, '');
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
 });
 
 test('a committed practice deletion on Home also removes that record\'s unsaved take from the take log', async t => {

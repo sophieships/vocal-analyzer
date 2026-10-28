@@ -7,7 +7,7 @@ import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
 import { prefs as P, type Preferences } from '../prefs';
 import { el } from '../shared/dom-helpers';
-import { STEPPING_KINDS, nextAnchor, offeredAnchor, roundAnchor, savedInitial, stepContext,
+import { STEPPING_KINDS, anchorHz as hz, anchorSource, nextAnchor, offeredAnchor, roundAnchor, savedInitial, stepContext,
   type HoldReason, type StepContext, type TakeEvidence } from './adaptive-target';
 import { centsRecapLines, centsSummary } from './cents-scoring';
 import { registerPracticeModule, type PracticeHost } from './registry';
@@ -21,7 +21,6 @@ type Outcome =
   | { kind: 'offer'; hz: number; from: number }
   | { kind: 'kept' | 'accepted' | 'changed' | 'none'; hz: number };
 
-const hz = (value: number) => (Math.round(value * 10) % 10 ? roundAnchor(value).toFixed(1) : String(Math.round(value))) + ' Hz';
 const stays = (value: number) => 'Next take: target stays at ' + hz(value);
 const HOLD_TEXT: Record<HoldReason, (tolerance: number) => string> = {
   unusable: () => '; this take was too short or unclear to judge',
@@ -31,8 +30,6 @@ const HOLD_TEXT: Record<HoldReason, (tolerance: number) => string> = {
   overshoot: () => '; your median sat past it, toward your goal band',
   edge: () => ', the edge of its range',
 };
-const SOURCE_TEXT: Record<string, string> = { default: 'Default anchor', history: 'Anchor from your recordings',
-  assessment: 'Anchor from your assessment', saved: 'Saved practice anchor' };
 
 let state: PracticeState;
 let host: PracticeHost;
@@ -82,7 +79,7 @@ function renderAside() {
     const spread = 2 ** (def.tolerance / 1200);
     targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents · about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
   } else if (steps) targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' Hz';
-  anchorText.textContent = (SOURCE_TEXT[source] ?? SOURCE_TEXT.default) + ' (' + hz(anchor) + ')' + (source === 'saved' && !state.running ? ' · ' : '');
+  anchorText.textContent = anchorSource(source, anchor) + (source === 'saved' && !state.running ? ' · ' : '');
   resetBtn.hidden = source !== 'saved' || state.running;
 }
 
@@ -214,9 +211,6 @@ registerPracticeModule({
     slots.asideFooter.append(aside);
     resetBtn.addEventListener('click', () => void write(null, null));
     retryBtn.addEventListener('click', () => retry?.());
-    const numbers = slots.recapNumbers.closest('.recap-numbers');
-    if (numbers) new MutationObserver(() => { if (!numbers.hasAttribute('inert')) renderRecap(); })
-      .observe(numbers, { attributes: true, attributeFilter: ['inert'] });
     let band = JSON.stringify([pitchOverride(P.get())?.low, pitchOverride(P.get())?.high]);
     P.subscribe(prefs => {
       const next = JSON.stringify([pitchOverride(prefs)?.low, pitchOverride(prefs)?.high]);
@@ -278,6 +272,7 @@ registerPracticeModule({
     }
     recap = null;
   },
+  onReveal: renderRecap,
   onDiscard() { recap = null; },
   onReset() { evidence = recap ? evidence : null; renderAside(); },
 });

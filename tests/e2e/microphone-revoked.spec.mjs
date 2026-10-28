@@ -50,7 +50,7 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   const ended = page.getByRole('alert').filter({ hasText: 'Microphone access ended.' });
   await expect(ended).toBeFocused();
   await expect(ended).toContainText('The take up to that point was kept. Review it, then save or discard it.');
-  await expect(page.getByText('Take recap')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeHidden();
   // Every stream the page opened, the idle level's and the take's, has let go of the microphone.
   const states = await page.evaluate(() => window.capturedStreams.flatMap(stream => stream.getTracks().map(track => track.readyState)));
   expect(states.length).toBeGreaterThanOrEqual(1);
@@ -60,8 +60,9 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   expect(saved).toHaveLength(1);
   expect(saved[0]).toBeGreaterThanOrEqual(2);
   await ended.getByRole('button', { name: 'Review the take', exact: true }).click();
-  await expect(page.getByText('Take recap')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   await expect(ended).toBeHidden();
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await page.getByRole('button', { name: 'Discard the take', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
 });

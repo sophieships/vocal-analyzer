@@ -1,7 +1,7 @@
 /*
  * Practice surface components: the Idle controls (exercise picker, target line, Feedback, Metric
- * chip, Mic picker), the guided session, the Running header and readout, the fadeable feedback
- * modes and the ear-first recap.
+ * chip, Mic picker), the guided session, the Running header and readout and the fadeable feedback
+ * modes.
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
@@ -470,98 +470,6 @@
   }
   .va-blind__focus {
     color: var(--chalk);
-  }
-
-  /* — ear-first recap: rating gate + self-rating dots (Practice) — */
-  /* The objective numbers stay blurred until the user shows them, with or
-     without a rating — the ear leads, never forced. The transition
-     lives on the container (.recap-numbers), not on .blurred: a transition
-     declared only on the removed class vanishes with it, so the un-blur
-     snapped instead of easing. */
-  .recap-numbers {
-    transition:
-      filter 0.5s ease,
-      opacity 0.5s ease;
-  }
-  .blurred {
-    filter: blur(9px);
-    opacity: 0.55;
-    pointer-events: none;
-    user-select: none;
-  }
-  .rate-dot {
-    width: 2.4rem;
-    height: 2.4rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-2);
-    display: grid;
-    place-items: center;
-    color: var(--fog-2);
-    font-size: 0.8rem;
-    font-weight: 700;
-    font-family: var(--font-mono);
-    background: transparent;
-    cursor: pointer;
-    transition:
-      color 0.2s,
-      border-color 0.2s,
-      background 0.2s;
-  }
-  .rate-dot:hover {
-    border-color: var(--amber-deep);
-    color: var(--amber-ink);
-  }
-  .rate-dot.on {
-    background: color-mix(in srgb, var(--amber-fill) 18%, transparent);
-    border-color: var(--amber-deep);
-    color: var(--amber-ink);
-    box-shadow: 0 0 9px var(--glow);
-  }
-  /* Each dot is the label of a visually hidden radio: the ring marks keyboard focus, and a
-     locked rating stops reacting. Locked, the unlit dots fade as other disabled controls do
-     and the lit dots lose their fill tint and glow, so a rating of 5 changes too; the lit dots
-     keep their amber border and numeral, so the chosen rating reads at full contrast. */
-  .rate-dot:has(:focus-visible) {
-    outline: 2px solid var(--amber-ink);
-    outline-offset: 2px;
-  }
-  .rate-dot:has(:disabled) {
-    cursor: default;
-    pointer-events: none;
-    box-shadow: none;
-  }
-  .rate-dot:not(.on):has(:disabled) {
-    opacity: 0.45;
-  }
-  .rate-dot.on:has(:disabled) {
-    background: transparent;
-  }
-  /* Forced colours replace the amber border and numeral with CanvasText, so a locked rating of 5
-     would look open; the platform's disabled colour marks the lock there. They also drop the
-     amber that lights the dots up to the chosen rating, so the lit dots are filled with the text
-     colour and draw their numeral in the background colour, the palette's own text-on-background
-     pair (maximal in the browsers' default palettes, 21:1 in the tested ones; Firefox's Highlight
-     and HighlightText pair is 2.9:1); once locked they are filled with the disabled colour
-     instead. Chromium draws a Canvas backplate behind forced-colour text, which would hide the
-     Canvas numeral, so the lit dots opt out of forcing and set every colour they draw to a system
-     colour themselves. */
-  @media (forced-colors: active) {
-    .rate-dot.on {
-      forced-color-adjust: none;
-      background: CanvasText;
-      border-color: CanvasText;
-      color: Canvas;
-      box-shadow: none;
-      outline-color: CanvasText;
-    }
-    .rate-dot:has(:disabled) {
-      border-color: GrayText;
-      color: GrayText;
-    }
-    .rate-dot.on:has(:disabled) {
-      background: GrayText;
-      color: Canvas;
-    }
   }
 
   .snapshot-controls .btn-ghost:disabled {

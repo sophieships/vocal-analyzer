@@ -39,7 +39,7 @@ test('a phone held sideways shows the gauge and readout together beside a transp
   expect(plot.y + plot.height).toBeLessThanOrEqual(390);
   expect(plot.x + plot.width).toBeLessThanOrEqual(rail.x);
   await stop.click();
-  await expect(page.getByText('Take recap', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });
 
 test('in Glance, holding Space peeks at the number and releasing it hides it again', async ({ page }) => {
@@ -63,5 +63,5 @@ test('in Glance, holding Space peeks at the number and releasing it hides it aga
   await expect(readout).toBeHidden();
   await expect(stop).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Take recap', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });

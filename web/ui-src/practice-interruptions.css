@@ -139,10 +139,11 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    #practice-view:has(.va-action-bar) {
+    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)),
+    #practice-view:has(.va-practice[data-recap]) {
       z-index: 11;
     }
-    #practice-view:has(.va-action-bar) .va-transport,
+    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)) .va-transport,
     .va-practice[data-interrupted="take"] .va-practice__notices .va-notice__actions {
       display: none;
     }

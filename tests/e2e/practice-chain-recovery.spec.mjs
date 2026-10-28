@@ -90,7 +90,7 @@ test('a reload after Stop and before Save recovers one record with the chain it 
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await startChainTake(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
-  await expect(page.getByText('Take recap')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   // The recap replaces the gauges and their step prompt; the locked setup still shows the take's chain.
   await expect(page.getByRole('button', { name: 'oo too', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Chain 2', exact: true })).toBeDisabled();
