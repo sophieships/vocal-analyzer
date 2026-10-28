@@ -3847,7 +3847,7 @@
     },
     "/api/v1/exercises": {
       "get": {
-        "description": "Return adaptive realtime exercise definitions for the current history.\n\nReads and parses up to 100 full result blobs to derive the adaptive target\nprofile, so the blocking work runs in a worker thread to keep the event loop\nfree (same rationale as list_sessions).",
+        "description": "Return adaptive realtime exercise definitions for the current history.\n\nBuilding the library reads and parses up to 100 full result blobs to derive the adaptive\ntarget profile, so the blocking work runs in a worker thread to keep the event loop free\n(same rationale as list_sessions). While the history, the goal and the saved anchor are\nunchanged, the last library is served without that work.",
         "operationId": "get_exercises_api_v1_exercises_get",
         "responses": {
           "200": {

@@ -119,20 +119,40 @@ async def get_evidence_status() -> JSONResponse:
 async def get_exercises() -> ExerciseLibraryView:
     """Return adaptive realtime exercise definitions for the current history.
 
-    Reads and parses up to 100 full result blobs to derive the adaptive target
-    profile, so the blocking work runs in a worker thread to keep the event loop
-    free (same rationale as list_sessions).
+    Building the library reads and parses up to 100 full result blobs to derive the adaptive
+    target profile, so the blocking work runs in a worker thread to keep the event loop free
+    (same rationale as list_sessions). While the history, the goal and the saved anchor are
+    unchanged, the last library is served without that work.
     """
     return await asyncio.to_thread(_get_exercises_sync)
 
 
+# The newest saved analyses the exercise library derives its targets from.
+_EXERCISE_HISTORY_LIMIT = 100
+# The last library served and what it was built from. Practice asks for the library each time it
+# opens, and a minute of speech saves a result blob of about 2 MB.
+_exercise_library: tuple[tuple[object, ...], ExerciseLibraryView] | None = None
+
+
 def _get_exercises_sync() -> ExerciseLibraryView:
     """Synchronous body of ``get_exercises`` (runs off the event loop)."""
+    global _exercise_library
+    store = analysis_runtime._get_job_store()
+    pitch = load_preferences().target_overrides.get("pitch")
+    profile = results_view._current_effective_profile()
+    built_from = (
+        store.root,
+        store.done_analysis_versions(limit=_EXERCISE_HISTORY_LIMIT),
+        profile,
+        pitch.anchor if pitch is not None else None,
+    )
+    if _exercise_library is not None and _exercise_library[0] == built_from:
+        return _exercise_library[1]
     results: list[AnalysisResult] = []
-    jobs, _ = analysis_runtime._get_job_store().list(
+    jobs, _ = store.list(
         kind="analyze",
         status="done",
-        limit=100,
+        limit=_EXERCISE_HISTORY_LIMIT,
         skip_read_errors=True,
     )
     for job in jobs:
@@ -150,14 +170,13 @@ def _get_exercises_sync() -> ExerciseLibraryView:
                 exc_info=True,
             )
             continue
-    pitch = load_preferences().target_overrides.get("pitch")
-    return ExerciseLibraryView.model_validate(
+    library = ExerciseLibraryView.model_validate(
         present_exercise_library(
-            results,
-            results_view._current_effective_profile(),
-            pitch_anchor_hz=pitch.anchor if pitch is not None else None,
+            results, profile, pitch_anchor_hz=pitch.anchor if pitch is not None else None
         )
     )
+    _exercise_library = (built_from, library)
+    return library
 
 
 def config_view_response(config: UserConfig) -> AppConfigView:

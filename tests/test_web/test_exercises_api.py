@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from tests.helpers.web_api import _corrupt_job_result, _FakeAnalysisResult, _seed_job
+from vocal_analyzer.storage.jobs import JobStore
+from vocal_analyzer.web import analysis_runtime
 
 
 def test_exercises_endpoint_returns_default_adaptive_library(client):
@@ -110,3 +112,31 @@ def test_exercises_endpoint_skips_unreadable_history_job(client):
 
     assert resp.status_code == 200
     assert resp.json()["profile"]["history_count"] == 1
+
+
+def test_exercises_endpoint_builds_again_only_after_the_history_or_the_anchor_changes(
+    client, monkeypatch
+):
+    _seed_job("first", status="done", result={"analysis": _FakeAnalysisResult().to_dict()})
+    reads: list[str] = []
+    read = JobStore.get
+
+    def counted(self, job_id):
+        reads.append(job_id)
+        return read(self, job_id)
+
+    monkeypatch.setattr(JobStore, "get", counted)
+
+    first = client.get("/api/v1/exercises").json()
+    assert client.get("/api/v1/exercises").json() == first
+    assert reads == ["first"]
+
+    _seed_job("second", status="done", result={"analysis": _FakeAnalysisResult().to_dict()})
+    assert client.get("/api/v1/exercises").json()["profile"]["history_count"] == 2
+
+    analysis_runtime._get_job_store().delete("second")
+    assert client.get("/api/v1/exercises").json()["profile"]["history_count"] == 1
+
+    client.patch("/api/v1/preferences", json={"target_overrides": {"pitch": {"anchor": 185.3}}})
+    profile = client.get("/api/v1/exercises").json()["profile"]
+    assert (profile["pitch_anchor_hz"], profile["pitch_anchor_source"]) == (185.3, "saved")

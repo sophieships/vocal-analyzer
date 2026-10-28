@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Final, Literal
+from typing import Any, Final
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage import atomic
@@ -31,6 +31,7 @@ from vocal_analyzer.storage.delete_intent import (
 )
 from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
 from vocal_analyzer.storage.job_headlines import HEADLINE_COLUMNS, extract_headline_values
+from vocal_analyzer.storage.job_rows import ActiveJobRow, JobKind, JobStatus, SessionHeadline
 from vocal_analyzer.storage.job_trash import (
     LEGACY_TOMBSTONE_DIRNAME,
     TRASH_SUFFIX_RE,
@@ -64,16 +65,6 @@ def _dir_entries(directory: Path) -> tuple[Path, ...]:
     except OSError:
         logger.warning("Could not inspect %s.", directory, exc_info=True)
         return ()
-
-
-JobKind = Literal["analyze"]
-# "held": the audio is finalized and durable but analysis is deliberately not
-# submitted — a realtime take waiting on the user's Save/Discard decision.
-# Abandoned holds are DELETED (job + WAV) by the watchdog sweep and the
-# startup reconcile — erroring them would strand audio no API path can
-# remove. Save responds with 404 after that, and the client degrades to a
-# summary-only record.
-JobStatus = Literal["queued", "held", "transcribing", "analyzing", "done", "error"]
 
 
 class UnsupportedSchemaVersionError(Exception):
@@ -201,42 +192,6 @@ class Job:
 #: the complement (queued/held/transcribing/analyzing), so ``list_active`` filters
 #: on ``status NOT IN`` these — a pure index scan with zero blob reads.
 _TERMINAL_STATUSES: Final = ("done", "error")
-
-
-@dataclass(frozen=True)
-class ActiveJobRow:
-    """A non-terminal job's index row: id/status/updated_at, no blob read.
-
-    The watchdog sweep needs exactly these three scalars to decide whether a
-    heartbeat is stale; reading the full job.json + result.json per row (as
-    ``list`` does via ``get``) is what made the sweep an O(N) blob scan on the
-    event loop. :meth:`JobStore.list_active` returns these straight off the
-    covering index instead.
-    """
-
-    id: str
-    status: JobStatus
-    updated_at: str
-
-
-@dataclass(frozen=True)
-class SessionHeadline:
-    """A saved session's listing row: metadata + denormalized headline scalars.
-
-    ``headlines`` maps :data:`SESSION_HEADLINE_KEYS` keys to their values,
-    omitting any that are absent, in the same order the web listing emits them.
-    Only :meth:`JobStore._headline_from_row` constructs instances, which is what
-    keeps that key-set/ordering contract honest.
-    """
-
-    id: str
-    label: str | None
-    created_at: str
-    filename: str | None
-    audio_path: str | None
-    headlines: dict[str, float]
-    duration_seconds: float | None
-    analysis_method_version: str | dict[str, str] = "1"
 
 
 class JobStore:
@@ -646,6 +601,28 @@ class JobStore:
             .fetchone()
         )
         return row is not None
+
+    def done_analysis_versions(self, *, limit: int) -> builtins.list[tuple[str, str]]:
+        """The ``(id, updated_at)`` of the newest ``limit`` saved analyses, from the index alone.
+
+        The pairs change whenever an analysis is saved, re-analyzed, relabelled or deleted, so a
+        caller that derives something from those analyses can tell whether to derive it again.
+        """
+        where, params = self._list_where(kind="analyze", status="done", label_set=None, cursor=None)
+        rows = (
+            self._connect()
+            .execute(
+                f"""
+            SELECT id, updated_at FROM jobs
+            {where}
+            ORDER BY created_at DESC, id DESC
+            LIMIT ?
+            """,
+                [*params, limit],
+            )
+            .fetchall()
+        )
+        return [(row["id"], row["updated_at"]) for row in rows]
 
     def list_active(
         self, *, kind: JobKind | None = None
