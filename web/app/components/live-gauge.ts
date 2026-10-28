@@ -7,7 +7,9 @@
  * pins the marker to the edge and keeps its own number with an over- or under-range cue.
  * "Now" sits at 86 % of the width, or at 62 % for a moving contour so the path ahead shows. The
  * pill, the zone and the edge to reach change only after a state has held for 150 ms, and while
- * the voice is silent the number and the pill stay, dimmed (PRACTICE.md decision 3).
+ * the voice is silent the number and the pill stay, dimmed (PRACTICE.md decision 3). The number
+ * changes at a readable rate: at most every 200 ms, and only for a move of 2 or more in the
+ * canonical unit.
  */
 import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
@@ -55,6 +57,10 @@ export interface LiveGauge {
 }
 
 const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
+/** The number re-renders at most this often, so it changes no faster than it can be read. */
+const NUMBER_MIN_MS = 200;
+/** ... and only for a move of at least this much, in the canonical unit (Hz). */
+const NUMBER_MIN_MOVE = 2;
 
 function setTop(node: HTMLElement, top: string, height?: string) {
   if (node.style.top !== top) node.style.top = top;
@@ -99,6 +105,9 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   const target = el('div', { class: 'lg-target', attrs: { hidden: '' } });
   const spread = el('div', { class: 'lg-spread', attrs: { hidden: '' } });
   const reference = referenceNodes();
+  // The number on show and when it last changed (the readout's rate).
+  let number: number | null = null;
+  let numberAtMs = 0;
   const trace = svgEl('path', { class: 'lg-trace-line', d: '', 'vector-effect': 'non-scaling-stroke' });
   const ribbonArea = svgEl('path', { class: 'lg-ribbon', d: '' });
   const ribbonCentre = svgEl('path', { class: 'lg-ribbon-centre', d: '', 'vector-effect': 'non-scaling-stroke' });
@@ -150,16 +159,22 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       drawReference(reference, mark, domain, format);
     },
     render(frame) {
-      if (hold.next(frame.reading.state, frame.atMs ?? Date.now()) === frame.reading.state) shown = frame.reading;
+      const atMs = frame.atMs ?? Date.now();
+      if (hold.next(frame.reading.state, atMs) === frame.reading.state) shown = frame.reading;
       const reading = shown;
       const inside = reading.state === 'in' && !!scale?.band && !scale.contour;
       setAttr(root, 'data-status', reading.state);
       setAttr(root, 'data-voiced', 'true');
       root.removeAttribute('data-idle');
       if (inside !== zone.hasAttribute('data-inside')) zone.toggleAttribute('data-inside', inside);
-      setText(value, frame.value === null ? '—' : props.numeral(frame.value));
+      if (frame.value !== null && (number === null
+        || (atMs - numberAtMs >= NUMBER_MIN_MS && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE))) {
+        number = frame.value;
+        numberAtMs = atMs;
+      }
+      setText(value, number === null ? '—' : props.numeral(number));
       setText(unitLabel, props.unit());
-      const over = frame.value === null ? null : place(frame.value, domain).overflow;
+      const over = number === null ? null : place(number, domain).overflow;
       show(overflow, !!over);
       setText(overflow, overflowText(over));
       setStatusPill(pill, reading);
@@ -195,6 +210,7 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
     },
     idle(label) {
       hold.reset();
+      number = null;
       shown = { state: 'none', side: null, text: label, near: null };
       setAttr(root, 'data-status', 'none');
       setAttr(root, 'data-voiced', 'true');
