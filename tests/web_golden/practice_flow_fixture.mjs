@@ -62,7 +62,8 @@ class FakeClient {
 }
 
 // Boot the shell, replace Practice's collaborators with recording fakes, and
-// navigate to #practice. `options.bodies` overrides boot fetch bodies;
+// navigate to #practice. `options.beforeParse(window)` adds to the page's globals before the
+// app loads. `options.bodies` overrides boot fetch bodies;
 // `options.pendingPreferences` holds the preferences GET until
 // ctx.resolvePreferences(); `options.application(M, window)` returns the application
 // to install; `options.ops` overrides individual application operations
@@ -84,6 +85,7 @@ export async function boot(options = {}) {
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);
+      if (options.beforeParse) options.beforeParse(window);
       // jsdom lacks structuredClone; the preference store clones through it.
       window.structuredClone = structuredClone;
       window.EventSource = class { addEventListener() {} close() {} };

@@ -34,6 +34,7 @@ export function transport(props: { clock(seconds: number): string; onPress(event
     ] }),
   ] });
   let running = false;
+  let idleLabel = 'Start';
   return {
     root, button,
     /** Running shows Stop, the time and the level; otherwise the circle reads Start. */
@@ -41,13 +42,18 @@ export function transport(props: { clock(seconds: number): string; onPress(event
       if (next === running) return;
       running = next;
       root.toggleAttribute('data-running', next);
-      setText(label, next ? 'Stop' : 'Start');
+      setText(label, next ? 'Stop' : idleLabel);
       disc.replaceChildren(icon(next ? 'square' : 'mic', 24));
       setText(time, next ? props.clock(0) : '');
       if (!next) {
         band.hidden = true;
         fill.style.width = '0%';
       }
+    },
+    /** What the circle reads while no take runs: Start, or Try again after a refusal or a take with no voice. */
+    setIdleLabel(text: string) {
+      idleLabel = text;
+      if (!running) setText(label, text);
     },
     render(frame: TransportFrame) {
       setText(time, props.clock(frame.elapsedS));

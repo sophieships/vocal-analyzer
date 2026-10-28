@@ -143,12 +143,15 @@ for (const action of ['stop', 'discard', 'error']) {
 }
 
 const interruptions = {
-  hidden: [h => { h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange'); }, /tab became inactive/],
-  'device-disconnect': [h => { h.sandbox.navigator.mediaDevices.enumerateDevices = async () => []; h.sandbox.navigator.mediaDevices.emit('devicechange'); }, /microphone disconnected/],
-  'track-ended': [h => h.track.onended(), /Microphone access ended/],
-  sequence: [h => h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array(20).buffer, sequence: 1 } }), /lost samples/],
-  'capture-error': [h => h.worklet().port.onmessage({ data: { type: 'capture-error' } }), /fell behind/],
-  'audio-context': [h => { h.context().state = 'suspended'; h.context().onstatechange(); }, /Audio capture was interrupted/],
+  hidden: [h => { h.sandbox.document.visibilityState = 'hidden'; h.sandbox.document.emit('visibilitychange'); },
+    { message: 'Recording stopped when the tab became inactive.', cause: 'tab-hidden' }],
+  'device-disconnect': [h => { h.sandbox.navigator.mediaDevices.enumerateDevices = async () => []; h.sandbox.navigator.mediaDevices.emit('devicechange'); },
+    { message: 'The selected microphone disconnected.', cause: 'failure' }],
+  'track-ended': [h => h.track.onended(), { message: 'Microphone access ended.', cause: 'failure' }],
+  sequence: [h => h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array(20).buffer, sequence: 1 } }),
+    { message: 'Microphone recording lost samples.', cause: 'failure' }],
+  'capture-error': [h => h.worklet().port.onmessage({ data: { type: 'capture-error' } }), { message: 'Microphone capture fell behind.', cause: 'failure' }],
+  'audio-context': [h => { h.context().state = 'suspended'; h.context().onstatechange(); }, { message: 'Audio capture was interrupted.', cause: 'failure' }],
 };
 for (const [name, [interrupt, reason]] of Object.entries(interruptions)) {
   test(`a microphone interruption keeps the take recorded so far: ${name}`, async () => {
@@ -161,7 +164,7 @@ for (const [name, [interrupt, reason]] of Object.entries(interruptions)) {
     assert.equal(h.sent.length, 1);
     h.event({ type: 'stopped', jobId: 'held' });
     assert.equal(client.getState(), 'idle'); assert.equal(discards, 0); assert.deepEqual(errors, []);
-    assert.equal(stops.length, 1); assert.equal(stops[0][0], 'held'); assert.match(stops[0][1], reason);
+    assert.equal(stops.length, 1); assert.equal(stops[0][0], 'held'); assert.deepEqual({ ...stops[0][1] }, reason);
   });
 }
 
@@ -199,7 +202,7 @@ test('an interrupted take releases the microphone, waits for the save and report
   client.stop(); assert.equal(h.controls.includes('stop'), false);
   h.event({ type: 'stopped', jobId: 'held' });
   assert.equal(client.getState(), 'idle');
-  assert.deepEqual(stops, [['held', 'Recording reached the 10-minute limit.']]);
+  assert.deepEqual(stops.map(([id, why]) => [id, { ...why }]), [['held', { message: 'Recording reached the 10-minute limit.', cause: 'failure' }]]);
 });
 
 test('a take that could not be saved reaches the surface with its audio', async () => {
@@ -231,11 +234,19 @@ test('worklet downmixes original PCM, transfers packet data and flushes partial 
   assert.equal(packets.at(-1).type, 'capture-error');
 });
 
+test('a missing microphone rejects the start as missing, by the error name the browser gives', async () => {
+  const h = await microphone();
+  h.sandbox.navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('none'), { name: 'NotFoundError' }); };
+  const client = h.api.create();
+  await assert.rejects(client.start(), error => error.problem === 'missing' && error.message === 'No microphone was found.');
+  assert.equal(client.getState(), 'idle');
+});
+
 test('permission denial leaves capture idle and a later start can recover', async () => {
   const h = await microphone(); const allowed = h.sandbox.navigator.mediaDevices.getUserMedia;
   h.sandbox.navigator.mediaDevices.getUserMedia = async () => { throw Object.assign(new Error('denied'), { name: 'NotAllowedError' }); };
   const client = h.api.create();
-  await assert.rejects(client.start(), /permission was denied/);
+  await assert.rejects(client.start(), error => error.problem === 'denied' && error.message === 'Microphone permission was denied.');
   assert.equal(client.getState(), 'idle');
   h.sandbox.navigator.mediaDevices.getUserMedia = allowed;
   await h.start(client); assert.equal(client.getState(), 'running');
@@ -267,7 +278,7 @@ test('a take log that cannot be written ends a running take and keeps what was r
   assert.equal(client.getState(), 'stopping'); assert.equal(h.context().state, 'closed');
   assert.equal(h.controls.filter(control => control === 'stop').length, 1);
   h.event({ type: 'stopped', jobId: 'held' }); await tick();
-  assert.deepEqual(stops, [['held', 'The recording could not be written to browser storage. QuotaExceededError']]);
+  assert.deepEqual(stops.map(([id, why]) => [id, { ...why }]), [['held', { message: 'The recording could not be written to browser storage. QuotaExceededError', cause: 'failure' }]]);
   assert.deepEqual(errors, []);
 });
 

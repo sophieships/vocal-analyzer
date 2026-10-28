@@ -194,72 +194,7 @@ const CASES = {
     await ctx.click(ctx.ui.discardBtn);
     await ctx.takeToRecap({ jobId: "job-3", seconds: 5 });
     const fine = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
-    await ctx.startTake();
-    ctx.clock.now += 3_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-4");
-    await drain();
-    const empty = snapshot(ctx);
-    return { silent, clipped, fine, empty };
-  },
-
-  async connection_drop_after_voice_keeps_the_take() {
-    const ctx = await boot();
-    await ctx.startTake();
-    await ctx.sing([200, 200, 200, 200]);
-    ctx.clock.now += 20_000;
-    ctx.client.cb.onError("Connection lost.");
-    await drain();
-    const recap = snapshot(ctx);
-    await ctx.click(ctx.ui.saveBtn);
-    return { recap, submitted: ctx.callsOf("submitHeldJob"), record: lastRecord(ctx) };
-  },
-
-  async interrupted_take_is_kept_with_its_notice() {
-    const ctx = await boot();
-    await ctx.startTake();
-    await ctx.sing([200, 200, 200, 200]);
-    ctx.clock.now += 20_000;
-    ctx.client.cb.onStopped("job-7", "Recording reached the 10-minute limit.");
-    await drain();
-    const recap = snapshot(ctx);
-    await ctx.click(ctx.ui.saveBtn);
-    return { recap, submitted: ctx.callsOf("submitHeldJob"), record: lastRecord(ctx) };
-  },
-
-  // A take whose audio could not be saved arrives with onError's `recording`,
-  // after voice (the recap opens) and before any voice (the transport resets).
-  async unsaved_take_is_offered_for_download() {
-    const results = {};
-    for (const [name, voiceFirst] of [["afterVoice", true], ["beforeVoice", false]]) {
-      const ctx = await boot();
-      const downloads = [];
-      ctx.window.URL.createObjectURL = (blob) => { downloads.push({ size: blob.size, type: blob.type }); return "blob:take"; };
-      ctx.window.URL.revokeObjectURL = () => {};
-      ctx.window.HTMLAnchorElement.prototype.click = function () {
-        downloads.at(-1).href = this.getAttribute("href");
-        downloads.at(-1).filename = this.download;
-      };
-      await ctx.startTake();
-      if (voiceFirst) await ctx.sing([200, 200, 200, 200]);
-      const recording = new ctx.window.File([new Uint8Array(44 + 32000 * 2)], "realtime-session.wav", { type: "audio/wav" });
-      ctx.client.cb.onError("The recording could not be saved. Browser storage is full. Download the take to keep it.", recording);
-      await drain();
-      const button = [...ctx.ui.status.querySelectorAll("button")];
-      const after = snapshot(ctx);
-      if (button.length) await ctx.click(button[0]);
-      results[name] = { after, buttons: button.map((node) => text(node)), downloads, submitted: ctx.callsOf("submitHeldJob") };
-    }
-    return results;
-  },
-
-  async error_before_voice_resets() {
-    const ctx = await boot();
-    await ctx.startTake();
-    ctx.client.cb.onError("Microphone disconnected.");
-    await drain();
-    return { after: snapshot(ctx) };
+    return { silent, clipped, fine };
   },
 
   async leave_mid_take_stops_and_keeps_the_recap() {

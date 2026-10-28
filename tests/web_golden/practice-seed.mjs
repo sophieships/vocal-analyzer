@@ -42,11 +42,11 @@ export async function renderPracticeSummary(window, seed) {
   await revealOnRequest(hooks, hooks.finishSession(), seed);
 }
 
-// `reveal: true` shows the recap's numbers with Skip rating once the recap is up; the numbers are
-// not in the DOM before that.
+// Waits for finishSession (a take with no voice is discarded first). `reveal: true` then shows the
+// recap's numbers with Skip rating; the numbers are not in the DOM before that.
 async function revealOnRequest(hooks, finished, seed) {
-  if (!seed.reveal) return;
   await finished;
+  if (!seed.reveal) return;
   hooks.ui.skipRatingBtn.click();
   for (let i = 0; i < 20; i++) await new Promise(setImmediate);
 }
