@@ -1,23 +1,28 @@
-"""Behaviour coverage for the Settings surface (web/app/settings.ts and settings-profile.ts).
+"""Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
-The band math is node-tested via settings-logic.ts. These tests boot settings.ts under jsdom with
-a stubbed application, run each scenario's steps (choose a profile, edit or step a band, flip
-gender coding, change a select or a field, reset a band) and read what the page shows: the head,
-each control's save status, the profile, the band editors, and what the stub stores received.
-Layout and pointer dragging are in tests/e2e/settings-band-editor.spec.mjs.
+These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
+(flip gender coding, change a select, a segment or a field, reset the layouts, load again after a
+failure) and read what the page shows: the head, each control's save status, the analysis
+defaults, the transcription and reference sections, and what the stub stores received. The
+profile and band editors are in test_settings_profile_bands_dom.py.
 """
 
 from __future__ import annotations
 
 import pytest
 
-from tests.test_web.settings_harness import render_settings
+from tests.test_web.settings_harness import (
+    LAST_HEADLINES,
+    SAVED_STATUS,
+    TRANSCRIPTION_MLX_MISSING,
+    failed_status,
+    render_settings,
+)
 
 pytestmark = pytest.mark.xdist_group(name="settings_dom")
 
-_TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": False}}
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
-_MLX = _TRANSCRIPTION_MLX_MISSING
+_MLX = TRANSCRIPTION_MLX_MISSING
 
 _SAVED_ANALYSIS = {
     "pitch_floor": 90.0,
@@ -25,25 +30,10 @@ _SAVED_ANALYSIS = {
     "formant_mode": "whole",
     "sibilant_method": "off",
 }
-_CUSTOM_PITCH = {"pitch": {"low": 150, "high": 255}}
-_LAST = {"f0": 150.0, "formant_dispersion": 1250.0, "pitch_expressiveness": 4.2}
 
 _DOM_SCENARIOS = {
-    "loaded": {"capabilities": _MLX, "last": _LAST},
+    "loaded": {"capabilities": _MLX, "last": LAST_HEADLINES},
     "browser": {"environment": "browser", "capabilities": _TRANSCRIPTION_NONE},
-    # Saved overrides written by another client: one sets a single bound, one is inverted.
-    "partial_band_overrides": {
-        "capabilities": _MLX,
-        "target_overrides": {"pitch": {"low": 170}, "resonance": {"low": 1400, "high": 1200}},
-    },
-    "custom_band": {"capabilities": _MLX, "target_overrides": _CUSTOM_PITCH},
-    "coding_off_custom": {
-        "capabilities": _MLX,
-        "show_classification": False,
-        "target_overrides": _CUSTOM_PITCH,
-    },
-    "narrow_band": {"capabilities": _MLX, "target_overrides": {"pitch": {"low": 200, "high": 210}}},
-    "tracking_only": {"capabilities": _MLX, "goal_profile": "custom_tracking_only", "last": _LAST},
     "gender_off": {"capabilities": _MLX, "steps": [{"gender": True}]},
     "gender_fails_then_retry": {
         "capabilities": _MLX,
@@ -53,68 +43,6 @@ _DOM_SCENARIOS = {
             {"faults": {"gender": False}},
             {"press": "Retry"},
         ],
-    },
-    "band_typed": {
-        "capabilities": _MLX,
-        "steps": [{"field": "Pitch band, low edge", "value": "150"}],
-    },
-    "band_typed_fails": {
-        "capabilities": _MLX,
-        "faults": {"prefs": True},
-        "steps": [{"field": "Pitch band, low edge", "value": "150"}],
-    },
-    "band_typed_invalid": {
-        "capabilities": _MLX,
-        "steps": [{"field": "Pitch band, low edge", "value": "300"}],
-    },
-    "band_keyboard": {
-        "capabilities": _MLX,
-        "steps": [
-            {"key": "ArrowRight", "on": "Pitch band, low edge", "snap": "one"},
-            {"key": "ArrowRight", "shift": True, "on": "Pitch band, low edge", "snap": "ten"},
-            {"waitMs": 500},
-        ],
-    },
-    "band_reset_undo_then_commit": {
-        "capabilities": _MLX,
-        "target_overrides": _CUSTOM_PITCH,
-        "steps": [
-            {"press": "Reset to profile", "snap": "pending"},
-            {"press": "Undo", "snap": "undone"},
-            {"press": "Reset to profile"},
-            {"route": "#home"},
-        ],
-    },
-    "profile_switch_keeps_edits": {
-        "capabilities": _MLX,
-        "target_overrides": _CUSTOM_PITCH,
-        "steps": [{"radio": "Masculine reference"}],
-    },
-    "profile_switch_fails": {
-        "capabilities": _MLX,
-        "faults": {"config": True},
-        "steps": [{"radio": "Masculine reference"}],
-    },
-    "unchosen_profile_picked": {
-        "capabilities": _MLX,
-        "goal_profile": "custom_tracking_only",
-        "goal_profile_chosen": False,
-        "steps": [{"snap": "unchosen"}, {"radio": "Feminine reference"}],
-    },
-    "unit_cm": {"capabilities": _MLX, "steps": [{"segment": "vtl_cm"}]},
-    "unit_fails": {
-        "capabilities": _MLX,
-        "faults": {"prefs": True},
-        "steps": [{"segment": "vtl_cm"}],
-    },
-    # Another tab saved a VTL unit and an expressiveness band after this page read the preferences.
-    "preferences_conflict": {
-        "capabilities": _MLX,
-        "newer_preferences": {
-            "display": {"resonance_unit": "vtl_cm"},
-            "target_overrides": {"expressiveness": {"low": 2, "high": 7}},
-        },
-        "steps": [{"segment": "full"}],
     },
     "analysis_saved": {"capabilities": _MLX, "analysis_settings": _SAVED_ANALYSIS},
     "analysis_edited": {
@@ -187,21 +115,6 @@ def _option(rendered: dict, value: str) -> dict:
     raise AssertionError(f"no backend option with value {value!r} in {rendered['options']}")
 
 
-def _target_patches(rendered: dict) -> list[dict]:
-    return [
-        patch["target_overrides"]
-        for patch in rendered["deviceLog"]["preferencePatches"]
-        if "target_overrides" in patch
-    ]
-
-
-_SAVED = {"state": "saved", "text": "Saved", "inEffect": None}
-
-
-def _failed(in_effect: str) -> dict:
-    return {"state": "failed", "text": "Didn't save · Retry", "inEffect": in_effect}
-
-
 # ── head and save model ─────────────────────────────────────────────────────
 
 
@@ -232,231 +145,6 @@ def test_a_failed_load_says_so_hides_the_controls_and_loads_again_on_request(
     assert rendered["configUpdates"] == []
 
 
-# ── profile ─────────────────────────────────────────────────────────────────
-
-
-def test_the_profile_is_a_radio_group_of_the_saved_profiles(settings_page: dict[str, dict]) -> None:
-    profile = settings_page["loaded"]["profile"]
-    assert profile == {
-        "options": ["Feminine reference", "Masculine reference", "Tracking only"],
-        "checked": ["Feminine reference"],
-    }
-
-
-def test_a_profile_switch_saves_at_once_and_keeps_custom_bands(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["profile_switch_keeps_edits"]
-    assert rendered["configUpdates"] == [{"goal_profile": "masculine_reference"}]
-    assert rendered["saves"]["profile"] == _SAVED
-    assert rendered["profile"]["checked"] == ["Masculine reference"]
-    assert rendered["editors"]["pitch"]["fields"] == ["150", "255"]
-    assert (
-        rendered["editors"]["pitch"]["caption"] == "Custom, from your masculine reference profile."
-    )
-    assert rendered["editors"]["resonance"]["fields"] == ["990", "1100"]
-    assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
-
-
-def test_a_failed_profile_switch_goes_back_and_names_the_profile_in_effect(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["profile_switch_fails"]
-    assert rendered["profile"]["checked"] == ["Feminine reference"]
-    assert rendered["saves"]["profile"] == _failed("Your profile is still Feminine reference.")
-    assert rendered["editors"]["pitch"]["fields"] == ["165", "255"]
-
-
-def test_an_unchosen_profile_shows_no_choice_until_one_is_picked(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["unchosen_profile_picked"]
-    before = rendered["snaps"]["unchosen"]
-    assert before["profile"]["checked"] == []
-    assert before["trackingOnly"]["body"] == (
-        "Pick a profile above to set your bands. "
-        "Until then your three measurements show without one."
-    )
-    assert rendered["configUpdates"] == [{"goal_profile": "feminine_reference"}]
-    assert rendered["goalProfileChosen"] is True
-    assert rendered["profile"]["checked"] == ["Feminine reference"]
-    assert rendered["editors"]["pitch"]["fields"] == ["165", "255"]
-
-
-# ── band editors ────────────────────────────────────────────────────────────
-
-
-def test_each_band_editor_shows_its_band_caption_and_the_last_recording(
-    settings_page: dict[str, dict],
-) -> None:
-    editors = settings_page["loaded"]["editors"]
-    assert list(editors) == ["pitch", "resonance", "expressiveness"]
-    assert editors["pitch"] == {
-        "name": "Pitchmedian pitch",
-        "handles": ["165 Hz", "255 Hz"],
-        "fields": ["165", "255"],
-        "fieldError": None,
-        "caption": "From your feminine reference profile.",
-        "last": "Your last recording, 150 Hz, sits 15 Hz under your band.",
-        "note": None,
-        "profileOutline": False,
-        "reset": None,
-    }
-    assert editors["resonance"]["handles"] == ["1175 Hz", "1300 Hz"]
-    assert editors["resonance"]["last"] == "Your last recording, 1250 Hz, sits inside your band."
-    assert editors["expressiveness"]["handles"] == ["3.0 ST", "6.0 ST"]
-    assert (
-        editors["expressiveness"]["last"] == "Your last recording, 4.2 ST, sits inside your band."
-    )
-
-
-def test_a_custom_band_shows_its_provenance_the_profile_outline_and_reset(
-    settings_page: dict[str, dict],
-) -> None:
-    pitch = settings_page["custom_band"]["editors"]["pitch"]
-    assert pitch["caption"] == "Custom, from your feminine reference profile."
-    assert pitch["profileOutline"] is True
-    assert pitch["reset"] == "Reset to profile"
-
-
-def test_with_gender_coding_off_the_caption_names_no_gender(
-    settings_page: dict[str, dict],
-) -> None:
-    assert (
-        settings_page["coding_off_custom"]["editors"]["pitch"]["caption"]
-        == "Custom, from your reference profile."
-    )
-    assert (
-        settings_page["coding_off_custom"]["editors"]["resonance"]["caption"]
-        == "From your reference profile."
-    )
-    assert (
-        settings_page["gender_off"]["editors"]["pitch"]["caption"] == "From your reference profile."
-    )
-
-
-def test_a_saved_bound_replaces_the_profiles_and_an_inverted_override_is_ignored(
-    settings_page: dict[str, dict],
-) -> None:
-    editors = settings_page["partial_band_overrides"]["editors"]
-    assert editors["pitch"]["fields"] == ["170", "255"]
-    assert editors["resonance"]["fields"] == ["1175", "1300"]
-
-
-def test_a_band_typed_into_a_field_saves_to_target_overrides(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["band_typed"]
-    assert _target_patches(rendered) == [{"pitch": {"low": 150, "high": 255}}]
-    assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
-    assert rendered["saves"]["pitch"] == _SAVED
-    assert (
-        rendered["editors"]["pitch"]["caption"] == "Custom, from your feminine reference profile."
-    )
-
-
-def test_a_band_that_fails_to_save_goes_back_and_says_what_is_in_effect(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["band_typed_fails"]
-    assert rendered["editors"]["pitch"]["fields"] == ["165", "255"]
-    assert rendered["editors"]["pitch"]["handles"] == ["165 Hz", "255 Hz"]
-    assert rendered["saves"]["pitch"] == _failed("Your band is still 165\u2013255 Hz.")
-    assert rendered["storedPreferences"]["target_overrides"] == {}
-
-
-def test_an_invalid_band_says_it_was_not_saved_under_the_field(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["band_typed_invalid"]
-    assert (
-        rendered["editors"]["pitch"]["fieldError"]
-        == "Not saved: your band is still 165\u2013255 Hz"
-    )
-    assert _target_patches(rendered) == []
-
-
-def test_arrow_keys_step_a_handle_by_one_and_shift_by_ten_then_save(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["band_keyboard"]
-    assert rendered["snaps"]["one"]["editors"]["pitch"]["handles"] == ["166 Hz", "255 Hz"]
-    assert rendered["snaps"]["ten"]["editors"]["pitch"]["handles"] == ["176 Hz", "255 Hz"]
-    assert rendered["snaps"]["ten"]["editors"]["pitch"]["fields"] == ["176", "255"]
-    assert _target_patches(rendered) == [{"pitch": {"low": 176, "high": 255}}]
-    assert rendered["saves"]["pitch"] == _SAVED
-
-
-def test_a_band_narrower_than_a_semitone_says_most_takes_will_read_near_or_outside(
-    settings_page: dict[str, dict],
-) -> None:
-    assert settings_page["narrow_band"]["editors"]["pitch"]["note"] == (
-        "This band is narrower than one semitone, so most takes will read near or outside it. "
-        "You can still save it."
-    )
-
-
-def test_reset_to_profile_acts_at_once_offers_undo_and_saves_when_the_bar_ends(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["band_reset_undo_then_commit"]
-    pending = rendered["snaps"]["pending"]
-    assert pending["undoBar"] == "Reset your pitch band; it was 150\u2013255 Hz"
-    assert pending["editors"]["pitch"]["fields"] == ["165", "255"]
-    assert pending["editors"]["pitch"]["reset"] == "Undo reset"
-    undone = rendered["snaps"]["undone"]
-    assert undone["undoBar"] is None
-    assert undone["editors"]["pitch"]["fields"] == ["150", "255"]
-    assert undone["editors"]["pitch"]["reset"] == "Reset to profile"
-    assert _target_patches(rendered) == [{"pitch": None}]
-    assert rendered["storedPreferences"]["target_overrides"] == {}
-    assert rendered["saves"]["pitch"] == _SAVED
-
-
-def test_tracking_only_shows_the_three_measurements_without_a_band(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["tracking_only"]
-    assert rendered["editors"] == {}
-    assert rendered["trackingOnly"]["body"] == (
-        "Tracking only has no bands, so there is nothing to edit. "
-        "Your three measurements show without one."
-    )
-    assert len(rendered["trackingOnly"]["rails"]) == 3
-    assert all("No band" in rail for rail in rendered["trackingOnly"]["rails"])
-
-
-def test_the_resonance_band_reads_in_centimetres_once_that_unit_is_saved(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["unit_cm"]
-    assert rendered["deviceLog"]["preferencePatches"] == [{"display": {"resonance_unit": "vtl_cm"}}]
-    assert rendered["saves"]["Resonance unit"] == _SAVED
-    assert rendered["editors"]["resonance"]["handles"] == ["13.5 cm", "14.9 cm"]
-
-
-def test_a_unit_that_fails_to_save_goes_back(settings_page: dict[str, dict]) -> None:
-    rendered = settings_page["unit_fails"]
-    assert rendered["display"]["resonance_unit"] == "dispersion_hz"
-    assert rendered["saves"]["Resonance unit"] == _failed("Resonance still shows in Hz.")
-    assert rendered["editors"]["resonance"]["handles"] == ["1175 Hz", "1300 Hz"]
-
-
-def test_a_change_refused_after_another_tab_saved_is_sent_again_on_the_newer_preferences(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["preferences_conflict"]
-    patches = rendered["deviceLog"]["preferencePatches"]
-    assert patches == [
-        {"display": {"default_timeline_zoom": "full"}},
-        {"display": {"default_timeline_zoom": "full"}},
-    ]
-    stored = rendered["storedPreferences"]
-    assert stored["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
-    assert stored["target_overrides"] == {"expressiveness": {"low": 2, "high": 7}}
-    assert rendered["saves"]["Default timeline zoom"] == _SAVED
-
-
 # ── display, analysis defaults, layouts ─────────────────────────────────────
 
 
@@ -467,7 +155,7 @@ def test_gender_coding_saves_on_click_and_clears_page_exceptions(
     assert rendered["globalCalls"] == [False]
     assert rendered["configUpdates"] == [{"show_classification": False}]
     assert rendered["genderChecked"] == "false"
-    assert rendered["saves"]["Gender coding"] == _SAVED
+    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
     assert all(prefs["gender_coding"] == "inherit" for prefs in rendered["surfaceDisplay"].values())
 
 
@@ -477,9 +165,9 @@ def test_a_failed_gender_write_turns_the_switch_back_and_retry_saves_it(
     rendered = settings_page["gender_fails_then_retry"]
     failed = rendered["snaps"]["failed"]
     assert failed["genderChecked"] == "true"
-    assert failed["saves"]["Gender coding"] == _failed("Gender coding is still on.")
+    assert failed["saves"]["Gender coding"] == failed_status("Gender coding is still on.")
     assert rendered["genderChecked"] == "false"
-    assert rendered["saves"]["Gender coding"] == _SAVED
+    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
     assert rendered["configUpdates"] == [{"show_classification": False}] * 2
 
 
@@ -499,9 +187,9 @@ def test_each_analysis_default_saves_on_its_own(settings_page: dict[str, dict]) 
         {"formant_mode": "whole"},
         {"sibilant_method": "word_gated"},
     ]
-    assert rendered["saves"]["Pitch range"] == _SAVED
-    assert rendered["saves"]["Formant mode"] == _SAVED
-    assert rendered["saves"]["Sibilant analysis"] == _SAVED
+    assert rendered["saves"]["Pitch range"] == SAVED_STATUS
+    assert rendered["saves"]["Formant mode"] == SAVED_STATUS
+    assert rendered["saves"]["Sibilant analysis"] == SAVED_STATUS
 
 
 def test_an_inverted_pitch_range_is_not_saved_and_says_what_is_in_effect(
@@ -520,7 +208,7 @@ def test_a_failed_analysis_default_goes_back_and_names_the_value_in_effect(
 ) -> None:
     rendered = settings_page["analysis_fails"]
     assert rendered["analysis"]["Formant mode"] == "both"
-    assert rendered["saves"]["Formant mode"] == _failed("Still Both.")
+    assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
 
 
 def test_saving_an_analysis_default_does_not_name_the_goal_profile(
@@ -543,7 +231,7 @@ def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
 
 def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
     rendered = settings_page["layouts_reset"]
-    assert rendered["saves"]["Per-surface panel layout"] == _SAVED
+    assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
     assert {"layout": {"home": [], "studio": [], "practice": []}} in rendered["deviceLog"][
         "preferencePatches"
     ]
@@ -640,7 +328,7 @@ def test_picking_an_available_backend_saves_it_and_clears_the_warning(
     rendered = settings_page["remediate_pick_available"]
     assert rendered["value"] == "auto"
     assert rendered["configUpdates"] == [{"whisper_backend": "auto"}]
-    assert rendered["saves"]["Whisper backend"] == _SAVED
+    assert rendered["saves"]["Whisper backend"] == SAVED_STATUS
     assert rendered["backendWarning"] is None
     mlx = _option(rendered, "mlx")
     assert mlx["disabled"] is True and "not installed" in mlx["text"]
