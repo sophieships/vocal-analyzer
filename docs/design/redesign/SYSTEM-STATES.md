@@ -69,7 +69,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Phone tab bar** (changed from Session 0, per the Session 5 brief): Home · Studio · **centre circle** · Settings. Settings takes the whole right half, since it's the least-visited destination. The phone header keeps the wordmark and the theme toggle only.
 - **The centre circle** (resolves Practice's open item):
   - On Home, Studio and Settings it reads Practice and opens Practice, ready but not recording.
-  - On Practice the same circle reads Start and starts the take. Its accessible name is "Start a take", since Practice's own Start is on the same page. Before a goal is chosen, while Practice's Start is not shown, it does nothing.
+  - On Practice the same circle reads Start and starts the take; it is Practice's only Start on a phone, and its accessible name is "Start". While Start is disabled (a take starting, stopping or waiting on its recap), it does nothing.
   - So a take is two taps from anywhere, in the same spot, and the mic never opens from a page that isn't showing the gauge.
   - While running, the circle becomes the 72 px Stop in the transport.
 - **Practice one tap away:** from every page, yes — Studio's reading sub-page and Settings sub-pages keep the tab bar. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), during a recap or interruption (Practice's action bar), or in Customize, which is a modal mode (Home's decision; Cancel or Esc is one tap). First run has no tab bar, and its last step offers Practise live.
