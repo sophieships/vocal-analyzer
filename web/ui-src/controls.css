@@ -134,7 +134,10 @@
   }
 
   /* — Segmented: the chosen segment is raised, never coloured — */
-  /* At large text the buttons wrap onto more rows, and a long label wraps in its button. */
+  /* At large text the buttons wrap onto more rows, and a long label wraps in its button between
+     words. A word breaks only when it is wider than the whole control can be: `break-word` leaves
+     a button's narrowest width at its longest word, where `anywhere` let the control's container
+     squeeze each button to a letter or two. */
   .va-seg {
     display: inline-flex;
     flex-wrap: wrap;
@@ -151,7 +154,7 @@
     border-radius: var(--radius-segment);
     color: var(--text-2);
     font: 500 0.9375rem / 1.2 var(--va-font-sans);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .va-seg__btn::after {
     content: "";
