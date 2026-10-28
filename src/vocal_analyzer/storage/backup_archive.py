@@ -25,6 +25,7 @@ ARCHIVE_BYTES: Final = 2 * 1024**3
 MANIFEST_BYTES: Final = 16 * 1024**2
 ARTIFACT_BYTES: Final = 128 * 1024**2
 MAX_ITEMS: Final = 10_000
+STAGING_PREFIX: Final = "vocal-analyzer-backup-"
 _CHUNK: Final = 1024 * 1024
 
 
@@ -100,10 +101,27 @@ def write_archive(
             raise ArchiveError("A recording changed while the backup was written. Export again.")
 
 
-def write_temporary_archive(rows: dict[str, Any], artifacts: Sequence[ArtifactSource]) -> Path:
-    """Write the backup to a new file in the system's temporary directory and return its path."""
+def staging_directory(data_root: Path) -> Path:
+    """The folder under the data root where backup files are written before they are sent."""
+    return data_root / "backup-staging"
+
+
+def sweep_staging(directory: Path) -> None:
+    """Remove backup files an interrupted export left in ``directory`` (that folder only, and
+    only names starting with ``STAGING_PREFIX``)."""
+    for path in directory.glob(STAGING_PREFIX + "*.vab"):
+        path.unlink(missing_ok=True)
+
+
+def write_staged_archive(
+    rows: dict[str, Any], artifacts: Sequence[ArtifactSource], directory: Path
+) -> Path:
+    """Write the backup to a new file in ``directory`` and return its path. The caller removes
+    it with ``discard_staged_archive`` once it is sent; ``sweep_staging`` removes one a crash
+    left behind."""
+    directory.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
-        prefix="vocal-analyzer-backup-", suffix=".vab", delete=False
+        prefix=STAGING_PREFIX, suffix=".vab", dir=directory, delete=False
     ) as handle:
         path = Path(handle.name)
         try:
@@ -115,6 +133,6 @@ def write_temporary_archive(rows: dict[str, Any], artifacts: Sequence[ArtifactSo
     return path
 
 
-def discard_temporary_archive(path: Path) -> None:
-    """Remove a file ``write_temporary_archive`` returned, once it has been sent."""
+def discard_staged_archive(path: Path) -> None:
+    """Remove a file ``write_staged_archive`` returned."""
     path.unlink(missing_ok=True)

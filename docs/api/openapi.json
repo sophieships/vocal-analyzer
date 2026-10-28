@@ -3225,14 +3225,12 @@
     },
     "/api/v1/backup": {
       "get": {
-        "description": "Download every saved session, unfinished analysis, preference and setting as one\n``.vab`` file that the installed app and the browser version both restore.",
+        "description": "Download every saved session, unfinished analysis, preference and setting as one\n``.vab`` file that the installed app and the browser version both restore. Answers 409\n``backup_busy`` while another export or restore runs.",
         "operationId": "export_backup_api_v1_backup_get",
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
-              }
+              "application/vnd.vocal-analyzer.backup": {}
             },
             "description": "Successful Response"
           }

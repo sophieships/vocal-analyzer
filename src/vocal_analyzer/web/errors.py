@@ -167,6 +167,7 @@ CODE_PREFERENCES_CONFLICT = "preferences_conflict"
 CODE_PRACTICE_RECORD_CONFLICT = "practice_record_conflict"
 CODE_PRACTICE_RECORD_DELETED = "practice_record_deleted"
 CODE_ARCHIVE_INVALID = "archive_invalid"
+CODE_BACKUP_BUSY = "backup_busy"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
 CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"

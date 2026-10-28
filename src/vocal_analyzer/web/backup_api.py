@@ -7,19 +7,25 @@ document, and the settings the browser keeps under these keys: ``app-config`` (t
 exported sessions) and one ``practice-record:<id>`` per practice record, stored with
 ``session_id`` null as the browser stores it; a session names its practice record in
 ``recordId``.
+
+One backup operation runs at a time. The file is written under the data root's staging folder
+and removed when the response ends, whether the download finished or the client went away;
+files a crash left there are removed before the next export.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import threading
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import IO, Any
 
 from fastapi import APIRouter
-from starlette.background import BackgroundTask
-from starlette.responses import FileResponse
+from starlette.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from vocal_analyzer import __version__
 from vocal_analyzer.config import load_config
@@ -28,8 +34,10 @@ from vocal_analyzer.storage.backup_archive import (
     MAX_ITEMS,
     ArchiveError,
     ArtifactSource,
-    discard_temporary_archive,
-    write_temporary_archive,
+    discard_staged_archive,
+    staging_directory,
+    sweep_staging,
+    write_staged_archive,
 )
 from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.jobs import Job, JobReadError, JobStatus, JobStore
@@ -41,6 +49,7 @@ from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
 from vocal_analyzer.web.dto.practice import PracticeRecordView
 from vocal_analyzer.web.errors import (
     CODE_ARCHIVE_INVALID,
+    CODE_BACKUP_BUSY,
     CODE_BACKUP_EXPORT_FAILED,
     CODE_PRACTICE_HISTORY_UNREADABLE,
     ApiError,
@@ -58,6 +67,9 @@ PRACTICE_RECORD_PREFIX = "practice-record:"
 EMBEDDINGS_KEY = "speaker-embeddings"
 REFERENCES_KEY = "speaker-references"
 _PAGE = 200
+_CHUNK = 1024 * 1024
+# Held from the start of an export until its response ends; restore takes it too.
+backup_lock = threading.Lock()
 _UNFINISHED: tuple[JobStatus, ...] = ("held", "queued", "analyzing", "transcribing", "error")
 
 
@@ -116,8 +128,7 @@ def _job_row(
     }
 
 
-def _backup_contents() -> tuple[dict[str, Any], list[ArtifactSource]]:
-    store = analysis_runtime._get_job_store()
+def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSource]]:
     config = _config_view_response(load_config()).model_dump(mode="json")
     preferences = load_preferences().to_dict()
     artifacts: list[ArtifactSource] = []
@@ -217,8 +228,11 @@ def _backup_contents() -> tuple[dict[str, Any], list[ArtifactSource]]:
 
 
 def _export_backup() -> Path:
+    store = analysis_runtime._get_job_store()
+    staging = staging_directory(store.root)
     try:
-        return write_temporary_archive(*_backup_contents())
+        sweep_staging(staging)
+        return write_staged_archive(*_backup_contents(store), staging)
     except PracticeHistoryUnreadableError as exc:
         raise RaisedApiError(
             ApiError(code=CODE_PRACTICE_HISTORY_UNREADABLE, message=str(exc), status=503),
@@ -238,14 +252,67 @@ def _export_backup() -> Path:
         ) from exc
 
 
-@backup_router.get("/backup")
-async def export_backup() -> FileResponse:
+def acquire_backup_lock() -> None:
+    """Take ``backup_lock`` or answer 409 while another export or restore runs."""
+    if not backup_lock.acquire(blocking=False):
+        raise RaisedApiError(
+            ApiError(
+                code=CODE_BACKUP_BUSY,
+                message="Another backup or restore is running. Try again when it finishes.",
+                status=409,
+            )
+        )
+
+
+async def _chunks(handle: IO[bytes]) -> AsyncIterator[bytes]:
+    while chunk := await asyncio.to_thread(handle.read, _CHUNK):
+        yield chunk
+
+
+class _StagedFileResponse(StreamingResponse):
+    """Streams a staged backup file, then closes and removes it and runs ``finish``. The
+    cleanup wraps the whole send, so it runs when the client disconnects mid-download, which
+    a background task does not."""
+
+    def __init__(self, path: Path, filename: str, finish: Callable[[], None]) -> None:
+        self._path = path
+        self._handle = path.open("rb")
+        self._finish = finish
+        super().__init__(
+            _chunks(self._handle),
+            media_type=BACKUP_MEDIA_TYPE,
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+                "Content-Length": str(path.stat().st_size),
+            },
+        )
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            self._handle.close()
+            discard_staged_archive(self._path)
+            self._finish()
+
+
+@backup_router.get(
+    "/backup",
+    response_class=StreamingResponse,
+    responses={200: {"content": {BACKUP_MEDIA_TYPE: {}}}},
+)
+async def export_backup() -> StreamingResponse:
     """Download every saved session, unfinished analysis, preference and setting as one
-    ``.vab`` file that the installed app and the browser version both restore."""
-    path = await asyncio.to_thread(_export_backup)
-    return FileResponse(
-        path,
-        media_type=BACKUP_MEDIA_TYPE,
-        filename=f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
-        background=BackgroundTask(discard_temporary_archive, path),
-    )
+    ``.vab`` file that the installed app and the browser version both restore. Answers 409
+    ``backup_busy`` while another export or restore runs."""
+    acquire_backup_lock()
+    try:
+        path = await asyncio.to_thread(_export_backup)
+        return _StagedFileResponse(
+            path,
+            f"vocal-analyzer-backup-{datetime.now(UTC).date().isoformat()}.vab",
+            backup_lock.release,
+        )
+    except BaseException:
+        backup_lock.release()
+        raise

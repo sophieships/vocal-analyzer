@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -49,18 +52,84 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
     assert browser["practice"] == [{"id": "rec-1", "session_id": "session1"}]
 
 
-def test_the_backup_temporary_file_is_removed_after_the_download(tmp_path, monkeypatch) -> None:
+async def _download(app, *, disconnect_after: int | None) -> list[dict]:
+    """Request the backup over raw ASGI. With ``disconnect_after``, the client goes away after
+    that many body messages: its next send fails and its next receive reports a disconnect."""
+    sent: list[dict] = []
+    gone = asyncio.Event()
+    requested = False
+
+    async def receive() -> dict:
+        nonlocal requested
+        if not requested:
+            requested = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await gone.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict) -> None:
+        bodies = sum(1 for item in sent if item["type"] == "http.response.body")
+        if disconnect_after is not None and bodies >= disconnect_after:
+            gone.set()
+            raise OSError("the client closed the connection")
+        sent.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": "/api/v1/backup",
+        "raw_path": b"/api/v1/backup",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(b"host", b"testserver")],
+        "client": ("127.0.0.1", 50000),
+        "server": ("testserver", 80),
+    }
+    with contextlib.suppress(OSError):
+        await app(scope, receive, send)
+    return sent
+
+
+def test_a_download_the_client_abandons_leaves_no_backup_file(tmp_path, monkeypatch) -> None:
     seed(isolate(monkeypatch, tmp_path))
-    written = []
-    original = backup_api.write_temporary_archive
+    # Small chunks so the 1,500 bytes of recordings take several body messages.
+    monkeypatch.setattr(backup_api, "_CHUNK", 100)
+    staging = tmp_path / "data" / "backup-staging"
+    with TestClient(create_app()) as client:
+        sent = asyncio.run(_download(client.app, disconnect_after=2))
+        assert sent[0]["status"] == 200
+        assert [item["type"] for item in sent] == [
+            "http.response.start",
+            "http.response.body",
+            "http.response.body",
+        ]
+        assert list(staging.iterdir()) == []
+        # The abandoned download released the one-at-a-time lock.
+        assert client.get("/api/v1/backup").status_code == 200
+    assert list(staging.iterdir()) == []
 
-    def recording(*args):
-        written.append(original(*args))
-        return written[-1]
 
-    monkeypatch.setattr(backup_api, "write_temporary_archive", recording)
+def test_a_second_export_while_one_runs_is_refused(tmp_path, monkeypatch) -> None:
+    seed(isolate(monkeypatch, tmp_path))
+    with TestClient(create_app()) as client:
+        assert backup_api.backup_lock.acquire(blocking=False)
+        try:
+            response = client.get("/api/v1/backup")
+        finally:
+            backup_api.backup_lock.release()
+    assert response.status_code == 409
+    assert response.json()["code"] == "backup_busy"
+
+
+def test_an_export_removes_backup_files_an_earlier_crash_left(tmp_path, monkeypatch) -> None:
+    seed(isolate(monkeypatch, tmp_path))
+    staging = tmp_path / "data" / "backup-staging"
+    staging.mkdir(parents=True)
+    (staging / "vocal-analyzer-backup-crashed.vab").write_bytes(b"partial")
+    (staging / "notes.txt").write_text("kept")
     with TestClient(create_app()) as client:
         assert client.get("/api/v1/backup").status_code == 200
-
-    assert len(written) == 1
-    assert not written[0].exists()
+    assert sorted(path.name for path in staging.iterdir()) == ["notes.txt"]
