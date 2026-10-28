@@ -87,6 +87,14 @@ controls are checked at 100% only. Playwright's
 Firefox does not apply the emulated color scheme to the release's cross-origin isolated pages,
 so the tests choose the theme as the theme toggle stores it.
 
+`text-fit.spec.mjs` (#1182) opens Home, the Studio library, a Studio report, Practice and Settings
+at 390, 1280 and 1920 px in the dark theme, after importing three recordings whose newest has a
+90-letter Georgian word in its transcript, which the phrase card's note quotes. On each page no
+word may break across lines when it fits on one line of its column, the page must not scroll
+sideways, and no button's label may reach past its box. The column is the nearest block around the
+text that is neither inline, a button nor a flex item, since those take the width their siblings
+leave them. Words are split at spaces, hyphens, dashes and slashes.
+
 `studio-phone.spec.mjs` checks Studio's library and report pages at 375 and 390 px: opening a
 report, Back to the library's scroll position and row, and a deep link. It seeds the library by
 importing a backup in Settings and opens reports through a release whose fixture runtime has the
