@@ -50,6 +50,8 @@ Use the repo's Playwright (`node_modules/.bin/playwright`, installed by `make we
 
 Home has no live gauge; its hero links to Practice. Use `getByRole` with these names and `exact: true`. The fake microphone loops the file, so capture never runs dry. `tests/e2e/` drives the browser release (Pyodide in the page), so its helpers add runtime-download steps the served app has no need of; borrow selectors from them, not flows.
 
+For every page and its main states at 390, 1280 and 1920 px, dark and light, run `make ui-gallery DATA=<data dir> OUT=<dir> [MIC=<wav>]`: it does steps 1, 2 and 5 itself on a temporary copy of `DATA` and writes the PNGs and an `index.html` contact sheet to `OUT`. Add a state as one entry in `STATES` in `scripts/ui-gallery.mjs`.
+
 ## 5. Evidence and teardown
 
 Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started, delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.

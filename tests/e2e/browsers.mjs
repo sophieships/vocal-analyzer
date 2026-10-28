@@ -5,6 +5,12 @@ export const MUTED = {
   firefox: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } },
 };
 
+// Chromium's muted launch arguments with a fake microphone that grants itself and plays
+// `audioFile` (a WAV file at an absolute path) as the captured audio when one is given.
+export function fakeMicrophoneArgs(audioFile) {
+  return [...MUTED.chromium.args, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...audioFile ? [`--use-file-for-fake-audio-capture=${audioFile}`] : []];
+}
+
 // Muted launch options (a worker fixture for `test.use`) that also give the browser a fake
 // microphone. Chromium plays `audioFile` (a WAV file) as the captured audio when one is given;
 // Firefox's fake device plays a 220 Hz tone, a pitch inside the range the analysis tracks. The
@@ -13,7 +19,7 @@ export const MUTED = {
 export function fakeMicrophone(audioFile) {
   return [async ({ browserName }, use) => {
     if (browserName === 'chromium') {
-      await use({ args: [...MUTED.chromium.args, '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', ...audioFile ? [`--use-file-for-fake-audio-capture=${audioFile}`] : []] });
+      await use({ args: fakeMicrophoneArgs(audioFile) });
     } else if (browserName === 'firefox') {
       await use({ firefoxUserPrefs: { ...MUTED.firefox.firefoxUserPrefs, 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true, 'permissions.default.microphone': 1, 'media.navigator.audio.fake_frequency': 220 } });
     } else await use({});

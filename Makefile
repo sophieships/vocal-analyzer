@@ -135,6 +135,10 @@ web-e2e: ## Test an assembled browser release in Chromium, Firefox and WebKit (E
 web-e2e-runtime: ## Product checks with the real acoustic runtime in Chromium and Firefox (E2E_RUNTIME_DIR=distribution or E2E_RELEASE=assembled release)
 	node_modules/.bin/playwright test -c tests/e2e/runtime $(E2E_ARGS)
 
+.PHONY: ui-gallery
+ui-gallery: ## Shoot every page and state at 390/1280/1920 px, dark and light, from a copy of DATA into OUT (MIC=<wav>)
+	node scripts/ui-gallery.mjs --data "$(DATA)" --out "$(OUT)" $(if $(MIC),--mic "$(MIC)")
+
 .PHONY: web-dev
 web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on port 8642
 	npm run dev

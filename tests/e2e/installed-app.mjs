@@ -1,6 +1,7 @@
 // The installed app run from this checkout: `npm run build` writes the installed frontend bundle
 // its startup check requires, then `uv run --extra web vocal-analyzer serve` listens on a free
-// port with its data and config folders in a new temporary directory.
+// port with its data and config folders in a new temporary directory, or in folders the caller
+// names.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -29,28 +30,38 @@ async function untilServing(origin, child) {
 
 let built = false;
 
-// Starts the installed app on new folders, building the frontend the first time in this worker;
-// `close()` stops it and removes its folders.
-export async function startInstalledApp() {
+// Starts the installed app, building the frontend the first time in this process. With no
+// `dataDir` and `configDir` it serves new temporary folders, which `close()` removes; folders the
+// caller names stay where they are. `close()` resolves once the server has exited.
+export async function startInstalledApp({ dataDir, configDir } = {}) {
   if (!built) {
     const build = spawnSync('npm', ['run', 'build'], { cwd: ROOT, encoding: 'utf8' });
     if (build.status !== 0) throw new Error(`The installed frontend build failed:\n${build.stderr}`);
     built = true;
   }
-  const folders = await mkdtemp(resolve(tmpdir(), 'vocal-installed-'));
+  const folders = dataDir ? null : await mkdtemp(resolve(tmpdir(), 'vocal-installed-'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('uv', ['run', '--extra', 'web', 'vocal-analyzer', 'serve', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
     cwd: ROOT,
-    env: { ...process.env, VOCAL_ANALYZER_DATA_DIR: resolve(folders, 'data'), VOCAL_ANALYZER_CONFIG_DIR: resolve(folders, 'config') },
+    env: { ...process.env,
+      VOCAL_ANALYZER_DATA_DIR: dataDir ?? resolve(folders, 'data'),
+      VOCAL_ANALYZER_CONFIG_DIR: configDir ?? resolve(folders, 'config') },
     stdio: 'ignore',
   });
-  await untilServing(origin, server);
+  const exited = new Promise(done => server.once('exit', done));
+  try {
+    await untilServing(origin, server);
+  } catch (error) {
+    server.kill();
+    throw error;
+  }
   return {
     origin,
     async close() {
-      server.kill();
-      await rm(folders, { recursive: true, force: true });
+      if (server.exitCode === null) server.kill();
+      await exited;
+      if (folders) await rm(folders, { recursive: true, force: true });
     },
   };
 }
