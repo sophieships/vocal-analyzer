@@ -47,7 +47,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | No voice | Try again |
 | Microphone lost | Review the take |
 | Server refused | Open Settings (in the notice); Start is disabled until fixed |
-| Download consent | Download and start |
+| Download consent | Download and continue (Practice then returns to Ready; the microphone doesn't start by itself, SYSTEM-STATES.md §4) |
 | Between stages | Start stage N circle |
 | Session complete | Free practice circle; See it on Home is secondary |
 
@@ -56,10 +56,10 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 - **Icons** (Lucide): lock, check, chevron-down, x, eye, mic-off, plug.
 - **Token**: `--scrim` behind sheets: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light.
 - **Recap and interruption action bar**: two buttons, Discard (secondary) and the recovering action (primary), in place of the tab bar.
-- **Live gauge parts**:
-  - `g-bed`: light theme only.
-  - `g-target`: the edge to reach, 4 px, near/out ink.
-  - Status pill: `.pr-status.pr-in/near/out`.
+- **Live gauge parts** (the canvas's names in brackets; README.md lists the shipped classes):
+  - The bed, `--gauge-bed`: light theme only (`g-bed`).
+  - The edge to reach, `.lg-target`: 4 px, near/out ink (`g-target`).
+  - The status pill, `.va-status-pill` with `data-status="in|near|out"` (`.pr-status.pr-in/near/out`).
 
 ## Screens on the canvas
 
@@ -118,6 +118,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 ## Open for implementation
 
 - The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
-- Phone tab-bar Start needs a reachable equivalent on Home and Studio. Session 5 owns the shell.
+- Resolved: the tab bar's centre circle reads Practice on Home, Studio and Settings and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079).
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
 - The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.

@@ -1,6 +1,6 @@
 # Redesign spec
 
-This folder holds the spec for the redesigned web UI. It was imported on 2026-10-24 from the Claude Design project, which is now frozen; from that date this folder is the master copy. Figma pictures the spec ([FIGMA.md](FIGMA.md) maps the library to it): when Figma and these files disagree, these files win and Figma is fixed.
+This folder holds the spec for the redesigned web UI. It was imported on 2026-10-24 from the Claude Design project, which is now frozen; from that date this folder is the master copy. Copies elsewhere — the claude.ai project's `design/` folder and the Claude Design "Vocal Analyzer" design system — mirror it or are frozen snapshots; when they disagree, this folder wins. Figma pictures the spec ([FIGMA.md](FIGMA.md) maps the library to it): when Figma and these files disagree, these files win and Figma is fixed.
 
 | File | What it specifies |
 |---|---|
@@ -28,50 +28,53 @@ The redesign ships surface by surface. For a redesigned surface the spec leads a
 Redesigned components use the `va-` BEM names from the Figma library and the Design System (#899 decision 6):
 
 - `va-<surface>` is a surface root: `.va-home`, `.va-studio`, `.va-practice`, `.va-settings`.
-- `va-<component>` is a component: `.va-row`, `.va-bs`, `.va-header`.
-- `__element` is a part of a component (`.va-bs__dot`) and `--modifier` a variant (`.va-btn--primary`, `.va-bs--hero`).
-- Figma's `.pr-status` is renamed `.va-status`. The canvases' page-level prefixes (`hm-`, `st-`, `fr-`, `pr-`) are not used in the app.
+- `va-<component>` is a component: `.va-row`, `.va-band-scale`, `.va-header`.
+- `__element` is a part of a component (`.va-header__title`) and `--modifier` a variant (`.va-btn--primary`).
+- The canvases' page-level prefixes (`hm-`, `st-`, `fr-`, `pr-`) are not used in the app. Figma's `.pr-status` shipped as `.va-status-pill`.
+- Three components shipped before the BEM rule reached their inner parts: the band-scale (`.bs-*`), the live gauge's plot (`.lg-*`) and the status pill (`data-status` in place of modifiers). Keep those names; renaming them is a PR of its own, with its tests.
 
 ### Component → class
 
-Taken from the Design System's component READMEs and the class names in its component stylesheet. State classes (`.is-current`, and `.is-focused` for specimens only) and data attributes (`data-metric`, `data-status`) are listed where a component uses them.
+A row marked *planned* has not shipped yet: its names come from the Design System's component READMEs and land with the component's first consumer, which adds anything new here. Every other row is what `web/app/components/` builds today. State classes (`.is-current`) and data attributes (`data-metric`, `data-status`) are listed where a component uses them.
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
-| Assessment (Practice) | `.va-assess` (kept from the practice drafts) | | |
-| BandScale | `.va-bs` (`data-metric`, `data-status`) | `--inline`, `--standing`, `--hero`; `--on-page` (on `--surface-0`); `--ref` (standing with reference underlay) | `__track`, `__rail`, `__ref`, `__band`, `__gap`, `__dot`, `__edge`, `__words`; status phrase `.va-bs-status` |
-| Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--circle`, `--dense` | |
-| Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
-| ConfirmSheet | `.va-confirm` | | `__title`, `__actions` |
-| Delta | `.va-delta` | `--toward`, `--away`, `--steady` | |
-| EmptyState | `.va-empty` | | |
-| ExplainControl | `.va-explain` | `--word` | |
-| ExplainSheet | `.va-sheet` (`data-metric`) | | `__head`, `__title`, `__actions`; evidence block `.va-evidence` (`__head`, `__tier`), tier strip `.va-tier`, `.va-tier-ends`; conditions `.va-conditions` |
+| ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
+| Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
+| BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-underlay`, `.bs-ref`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot`, `.bs-edge` (`.bs-edge--low`), `.bs-overflow` |
 | Brand mark | `.va-mark` | | |
-| Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back`, `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current`) |
-| ListRow | `.va-row` | | `__value`, `__end`, `__progress` |
-| LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` | `__readout`, `__status`, `__foot`; SVG parts `.zone`, `.trace`, `.guide`, `.marker`, `.ref1`–`.ref3`, `.tick`, `.word` |
-| Notice | `.va-notice` | `--progress`, `--warning`, `--error`, `--offline` | `__title`, `__actions`, `__bar` |
-| NumberInput | `.va-field` | `--error` | `__unit`; message `.va-field-msg`; a band's two fields `.va-band-fields` |
-| SectionHeader | `.va-section-header` | | title `.va-section` |
-| Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
-| Select | `.va-select` | | |
-| Skeleton | `.va-skeleton` | | |
-| Standing | `.va-standing` (`data-metric`) | | `__head`, `__label`, `__delta` |
-| StandingsRow | `.va-standings` | `--stack` (phone) | |
-| Status pill (Practice) | `.va-status` (was `.pr-status`) | `--in`, `--near`, `--out` (were `.pr-in`, `.pr-near`, `.pr-out`) | |
-| Switch | `.va-switch` | | `__knob`; label `.va-switch-label` |
-| TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__circle`, `.is-current`) |
-| UndoBar | `.va-undo` | | `__life` |
+| Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--dense`; `--circle` *planned* | |
+| Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
+| ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
+| Delta | `.va-delta`, *planned* | `--toward`, `--away`, `--steady` | |
+| EmptyState | `.va-empty`, *planned* | | |
+| ExplainControl | `.va-explain` | `--word` | |
+| ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
+| Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
+| ListRow | `.va-row`, *planned* | | `__value`, `__end`, `__progress` |
+| LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` *planned* | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
+| Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
+| NumberInput | `.va-field`, *planned* | `--error` | `__unit`; message `.va-field-msg`; a band's two fields `.va-band-fields` |
+| SectionHeader | `.va-section-header`, *planned* | | title `.va-section` |
+| Segmented | `.va-seg`, *planned* | | `__btn` (`aria-pressed`) |
+| Select | `.va-select`, *planned* | | |
+| Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
+| Skeleton | `.va-skeleton`, *planned* | | |
+| Standing | `.va-standing` (`data-metric`), *planned* | | `__head`, `__label`, `__delta` |
+| StandingsRow | `.va-standings`, *planned* | `--stack` (phone) | |
+| Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
+| Switch | `.va-switch`, *planned* | | `__knob`; label `.va-switch-label` |
+| TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
+| UndoBar | `.va-undo` | | `__text`, `__life` |
 
-Shared classes that belong to no single component:
+Shared classes that belong to no single component (all *planned* except `.va-icon`):
 
 - Root and figures: `.va` (the app root), `.va-num` (tabular figures), `.va-unit`.
 - Type roles: `.va-live`, `.va-hnum`, `.va-page` (page title), `.va-section`, `.va-body`, `.va-caption`, `.va-label`, `.va-link`.
-- Colour text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status` pill).
-- `.va-card` (a card surface) and `.va-icon` with `--20`, `--18`.
+- Colour text: `.va-metric-pitch`, `.va-metric-resonance`, `.va-metric-expressiveness`; `.va-status-in`, `.va-status-near`, `.va-status-out` (status ink on text, distinct from the `.va-status-pill`).
+- `.va-card` (a card surface), and `.va-icon`, which shipped with its size set by the SVG's `width` and `height` rather than `--20` / `--18` modifiers.
 
-A component the library adds later gets a row here in the PR that adds it.
+A component the library adds later gets a row here in the PR that adds it, and a planned row loses its mark in the PR that ships it.
 
 ### Token names that differ from Figma
 

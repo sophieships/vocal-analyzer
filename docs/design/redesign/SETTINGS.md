@@ -1,6 +1,6 @@
 # Settings and first run — Session 4 decisions
 
-Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Built on the Session 0 system (installed on the canvas as `ds/vocal-analyzer`); new classes are `st-*` (settings) and `fr-*` (first run) in `project/va.css`, all on tokens. Revision 1 (same day) applied the self-critique below.
+Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Built on the Session 0 system (installed on the canvas as `ds/vocal-analyzer`); new classes are `st-*` (settings) and `fr-*` (first run) in `project/va.css`, all on tokens. Those are canvas names; the app uses the `va-` names in README.md. Revision 1 (same day) applied the self-critique below.
 
 ## Save model: auto-save, confirmed beside the control
 - Every control saves on commit: a switch, segment or radio on change, a band edge on drag end, key-up (400 ms settle) or field blur, an access key on paste. No Save button, no save bar, no "Check" buttons.
@@ -44,5 +44,5 @@ Every help line is one sentence a non-specialist understands; system words ("sur
 - Whether a backup restore can be undone as designed depends on tracking which items the restore added.
 - The supported limits for the pitch search range aren't in the docs; only an empty field and a ceiling at or below the floor are flagged for now.
 
-## Icons added beyond the Session 0 thirteen (all Lucide)
+## Icons added beyond the Session 0 fourteen (all Lucide; the full set is in DESIGN.md §5)
 check, x, loader-circle, chevron-down, lock, laptop, folder, database, smartphone, info.

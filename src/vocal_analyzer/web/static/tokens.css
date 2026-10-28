@@ -1,5 +1,7 @@
 /*
- * Design tokens for the vocal-analyzer redesign.
+ * Design tokens. This first block is the shipped, pre-redesign palette (described
+ * below); it stays until the last redesigned surface stops reading it. The redesign's
+ * tokens (docs/design/redesign/) start at "Redesign tokens" further down.
  *
  * Kept as a plain `:root {}` stylesheet (loaded alongside the Tailwind bundle),
  * NOT in Tailwind's `@theme`: the build tree-shakes `@theme` vars that no
