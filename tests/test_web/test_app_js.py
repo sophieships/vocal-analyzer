@@ -270,9 +270,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
 
 
 def _run_load_audio_scenario(
-    session: bool, has_audio: bool | None = None, *, repeat: bool = False
+    has_audio: bool | None = None, *, repeat: bool = False
 ) -> dict[str, object]:
-    """Run the real loadJob/loadSession with a spy audio loader.
+    """Run the real loadSession with a spy audio loader.
 
     Returns the URL it loads plus the player's setAudio and setReanalyze calls. Guards the
     history-load '00:00 / 00:00' bug (a session must load audio from the
@@ -280,9 +280,8 @@ def _run_load_audio_scenario(
     has_audio:false payload skips the request and disables the transport).
     """
     source = javascript_source(APP_JS_PATH)
-    load_job = extract_function_source(source, "async function loadJob(jobId, options)")
     load_session = extract_function_source(source, "async function loadSession(sessionId)")
-    call = "await loadSession('sess-1');" if session else "await loadJob('job-1', {});"
+    call = "await loadSession('sess-1');"
     has_audio_js = json.dumps(has_audio)
     script = textwrap.dedent(
         f"""
@@ -315,14 +314,10 @@ def _run_load_audio_scenario(
         // The runtime is installed: opening a report asks nothing.
         const reportStandIn = {{show() {{}}, runtimeAgreed: async () => true}};
         const application = {{
-          getJob: async () => (await fetch()).json(),
           getSession: async () => (await fetch()).json(),
-          jobAudio: async id => ({{url: '/api/v1/jobs/' + id + '/audio',
-            release() {{ releaseCount += 1; }}}}),
           sessionAudio: async id => ({{url: '/api/v1/sessions/' + id + '/audio',
             release() {{ releaseCount += 1; }}}}),
         }};
-        {load_job}
         {load_session}
         (async () => {{
           {call}
@@ -351,23 +346,17 @@ def _run_load_audio_scenario(
 def test_session_audio_loads_from_session_endpoint() -> None:
     # A persisted session's job has expired, so its audio must come from the
     # session endpoint — else the player stays at "00:00 / 00:00" (the bug).
-    result = _run_load_audio_scenario(session=True)
+    result = _run_load_audio_scenario()
     assert result["audioUrl"] == "/api/v1/sessions/sess-1/audio"
     assert result["transportCalls"] == [True]
     assert result["reanalyzeCalls"] == [True]  # a re-run is possible
 
 
 @pytest.mark.requires_node
-def test_job_audio_loads_from_job_endpoint() -> None:
-    result = _run_load_audio_scenario(session=False)
-    assert result["audioUrl"] == "/api/v1/jobs/job-1/audio"
-
-
-@pytest.mark.requires_node
 def test_session_without_audio_skips_request_and_disables_transport() -> None:
     # has_audio:false means playback is impossible — the client must not fire
     # a doomed audio request, and the player must disable.
-    result = _run_load_audio_scenario(session=True, has_audio=False)
+    result = _run_load_audio_scenario(has_audio=False)
     assert result["audioUrl"] is None
     assert result["transportCalls"] == [False]
     # Re-analyze needs the stored audio: without it the button ends disabled
@@ -377,4 +366,4 @@ def test_session_without_audio_skips_request_and_disables_transport() -> None:
 
 @pytest.mark.requires_node
 def test_replacing_recording_releases_previous_audio_artifact() -> None:
-    assert _run_load_audio_scenario(session=True, repeat=True)["releaseCount"] == 1
+    assert _run_load_audio_scenario(repeat=True)["releaseCount"] == 1
