@@ -7,7 +7,7 @@
 import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
-import { erroredJob } from "./studio_app_fixture.mjs";
+import { erroredJob, summary } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, drain, erroredRow, libRow, openSessions, operationError, rowAction, runCase, setHash,
   deleteRow, libraryOrder, notices, undoBar,
@@ -123,9 +123,37 @@ async function deleteErrored() {
   assert.strictEqual(erroredRow(doc, "e1"), null, "the errored row is gone");
 }
 
+// Deleting the only recording, open beside its reading, keeps the Undo bar in the
+// list in place of the Empty state; once the delete is sent the Empty state shows,
+// with focus on its Upload action.
+async function deleteOnlySession() {
+  const server = new FakeServer({ items: [summary("s1", "2026-06-02T10:00:00Z")] });
+  const { window, doc, expireUndo } = await boot(server);
+  await setHash(window, "studio/s1");
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+
+  deleteRow(doc, "s1");
+  await drain();
+  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar"], "the bar stands where the row was");
+  assert.strictEqual(doc.querySelector("#studio-library .va-empty"), null, "no Empty state while Undo is offered");
+  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
+
+  server.library = { items: [] };
+  await expireUndo();
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "the delete is sent when the bar expires");
+  assert.strictEqual(undoBar(doc), null, "the bar closes");
+  assert.deepStrictEqual(libraryOrder(doc), [], "no row and no bar are left");
+  const empty = doc.querySelector("#studio-library .va-empty");
+  assert.ok(empty, "the Empty state shows");
+  assert.strictEqual(empty.querySelector("h2").textContent, "No recordings yet");
+  assert.strictEqual(doc.activeElement, empty.querySelector("button"), "focus moves to Upload a recording");
+  assert.strictEqual(doc.activeElement.textContent, "Upload a recording");
+}
+
 const CASES = {
   "delete-open-session": deleteOpenSession,
   "delete-errored": deleteErrored,
+  "delete-only-session": deleteOnlySession,
   "undo-delete-open-session": undoDeleteOpenSession,
   "pagehide-sends-delete": pagehideSendsDelete,
   "delete-failure-restores-row": deleteFailureRestoresRow,

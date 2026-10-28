@@ -227,7 +227,9 @@ function placeUndo() {
 function renderRows() {
   if (!host) return;
   const any = hasRows();
-  add.hidden = state.loaded && !any;
+  // While a delete's Undo bar holds the last row's place, the list stays and the Empty state waits.
+  const undoing = !!undoSlot && !!pendingDeletes.inRowBar(undoSlot.key);
+  add.hidden = state.loaded && !any && !undoing;
   tools.hidden = !any;
   compare.hidden = state.sessions.length < 2;
   compare.setAttribute('aria-pressed', String(state.picking));
@@ -236,6 +238,10 @@ function renderRows() {
   if (link) { latest.href = link.href; latest.textContent = link.text; }
   if (!state.loaded) {
     list.replaceChildren(...(state.failed ? [] : [skeleton({shapes: ['row', 'row', 'row'], label: 'Loading your recordings'})]));
+    return;
+  }
+  if (!any && undoing) {
+    list.replaceChildren(el('div', {class: 'va-rows', attrs: {role: 'list'}}));
     return;
   }
   if (!any) {
@@ -321,6 +327,7 @@ function refresh() {
     Object.assign(state, next, {loaded: true, failed: false});
     state.picks = state.picks.filter(id => state.sessions.some(s => s.id === id));
     if (!unchanged) render();
+    else if (undoSlot && !hasRows()) settleLastDelete();
   }, error => {
     if (call !== refreshes) return;
     // A loaded list stays on screen untouched, with the focus in it; with nothing loaded the
@@ -329,6 +336,14 @@ function refresh() {
     state.failed = true;
     if (!state.loaded || !hasRows()) render();
   });
+}
+
+// The last row's delete was sent: the Empty state takes the list's place, and focus, which was
+// on the closed bar, moves to its Upload action.
+function settleLastDelete() {
+  const hadFocus = document.activeElement === document.body || list.contains(document.activeElement);
+  renderList();
+  if (hadFocus) list.querySelector<HTMLElement>('.va-empty button')?.focus();
 }
 
 // Drops a session or failure the delete just hid, so its row leaves at once; the reconciling
