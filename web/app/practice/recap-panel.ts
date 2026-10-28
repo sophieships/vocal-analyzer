@@ -6,6 +6,7 @@
  */
 import { actionBar } from '../components/action-bar';
 import { takePlayer } from '../components/take-player';
+import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import type { createRecapDecision } from './recap-decision';
 import type { PracticeUI } from './types';
@@ -16,7 +17,7 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
     el('h2', { class: 'va-section', text: 'Listen back first' }),
     el('p', { class: 'va-caption', text: 'Hear it before you see anything about it.' }),
   ] });
-  ui.recapPlayer = takePlayer();
+  ui.recapPlayer = takePlayer({ clock: seconds => clock(seconds) ?? '0:00' });
   // Why a poor take was poor, said with no number, before the rating.
   ui.takeQualityNote = el('p', { class: 'va-caption', attrs: { hidden: '' } });
   // Out of the page until the rating or Skip; tabindex -1 so the reveal can hand it focus.

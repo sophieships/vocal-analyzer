@@ -1,12 +1,13 @@
-import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { icon } from './icons';
 import { waveform } from './waveform';
 
 // Take player: the filled Play circle, the take's Waveform and its elapsed and total times, over
 // an audio element with no native controls. `load` points it at the take's audio; a source that
-// fails to load (an expired take) swaps the player for a note saying the audio is gone.
-export function takePlayer() {
+// fails to load (an expired take) swaps the player for a note saying the audio is gone. `clock`
+// writes a time in seconds as the page writes durations.
+export function takePlayer(props: { clock(seconds: number): string }) {
+  const { clock } = props;
   const audio = el('audio', { attrs: { preload: 'none' } });
   const play = el('button', { class: 'va-player__play', attrs: { type: 'button', 'aria-label': 'Play the take' }, children: [icon('play', 24)] });
   const elapsed = el('span', { class: 'va-player__time va-num', text: '0:00' });
@@ -27,7 +28,7 @@ export function takePlayer() {
   audio.addEventListener('play', () => showPlaying(true));
   audio.addEventListener('pause', () => showPlaying(false));
   audio.addEventListener('timeupdate', () => {
-    elapsed.textContent = clock(audio.currentTime) ?? '0:00';
+    elapsed.textContent = clock(audio.currentTime);
     bars.setProgress(audio.duration > 0 ? audio.currentTime / audio.duration : 0);
   });
   // With preload none, a missing source (the held take expired) surfaces only on Play.
@@ -44,7 +45,7 @@ export function takePlayer() {
       bars = waveform(levels);
       wave.replaceChildren(bars.root);
       elapsed.textContent = '0:00';
-      total.textContent = clock(durationS) ?? '0:00';
+      total.textContent = clock(durationS);
     },
     load(url: string) { audio.setAttribute('src', url); },
     clear() { if (!audio.paused) audio.pause(); audio.removeAttribute('src'); },
