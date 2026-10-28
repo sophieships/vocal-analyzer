@@ -39,7 +39,7 @@ from vocal_analyzer.storage.job_trash import (
     remove_job_dir,
     remove_trash,
 )
-from vocal_analyzer.storage.legacy_history import read_legacy_history
+from vocal_analyzer.storage.legacy_history import legacy_history_ids
 from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
@@ -690,6 +690,7 @@ class JobStore:
             row["headline_pitch_expressiveness"],
             row["duration_seconds"],
         )
+        has_analysis = True
         if all(value is None for value in headline_values):
             # Legacy / not-yet-backfilled row: the columns predate this row's
             # write (or its result carried no headline metrics). Fall back to
@@ -704,6 +705,7 @@ class JobStore:
             if job is None:
                 return None
             headline_values = extract_headline_values(job.result)
+            has_analysis = job.result is not None
         # SESSION_HEADLINE_KEYS drives both membership and insertion order, so
         # the JSON listing matches the blob-derived headlines exactly.
         headlines = {
@@ -720,6 +722,7 @@ class JobStore:
             headlines=headlines,
             duration_seconds=headline_values[len(SESSION_HEADLINE_KEYS)],
             analysis_method_version=json.loads(row["analysis_method_version"] or '"1"'),
+            has_analysis=has_analysis,
         )
 
     def list_session_headlines(
@@ -874,7 +877,7 @@ class JobStore:
         recreation is handed its directory back.
         """
         legacy_queue = self.jobs_dir / LEGACY_TOMBSTONE_DIRNAME
-        history_ids = self._legacy_history_ids()
+        history_ids = legacy_history_ids(self.root / "history.json")
         with self._transaction() as conn:
             try:
                 entries = tuple(self.jobs_dir.iterdir())
@@ -935,15 +938,3 @@ class JobStore:
                 reclaim_legacy_tombstones(legacy_queue, self._row_exists, self.jobs_dir)
         for path in orphans:
             self._remove_job_dir(path)
-
-    def _legacy_history_ids(self) -> set[str] | None:
-        """Session ids ``migrate --rebuild-index`` would re-index from ``history.json``."""
-        path = self.root / "history.json"
-        try:
-            rows = read_legacy_history(path)
-        except (OSError, ValueError):
-            logger.warning(
-                "Keeping deletion receipts: could not read %s.", path, exc_info=True
-            )
-            return None
-        return {row["id"] for row in rows if isinstance(row.get("id"), str)}

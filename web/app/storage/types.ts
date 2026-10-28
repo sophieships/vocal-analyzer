@@ -36,8 +36,9 @@ export interface StoredSession {
  * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside
  * the full row and written in the same transaction, so listing sessions never reads full reports.
  * `headlineKeys` records the catalog's `session_headline_keys` the headlines were computed for; listing
- * rebuilds a summary whose keys differ. `analysis` is null for a session whose saved row could not be
- * summarised: it is listed by its identity and has no analysis for the exercise library.
+ * rebuilds a summary whose keys differ. `analysis` is null for a session saved without an analysis
+ * (`has_analysis` false) and for one whose saved row could not be summarised: either is listed by
+ * its identity and has no analysis for the exercise library.
  */
 export interface StoredSessionSummary {
   summary: SessionSummary;
@@ -46,9 +47,11 @@ export interface StoredSessionSummary {
 }
 export function summaryOf(session: Contracts['Session']): StoredSessionSummary {
   const { result } = session;
+  const identity = { id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio };
+  if (result === null) return { summary: { ...identity, has_analysis: false }, analysis: null, headlineKeys: [...session_headline_keys] };
   return {
     summary: {
-      id: session.id, filename: session.filename, label: session.label, timestamp: session.timestamp, has_audio: session.has_audio,
+      ...identity, has_analysis: true,
       duration_seconds: result.analysis.audio_info.duration_seconds,
       headlines: sessionHeadlines(result),
       method_versions: result.method_versions,
@@ -62,7 +65,7 @@ export function readableSummaryOf(row: unknown): StoredSessionSummary | null {
   try {
     const stored = summaryOf((row as StoredSession).session);
     validate('SessionList', { items: [stored.summary], next_cursor: null });
-    validate('AnalysisReport', { analysis: stored.analysis });
+    if (stored.analysis) validate('AnalysisReport', { analysis: stored.analysis });
     return stored;
   } catch {
     return null;

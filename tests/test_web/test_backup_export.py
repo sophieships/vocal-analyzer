@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import copy
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_web.installed_backup_fixture import browser_import, isolate, seed
+from tests.test_web.installed_backup_fixture import REPORT, browser_import, isolate, seed
+from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web import backup_api
 from vocal_analyzer.web.app import create_app
 
@@ -34,6 +36,7 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
             "id": "session1",
             "label": "Morning",
             "has_audio": True,
+            "has_analysis": True,
             "recordId": "rec-1",
             "audio": 1000,
             "median": 200,
@@ -50,6 +53,57 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
     assert browser["embeddings"] == ["session1"]
     # The browser links a practice record to the session whose recordId names it.
     assert browser["practice"] == [{"id": "rec-1", "session_id": "session1"}]
+
+
+def _export_with(tmp_path, monkeypatch, job_id: str, result: dict | None) -> dict:
+    """What the browser holds after importing a backup of the seeded data plus one saved entry."""
+    installed = isolate(monkeypatch, tmp_path)
+    seed(installed)
+    installed.store.create(
+        Job.new(id=job_id, input={}, filename=job_id + ".wav").with_updates(
+            status="done", phase="done", label=job_id, result=result
+        )
+    )
+    with TestClient(create_app()) as client:
+        response = client.get("/api/v1/backup")
+    assert response.status_code == 200
+    backup = tmp_path / "installed.vab"
+    backup.write_bytes(response.content)
+    return browser_import(backup)
+
+
+@pytest.mark.requires_node
+def test_a_result_saved_with_residual_h1_imports_into_the_browser_version(
+    tmp_path, monkeypatch
+) -> None:
+    # Saved before 19 Sep 2026, when residual H1* could be the preferred metric.
+    legacy = copy.deepcopy(REPORT)
+    legacy["analysis"]["voice_quality"] = {
+        "corrected_h1_h2_db": 3.1,
+        "residual_h1_db": 1.3,
+        "preferred_metric": "residual_h1",
+    }
+
+    browser = _export_with(tmp_path, monkeypatch, "legacy", legacy)
+
+    assert browser["result"] == {"imported": 3, "skipped": 0}
+    assert [(s["id"], s["median"]) for s in browser["sessions"]] == [
+        ("legacy", 200),
+        ("session1", 200),
+    ]
+
+
+@pytest.mark.requires_node
+def test_an_entry_saved_without_an_analysis_imports_into_the_browser_version(
+    tmp_path, monkeypatch
+) -> None:
+    browser = _export_with(tmp_path, monkeypatch, "unanalyzed", None)
+
+    assert browser["result"] == {"imported": 3, "skipped": 0}
+    assert [(s["id"], s["has_analysis"], s["median"]) for s in browser["sessions"]] == [
+        ("session1", True, 200),
+        ("unanalyzed", False, None),
+    ]
 
 
 async def _download(app, *, disconnect_after: int | None) -> list[dict]:

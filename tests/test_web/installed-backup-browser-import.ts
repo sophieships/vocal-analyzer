@@ -8,12 +8,13 @@ async function main(): Promise<void> {
   const target = await setup();
   const result = await target.store.importArchive(new Blob([readFileSync(process.argv[2])]));
   const sessions = [];
+  const summaries = new Map((await target.store.listSessionSummaries()).map(({ summary }) => [summary.id, summary]));
   for (const id of (await target.store.listSessionIds()).sort()) {
     const row = await target.store.getSessionRecord(id);
     sessions.push({
-      id, label: row.session.label, has_audio: row.session.has_audio, recordId: row.recordId ?? null,
+      id, label: row.session.label, has_audio: row.session.has_audio, has_analysis: summaries.get(id)?.has_analysis ?? null, recordId: row.recordId ?? null,
       audio: row.audioId ? (await target.store.sessionAudio(id)).size : null,
-      median: row.session.result.analysis.pitch?.median ?? null,
+      median: row.session.result?.analysis.pitch?.median ?? null,
     });
   }
   const jobs = [];

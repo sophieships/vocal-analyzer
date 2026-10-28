@@ -292,7 +292,8 @@ def build_schema() -> dict:
             "label": nullable(string),
             "filename": nullable(string),
             "timestamp": string,
-            "result": report_ref,
+            # Null for an entry saved without an analysis.
+            "result": nullable(report_ref),
             "has_audio": boolean,
         }
     )
@@ -310,6 +311,7 @@ def build_schema() -> dict:
             },
             "method_versions": {"$ref": "#/$defs/HeadlineMethodVersions"},
             "has_audio": boolean,
+            "has_analysis": boolean,
         },
         ["id", "timestamp"],
     )

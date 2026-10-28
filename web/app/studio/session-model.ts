@@ -5,7 +5,14 @@ import {sessionHeadlines} from '../application/headlines';
 import type {Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 
-export function sessionModel(id: string, payload: Contracts["Session"], artifact: AudioArtifact | null): CompareSide {
+type AnalyzedSession = Contracts['Session'] & {result: Contracts['AnalysisReport']};
+
+/** True for a saved session that has its analysis; an entry saved without one has a null result. */
+export function analyzed(session: Contracts['Session']): session is AnalyzedSession {
+  return session.result !== null;
+}
+
+export function sessionModel(id: string, payload: AnalyzedSession, artifact: AudioArtifact | null): CompareSide {
   const result = payload.result;
   return {
     id,

@@ -2739,7 +2739,7 @@ export interface Session {
   has_audio: boolean;
   id: string;
   label: string | null;
-  result: AnalysisReport;
+  result: AnalysisReport | null;
   timestamp: string;
 }
 export interface SessionArchive {
@@ -2775,6 +2775,7 @@ export interface SessionList {
 export interface SessionSummary {
   duration_seconds?: number | null;
   filename?: string | null;
+  has_analysis?: boolean;
   has_audio?: boolean;
   headlines?: {
     [k: string]: number;
