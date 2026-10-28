@@ -285,3 +285,13 @@ def test_an_unset_expressiveness_band_draws_no_band(rendered_scenarios: dict[str
     assert "bs-band" not in _standing(dom, "expressiveness")
     assert "bs-band" in _standing(dom, "pitch")
     assert "bs-band" in _standing(dom, "resonance")
+
+
+def test_a_held_plan_does_not_hold_back_the_standings(rendered_scenarios: dict[str, str]) -> None:
+    dom = scenario_dom(rendered_scenarios, "home_standings_plan_held.json")
+    assert _headline(dom) == (
+        "Your pitch sat 21 Hz under your band; your resonance sat 46 Hz under your band; "
+        "your expressiveness sat inside your band."
+    )
+    assert dom.count('<div class="va-standing" data-metric=') == 3
+    assert 'class="va-next"' not in dom

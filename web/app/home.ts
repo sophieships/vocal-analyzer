@@ -9,8 +9,9 @@ import { actionIcon } from './home-icons';
 import { el, errorMessage } from './shared/dom-helpers';
 import { skeleton } from './components/skeleton';
 import { genderPrefs } from './gender-prefs';
-import { headlineBlock, loadProfileInfo, referencesSwitch, type ProfileInfo } from './home/headline';
-import { loadPlan, nextCard } from './home/next-card';
+import { loadHomeExtras, type HomeExtras } from './home/extras';
+import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
+import { nextCard } from './home/next-card';
 import { standings } from './home/standings';
 import type { Plan } from './session-plan-logic';
 import { confirmRuntimeDownload } from './runtime-consent';
@@ -1437,7 +1438,8 @@ function refresh() {
   var refreshEpoch = ++state.refreshEpoch;
   state.suppressRender = true;
   var sessionsLoaded = loadSessions();
-  return Promise.allSettled([sessionsLoaded, loadPractice(), loadHomeExtras(sessionsLoaded)]).then(function () {
+  loadHomeExtras(recorded(sessionsLoaded), showExtra);
+  return Promise.allSettled([sessionsLoaded, loadPractice()]).then(function () {
     if (refreshEpoch !== state.refreshEpoch) return;
     state.suppressRender = false;
     if (dataSig() !== before) render();
@@ -1702,22 +1704,16 @@ function loadSessions() {
   });
 }
 
-// The Next card's plan and the goal profile's name and reference ranges. Either may fail on its
-// own: Home then shows no Next card, or names no profile. The plan is read only once there is a
-// recording, because the first visit shows no Next card.
-function loadHomeExtras(sessionsLoaded: Promise<unknown>) {
-  var plan = Promise.allSettled([sessionsLoaded]).then(function () {
-    return state.sessions.length ? loadPlan() : null;
-  });
-  return Promise.allSettled([
-    plan.then(function (loaded) { state.plan = loaded; }),
-    loadProfileInfo().then(function (profile) { state.profile = profile; }),
-  ]).then(function (results) {
-    results.forEach(function (result) {
-      if (result.status === "rejected") console.warn("Home: failed to load the plan or the profile", result.reason);
-    });
-    render();
-  });
+// Repaints only when an extra changed, so a warm revisit with the same plan does not rebuild Home.
+function showExtra<K extends keyof HomeExtras>(key: K, value: HomeExtras[K]) {
+  if (JSON.stringify(state[key]) === JSON.stringify(value)) return;
+  state[key] = value as (typeof state)[K];
+  render();
+}
+
+// Settles true when the recordings loaded and there is at least one.
+function recorded(sessionsLoaded: Promise<unknown>) {
+  return Promise.allSettled([sessionsLoaded]).then(function () { return state.sessions.length > 0; });
 }
 
 // ── multi-file upload + background queue + live refresh ────────────────────
@@ -1813,7 +1809,8 @@ function activate() {
       })
     : Promise.resolve();
   var bootSessions = loadSessions();
-  var bootFetches = Promise.allSettled([bootSessions, loadPractice(), loadHomeExtras(bootSessions)]);
+  loadHomeExtras(recorded(bootSessions), showExtra);
+  var bootFetches = Promise.allSettled([bootSessions, loadPractice()]);
   var bootReady = Promise.race([
     bootFetches,
     new Promise(function (resolve) { setTimeout(resolve, 4000); }),
