@@ -1,7 +1,7 @@
 /*
  * Controls and content components (DESIGN-COMPONENTS.md §5; the Design System file, pages
  * Controls and Content): Button, Field, Select, Segmented, Switch, Chip kinds, Radio option,
- * Explain control, Save status, Summary row, Empty state and Skeleton, and the shared type roles
+ * Stepper, Start choice, Explain control, Save status, Summary row, Empty state and Skeleton, and the shared type roles
  * and card. Built by web/app/components/.
  * Every control is at least 44 × 44 to press: one drawn smaller extends its hit area with an
  * inset ::after.
@@ -277,6 +277,73 @@
     font: 500 1rem / 1.3 var(--va-font-sans);
   }
   .va-radio__caption {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+
+  /* — Stepper: static segments, never a fill — */
+  .va-stepper {
+    display: flex;
+    gap: var(--space-1);
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .va-stepper__step {
+    flex: 1;
+    display: grid;
+    gap: var(--space-1-5);
+    color: var(--text-3);
+    font: var(--text-label);
+  }
+  .va-stepper__segment {
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+  }
+  .va-stepper__step[data-state="done"] .va-stepper__segment { background: var(--text-2); }
+  .va-stepper__step[data-state="current"] .va-stepper__segment { background: var(--text-1); }
+  .va-stepper__step[data-state="current"] { color: var(--text-1); }
+
+  /* — Start choice: one button, an icon in a circle beside a title and a caption — */
+  .va-start-choice {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: start;
+    gap: var(--space-4);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-4) var(--space-5);
+    border: 0;
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+    text-align: left;
+    cursor: pointer;
+  }
+  .va-start-choice:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-start-choice__icon {
+    display: grid;
+    place-items: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+  }
+  .va-start-choice__text {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-start-choice__title {
+    font: 600 1rem / 1.3 var(--va-font-sans);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .va-start-choice__caption {
     color: var(--text-2);
     font: var(--text-caption);
   }
