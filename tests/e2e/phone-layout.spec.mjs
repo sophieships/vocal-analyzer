@@ -92,15 +92,18 @@ test.describe('phone layout of every route', () => {
     {
       name: 'Studio report',
       textSizes: [100, 125, 200],
+      // The header shows Back to the library while a reading is the page.
+      header: 'back',
       async open(page) {
         await page.goto(`${server.url}#studio/take-3`);
         const loaded = page.locator('#status-text').filter({ hasText: 'take-3.wav - loaded from history' });
         await agreeToRuntimeDownload(page, 'open', loaded);
         await expect(loaded).toBeVisible();
-        await expect(page.locator('#vowel-space-host svg')).toBeVisible();
-        // The metric cards sit in families "Everything measured" opens; open them all to include them.
+        // The metric cards and vowel charts sit in families "Everything measured" opens; open them all
+        // to include them.
         await page.getByRole('button', { name: 'Show everything' }).click();
         await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
+        await expect(page.locator('#vowel-space-host svg')).toBeVisible();
       },
       actions: page => [
         button(page, 'Close this recording — back to the library'),
@@ -333,9 +336,9 @@ test.describe('phone layout of every route', () => {
             for (const textSize of route.textSizes) {
               if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
               const at = `${textSize}% text:`;
-              await scrollToTop(page);
+              await scrollToTop(page, route.header);
               for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
-              for (const [label, action] of [...shell(page), ...route.actions(page)]) {
+              for (const [label, action] of [...shell(page, route.header), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }
