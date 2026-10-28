@@ -89,6 +89,8 @@ async function runStep(window, step) {
     doc.querySelector('.va-first-run [role="switch"]').click();
   } else if (step.route) {
     window.location.hash = step.route;
+  } else if (step.settingsRerun) {
+    [...doc.querySelectorAll("#settings-view button")].find((node) => node.textContent === "Run first-time setup again").click();
   }
   await drain();
 }
@@ -172,6 +174,10 @@ const SCENARIOS = {
   chosen: { config: { goal_profile: "feminine_reference", goal_profile_chosen: true, goal_profile_origin: null } },
   legacy_default: { config: { goal_profile: "feminine_reference", goal_profile_origin: "legacy_default" } },
   skipped_in_this_browser: { skippedHere: true },
+  rerun_from_settings: {
+    config: { goal_profile: "feminine_reference", goal_profile_chosen: true, goal_profile_origin: null }, hash: "settings",
+    steps: [{ settingsRerun: true, snap: "opened" }, { press: "Skip setup" }],
+  },
 };
 
 const out = {};

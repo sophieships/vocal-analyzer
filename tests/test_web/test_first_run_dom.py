@@ -39,6 +39,7 @@ SCENARIOS = [
     "chosen",
     "legacy_default",
     "skipped_in_this_browser",
+    "rerun_from_settings",
 ]
 
 TRACKING_ONLY = {"goal_profile": "custom_tracking_only"}
@@ -259,3 +260,16 @@ def test_first_run_does_not_open(runs: dict[str, Any], scenario: str) -> None:
     assert not end["open"] and not end["hidesThePage"]
     assert end["configUpdates"] == []
 
+
+def test_settings_reopens_first_run_with_the_saved_profile_chosen(runs: dict[str, Any]) -> None:
+    run = runs["rerun_from_settings"]
+    opened = run["opened"]
+    assert opened["open"]
+    checked = [radio["checked"] for radio in opened["radios"]]
+    assert checked == ["true", "false", "false", "false"]
+    assert opened["footer"] == [{"label": "Continue", "disabled": False}]
+    assert opened["footerNotes"] == ["Skipping keeps your profile as it is."]
+    end = run["end"]
+    assert not end["open"]
+    assert end["hash"] == "#settings"
+    assert end["configUpdates"] == []

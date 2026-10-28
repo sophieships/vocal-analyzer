@@ -9,11 +9,13 @@ import { evidence, docs_links as docsLinks } from './application/catalog.json';
 import { effectiveBand } from './application/targets';
 import { bandReading } from './band-status';
 import { bandEditor } from './components/band-editor';
+import { button } from './components/button';
 import { bandScale } from './components/band-scale';
 import { openExplainSheet } from './components/explain-sheet';
 import { radioGroup } from './components/radio-option';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import type { Range } from './components/status-pill';
+import { openFirstRun } from './first-run';
 import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
@@ -57,6 +59,7 @@ export function buildProfileSection(): HTMLElement {
     el('div', { class: 'va-settings__section-head', children: [
       el('h2', { class: 'va-section', text: 'Your profile and bands', attrs: { id: 'settings-profile-title' } }),
       profileStatus.root,
+      button({ label: 'Run first-time setup again', kind: 'quiet', dense: true, onPress: () => { void openFirstRun(true); } }),
     ] }),
     el('div', { class: 'va-card va-settings-profile__card', children: [
       profileHost,
