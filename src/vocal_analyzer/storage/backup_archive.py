@@ -1,13 +1,19 @@
 """The backup file (``.vab``), written by the installed app in the browser version's format.
 
-The browser version reads and writes it in ``web/app/storage/interchange.ts``; its layout and
-limits are in ``web/app/storage/README.md`` ("Backup format"). This module writes the same
-bytes, so a backup from either build restores into the other: the eight bytes ``VABAK001``, a
-big-endian uint32 length, the UTF-8 JSON envelope ``{"body": <manifest text>, "sha256": <hex
-of body>}``, then each artifact's bytes in manifest order. The manifest's rows are built by
+The browser version reads it in ``web/app/storage/archive-format.ts`` and writes it in
+``web/app/storage/interchange.ts``; its layout and limits are in ``web/app/storage/README.md``
+("Backup format"). This module writes the same bytes, so a backup from either build restores
+into the other: the eight bytes ``VABAK001``, a big-endian uint32 length, the UTF-8 JSON
+envelope ``{"body": <manifest text>, "sha256": <hex of body>}``, then each artifact's bytes in
+manifest order. The manifest's rows are built by
 the caller; this module adds ``format``, ``version`` and the artifact list. The reader checks
 the same structure the browser's reader does before the caller looks at a row, and refuses a
 version newer than this build writes with ``archive_version_unsupported``.
+
+From version 4 a session row's report is an artifact of its own (``resultId``, media type
+``RESULT_MEDIA_TYPE``) instead of ``session.result``, so the manifest stays under its 16 MiB
+limit however many sessions a backup holds. The reader puts each report back into its row, so
+callers see every version's sessions in the version-3 shape.
 """
 
 from __future__ import annotations
@@ -16,14 +22,15 @@ import hashlib
 import json
 import re
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, Any, Final
+from typing import IO, Any, Final, cast
 
 MAGIC: Final = b"VABAK001"
 FORMAT: Final = "vocal-analyzer-backup"
-VERSION: Final = 3
+VERSION: Final = 4
+RESULT_MEDIA_TYPE: Final = "application/json"
 ARCHIVE_BYTES: Final = 2 * 1024**3
 MANIFEST_BYTES: Final = 16 * 1024**2
 ARTIFACT_BYTES: Final = 128 * 1024**2
@@ -44,33 +51,42 @@ class ArchiveError(ValueError):
 
 @dataclass(frozen=True)
 class ArtifactSource:
-    """A file to carry as an artifact: its manifest id, where it is and its media type."""
+    """An artifact to carry: its manifest id, its bytes (a file, or bytes in memory) and its
+    media type."""
 
     id: str
-    path: Path
+    source: Path | bytes
     media_type: str
 
+    def chunks(self) -> Iterator[bytes]:
+        if isinstance(self.source, bytes):
+            yield self.source
+            return
+        with self.source.open("rb") as handle:
+            while chunk := handle.read(_CHUNK):
+                yield chunk
 
-def _digest(path: Path) -> tuple[str, int]:
+
+def _digest(artifact: ArtifactSource) -> tuple[str, int]:
     sha = hashlib.sha256()
     size = 0
-    with path.open("rb") as handle:
-        while chunk := handle.read(_CHUNK):
-            sha.update(chunk)
-            size += len(chunk)
+    for chunk in artifact.chunks():
+        sha.update(chunk)
+        size += len(chunk)
     return sha.hexdigest(), size
 
 
 def write_archive(
     rows: dict[str, Any], artifacts: Sequence[ArtifactSource], out: IO[bytes]
 ) -> None:
-    """Write a version-3 backup of ``rows`` (every manifest key except format, version and
+    """Write a version-4 backup of ``rows`` (every manifest key except format, version and
     artifacts) and ``artifacts`` to ``out``."""
     entries: list[dict[str, Any]] = []
     for artifact in artifacts:
-        digest, size = _digest(artifact.path)
+        digest, size = _digest(artifact)
         if size > ARTIFACT_BYTES:
-            raise ArchiveError("A recording is larger than the 128 MiB a backup can hold.")
+            what = "report" if artifact.media_type == RESULT_MEDIA_TYPE else "recording"
+            raise ArchiveError(f"A {what} is larger than the 128 MiB a backup can hold.")
         entries.append(
             {
                 "id": artifact.id,
@@ -98,10 +114,9 @@ def write_archive(
     out.write(MAGIC + len(envelope).to_bytes(4, "big") + envelope)
     for artifact, entry in zip(artifacts, entries, strict=True):
         written = 0
-        with artifact.path.open("rb") as handle:
-            while chunk := handle.read(_CHUNK):
-                out.write(chunk)
-                written += len(chunk)
+        for chunk in artifact.chunks():
+            out.write(chunk)
+            written += len(chunk)
         if written != entry["byteLength"]:
             raise ArchiveError("A recording changed while the backup was written. Export again.")
 
@@ -208,7 +223,7 @@ def _manifest(path: Path, size: int) -> tuple[dict[str, Any], int]:
             "it again. Nothing was changed.",
             code="archive_version_unsupported",
         )
-    if version not in (1, 2, 3):
+    if version not in (1, 2, 3, 4):
         raise ArchiveError("Backup version is unsupported.")
     return manifest, len(header) + length
 
@@ -217,7 +232,9 @@ def read_archive(path: Path) -> Archive:
     """Check the backup at ``path`` the way the browser's reader does and return its contents.
 
     Every artifact's length and SHA-256 are verified, and every one must be referenced by a
-    session or job row. The rows themselves are the caller's to validate.
+    session or job row. A version-4 session's report is read from its artifact into
+    ``session.result``, and ``artifacts`` then holds the recordings only. The rows themselves
+    are the caller's to validate.
     """
     size = path.stat().st_size
     manifest, offset = _manifest(path, size)
@@ -268,10 +285,43 @@ def read_archive(path: Path) -> Archive:
             offset += entry["byteLength"]
     if offset != size:
         raise ArchiveError("Backup contains trailing data.")
-    used = {row.get("audioId") for row in (*sessions, *jobs) if isinstance(row, dict)} - {None}
-    if used != set(spans):
+    # Span ids are strings, so an id of any other type fails the comparison below.
+    used = cast(
+        set[str],
+        {row.get("audioId") for row in (*sessions, *jobs) if isinstance(row, dict)} - {None},
+    )
+    results = _read_results(path, sessions, spans) if manifest["version"] >= 4 else set()
+    if used | results != set(spans) or used & results:
         raise ArchiveError("Backup recording references are incomplete or unreferenced.")
-    return Archive(path, manifest, spans)
+    return Archive(path, manifest, {key: spans[key] for key in used})
+
+
+def _read_results(path: Path, sessions: list[Any], spans: Mapping[str, ArtifactSpan]) -> set[str]:
+    """Move each version-4 session's report from its artifact into ``session.result`` and
+    return the ids of those artifacts."""
+    read: set[str] = set()
+    with path.open("rb") as handle:
+        for row in sessions:
+            session = row.get("session") if isinstance(row, dict) else None
+            result_id = row.pop("resultId", None) if isinstance(session, dict) else None
+            if (
+                session is None
+                or not isinstance(result_id, str)
+                or (span := spans.get(result_id)) is None
+                or span.media_type != RESULT_MEDIA_TYPE
+            ):
+                raise ArchiveError("A session in the backup has no report.")
+            if "result" in session:
+                raise ArchiveError("A session in the backup has two reports.")
+            handle.seek(span.offset)
+            try:
+                session["result"] = json.loads(
+                    handle.read(span.length), parse_constant=_reject_constant
+                )
+            except ValueError as exc:
+                raise ArchiveError("A session's report in the backup is not valid JSON.") from exc
+            read.add(result_id)
+    return read
 
 
 def copy_artifact(archive: Archive, artifact_id: str, destination: Path) -> None:

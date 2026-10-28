@@ -154,7 +154,7 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         assert response.status_code == 200, response.json()
         assert response.json() == {
             "dry_run": False,
-            "backup_version": 3,
+            "backup_version": 4,
             "added": {
                 "sessions": 1,
                 "unfinished_analyses": 1,
@@ -251,14 +251,34 @@ def test_a_backup_from_a_newer_version_is_refused_and_changes_nothing(setup) -> 
     backup, _, here = setup
     with TestClient(create_app()) as client:
         before = _state(here)
-        response = _restore(client, _rewrite(backup, lambda manifest: manifest.update(version=4)))
+        response = _restore(client, _rewrite(backup, lambda manifest: manifest.update(version=5)))
         assert response.status_code == 422
         assert response.json()["code"] == "archive_version_unsupported"
         assert response.json()["message"] == (
-            "This backup was made by a newer version of Vocal Analyzer (backup format 4; this "
-            "version reads formats 1 to 3). Update the app and restore it again. Nothing was "
+            "This backup was made by a newer version of Vocal Analyzer (backup format 5; this "
+            "version reads formats 1 to 4). Update the app and restore it again. Nothing was "
             "changed."
         )
+        assert _state(here) == before
+
+
+def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_nothing(
+    setup,
+) -> None:
+    backup, _, here = setup
+
+    def audio_as_report(manifest: dict) -> None:
+        manifest["sessions"][0]["resultId"] = manifest["sessions"][0]["audioId"]
+
+    def two_reports(manifest: dict) -> None:
+        manifest["sessions"][0]["session"]["result"] = BASE_REPORT
+
+    with TestClient(create_app()) as client:
+        before = _state(here)
+        for change in (audio_as_report, two_reports):
+            response = _restore(client, _rewrite(backup, change))
+            assert response.status_code == 422
+            assert response.json()["code"] == "archive_invalid"
         assert _state(here) == before
 
 
@@ -367,3 +387,69 @@ def test_a_browser_backup_restores_into_the_installed_app(tmp_path, monkeypatch)
         opened = client.get("/api/v1/sessions/browser1")
         assert opened.status_code == 200
         assert opened.json()["result"]["analysis"]["pitch"]["median"] == 200
+
+
+def test_a_library_whose_reports_pass_16_mib_restores_into_an_empty_data_folder(
+    tmp_path, monkeypatch
+) -> None:
+    source = isolate(monkeypatch, tmp_path / "other")
+    # 700,000 samples of "0.123456," make each report about 6.3 MB, so three pass 16 MiB.
+    timeline = {**BASE_REPORT["timeline"], "waveform_samples": [0.123456] * 700_000}
+    for number in (1, 2, 3):
+        job = Job.new(id=f"big{number}", input={"record_id": f"rec-{number}"}, filename="a.wav")
+        result = {**BASE_REPORT, "timeline": timeline}
+        done = job.with_updates(status="done", phase="done", label=f"Take {number}", result=result)
+        _job_with_audio(source.store, done, bytes([number]) * 100)
+        append_practice_record(
+            record_id=f"rec-{number}",
+            duration_seconds=10.0 * number,
+            percent_in_target=None,
+            timestamp=f"2026-10-0{number}T10:00:00+00:00",
+        )
+    with TestClient(create_app()) as client:
+        exported = client.get("/api/v1/backup")
+    assert exported.status_code == 200, exported.content[:200]
+    assert len(exported.content) > 16 * 1024**2
+
+    installed = isolate(monkeypatch, tmp_path / "here")
+    with TestClient(create_app()) as client:
+        preview = _restore(client, exported.content, dry_run="true")
+        assert preview.status_code == 200, preview.json()
+        assert preview.json()["added"] == {**NOTHING_ADDED, "sessions": 3, "practice_records": 3}
+        assert installed.store.get("big1") is None
+        response = _restore(client, exported.content)
+        assert response.status_code == 200, response.json()
+        assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 3, "practice_records": 3}
+        listed = client.get("/api/v1/sessions").json()["items"]
+        assert sorted((row["id"], row["label"]) for row in listed) == [
+            ("big1", "Take 1"),
+            ("big2", "Take 2"),
+            ("big3", "Take 3"),
+        ]
+        for number in (1, 2, 3):
+            result = client.get(f"/api/v1/sessions/big{number}").json()["result"]
+            assert len(result["timeline"]["waveform_samples"]) == 700_000
+            assert result["timeline"]["waveform_samples"][-1] == 0.123456
+            assert result["analysis"]["pitch"]["median"] == 200
+            job = installed.store.get(f"big{number}")
+            audio = installed.store.resolve_audio_path(job.id, job.audio_path)
+            assert audio.read_bytes() == bytes([number]) * 100
+    records = sorted((r.id, r.duration_seconds) for r in load_practice_records())
+    assert records == [("rec-1", 10.0), ("rec-2", 20.0), ("rec-3", 30.0)]
+
+
+def test_a_version_3_backup_with_reports_in_the_manifest_still_restores(
+    tmp_path, monkeypatch
+) -> None:
+    fixture = REPO / "tests/fixtures/storage/vab/browser-backup-substitute-v3-main-0a7b0280.vab"
+    installed = isolate(monkeypatch, tmp_path / "here")
+    with TestClient(create_app()) as client:
+        response = _restore(client, fixture.read_bytes())
+        assert response.status_code == 200, response.json()
+        assert response.json()["backup_version"] == 3
+        assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 1}
+        opened = client.get("/api/v1/sessions/browser1").json()
+        assert opened["result"]["analysis"]["pitch"]["median"] == 200
+    session = installed.store.get("browser1")
+    audio = installed.store.resolve_audio_path("browser1", session.audio_path)
+    assert audio.read_bytes() == b"recording"

@@ -1,7 +1,7 @@
 """Backup export: the installed app's data as a browser-version backup (``.vab``).
 
 The manifest has the rows the browser version writes (``web/app/storage/interchange.ts``):
-saved sessions with their recordings, unfinished analyses (``jobs``), the preferences
+saved sessions with their reports and recordings, unfinished analyses (``jobs``), the preferences
 document, and the settings the browser keeps under these keys: ``app-config`` (the
 ``/config`` payload), ``speaker-references``, ``speaker-embeddings`` (the vectors of the
 exported sessions) and one ``practice-record:<id>`` per practice record, stored with
@@ -16,6 +16,7 @@ files a crash left there are removed before the next export.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import sqlite3
 import threading
@@ -35,6 +36,7 @@ from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.backup_archive import (
     ARCHIVE_BYTES,
     MAX_ITEMS,
+    RESULT_MEDIA_TYPE,
     ArchiveError,
     ArtifactSource,
     discard_staged_archive,
@@ -166,6 +168,9 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
     for job in _all_jobs(store, status="done", label_set=True):
         audio = recording(job)
         record_id = job.input.get("record_id")
+        report = read_report(job.result)[0] if job.result is not None else None
+        result = json.dumps(report, allow_nan=False, separators=(",", ":")).encode()
+        artifacts.append(ArtifactSource(f"result-{len(sessions) + 1}", result, RESULT_MEDIA_TYPE))
         sessions.append(
             {
                 "session": {
@@ -173,9 +178,9 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
                     "label": job.label,
                     "filename": job.filename,
                     "timestamp": job.created_at,
-                    "result": read_report(job.result)[0] if job.result is not None else None,
                     "has_audio": audio is not None,
                 },
+                "resultId": artifacts[-1].id,
                 "audioId": audio[0] if audio else None,
                 "audioType": audio[1] if audio else None,
                 "models": [],

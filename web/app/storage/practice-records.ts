@@ -6,7 +6,7 @@ import { ApplicationError, validate } from '../application/contracts';
 import { canonicalDefinition } from '../application/targets';
 import type { Contracts } from '../application/contracts';
 import { request, transaction } from './database';
-import { validateJson } from './interchange';
+import { validateJson } from './archive-format';
 import type { BrowserStore, StoredJob, StoredSession } from './types';
 import { RECORD_KEY_PREFIX, normalizePracticeRecord } from './types';
 

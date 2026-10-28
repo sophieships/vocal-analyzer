@@ -1,6 +1,6 @@
 // Imports the backup file named by argv[2] into a fresh browser store and prints what the store
 // then holds as JSON. tests/test_web/test_backup_export.py runs it on a backup the installed app
-// exported, so the browser version's own reader (web/app/storage/interchange.ts) judges the file.
+// exported, so the browser version's own reader (web/app/storage/archive-format.ts) judges the file.
 import { readFileSync } from 'node:fs';
 import { setup } from './browser-store-fixture';
 

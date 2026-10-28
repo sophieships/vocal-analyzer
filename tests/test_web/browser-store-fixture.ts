@@ -6,6 +6,7 @@ import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { validate } from '../../web/app/application/contracts';
 import { sha256 } from '../../web/app/storage/blobs';
+import catalogs from '../../web/app/application/catalog.json';
 
 export class MemoryBlobs implements BlobRepository {
   files = new Map<string, Blob>();
@@ -28,20 +29,49 @@ export async function setup() {
   return { store, blobs, options, advance: (delta: number) => { now += delta; } };
 }
 
-export async function rewriteArchive(blob: Blob, change: (manifest: any) => void,
-  encode: (manifest: any) => string = JSON.stringify): Promise<Blob> {
+async function manifestOf(blob: Blob): Promise<{ manifest: any; end: number }> {
   const size = new DataView(await blob.slice(8, 12).arrayBuffer()).getUint32(0, false);
   const envelope = JSON.parse(await blob.slice(12, 12 + size).text());
-  const manifest = JSON.parse(envelope.body);
-  change(manifest);
-  const body = encode(manifest);
+  return { manifest: JSON.parse(envelope.body), end: 12 + size };
+}
+
+async function archiveOf(body: string, artifacts: Blob[]): Promise<Blob> {
   const next = new Blob([JSON.stringify({ body, sha256: await sha256(new Blob([body])) })]);
   const length = new Uint8Array(4);
   new DataView(length.buffer).setUint32(0, next.size, false);
-  return new Blob(['VABAK001', length, next, blob.slice(12 + size)]);
+  return new Blob(['VABAK001', length, next, ...artifacts]);
+}
+
+export async function rewriteArchive(blob: Blob, change: (manifest: any) => void,
+  encode: (manifest: any) => string = JSON.stringify): Promise<Blob> {
+  const { manifest, end } = await manifestOf(blob);
+  change(manifest);
+  return archiveOf(encode(manifest), [blob.slice(end)]);
+}
+
+/** A version-4 backup written the way version 3 wrote it: each report inline in its session row. */
+export async function asVersion3(blob: Blob): Promise<Blob> {
+  const { manifest, end } = await manifestOf(blob);
+  const reports = new Map<string, unknown>();
+  const recordings: Blob[] = [];
+  let offset = end;
+  manifest.artifacts = (manifest.artifacts as Array<{ id: string; byteLength: number; mediaType: string }>).filter(artifact => {
+    const bytes = blob.slice(offset, offset += artifact.byteLength);
+    if (artifact.mediaType !== 'application/json') recordings.push(bytes);
+    else reports.set(artifact.id, bytes);
+    return artifact.mediaType !== 'application/json';
+  });
+  for (const row of manifest.sessions) {
+    row.session.result = JSON.parse(await (reports.get(row.resultId) as Blob).text());
+    delete row.resultId;
+  }
+  manifest.version = 3;
+  return archiveOf(JSON.stringify(manifest), recordings);
 }
 
 export const provenance: AnalysisProvenance = { settings: {}, config: { goal_profile: 'feminine' }, profile: { key: 'feminine' }, runtime: { id: 'praat', version: '1' }, models: [] };
+// A job's provenance carries the config and preferences a retry analyzes with.
+export const jobProvenance: AnalysisProvenance = { ...provenance, config: catalogs.config, profile: { key: 'feminine', preferences: { schema_version: 2 } } };
 export const report = validate('AnalysisReport', {
   analysis: {
     audio_info: { duration_seconds: 1, sample_rate: 16000, num_channels: 1, file_path: 'voice.wav' },
