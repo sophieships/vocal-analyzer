@@ -31,7 +31,9 @@ class RemovedCounts(BaseDTO):
 
 
 class RestoreUndoView(BaseDTO):
-    """What undo removed; preferences and settings are back to their values before the
-    restore."""
+    """What undo removed. Preferences and settings are back to their values before the
+    restore, except a file changed since the restore, which is kept."""
 
     removed: RemovedCounts
+    #: ``preferences.json`` or ``config.toml`` when it changed after the restore and was kept.
+    kept: tuple[str, ...]

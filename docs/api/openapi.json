@@ -2083,14 +2083,22 @@
       },
       "RestoreUndoView": {
         "additionalProperties": false,
-        "description": "What undo removed; preferences and settings are back to their values before the\nrestore.",
+        "description": "What undo removed. Preferences and settings are back to their values before the\nrestore, except a file changed since the restore, which is kept.",
         "properties": {
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
           "removed": {
             "$ref": "#/components/schemas/RemovedCounts"
           }
         },
         "required": [
-          "removed"
+          "removed",
+          "kept"
         ],
         "title": "RestoreUndoView",
         "type": "object"
@@ -3422,7 +3430,7 @@
     },
     "/api/v1/backup/restore/undo": {
       "post": {
-        "description": "Undo the last restore: remove what it added and put preferences and settings back\nas they were. 404 ``restore_undo_unavailable`` when there is nothing to undo.",
+        "description": "Undo the last restore: remove what it added and put preferences and settings back\nas they were. A settings file changed since the restore is kept and named in ``kept``.\n404 ``restore_undo_unavailable`` when there is nothing to undo.",
         "operationId": "undo_restore_api_v1_backup_restore_undo_post",
         "responses": {
           "200": {

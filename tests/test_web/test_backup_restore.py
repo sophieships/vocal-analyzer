@@ -205,12 +205,29 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         undo = client.post("/api/v1/backup/restore/undo")
         assert undo.status_code == 200
         assert undo.json() == {
-            "removed": {"recordings": 2, "practice_records": 1, "speaker_references": 1}
+            "removed": {"recordings": 2, "practice_records": 1, "speaker_references": 1},
+            "kept": [],
         }
         assert _state(here) == before
         assert client.post("/api/v1/backup/restore/undo").json()["code"] == (
             "restore_undo_unavailable"
         )
+
+
+def test_undo_keeps_a_setting_changed_after_the_restore(setup) -> None:
+    backup, _, _ = setup
+    with TestClient(create_app()) as client:
+        before = client.get("/api/v1/preferences").json()["target_overrides"]
+        assert _restore(client, backup).status_code == 200
+        changed = client.put("/api/v1/config", json={"goal_profile": "androgynous_reference"})
+        assert changed.status_code == 200
+
+        undo = client.post("/api/v1/backup/restore/undo")
+        assert undo.status_code == 200
+        assert undo.json()["kept"] == ["config.toml"]
+        # The later change stays; the preferences the restore replaced are put back.
+        assert client.get("/api/v1/config").json()["goal_profile"] == "androgynous_reference"
+        assert client.get("/api/v1/preferences").json()["target_overrides"] == before
 
 
 def test_a_dry_run_reports_the_restore_and_changes_nothing(setup) -> None:

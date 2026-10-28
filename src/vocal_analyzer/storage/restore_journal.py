@@ -2,8 +2,11 @@
 
 ``last-restore.json`` in the data root lists what the restore added and holds the text that
 ``preferences.json`` and ``config.toml`` had before it. It is written with status
-``applying`` before the first change and ``applied`` after the last, so a restore that
-stopped part way is still undone in full. A new restore replaces it; undoing removes it.
+``applying`` before the first change, so a restore that stopped part way is still undone in
+full, and with status ``applied`` after the last change, together with the text the restore
+left in each settings file. Undo puts a settings file back only while it still has that
+text, so a change made after the restore is kept. A new restore replaces the journal; undoing
+removes it.
 """
 
 from __future__ import annotations
@@ -21,10 +24,12 @@ JournalStatus = Literal["applying", "applied"]
 
 @dataclass(frozen=True)
 class FileSnapshot:
-    """A settings file's text before the restore; ``None`` when the file did not exist."""
+    """A settings file's text before the restore, and once the restore is applied its text
+    after it; ``None`` when the file did not exist."""
 
     path: str
     text: str | None
+    after: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,7 +49,9 @@ class RestoreJournal:
             "jobs": list(self.jobs),
             "practice_records": list(self.practice_records),
             "references": [list(item) for item in self.references],
-            "files": [{"path": item.path, "text": item.text} for item in self.files],
+            "files": [
+                {"path": item.path, "text": item.text, "after": item.after} for item in self.files
+            ],
         }
 
     @classmethod
@@ -58,7 +65,10 @@ class RestoreJournal:
             jobs=tuple(str(item) for item in data["jobs"]),
             practice_records=tuple(str(item) for item in data["practice_records"]),
             references=tuple((str(name), str(created)) for name, created in data["references"]),
-            files=tuple(FileSnapshot(str(item["path"]), item["text"]) for item in data["files"]),
+            files=tuple(
+                FileSnapshot(str(item["path"]), item["text"], item["after"])
+                for item in data["files"]
+            ),
         )
 
 
@@ -73,13 +83,18 @@ def snapshot(path: Path) -> FileSnapshot:
         return FileSnapshot(str(path), None)
 
 
-def put_back(item: FileSnapshot) -> None:
-    """Write a settings file back to the text it had, or remove it if it did not exist."""
+def put_back(item: FileSnapshot, *, applied: bool) -> bool:
+    """Write a settings file back to the text it had before the restore, or remove it if it
+    did not exist. After an ``applied`` restore, a file that no longer has the text the
+    restore left was changed since, so it is kept and ``False`` is returned."""
     path = Path(item.path)
+    if applied and snapshot(path).text != item.after:
+        return False
     if item.text is None:
         path.unlink(missing_ok=True)
     else:
         atomic_write_text(path, item.text)
+    return True
 
 
 def write_journal(data_root: Path, journal: RestoreJournal) -> None:

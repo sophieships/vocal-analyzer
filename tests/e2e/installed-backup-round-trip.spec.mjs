@@ -94,6 +94,6 @@ test('a backup goes from the browser version to the installed app and back', asy
   await context.close();
 
   const undone = await request.post(`${installed}/api/v1/backup/restore/undo`);
-  expect(await undone.json()).toEqual({ removed: { recordings: 1, practice_records: 0, speaker_references: 0 } });
+  expect(await undone.json()).toEqual({ removed: { recordings: 1, practice_records: 0, speaker_references: 0 }, kept: [] });
   expect((await (await request.get(`${installed}/api/v1/sessions`)).json()).items).toEqual([]);
 });

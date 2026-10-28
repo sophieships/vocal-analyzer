@@ -402,7 +402,7 @@ def _undo() -> dict[str, Any]:
         journal = restore_journal.read_journal(store.root)
         if journal is None:
             raise _api_error(CODE_RESTORE_UNDO_UNAVAILABLE, "There is no restore to undo.", 404)
-        return {"removed": undo_journal(journal, store)}
+        return undo_journal(journal, store)
     except PracticeHistoryUnreadableError as exc:
         raise _api_error(CODE_PRACTICE_HISTORY_UNREADABLE, str(exc), 503) from exc
     except (OSError, sqlite3.Error, ValueError) as exc:
@@ -415,7 +415,8 @@ def _undo() -> dict[str, Any]:
 @backup_router.post("/backup/restore/undo", response_model=RestoreUndoView)
 async def undo_restore() -> dict[str, Any]:
     """Undo the last restore: remove what it added and put preferences and settings back
-    as they were. 404 ``restore_undo_unavailable`` when there is nothing to undo."""
+    as they were. A settings file changed since the restore is kept and named in ``kept``.
+    404 ``restore_undo_unavailable`` when there is nothing to undo."""
     acquire_backup_lock()
     try:
         return await asyncio.to_thread(_undo)

@@ -7,8 +7,8 @@ settings (goal, gender coding, analysis defaults) are the only things it replace
 
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
-fails, what was added is removed again and the settings files are put back, which is also
-what undo does afterwards.
+fails, what was added is removed again and the settings files are put back. Undo does the
+same afterwards, except that it keeps a settings file changed since the restore.
 """
 
 from __future__ import annotations
@@ -365,8 +365,10 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
         save_config(plan.config)
 
 
-def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, int]:
-    """Remove what ``journal`` says the restore added and put the settings files back."""
+def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
+    """Remove what ``journal`` says the restore added and put back each settings file that
+    still has the text the restore left. Returns the counts removed and the names of the
+    settings files kept."""
     removed = dict.fromkeys(("recordings", "practice_records", "speaker_references"), 0)
     for job_id in journal.jobs:
         removed["recordings"] += store.delete(job_id)
@@ -376,10 +378,14 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, int]:
     for name, created_at in journal.references:
         if (name, created_at) in known:
             removed["speaker_references"] += delete_enrollment(name)
-    for item in journal.files:
-        restore_journal.put_back(item)
+    applied = journal.status == "applied"
+    kept = [
+        Path(item.path).name
+        for item in journal.files
+        if not restore_journal.put_back(item, applied=applied)
+    ]
     restore_journal.clear_journal(store.root)
-    return removed
+    return {"removed": removed, "kept": kept}
 
 
 def recover_stopped_restore(store: JobStore) -> None:
@@ -406,7 +412,11 @@ def apply_restore(plan: RestorePlan, store: JobStore) -> None:
     restore_journal.write_journal(store.root, journal)
     try:
         _apply(plan, store)
-        restore_journal.write_journal(store.root, replace(journal, status="applied"))
+        after = tuple(
+            replace(item, after=restore_journal.snapshot(Path(item.path)).text)
+            for item in journal.files
+        )
+        restore_journal.write_journal(store.root, replace(journal, status="applied", files=after))
     except BaseException:
         logger.exception("Backup restore failed; removing what it added.")
         undo_journal(journal, store)

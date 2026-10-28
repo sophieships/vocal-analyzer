@@ -47,6 +47,8 @@ To undo the last restore, which removes what it added and puts your preferences 
 curl -X POST http://127.0.0.1:8642/api/v1/backup/restore/undo
 ```
 
+If you changed your preferences or settings after the restore, undo keeps your change and names the file it kept (`kept`).
+
 A server with an access key needs it on these requests, in an `X-Vocal-Auth` header ([Remote access](/docs/remote-access)).
 
 To copy everything instead, including `config.toml`, copy the data and config folders while the server is stopped. Named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
