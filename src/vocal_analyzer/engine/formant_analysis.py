@@ -120,12 +120,11 @@ def _select_formant_analysis_corridor(
     identity-continuity cost (``formant_scoring.FORMANT_IDENTITY_WEIGHT``) against the
     consensus of the plausible coarse candidates' track medians, plus a
     bandwidth cost (``formant_scoring.FORMANT_BANDWIDTH_WEIGHT``) for an F1-F3 slot filled by a
-    broad surplus pole (#749). If every plausible coarse candidate has an F2
-    or F3 bandwidth above the existing limit, the search also evaluates one
+    broad surplus pole (#749). If the original order's coarse winner has an
+    F1-F3 bandwidth above the existing limit, the search also evaluates one
     fewer pole pair. Each order refines against its own coarse consensus and
-    retains all its candidates. The final comparison uses one consensus
-    recomputed over both orders' coarse candidates, so every compared cost uses
-    the same reference. Candidates that fail
+    retains all its candidates. Final identity costs use each candidate's own
+    order's plausible coarse consensus. Candidates that fail
     ``formant_scoring._is_plausible_track`` are excluded from ranking (#476, #421). If no
     scored candidate is plausible, the search ranks all of them by roughness
     alone and logs a warning rather than failing. Candidates are ranked by
@@ -133,6 +132,7 @@ def _select_formant_analysis_corridor(
     the lower ceiling and then the original order.
     """
     scored: dict[tuple[int, int], formant_scoring._CorridorCandidate | None] = {}
+    consensus_by_order: dict[int, formant_scoring.FormantMedians | None] = {}
 
     def evaluate(order: int, index: int) -> None:
         """Burg-analyse and score one model order and grid ceiling (memoized).
@@ -196,9 +196,7 @@ def _select_formant_analysis_corridor(
             plausible=plausible,
         )
 
-    def rank(
-        keys: Iterable[tuple[int, int]], consensus: formant_scoring.FormantMedians | None
-    ) -> tuple[int, int] | None:
+    def rank(keys: Iterable[tuple[int, int]]) -> tuple[int, int] | None:
         """Return the best scored model order and grid index among *keys*, or None.
 
         Plausible candidates rank by roughness plus identity and bandwidth;
@@ -213,7 +211,7 @@ def _select_formant_analysis_corridor(
             return min(
                 plausible,
                 key=lambda item: (
-                    formant_scoring._ranking_cost(item[1], consensus),
+                    formant_scoring._ranking_cost(item[1], consensus_by_order[item[0][0]]),
                     item[0][1],
                     -item[0][0],
                 ),
@@ -231,29 +229,28 @@ def _select_formant_analysis_corridor(
     orders = [max_number_of_formants]
     for index in coarse_indices:
         evaluate(max_number_of_formants, index)
-    plausible_coarse = [
-        candidate for candidate in scored.values() if candidate is not None and candidate.plausible
-    ]
-    if plausible_coarse and all(
-        any(
-            width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
-            for width in candidate.track.bandwidths[1:]
-        )
-        for candidate in plausible_coarse
+    consensus_by_order[max_number_of_formants] = formant_scoring._consensus_medians(
+        [candidate for candidate in scored.values() if candidate is not None]
+    )
+    coarse_best = rank(scored)
+    coarse_winner = scored[coarse_best] if coarse_best is not None else None
+    if coarse_winner is not None and any(
+        width > formant_scoring.FORMANT_BANDWIDTH_LIMIT_HZ
+        for width in coarse_winner.track.bandwidths
     ):
         orders.append(max_number_of_formants - 1)
 
     for order in orders:
         for index in coarse_indices:
             evaluate(order, index)
-        consensus = formant_scoring._consensus_medians(
+        consensus_by_order[order] = formant_scoring._consensus_medians(
             [
                 candidate
                 for index in coarse_indices
                 if (candidate := scored[(order, index)]) is not None
             ]
         )
-        coarse_best = rank(((order, index) for index in coarse_indices), consensus)
+        coarse_best = rank((order, index) for index in coarse_indices)
         if coarse_best is not None:
             # Refine pass: score the un-sampled 250 Hz neighbours that bracket
             # this order's coarse winner.
@@ -266,14 +263,7 @@ def _select_formant_analysis_corridor(
             for index in range(ceiling_count):
                 evaluate(order, index)
 
-    consensus = formant_scoring._consensus_medians(
-        [
-            candidate
-            for (_, index), candidate in scored.items()
-            if index in coarse_indices and candidate is not None
-        ]
-    )
-    best_index = rank(scored, consensus)
+    best_index = rank(scored)
     if best_index is None:
         logger.warning(
             "Corridor ceiling search failed for all %d candidates.",
@@ -292,7 +282,9 @@ def _select_formant_analysis_corridor(
     best = scored[best_index]
     assert best is not None
     identity = (
-        formant_scoring._identity_cost(best.track.medians, consensus) if best.plausible else 0.0
+        formant_scoring._identity_cost(best.track.medians, consensus_by_order[best_index[0]])
+        if best.plausible
+        else 0.0
     )
     bandwidth = formant_scoring._bandwidth_cost(best.track.bandwidths) if best.plausible else 0.0
     logger.info(

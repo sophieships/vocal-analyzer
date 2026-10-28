@@ -54,14 +54,16 @@ def test_uniformly_wide_bandwidths_leave_the_choice_to_roughness(
     assert selection.formant_ceiling_hz == 5500.0
 
 
-@pytest.mark.parametrize("broad_slot", [1, 2], ids=["f2", "f3"])
-def test_corridor_reduces_order_when_every_plausible_coarse_fit_has_a_broad_slot(
+@pytest.mark.parametrize("broad_slot", [0, 1, 2], ids=["f1", "f2", "f3"])
+def test_corridor_reduces_order_when_coarse_winner_has_a_broad_slot(
     monkeypatch: pytest.MonkeyPatch, broad_slot: int
 ):
     table = {ceiling: (0.0, (500.0, 1400.0, 2600.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
     widths = [100.0, 100.0, 100.0]
     widths[broad_slot] = 1200.0
     bandwidths = {ceiling: tuple(widths) for ceiling in CORRIDOR_CEILINGS_HZ}
+    table[5000] = (10.0, (500.0, 1400.0, 2600.0))
+    bandwidths[5000] = (100.0, 100.0, 100.0)
     table[6500] = (0.0, (500.0, 1400.0, 1500.0))
     bandwidths[6500] = (100.0, 100.0, 100.0)
     reduced = {
@@ -83,13 +85,12 @@ def test_corridor_reduces_order_when_every_plausible_coarse_fit_has_a_broad_slot
 @pytest.mark.parametrize(
     "widths, narrow_coarse",
     [
-        ((1200.0, 100.0, 100.0), False),
-        ((100.0, 600.0, 600.0), False),
+        ((600.0, 600.0, 600.0), False),
         ((100.0, 1200.0, 100.0), True),
     ],
-    ids=["broad-f1-only", "at-limit", "one-narrow-coarse-fit"],
+    ids=["at-limit", "narrow-coarse-winner"],
 )
-def test_corridor_keeps_original_order_without_uniform_broad_f2_or_f3(
+def test_corridor_keeps_original_order_when_coarse_winner_has_no_broad_slot(
     monkeypatch: pytest.MonkeyPatch, widths: tuple[float, float, float], narrow_coarse: bool
 ):
     table = {ceiling: (0.0, (500.0, 1500.0, 2500.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
@@ -133,23 +134,24 @@ def test_corridor_keeps_original_fit_when_reduced_order_ranks_worse(
     assert prepared.formant.max_number_of_formants == 5
 
 
-def test_corridor_compares_model_orders_against_combined_coarse_consensus(
+def test_corridor_ranks_reduced_order_against_its_own_coarse_consensus(
     monkeypatch: pytest.MonkeyPatch,
 ):
     table = {ceiling: (0.0, (400.0, 800.0, 4200.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
     bandwidths = {ceiling: (100.0, 1200.0, 100.0) for ceiling in CORRIDOR_CEILINGS_HZ}
-    reduced = {ceiling: (0.0, (400.0, 3200.0, 4200.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
+    reduced = {ceiling: (1.0, (400.0, 3200.0, 4200.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
+    reduced[4500] = (0.0, (400.0, 800.0, 4200.0))
+    reduced[5250] = (0.5, (400.0, 3200.0, 4200.0))
 
     selection, _ = _search_scored_table(monkeypatch, table, bandwidths, reduced_table=reduced)
 
     assert selection is not None
     assert selection.formant.max_number_of_formants == 4
-    # Equal coarse groups give an F2 consensus of 1600 Hz; both groups are a
-    # factor 2 away, or 1.6 after the 1.25 identity tolerance.
-    assert selection.identity == pytest.approx(12 * np.log(1.6) ** 2)
+    assert selection.formant_ceiling_hz == 5250.0
+    assert selection.identity == 0.0
 
 
-def test_corridor_retains_original_refinement_when_combined_consensus_moves(
+def test_corridor_ranks_original_order_against_its_own_coarse_consensus(
     monkeypatch: pytest.MonkeyPatch,
 ):
     table = {ceiling: (10.0, (400.0, 800.0, 3000.0)) for ceiling in CORRIDOR_CEILINGS_HZ}
@@ -164,7 +166,7 @@ def test_corridor_retains_original_refinement_when_combined_consensus_moves(
 
     assert selection is not None
     assert selection.formant.max_number_of_formants == 5
-    assert selection.formant_ceiling_hz == 5250.0
+    assert selection.formant_ceiling_hz == 5000.0
     assert selection.identity == 0.0
 
 
