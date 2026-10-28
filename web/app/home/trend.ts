@@ -94,7 +94,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     const times = drawn.map(p => Date.parse(p.t));
     const near = band ? bandReading(metric, null, band, channel.unit, { marginSt: input.nearMargins[metric] }).near : null;
     body = trendChart({
-      metric, recordings, practice, band, format,
+      metric, recordings, practice, band, format, dateLabel: F.dateLabel,
       label: channel.label + ' trend' + (band ? ', against your band ' + format(cm ? band.high : band.low) + '–' + format(cm ? band.low : band.high) + ' ' + unit : ''),
       domain: similarity ? toDomain(M.similarityDomain(drawn.map(p => p.v))) : trendDomain(drawn.map(p => p.v), band, near),
       time: days === null ? { from: Math.min(...times), to: Math.max(...times) } : { from: input.now - days * DAY_MS, to: input.now },

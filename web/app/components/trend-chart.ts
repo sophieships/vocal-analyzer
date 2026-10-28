@@ -7,7 +7,6 @@
  * phone: first at WIDTH, then again by a ResizeObserver once layout gives it a width (jsdom has
  * none, so it stays WIDTH wide there).
  */
-import * as F from '../recordings-format';
 import { svgEl } from '../shared/dom-helpers';
 import { place, type Domain } from './band-domain';
 import { bandLaneSvg } from './band-lane';
@@ -28,6 +27,8 @@ export interface TrendChartProps {
   band: Range | null;
   /** An axis number, without its unit. */
   format(value: number): string;
+  /** A date on the time axis, from ms since the epoch; null draws no label. */
+  dateLabel(ms: number): string | null;
 }
 
 const WIDTH = 736, PAD_RIGHT = 44, PAD_TOP = 8, PAD_BOTTOM = 28;
@@ -76,7 +77,7 @@ function draw(props: TrendChartProps, W: number): SVGSVGElement {
   edges.filter((v, i) => edges.indexOf(v) === i).forEach(v => {
     svg.append(text('va-trend-chart__value', W - 4, y(v) + 4, props.format(v)));
   });
-  const fromText = F.dateLabel(from), toText = F.dateLabel(to);
+  const fromText = props.dateLabel(from), toText = props.dateLabel(to);
   if (fromText) svg.append(text('va-trend-chart__date', 0, H - 8, fromText));
   if (toText && to !== from) svg.append(text('va-trend-chart__date va-trend-chart__date--end', plotW, H - 8, toText));
   plot(svg, props.practice, 'practice', x, y, props.domain);
