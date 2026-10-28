@@ -45,7 +45,7 @@ from vocal_analyzer.web.realtime_start import (
     record_id_from_start_message,
     settings_from_start_message,
 )
-from vocal_analyzer.web.security import is_same_origin_websocket, websocket_secret_matches
+from vocal_analyzer.web.security import is_same_origin, websocket_secret_matches
 
 realtime_router = APIRouter()
 realtime_session_manager = RealtimeSessionManager()
@@ -175,11 +175,8 @@ async def realtime_websocket(websocket: WebSocket) -> None:
     # subprotocol; nothing is allocated or read until the check below passes.
     await websocket.accept(subprotocol="vocal-realtime" if "vocal-realtime" in protocols else None)
     secret = getattr(websocket.app.state, "shared_secret", None)
-    if secret is not None and (
-        not websocket_secret_matches(protocols, secret)
-        or not is_same_origin_websocket(
-            websocket.headers.get("origin"), websocket.headers.get("host")
-        )
+    if not is_same_origin(websocket.headers.get("origin"), websocket.headers.get("host")) or (
+        secret is not None and not websocket_secret_matches(protocols, secret)
     ):
         await websocket.close(code=1008)
         return

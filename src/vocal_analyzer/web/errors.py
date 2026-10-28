@@ -169,6 +169,8 @@ CODE_PRACTICE_RECORD_DELETED = "practice_record_deleted"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
 CODE_AUTH_REQUIRED = "auth_required"
 CODE_AUTH_INVALID = "auth_invalid"
+# Always on: an API write from another origin's page (see web.security).
+CODE_CROSS_SITE_REQUEST = "cross_site_request"
 
 # 5xx
 CODE_SYNTHESIS_UNAVAILABLE = "synthesis_unavailable"

@@ -1,6 +1,7 @@
-"""Tests for the optional shared-secret hardening of mutating API routes.
+"""Tests for the request guards on mutating API routes.
 
-Covers the three behaviours the remote-exposure hardening promises:
+Covers the always-on same-origin write guard, and the three behaviours the
+remote-exposure hardening promises:
 
 - secret unset (the localhost default) → every route behaves exactly as today;
 - secret set → mutating routes reject a missing/wrong key and accept the right
@@ -25,7 +26,7 @@ from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.security import (
     AUTH_HEADER,
     is_mutating_api_request,
-    is_same_origin_websocket,
+    is_same_origin,
     load_shared_secret,
     secret_matches,
 )
@@ -70,16 +71,16 @@ def test_load_shared_secret_env(monkeypatch: pytest.MonkeyPatch) -> None:
     assert load_shared_secret() == "s3cret", "value is stripped"
 
 
-def test_is_same_origin_websocket() -> None:
+def test_is_same_origin() -> None:
     # Non-browser clients omit Origin.
-    assert is_same_origin_websocket(None, "host") is True
+    assert is_same_origin(None, "host") is True
     # Same-origin browser page.
-    assert is_same_origin_websocket("https://host.ts.net", "host.ts.net") is True
-    assert is_same_origin_websocket("http://localhost:8642", "localhost:8642") is True
+    assert is_same_origin("https://host.ts.net", "host.ts.net") is True
+    assert is_same_origin("http://localhost:8642", "localhost:8642") is True
     # Cross-site page.
-    assert is_same_origin_websocket("https://evil.example", "host.ts.net") is False
+    assert is_same_origin("https://evil.example", "host.ts.net") is False
     # Opaque origin (sandboxed iframe).
-    assert is_same_origin_websocket("null", "host.ts.net") is False
+    assert is_same_origin("null", "host.ts.net") is False
 
 
 @pytest.mark.parametrize("secret", [None, SECRET])
@@ -147,6 +148,65 @@ def test_secret_unset_auth_status_reports_not_required() -> None:
         resp = client.get("/api/v1/auth")
         assert resp.status_code == 200
         assert resp.json() == {"required": False}
+
+
+# ── always on: writes from another origin are refused ───────────────────────
+
+
+@pytest.mark.parametrize("method", MUTATING_METHODS)
+@pytest.mark.parametrize("origin", ["https://evil.example", "http://localhost:3000", "null"])
+def test_cross_site_write_refused_without_a_secret(
+    method: str, origin: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    with TestClient(create_app()) as client:
+        resp = client.request(method, "/api/v1/nonexistent", headers={"Origin": origin})
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "cross_site_request"
+
+
+@pytest.mark.parametrize("method", MUTATING_METHODS)
+@pytest.mark.parametrize("headers", [{}, {"Origin": "http://testserver"}])
+def test_same_origin_or_originless_write_reaches_routing(
+    method: str, headers: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    with TestClient(create_app()) as client:
+        resp = client.request(method, "/api/v1/nonexistent", headers=headers)
+        # Routing answers for the made-up path (405: only the static GET route matches).
+        assert resp.status_code == 405
+
+
+def test_cross_site_config_write_leaves_the_config_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("VOCAL_WEB_SECRET", raising=False)
+    evil = {"Origin": "https://evil.example"}
+    with TestClient(create_app()) as client:
+        before = client.get("/api/v1/config").json()["goal_profile"]
+        refused = client.put(
+            "/api/v1/config", json={"goal_profile": "masculine_reference"}, headers=evil
+        )
+        assert refused.status_code == 403
+        # Reads stay open to any origin.
+        assert client.get("/api/v1/config", headers=evil).json()["goal_profile"] == before
+        allowed = client.put(
+            "/api/v1/config",
+            json={"goal_profile": "masculine_reference"},
+            headers={"Origin": "http://testserver"},
+        )
+        assert allowed.status_code == 200
+        assert client.get("/api/v1/config").json()["goal_profile"] == "masculine_reference"
+
+
+def test_cross_site_write_refused_even_with_the_access_key() -> None:
+    with TestClient(create_app(shared_secret=SECRET)) as client:
+        resp = client.post(
+            "/api/v1/nonexistent",
+            headers={AUTH_HEADER: SECRET, "Origin": "https://evil.example"},
+        )
+        assert resp.status_code == 403
+        assert resp.json()["code"] == "cross_site_request"
 
 
 # ── secret set: mutating routes are gated ───────────────────────────────────

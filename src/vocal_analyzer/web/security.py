@@ -1,22 +1,25 @@
-"""Optional shared-secret hardening for remote (tailscale) exposure.
+"""Request guards: same-origin writes always, and a shared secret for remote exposure.
 
-Localhost runs zero-config: with the secret unset (the default) nothing here
-changes behaviour. It exists for the documented ``tailscale serve`` deployment
+The localhost server has no authentication, so its one always-on guard is about browsers:
+a page on another site can send a ``multipart/form-data`` or bodyless ``POST`` to
+``127.0.0.1`` without a CORS preflight. Every write under ``/api/`` (POST, PUT, PATCH,
+DELETE) whose ``Origin`` header names another origin than the request's ``Host`` is refused
+with ``403 cross_site_request``. The realtime WebSocket refuses a
+cross-origin handshake the same way (``realtime_api.py``, close code 1008). Browsers send
+``Origin`` on every such request and handshake; the CLI, tests and ``curl`` send none and pass.
+Behind ``tailscale serve`` and the Vite dev proxy the ``Host`` header is the page's own, so the
+app's pages pass too.
+
+The shared secret exists for the documented ``tailscale serve`` deployment
 (``docs/user/en/remote-access.md``), where the app is reachable at a known
 tailnet hostname and the loopback-only bind is no longer the whole story.
-
 Two cheap, independent defences, both gated on the secret being configured:
 
 - **Mutating HTTP routes** (POST/PUT/PATCH/DELETE under ``/api/``) require the
-  ``X-Vocal-Auth`` header to carry the secret, compared in constant time. This
-  closes the CSRF hole called out in the review: ``multipart/form-data`` is a
-  CORS-*simple* content type, so a malicious page could otherwise fire a
-  no-preflight ``POST /api/v1/jobs`` at the tailnet host. Requiring a custom
-  header forces a CORS preflight the app never satisfies, and the secret
-  authenticates non-browser callers on the tailnet. Read-only routes stay open.
+  ``X-Vocal-Auth`` header to carry the secret, compared in constant time. The
+  secret authenticates non-browser callers on the tailnet. Read-only routes stay open.
 
-- **The realtime WebSocket** requires the key in a credential subprotocol
-  and enforces same-origin admission for browser clients.
+- **The realtime WebSocket** requires the key in a credential subprotocol.
 
 The secret is read from the ``VOCAL_WEB_SECRET`` environment variable rather
 than ``config.toml``: it is a credential, and the deployment already installs
@@ -42,6 +45,7 @@ from starlette.responses import Response
 from vocal_analyzer.web.errors import (
     CODE_AUTH_INVALID,
     CODE_AUTH_REQUIRED,
+    CODE_CROSS_SITE_REQUEST,
     ApiError,
     api_error_response,
 )
@@ -119,12 +123,13 @@ def is_mutating_api_request(method: str, path: str) -> bool:
     return method.upper() in MUTATING_METHODS and path.startswith(API_PATH_PREFIX)
 
 
-def is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
-    """Whether a WebSocket handshake may proceed under the origin allowlist.
+def is_same_origin(origin: str | None, host: str | None) -> bool:
+    """Whether a write request or WebSocket handshake comes from the app's own origin.
 
     - No ``Origin`` header → allow. Non-browser clients (the CLI, tests,
-      ``websockets``) omit it; browsers always send it on a WS handshake, so
-      only a first-party page reaches the equality branches.
+      ``websockets``, ``curl``) omit it; browsers always send it on a WS handshake
+      and on a POST, PUT, PATCH or DELETE, so only a first-party page reaches the
+      equality branches.
     - ``Origin`` host:port equals the request ``Host`` → allow (same-origin,
       including behind ``tailscale serve`` which forwards the tailnet Host).
     - Anything else (a cross-site page, or an opaque ``"null"`` origin) → deny.
@@ -135,6 +140,27 @@ def is_same_origin_websocket(origin: str | None, host: str | None) -> bool:
     if not origin_netloc:
         return False
     return bool(host and origin_netloc == host)
+
+
+def add_same_origin_write_guard(app: FastAPI) -> None:
+    """Refuse API writes that a page on another origin sent (``403 cross_site_request``)."""
+
+    @app.middleware("http")
+    async def _same_origin_write_guard(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        if is_mutating_api_request(request.method, request.url.path) and not is_same_origin(
+            request.headers.get("origin"), request.headers.get("host")
+        ):
+            return api_error_response(
+                ApiError(
+                    code=CODE_CROSS_SITE_REQUEST,
+                    message="Write requests are accepted only from this app's own pages.",
+                    status=403,
+                )
+            )
+        return await call_next(request)
 
 
 def add_shared_secret_middleware(app: FastAPI, secret: str) -> None:

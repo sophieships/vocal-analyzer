@@ -1,8 +1,8 @@
-"""The realtime WebSocket origin allowlist (remote-exposure hardening).
+"""The realtime WebSocket origin allowlist and access key.
 
-When the shared secret is configured, the realtime WebSocket accepts a
-handshake only with the access key, from a same-origin page or non-browser client.
-With no secret it stays wide open, preserving the zero-config localhost path.
+The realtime WebSocket always refuses a page on another origin. When the shared
+secret is configured it also needs the access key. With no secret a same-origin
+page or a non-browser client connects with no key (the zero-config localhost path).
 """
 
 from __future__ import annotations
@@ -57,11 +57,21 @@ def _connect_rejected(
     assert excinfo.value.code == 1008
 
 
-def test_secret_disabled_allows_cross_origin() -> None:
-    # No secret: the origin check is inert, so even a cross-site Origin connects
-    # (localhost dev / the existing test clients keep working unchanged).
+@pytest.mark.parametrize("origin", [CROSS_ORIGIN, "null"])
+def test_secret_disabled_rejects_cross_origin(origin: str) -> None:
     with TestClient(create_app(shared_secret=None)) as client:
-        _connect_ok(client, {"origin": CROSS_ORIGIN})
+        _connect_rejected(client, {"origin": origin}, subprotocols=["vocal-realtime"])
+
+
+def test_secret_disabled_allows_same_origin_without_a_key() -> None:
+    with (
+        TestClient(create_app(shared_secret=None)) as client,
+        client.websocket_connect(
+            WS_PATH, headers={"origin": SAME_ORIGIN}, subprotocols=["vocal-realtime"]
+        ) as ws,
+    ):
+        assert ws.accepted_subprotocol == "vocal-realtime"
+        ws.close()
 
 
 def test_secret_enabled_allows_same_origin() -> None:
