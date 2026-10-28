@@ -6,7 +6,7 @@ import type { HomeMetric, MetricRead } from './home-logic';
 import * as SL from './settings-logic';
 import type { Contracts } from './application/contracts';
 
-export interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null}
+interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null}
 export interface Channel {key: string; label: string; unit: string; digits: number; min: number; max: number; target?: string; band?: M.Range}
 
 export function fmt(value: number | null | undefined, digits?: number) {
@@ -56,7 +56,7 @@ export function channelBand(channel: Channel, targets: NonNullable<Contracts['Se
 // passes through unchanged (every other channel always does); vtl_cm is a
 // monotonic-decreasing transform (17500/hz), so the band's endpoints SWAP under
 // the inversion (shared settings-logic.ts resonanceBand).
-export function channelDisplay(channel: Channel, value: number | null | undefined, band: M.Range | null, resonanceUnit: string): ChannelReading {
+function channelDisplay(channel: Channel, value: number | null | undefined, band: M.Range | null, resonanceUnit: string): ChannelReading {
   if (channel.key !== "formant_dispersion" || resonanceUnit !== "vtl_cm") {
     return { value: value, unit: channel.unit, digits: channel.digits, band: band };
   }
@@ -70,7 +70,7 @@ export function channelDisplay(channel: Channel, value: number | null | undefine
 // from the values the tile shows, because vocal-tract length in cm runs
 // opposite to Hz (a reading over the Hz band is under the cm band). null when
 // there is no reading or no band to measure against.
-export function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>, tolerance?: number | null): BandStatus | null {
+function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>, tolerance?: number | null): BandStatus | null {
   if (!channel.target || !rawBand || !d.band) return null;
   var status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target], tolerance);
   if (!status || status.state === "in") return status;

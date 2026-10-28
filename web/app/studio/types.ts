@@ -1,6 +1,5 @@
 import type { AnalysisReport, MetricDisplay, SessionSummary, TimelineData } from '../application/generated';
 export type Band = NonNullable<NonNullable<AnalysisReport["targets"]>[string]>;
-export type SpectrumRange = NonNullable<AnalysisReport["ranges"]>[string];
 export type Targets = NonNullable<AnalysisReport["targets"]>;
 export type Ranges = NonNullable<AnalysisReport["ranges"]>;
 export type Tolerances = NonNullable<AnalysisReport["band_edge_tolerances"]>;
