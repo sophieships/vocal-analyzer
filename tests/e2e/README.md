@@ -56,7 +56,7 @@ that needs to take the site offline starts its own `startPreview` server and clo
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the
 service worker's own requests in Chromium.
 
-`layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
+`layout.spec.mjs`, `shell-layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
 stylesheet, which the jsdom harnesses cannot apply. `redesign-tokens.spec.mjs` checks the computed
 value of every redesign token in both themes, and that the shipped hairline keeps its colour.
 Their tests that need the application to start skip in engines where
