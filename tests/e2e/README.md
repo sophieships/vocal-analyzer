@@ -119,6 +119,8 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
+`installed-backup-round-trip.spec.mjs` starts the installed app from the checkout (`npm run build`, then `uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders), exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
+
 `backup-failed-upload.spec.mjs` uploads a recording that fails to analyze, because the fixture
 runtime has no Pyodide, exports a backup, deletes the application's IndexedDB database and
 recording files, imports the backup, and checks that the recording file and its "Needs attention"

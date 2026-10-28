@@ -63,10 +63,6 @@ class PcmRecorder:
         return self._raw_path
 
     @property
-    def sample_frames(self) -> int:
-        return self._sample_frames
-
-    @property
     def duration_s(self) -> float:
         return self._sample_frames / self.sample_rate_hz
 

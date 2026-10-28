@@ -174,3 +174,8 @@ def delete(conn: sqlite3.Connection, record_id: str) -> bool:
         return False
     conn.execute("INSERT OR IGNORE INTO tombstones VALUES (?)", (record_id,))
     return True
+
+
+def remove(conn: sqlite3.Connection, record_id: str) -> bool:
+    """Remove the record without a tombstone, for undoing the restore that added it."""
+    return bool(conn.execute("DELETE FROM records WHERE record_id = ?", (record_id,)).rowcount)

@@ -288,6 +288,20 @@
         "title": "Body_rerun_session_api_v1_sessions__session_id__jobs_post",
         "type": "object"
       },
+      "Body_restore_backup_api_v1_backup_restore_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_restore_backup_api_v1_backup_restore_post",
+        "type": "object"
+      },
       "Body_upload_audio_api_v1_jobs_post": {
         "properties": {
           "adaptive_pitch": {
@@ -1978,6 +1992,117 @@
         "title": "ReferenceView",
         "type": "object"
       },
+      "RemovedCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "practice_records": {
+            "title": "Practice Records",
+            "type": "integer"
+          },
+          "recordings": {
+            "title": "Recordings",
+            "type": "integer"
+          },
+          "speaker_references": {
+            "title": "Speaker References",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recordings",
+          "practice_records",
+          "speaker_references"
+        ],
+        "title": "RemovedCounts",
+        "type": "object"
+      },
+      "RestoreCounts": {
+        "additionalProperties": false,
+        "properties": {
+          "practice_records": {
+            "title": "Practice Records",
+            "type": "integer"
+          },
+          "sessions": {
+            "title": "Sessions",
+            "type": "integer"
+          },
+          "speaker_references": {
+            "title": "Speaker References",
+            "type": "integer"
+          },
+          "unfinished_analyses": {
+            "title": "Unfinished Analyses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sessions",
+          "unfinished_analyses",
+          "practice_records",
+          "speaker_references"
+        ],
+        "title": "RestoreCounts",
+        "type": "object"
+      },
+      "RestoreSummaryView": {
+        "additionalProperties": false,
+        "description": "What a restore adds, skips as already here, and replaces. With ``dry_run`` nothing\nwas changed; the Confirm sheet shows this before the restore.",
+        "properties": {
+          "added": {
+            "$ref": "#/components/schemas/RestoreCounts"
+          },
+          "backup_version": {
+            "title": "Backup Version",
+            "type": "integer"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "replaced": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Replaced",
+            "type": "array"
+          },
+          "skipped": {
+            "$ref": "#/components/schemas/RestoreCounts"
+          }
+        },
+        "required": [
+          "dry_run",
+          "backup_version",
+          "added",
+          "skipped",
+          "replaced"
+        ],
+        "title": "RestoreSummaryView",
+        "type": "object"
+      },
+      "RestoreUndoView": {
+        "additionalProperties": false,
+        "description": "What undo removed. Preferences and settings are back to their values before the\nrestore, except a file changed since the restore, which is kept.",
+        "properties": {
+          "kept": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept",
+            "type": "array"
+          },
+          "removed": {
+            "$ref": "#/components/schemas/RemovedCounts"
+          }
+        },
+        "required": [
+          "removed",
+          "kept"
+        ],
+        "title": "RestoreUndoView",
+        "type": "object"
+      },
       "SegmentScoreView": {
         "additionalProperties": false,
         "properties": {
@@ -3236,6 +3361,90 @@
           }
         },
         "summary": "Export Backup"
+      }
+    },
+    "/api/v1/backup/restore": {
+      "post": {
+        "description": "Restore a ``.vab`` backup from either build. It adds the sessions, unfinished\nanalyses, practice records and speaker references this app does not have, skips the\nones it has, and replaces preferences and the goal, gender-coding and analysis settings.\n``dry_run`` reports the same without changing anything. A backup from a newer version\nis refused with 422 ``archive_version_unsupported``, an invalid one with 422\n``archive_invalid``; either way nothing changes.",
+        "operationId": "restore_backup_api_v1_backup_restore_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dry_run",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Dry Run",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "duplicates",
+            "required": false,
+            "schema": {
+              "default": "skip",
+              "enum": [
+                "skip",
+                "refuse"
+              ],
+              "title": "Duplicates",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_restore_backup_api_v1_backup_restore_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreSummaryView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore Backup"
+      }
+    },
+    "/api/v1/backup/restore/undo": {
+      "post": {
+        "description": "Undo the last restore: remove what it added and put preferences and settings back\nas they were. A settings file changed since the restore is kept and named in ``kept``.\n404 ``restore_undo_unavailable`` when there is nothing to undo.",
+        "operationId": "undo_restore_api_v1_backup_restore_undo_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreUndoView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Undo Restore"
       }
     },
     "/api/v1/benchmarks/compare": {

@@ -270,3 +270,41 @@ def append_practice_record(
         # An entry this build cannot coerce is replaced by the new take.
         practice_db.put(conn, record.id, record.timestamp, record.to_dict())
     return record, True
+
+
+def coerce_practice_record(value: dict[str, Any]) -> PracticeRecord | None:
+    """A record from a backup's stored value, or ``None`` when it is malformed."""
+    return _coerce(value)
+
+
+def practice_record_ids_taken(ids: list[str], path: Path | None = None) -> set[str]:
+    """Which of ``ids`` are stored or were deleted (a restore adds neither)."""
+    with practice_db.practice_db(path or get_practice_path()) as conn:
+        return {
+            record_id
+            for record_id in ids
+            if practice_db.entry(conn, record_id) is not None
+            or practice_db.is_deleted(conn, record_id)
+        }
+
+
+def add_restored_practice_records(
+    records: list[PracticeRecord], path: Path | None = None
+) -> list[str]:
+    """Store each record whose id is neither stored nor deleted, in one transaction, and
+    return the ids stored."""
+    added: list[str] = []
+    with practice_db.practice_db(path or get_practice_path(), write=True) as conn:
+        for record in records:
+            if practice_db.entry(conn, record.id) is None and not practice_db.is_deleted(
+                conn, record.id
+            ):
+                practice_db.put(conn, record.id, record.timestamp, record.to_dict())
+                added.append(record.id)
+    return added
+
+
+def remove_restored_practice_records(ids: tuple[str, ...], path: Path | None = None) -> int:
+    """Remove records a restore added, without tombstones; returns how many were removed."""
+    with practice_db.practice_db(path or get_practice_path(), write=True) as conn:
+        return sum(practice_db.remove(conn, record_id) for record_id in ids)
