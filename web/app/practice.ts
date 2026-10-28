@@ -1,54 +1,33 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
-import type { AudioArtifact, Subscription } from './application/operations';
 import * as L from './practice-logic';
-import { createTakeContext, segmentMachine, copyExposure, type TakeContext, type SegmentMachine } from './practice/take-context';
-import type { TakeWriter } from './storage/takes';
-import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from './practice-take-log';
 import { registry, type PracticeSlots } from './practice/registry';
 import { createTargetSketch } from './practice/target-sketch';
 import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
-import { recapNumbers } from './practice/recap-numbers';
 import { createLibraryLoader } from './practice/library-loader';
-import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
-import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
-import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
-import { makeGauge, TRACE_LEN } from './practice/live-gauges';
+import type { PracticeState, PracticeUI } from './practice/types';
+import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, updateProvenance } from './practice/goal-bands';
+import type { PracticeSurface, TakeRun } from './practice/surface';
+import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
+import { finishSession, loadPracticeRecords } from './practice/take-finish';
+import { freezeTake, start } from './practice/take-start';
+import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, showGauges, stop, syncTransport } from './practice/transport';
+import { updateBands } from './practice/live-gauges';
+import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gauge-panel';
+import { buildBar, buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
+import { buildAsideHandles, buildHero, buildTraceSection } from './practice/cockpit';
 import { createTakeFigures } from './practice/take-figures';
-import { bandReading } from './band-status';
-import * as SP from './session-plan-logic';
-import { prefs as P, type Preferences } from './prefs';
-import { el, errorMessage, recordingDownloadButton, setClass, setText, svgEl } from './shared/dom-helpers';
-import { confirmRuntimeDownload } from './runtime-consent';
+import { watchSavedAnalysis } from './practice/saved-analysis';
+import { prefs as P } from './prefs';
+import { el } from './shared/dom-helpers';
 import { pageOutline } from './page-outline';
-import { realtimeClient, type RealtimeController } from './realtime-client';
-import { app } from './studio/app';
-import { home } from './home';
-import { studioLibrary } from './studio/studio-library';
-import { jobEvents } from './job-events';
-import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
-import { icon } from './components/icons';
-import { shell } from './shell';
-import { stopIcon } from './practice/icons';
-import { takeActivity } from './take-activity';
-import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
-import { heldRecapLock, holdLock } from './shared/web-locks';
-import { DEFAULT_PRACTICE_LAYOUT, GAUGE_CHOICES } from './practice/layout-choices';
-import { createGaugeDefs, RES_MAX, RES_MIN } from './practice/gauge-defs';
+import { createGaugeDefs } from './practice/gauge-defs';
+import { advanceStage, applyActiveStage, effectiveStageKind, updateExerciseInfo } from './practice/session-ladder';
 
 const view = document.getElementById("practice-view")!;
-
-var PRACTICE_METRICS: NonNullable<Contracts["RealtimeConfig"]["enabled_metrics"]> = ["levels", "pitch", "resonance"];
-var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
-
-
-function clock(seconds: number) {
-  var s = Math.max(0, Math.round(seconds));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
 
 // ── state ──────────────────────────────────────────────────────────────────
 var state: PracticeState = {
@@ -97,342 +76,38 @@ var state: PracticeState = {
 };
 // DOM handles created in build()
 var ui = {} as PracticeUI;
-var slots: PracticeSlots;
-let takeWriter: TakeWriter | null = null;
-let takePractice: Partial<PracticeRecordCreate2> = {};
-let endingFeedback: SP.FeedbackMode | null = null;
-let takeSegmentMachine: SegmentMachine | null = null;
-let takeGeneration = 0;
-let sequenceControls: HTMLElement | undefined;
-let recapAudioArtifact: AudioArtifact | null = null;
-// Resolves to the release of the Web Lock the current recap holds for its held take.
-let recapLock: Promise<(() => Promise<void>) | null> | null = null;
-const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
-const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
-  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis });
-const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands().target });
-const { renderSessionStats, renderTrace, idleGauges } = figures;
-const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
-  endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
-const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
-  confirmDownload: confirmPracticeDownload, updateExerciseInfo, applyActiveStage });
+const run: TakeRun = {
+  takeWriter: null,
+  takePractice: {},
+  endingFeedback: null,
+  takeSegmentMachine: null,
+  takeGeneration: 0,
+  sequenceControls: undefined,
+  recapAudioArtifact: null,
+  recapLock: null,
+};
+const targetSketch = createTargetSketch({ state, ui, confirmDownload: verb => confirmPracticeDownload(ui, verb) });
+const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
+const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands(state).target });
+const fading = createFeedbackFading({ state, ui, machine: () => run.takeSegmentMachine,
+  endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus });
+const { applyFeedbackMode } = fading;
+const library = createLibraryLoader({ state, ui,
+  confirmDownload: verb => confirmPracticeDownload(ui, verb), updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
+const { loadExercises, reloadExercisesAfterTake } = library;
 
-// The scoring bands in effect right now: the take's frozen pair while a take
-// is live or its recap pends, the live profile bands otherwise. state.take
-// is cleared only when the take's story fully resolves (clearSessionPanel),
-// so a recap still narrates the bands its samples were scored against.
-async function freezeTake() {
-  const generation = ++takeGeneration;
-  const exercise = structuredClone(state.exercisesById[state.exercise] ?? null);
-  state.takeDefinition = exercise;
-  state.takeResonanceTarget = structuredClone(state.resonanceTarget);
-  state.takeTargetLoadFailed = state.targetLoadFailed;
-  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind()), cursors: state.segmentCursors }, state.sequenceId);
-  takeSegmentMachine = selected.machine;
-  selected.machine?.startTake();
-  if (sequenceControls) sequenceControls.hidden = !selected.machine;
-  const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
-    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null);
-  if (generation !== takeGeneration) return;
-  state.take = context;
-  applyFeedbackMode();
-  updateBands();
-  renderTargetAside();
-}
-
-function takeBands(): { target: L.Band | null; resonanceTarget: L.Band | null } {
-  if (!state.take) return { target: state.target, resonanceTarget: state.resonanceTarget };
-  const target = state.take.target;
-  const exercise = state.takeDefinition;
-  return {
-    target: exercise?.metric === 'pitch_hz' ? L.exerciseBand(exercise) : target.goal_low_hz !== null && target.goal_high_hz !== null
-      ? { low: target.goal_low_hz, high: target.goal_high_hz, direction: target.goal_direction ?? undefined } : null,
-    resonanceTarget: exercise?.metric === 'formant_dispersion_hz' ? L.exerciseBand(exercise) : state.takeResonanceTarget,
-  };
-}
-
-function persistExposure() {
-  if (!state.take) return;
-  if (takeSegmentMachine) copyExposure(state.take, takeSegmentMachine);
-  if (takeWriter) {
-    void takeWriter.update({ context: state.take }).catch(error => setStatus(errorMessage(error)));
-  }
-  applyFeedbackMode();
-}
-
-function segmentAction(action: 'next' | 'previous' | 'finish') {
-  if (!takeSegmentMachine || !state.client || !state.running) return;
-  takeSegmentMachine[action](state.client.captureClock.now());
-  persistExposure();
-}
-
-// The load-failure provenance for the same scope: while a take is live or
-// deciding, the recap must narrate the take's OWN story ("your target
-// couldn't load" vs "you target no band"), not whatever the latest refresh
-// did after the samples were already scored.
-function takeLoadFailed() {
-  return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
-}
-
-// The aside's goal band and resonance band: a take's frozen pair while it is live or its recap
-// pends, the profile's otherwise; quiet until the first load resolves.
-function renderTargetAside() {
-  if (!ui.targetText) return;
-  if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;
-  var bands = takeBands(), t = state.take?.target;
-  var goal = !t ? bands.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
-  ui.targetText.textContent = goal
-    ? Math.round(goal.low) + "–" + Math.round(goal.high) + " Hz"
-    : takeLoadFailed() ? "Couldn't load" : "Not targeted";
-  ui.resTargetText.textContent = bands.resonanceTarget
-    ? resBandText(bands.resonanceTarget, state.resonanceUnit)
-    : "Not targeted";
-  updateResUnitLabels();
-}
-
-// Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
-// inside normal speech, pace the numeral/state so it stays readable, but
-// keep per-frame `raw` for the marker position so scales keep their instant
-// feel. stateFor reads the bands at call time through takeBands(), so band
-// edits apply between takes without rebuilding the reducers while a live
-// take keeps its frozen pair. Both reducers always run — the trace colour
-// and the summary stay correct even when a gauge is hidden.
-var pitchDisplay = L.createFeedbackDisplay({
-  holdMs: 600,
-  refreshMs: 150,
-  // No band targeted → no verdict (the gauge's pill says "no band").
-  stateFor: function (v) {
-    var reading = pitchReading(v);
-    return reading.state === "none" ? null : reading.state;
-  },
-});
-// The live pitch against the take's band by the shared band-status rule. A pitch
-// exercise's tolerance widens the near reach, as it does for the take's scoring.
-function pitchReading(value: number | null) {
-  var exercise = state.take ? state.takeDefinition : null;
-  return bandReading("pitch", value, takeBands().target, "Hz", {
-    marginSt: state.targets.near_margins.pitch, tolerance: exercise?.metric === "pitch_hz" ? exercise.tolerance : undefined,
-  });
-}
-// A faint "centre" marker alongside the live pitch needle: the running median
-// speaking pitch over the last ~4 s. Pitch is a gesture — the needle must stay
-// live to show contour — but the training outcome is where the median sits,
-// not whether every syllable is in the target band; this marks that central tendency
-// without flattening the contour. Reset with the other reducers per take.
-var pitchCenter = L.createRollingEstimate({ maxAgeMs: 4000, minSamples: 5 });
-// Resonance is a *posture* you hold, not a gesture you modulate, and the live
-// LPC dispersion estimate is sparse and low-confidence — chasing its per-frame
-// value invites correcting artifacts. So the gauge shows a recency-bounded
-// rolling median (where the last few seconds of voiced sound actually sat)
-// with an inter-quartile uncertainty band, not a twitchy needle. maxAgeMs ~3 s
-// rejects the jitter; a deliberate shift crosses the median once recent
-// samples outweigh the aging ones (~1.5 s of voicing) and fully settles over
-// the window. minSamples holds the readout behind a "stabilizing" state. The
-// gauge draws no target band and gives no verdict: the live estimator is not
-// yet comparable to the offline target band (#561, #662).
-var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 });
-// Voicing-onset gate shared by every packet consumer (trace, tallies,
-// displays, summary samples): the first voiced frame after silence is junk
-// more often than signal. Reset with the other reducers per take.
-var voicingGate = L.createVoicingGate(2);
-
-// Minimum wall-clock gap between spoken ring readouts (the polite live
-// region). The visible numeral is paced to ~7 Hz and held across short gaps
-// (createFeedbackDisplay, a3cb137); a screen reader wants a far calmer
-// cadence, so an announcement fires at most once per hold window (600 ms) and
-// only when the reading actually changed.
-var READOUT_MIN_GAP_MS = 600;
+const readouts = createLiveReadouts(state);
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
 var GAUGE_DEFS = createGaugeDefs({
-  state, takeBands, pitchReading, pitchDisplay, dispersionDisplay,
+  state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay: readouts.pitchDisplay, dispersionDisplay: readouts.dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
-// ── resonance display unit (display.resonance_unit) ──────────────────────────
-// The resonance gauge reads out formant dispersion in Hz by default (the
-// canonical, source-of-truth metric) or VTL in cm (a derived DISPLAY unit,
-// never a 0–100 score) when the user picks it in Settings. Only presentation
-// changes — the gauge's axis stays in Hz. The spoken live-region readout
-// (ringReadout) shares these so it can't drift from the visible numeral+unit.
-function resonanceUnit() {
-  var prefs = P && P.get ? P.get() : null;
-  return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
-}
-// The aside's resonance-target section label names the unit on show.
-function updateResUnitLabels() {
-  if (!ui.resTargetLabel) return;
-  ui.resTargetLabel.textContent = state.resonanceUnit === "vtl_cm"
-    ? "Resonance target · vocal tract length"
-    : "Resonance target · formant dispersion";
-}
-// Re-apply the resonance unit to the already-built DOM after a Settings flip:
-// the gauges' units and band edges, the aside target line and its section label.
-// The live numeral picks up the new unit on the next packet (idle gauges read
-// "—"), so nothing here touches it.
-function applyResonanceUnit() {
-  state.gauges.forEach(function (g) { g.updateBand(); });
-  updateResUnitLabels();
-  if (ui.resTargetText) {
-    ui.resTargetText.textContent = state.resonanceTarget
-      ? resBandText(state.resonanceTarget, state.resonanceUnit) : "Not targeted";
-  }
-}
-
-// ── gauges ──────────────────────────────────────────────────────────────────
-// Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
-// gauge render contract: the indicator tracks the live per-frame position
-// (`raw`) while the numeral/state stay paced.
-function liveOpts(view: L.FeedbackView, centerView: L.RollingView): GaugeOptions {
-  return {
-    phase: view.phase,
-    marker: view.raw,
-    numeral: view.value,
-    state: view.state,
-    ghost: centerView && centerView.value != null ? centerView.value : null,
-  };
-}
-
-// Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
-// render contract: the marker sits at the settled median, the band shows the
-// p25..p75 spread, and the pill reads "Stabilizing…" until enough voiced
-// samples have accrued. There is never a verdict (see dispersionDisplay).
-function rollingOpts(view: L.RollingView): GaugeOptions {
-  if (view.phase === "idle") return { phase: "idle" };
-  return {
-    phase: view.phase,
-    marker: view.value,
-    numeral: view.value,
-    state: null,
-    band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
-    label: view.stable ? null : "Stabilizing…",
-  };
-}
-
-// Mirror the gauge's held numeral + status phrase into its polite live region, but
-// only a genuinely new reading and no more than once per hold window — the
-// paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
-// calm summary, not every refresh. The string shaping is pure
-// (practice-logic.ts gaugeReadout); this half owns the DOM write + the cadence throttle.
-function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
-  if (!g.live) return;
-  // Share the visible numeral+unit so the spoken line can't drift from what the
-  // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
-  var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
-  var verdict = o.label || g.def.reading(o.numeral ?? null).text;
-  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, state.running);
-  // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
-  // this half owns the DOM write. State advances only when it announces.
-  var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
-  if (!next.announce) return;
-  g._lastReadout = next.text;
-  g._lastReadoutMs = next.atMs;
-  g.live.textContent = next.text;
-}
-
-function rebuildGauges() {
-  if (!ui.gaugesRow) return;
-  state.gauges = state.gaugeFields
-    .filter(function (f) { return GAUGE_DEFS[f]; })
-    .map(function (f) { return makeGauge(GAUGE_DEFS[f], state); });
-  while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
-  ui.gaugesRow.className = "w-full grid gap-8 justify-items-center "
-    + (state.gauges.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1");
-  state.gauges.forEach(function (g) {
-    ui.gaugesRow.appendChild(g.root);
-    g.updateBand();
-    g.renderIdle(state.running ? "Listening" : "Ready");
-  });
-  syncGaugePicker();
-}
-
-function updateBands() {
-  state.gauges.forEach(function (g) { g.updateBand(); });
-}
-
-function syncGaugePicker() {
-  if (!ui.gaugeButtons) return;
-  GAUGE_CHOICES.forEach(function (choice) {
-    var btn = ui.gaugeButtons[choice.key];
-    var on = choice.fields.join(",") === state.gaugeFields.join(",");
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-  });
-}
-
-// Persist the gauge choice as the ring block's fields in the practice
-// layout (catalog-validated server side). Optimistic: the prefs store
-// notifies subscribers immediately and reverts on failure.
-function setGauges(fields: string[]) {
-  if (fields.join(",") === state.gaugeFields.join(",")) return;
-  var prefs = P && P.get ? P.get() : null;
-  var blocks = practiceLayoutBlocks(prefs);
-  var hasRing = blocks.some(function (b) { return b.type === "ring"; });
-  if (!hasRing) blocks.push({ id: "ring", type: "ring" });
-  blocks = blocks.map(function (b) {
-    return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
-  });
-  if (P && P.patch) {
-    var optimistic: Preferences | null = null;
-    if (prefs) {
-      optimistic = structuredClone(prefs);
-      optimistic.layout = optimistic.layout || {};
-      optimistic.layout.practice = blocks;
-    } else {
-      // The prefs GET hasn't resolved yet, so there is nothing to clone for
-      // an optimistic store update — apply the click locally so it lands,
-      // and still PATCH so it persists (the server response reconciles the
-      // store; the old prefs-loaded-only branch silently dropped the click
-      // and the late GET stomped the gauges back).
-      state.gaugeFields = fields.slice();
-      rebuildGauges();
-    }
-    P.patch({ layout: { practice: blocks } }, optimistic).catch(function (err) {
-      console.warn("Practice gauge choice failed to save", err);
-      setStatus("Couldn't save the gauge choice.");
-    });
-    return; // the subscription applies (and on failure reverts) the change
-  }
-  state.gaugeFields = fields.slice();
-  rebuildGauges();
-}
-
-// The active stage's kind, or null in free practice. This is what a saved
-// record carries as stage_kind — machine-only, so a free-practice take
-// honestly records no stage.
-function activeStageKind() {
-  if (!state.sessionMachine) return null;
-  var v = state.sessionMachine.view();
-  return v.activeStage ? v.activeStage.stageKind : null;
-}
-
-// The stage kind that drives feedback forcing: the guided rung's kind, or —
-// in free practice — the picked exercise's OWN stage_kind. Ear-first is part
-// of what a carryover exercise IS, so picking one manually (or landing in
-// free mode with one selected) still forces blind; the recorded stage_kind
-// above stays machine-only.
-function effectiveStageKind() {
-  var kind = activeStageKind();
-  if (kind) return kind;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  return exercise && exercise.stage_kind ? exercise.stage_kind : null;
-}
-
-// The ladder is read-only while the transport is busy or a recap decision is
-// pending: a rung click mid-take would re-arm the exercise under a live
-// stream, and one mid-recap made Save mark the never-practiced rung done.
-function railLocked() {
-  return state.running || state.starting || state.finishing || !!state.lastSummary;
-}
-
-function practiceLayoutBlocks(prefs: Preferences | null) {
-  var saved = prefs && prefs.layout && prefs.layout.practice;
-  var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
-  return blocks.map(function (b) {
-    var out: LayoutBlock = { id: b.id, type: b.type };
-    if (b.fields && b.fields.length) out.fields = b.fields.slice();
-    return out;
-  });
-}
+const surface: PracticeSurface = {
+  state, ui, run, slots: undefined as unknown as PracticeSlots, readouts,
+  gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, library, decision, setStatus,
+};
 
 // Phones show the guided-session controls on a row under Start/Stop and the
 // gauge and feedback pickers under the gauges. Both move in the DOM, not by
@@ -448,165 +123,16 @@ function placeForLayout() {
     ui.practiceSetup.appendChild(ui.sessionControls);
     ui.gaugePanel.insertBefore(ui.gaugeControls, ui.gaugeZone);
   }
-  registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", slots, state);
+  registry.call('onLayout', phoneLayout?.matches ? "phone" : "desktop", surface.slots, state);
   if (focused instanceof HTMLElement && focused !== document.activeElement) focused.focus();
 }
 
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
-  // One button starts and stops a take, so it never moves; its text (and
-  // with it the accessible name) says what a click does now (syncTransport).
-  // When the server acknowledges quickly, the second click of a double
-  // click on Start lands on Stop, so Stop ignores a click whose detail
-  // (the click count) says it ended a double click.
-  ui.transportLabel = el("span", { text: "Start" });
-  ui.transportBtn = el("button", {
-    class: "btn-amber rounded-lg px-4 h-9 text-sm flex items-center justify-center gap-2",
-    attrs: { type: "button" },
-    on: { click: function (e) {
-      if (!state.running) start();
-      else if ((e as MouseEvent).detail < 2) stop();
-    } },
-    children: [icon("mic", 14), ui.transportLabel],
-  });
-  // The tab bar's circle reads Start here and starts a take as this button does.
-  shell.setActionCircle({ label: "Start", name: "Start a take", icon: "mic", onActivate: function () { const b = ui.transportBtn; if (!state.running && !b.disabled && b.getClientRects().length) b.click(); } });
-  ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
-  ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
-  ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
-    // The select is disabled from the Start click to the take's end, so a
-    // change event during a take can only be programmatic (an extension,
-    // autofill) — refuse it and resync the control, or it would re-arm the
-    // exercise (and drop the ladder to free) under a live stream.
-    if (state.running || state.starting || state.finishing) {
-      (e.target as HTMLSelectElement).value = state.exercise;
-      return;
-    }
-    state.exercise = (e.target as HTMLSelectElement).value;
-    // A manual pick that diverges from the active rung drops the ladder to
-    // free practice (the rail stays visible; a rung click resumes the plan).
-    // Without this the rail kept claiming the old stage active, and a saved
-    // take recorded that stage's stage_kind/plan_id against an exercise that
-    // was never the stage's. Mid-recap changes skip the switch: the recap's
-    // snapshot is already taken, and the pending advance must still land on
-    // the practiced rung (applyActiveStage re-syncs the select after it).
-    if (state.sessionMachine && !state.lastSummary) {
-      var v = state.sessionMachine.view();
-      if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
-        state.sessionMachine.switchToFree();
-        renderSessionPlan();
-      }
-    }
-    updateExerciseInfo();
-    // A manually picked carryover exercise forces blind (and leaving one
-    // restores the saved mode) — the fade must track the pick.
-    applyFeedbackMode();
-  } },
-    children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
-  ui.exerciseTitle = el("h2", { class: "text-xl font-700 leading-snug", text: "Free practice" });
-  ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
-  ui.pitchProvenance = el("span", { text: "from your goal profile" });
-  ui.resProvenance = el("span", { text: "from your goal profile" });
-  ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
-  ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
-  // Neutral "—" until loadTarget() resolves: the aside must not assert a
-  // band it hasn't loaded yet (state.target starts null — there is no
-  // fallback band anywhere on this surface).
-  ui.targetText = el("span", { class: "mono text-fog", text: "—" });
-  ui.resTargetText = el("span", { class: "mono text-fog", text: "—" });
-  ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
-  ui.durationText = el("span", { class: "mono", text: "0:00" });
-  // Input level renders as a live meter + clipping caption (prototype);
-  // the strip keeps a humanized text twin ("waiting for input" until a
-  // signal arrives — never raw "-inf dBFS").
-  ui.levelFill = el("i", { style: "width:0%" });
-  ui.levelBar = el("div", { class: "bar live mt-2", children: [ui.levelFill] });
-  ui.clipText = el("div", { class: "text-xs text-fog2 mt-1.5", text: "no clipping" });
-  // Empty while idle — "Ready · waiting for input" would say nothing twice;
-  // handlePacket fills it ("Listening · −13.9 dBFS") once audio flows.
-  ui.levelBarText = el("span", { text: "" });
-  ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
-  ui.gaugeButtons = {};
-  ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
-  GAUGE_CHOICES.forEach(function (choice) {
-    var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
-      on: { click: function () { setGauges(choice.fields); } } });
-    ui.gaugeButtons[choice.key] = btn;
-    ui.gaugePicker.appendChild(btn);
-  });
-  ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
-  // Self-controlled feedback fading (prototype's Feedback segmented control):
-  // Guide shows the gauges, Glance dims them (hover-to-peek, CSS), Blind hides
-  // them for an ear-first take. Persisted as surface_display.practice.
-  ui.feedbackControl = feedbackControl();
-  // Live exercise-contour strip (prototype's glide-contour + on-contour %):
-  // the target contour (neutral fog) with the live observed trace (amber) plotted on
-  // the same exercise-time axis, plus the running on-contour percentage. Shown
-  // only for a drill/phrase exercise that has a contour; driven by
-  // packet.exercise (already streamed, previously ignored here).
-  ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
-  ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--chalk)", text: "—" });
-  ui.contourTarget = svgEl("path", { fill: "none", stroke: "var(--fog-2)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-ink)", cx: "0", cy: "0", visibility: "hidden" });
-  var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
-  contourSvg.appendChild(ui.contourTarget);
-  contourSvg.appendChild(ui.contourTrace);
-  contourSvg.appendChild(ui.contourDot);
-  ui.contourStrip = el("div", { class: "contour-strip rule pt-4 mt-4 w-full", attrs: { "data-block": "exercise_contour" }, style: "display:none", children: [
-    el("div", { class: "flex items-center justify-between mb-2", children: [ui.contourLabel, ui.contourPct] }),
-    contourSvg,
-  ] });
-  // The gauges live inside a zone CSS can dim (glance) or hide (blind); the
-  // reducers/tallies keep running regardless, so stats accumulate in any mode.
-  ui.peekHint = el("p", { class: "peek-hint text-fog2 text-xs text-center mt-3", text: "gauges dimmed — hover to peek, or trust your ear" });
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.contourStrip, ui.peekHint] });
-  // Blind mode replaces the gauges with a calm ear-first card (breathing dot
-  // via the bundle's `breathe` keyframe — inline styled, no innerHTML).
-  ui.blindCard = el("div", { class: "blind-card w-full flex-col items-center justify-center text-center", style: "min-height:20rem;gap:1.1rem", children: [
-    el("span", { attrs: { "aria-hidden": "true" }, style: "width:14px;height:14px;border-radius:999px;background:var(--azure);box-shadow:0 0 22px color-mix(in srgb, var(--azure) 55%, transparent);animation:breathe 2.2s ease-in-out infinite" }),
-    el("div", { children: [
-      el("div", { class: "font-700 text-lg", text: "Just you and your ear." }),
-      el("p", { class: "text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed", text: "Still listening — you'll get the full read in the recap." }),
-    ] }),
-  ] });
-  // External-focus cue card (prototype): the exercise's coaching cue in
-  // "brighter, like calling across a room" language — never internal-focus
-  // ("raise your larynx"). Stays visible in every feedback mode; hidden for
-  // free practice (no cue). Copy comes from exercise.cue.
-  ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
-  ui.cueCard = el("div", { class: "cue-card mt-5 rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
-    el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
-    ui.cueText,
-  ] });
-  // The hero's left bay is a two-state machine: live gauges while idle or
-  // running, the session recap once a take ends. The recap borrows the same
-  // prime space the gauges held, so the whole decision — headline, numbers,
-  // Save / Discard — reads in one viewport with nothing to scroll to.
-  ui.gaugePanel = el("div", { class: "w-full flex flex-col items-center", children: [
-    // Gauge choice is per-surface customization: persisted as the ring
-    // block's fields in preferences.layout.practice (additive, catalog-
-    // validated), so it survives reloads like any layout edit.
-    ui.gaugeControls = el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
-      el("p", { class: "kicker", text: "Live gauges" }),
-      el("div", { class: "flex items-center gap-3 flex-wrap", children: [
-        ui.gaugePicker,
-        // The two segmented controls sat unlabeled side by side — nothing
-        // said which one fades the gauges (prototype labels it "Feedback").
-        // Label and control share a wrapper so they wrap onto a line together;
-        // where that line is too narrow (a phone at large text) the control
-        // wraps under its label.
-        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
-          el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
-          ui.feedbackControl,
-        ] }),
-      ] }),
-    ] }),
-    ui.gaugeZone,
-    ui.blindCard,
-    ui.cueCard,
-  ] });
-  ui.recapPanel = buildRecap(ui, decision, start);
+  buildTransportControls(surface);
+  buildAsideHandles(ui);
+  buildGaugePanel(surface);
+  ui.recapPanel = buildRecap(ui, decision, () => start(surface));
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
   ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
@@ -615,245 +141,38 @@ function build() {
     el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
   ] });
 
-  // Guided session controls, IN the transport bar (the old full-width card
-  // rail pushed the gauges below the fold on laptop viewports). Free mode
-  // shows the exercise select plus a "Today's session" entry pill; entering
-  // swaps the select for a compact stepper — prev/next through the plan's
-  // stages, progress pips, the active stage's name — in the same slot, so
-  // Start/Stop never move and the bar stays one row. Both stay hidden until
-  // a session_plan resolves (no plan = free practice only, as before).
-  ui.sessionEntryTitle = el("span", { class: "font-600", text: "" });
-  ui.sessionEntryBtn = el("button", {
-    class: "session-entry",
-    attrs: { type: "button" },
-    on: { click: enterGuidedSession },
-    children: [
-      el("span", { class: "text-fog2", text: "Today's session" }),
-      ui.sessionEntryTitle,
-    ],
-  });
-  ui.sessionEntryBtn.style.display = "none";
-  ui.stepPrev = el("button", {
-    class: "step-btn",
-    attrs: { type: "button", "aria-label": "Previous stage" },
-    text: "‹",
-    on: { click: function () { stepStage(-1); } },
-  });
-  ui.stepNext = el("button", {
-    class: "step-btn",
-    attrs: { type: "button", "aria-label": "Next stage" },
-    text: "›",
-    on: { click: function () { stepStage(1); } },
-  });
-  ui.stepPips = el("span", { class: "step-pips", attrs: { "aria-hidden": "true" } });
-  ui.stepLabel = el("span", { class: "text-sm font-600", text: "" });
-  ui.stepMeta = el("span", { class: "text-fog2 text-xs mono", text: "" });
-  ui.freePracticeLink = el("button", {
-    class: "edit-pencil text-xs font-600",
-    attrs: { type: "button" },
-    text: "exit to free practice",
-    on: { click: switchToFreePractice },
-  });
-  ui.stepper = el("span", {
-    class: "session-stepper",
-    attrs: { role: "group", "aria-label": "Today's session" },
-    children: [
-      ui.stepPrev,
-      ui.stepPips,
-      el("span", { class: "flex items-baseline gap-2 min-w-0", children: [ui.stepLabel, ui.stepMeta] }),
-      ui.stepNext,
-      ui.freePracticeLink,
-    ],
-  });
-  ui.stepper.style.display = "none";
-  // One wrapper carries the catalog block id whichever face is showing.
-  ui.sessionControls = el("span", {
-    class: "contents",
-    attrs: { "data-block": "session_plan" },
-    children: [ui.sessionEntryBtn, ui.stepper],
-  });
+  buildSessionControls(surface);
 
   var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
 
-  // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
-  // on the left; live status + the Start/Stop button on the right. The
-  // sticky bar keeps the button above the fold on every viewport. On phones
-  // the setup controls fold away while a take runs (data-take, web/ui-src/input.css).
-  ui.bar = el("div", { class: "practice-bar sticky top-[var(--shell-top)] z-30 backdrop-blur-md rule", children: [
-    el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
-      el("span", { class: "kicker shrink-0", text: "Live practice" }),
-      ui.practiceSetup = el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
-      ui.practiceTransport = el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
-        el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
-          ui.liveDot,
-          ui.status,
-          el("span", { class: "hidden sm:inline", children: [ui.levelBarText] }),
-        ] }),
-        ui.transportBtn,
-      ] }),
-      ui.storageNotice = el("p", { class: "text-xs text-fog2 w-full", attrs: { role: "status", hidden: "" } }),
-    ] }),
-  ] });
+  buildBar(ui);
   view.appendChild(ui.bar);
 
-  main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
-    el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
-      el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
-        ui.gaugePanel,
-        ui.recapPanel,
-        ui.savedNote,
-      ] }),
-      el("aside", { class: "practice-aside", children: [
-        // The exercise the user picked, with its instruction copy (the
-        // select in the transport carries only the name) — prototype's
-        // EXERCISE block.
-        el("p", { class: "kicker mb-3", text: "Exercise" }),
-        ui.exerciseTitle,
-        ui.exerciseCopy,
-        // Guided-session context (the plan title, where this stage sits, and
-        // the server's rationale) — the bar's stepper stays compact, so the
-        // narrative lives here beside the exercise it applies to.
-        ui.sessionContext = el("p", {
-          class: "text-xs text-fog2 mt-3 leading-relaxed",
-          style: "display:none",
-          text: "",
-        }),
-        el("div", { class: "rule mt-5 pt-5", children: [
-          el("div", { class: "set-label", text: "Goal band" }),
-          el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
-          el("p", { class: "text-xs text-fog2 mt-1.5", children: [
-            ui.pitchProvenance,
-            document.createTextNode(" · "),
-            el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
-          ] }),
-        ] }),
-        // Symmetrical with pitch: the target band (not a live readout — the
-        // gauges carry live values) plus the same Settings affordance. The
-        // live estimator is not yet comparable to this offline band (#561),
-        // so nothing on this surface scores live resonance against it, and
-        // this is the one place that says so.
-        el("div", { class: "rule mt-5 pt-5", children: [
-          ui.resTargetLabel = el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
-          el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
-          el("p", { class: "text-xs text-fog2 mt-1.5", children: [
-            ui.resProvenance,
-            document.createTextNode(" · "),
-            el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
-          ] }),
-          el("p", {
-            class: "text-xs text-fog2 mt-1.5",
-            text: "Live resonance is not yet comparable to the Studio target, so Practice shows it without a band or score.",
-          }),
-        ] }),
-        targetSketch.build(),
-        // Live session stats (prototype's THIS SESSION block): dwell time in
-        // the target band and the share of pitch inside it — derived from the streaming packets.
-        // The labels name the metric (renderSessionStats), so the numbers
-        // follow whichever gauges are active rather than always meaning pitch.
-        // .session-cells lets blind mode veil these live scores (input.css).
-        el("div", { class: "session-cells rule mt-5 pt-5", children: [
-          el("p", { class: "kicker mb-4", text: "This session" }),
-          el("div", { class: "grid grid-cols-2", children: [
-            el("div", { class: "score-cell pr-4", children: [
-              ui.timeInTargetText,
-              ui.timeInTargetLabel = el("div", { class: "kicker mt-1.5", text: "time in pitch band" }),
-            ] }),
-            el("div", { class: "score-cell pl-4", children: [
-              ui.inTargetPctText,
-              ui.inTargetLabel = el("div", { class: "kicker mt-1.5", text: "pitch in the target band" }),
-            ] }),
-          ] }),
-        ] }),
-        el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
-          scoreCell("duration", ui.durationText),
-          el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "kicker", text: "voiced" }),
-            el("div", { class: "mt-1.5", children: [
-              ui.voicedText,
-              ui.voicedUnit = el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
-            ] }),
-          ] }),
-          el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "kicker", text: "input" }),
-            ui.levelBar,
-            ui.clipText,
-          ] }),
-        ] }),
-      ] }),
-    ] }),
-  ] }));
+  main.appendChild(buildHero(surface));
 
-  main.appendChild(el("section", { class: "reveal rule pt-4 pb-5", attrs: { "data-block": "trace" }, children: [
-    el("div", { class: "flex items-center justify-between mb-3", children: [
-      el("p", { class: "kicker", text: "Live pitch trace" }),
-      el("span", { class: "text-[.62rem] text-fog2", text: "uncertain pitch gaps · last 8 s" }),
-    ] }),
-    (function () {
-      // Height comes from .practice-trace (a viewport clamp) — with
-      // preserveAspectRatio:none the trace stretches, so short laptop
-      // viewports trade trace height for a no-scroll surface.
-      var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", preserveAspectRatio: "none" });
-      s.appendChild(svgEl("line", { x1: "0", y1: "70", x2: "600", y2: "70", stroke: "var(--line)", "stroke-width": "1" }));
-      s.appendChild(ui.trace);
-      return s;
-    })(),
-  ] }));
-  slots = {
+  main.appendChild(buildTraceSection(ui));
+  surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.practiceSetup, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
     recapAfterNumbers: ui.recapAfterNumbers, asideFooter: el("div"), main,
   };
-  main.querySelector("aside")!.appendChild(slots.asideFooter);
+  main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
   ui.main = main;
   view.appendChild(main);
 
-  const segments = el('div', { attrs: { 'aria-label': 'Sequence controls' } });
-  for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
-    segments.appendChild(el('button', { text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(action) } }));
-  }
-  segments.hidden = true;
-  slots.transportRow.appendChild(segments);
-  sequenceControls = segments;
-  registry.build(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
+  buildSequenceControls(surface);
+  registry.build(surface.slots, state, { syncTransport: () => syncTransport(surface), reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
-  rebuildGauges();
+  rebuildGauges(surface);
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
-}
-
-// Free practice HAS scoring (the target-band tallies run on every take) — what
-// it lacks is a script and an exercise contour to chase.
-var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
-
-// Where each band actually comes from: a saved Settings override ("your
-// custom band") or the goal profile's reference band, named. Honest
-// provenance — the bands here never derive from a single reading.
-var PROFILE_LABELS: Record<string, string> = {
-  feminine_reference: "feminine reference",
-  masculine_reference: "masculine reference",
-  androgynous_reference: "androgynous reference",
-  custom_tracking_only: "tracking-only",
-};
-
-function provenanceText(overridden: boolean, profileKey?: string) {
-  if (overridden) return "your custom band";
-  var label = profileKey ? PROFILE_LABELS[profileKey] : undefined;
-  return label ? "from your " + label + " profile" : "from your goal profile";
-}
-
-function updateProvenance() {
-  if (!ui.pitchProvenance) return;
-  var prefs = P && P.get ? P.get() : null;
-  var overrides = (prefs && prefs.target_overrides) || {};
-  ui.pitchProvenance.textContent = provenanceText(overrides.pitch?.low != null, state.goalProfile);
-  ui.resProvenance.textContent = provenanceText(!!overrides.resonance, state.goalProfile);
 }
 
 function loadProfileName() {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
-    updateProvenance();
+    updateProvenance(state, ui);
     if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
   }).catch(function (err) {
@@ -861,1027 +180,8 @@ function loadProfileName() {
   });
 }
 
-// Keep the rail's exercise block in step with the transport select.
-function updateExerciseInfo() {
-  if (!ui.exerciseTitle) return;
-  var exercise = (state.running || state.starting || state.finishing) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
-  ui.exerciseCopy.textContent = exercise
-    ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
-    : FREE_PRACTICE_COPY;
-  // External-focus cue card: shown when the exercise carries a cue, hidden
-  // for free practice (or an exercise without one).
-  if (ui.cueCard) {
-    var cue = exercise && exercise.cue;
-    ui.cueText.textContent = cue || "";
-    ui.cueCard.style.display = cue ? "" : "none";
-  }
-  registry.call('onExerciseChange', exercise, state);
-  setupExerciseContour(); // (re)draw or hide the live contour for this exercise
-}
-
-// ── guided session ladder ────────────────────────────────────────────────
-// A short stage-kind + duration caption for a rail rung ("warmup · 2 min").
-function stageMeta(stage: SP.Stage) {
-  var parts = [];
-  if (stage.stageKind) parts.push(stage.stageKind);
-  if (stage.durationS != null) parts.push(Math.round(stage.durationS / 60) + " min");
-  if (stage.stageKind === "carryover") parts.push("no gauges");
-  return parts.join(" · ");
-}
-
-var SESSION_COMPLETE_COPY =
-  "Session complete — every stage is done. Nice work. Revisit a stage with the arrows, "
-  + "or exit to free practice.";
-
-// Render the guided controls from the machine's view. Free mode: the
-// exercise select plus the entry pill (with the plan title and progress).
-// Guided mode: the select swaps out for the stepper — prev/next, pips,
-// "m/n · stage" — and the sidebar carries the plan's narrative. While the
-// controls are locked (a take is running/starting or a recap decision
-// pends) everything renders disabled — the guards below would no-op anyway,
-// but a silently dead control reads as broken.
-function renderSessionPlan() {
-  if (!ui.stepper || !state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  var locked = railLocked();
-  var doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
-  ui.exerciseSelect.style.display = v.free ? "" : "none";
-  ui.sessionEntryBtn.style.display = v.free ? "" : "none";
-  ui.stepper.style.display = v.free ? "none" : "";
-  if (v.free) {
-    ui.sessionEntryBtn.disabled = locked;
-    var progress = doneCount >= v.stages.length
-      ? " · complete ✓"
-      : (doneCount > 0 ? " · " + doneCount + "/" + v.stages.length + " done" : "");
-    ui.sessionEntryTitle.textContent = (v.title || "") + progress;
-    ui.sessionContext.style.display = "none";
-    return;
-  }
-  var stage = v.activeStage;
-  ui.stepLabel.textContent = stage
-    ? (v.activeIndex + 1) + "/" + v.stages.length + " · " + stage.title
-    : "";
-  ui.stepMeta.textContent = stage ? stageMeta(stage) : "";
-  ui.stepPrev.disabled = locked || v.activeIndex <= 0;
-  ui.stepNext.disabled = locked || v.activeIndex >= v.stages.length - 1;
-  ui.freePracticeLink.disabled = locked;
-  while (ui.stepPips.firstChild) ui.stepPips.removeChild(ui.stepPips.firstChild);
-  v.stages.forEach(function (s) {
-    ui.stepPips.appendChild(el("span", { class: "step-pip step-pip-" + s.status }));
-  });
-  // The plan's story (title, this stage's place, the server's rationale, and
-  // — once every rung is done — the terminal state, which used to be silent)
-  // reads in the sidebar next to the exercise copy.
-  ui.sessionContext.style.display = "";
-  ui.sessionContext.textContent = v.complete
-    ? SESSION_COMPLETE_COPY
-    : (v.title ? v.title + " — " : "") + (v.rationale || "");
-}
-
-// Point the exercise selection at the active stage's exercise (guided
-// default) and keep the transport select + rail labels in step. In free mode
-// the select is left alone (the rail/feedback still re-render).
-function applyActiveStage() {
-  if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  if (v.activeStage && state.exercisesById[v.activeStage.exerciseId]) {
-    state.exercise = v.activeStage.exerciseId;
-    if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
-    updateExerciseInfo();
-    renderSessionStats();
-  } else if (v.activeStage) {
-    // The plan referenced an exercise the library didn't deliver — a server
-    // regression that would otherwise present as a silently dead rung.
-    console.warn("Practice plan stage references unknown exercise", v.activeStage.exerciseId);
-  }
-  renderSessionPlan();
-  applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
-}
-
-// Stepper arrows: move to the adjacent stage (select also clears the
-// free-practice escape, though the arrows only render in guided mode).
-function stepStage(delta: number) {
-  if (!state.sessionMachine || railLocked()) return;
-  var v = state.sessionMachine.view();
-  var next = v.activeIndex + delta;
-  if (next < 0 || next >= v.stages.length) return;
-  state.sessionMachine.select(next);
-  applyActiveStage();
-}
-
-// Enter (or re-enter) the guided session from the transport pill: the
-// machine picks up at the first stage that still needs a take.
-function enterGuidedSession() {
-  if (!state.sessionMachine || railLocked()) return;
-  state.sessionMachine.resume();
-  applyActiveStage();
-}
-
-// The transport's "switch to free practice" escape hatch: drop guided
-// sequencing and fall back to today's free-practice behaviour exactly.
-function switchToFreePractice() {
-  if (!state.sessionMachine || railLocked()) return;
-  state.sessionMachine.switchToFree();
-  state.exercise = "";
-  if (ui.exerciseSelect) ui.exerciseSelect.value = "";
-  updateExerciseInfo();
-  renderSessionStats();
-  renderSessionPlan();
-  applyFeedbackMode(); // leaving a carryover rung restores the saved mode
-}
-
-// Advance the ladder after a take is saved (plan progress is per-visit;
-// nothing is persisted server-side). Moves to the next rung.
-function advanceStage() {
-  if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  if (v.free || !v.activeStage) return;
-  state.sessionMachine.advance();
-  applyActiveStage();
-}
-
-// ── live exercise contour ────────────────────────────────────────────────
-// The [min,max] display range for an exercise's metric (matches the gauges).
-function contourMetricRange(exercise: Exercise | null) {
-  return exercise && exercise.metric === "formant_dispersion_hz"
-    ? { min: RES_MIN, max: RES_MAX }
-    : L.pitchRange(L.exerciseBand(exercise) || takeBands().target);
-}
-
-// Re-arm the live contour for the current selection and tell the registered
-// modules, whether the strip shows or not.
-function setupExerciseContour() {
-  if (!ui.contourStrip) return;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  var range = contourMetricRange(exercise);
-  resetExerciseContour(state, ui, exercise, range);
-  registry.call('onContourSetup', exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state);
-}
-
-function scoreCell(label: string, valueNode: HTMLElement) {
-  return el("div", { class: "score-cell px-4", children: [
-    el("div", { class: "kicker", text: label }),
-    el("div", { class: "mt-1.5 text-sm font-600", children: [valueNode] }),
-  ] });
-}
-
-function showRecap() {
-  ui.gaugePanel.style.display = "none";
-  ui.savedNote.style.display = "none";
-  ui.recapPanel.style.display = "";
-  renderSessionPlan(); // the rail locks while the recap decision pends
-  syncTransport();
-}
-
-function showGauges() {
-  ui.recapPanel.style.display = "none";
-  ui.gaugePanel.style.display = "";
-  syncTransport();
-  renderSessionPlan(); // re-render the rail with the current lock state
-}
-
-// The transport button reads Stop while a take runs and Start otherwise.
-// It is disabled while a take starts up (Start clicked, no server ack yet),
-// while Stop finishes, and while a recap pends: the recap holds ONE decision
-// (Save / Discard), a Start mid-decision would silently abandon the unsaved
-// take and strand its held job, and Save is the screen's one primary action
-// until then, so the button drops to secondary.
-function syncTransport() {
-  var btn = ui.transportBtn;
-  var label = state.running ? "Stop" : "Start";
-  if (ui.transportLabel.textContent !== label) {
-    ui.transportLabel.textContent = label;
-    btn.replaceChild(state.running ? stopIcon() : icon("mic", 14), btn.firstChild as Node);
-  }
-  var recapPending = !state.running && !!state.lastSummary;
-  btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));
-  btn.title = recapPending ? "Save or discard the finished take first" : "";
-  btn.classList.toggle("btn-amber", !recapPending);
-  btn.classList.toggle("btn-ghost", recapPending);
-  if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
-  else ui.bar.removeAttribute("data-take");
-  takeActivity.set(state.running || state.starting);
-  targetSketch.render();
-  registry.call('onTransportSync', state);
-}
-
 // ── transport ──────────────────────────────────────────────────────────────
 function setStatus(msg: string) { ui.status.textContent = msg; }
-
-// Wipe one take's story off the session panel: tallies, samples, trace, and
-// the aside's cells all back to their idle "—" state. Runs when a take
-// starts (a fresh story) AND when the recap resolves — a discarded take's
-// numbers must not keep narrating "this session", and a saved take's live
-// in the practice log and the saved note, not on the panel.
-function clearSessionPanel() {
-  figures.release();
-  recapAudioArtifact?.release();
-  recapAudioArtifact = null;
-  ui.recapAudio?.removeAttribute("src");
-  state.pitchSamples = [];
-  state.dispersionSamples = [];
-  state.trace = [];
-  state.resonanceTrace = [];
-  state.heldJobId = null;
-  state.startMs = 0;
-  state.stoppedAtMs = 0;
-  state.voicedS = 0;
-  state.pitchScoredS = 0;
-  state.inTargetS = 0;
-  state.audioS = 0;
-  state.clippedS = 0;
-  state.selfRating = null;
-  state.live = null;
-  pitchDisplay.reset();
-  pitchCenter.reset();
-  dispersionDisplay.reset();
-  voicingGate.reset();
-  // The take's story is over: thaw the scoring bands and redraw the arcs
-  // and aside from the live profile pair (they may have moved while the
-  // take held its frozen ones). startTake() re-freezes right after this runs.
-  takeGeneration++;
-  state.take = null;
-  takeSegmentMachine = null;
-  if (sequenceControls) sequenceControls.hidden = true;
-  state.feedbackMode = savedFeedbackMode(P.get());
-  applyFeedbackMode();
-  updateBands();
-  renderTargetAside();
-  renderTrace(null);
-  ui.voicedText.textContent = "—";
-  ui.voicedUnit.textContent = "%";
-  ui.durationText.textContent = "0:00";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
-  renderSessionStats(); // reset the cells to "—"
-  slots.recapHeadline.replaceChildren();
-  slots.recapNumbers.replaceChildren();
-  slots.recapAfterNumbers.replaceChildren();
-  registry.call('onReset', state);
-}
-
-// Practice's question before it downloads the analysis runtime; `verb` names
-// the action on the agree button.
-function confirmPracticeDownload(verb: string) {
-  return confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, verb);
-}
-
-// The first take on a device downloads the analysis runtime, so Start asks first.
-// Agreeing also builds the exercise list a refusal on opening Practice left empty.
-function start() {
-  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
-  confirmPracticeDownload("start").then(function (agreed) {
-    if (!agreed) return;
-    startTake();
-    loadExercises();
-  }, function (err) {
-    setStatus("The analysis runtime could not be checked: " + errorMessage(err));
-  });
-}
-
-function startTake() {
-  // Guard on `starting` too, not just `running`: running only flips true on
-  // the server's started ack, so during the multi-second startup window
-  // (mic permission prompt + WS handshake) a second click used to sail past
-  // the guard and create a SECOND RealtimeClient — two mic streams feeding
-  // the same reducers (double-counted tallies) with the first client leaked.
-  // The flag also keeps showGauges() below from re-enabling the Start
-  // button mid-startup; every terminal path (onStarted, or a failure
-  // reaching resetTransport) settles both the flag and the button.
-  if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
-  state.starting = true;
-  // A cancel token can only belong to the startup it cancelled; a fresh
-  // take must never inherit one (onStarted would refuse to arm it).
-  state.cancelStartup = false;
-  syncTransport();
-  // Lock the exercise pick with the button: the startup window (mic
-  // permission + WS handshake) is seconds long, and a pick landing inside
-  // it would relabel a take the server armed for the old exercise.
-  ui.exerciseSelect.disabled = true;
-  clearSessionPanel();
-  // Freeze the scoring bands AND their provenance for the whole take
-  // (AFTER clearSessionPanel, which thaws; see takeBands): a targets
-  // refresh resolving mid-take — activate() fires one on every revisit —
-  // must not switch the band under samples already scored against
-  // another, and the recap must narrate the take's own load story.
-  const freezing = freezeTake();
-  ui.savedNote.style.display = "none";
-  // Every callback below is identity-guarded: it acts only while THIS
-  // client is still state.client. A superseded client's terminals can land
-  // arbitrarily late — the canonical case is a startup abandoned during
-  // the mic-permission prompt, whose getUserMedia rejection fires whenever
-  // the prompt finally resolves, possibly after a NEWER take has started.
-  // Unguarded, that stale rejection reset the newer take's transport out
-  // from under it: a hot mic with running=true but state.client null — no
-  // Stop, no leave-stop, only a reload. Identity makes staleness
-  // structural instead of a timing accident.
-  let writer: TakeWriter | undefined;
-  function cancelStart(message = "Practice take cancelled.") {
-    if (writer) {
-      const abandoned = writer;
-      void abandoned.remove().catch(async error => {
-        await abandoned.close();
-        throw error;
-      }).catch(error => setStatus(errorMessage(error)));
-      if (takeWriter === writer) takeWriter = null;
-    }
-    if (state.client === client) resetTransport(message);
-  }
-  var client: RealtimeController;
-  client = realtimeClient.create({
-    onPacket: handlePacket,
-    // Refuse to arm a startup the surface already cancelled (the leave
-    // path below sets cancelStartup before its stop(), and the client
-    // also suppresses onStarted once a stop was requested — this guard
-    // covers both, so `starting` survives for the terminals to read).
-    onStarted: function () {
-      if (state.client !== client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); setStatus("Listening…");
-    },
-    // Stop finalizes the WAV into a held job (finalize: hold declared at
-    // start) — Save submits its analysis, Discard deletes it. The recap
-    // appears on either terminal so a legacy discard can't strand the UI.
-    // EXCEPT for a cancelled startup (`starting` still set: the server
-    // never acked a real start; or cancelStartup: the leave path asked for
-    // cancellation before any ack could race the stop) — nothing was
-    // practiced, and a recap would demand a Save/Discard decision about
-    // nothing while locking Start behind it. Drop whatever job the server
-    // minted and reset instead.
-    // `notice` is set when capture ended early (size limit, live preview
-    // failure, tab hidden, microphone lost) and the audio recorded so far was
-    // saved as the held take.
-    onStopped: function (jobId, notice) {
-      if (state.client !== client) return;
-      if (state.starting || state.cancelStartup) {
-        if (jobId) deleteHeldJob(jobId);
-        cancelStart();
-        return;
-      }
-      state.heldJobId = jobId || null;
-      void finishSession(notice ? notice + " The take up to that point was kept — save or discard it." : undefined);
-    },
-    onDiscarded: function () {
-      if (state.client !== client) return;
-      if (state.starting || state.cancelStartup) { cancelStart(); return; }
-      finishSession();
-    },
-    // A drop mid-take must not cost the session: the recap is computed
-    // client-side from packets already streamed, so finish into the recap
-    // (Save still offered) instead of throwing the take away. A cancelled
-    // startup that terminates via an error frame (a zero-audio stop makes
-    // the server refuse finalization as too short) is still a cancel — the
-    // user asked to leave, not a recording that failed.
-    // A take whose audio could not be saved arrives as `recording` and is
-    // offered for download next to the message.
-    onError: async function (msg, recording) {
-      if (state.client !== client) return;
-      if (state.cancelStartup) { cancelStart(); return; }
-      if (state.running && (state.pitchSamples.length || client.captureClock.now() > 0)) {
-        await finishSession((msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
-      } else {
-        cancelStart(msg || "Microphone error.");
-      }
-      if (recording) ui.status.append(" ", recordingDownloadButton(recording, "btn-ghost rounded-lg px-3 h-8 text-xs"));
-    },
-    // The client's status hints ("Live preview running.", "Discarding live
-    // preview…") describe the Studio preview panel, not a practice take —
-    // once the surface is running or finishing it owns its label
-    // ("Listening…", "Finishing…"), so only pre-start hints pass through.
-    onStatus: function (msg) {
-      if (state.client !== client) return;
-      if (!state.running && !state.finishing) setStatus(startupStatus(msg));
-    },
-  });
-  state.client = client;
-  freezing.then(async function () {
-    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
-    const log = await practiceTakeLog();
-    if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
-    writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
-    if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
-    takeWriter = writer;
-    setupExerciseContour();
-    registry.call('onTakeStart', state.take, state);
-    showGauges();
-    return app.getRealtimeConfig();
-  }).then(function (config) {
-    if (state.client !== client || !config) return;
-    if (state.cancelStartup) { cancelStart(); return; }
-    // The server wants the full exercise definition object (RealtimeConfig
-    // rejects a bare id string), so resolve the selected id through the
-    // library map.
-    var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-    if (exercise) config.exercise = exercise;
-    // Practice reads frame pitch, levels, resonance and the exercise score from
-    // each packet (handlePacket); the rolling, sibilant and quality estimates
-    // in the shared realtime config are not computed for a take.
-    config.enabled_metrics = PRACTICE_METRICS;
-    // Hold the finalized WAV for the Save decision instead of auto-running
-    // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold" as const,
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
-    setStatus(startupStatus("Requesting microphone…"));
-    return client.start({ config: config, finalize: finalize, take: takeWriter! });
-  }).catch(function (err) {
-    // Same identity guard as the callbacks: a superseded startup's late
-    // rejection (see the closure comment above) is not ours to act on.
-    if (state.client !== client) return;
-    if (state.cancelStartup) { cancelStart(); return; }
-    const staleDefinition = state.takeDefinition?.schema_version as string;
-    if (staleDefinition === 'exercise-definition-v1') void loadExercises(true, true);
-    cancelStart((err && err.message) || "Could not start the microphone.");
-  });
-}
-
-function stop() {
-  // The `finishing` guard makes Stop single-shot: the server round trip
-  // runs seconds, and a second impatient click used to re-run this body —
-  // un-freezing the stoppedAtMs snapshot (inflating the recap and the
-  // saved duration by the wait) and sending a duplicate stop control frame.
-  if (!state.running || state.finishing || !state.client) return;
-  // Finish with `stop`: the server writes the durable WAV into a held job
-  // (analysis deferred — finalize: hold was declared at start) so the Save
-  // decision can run the same full analysis an upload gets. Discard deletes
-  // the held job; nothing persists without an explicit Save.
-  state.finishing = true;
-  figures.hold();
-  syncTransport();
-  // Freeze the session length at the click, not after the server round
-  // trip, so the recap doesn't inflate by the teardown latency.
-  state.stoppedAtMs = Date.now();
-  setStatus("Finishing…");
-  state.client.stop();
-}
-
-function resetTransport(msg: string) {
-  state.running = false;
-  state.starting = false;
-  state.finishing = false;
-  state.cancelStartup = false;
-  state.client = null;
-  state.feedbackMode = savedFeedbackMode(P.get());
-  applyFeedbackMode();
-  // Drop the live render snapshot so a rAF frame queued before Stop (or a
-  // stale one surviving into the next take) can never repaint old data —
-  // renderLive's guard then holds by invariant, not timing.
-  state.live = null;
-  ui.liveDot.classList.add("idle");
-  reloadDeferred();
-  // Failure paths end here without a recap: thaw the frozen bands so the
-  // idle gauges follow the profile again. While a recap pends the freeze
-  // stays — its cells still narrate the bands the take was scored against
-  // — and clearSessionPanel thaws when the decision resolves.
-  if (!state.lastSummary) {
-    takeGeneration++;
-    state.take = null;
-    state.feedbackMode = savedFeedbackMode(P.get());
-    applyFeedbackMode();
-    updateBands();
-    renderTargetAside();
-  }
-  ui.exerciseSelect.disabled = false;
-  pitchDisplay.reset();
-  pitchCenter.reset();
-  dispersionDisplay.reset();
-  voicingGate.reset();
-  // The next take announces from scratch rather than deduping against this take's final reading.
-  idleGauges();
-  // The aside meter must not freeze at its last live fill through the recap.
-  ui.levelBarText.textContent = "";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
-  // Failure paths (a startup error, a too-short take) end here without a
-  // recap; the rail must unlock again. Recap paths re-lock via showRecap.
-  if (!state.lastSummary) registry.call('onReset', state);
-  syncTransport();
-  renderSessionPlan();
-  setStatus(msg || "Ready");
-}
-
-// Ingest one packet's DATA every time (trace, tallies, rolling estimates,
-// samples) — that must never be dropped — then request a single coalesced
-// paint. The server batches a drain's packets into one WS frame that
-// realtime-client fans back out into N synchronous handlePacket calls in one
-// tick (worst on backpressure recovery); the heavy DOM/SVG paint (gauges + the
-// up-to-400-point trace path) then only needs to run once, for the latest
-// state, instead of N times with only the last visible (M9). All of this
-// packet's data is folded into state below, so the coalesced frame still
-// reflects every packet in the batch — only the redundant paints are dropped.
-function handlePacket(packet: Contracts["RealtimePacket"]) {
-  var frame = packet.frame;
-  var resonance = (packet && packet.resonance) || null;
-  var nowMs = Date.now();
-  // Onset-gated voicing: the first voiced packet after silence straddles
-  // the onset and its F0 is routinely garbage — every consumer below
-  // (trace, tallies, displays, summary samples) sees the gated verdict so
-  // the junk frame never lands anywhere. See createVoicingGate for the
-  // perceptual budget.
-  var voiced = voicingGate.accept(!!frame.voiced);
-  var voicedF0 = voiced && frame.f0_hz != null ? frame.f0_hz : null;
-  var pitchAmbiguous = L.pitchAmbiguous(frame);
-  var scoredPitchF0 = !pitchAmbiguous ? voicedF0 : null;
-  // The realtime resonance estimate serializes as `formant_dispersion_hz`
-  // (RealtimeResonanceEstimate.to_dict).
-  var disp = resonance?.formant_dispersion_hz ?? null;
-
-  // One trace slot per packet. Silence and pitch-ambiguous frames both show
-  // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
-  state.trace.push(scoredPitchF0);
-  if (state.trace.length > TRACE_LEN) state.trace.shift();
-  var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
-  // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
-  // are omitted from both numerator and denominator.
-  // No band targeted → no dwell tally. The tally scores against the take's
-  // frozen band (takeBands), never the live profile band a mid-take refresh
-  // may have moved.
-  var scoringBands = takeBands();
-  if (voiced) {
-    state.voicedS += frameS;
-  }
-  state.audioS += frameS;
-  if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
-  if (scoredPitchF0 != null) {
-    state.pitchScoredS += frameS;
-    if (
-      scoringBands.target &&
-      L.liveState(scoredPitchF0, scoringBands.target) === "in"
-    ) {
-      state.inTargetS += frameS;
-    }
-  }
-  if (disp != null) state.dispersionSamples.push(disp);
-
-  // Both displays advance on every packet (trace colour + summary stay
-  // correct even when a gauge is hidden); visible gauges render from them.
-  var pitchView = pitchDisplay.update(nowMs, voicedF0);
-  var centerView = pitchCenter.update(nowMs, scoredPitchF0);
-  var dispView = dispersionDisplay.update(nowMs, disp);
-  state.resonanceTrace.push(dispView.phase === "idle" ? null : dispView.value);
-  if (state.resonanceTrace.length > TRACE_LEN) state.resonanceTrace.shift();
-  if (scoredPitchF0 != null) state.pitchSamples.push(scoredPitchF0);
-  // Contour accumulation is also per packet (packet.exercise =
-  // ExerciseFrameScore): every frame's verdict and observed point must be
-  // counted, or a batched drain would undercount the on-contour %. The
-  // contour PAINT rides the coalesced renderLive below.
-  if (packet && packet.exercise) ingestExerciseScore(state.contour, packet.exercise, scoredPitchF0 != null);
-
-  // Snapshot the per-packet render inputs; renderLive paints from this plus the
-  // accumulated session state. The realtime frame carries rms_dbfs (level_dbfs
-  // never existed — the old fallback chain read a phantom field first).
-  state.live = {
-    pitchView: pitchView,
-    centerView: centerView,
-    dispView: dispView,
-    level: L.levelLabel(frame.rms_dbfs ?? null),
-    levelFillPct: (L.levelFraction(frame.rms_dbfs ?? null) * 100).toFixed(0),
-    clipping: packet && packet.input ? packet.input.clipping_fraction : null,
-    // The trace colour tracks the last packet's pitch state (null in silence).
-    traceColor: scoredPitchF0 != null && pitchView.state ? STATE_INK[pitchView.state] : null,
-  };
-  let segmentIndex: number | null = null;
-  if (takeSegmentMachine) {
-    const before = JSON.stringify(takeSegmentMachine.intervals());
-    takeSegmentMachine.onFrame(frame, packet.exercise ?? null, voiced);
-    const interval = takeSegmentMachine.attribute(frame);
-    if (interval) {
-      const sequence = state.takeDefinition!.sequences!.find(sequence => sequence.id === interval.sequence_id)!;
-      segmentIndex = sequence.segments.findIndex(segment => segment.id === interval.segment_id);
-    }
-    if (state.take) copyExposure(state.take, takeSegmentMachine);
-    if (before !== JSON.stringify(takeSegmentMachine.intervals())) persistExposure();
-  }
-  registry.call('onPacket', packet.exercise, voiced, frameS, state.take, state, frame, segmentIndex);
-  scheduleLiveRender();
-}
-
-// Paint the live cockpit from the latest packet snapshot (state.live) plus the
-// accumulated session state. Coalesced to one call per animation frame by
-// scheduleLiveRender, so a batch of packets repaints the gauges + trace once.
-// A frame queued just before Stop is dropped: resetTransport clears running
-// and has already painted the idle state, which a stray paint must not undo.
-function renderLive() {
-  const live = state.live;
-  if (!live || !state.running || figures.held()) return;
-  // The clock and the voiced tally are session facts, not voicing facts —
-  // tick them so silence doesn't freeze the readout.
-  setText(ui.durationText, state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00");
-  var elapsedS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
-  var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
-  setText(ui.voicedText, voicedPct == null ? "—" : String(Math.round(voicedPct)));
-  setText(ui.levelBarText, "· " + live.level.text);
-  setClass(ui.levelBarText, live.level.quiet ? "" : "mono");
-  var levelWidth = live.levelFillPct + "%";
-  if (ui.levelFill.style.width !== levelWidth) ui.levelFill.style.width = levelWidth;
-  setText(ui.clipText, live.clipping != null && live.clipping > 0
-    ? "clipping " + (live.clipping * 100).toFixed(1) + "%"
-    : "no clipping");
-  var nowMs = Date.now();
-  state.gauges.forEach(function (g) {
-    var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
-    g.render(o);
-    announceReadout(g, o, nowMs);
-  });
-  renderSessionStats();
-  // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
-  // unless a drill/phrase contour is armed for this exercise.
-  renderExerciseContour(state.contour, ui);
-  renderTrace(live.traceColor);
-  registry.call('onRenderLive', state);
-}
-
-// One shared coalescer: rAF in the browser (and the jsdom harness), synchronous
-// when requestAnimationFrame is absent so behaviour is identical, uncoalesced.
-var scheduleLiveRender = L.createFrameScheduler<void>(
-  (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function")
-    ? window.requestAnimationFrame.bind(window)
-    : null,
-  renderLive
-);
-
-// ── post-Stop summary ────────────────────────────────────────────────────
-async function finishSession(notice = "Stopped.") {
-  endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback()) || "guide";
-  state.finishing = true;
-  state.running = state.starting = false;
-  figures.hold();
-  syncTransport();
-  setStatus("Finishing…");
-  if (takeSegmentMachine && state.client) takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
-  persistExposure();
-  registry.call('onTakeEnd', state.take, state);
-  var endMs = state.stoppedAtMs || Date.now();
-  var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
-  // A null band (tracking-only profile) flows through: percentInTarget comes
-  // back null and every banded readout below degrades to the medians. The
-  // band is the take's frozen pair (takeBands) — the same one every packet
-  // was tallied against — not whatever the profile says by Stop time.
-  var takeExercise = state.take && state.takeDefinition;
-  var takeTarget = takeExercise ? L.exerciseBand(takeExercise) : takeBands().target;
-  var summary = L.summarize(
-    state.pitchSamples,
-    state.dispersionSamples,
-    takeTarget ? takeTarget.low : null,
-    takeTarget ? takeTarget.high : null
-  );
-  if (takeTarget && takeExercise && takeExercise.metric === "formant_dispersion_hz") {
-    summary.percentInTarget = L.summarize(state.dispersionSamples, [], takeTarget.low, takeTarget.high).percentInTarget;
-  }
-  // Snapshot the exercise label now — resetTransport re-enables the select
-  // while the recap is up, and a save must record what was practiced, not
-  // whatever the dropdown says by the time Save is clicked. The record's
-  // exercise field is a display label (PracticeRecordCreate), so store the
-  // human title, not the library id the select carries.
-  var exercise = state.take ? state.takeDefinition : (state.exercise ? state.exercisesById[state.exercise] : null);
-  // Snapshot the guided-session context the take was practiced under, so Save
-  // records what was actually done even though resetTransport re-enables the
-  // controls (and a stage advance may move on) before Save is clicked.
-  var stageKind = activeStageKind();
-  state.lastSummary = {
-    duration: durationS,
-    summary: summary,
-    exerciseTitle: exercise ? exercise.title : null,
-    exerciseId: exercise ? exercise.id : null,
-    exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
-    exerciseReason: exercise ? state.contour.reason : null,
-    recordId: state.take!.record_id,
-    heldJobId: state.heldJobId,
-    // The band the take was actually scored against (or null for a
-    // band-less take) — the frozen pair from Start, so neither a mid-take
-    // refresh nor a Settings edit between Stop and Save can relabel the
-    // record with a band the samples never saw.
-    targetLow: takeTarget ? takeTarget.low : null,
-    targetHigh: takeTarget ? takeTarget.high : null,
-    // Guided-session metadata. stage_kind/plan_id are null in free practice;
-    // feedback_mode always records the effective mode (fading works in free
-    // practice too, so a free take honestly carries "guide"/"glance"/"blind").
-    // The mode resolves against the EFFECTIVE stage kind — a manually picked
-    // carryover exercise practices blind and must record blind — while the
-    // recorded stage_kind stays the machine's (null outside the plan).
-    feedbackMode: endingFeedback,
-    stageKind: stageKind,
-    // Plan attribution rides the stage: a free-practice take is not part of
-    // the plan just because a plan exists today (the machine boots free, so
-    // most takes are free) — recording plan_id with stage_kind null broke
-    // the contract both fields document.
-    planId: stageKind && state.plan ? state.plan.planId : null,
-  };
-  takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
-  let writeError: unknown;
-  if (takeWriter) {
-    try { await takeWriter.update({ context: state.take!, practice: takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }
-    catch (error) { writeError = error; }
-  }
-  state.heldJobId = null;
-  endingFeedback = null;
-  resetTransport(writeError ? errorMessage(writeError) : notice);
-
-  // Listen-back player: point it at the held take's audio, or hide it when
-  // there is no held job (a connection drop left no audio to review). A
-  // fresh recap re-arms the player; a load failure swaps in the gone-note.
-  recapAudioArtifact?.release();
-  recapAudioArtifact = null;
-  ui.recapAudio.removeAttribute("src");
-  const recap = state.lastSummary;
-  // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
-  // take out of held, so the lock is released only when the next recap replaces this one.
-  void recapLock?.then(release => release?.());
-  recapLock = recap.heldJobId && "locks" in navigator
-    ? holdLock(navigator.locks, heldRecapLock(recap.heldJobId)).catch(error => {
-      console.warn("Another tab may offer this take for recovery while its recap is open.", error);
-      return null;
-    })
-    : null;
-  if (recap.heldJobId) {
-    ui.recapAudio.style.display = "";
-    ui.recapAudioGone.style.display = "none";
-    ui.recapPlayer.style.display = "";
-    application.jobAudio(recap.heldJobId).then(artifact => {
-      if (state.lastSummary !== recap) { artifact.release(); return; }
-      recapAudioArtifact = artifact;
-      ui.recapAudio.setAttribute("src", artifact.url);
-    }).catch(error => {
-      if (state.lastSummary !== recap) return;
-      console.warn("Practice take audio could not load", error);
-      ui.recapAudio.style.display = "none";
-      ui.recapAudioGone.style.display = "";
-    });
-  } else {
-    ui.recapPlayer.style.display = "none";
-  }
-
-  // Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
-  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(), clock(state.voicedS), takeBands());
-  decision.resetRatingGate(clock(durationS) + " practiced", numbers.share, numbers.render);
-  var quality = L.takeQuality({
-    durationS: durationS,
-    voicedS: state.voicedS,
-    clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0,
-  });
-  ui.takeQualityNote.textContent = quality.reason || "";
-  ui.takeQualityNote.style.display = quality.reason ? "" : "none";
-  // A session with no voiced audio is nothing worth logging — show the recap
-  // but hide Save so an empty/aborted take can't enter the practice log.
-  // Discard, then the only way on, becomes the primary action. A poor take
-  // that had voice makes Try again the primary action and keeps Save.
-  var voicedTake = summary.sampleCount > 0;
-  var retryFirst = voicedTake && quality.kind !== "fine";
-  ui.saveBtn.style.display = voicedTake ? "" : "none";
-  ui.tryAgainBtn.style.display = retryFirst ? "" : "none";
-  ui.saveBtn.classList.toggle("btn-amber", !retryFirst);
-  ui.saveBtn.classList.toggle("btn-ghost", retryFirst);
-  ui.discardBtn.classList.toggle("btn-amber", !voicedTake);
-  ui.discardBtn.classList.toggle("btn-ghost", voicedTake);
-  ui.saveBtn.disabled = false;
-  ui.discardBtn.disabled = false;
-  ui.tryAgainBtn.disabled = false;
-  // The "moves you to the next stage" hint only applies inside a guided ladder.
-  ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
-  ui.saveError.style.display = "none";
-  for (const nodes of registry.collect('recapNodes', recap, state.take)) {
-    slots.recapHeadline.append(...(nodes?.headline || []));
-    slots.recapNumbers.append(...(nodes?.numbers || []));
-    slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
-  }
-  showRecap();
-}
-
-// Delete a held take's WAV/job. On failure the job lingers until the
-// server watchdog reaps it — log loudly, never block the next take.
-function deleteHeldJob(jobId: string) {
-  application.deleteSession(jobId).catch(function (err) {
-    console.error("Practice discard failed to delete the held take", err);
-  });
-}
-
-// Saved-analysis watcher lifecycle. Only one take's analysis is followed at
-// a time (this surface shows a single saved-take note), so a new Save closes
-// the prior take's SSE follow and bumps a generation token that neuters any
-// callback — or in-flight probe — a superseded watcher has already scheduled.
-// Without this, take A's watcher/probe could resolve late and overwrite take
-// B's note. Mirrors home.ts's practiceWatchers map.
-var savedAnalysisWatcher: Subscription | null = null;
-var savedAnalysisToken = 0;
-// True from a linked Save until its analysis reaches a terminal state.
-var savedAnalysisRunning = false;
-// In the browser build one acoustic worker serves both analysis and live
-// capture, and a live take is granted the worker only when the running
-// analysis finishes; the native server runs the two independently. Null
-// until the first linked Save reads the application's capabilities.
-var liveWaitsForAnalysis: boolean | null = null;
-
-// A take started while a saved take is being analyzed waits for the worker;
-// say so in the startup status instead of leaving "Requesting microphone…"
-// on screen for the length of the analysis.
-function startupStatus(msg: string) {
-  return savedAnalysisRunning && liveWaitsForAnalysis
-    ? msg + " The take will start when the running analysis finishes."
-    : msg;
-}
-
-// Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
-// the note on "checking…" indefinitely (home.ts's probe has no analogue —
-// its rows just stay unresolved; this note is user-facing, so it must land).
-var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
-
-// After a linked Save, follow the analysis to its terminal state — no
-// surface shows errored jobs, so without this a failed analysis would be
-// presented as eternally "running". Same shared watcher Home uses for
-// uploads (parse-guarded frames, capped reconnects).
-function watchSavedAnalysis(jobId: string) {
-  // Supersede the prior take: stop its SSE follow and claim a fresh
-  // generation. Any callback the old watcher/probe already queued sees a
-  // stale token and no-ops instead of clobbering this take's note.
-  if (savedAnalysisWatcher) savedAnalysisWatcher.close();
-  savedAnalysisWatcher = null;
-  savedAnalysisToken += 1;
-  var token = savedAnalysisToken;
-  savedAnalysisRunning = true;
-  if (liveWaitsForAnalysis === null) {
-    application.getCapabilities().then(caps => {
-      liveWaitsForAnalysis = caps.environment === "browser";
-    }, (error: unknown) => {
-      console.warn("Practice could not read the application capabilities", error);
-    });
-  }
-  function current() {
-    return token === savedAnalysisToken;
-  }
-  // The terminal notes (ready, failed, needs refresh, gone) end the follow.
-  // A progress event read before the terminal state but delivered after it
-  // (the browser build publishes each store change without ordering) must
-  // not replace the terminal note.
-  var settled = false;
-  function settle() {
-    if (!current()) return false;
-    settled = true;
-    savedAnalysisRunning = false;
-    return true;
-  }
-  function showProgress(progress: Contracts['JobProgress']) {
-    if (!current() || settled) return;
-    ui.savedNoteText.textContent = "Saved. " + jobProgressText(progress) + " ";
-  }
-  function refreshSavedAnalysisLists() {
-    // The take is now a done session: tell the surfaces that list it.
-    // Without this ping Home kept the practice card unlinked ("no Open
-    // in Studio") until the next hard navigation. Refresh each surface
-    // independently and swallow-and-log failures: one surface throwing must
-    // not skip the other, and neither may bubble into the probe chain and
-    // revert the just-set terminal note (it would be relabeled "probe failed").
-    try {
-      if (home && home.reload) {
-        home.reload();
-      }
-    } catch (err) {
-      console.warn("Practice saved-analysis Home refresh failed", err);
-    }
-    try {
-      if (studioLibrary) studioLibrary.refresh();
-    } catch (err) {
-      console.warn("Practice saved-analysis Studio refresh failed", err);
-    }
-  }
-  function showReady() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
-    refreshSavedAnalysisLists();
-  }
-  function showFailed() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
-  }
-  function showNeedsRefresh() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent =
-      "Saved — refresh Home or Studio to check the full analysis status. ";
-  }
-  function showGone() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent =
-      "Saved the summary — the full analysis is no longer available. ";
-  }
-  function probeAfterExhaustion() {
-    if (!current()) return;
-    ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
-    // Time-bound the probe: a hung request must resolve to a terminal note
-    // rather than leaving "checking…" on screen forever. AbortError lands in
-    // the catch below, which degrades to the refresh hint.
-    let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("Saved analysis probe timed out")), SAVED_ANALYSIS_PROBE_TIMEOUT_MS);
-    });
-    Promise.race([application.getJob(jobId), timeout])
-      .then(job => {
-        if (job.status === "done") showReady();
-        else if (job.status === "error") showFailed();
-        else showNeedsRefresh();
-      })
-      .catch((error: unknown) => {
-        if (!current()) return;
-        if (error instanceof ApplicationError && error.status === 404) { showGone(); return; }
-        console.warn("Practice saved-analysis probe failed", error);
-        showNeedsRefresh();
-      })
-      .finally(() => clearTimeout(timer));
-  }
-
-  try {
-    savedAnalysisWatcher = jobEvents.watchJob(jobId, {
-      onProgress: showProgress,
-      onDone: showReady,
-      onError: function (info) {
-        if (info.transient) return;
-        if (info.exhausted) {
-          probeAfterExhaustion();
-          return;
-        }
-        // Terminal server error frame: keep the diagnostic (job-events carries
-        // the server's message/payload) rather than dropping it behind the
-        // generic note — otherwise a failure's cause is unrecoverable.
-        console.warn("Practice saved-analysis failed", info.message, info.payload);
-        showFailed();
-      },
-    });
-  } catch (error) {
-    console.warn("Practice saved-analysis watcher could not attach", error);
-    showNeedsRefresh();
-  }
-
-}
-
-function summaryPayload(s: Recap) {
-  return {
-    duration_seconds: s.duration,
-    target_low: s.summary.percentInTarget !== null ? s.targetLow : null,
-    target_high: s.summary.percentInTarget !== null ? s.targetHigh : null,
-    percent_in_target: s.summary.percentInTarget,
-    exercise: s.exerciseTitle, exercise_id: s.exerciseId, exercise_adherence: s.exerciseAdherence,
-    median_pitch_hz: s.summary.medianPitch, median_dispersion_hz: s.summary.medianDispersion,
-    feedback_mode: s.feedbackMode, stage_kind: s.stageKind, plan_id: s.planId,
-  };
-}
-
-// ── target bands from the effective profile (the loop) ─────────────────────
-function loadTarget() {
-  return application.getTargets().then(function (data) {
-    state.targets = structuredClone(data);
-    state.targetLoadFailed = false;
-    state.targetLoaded = true;
-    var t = data && data.targets && data.targets.pitch;
-    if (t && t.low != null && t.high != null) {
-      state.target = { low: t.low, high: t.high, direction: data.target_directions && data.target_directions.pitch };
-    } else {
-      // A tracking-only profile targets no pitch band: say so, the same way
-      // resonance does, AND clear the band itself so no arc, verdict, tally,
-      // or saved record can score against a band the user never set. (Also
-      // the profile-switch path: a band loaded last visit must not survive a
-      // switch to tracking-only.)
-      state.target = null;
-    }
-    var rt = data && data.targets ? data.targets.resonance : null;
-    state.resonanceTarget = rt && rt.low != null && rt.high != null
-      ? { low: rt.low, high: rt.high }
-      : null;
-    // The aside and arcs render through the take-scoped view: mid-take
-    // this refresh updates the PROFILE state above but the display keeps
-    // narrating the frozen pair the samples are scored against.
-    renderTargetAside();
-    updateBands();
-    targetSketch.render();
-  }).catch(function (err) {
-    // Every verdict on this surface — gauge pills, trace colour, the saved
-    // record's % in the target band — is computed against these bands, so a failed
-    // refresh must keep the last good bands (not silently null resonance)
-    // and say so where the user can see it. The flag lets the recap tell
-    // "your target couldn't load" apart from "you target no band" — with no
-    // band at all there are NO defaults: the take simply runs unscored.
-    state.targetLoadFailed = true;
-    console.warn("Practice target load failed; keeping the current band.", err);
-    renderTargetAside();
-    setStatus(state.target
-      ? "Couldn't refresh your target band — scoring against the last loaded band."
-      : "Couldn't load your target band — this take won't score pitch against a band.");
-  });
-}
-
-// Load recent practice records so the recap can show a "vs your recent
-// average" delta. Best-effort — a failure never blocks the surface — but
-// tracked: the recap must render "couldn't load", not the factually wrong
-// "your first take", to a user with history behind a failed fetch.
-function loadPracticeRecords() {
-  return application.listPracticeRecords().then(function (data) {
-    state.practiceRecords = (data && data.items) || [];
-    state.practiceRecordsFailed = false;
-    registry.call('onRecordsLoaded', state.practiceRecords, state);
-  }).catch(function (err) {
-    state.practiceRecordsFailed = true;
-    console.warn("Practice records load failed; the recap says so instead of a delta.", err);
-  });
-}
 
 // ── activation ─────────────────────────────────────────────────────────────
 
@@ -1911,12 +211,12 @@ function activate() {
     // Revisit: targets are cached, so reveal immediately, then refresh each
     // visit in case a band was edited in Settings.
     showLoader(false);
-    updateBands();
-    loadTarget();
+    updateBands(state);
+    loadTarget(surface);
     loadExercises();
     loadProfileName();
-    loadPracticeRecords();
-    updateProvenance();
+    loadPracticeRecords(state);
+    updateProvenance(state, ui);
     return;
   }
   // First visit: hold the loader until prefs (which gauges to show, applied by
@@ -1925,18 +225,18 @@ function activate() {
   // if a fetch fails; the safety timer guards against a hung request.
   showLoader(true);
   loadExercises(); // non-blocking: fills the (closed) exercise select in place
-  loadPracticeRecords(); // non-blocking: seeds the recap's "vs recent" delta
+  loadPracticeRecords(state); // non-blocking: seeds the recap's "vs recent" delta
   var revealed = false;
   function reveal() {
     if (revealed) return;
     revealed = true;
-    updateBands(); // draw the real band arc on the prefs-resolved gauges
-    updateProvenance();
+    updateBands(state); // draw the real band arc on the prefs-resolved gauges
+    updateProvenance(state, ui);
     state.ready = true;
     if (isActive()) showLoader(false);
   }
   var prefs = P.load();
-  Promise.allSettled([prefs, loadTarget(), loadProfileName()]).then(reveal);
+  Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
 function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
@@ -1956,7 +256,7 @@ window.addEventListener("hashchange", function () {
   // onStarted's own token check).
   if (state.client && (state.running || state.starting) && !state.finishing) {
     if (state.running) {
-      stop();
+      stop(surface);
     } else {
       state.cancelStartup = true;
       state.client.stop();
@@ -1968,7 +268,7 @@ window.addEventListener("hashchange", function () {
 // wherever it changes — boot load, this surface's picker, or another tab.
 if (P && P.subscribe) {
   P.subscribe(function (prefs) {
-    updateProvenance(); // override edits change the band's provenance line
+    updateProvenance(state, ui); // override edits change the band's provenance line
     // Follow the saved feedback mode (this surface's control, boot, or another tab).
     if (!state.take) state.feedbackMode = savedFeedbackMode(prefs);
     applyFeedbackMode();
@@ -1977,15 +277,15 @@ if (P && P.subscribe) {
     var unit = resonanceUnit();
     if (unit !== state.resonanceUnit) {
       state.resonanceUnit = unit;
-      if (ui.gaugesRow) applyResonanceUnit();
+      if (ui.gaugesRow) applyResonanceUnit(state, ui);
     }
     var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
     if (fields.join(",") === state.gaugeFields.join(",")) {
-      syncGaugePicker();
+      syncGaugePicker(state, ui);
       return;
     }
     state.gaugeFields = fields;
-    rebuildGauges();
+    rebuildGauges(surface);
   });
 }
 if (isActive()) activate();
@@ -1996,15 +296,15 @@ export const practiceTestHooks = {
   registry,
   reloadExercisesAfterTake,
   loadExercises,
-  syncTransport,
-  finishSession: finishSession,
-  handlePacket: handlePacket,
-  renderLive: renderLive,
+  syncTransport: () => syncTransport(surface),
+  finishSession: (notice?: string) => finishSession(surface, notice),
+  handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
+  renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
-  watchSavedAnalysis: watchSavedAnalysis,
-  renderTargetAside: renderTargetAside,
-  freezeTake: freezeTake,
-  segmentAction,
+  watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
+  renderTargetAside: () => renderTargetAside(state, ui),
+  freezeTake: () => freezeTake(surface),
+  segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
   state: state,
   ui: ui,
 };

@@ -2,8 +2,7 @@ import * as D from './descriptors';
 import * as M from './home-math';
 import * as HL from './home-logic';
 import * as F from './recordings-format';
-import { CHANNELS, SIMILARITY_CHANNEL, channelBand, channelByKey } from './home-channels';
-import { buildTrendChart, type TrendPoint } from './home-trend-chart';
+import { CHANNELS } from './home-channels';
 import { monthStatsSection } from './home-month-stats';
 import { actionIcon } from './home-icons';
 import { el, errorMessage } from './shared/dom-helpers';
@@ -13,6 +12,7 @@ import { loadHomeExtras, type HomeExtras } from './home/extras';
 import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
 import { nextCard } from './home/next-card';
 import { standings } from './home/standings';
+import { trendSection, type TrendRange } from './home/trend';
 import type { Plan } from './session-plan-logic';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { audioPrivacy } from './audio-privacy';
@@ -23,7 +23,6 @@ import { showLegacyGoalNotice } from './home-goal-notice';
 import { ApplicationError, type Contracts } from './application/contracts';
 import { UPLOAD_ACCEPT } from './application/upload-formats';
 import type { Subscription } from './application/operations';
-import * as compareLogic from './studio/compare-logic';
 import { app } from './studio/app';
 import { studioLibrary } from './studio/studio-library';
 import * as J from './job-rows';
@@ -44,7 +43,7 @@ interface HomeState {
   prefsError: string | null; resonanceUnit: string; paintedResonanceUnit: string | null;
   practiceWatch: Record<string, string>;
   deleteError: string | null; showAllActivity: boolean; expandedClusters: Record<string, boolean>;
-  progressView: {field: string | null; range30d: boolean}; editing: boolean;
+  progressView: {field: string | null; range: TrendRange}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
   layoutSaveError: string | null;
   plan: Plan | null; profile: ProfileInfo | null;
@@ -62,24 +61,6 @@ function clock(seconds: number | null | undefined) {
 }
 
 // ── block render functions ────────────────────────────────────────────────
-
-// "Hear your progress" ghost entry — a deep link into Studio's A/B compare
-// (earliest vs latest analyzed take). Only earns a place in the trend once the
-// eligibility threshold holds (≥2 analyzed sessions ≥14 days apart, per
-// home-math.compareEligible); returns null otherwise so it stays hidden.
-function hearProgressButton(ctx: HomeContext) {
-  var pair = M.compareEligible(ctx.state.sessions);
-  if (!pair) return null;
-  var arg = compareLogic.compareArg(pair.aId, pair.bId);
-  return el("a", {
-    class: "btn-ghost rounded-xl px-4 h-11 flex items-center gap-2 text-sm",
-    attrs: { href: "#" + arg, title: "Compare your earliest and latest takes" },
-    children: [
-      actionIcon("play"),
-      el("span", { text: "Hear your progress" }),
-    ],
-  });
-}
 
 // The inputs the standings, the headline and the Next card read.
 function standingsInput(ctx: HomeContext) {
@@ -110,150 +91,14 @@ function renderNext(_block: D.Block, ctx: HomeContext) {
   return action ? nextCard(action) : null;
 }
 
-// The chart's segmented control is live (UX review F1): Pitch/Resonance
-// switch the plotted metric for this visit, 30d narrows the range. The
-// Customize "Field" dropdown still sets the *saved* default; the toggles
-// are a transient view on top of it (cleared when a new default is saved).
-function progressToggle(label: string, active: boolean, title: string, onClick: () => void) {
-  return el("button", {
-    class: "px-3 py-1.5 rounded-lg font-600" + (active ? "" : " text-fog2"),
-    text: label,
-    attrs: { type: "button", "aria-pressed": active ? "true" : "false", title: title },
-    style: active
-      ? "border:1px solid var(--line); color:var(--chalk)"
-      : "border:1px solid transparent",
-    on: { click: onClick },
-  });
-}
-
-// Chart subtitle naming whichever series are actually plotted — "Across your
-// last 5 analyzed recordings · 3 practice sessions · shaded band = your
-// target". A practice-only chart names only the practice sessions.
-function progressSubtitle(analyzedCount: number, practiceCount: number, range30d: boolean) {
-  var described = [];
-  if (analyzedCount) {
-    described.push(analyzedCount + " analyzed recording" + (analyzedCount === 1 ? "" : "s"));
-  }
-  if (practiceCount) {
-    described.push(practiceCount + " practice session" + (practiceCount === 1 ? "" : "s"));
-  }
-  if (!described.length) {
-    return (range30d ? "Last 30 days · no takes yet" : "No takes yet")
-      + " · shaded band = your target";
-  }
-  var scope = range30d ? "Last 30 days · " : "Across your last ";
-  return scope + described.join(" · ") + " · shaded band = your target";
-}
-
-function similaritySubtitle(trajectory: Contracts["SimilarityTrajectory"] | null, count: number, range30d: boolean) {
-  var ref = trajectory && trajectory.reference;
-  var label = ref && ref.label ? " (“" + ref.label + "”)" : "";
-  var referenceText = ref && ref.kind === "speaker_reference"
-    ? "your saved self-reference" + label
-    : "your earliest compatible saved voice" + label;
-  var scope = range30d ? "Last 30 days · " : "Across ";
-  var countText = count + " similarity-enabled recording" + (count === 1 ? "" : "s");
-  return scope + countText + " · similarity to " + referenceText
-    + " · higher means more alike · not a gender score";
-}
-
-function renderProgress(block: D.Block, ctx: HomeContext) {
-  var savedField = (block.fields && block.fields[0]) || "f0";
-  var field = state.progressView.field || savedField;
-  var similarityPoints = M.similaritySeries(ctx.state.similarityTrajectory);
-  var hasSimilarity = similarityPoints.length >= 2;
-  if (field === SIMILARITY_CHANNEL.key && !hasSimilarity) {
-    field = savedField;
-    state.progressView.field = null;
-  }
-  var channel = channelByKey(field) || CHANNELS[0];
-  var isSimilarity = channel.key === SIMILARITY_CHANNEL.key;
-  var range30d = state.progressView.range30d;
-  // Oldest -> newest, only sessions that carry this headline.
-  var points: TrendPoint[] = isSimilarity ? similarityPoints : ctx.state.sessions
-    .flatMap(s => {
-      const value = s.headlines?.[channel.key];
-      return value == null ? [] : [{t: s.timestamp, v: value, method: s.method_versions?.[channel.key]}];
-    }).reverse();
-  if (range30d) points = M.filterRecentPoints(points, 30, Date.now());
-  // Practice sessions (clustered) plotted as a second series: per-cluster
-  // median pitch. Only the Pitch toggle has one (M.practiceSeries).
-  var practicePoints = M.practiceSeries(M.clusterPractice(ctx.state.practiceRecords), channel.key);
-  if (range30d) practicePoints = M.filterRecentPoints(practicePoints, 30, Date.now());
-
-  // The chart renders when EITHER series has enough points: a practice-heavy
-  // user with fewer than two analyzed uploads still sees their practice
-  // sessions plotted — they're exactly who the practice series is for.
-  var body;
-  if (points.length < 2 && practicePoints.length < 2) {
-    body = el("p", {
-      class: "text-fog2 text-sm py-8",
-      text: range30d
-        ? isSimilarity
-          ? "Fewer than two similarity-enabled takes in the last 30 days — switch 30d off to see your full history."
-          : "Fewer than two analyzed takes in the last 30 days — switch 30d off to see your full history."
-        : isSimilarity
-          ? "Two or more recordings with speaker embeddings will plot your self-similarity over time here."
-          : "Two or more analyzed recordings"
-            + (channel.key === "f0" ? " (or practice sessions)" : "")
-            + " will plot your " + channel.label.toLowerCase() + " over time here.",
-    });
-  } else {
-    body = buildTrendChart(
-      points,
-      practicePoints,
-      isSimilarity ? null : channelBand(channel, ctx.state.targets),
-      channel
-    );
-  }
-  var toggleChildren = [
-    progressToggle("Pitch", channel.key === "f0", "Plot median pitch", function () {
-      state.progressView.field = "f0";
-      render();
-    }),
-    progressToggle("Resonance", channel.key === "formant_dispersion", "Plot resonance (formant dispersion)", function () {
-      state.progressView.field = "formant_dispersion";
-      render();
-    }),
-  ];
-  if (hasSimilarity) {
-    toggleChildren.push(
-      progressToggle("Similarity", isSimilarity, "Plot similarity to your own saved voice", function () {
-        state.progressView.field = SIMILARITY_CHANNEL.key;
-        render();
-      })
-    );
-  }
-  toggleChildren.push(
-    progressToggle("30d", range30d, "Only the last 30 days", function () {
-      state.progressView.range30d = !range30d;
-      render();
-    })
-  );
-  var toggles = el("div", {
-    class: "flex items-center flex-wrap gap-1 text-xs",
-    attrs: { role: "group", "aria-label": "Trend chart metric and range" },
-    children: toggleChildren,
-  });
-  return el("section", {
-    class: "reveal rule pt-7 pb-9",
-    attrs: { "data-block": "progress_chart" },
-    children: [
-      el("div", { class: "flex items-center justify-between mb-5 flex-wrap gap-3", children: [
-        el("div", { children: [
-          el("p", { class: "kicker", text: channel.label + " over time" }),
-          el("p", {
-            class: "text-xs mt-2 text-fog2",
-            text: isSimilarity
-              ? similaritySubtitle(ctx.state.similarityTrajectory, points.length, range30d)
-              : progressSubtitle(points.length, practicePoints.length, range30d),
-          }),
-        ] }),
-        hearProgressButton(ctx),
-        toggles,
-      ] }),
-      body,
-    ],
+// The trend: Metric and Range are a view for this visit on top of the block's saved field (Customize "Opens on").
+function renderTrend(block: D.Block, ctx: HomeContext) {
+  return trendSection({
+    sessions: ctx.state.sessions, practiceRecords: ctx.state.practiceRecords, targets: ctx.state.targets,
+    nearMargins: ctx.state.nearMargins, resonanceUnit: ctx.state.resonanceUnit, similarity: ctx.state.similarityTrajectory,
+    field: state.progressView.field || (block.fields && block.fields[0]) || "f0", range: state.progressView.range, now: Date.now(),
+    onField: function (field) { state.progressView.field = field; render(); },
+    onRange: function (range) { state.progressView.range = range; render(); },
   });
 }
 
@@ -1061,7 +906,7 @@ function renderUpload(block: D.Block, ctx: HomeContext) {
 }
 
 registry.registerBlock("hero", renderHeadline);
-registry.registerBlock("progress_chart", renderProgress);
+registry.registerBlock("progress_chart", renderTrend);
 registry.registerBlock("recordings", renderRecordings);
 registry.registerBlock("upload", renderUpload);
 registry.registerBlock("suggested_focus", renderNext);
@@ -1076,8 +921,8 @@ var RETIRED_HOME_BLOCKS = ["standing_strip"];
 // Practice action, so it stays in the default layout.
 var DEFAULT_HOME_LAYOUT: D.Block[] = [
   { id: "hero", type: "hero" },
-  { id: "progress", type: "progress_chart", fields: ["f0"] },
   { id: "suggested", type: "suggested_focus" },
+  { id: "progress", type: "progress_chart", fields: ["f0"] },
   { id: "recordings", type: "recordings" },
   { id: "month", type: "this_month" },
 ];
@@ -1136,9 +981,8 @@ var state: HomeState = {
   // Transient per-visit expansion of clustered practice sessions
   // (cluster key -> true). Reset each visit like showAllActivity.
   expandedClusters: {},
-  // Transient trend-chart view (the live Pitch/Resonance/30d toggles, F1);
-  // field:null means "use the block's saved field".
-  progressView: { field: null, range30d: false },
+  // The trend's Metric and Range for this visit; field:null means "use the block's saved field".
+  progressView: { field: null, range: "all" },
   // Customize edit mode (PR 9)
   editing: false, draftLayout: [], catalog: null,
   // Last failed layout save, shown in the edit toolbar until the next attempt.
@@ -1609,7 +1453,7 @@ function fieldSwapper(block: D.Block) {
     on: { change: function (e) { setBlockField(block.id, this.value); } },
     children: CHANNELS.map(function (c) { return el("option", { text: c.label, attrs: { value: c.key } }); }) });
   sel.value = current;
-  return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: "Field" }), sel] });
+  return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: block.type === "progress_chart" ? "Opens on" : "Field" }), sel] });
 }
 
 // metric_channel is the only block addable more than once; every default block

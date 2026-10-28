@@ -1,9 +1,11 @@
 // A vowel-chain take recovered after a reload saves the vowel, chain and step it started on, even
-// when the chain selection changed before Save (#925). The release's fixture runtime has the
+// when the chain selection changed before Save (#925), and the saved take it was pinned against when
+// the pin matched that task (#1132). The release's fixture runtime has the
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { backupFile } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -11,8 +13,11 @@ let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
-// Every saved practice record's chain fields, read from the browser store.
-const savedChains = page => page.evaluate(async () => {
+const PINNED = '5c1d2e3f-0000-4000-8000-000000000001';
+
+// Every saved practice record's chain fields and pinned take, read from the browser store; the
+// seeded pinned take is left out.
+const savedChains = page => page.evaluate(async pinned => {
   const done = request => new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
   const found = [];
   for (const { name } of await indexedDB.databases()) {
@@ -21,21 +26,36 @@ const savedChains = page => page.evaluate(async () => {
       if (!db.objectStoreNames.contains('settings')) continue;
       for (const row of await done(db.transaction('settings').objectStore('settings').getAll())) {
         const record = row?.chain_vowel !== undefined ? row : row?.value;
-        if (record?.chain_vowel !== undefined && record.id) found.push([record.chain_vowel, record.chain_index, record.chain_step]);
+        if (record?.chain_vowel !== undefined && record.id && record.id !== pinned)
+          found.push([record.chain_vowel, record.chain_index, record.chain_step, record.context?.snapshot_source_record_id]);
       }
     } finally { db.close(); }
   }
   return found;
-});
+}, PINNED);
 
-async function startChainTake(page) {
+// Imports one saved take of `vowel`, chain 2, step 4 with a live resonance reading, so Pin can use it.
+async function seedPinnedTake(page, vowel) {
+  const record = { id: PINNED, timestamp: '2026-10-01T10:00:00Z', duration_seconds: 10, percent_in_target: null,
+    exercise: 'Resonance Target', exercise_id: 'resonance-target', exercise_adherence: null, dispersion_estimator: 'live_lpc_f1_f3_v1',
+    median_pitch_hz: 200, median_dispersion_hz: 1180, target_low: null, target_high: null, session_id: null, self_rating: null,
+    feedback_mode: null, stage_kind: null, plan_id: null, chain_vowel: vowel, chain_index: 2, chain_step: 4 };
+  await page.goto(`${server.url}#settings`);
+  await page.getByLabel('Backup file').setInputFiles(backupFile([], { settings: [{ key: `practice-record:${PINNED}`, value: record }] }));
+  await expect(page.getByText(/^No recordings were imported\. Preferences, settings and practice records/)).toBeVisible();
+}
+
+// `pin` names the snapshot control clicked before Start, if any.
+async function startChainTake(page, pin) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
+  if (pin) await page.getByRole('button', { name: 'Resonance', exact: true }).click();
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('button', { name: 'oo too', exact: true }).click();
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
+  if (pin) await page.getByRole('button', { name: pin, exact: true }).click();
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
@@ -63,7 +83,7 @@ test('a reload during capture recovers one record with the chain it started on',
   await startChainTake(page);
   await page.reload();
   await changeSelectionAndSave(page);
-  await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4]]);
+  await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, null]]);
 });
 
 test('a reload after Stop and before Save recovers one record with the chain it started on', async ({ page, browserName }) => {
@@ -76,8 +96,19 @@ test('a reload after Stop and before Save recovers one record with the chain it 
   await expect(page.getByRole('button', { name: 'Chain 2', exact: true })).toBeDisabled();
   await page.reload();
   await changeSelectionAndSave(page);
-  await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4]]);
+  await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, null]]);
 });
+
+for (const [pin, vowel, saved] of [['Pin matching take', 'oo', PINNED], ['Pin another take (exploration)', 'ee', null]]) {
+  test(`a take recovered after a reload during capture saves ${saved ? 'the pinned take' : 'no pinned take'} after ${pin}`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
+    await seedPinnedTake(page, vowel);
+    await startChainTake(page, pin);
+    await page.reload();
+    await changeSelectionAndSave(page);
+    await expect.poll(() => savedChains(page)).toEqual([['oo', 2, 4, saved]]);
+  });
+}
 
 test('switching chain, stair, phrase, chant and carryover shows only the chosen task\'s chain text', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');

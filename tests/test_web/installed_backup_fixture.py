@@ -29,9 +29,11 @@ REPO = Path(__file__).parents[2]
 BROWSER_IMPORT = REPO / "tests" / "test_web" / "installed-backup-browser-import.ts"
 
 # The smallest report the browser's AnalysisReport validator accepts
-# (tests/test_web/browser-store-fixture.ts) with a 200 Hz median pitch.
+# (tests/test_web/browser-store-fixture.ts) with a 200 Hz median pitch, plus the analysis
+# timestamp the installed app needs to present it.
 REPORT = {
     "analysis": {
+        "timestamp": "2026-10-01T10:00:00+00:00",
         "audio_info": {
             "duration_seconds": 1,
             "sample_rate": 16000,

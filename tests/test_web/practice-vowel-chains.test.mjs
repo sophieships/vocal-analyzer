@@ -120,6 +120,18 @@ test('Pin reads the newest take of the current vowel and step from the live esti
   assert.equal(ref().line, false);
 });
 
+for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-0000-4000-8000-0000000000ee'], ['Pin another take (exploration)', null]]) {
+  test(`the take log stores ${JSON.stringify(expected)} as the snapshot record id after ${pin ?? 'no pin'}`, async t => {
+    const take = (id, chain_vowel) => ({ id, median_dispersion_hz: 1000, timestamp: '2026-10-01T10:00:00Z', dispersion_estimator: catalog.live_resonance_estimator,
+      exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel, chain_index: 1, chain_step: 1 });
+    const { c, doc, button } = await setup(t, [take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'), take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo')]);
+    await c.click(button('ee see'));
+    if (pin) await c.click([...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === pin));
+    await c.start();
+    assert.equal(c.clients.at(-1).storedAtStart.context.snapshot_source_record_id, expected);
+  });
+}
+
 test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
   const { c, doc, button } = await setup(t);
   const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);

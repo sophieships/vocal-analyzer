@@ -58,14 +58,16 @@ test.describe('phone layout of every route', () => {
         await page.goto(`${server.url}#practice`);
         await chooseFeminineReference(page);
         await page.goto(`${server.url}#home`);
-        await expect(page.locator('#home-view svg[aria-label$="trend"]')).toBeVisible();
+        await expect(page.locator('#home-view .va-trend-chart')).toBeVisible();
         await expect(page.locator('#home-view .va-provenance a[href="#settings"]')).toBeVisible();
       },
       actions: page => [
         button(page, 'Customize'),
         link(page, 'Change'),
         ['Reference ranges switch', page.getByRole('switch', { name: 'Reference ranges on Home' })],
-        link(page, 'Hear your progress'),
+        ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
+          [`${name} trend control`, page.locator('#home-view .va-trend').getByRole('button', { name, exact: true })]),
+        ['trend compare link', page.locator('#home-view .va-trend__compare')],
         ['Upload recordings control', page.locator('#home-view [data-block="recordings"] label.drop')],
         ['first Open in Studio button', page.getByRole('button', { name: 'Open in Studio' }).first()],
       ],
@@ -321,7 +323,7 @@ test.describe('phone layout of every route', () => {
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
             await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
             await page.reload();
-            // Three takes 19 days apart: enough for Home's trend and "Hear your progress".
+            // Three takes 19 days apart: enough for Home's trend and its "Hear 1 Sep against 20 Sep" link.
             await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);

@@ -51,19 +51,23 @@ async def iter_upload_chunks(upload: UploadFile) -> AsyncIterator[bytes]:
         yield chunk
 
 
-async def save_bounded_upload(upload: UploadFile, destination: Path) -> bool:
-    """Persist an upload while enforcing the shared web upload size limit.
+async def save_bounded_upload(
+    upload: UploadFile, destination: Path, *, limit: int | None = None
+) -> bool:
+    """Persist an upload while enforcing ``limit`` bytes, ``UPLOAD_SIZE_LIMIT_BYTES`` when
+    ``limit`` is ``None``.
 
-    Returns ``True`` when the upload exceeded ``UPLOAD_SIZE_LIMIT_BYTES``.
+    Returns ``True`` when the upload exceeded the limit.
     Cleanup is left to the caller so every route can map the outcome to its
     own structured API error envelope after the file handle has closed.
     """
+    limit = UPLOAD_SIZE_LIMIT_BYTES if limit is None else limit
     bytes_written = 0
     upload_too_large = False
     with destination.open("wb") as handle:
         async for chunk in iter_upload_chunks(upload):
             bytes_written += len(chunk)
-            if bytes_written > UPLOAD_SIZE_LIMIT_BYTES:
+            if bytes_written > limit:
                 upload_too_large = True
                 break
             handle.write(chunk)

@@ -1,7 +1,7 @@
 """Node-driven unit tests for home-math.ts (the Home surface's pure math).
 
-These guard the edge cases the live browser check can't reach: all-equal
-trend scales and optional similarity payload filtering. Skips when node is unavailable.
+These guard the edge cases the live browser check can't reach: similarity
+scales and optional similarity payload filtering. Skips when node is unavailable.
 """
 
 from __future__ import annotations
@@ -19,14 +19,6 @@ const assert = require('assert');
 const [mathPath, logicPath] = process.argv.slice(2);
 global.window = undefined;
 const M = require(require("path").resolve(mathPath));
-
-// trendDomain: all-equal values must not produce a zero range (no NaN y-scale)
-var dEqual = M.trendDomain([140, 140, 140], null);
-assert.ok(dEqual.hi > dEqual.lo, 'all-equal values still span a finite range');
-assert.strictEqual(dEqual.hi - dEqual.lo, 20, 'all-equal falls back to ±10 pad');
-// band expands the domain to include the target band
-var dBand = M.trendDomain([140, 150], [165, 255]);
-assert.ok(dBand.lo < 140 && dBand.hi > 255, 'domain includes the target band');
 
 // similaritySeries: tolerates an absent payload and missing/malformed points,
 // enforces cosine's [-1, 1] range, and sorts valid points oldest -> newest.
