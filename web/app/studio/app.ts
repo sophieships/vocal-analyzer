@@ -12,6 +12,7 @@ import * as scrubLogic from './scrub-logic';
 import * as compareLogic from './compare-logic';
 import {buildTransportMeta, formatTranscriptionMeta} from './transport-meta';
 import {recordingOf} from './reading';
+import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
 import {reportDeclined} from './report-declined';
 import {sessionModel} from './session-model';
@@ -92,10 +93,6 @@ const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
-// The library page's scroll position when a row or Compare opened `arg`'s report, and the one
-// Back restores.
-let libraryReturn: {arg: string; scrollY: number} | null = null;
-let returnScrollY: number | null = null;
 
 const audio = new AudioController();
 let currentAudioArtifact: AudioArtifact | null = null;
@@ -317,7 +314,7 @@ async function retryErroredJob(jobId: string) {
 if (studioLibrary) {
   studioLibrary.init({
     onSelect: (sessionId) => {
-      libraryReturn = {arg: sessionId, scrollY: window.scrollY};
+      leaveLibrary(sessionId);
       openSession(sessionId);
     },
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
@@ -329,7 +326,7 @@ if (studioLibrary) {
     },
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      libraryReturn = {arg: target.slice('studio/'.length), scrollY: window.scrollY};
+      leaveLibrary(target.slice('studio/'.length));
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
@@ -961,32 +958,26 @@ function showLibraryPage(visible: boolean, sessionId: string | null = null) {
 }
 
 /**
- * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>, and
- * input.css hides the one not shown. Returning to the library restores its scroll position from
- * before the row was opened and focuses `sessionId`'s row.
+ * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
+ * 1024 px input.css hides the one not shown; from 1024 px the library stays as the reading's rail
+ * (studio-reading.css). Returning to the library restores its scroll position from before the row
+ * was opened (library-scroll.ts) and focuses `sessionId`'s row.
  */
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
   if (dashboard.dataset.studioPage === page) return;
   dashboard.dataset.studioPage = page;
   studioLibrary.markOpen(page === 'library' ? null : undefined);
-  const opened = page === 'report' && libraryReturn?.arg === shownArg ? libraryReturn : null;
-  libraryReturn = null;
   if (!isAnalyzerActive()) {
-    returnScrollY = null;
+    forgetLibraryScroll();
     return;
   }
-  // The page changes under the reader, so the scroll jumps: a smooth scroll (from a page-wide
-  // scroll-behavior) would still run when the new page shows and take the reader's first scroll.
   if (page === 'report') {
-    returnScrollY = opened ? opened.scrollY : null;
-    window.scrollTo({top: 0, behavior: 'instant'});
-    // The opened row is hidden now; move focus to Back.
-    if (opened && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
+    // The opened row is hidden on a phone; move focus to Back.
+    if (showReading(shownArg) && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
     return;
   }
-  window.scrollTo({top: returnScrollY ?? 0, behavior: 'instant'});
-  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: returnScrollY !== null});
-  returnScrollY = null;
+  const kept = showLibrary(element('studio-library'));
+  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: kept});
 }
 
 function hideResults() {
