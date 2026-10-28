@@ -10,6 +10,7 @@ import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
+import { chooseOption } from "./practice-chips.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
@@ -196,6 +197,8 @@ export async function boot(options = {}) {
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
       await drain();
     },
+    // Choose the live gauges through the Metric chip's sheet.
+    chooseMetric: (label) => chooseOption(window, hooks.ui.metricChip, label, ctx.click),
     async startTake() {
       await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStarted({});
@@ -292,7 +295,11 @@ export function snapshot(ctx) {
     startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
     stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
     selectDisabled: ui.exerciseSelect.disabled,
-    liveDotIdle: ui.liveDot.classList.contains("idle"),
+    // The transport while a take runs: its time and, in Guide, the time inside the band.
+    transportRunning: ui.transport.root.hasAttribute("data-running"),
+    transportTime: text(ui.transport.root.querySelector(".va-transport__time")),
+    inBand: ui.transport.root.querySelector(".va-transport__band").hidden
+      ? null : text(ui.transport.root.querySelector(".va-transport__band")),
     recapShown: shown(ui.recapPanel),
     gaugesShown: shown(ui.gaugePanel),
     headline: text(ui.summaryHeadline),
@@ -307,10 +314,8 @@ export function snapshot(ctx) {
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
-    cells: [text(ui.timeInTargetText), text(ui.inTargetPctText)],
-    cellLabels: [text(ui.timeInTargetLabel), text(ui.inTargetLabel)],
-    targetText: text(ui.targetText),
-    resTargetText: text(ui.resTargetText),
+    targetText: text(ui.targetLine.value),
+    targetSource: text(ui.targetLine.source),
   };
 }
 

@@ -43,6 +43,8 @@ function railLocked(state: PracticeState) {
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
 export var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
+// What Blind asks the ear to notice when the exercise gives no focus of its own.
+export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 
 // Keep the rail's exercise block in step with the transport select.
 export function updateExerciseInfo(surface: PracticeSurface) {
@@ -59,6 +61,7 @@ export function updateExerciseInfo(surface: PracticeSurface) {
     var cue = exercise && exercise.cue;
     ui.cueText.textContent = cue || "";
     ui.cueCard.style.display = cue ? "" : "none";
+    ui.listenFor.textContent = cue || LISTEN_FOR;
   }
   registry.call('onExerciseChange', exercise, state);
   setupExerciseContour(state, ui); // (re)draw or hide the live contour for this exercise
@@ -91,6 +94,7 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
   var locked = railLocked(state);
   var doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
   ui.exerciseSelect.style.display = v.free ? "" : "none";
+  ui.exercisePicker.toggleAttribute("data-guided", !v.free);
   ui.sessionEntryBtn.style.display = v.free ? "" : "none";
   ui.stepper.style.display = v.free ? "none" : "";
   if (v.free) {
@@ -134,7 +138,6 @@ export function applyActiveStage(surface: PracticeSurface) {
     state.exercise = v.activeStage.exerciseId;
     if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
     updateExerciseInfo(surface);
-    surface.figures.renderSessionStats();
   } else if (v.activeStage) {
     // The plan referenced an exercise the library didn't deliver — a server
     // regression that would otherwise present as a silently dead rung.
@@ -174,7 +177,6 @@ export function switchToFreePractice(surface: PracticeSurface) {
   state.exercise = "";
   if (ui.exerciseSelect) ui.exerciseSelect.value = "";
   updateExerciseInfo(surface);
-  surface.figures.renderSessionStats();
   renderSessionPlan(state, ui);
   surface.fading.applyFeedbackMode(); // leaving a carryover rung restores the saved mode
 }

@@ -93,8 +93,8 @@ async function currentPage() {
     assert.deepStrictEqual(current(doc, ".va-header a"), desktop, `#${hash} in the header`);
     assert.deepStrictEqual(current(doc, ".va-tabbar a"), tabs, `#${hash} in the tab bar`);
     assert.strictEqual(circleLabel(doc), circle, `the circle on #${hash}`);
-    // On Practice the circle is a second Start, so its name says which.
-    assert.strictEqual(circleName(doc), circle === "Start" ? "Start a take" : null, `the circle's name on #${hash}`);
+    // The circle's label is its name: on a phone it is Practice's only Start.
+    assert.strictEqual(circleName(doc), null, `the circle's name on #${hash}`);
   }
   // An unknown route shows Home.
   await setHash(window, "nowhere");

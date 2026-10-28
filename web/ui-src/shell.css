@@ -296,6 +296,10 @@
     .va-header[data-state="back"] .va-header__actions:not([hidden]) {
       display: flex;
     }
+    /* Running: the slot's feedback chip is the header's one control (PRACTICE.md decision 7). */
+    .va-header[data-state="running"] .va-header__right .va-btn--icon {
+      display: none;
+    }
     .va-header[data-state="running"] .va-header__slot:not([hidden]) {
       display: flex;
       flex: 1;
@@ -314,6 +318,10 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
       font-family: var(--va-font-sans);
+    }
+    /* Practice's transport takes the tab bar's place while a take runs (shell.setTransport). */
+    .va-tabbar[hidden] {
+      display: none;
     }
   }
   /* The back button keeps its visible "Library" while it fits; under 20 rem it is the

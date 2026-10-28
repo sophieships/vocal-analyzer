@@ -1,16 +1,15 @@
 /*
- * The transport: Start/Stop's button state, Stop and the reset after a take, the session panel's
+ * The transport: Start/Stop's circle state, the tab bar and Running header it swaps in, Stop and the reset after a take, the session panel's
  * wipe between takes, the switch between the gauges and the recap, and the take's segment controls.
  */
 import { application } from '../application/bootstrap';
-import { icon } from '../components/icons';
 import { prefs as P } from '../prefs';
 import { confirmRuntimeDownload } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
+import { shell } from '../shell';
 import { takeActivity } from '../take-activity';
 import { savedFeedbackMode } from './feedback-fading';
 import { renderTargetAside } from './goal-bands';
-import { stopIcon } from './icons';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
 import { renderSessionPlan } from './session-ladder';
@@ -35,27 +34,26 @@ export function showGauges(surface: PracticeSurface) {
   renderSessionPlan(state, ui); // re-render the rail with the current lock state
 }
 
-// The transport button reads Stop while a take runs and Start otherwise.
-// It is disabled while a take starts up (Start clicked, no server ack yet),
-// while Stop finishes, and while a recap pends: the recap holds ONE decision
-// (Save / Discard), a Start mid-decision would silently abandon the unsaved
-// take and strand its held job, and Save is the screen's one primary action
-// until then, so the button drops to secondary.
+// The transport circle reads Stop while a take runs and Start otherwise. It is disabled while a
+// take starts up (Start clicked, no server ack yet), while Stop finishes, and while a recap
+// pends: the recap holds one decision (Save or Discard), and a Start mid-decision would abandon
+// the unsaved take and strand its held job. On phones the transport takes the tab bar's place
+// from Start until the recap resolves; the Running header shows on #practice while a take runs.
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
   var btn = ui.transportBtn;
-  var label = state.running ? "Stop" : "Start";
-  if (ui.transportLabel.textContent !== label) {
-    ui.transportLabel.textContent = label;
-    btn.replaceChild(state.running ? stopIcon() : icon("mic", 14), btn.firstChild as Node);
-  }
+  ui.transport.setRunning(state.running);
   var recapPending = !state.running && !!state.lastSummary;
   btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));
   btn.title = recapPending ? "Save or discard the finished take first" : "";
-  btn.classList.toggle("btn-amber", !recapPending);
-  btn.classList.toggle("btn-ghost", recapPending);
-  if (state.running || state.starting) ui.bar.setAttribute("data-take", "live");
-  else ui.bar.removeAttribute("data-take");
+  var live = state.running || state.starting;
+  if (live) ui.main.setAttribute("data-take", "live");
+  else ui.main.removeAttribute("data-take");
+  var docked = live || state.finishing || recapPending;
+  ui.transport.root.toggleAttribute("data-docked", docked);
+  shell.setTransport(docked);
+  if (state.running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
+  shell.setHeaderSlot(state.running && window.location.hash === "#practice" ? ui.runningHeader.root : null);
   takeActivity.set(state.running || state.starting);
   surface.targetSketch.render();
   registry.call('onTransportSync', state);
@@ -78,6 +76,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.resonanceTrace = [];
   state.heldJobId = null;
   state.startMs = 0;
+  state.voiceStartMs = 0;
   state.stoppedAtMs = 0;
   state.voicedS = 0;
   state.pitchScoredS = 0;
@@ -101,13 +100,6 @@ export function clearSessionPanel(surface: PracticeSurface) {
   surface.fading.applyFeedbackMode();
   updateBands(state);
   renderTargetAside(state, ui);
-  surface.figures.renderTrace(null);
-  ui.voicedText.textContent = "—";
-  ui.voicedUnit.textContent = "%";
-  ui.durationText.textContent = "0:00";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
-  surface.figures.renderSessionStats(); // reset the cells to "—"
   surface.slots.recapHeadline.replaceChildren();
   surface.slots.recapNumbers.replaceChildren();
   surface.slots.recapAfterNumbers.replaceChildren();
@@ -171,7 +163,6 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
   // stale one surviving into the next take) can never repaint old data —
   // renderLive's guard then holds by invariant, not timing.
   state.live = null;
-  ui.liveDot.classList.add("idle");
   surface.library.reloadDeferred();
   // Failure paths end here without a recap: thaw the frozen bands so the
   // idle gauges follow the profile again. While a recap pends the freeze
@@ -192,10 +183,6 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
   readouts.voicingGate.reset();
   // The next take announces from scratch rather than deduping against this take's final reading.
   surface.figures.idleGauges();
-  // The aside meter must not freeze at its last live fill through the recap.
-  ui.levelBarText.textContent = "";
-  ui.levelFill.style.width = "0%";
-  ui.clipText.textContent = "no clipping";
   // Failure paths (a startup error, a too-short take) end here without a
   // recap; the rail must unlock again. Recap paths re-lock via showRecap.
   if (!state.lastSummary) registry.call('onReset', state);
