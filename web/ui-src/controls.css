@@ -1,8 +1,8 @@
 /*
  * Controls and content components (DESIGN-COMPONENTS.md §5; the Design System file, pages
- * Controls and Content): Button, Field, Segmented, Switch, Chip kinds, Radio option, Explain
- * control, Save status, Empty state and Skeleton, and the shared type roles and card. Built by
- * web/app/components/.
+ * Controls and Content): Button, Field, Select, Segmented, Switch, Chip kinds, Radio option,
+ * Explain control, Save status, Summary row, Empty state and Skeleton, and the shared type roles
+ * and card. Built by web/app/components/.
  * Every control is at least 44 × 44 to press: one drawn smaller extends its hit area with an
  * inset ::after.
  */
@@ -19,6 +19,7 @@
   .va-switch:focus-visible,
   .va-explain:focus-visible,
   .va-radio:focus-visible,
+  .va-select:focus-visible,
   .va-field__input:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
@@ -67,7 +68,7 @@
     cursor: not-allowed;
   }
 
-  /* — Field: a number input with its unit inside — */
+  /* — Select and Field: a native select, or a number input with its unit inside — */
   /* One column as wide as the field, so a number input's intrinsic width cannot widen it. */
   .va-field {
     display: grid;
@@ -78,6 +79,7 @@
     color: var(--text-2);
     font: var(--text-label);
   }
+  .va-select-box,
   .va-field__box {
     position: relative;
     display: flex;
@@ -87,6 +89,23 @@
     border-radius: var(--radius-control);
     background: var(--surface-1);
     color: var(--text-1);
+  }
+  .va-select {
+    appearance: none;
+    width: 100%;
+    min-height: calc(var(--control-h) - 2px);
+    padding: 0 calc(var(--space-4) + 24px) 0 var(--space-3-5);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    font: var(--text-body);
+    text-overflow: clip;
+  }
+  .va-select-box .va-icon {
+    position: absolute;
+    right: var(--space-3);
+    pointer-events: none;
+    color: var(--text-2);
   }
   .va-field__input {
     flex: 1;
@@ -304,6 +323,52 @@
   }
   .va-save__effect {
     flex-basis: 100%;
+  }
+
+  /* — Summary row: closed, a card naming the section's values; open, the plain heading — */
+  .va-summary__head {
+    margin: 0;
+  }
+  .va-summary__toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: var(--target-min);
+    padding: var(--space-4) var(--space-5);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+    text-align: left;
+    text-decoration: none;
+  }
+  .va-summary__toggle:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-summary__text {
+    display: grid;
+    flex: 1;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .va-summary__toggle > .va-icon {
+    flex: none;
+    color: var(--text-2);
+    transition: transform var(--dur-fill) var(--ease);
+  }
+  .va-summary__toggle[aria-expanded="true"] {
+    padding-inline: 0;
+    border-color: transparent;
+    background: none;
+  }
+  .va-summary__toggle[aria-expanded="true"] .va-summary__line {
+    display: none;
+  }
+  .va-summary__toggle[aria-expanded="true"] > .va-icon {
+    transform: rotate(180deg);
   }
 
   /* — Type roles and the card — */

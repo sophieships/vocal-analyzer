@@ -2,7 +2,7 @@
 // Backup row, so the Backup buttons have to be where they are before it fills in, or a tap
 // aimed at "Export backup" lands on something else.
 import { expect, test } from '@playwright/test';
-import { skipWithoutFileSystem } from './seed.mjs';
+import { openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
 
 const USAGE = /^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/;
 
@@ -26,7 +26,9 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
     await page.setViewportSize(viewport);
     await page.addInitScript(holdStorageEstimate);
     await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
-    await expect(page.getByText('Checking storage use…')).toBeVisible();
+    await openSettingsSection(page, 'Storage and backup');
+    // The storage row's own line, not the Summary row's sentence.
+    await expect(page.locator('p', { hasText: /^Checking storage use…$/ })).toBeVisible();
     const exportButton = page.getByRole('button', { name: 'Export backup' });
     await exportButton.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const before = await exportTop(page);

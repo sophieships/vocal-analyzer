@@ -1,9 +1,29 @@
 import * as authApi from './shared/auth-fetch';
 import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
+import { el } from './shared/dom-helpers';
+import { settingRow } from './settings-row';
+
+// The Remote access section's row: the shared-secret key for a tailnet-served server, stored on
+// this device only. `changed` runs after the key changes.
+export function accessKeyRow(changed: () => void) {
+  const status = el("p", { class: "va-caption", text: "" });
+  const input = el("input", { class: "sel", attrs: {
+    type: "password", autocomplete: "off", autocapitalize: "none",
+    spellcheck: "false", placeholder: "Paste your access key",
+    "aria-label": "Remote access key" },
+    on: { change: function () { onAuthKeyChange(status, this.value); changed(); } } });
+  const root = settingRow("Access key",
+    "Only needed when this server is exposed to your tailnet with a shared "
+    + "secret (VOCAL_WEB_SECRET). Paste the same key here so uploads, saves, "
+    + "and deletes are allowed from this device. Stored on this device only; "
+    + "leave blank on a localhost server.",
+    el("div", { class: "va-setting__stack", children: [input, status] }));
+  return { root, input, status };
+}
 
 // Remote access key: client-local and self-persisting, outside the one-save form.
-export function onAuthKeyChange(statusEl: HTMLElement, value: string) {
+function onAuthKeyChange(statusEl: HTMLElement, value: string) {
   if (!authApi) return;
   authApi.setKey(window, value);
   if (!(value && value.trim())) {
@@ -33,11 +53,11 @@ function setAuthStatus(statusEl: HTMLElement, msg: string) {
 }
 
 // Reflect the stored key and whether the server requires one. Failure to read
-// /auth (offline, old server) is non-fatal — the field still works.
-export function loadAuthStatus(input: HTMLInputElement, statusEl: HTMLElement) {
-  if (!authApi) return;
+// /auth (offline, old server) is non-fatal — the field still works. Resolves with whether the
+// server requires a key, or null when /auth could not be read.
+export function loadAuthStatus(input: HTMLInputElement, statusEl: HTMLElement): Promise<boolean | null> {
   input.value = authApi.getKey(window) || "";
-  application.authStatus()
+  return application.authStatus()
     .catch(function () { return null; })
     .then(function (data) {
       if (data && data.required) {
@@ -47,5 +67,6 @@ export function loadAuthStatus(input: HTMLInputElement, statusEl: HTMLElement) {
       } else if (data) {
         setAuthStatus(statusEl, "This server doesn't require a key.");
       }
+      return data ? data.required === true : null;
     });
 }

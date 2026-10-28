@@ -73,9 +73,9 @@ async function driveDevice(window, scenario, device, log) {
   const doc = window.document;
   const button = (root, text) => Array.from(root.querySelectorAll('button'))
     .find((b) => b.textContent === text && !b.hidden);
-  const rowOf = (text) => button(doc, text).closest('.set-row');
+  const rowOf = (text) => button(doc, text).closest('.va-setting');
   const entry = (id) => doc.querySelector(`[data-package="${id}"]`);
-  const help = (id) => entry(id) && entry(id).querySelector('p.set-help').textContent;
+  const help = (id) => entry(id) && entry(id).querySelector('p.va-caption').textContent;
   const out = { downloads: [], confirms: [] };
   window.URL.createObjectURL = (blob) => `blob:fixture/${out.downloads.length}`;
   window.URL.revokeObjectURL = () => {};
@@ -109,7 +109,7 @@ async function driveDevice(window, scenario, device, log) {
   const persistBtn = button(doc, 'Keep storage persistent');
   const storageRow = persistBtn.parentElement;
   out.initial = {
-    usage: storageRow.querySelector('p.text-sm').textContent,
+    usage: storageRow.querySelector('p.va-body').textContent,
     persistence: storageRow.querySelector('p[role=status]').textContent,
     packageTitles: Array.from(doc.querySelectorAll('[data-package] h2')).map((h) => h.textContent),
     packageStatus: Array.from(doc.querySelectorAll('[data-package] section p[role=status]'))
@@ -119,7 +119,7 @@ async function driveDevice(window, scenario, device, log) {
     runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
       .map((a) => [a.textContent, a.getAttribute('href')]),
     unindexedHidden: rowOf('Delete files').hidden,
-    unindexedText: rowOf('Delete files').querySelector('.set-help').textContent,
+    unindexedText: rowOf('Delete files').querySelector('.va-caption').textContent,
   };
   persistBtn.click();
   await settle();
@@ -180,7 +180,7 @@ async function driveDevice(window, scenario, device, log) {
   button(doc, 'Delete files').click();
   answerSheet('Delete 2 stored files');
   await settle();
-  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.set-row'))
+  out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.va-setting'))
     .find((row) => row.textContent.includes('Files without a database entry')).hidden;
   return out;
 }

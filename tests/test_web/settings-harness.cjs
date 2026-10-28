@@ -14,18 +14,10 @@ const { prefsDoc, stubApplication, driveReferences, shownDisplay, snapshotSettin
   require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
 
-// The control a step names by aria-label (a select, a band handle) or, for a field, by the text
-// of its <label>.
-function control(doc, name) {
-  const node = doc.querySelector(`[aria-label="${name}"]`);
-  if (!node) throw new Error(`no control named ${name}`);
-  return node;
-}
-function field(doc, name) {
-  const label = Array.from(doc.querySelectorAll('label')).find((node) => node.textContent === name);
-  if (!label) throw new Error(`no field named ${name}`);
-  return doc.getElementById(label.getAttribute('for'));
-}
+// The control a step names: by aria-label (a band handle) or by the text of its <label> (a
+// Select, a Field).
+const { labelled: control } = require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
+const field = (doc, name) => control(doc, name, true);
 
 function buttonNamed(doc, text) {
   const found = Array.from(doc.querySelectorAll('button, [role="radio"]'))
@@ -59,6 +51,12 @@ async function runStep(window, step, faults) {
     const changed = new Promise((r) => window.addEventListener('hashchange', r, { once: true }));
     window.location.hash = step.route;
     await changed;
+  } else if (step.open) {
+    Array.from(doc.querySelectorAll('.va-summary__toggle'))
+      .find((node) => node.querySelector('.va-section').textContent === step.open).click();
+  } else if (step.offline) {
+    Object.defineProperty(window.navigator, 'onLine', { configurable: true, value: false });
+    window.dispatchEvent(new window.Event('offline'));
   } else if (step.faults) {
     Object.assign(faults, step.faults);
   }
@@ -86,10 +84,13 @@ async function render(scenario) {
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
   if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
   if (scenario.resonance_unit) localPrefs.display.resonance_unit = scenario.resonance_unit;
+  if (scenario.layout) localPrefs.layout = scenario.layout;
   localPrefs.surface_display = { studio: { gender_coding: 'off' } };
   const globalCalls = [];
   const faults = { ...(scenario.faults || {}) };
   window.structuredClone = structuredClone;
+  // jsdom has no matchMedia, so Settings lays out for a desktop unless a scenario is a phone.
+  if (scenario.phone) window.matchMedia = () => ({ matches: true, addEventListener() {} });
   window.eval(bundle);
   const configUpdates = [];
   const deviceLog = {
@@ -129,7 +130,7 @@ async function render(scenario) {
     : await driveDevice(window, scenario, device, deviceLog);
   const referenceResult = scenario.drive_references
     ? await driveReferences(window, deviceLog) : null;
-  const select = doc.querySelector('select[aria-label="Whisper backend"]');
+  const select = control(doc, 'Whisper backend');
   return {
     ...snapshotSettings(doc),
     snaps,
@@ -144,8 +145,13 @@ async function render(scenario) {
     nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]'))
       .every((node) => node.hidden),
     helpLinks: Array.from(doc.querySelectorAll('a'))
-      .filter((node) => node.textContent === 'Open the user guide' && !node.closest('[hidden]'))
+      .filter((node) => node.querySelector('.va-section')?.textContent === 'Help' && !node.closest('[hidden]'))
       .map((node) => node.getAttribute('href')),
+    index: Array.from(doc.querySelectorAll('nav[aria-label="Settings sections"] li'))
+      .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
+    outlineShown: !!doc.querySelector('[aria-label="Loading Settings"]'),
+    trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))
+      .filter((item) => !item.hidden).map((item) => item.querySelector('.va-section').textContent),
     globalCalls,
     configUpdates,
     surfaceDisplay: localPrefs.surface_display,
