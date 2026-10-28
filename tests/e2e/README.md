@@ -67,6 +67,14 @@ layout tests and the Home chart test seed saved sessions by importing a backup i
 report is `tests/fixtures/web/speech_report.json`, the analysis of
 `spikes/fixtures/cmu-slt-a0001.wav` without its waveform samples.
 
+The phone fold tests in `layout.spec.mjs` (#1085) open Home and a Studio reading in the
+viewports of a 390 x 844 iPhone as the installed app and as a Safari tab, the constants at the
+top of the spec, and at 125% page zoom, emulated with `:root { zoom: 1.25 }`, which scales every
+CSS length and narrows the layout as Safari's page zoom does. They compare
+`getBoundingClientRect()` edges of the content and of the tab bar or the docked player, which
+share one coordinate space under zoom (`phone-fold.mjs`). A case that overruns on the current
+layout is marked `test.fail()` with its measured overrun.
+
 The phone layout tests (`phone-layout.spec.mjs`) open Home, the Studio library, a Studio report, Practice idle, running
 and at its recap, and Settings at 375 and 390 px in the light and dark themes, and Home and
 Practice again at 125% text size. In each state the page must not scroll sideways, each primary

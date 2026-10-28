@@ -1,10 +1,20 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
-// Glance and Blind displays, disabled ghost buttons, and keyboard access to Home's upload control.
-// shell-layout.spec.mjs covers the header and the tab bar, and phone-layout.spec.mjs the phone
-// layout of every route. Runs against the assembled browser release (see README.md).
+// Glance and Blind displays, disabled ghost buttons, keyboard access to Home's upload control, and
+// the phone folds of Home and the Studio reading. shell-layout.spec.mjs covers the header and the
+// tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against the assembled
+// browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import { chooseFeminineReference } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site } from './releases.mjs';
+import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
+import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
+
+// The phone folds are set on a 390 x 844 iPhone 13 Pro (HOME.md and STUDIO.md, "Fold target"),
+// here as its CSS viewport in the installed app, under the 47 px status bar, and in a Safari tab
+// with the toolbar shown. Both heights are the 18 Oct design review's estimates; #1085's iOS
+// Simulator measurement replaces them with the innerHeight it measures.
+const INSTALLED = { width: 390, height: 797 };
+const SAFARI = { width: 390, height: 664 };
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
@@ -187,4 +197,55 @@ test("the Today's session pill wraps at phone width and 200% text and stays one 
   // Inside the picker's card.
   expect(pillBox.x).toBeGreaterThanOrEqual(picker.x);
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(picker.x + picker.width);
+});
+
+// Safari's page zoom at 125 % scales every CSS length and lays the page out 312 CSS px wide. A root
+// zoom does both in every engine; a 1.25 device scale factor would leave the layout as at 100 %.
+const ZOOM_125 = ':root { zoom: 1.25 }';
+
+// The phone folds (#1085): at the top of Home and of a Studio reading, what must show above the tab
+// bar, or above the player docked on it. The release's fixture runtime presents a saved report
+// unchanged and answers the exercise library with the catalog's, so Home has its Next row.
+// The fits below overrun on main's layout (46b70d3e, measured in Chromium); each such case is
+// marked failing with its overrun until the layout fits or the measured viewports change.
+test.describe('the phone folds', () => {
+  let server;
+  test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
+  test.afterAll(async () => { await server?.close(); });
+
+  for (const [name, viewport, zoom, overrun] of [
+    ['installed at 100 %', INSTALLED, false, "the Next row's Start button ends 126 px under the tab bar"],
+    ['installed at 125 % zoom', INSTALLED, true, "the Next row's Start button ends 514 px under the tab bar, standing 2 103 px and standing 3 275 px"],
+    ['in Safari at 100 %', SAFARI, false, "the Next row's Start button ends 259 px under the tab bar and standing 3 97 px"],
+  ]) {
+    test(`Home ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
+      test.fail(true, `On main ${overrun}`);
+      await openFoldHome(page, server.url, viewport);
+      if (zoom) await page.addStyleTag({ content: ZOOM_125 });
+      expect(await homeFoldProblems(page)).toEqual([]);
+    });
+  }
+
+  test('Home in Safari at 125 % zoom scrolls, and scrolled to the end its last row ends above the tab bar', async ({ page }) => {
+    await openFoldHome(page, server.url, SAFARI);
+    await page.addStyleTag({ content: ZOOM_125 });
+    expect(await hiddenUnderTabBar(page)).toEqual([]);
+    expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  });
+
+  test('the Studio reading installed at 100 % with reference ranges off: the headline, the provenance and the three hero scales end above the docked player', async ({ page }) => {
+    test.fail(true, 'On main the third hero scale ends 99 px under the player');
+    await openFoldReading(page, server.url, INSTALLED);
+    await showReadingReferences(page, false);
+    expect(await readingFoldProblems(page)).toEqual([]);
+  });
+
+  for (const [name, viewport, zoom, references] of [['installed at 125 % zoom', INSTALLED, true, false], ['in Safari at 100 %', SAFARI, false, false], ['installed at 100 % with reference ranges on', INSTALLED, false, true]]) {
+    test(`the Studio reading ${name} scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar`, async ({ page }) => {
+      await openFoldReading(page, server.url, viewport);
+      await showReadingReferences(page, references);
+      if (zoom) await page.addStyleTag({ content: ZOOM_125 });
+      expect(await thirdScaleRevealProblems(page)).toEqual([]);
+    });
+  }
 });
