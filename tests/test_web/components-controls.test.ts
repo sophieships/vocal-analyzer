@@ -1,6 +1,7 @@
-// Render tests for the Button, Field, Segmented, Switch, Chip, Radio option, Explain control,
-// Save status, Band editor, Empty state, Skeleton and Delta in web/app/components/: roles, names
-// and states, and what each does when pressed, typed into or stepped with the keyboard.
+// Render tests for the Button, Field, Select, Segmented, Switch, Chip, Radio option, Explain
+// control, Save status, Band editor, Summary row, Empty state, Skeleton and Delta in
+// web/app/components/: roles, names and states, and what each does when pressed, typed into or
+// stepped with the keyboard.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -11,6 +12,8 @@ import { delta } from '../../web/app/components/delta';
 import { emptyState } from '../../web/app/components/empty-state';
 import { explainControl } from '../../web/app/components/explain-control';
 import { numberField } from '../../web/app/components/field';
+import { select } from '../../web/app/components/select';
+import { summaryLink, summaryRow } from '../../web/app/components/summary-row';
 import { radioGroup } from '../../web/app/components/radio-option';
 import { saveStatus } from '../../web/app/components/save-status';
 import { segmented } from '../../web/app/components/segmented';
@@ -279,4 +282,55 @@ test('a delta carries a glyph beside its words, except a plain change without a 
   assert.equal(toward.querySelector('.va-delta__glyph')!.getAttribute('aria-hidden'), 'true');
   const plain = mount(delta({ kind: 'plain', text: '11 Hz higher than last time' }));
   assert.equal(plain.querySelector('.va-delta__glyph'), null);
+});
+
+test('the select shows the chosen option and reports a change', () => {
+  const changes: string[] = [];
+  const field = select({ label: 'Pitch search range', value: 'wide', onChange: v => changes.push(v), options: [
+    { value: 'auto', label: 'Automatic' }, { value: 'wide', label: 'Wide, 50–800 Hz' }] });
+  mount(field.root);
+  assert.equal(nameOf(field.control), 'Pitch search range');
+  assert.equal(field.control.selectedOptions[0].textContent, 'Wide, 50–800 Hz');
+  field.control.value = 'auto';
+  field.control.dispatchEvent(new dom.window.Event('change'));
+  assert.deepEqual(changes, ['auto']);
+});
+
+test('a summary row on a phone names the values, opens its section in place and closes again', () => {
+  const content = doc.createElement('p');
+  content.textContent = 'Gender coding';
+  const row = summaryRow({ id: 'settings-display', title: 'Display', content: [content] });
+  mount(row.root);
+  row.setSummary('Gender coding on, except in Studio. Resonance in Hz.');
+  row.setCollapsible(true);
+  const toggle = row.root.querySelector('button')!;
+  const body = row.root.querySelector('.va-summary__body') as HTMLElement;
+  assert.equal(nameOf(row.root), 'Display');
+  assert.equal(toggle.textContent, 'DisplayGender coding on, except in Studio. Resonance in Hz.');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(doc.getElementById(toggle.getAttribute('aria-controls')!), body);
+  assert.equal(body.hidden, true);
+  toggle.click();
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(body.hidden, false);
+  toggle.click();
+  assert.equal(body.hidden, true);
+});
+
+test('a summary row elsewhere is a plain heading over an open section', () => {
+  const row = summaryRow({ id: 'settings-layout', title: 'Layout and setup', content: [] });
+  mount(row.root);
+  row.setCollapsible(true);
+  row.setCollapsible(false);
+  assert.equal(row.root.querySelector('button'), null);
+  assert.equal(row.root.querySelector('h2')!.textContent, 'Layout and setup');
+  assert.equal((row.root.querySelector('.va-summary__body') as HTMLElement).hidden, false);
+});
+
+test('a summary link leads on, opening the guide in a new tab', () => {
+  const link = mount(summaryLink({ title: 'Help', summary: 'Recording tips.', href: '/docs/', newTab: true }));
+  assert.equal(link.getAttribute('href'), '/docs/');
+  assert.equal(link.getAttribute('target'), '_blank');
+  assert.equal(link.getAttribute('rel'), 'noopener');
+  assert.equal(link.textContent, 'HelpRecording tips.');
 });
