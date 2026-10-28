@@ -15,8 +15,8 @@ export interface Artifact { id: string; byteLength: number; mediaType: string; s
 /** A recording without a saved session: its analysis failed, was cancelled or interrupted, is queued, or is held. */
 export type ArchivedJob = Pick<StoredJob, 'job' | 'audioId' | 'audioType' | 'provenance' | 'sessionId'>;
 export const RESULT_MEDIA_TYPE = 'application/json';
-/** A version-4 session row: the report is the artifact `resultId` names, not `session.result`. */
-export type ArchivedSession = Omit<LegacySessionRow, 'session'> & { session: Omit<LegacySessionRow['session'], 'result'>; resultId: string };
+/** A version-4 session row: the report is the artifact `resultId` names, not `session.result`; a session saved without an analysis names none. */
+export type ArchivedSession = Omit<LegacySessionRow, 'session'> & { session: Omit<LegacySessionRow['session'], 'result'>; resultId: string | null };
 export interface Manifest {
   format: 'vocal-analyzer-backup';
   /**
@@ -97,15 +97,20 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
   if (manifest.version >= 4) {
     for (const [index, row] of (manifest.sessions as unknown[]).entries()) {
       const { resultId, ...fields } = (row ?? {}) as Partial<ArchivedSession>;
-      const artifact = typeof resultId === 'string' ? artifactBlobs.get(resultId) : undefined;
-      if (!artifact || artifact.type !== RESULT_MEDIA_TYPE || !fields.session || typeof fields.session !== 'object') invalid('A session in the backup has no report.');
+      if (resultId === undefined || !fields.session || typeof fields.session !== 'object') invalid('A session in the backup has no report.');
       if ('result' in fields.session) invalid('A session in the backup has two reports.');
+      if (resultId === null) {
+        manifest.sessions[index] = { ...fields, session: { ...fields.session, result: null } } as LegacySessionRow;
+        continue;
+      }
+      const artifact = typeof resultId === 'string' ? artifactBlobs.get(resultId) : undefined;
+      if (!artifact || artifact.type !== RESULT_MEDIA_TYPE) invalid('A session in the backup has no report.');
       let result: unknown;
       try { result = JSON.parse(await artifact.text()); }
       catch { invalid("A session's report in the backup is not valid JSON."); }
       validateJson(result);
       manifest.sessions[index] = { ...fields, session: { ...fields.session, result } } as LegacySessionRow;
-      results.add(resultId!);
+      results.add(resultId as string);
     }
   }
   const sessionIds = new Set<string>();

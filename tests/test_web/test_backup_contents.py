@@ -1,4 +1,5 @@
-"""What a backup carries: reports past the manifest's limit, older formats' reports."""
+"""What a backup carries: reports past the manifest's limit, older formats' reports and
+sessions saved without an analysis."""
 
 from __future__ import annotations
 
@@ -81,3 +82,34 @@ def test_a_version_3_backup_with_reports_in_the_manifest_still_restores(
     session = installed.store.get("browser1")
     audio = installed.store.resolve_audio_path("browser1", session.audio_path)
     assert audio.read_bytes() == b"recording"
+
+
+def test_sessions_saved_without_an_analysis_restore_as_they_were(tmp_path, monkeypatch) -> None:
+    source = isolate(monkeypatch, tmp_path / "other")
+    # Sessions moved from the old history file can be saved with no analysis, with or without
+    # their recording.
+    for job_id in ("withaudio", "noaudio"):
+        job = Job.new(id=job_id, input={}, filename=f"{job_id}.wav")
+        done = job.with_updates(status="done", phase="done", label=job_id)
+        if job_id == "withaudio":
+            _job_with_audio(source.store, done, b"\x05" * 50)
+        else:
+            source.store.create(done)
+    with TestClient(create_app()) as client:
+        exported = client.get("/api/v1/backup")
+    assert exported.status_code == 200
+
+    installed = isolate(monkeypatch, tmp_path / "here")
+    with TestClient(create_app()) as client:
+        response = restore(client, exported.content)
+        assert response.status_code == 200, response.json()
+        assert response.json()["added"] == {**NOTHING_ADDED, "sessions": 2}
+        listed = client.get("/api/v1/sessions").json()["items"]
+        assert sorted((row["id"], row["has_analysis"], row["has_audio"]) for row in listed) == [
+            ("noaudio", False, False),
+            ("withaudio", False, True),
+        ]
+        assert client.get("/api/v1/sessions/noaudio").json()["result"] is None
+    job = installed.store.get("withaudio")
+    audio = installed.store.resolve_audio_path(job.id, job.audio_path)
+    assert audio.read_bytes() == b"\x05" * 50

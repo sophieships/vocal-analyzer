@@ -54,6 +54,10 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   // Audio ids are UUIDs, so a report's id never equals one.
   const sessions: ArchivedSession[] = [];
   for (const [index, { session: { result, ...session }, ...row }] of snapshot.sessions.entries()) {
+    if (result === null) {
+      sessions.push({ ...row, session, resultId: null });
+      continue;
+    }
     validateJson(result);
     const blob = new Blob([JSON.stringify(result)], { type: RESULT_MEDIA_TYPE });
     if (blob.size > ARCHIVE_LIMITS.artifactBytes) invalid('A report exceeds the archive artifact limit.');

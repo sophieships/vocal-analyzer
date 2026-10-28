@@ -141,10 +141,13 @@ def _session(archive: Archive, row: object) -> _Recording:
         raise _bad(f"Session {job_id} in the backup has no time.")
     # The browser keeps unnamed sessions; here a session is a job with a label.
     label = label.strip() if label and label.strip() else filename or "Restored recording"
-    if not isinstance(result, dict) or session.get("has_audio") is not isinstance(artifact, str):
+    # A session saved without an analysis has a null result, and Studio says so.
+    audio_listed = session.get("has_audio") is isinstance(artifact, str)
+    if not audio_listed or (result is not None and not isinstance(result, dict)):
         raise _bad(f"Session {job_id} in the backup is invalid.")
     try:
-        AnalysisResult.from_dict(result["analysis"])
+        if result is not None:
+            AnalysisResult.from_dict(result["analysis"])
     except (KeyError, TypeError, ValueError) as exc:
         raise _bad(f"Session {job_id} in the backup has an unreadable result.") from exc
     job = Job(

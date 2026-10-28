@@ -168,9 +168,14 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
     for job in _all_jobs(store, status="done", label_set=True):
         audio = recording(job)
         record_id = job.input.get("record_id")
-        report = read_report(job.result)[0] if job.result is not None else None
-        result = json.dumps(report, allow_nan=False, separators=(",", ":")).encode()
-        artifacts.append(ArtifactSource(f"result-{len(sessions) + 1}", result, RESULT_MEDIA_TYPE))
+        # A session saved without an analysis (as some moved from the old history file were)
+        # has no report to carry, so its row names none.
+        result_id = None
+        if job.result is not None:
+            report = read_report(job.result)[0]
+            result = json.dumps(report, allow_nan=False, separators=(",", ":")).encode()
+            result_id = f"result-{len(sessions) + 1}"
+            artifacts.append(ArtifactSource(result_id, result, RESULT_MEDIA_TYPE))
         sessions.append(
             {
                 "session": {
@@ -180,7 +185,7 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
                     "timestamp": job.created_at,
                     "has_audio": audio is not None,
                 },
-                "resultId": artifacts[-1].id,
+                "resultId": result_id,
                 "audioId": audio[0] if audio else None,
                 "audioType": audio[1] if audio else None,
                 "models": [],

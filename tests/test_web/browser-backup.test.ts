@@ -127,6 +127,23 @@ test('a deleted failed recording is not restored by import, and a selective expo
   source.store.close(); selective.store.close(); target.store.close();
 });
 
+test('a session saved without an analysis comes through import and a second export without a report', async () => {
+  const source = await setup();
+  await saved(source.store);
+  // The installed app writes such a row for a session moved from its old history file.
+  const archive = await rewriteArchive(await source.store.exportArchive(), manifest => {
+    const [row] = manifest.sessions;
+    manifest.sessions.push({ ...row, session: { ...row.session, id: 'older', has_audio: false }, resultId: null, audioId: null, audioType: null });
+  });
+  const middle = await setup();
+  assert.deepEqual(await middle.store.importArchive(archive), { imported: 2, skipped: 0 });
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(await middle.store.exportArchive()), { imported: 2, skipped: 0 });
+  assert.equal((await target.store.getSession('older')).result, null);
+  assert.equal((await target.store.getSession('one')).result.analysis.pitch?.median, 200);
+  source.store.close(); middle.store.close(); target.store.close();
+});
+
 test('corrupt, truncated, unsupported, and oversized manifests leave no visible imported data', async () => {
   const source = await setup();
   await saved(source.store);

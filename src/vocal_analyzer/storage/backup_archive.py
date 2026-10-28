@@ -12,7 +12,8 @@ version newer than this build writes with ``archive_version_unsupported``.
 
 From version 4 a session row's report is an artifact of its own (``resultId``, media type
 ``RESULT_MEDIA_TYPE``) instead of ``session.result``, so the manifest stays under its 16 MiB
-limit however many sessions a backup holds. The reader puts each report back into its row, so
+limit however many sessions a backup holds; a session saved without an analysis has
+``resultId`` null. The reader puts each report back into its row, so
 callers see every version's sessions in the version-3 shape.
 """
 
@@ -303,16 +304,21 @@ def _read_results(path: Path, sessions: list[Any], spans: Mapping[str, ArtifactS
     with path.open("rb") as handle:
         for row in sessions:
             session = row.get("session") if isinstance(row, dict) else None
-            result_id = row.pop("resultId", None) if isinstance(session, dict) else None
+            if not isinstance(session, dict) or "resultId" not in row:
+                raise ArchiveError("A session in the backup has no report.")
+            if "result" in session:
+                raise ArchiveError("A session in the backup has two reports.")
+            result_id = row.pop("resultId")
+            # A session saved without an analysis names no report.
+            if result_id is None:
+                session["result"] = None
+                continue
             if (
-                session is None
-                or not isinstance(result_id, str)
+                not isinstance(result_id, str)
                 or (span := spans.get(result_id)) is None
                 or span.media_type != RESULT_MEDIA_TYPE
             ):
                 raise ArchiveError("A session in the backup has no report.")
-            if "result" in session:
-                raise ArchiveError("A session in the backup has two reports.")
             handle.seek(span.offset)
             try:
                 session["result"] = json.loads(
