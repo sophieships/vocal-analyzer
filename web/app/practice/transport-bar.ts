@@ -26,7 +26,8 @@ export function buildTransportControls(surface: PracticeSurface) {
   } });
   ui.transportBtn = ui.transport.button;
   // The tab bar's circle reads Start on phones, where the transport shows only once a take begins.
-  shell.setActionCircle({ label: "Start", icon: "mic", onActivate: function () { if (!state.running && !ui.transportBtn.disabled) start(surface); } });
+  ui.startCircle = { label: "Start", icon: "mic", onActivate: function () { if (!state.running && !ui.transportBtn.disabled) start(surface); } };
+  shell.setActionCircle(ui.startCircle);
   // While a take runs the exercise is a label (it cannot change mid-take) and feedback is a chip.
   ui.feedbackChip = choiceChip({ title: "Feedback", options: FEEDBACK_CHOICES, value: "guide", onChange: surface.fading.setFeedbackMode });
   ui.runningHeader = runningHeader(ui.feedbackChip);

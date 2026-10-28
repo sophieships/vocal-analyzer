@@ -49,10 +49,11 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
   - Home shows a pointer notice with Review it.
 - **Microphone:**
-  - A one-time pre-prompt sheet before the browser's prompt, then a progress notice, "Waiting for your browser", while the prompt is up.
+  - A pre-prompt sheet before the browser's prompt, shown while the browser has not decided, then a progress notice, "Waiting for your browser", while the prompt is up. Focus moves to the notice and back to Start when it goes.
   - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Upload a recording instead".
-  - No microphone: a warning, a picker reading "No microphone", and Check again.
-  - Disconnected mid-take: an error notice says what happened and what is kept. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge freezes and dims at the last value.
+  - No microphone: a warning, a picker reading "No microphone", and Try again on the circle, the same as Denied.
+  - Disconnected mid-take: an error notice says what happened and what is kept, and takes focus. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge dims at the last value. A hidden tab ends the take the same way with a warning notice.
+  - No voice: a take that heard no voice keeps nothing and ends in a warning, "No voice was heard in this take", with Back to exercises; the circle reads Try again.
 - **Offline (browser build):** "You're offline" appears once, listing what still works (Practice, analyzing, Home, Studio, Settings, backups) and what waits (updates, Read more links). After "Got it", an "Offline" chip stays in the header and reopens the notice. With no runtime downloaded yet, uploads queue as "waits for a connection".
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**

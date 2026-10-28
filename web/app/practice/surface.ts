@@ -9,6 +9,7 @@ import type * as SP from '../session-plan-logic';
 import type { TakeWriter } from '../storage/takes';
 import type { createFeedbackFading } from './feedback-fading';
 import type { createLibraryLoader } from './library-loader';
+import type { createMicrophone } from './microphone';
 import type { createRecapDecision } from './recap-decision';
 import type { PracticeSlots } from './registry';
 import type { SegmentMachine } from './take-context';
@@ -52,5 +53,7 @@ export interface PracticeSurface {
   fading: ReturnType<typeof createFeedbackFading>;
   library: ReturnType<typeof createLibraryLoader>;
   decision: ReturnType<typeof createRecapDecision>;
+  /** The Mic picker, the microphone explainer and the recovery page; filled by build. */
+  microphone: ReturnType<typeof createMicrophone>;
   setStatus(msg: string): void;
 }

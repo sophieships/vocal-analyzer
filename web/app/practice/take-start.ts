@@ -6,7 +6,7 @@
 import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
-import { realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../storage/takes';
@@ -15,6 +15,7 @@ import { savedFeedbackMode } from './feedback-fading';
 import { renderTargetAside } from './goal-bands';
 import { handlePacket } from './live-feed';
 import { updateBands } from './live-gauges';
+import { closeInterruption } from './interruptions';
 import { registry } from './registry';
 import { startupStatus } from './saved-analysis';
 import { effectiveStageKind, setupExerciseContour } from './session-ladder';
@@ -54,13 +55,20 @@ export async function freezeTake(surface: PracticeSurface) {
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
 // Agreeing also builds the exercise list a refusal on opening Practice left empty.
+// Then the microphone: the first use explains it before the browser asks.
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
+  const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   confirmPracticeDownload(ui, "start").then(function (agreed) {
     if (!agreed) return;
-    startTake(surface);
-    surface.library.loadExercises();
+    return surface.microphone.ready(opener).then(function (allowed) {
+      if (allowed) startTake(surface);
+    }, function (err) {
+      surface.setStatus(errorMessage(err));
+    }).finally(function () {
+      surface.library.loadExercises();
+    });
   }, function (err) {
     surface.setStatus("The analysis runtime could not be checked: " + errorMessage(err));
   });
@@ -78,6 +86,7 @@ function startTake(surface: PracticeSurface) {
   // reaching resetTransport) settles both the flag and the button.
   if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
   state.starting = true;
+  closeInterruption();
   // A cancel token can only belong to the startup it cancelled; a fresh
   // take must never inherit one (onStarted would refuse to arm it).
   state.cancelStartup = false;
@@ -132,7 +141,7 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== startup.client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); ui.mic.refresh();
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); void surface.microphone.refresh();
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap
@@ -143,10 +152,10 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // practiced, and a recap would demand a Save/Discard decision about
     // nothing while locking Start behind it. Drop whatever job the server
     // minted and reset instead.
-    // `notice` is set when capture ended early (size limit, live preview
-    // failure, tab hidden, microphone lost) and the audio recorded so far was
-    // saved as the held take.
-    onStopped: function (jobId, notice) {
+    // `interruption` is set when capture ended early (live preview failure,
+    // tab hidden, microphone lost) and the audio recorded so far was saved as
+    // the held take.
+    onStopped: function (jobId, interruption) {
       if (state.client !== startup.client) return;
       if (state.starting || state.cancelStartup) {
         if (jobId) deleteHeldJob(jobId);
@@ -154,7 +163,7 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
         return;
       }
       state.heldJobId = jobId || null;
-      void finishSession(surface, notice ? notice + " The take up to that point was kept — save or discard it." : undefined);
+      void finishSession(surface, interruption);
     },
     onDiscarded: function () {
       if (state.client !== startup.client) return;
@@ -168,12 +177,18 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // the server refuse finalization as too short) is still a cancel — the
     // user asked to leave, not a recording that failed.
     // A take whose audio could not be saved arrives as `recording` and is
-    // offered for download next to the message.
+    // offered for download: in the interruption notice when the take ended
+    // unasked, next to the status message otherwise.
     onError: async function (msg, recording) {
       if (state.client !== startup.client) return;
       if (state.cancelStartup) { cancelStart(surface, startup); return; }
-      if (state.running && (state.pitchSamples.length || startup.client.captureClock.now() > 0)) {
-        await finishSession(surface, (msg || "Connection lost.") + (recording ? "" : " The take was kept — save or discard it."));
+      // After Stop the failure is the save's, as when the take was under one second: the recap
+      // shows with the message, and with the take's audio to download when it is attached.
+      if (state.running && state.stoppedAtMs) {
+        await finishSession(surface, undefined, msg || "Connection lost.");
+      } else if (state.running && (state.pitchSamples.length || startup.client.captureClock.now() > 0)) {
+        await finishSession(surface, { message: msg || "Connection lost.", cause: "failure", recording });
+        return;
       } else {
         cancelStart(surface, startup, msg || "Microphone error.");
       }
@@ -223,12 +238,17 @@ function armTake(surface: PracticeSurface, startup: Startup, freezing: Promise<v
       label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
     };
     surface.setStatus(startupStatus("Requesting microphone…"));
-    return startup.client.start({ config: config, finalize: finalize, take: run.takeWriter! });
+    return startup.client.start({ config: config, finalize: finalize, take: run.takeWriter!, deviceId: surface.microphone.deviceId() });
   }).catch(function (err) {
     // Same identity guard as the callbacks: a superseded startup's late
     // rejection (see the closure comment above) is not ours to act on.
     if (state.client !== startup.client) return;
     if (state.cancelStartup) { cancelStart(surface, startup); return; }
+    if (err instanceof MicrophoneError) {
+      cancelStart(surface, startup, "Ready");
+      surface.microphone.showProblem(err.problem);
+      return;
+    }
     const staleDefinition = state.takeDefinition?.schema_version as string;
     if (staleDefinition === 'exercise-definition-v1') void surface.library.loadExercises(true, true);
     cancelStart(surface, startup, (err && err.message) || "Could not start the microphone.");

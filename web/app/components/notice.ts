@@ -6,8 +6,8 @@ type NoticeKind = 'progress' | 'warning' | 'error' | 'offline' | 'finished';
 
 interface NoticeAction {
   label: string;
-  /** Secondary unless given; Quiet for a dismissal such as "Got it". */
-  kind?: 'secondary' | 'quiet';
+  /** Secondary unless given; Primary for the recovering action of a notice that holds the page's one decision; Quiet for a dismissal such as "Got it". */
+  kind?: 'primary' | 'secondary' | 'quiet';
   onPress(): void;
 }
 

@@ -22,7 +22,7 @@ const recordingSeconds = page => page.evaluate(async () => {
 });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 test('revoking it during a take keeps the take recorded so far and releases the microphone', async ({ page, browserName }) => {
@@ -46,13 +46,22 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   await page.evaluate(() => {
     for (const stream of window.capturedStreams) for (const track of stream.getTracks()) track.dispatchEvent(new Event('ended'));
   });
-  await expect(page.getByText('Take recap')).toBeVisible();
-  await expect(page.getByText('Microphone access ended. The take up to that point was kept — save or discard it.')).toBeVisible();
-  expect(await page.evaluate(() => window.capturedStreams.flatMap(stream => stream.getTracks().map(track => track.readyState)))).toEqual(['ended']);
+  // The error notice takes focus with the take kept behind it; Review the take opens the recap.
+  const ended = page.getByRole('alert').filter({ hasText: 'Microphone access ended.' });
+  await expect(ended).toBeFocused();
+  await expect(ended).toContainText('The take up to that point was kept. Review it, then save or discard it.');
+  await expect(page.getByText('Take recap')).toBeHidden();
+  // Every stream the page opened, the idle level's and the take's, has let go of the microphone.
+  const states = await page.evaluate(() => window.capturedStreams.flatMap(stream => stream.getTracks().map(track => track.readyState)));
+  expect(states.length).toBeGreaterThanOrEqual(1);
+  expect(new Set(states)).toEqual(new Set(['ended']));
   // The take log held at least two seconds before the tracks ended, and the saved file keeps them.
   const saved = await recordingSeconds(page);
   expect(saved).toHaveLength(1);
   expect(saved[0]).toBeGreaterThanOrEqual(2);
+  await ended.getByRole('button', { name: 'Review the take', exact: true }).click();
+  await expect(page.getByText('Take recap')).toBeVisible();
+  await expect(ended).toBeHidden();
   await page.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
 });
