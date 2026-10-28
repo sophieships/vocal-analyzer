@@ -23,15 +23,16 @@ Every error uses the envelope from `vocal_analyzer.web.errors.ApiError`:
 A `POST`, `PUT`, `PATCH` or `DELETE` request under `/api/` whose `Origin` header names another
 origin than its `Host` returns `403 cross_site_request`, whether or not an access key is set. A
 page on another site therefore cannot write to the local server; clients that send no `Origin`
-(the CLI, `curl`, scripts) are not affected.
+(the CLI, `curl`, scripts) are not affected. The realtime WebSocket likewise closes with code 1008
+when its handshake carries an `Origin` other than the server's own.
 
 With `VOCAL_WEB_SECRET` unset (the default), the API has no authentication. With it set:
 
 - `POST`, `PUT`, `PATCH` and `DELETE` requests under `/api/` need the key in the `X-Vocal-Auth`
   header: a missing header returns `401 auth_required`, a wrong key `403 auth_invalid`. Read-only
   routes stay open.
-- The realtime WebSocket needs the key as a `vocal-auth.<base64url key>` subprotocol and a
-  same-origin `Origin` header when one is sent; otherwise it closes with code 1008.
+- The realtime WebSocket needs the key as a `vocal-auth.<base64url key>` subprotocol; otherwise
+  it closes with code 1008.
 
 `GET /api/v1/auth` returns `{"required": true|false}`. `POST /api/v1/auth/check` is a no-op write
 that returns 200 when the key is accepted. There are no accounts, TLS or encryption at rest. `serve`

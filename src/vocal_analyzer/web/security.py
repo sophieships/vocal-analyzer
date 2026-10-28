@@ -4,9 +4,11 @@ The localhost server has no authentication, so its one always-on guard is about 
 a page on another site can send a ``multipart/form-data`` or bodyless ``POST`` to
 ``127.0.0.1`` without a CORS preflight. Every write under ``/api/`` (POST, PUT, PATCH,
 DELETE) whose ``Origin`` header names another origin than the request's ``Host`` is refused
-with ``403 cross_site_request``. Browsers send ``Origin`` on every such request; the CLI,
-tests and ``curl`` send none and pass. Behind ``tailscale serve`` and the Vite dev proxy the
-``Host`` header is the page's own, so the app's pages pass too.
+with ``403 cross_site_request``. The realtime WebSocket refuses a
+cross-origin handshake the same way (``realtime_api.py``, close code 1008). Browsers send
+``Origin`` on every such request and handshake; the CLI, tests and ``curl`` send none and pass.
+Behind ``tailscale serve`` and the Vite dev proxy the ``Host`` header is the page's own, so the
+app's pages pass too.
 
 The shared secret exists for the documented ``tailscale serve`` deployment
 (``docs/user/en/remote-access.md``), where the app is reachable at a known
@@ -17,8 +19,7 @@ Two cheap, independent defences, both gated on the secret being configured:
   ``X-Vocal-Auth`` header to carry the secret, compared in constant time. The
   secret authenticates non-browser callers on the tailnet. Read-only routes stay open.
 
-- **The realtime WebSocket** requires the key in a credential subprotocol
-  and enforces same-origin admission for browser clients.
+- **The realtime WebSocket** requires the key in a credential subprotocol.
 
 The secret is read from the ``VOCAL_WEB_SECRET`` environment variable rather
 than ``config.toml``: it is a credential, and the deployment already installs
