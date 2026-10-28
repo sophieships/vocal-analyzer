@@ -138,6 +138,16 @@ def write_staged_archive(
     return path
 
 
+def new_staged_upload(directory: Path) -> Path:
+    """Create an empty file in ``directory`` for an uploaded backup; ``sweep_staging`` and
+    ``discard_staged_archive`` remove it like an export."""
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        prefix=STAGING_PREFIX, suffix=".vab", dir=directory, delete=False
+    ) as handle:
+        return Path(handle.name)
+
+
 def discard_staged_archive(path: Path) -> None:
     """Remove a file ``write_staged_archive`` returned."""
     path.unlink(missing_ok=True)
@@ -216,8 +226,10 @@ def read_archive(path: Path) -> Archive:
     size = path.stat().st_size
     manifest, offset = _manifest(path, size)
     manifest.setdefault("jobs", [])
-    sessions, jobs = manifest.get("sessions"), manifest["jobs"]
-    entries, settings = manifest.get("artifacts"), manifest.get("settings")
+    sessions: Any = manifest.get("sessions")
+    jobs: Any = manifest["jobs"]
+    entries: Any = manifest.get("artifacts")
+    settings: Any = manifest.get("settings")
     if (
         not all(isinstance(value, list) for value in (sessions, jobs, entries, settings))
         or len(sessions) + len(jobs) > MAX_ITEMS
