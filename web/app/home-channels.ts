@@ -37,11 +37,6 @@ export var SIMILARITY_CHANNEL: Channel = {
   digits: 2,
 };
 
-export function channelByKey(key: string) {
-  if (key === SIMILARITY_CHANNEL.key) return SIMILARITY_CHANNEL;
-  return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
-}
-
 // The server-resolved band (overrides applied) wins; a channel's static
 // band is only the fallback for payloads that predate it being served.
 export function channelBand(channel: Channel, targets: NonNullable<Contracts['SessionList']['targets']>): M.Range | null {

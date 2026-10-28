@@ -368,7 +368,7 @@
   }
   .va-skeleton__standing { height: calc(var(--bs-standing-h) + var(--space-8)); }
   .va-skeleton__row { height: var(--space-14); }
-  .va-skeleton__chart { height: 180px; border-radius: var(--radius-card); }
+  .va-skeleton__chart { height: 220px; border-radius: var(--radius-card); }
 
 }
 

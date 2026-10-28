@@ -252,7 +252,7 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
   await page.setViewportSize({ width: 375, height: 740 });
   await importBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await page.evaluate(() => { location.hash = '#home'; });
-  const chart = page.locator('#home-view svg[aria-label$="trend"]');
+  const chart = page.locator('#home-view .va-trend-chart');
   await expect(chart).toBeVisible();
   // The chart is redrawn at its rendered width after layout, so the size is polled.
   const smallestLabel = () => chart.evaluate(svg => Math.min(...[...svg.querySelectorAll('text')]

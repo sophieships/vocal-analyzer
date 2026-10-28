@@ -2,7 +2,7 @@
   "_comment": "home_method_change with the trend switched to Resonance.",
   "view": "home",
   "clicks": [
-    "button[title='Plot resonance (formant dispersion)']"
+    "[aria-label='Metric'] .va-seg__btn:nth-child(2)"
   ],
   "fetch": {
     "sessions": {

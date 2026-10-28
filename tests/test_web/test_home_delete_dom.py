@@ -132,13 +132,14 @@ def test_home_deleting_the_similarity_reference_drops_the_similarity_chart(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """Deleting the recording the similarity series is measured against
-    removes the series, so Home stops offering the Similarity chart (the
-    unpruned fixture, home_similarity.json, shows the toggle)."""
+    removes the series, so the trend stops offering the Similarity metric (the
+    unpruned fixture, home_similarity.json, shows it)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_similarity_reference.json")
     assert "baseline.wav" not in dom
-    assert 'title="Plot similarity to your own saved voice"' not in dom
-    assert 'title="Plot similarity to your own saved voice"' in scenario_dom(
-        rendered_scenarios, "home_similarity.json"
+    assert ">Similarity</button>" not in dom
+    shown = scenario_dom(rendered_scenarios, "home_similarity.json")
+    assert (
+        '<button aria-pressed="true" class="va-seg__btn" type="button">Similarity</button>' in shown
     )
 
 
