@@ -1,11 +1,11 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
-// Glance and Blind displays, disabled ghost buttons, keyboard access to Home's upload control, and
-// the phone folds of Home and the Studio reading. shell-layout.spec.mjs covers the header and the
-// tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against the assembled
-// browser release (see README.md).
+// Glance and Blind displays, disabled ghost buttons, keyboard access to Home's upload control,
+// Home's deltas at each width, and the phone folds of Home and the Studio reading.
+// shell-layout.spec.mjs covers the header and the tab bar, and phone-layout.spec.mjs the phone
+// layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
 import { assembleRelease, chooseFeminineReference, site } from './releases.mjs';
-import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
+import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showHomeReferences, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
@@ -206,25 +206,43 @@ const ZOOM_125 = ':root { zoom: 1.25 }';
 // The phone folds (#1085): at the top of Home and of a Studio reading, what must show above the tab
 // bar, or above the player docked on it. The release's fixture runtime presents a saved report
 // unchanged and answers the exercise library with the catalog's, so Home has its Next row.
-// The fits below overrun on main's layout (46b70d3e, measured in Chromium); each such case is
-// marked failing with its overrun until the layout fits or the measured viewports change.
+// Some fits below still overrun (measured in Chromium); each such case is marked failing with its
+// overrun until the layout fits or the measured viewports change. Home's overruns include the
+// 16 px that the empty Done row under the header takes until #1170 hides it.
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
   test.afterAll(async () => { await server?.close(); });
 
-  for (const [name, viewport, zoom, overrun] of [
-    ['installed at 100 %', INSTALLED, false, "the Next row's Start button ends 126 px under the tab bar"],
-    ['installed at 125 % zoom', INSTALLED, true, "the Next row's Start button ends 514 px under the tab bar, standing 2 103 px and standing 3 275 px"],
-    ['in Safari at 100 %', SAFARI, false, "the Next row's Start button ends 259 px under the tab bar and standing 3 97 px"],
+  // Home's reference ranges start off (HOME.md); with them on, the provenance caption gains the
+  // honesty line.
+  for (const [name, viewport, zoom, references, overrun] of [
+    ['installed at 100 % with reference ranges off', INSTALLED, false, false, null],
+    ['installed at 100 % with reference ranges on', INSTALLED, false, true, "The Next row's Start button ends 10 px under the tab bar"],
+    ['installed at 125 % zoom with reference ranges off', INSTALLED, true, false, "The Next row's Start button ends 217 px under the tab bar"],
+    ['in Safari at 100 % with reference ranges off', SAFARI, false, false, "The Next row's Start button ends 102 px under the tab bar"],
   ]) {
     test(`Home ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
-      test.fail(true, `On main ${overrun}`);
+      test.fail(overrun !== null, overrun);
       await openFoldHome(page, server.url, viewport);
+      await showHomeReferences(page, references);
       if (zoom) await page.addStyleTag({ content: ZOOM_125 });
       expect(await homeFoldProblems(page)).toEqual([]);
     });
   }
+
+  // The seeded recordings share one report, so every metric is steady.
+  test('Home shows its deltas once at each width: one line under the standings on a phone, a delta under each standing on a wider screen', async ({ page }) => {
+    await openFoldHome(page, server.url, INSTALLED);
+    const line = page.locator('#home-view').getByText('Since last time: pitch, resonance and expressiveness steady.', { exact: true });
+    const each = page.locator('#home-view').getByText('steady since last time', { exact: true });
+    await expect(line).toBeVisible();
+    await expect(each).toHaveCount(3);
+    await expect(each.filter({ visible: true })).toHaveCount(0);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await expect(line).toBeHidden();
+    await expect(each.filter({ visible: true })).toHaveCount(3);
+  });
 
   test('Home in Safari at 125 % zoom scrolls, and scrolled to the end its last row ends above the tab bar', async ({ page }) => {
     await openFoldHome(page, server.url, SAFARI);

@@ -29,14 +29,24 @@ export async function openFoldHome(page, url, viewport) {
   await expect(page.locator('#home-view .va-next').getByRole('button', { name: /^Start / })).toBeVisible();
 }
 
-// Turns the reading's Reference ranges switch on or off, as a person does, and waits for the
-// reading drawn again with or without the ranges' caption.
-export async function showReadingReferences(page, on) {
-  const references = page.getByRole('switch', { name: 'Reference ranges', exact: true });
+// Turns the Reference ranges switch named `name` on or off, as a person does, and waits for the
+// page drawn again with or without the ranges' `caption`. Pressing a switch low on the page
+// scrolls to it, so the page goes back to the top and waits for the header to leave its Scrolled
+// state, which it does in a later frame.
+async function showReferences(page, name, caption, on) {
+  const references = page.getByRole('switch', { name, exact: true });
   if (await references.getAttribute('aria-checked') !== String(on)) await references.click();
   await expect(references).toHaveAttribute('aria-checked', String(on));
-  await expect(page.getByText('Reference ranges, shaded light to dark: masculine, androgynous, feminine.', { exact: false })).toHaveCount(on ? 1 : 0);
+  await expect(page.getByText(caption, { exact: false })).toHaveCount(on ? 1 : 0);
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(page.locator('html')).toHaveAttribute('data-header', 'rest');
 }
+
+// The reading's switch, and on a phone the one at the foot of Home.
+export const showReadingReferences = (page, on) =>
+  showReferences(page, 'Reference ranges', 'Reference ranges, shaded light to dark: masculine, androgynous, feminine.', on);
+export const showHomeReferences = (page, on) =>
+  showReferences(page, 'Reference ranges on Home', 'The grey steps are reference ranges', on);
 
 // At the top of the page, each of `parts` ([name, selector, index]) whose bottom edge is under the
 // top edge of `bar`, with the overrun in px.
