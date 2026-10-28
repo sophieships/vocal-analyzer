@@ -79,6 +79,19 @@ var tie = P.phraseConsistency([[0.00, 150], [0.02, 150]], band, tieWords, 1.0);
 assert.ok(Math.abs(tie[0].dip.time - 0.0) < 1e-9, 'earliest equal excursion wins');
 assert.strictEqual(tie[0].dip.word, 'first');
 
+// The quoted word drops the punctuation Whisper attaches; a word that is only
+// punctuation names no word, so the note gives the time.
+var spoken = [
+  { text: 'today?', start: 0.0, end: 0.1 },
+  { text: '"still."', start: 0.2, end: 0.3 },
+  { text: "I'm", start: 0.4, end: 0.5 },
+  { text: '?', start: 0.6, end: 0.7 },
+];
+assert.strictEqual(P.wordAt(0.05, spoken), 'today');
+assert.strictEqual(P.wordAt(0.25, spoken), 'still');
+assert.strictEqual(P.wordAt(0.45, spoken), "I'm");
+assert.strictEqual(P.wordAt(0.65, spoken), null);
+
 // Degrade: no words -> dip.word is null but the read still stands.
 var noWords = P.phraseConsistency(mixed, band, [], 1.0);
 assert.strictEqual(noWords[0].dip.word, null, 'no transcript -> no word name');

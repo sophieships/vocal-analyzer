@@ -66,11 +66,15 @@ function outsideBy(value: number, band: TargetBandView) {
 }
 
 // Word covering a time from the aligned word segments ({text, start, end}),
-// or null. First containing segment wins; segments need not be sorted.
+// without the punctuation Whisper attaches ("today?" reads today), or null when
+// no segment covers the time or nothing but punctuation is left. First
+// containing segment wins; segments need not be sorted.
 export function wordAt(time: number, words?: TranscriptSegment[] | null) {
   for (var i = 0; i < (words || []).length; i++) {
     var w = words![i];
-    if (w && time >= w.start && time <= w.end && w.text) return String(w.text).trim();
+    if (w && time >= w.start && time <= w.end && w.text) {
+      return String(w.text).trim().replace(/^\p{P}+|\p{P}+$/gu, "") || null;
+    }
   }
   return null;
 }
