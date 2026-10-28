@@ -33,7 +33,8 @@ A notice at the top of Studio says what went wrong, with **Try again** when retr
 | **This page is out of date. Reload it, then retry the analysis.** | The page and the analysis runtime belong to different versions of the app, for example after an update in another tab. Reload the page. |
 | **Lost connection to the analyzer. Reload the page to see the result.** (installed app) | Check that the server is still running, then reload. The analysis may have finished in the meantime. |
 | **The saved recording could not be read, so it cannot be analyzed.** | The stored copy is damaged. Upload the original file again if you have it. |
-| **This report is not open. Showing a saved report needs the analysis runtime, which this browser has not downloaded.** | Press **Ask again** and accept the download. |
+| **This reading opens with the analyzer** | You chose **Not now** when asked to download the analyzer. **Play** and **Download** still work for the recording. To see the reading, press **Download and open**, then **Download and continue**. |
+| **The download stopped at …** (browser version) | Check the connection, then press **Try again**: the download continues from where it stopped. |
 | **The analysis failed. The recording is saved, so you can retry the analysis.** | Press **Retry**. If it fails again, see [If you report a bug](#if-you-report-a-bug). |
 
 In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.
