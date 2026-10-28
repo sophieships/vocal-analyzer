@@ -1,19 +1,21 @@
 /*
  * Controls and content components (DESIGN-COMPONENTS.md §5; the Design System file, pages
- * Controls and Content): Button, Field, Switch, Chip kinds, Radio option, Explain control,
- * Save status, Empty state and Skeleton, and the shared type roles and card. Built by
+ * Controls and Content): Button, Field, Segmented, Switch, Chip kinds, Radio option, Explain
+ * control, Save status, Empty state and Skeleton, and the shared type roles and card. Built by
  * web/app/components/.
  * Every control is at least 44 × 44 to press: one drawn smaller extends its hit area with an
  * inset ::after.
  */
 @layer components {
   .va-btn,
+  .va-seg__btn,
   .va-switch,
   .va-explain,
   .va-radio {
     position: relative;
     font-family: var(--va-font-sans);
   }
+  .va-seg__btn:focus-visible,
   .va-switch:focus-visible,
   .va-explain:focus-visible,
   .va-radio:focus-visible,
@@ -108,6 +110,33 @@
   .va-field__message {
     color: var(--error-ink);
     font: var(--text-caption);
+  }
+
+  /* — Segmented: the chosen segment is raised, never coloured — */
+  .va-seg {
+    display: inline-flex;
+    min-height: var(--control-h);
+    padding: var(--space-0-75);
+    border-radius: var(--radius-control);
+    background: var(--surface-2);
+  }
+  .va-seg__btn {
+    flex: 1;
+    min-height: calc(var(--control-h) - 2 * var(--space-0-75));
+    padding: 0 var(--space-3-5);
+    border-radius: var(--radius-segment);
+    color: var(--text-2);
+    font: 500 0.9375rem / 1.2 var(--va-font-sans);
+  }
+  .va-seg__btn::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--space-0-75)) 0;
+  }
+  .va-seg__btn[aria-pressed="true"] {
+    background: var(--surface-1);
+    color: var(--text-1);
+    box-shadow: var(--shadow-raise);
   }
 
   /* — Switch: 48 × 28 drawn, 44 px tall to press — */

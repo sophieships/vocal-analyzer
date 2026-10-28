@@ -59,7 +59,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header`, *planned* | | title `.va-section` |
-| Segmented | `.va-seg`, *planned* | | `__btn` (`aria-pressed`) |
+| Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
 | Select | `.va-select`, *planned* | | |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
