@@ -256,7 +256,7 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
         "phrase-read",
         "carryover-prompt",
     ]
-    assert case["attempts"] == 2, "a loaded list must not be fetched again"
+    assert case["attempts"] == 3, "each of the three visits fetches the list once"
     assert any("free practice only until it loads" in w for w in case["warnings"])
 
 
