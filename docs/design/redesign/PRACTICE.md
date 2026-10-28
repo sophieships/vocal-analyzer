@@ -140,4 +140,9 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The numbers are the Standing, the line naming the band they were scored on, and Stat cells for time in the band, the contour (contour exercises), resonance ("live estimate, no band", rounded to 10 Hz) and voiced time. The comparisons count only earlier takes with a compatible context; the first take after an anchor step says "New target: 185.3 Hz (was 180.0 Hz)."
   - Try again is gone from the recap; the circle starts the next take.
   - The recovery notice still has no player; Review the take opens the recap, where Play is.
+- Shipped with the target decision (#932):
+  - A Constant Pitch or Chant take with a saved or recording-derived anchor shows the TargetDecision above the action bar from Stop. Before the rating it reads "Saving can move the next take's target." with Keep today's target (Secondary, Dense) for every outcome; kept, it reads "The next take keeps today's target." Save then writes no step.
+  - With the numbers, StepResults give each step's median offset, the spread of the middle half, the share within tolerance and the scored voicing, and the TargetDecision names the next take's target: steps up or down when you save, stays (with the reason), kept, or not moved after a goal or anchor change during the take.
+  - With the default 180 Hz anchor nothing shows before the rating; after it, the decision offers the measured pitch as the starting target, or Keep the default 180 Hz, which reads "Next take: target stays at 180 Hz (you kept the default)."
+  - A press that replaces the pressed button moves focus to the decision's line.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
