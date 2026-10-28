@@ -4,11 +4,11 @@
  */
 import { application } from '../application/bootstrap';
 import * as L from '../practice-logic';
+import { clock } from '../recordings-format';
 import * as SP from '../session-plan-logic';
 import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
 import { takeBands, takeLoadFailed } from './goal-bands';
-import { clock } from './live-feed';
 import { recapNumbers } from './recap-numbers';
 import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
@@ -139,8 +139,8 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
 function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
   summary: ReturnType<typeof L.summarize>, stageKind: ReturnType<typeof activeStageKind>) {
   const { state, ui } = surface;
-  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), clock(state.voicedS), takeBands(state));
-  surface.decision.resetRatingGate(clock(durationS) + " practiced", numbers.share, numbers.render);
+  const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), clock(state.voicedS) ?? "0:00", takeBands(state));
+  surface.decision.resetRatingGate((clock(durationS) ?? "0:00") + " practiced", numbers.share, numbers.render);
   var quality = L.takeQuality({
     durationS: durationS,
     voicedS: state.voicedS,

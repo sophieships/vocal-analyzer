@@ -4,6 +4,7 @@
  */
 import type { Contracts } from '../application/contracts';
 import * as L from '../practice-logic';
+import { clock } from '../recordings-format';
 import { setClass, setText } from '../shared/dom-helpers';
 import { ingestExerciseScore, renderExerciseContour } from './exercise-contour';
 import { pitchReading, takeBands } from './goal-bands';
@@ -15,11 +16,6 @@ import { persistExposure } from './transport';
 import type { PracticeState } from './types';
 
 var STATE_INK = { in: "var(--mint-ink)", near: "var(--amber-ink)", out: "var(--azure)" };
-
-export function clock(seconds: number) {
-  var s = Math.max(0, Math.round(seconds));
-  return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-}
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
@@ -170,7 +166,7 @@ export function renderLive(surface: PracticeSurface) {
   if (!live || !state.running || surface.figures.held()) return;
   // The clock and the voiced tally are session facts, not voicing facts —
   // tick them so silence doesn't freeze the readout.
-  setText(ui.durationText, state.startMs ? clock((Date.now() - state.startMs) / 1000) : "0:00");
+  setText(ui.durationText, (state.startMs ? clock((Date.now() - state.startMs) / 1000) : null) ?? "0:00");
   var elapsedS = state.startMs ? (Date.now() - state.startMs) / 1000 : 0;
   var voicedPct = L.voicedPercent(state.voicedS, elapsedS);
   setText(ui.voicedText, voicedPct == null ? "—" : String(Math.round(voicedPct)));
