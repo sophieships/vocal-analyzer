@@ -132,6 +132,24 @@ def test_a_result_saved_with_residual_h1_opens_in_the_client_contract(client):
     assert _contract_errors(("Session", session)) == {}
 
 
+@pytest.mark.requires_node
+def test_an_entry_saved_without_an_analysis_opens_in_the_client_contract(client):
+    job_id = test_api._upload_with_analysis(client)
+    _seed_job("unanalyzed", status="done", filename="april.wav", result=None)
+    analysis_runtime._get_job_store().artifact_path("unanalyzed", "april.wav").unlink()
+
+    session = client.get("/api/v1/sessions/unanalyzed").json()
+    listing = client.get("/api/v1/sessions").json()
+
+    assert session["result"] is None
+    assert session["has_audio"] is False
+    assert {item["id"]: item["has_analysis"] for item in listing["items"]} == {
+        job_id: True,
+        "unanalyzed": False,
+    }
+    assert _contract_errors(("Session", session), ("SessionList", listing)) == {}
+
+
 RULE_CASES = json.loads(Path("tests/fixtures/web/contract_rule_cases.json").read_text())
 
 

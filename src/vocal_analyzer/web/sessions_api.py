@@ -110,6 +110,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 ),
                 "has_audio": store.resolve_audio_path(session.id, session.audio_path)
                 is not None,
+                "has_analysis": session.has_analysis,
             }
         )
     # Current target bands and near margins (resolved profile) so Home's

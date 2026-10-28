@@ -31,6 +31,7 @@ def test_sessions_endpoint(client):
             "duration_seconds": None,
             "headlines": {},
             "has_audio": True,
+            "has_analysis": True,
             "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
         }
     ]
@@ -127,6 +128,7 @@ def test_sessions_endpoint_includes_methods_with_denormalized_headlines(client):
         "duration_seconds",
         "headlines",
         "has_audio",
+        "has_analysis",
         "method_versions",
     }
     assert item["id"] == "session-1"

@@ -34,7 +34,7 @@ export function currentSessionRow(row: LegacySessionRow, malformed: 'keep' | 're
   // A report that already carries its block makes the object beside it redundant.
   if (report?.provenance) return { ...current, models: old.models };
   const block = report ? legacyBlock(old, report, current.session.id) : null;
-  if (!block) return { ...current, models: old.models, provenance };
+  if (!report || !block) return { ...current, models: old.models, provenance };
   return { ...current, session: { ...current.session, result: { ...report, provenance: block } }, models: old.models };
 }
 

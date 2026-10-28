@@ -21,7 +21,7 @@ const headlinedSession = (id: string, timestamp: string, f0: number) => ({
   }),
 });
 const listedSummary = (id: string, timestamp: string, f0: number) => ({
-  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true, duration_seconds: 1,
+  id, filename: `${id}.wav`, label: null, timestamp, has_audio: true, has_analysis: true, duration_seconds: 1,
   headlines: { f0, formant_dispersion: 1100 }, method_versions: { f0: 'praat-1' },
 });
 
@@ -180,5 +180,19 @@ test('listing sessions reads summaries, so a corrupt full report still lists', a
   });
   await assert.rejects(store.getSession('one'), { code: 'CONTRACT_INVALID' });
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  store.close();
+});
+
+test('an entry saved without an analysis lists by its identity with has_analysis false', async () => {
+  const { store } = await setup();
+  await store.createJob({ id: 'april', status: 'queued' }, new Blob(['recording']), provenance);
+  const claim = await store.claimJob('april', 'tab-a');
+  assert.ok(claim);
+  await store.completeJob('april', claim.generation, 'tab-a',
+    { id: 'april', filename: 'april.wav', label: null, timestamp: '2026-04-10T00:00:00Z', has_audio: true, result: null });
+  assert.deepEqual((await store.listSessionSummaries()).map(row => [row.summary, row.analysis]), [
+    [{ id: 'april', filename: 'april.wav', label: null, timestamp: '2026-04-10T00:00:00Z', has_audio: true, has_analysis: false }, null],
+  ]);
+  assert.equal((await store.getSession('april')).result, null);
   store.close();
 });

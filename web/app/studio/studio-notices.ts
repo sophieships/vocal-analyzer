@@ -143,6 +143,19 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
         : notice({kind: 'error', title: 'Couldn\'t open ' + name, caption: errorMessage(error), actions: again}), true);
       return null;
     },
+    /**
+     * A saved entry without an analysis: an Empty state, returned to stand in for the reading, that
+     * says so and offers Delete.
+     */
+    unanalyzed(hasAudio: boolean, remove: () => void): HTMLElement {
+      put('reading', null);
+      const node = emptyState({title: 'This recording has no saved analysis',
+        body: hasAudio ? 'Nothing was measured for it, so there is no reading to show.'
+          : 'Nothing was measured for it, and its audio isn\'t saved, so there is no reading to show.',
+        action: {label: 'Delete recording', onPress: remove}});
+      queueMicrotask(() => focusIfLost(focusTarget(node)));
+      return node;
+    },
     /** Parts of the open reading that did not draw, as one warning with a line per part. */
     missingParts(lines: string[]) {
       put('reading', lines.length ? notice({kind: 'warning',

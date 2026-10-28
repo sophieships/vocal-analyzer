@@ -18,6 +18,7 @@ CASES = [
     "reading-missing-id",
     "reading-load-fails",
     "delete-open-reading",
+    "reading-without-analysis",
 ]
 
 

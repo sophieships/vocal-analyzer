@@ -12,7 +12,7 @@ import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { RESULT } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, chooseFile, drain, hidden, libraryPage, notices, openSessions, operationError, runCase,
-  setHash, undoBar, libraryOrder
+  setHash, undoBar, libraryOrder, libRow
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -198,6 +198,31 @@ async function deleteOpenReading() {
   assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
 }
 
+// An entry saved without an analysis says so in its row; opened, it is an Empty state that
+// offers Delete, which deletes behind the Undo bar.
+async function readingWithoutAnalysis() {
+  const april = { id: "a1", label: null, filename: "a1.wav", timestamp: "2026-04-10T10:00:00Z", has_audio: false };
+  const server = new FakeServer({ items: [TWO.items[0], { ...april, headlines: {}, has_analysis: false }] });
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/a1"
+    ? jsonResponse({ ...april, result: null }) : undefined));
+  const { window, doc } = await boot(server);
+  assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?, no saved analysis$/);
+  await setHash(window, "studio/a1");
+  const empty = doc.querySelector("#dashboard-main .va-empty");
+  assert.strictEqual(empty.querySelector("h2").textContent, "This recording has no saved analysis");
+  assert.strictEqual(empty.querySelector(".va-empty__body").textContent,
+    "Nothing was measured for it, and its audio isn't saved, so there is no reading to show.");
+  assert.deepStrictEqual(notices(doc), [], "an entry without an analysis is not an error notice");
+  assert.strictEqual(doc.activeElement.textContent, "Delete recording", "focus moves to Delete recording");
+  doc.activeElement.click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#studio");
+  assert.ok(libraryPage(doc), "deleting it returns to the library");
+  assert.strictEqual(doc.querySelector("#dashboard-main .va-empty"), null);
+  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted a1.wav");
+  assert.deepStrictEqual(libraryOrder(doc), ["s1", "Undo bar"], "the Undo bar stands in its row's place");
+}
+
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
@@ -205,6 +230,7 @@ const CASES = {
   "reading-missing-id": readingMissingId,
   "reading-load-fails": readingLoadFails,
   "delete-open-reading": deleteOpenReading,
+  "reading-without-analysis": readingWithoutAnalysis,
 };
 
 runCase(CASES, process.argv[2]);

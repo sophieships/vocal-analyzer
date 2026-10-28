@@ -5762,7 +5762,14 @@
           ]
         },
         "result": {
-          "$ref": "#/$defs/AnalysisReport"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "timestamp": {
           "type": "string"
@@ -5989,6 +5996,9 @@
               "type": "null"
             }
           ]
+        },
+        "has_analysis": {
+          "type": "boolean"
         },
         "has_audio": {
           "type": "boolean"

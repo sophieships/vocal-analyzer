@@ -157,7 +157,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async synthesizeSketch(request) {
       validate('SketchRequest', request);
       const ctx = await contextForUse();
-      const report = request.kind === 'take' ? (await ctx.store.getSession(request.session_id!)).result : undefined;
+      const report = request.kind === 'take' ? (await ctx.store.getSession(request.session_id!)).result ?? undefined : undefined;
       const context = {config: await operations.getConfig(), preferences: (await readPreferences()).value};
       return sketchResult(await ctx.runtime.synthesize(request, report, context));
     },
@@ -222,14 +222,14 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getSession(id) {
       const ctx = await contextForUse();
       const session = await ctx.store.getSession(id);
-      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
+      return {...session, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
-    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result.provenance?.input_sha256 ?? null, rerunOf: id}); },
+    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}); },
     async submitHeldJob(id) {
       const {store} = await contextForUse();
       // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.

@@ -36,6 +36,7 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
             "id": "session1",
             "label": "Morning",
             "has_audio": True,
+            "has_analysis": True,
             "recordId": "rec-1",
             "audio": 1000,
             "median": 200,
@@ -89,6 +90,19 @@ def test_a_result_saved_with_residual_h1_imports_into_the_browser_version(
     assert [(s["id"], s["median"]) for s in browser["sessions"]] == [
         ("legacy", 200),
         ("session1", 200),
+    ]
+
+
+@pytest.mark.requires_node
+def test_an_entry_saved_without_an_analysis_imports_into_the_browser_version(
+    tmp_path, monkeypatch
+) -> None:
+    browser = _export_with(tmp_path, monkeypatch, "unanalyzed", None)
+
+    assert browser["result"] == {"imported": 3, "skipped": 0}
+    assert [(s["id"], s["has_analysis"], s["median"]) for s in browser["sessions"]] == [
+        ("session1", True, 200),
+        ("unanalyzed", False, None),
     ]
 
 

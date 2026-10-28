@@ -16,7 +16,7 @@ import {player} from '../components/player';
 import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
-import {sessionModel} from './session-model';
+import {analyzed, sessionModel} from './session-model';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
 import {BenchmarkDashboard} from '../benchmarks';
@@ -123,45 +123,38 @@ let shownName = 'the recording';
 let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
-  await loadJob(sessionId, { session: true });
-}
-
-async function loadJob(jobId: string, options?: {session?: boolean}) {
   const loadToken = studioLoadGeneration + 1;
   studioLoadGeneration = loadToken;
-  if (options && options.session && !await reportStandIn.runtimeAgreed(loadToken, () => loadSession(jobId), jobId)) return;
+  if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
   let data;
-  const name = studioLibrary.labelOf(jobId) || 'this recording';
-  const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(jobId), closeSession));
+  const name = studioLibrary.labelOf(sessionId) || 'this recording';
+  const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(sessionId), closeSession));
   if (mainContent.classList.contains('hidden')) reportStandIn.show(readingSkeleton(name));
   try {
-    data = options && options.session
-      ? await application.getSession(jobId)
-      : await application.getJob(jobId);
+    data = await application.getSession(sessionId);
   } catch (err) {
     if (loadToken === studioLoadGeneration) unopened(err);
     return;
   }
   if (loadToken !== studioLoadGeneration) return; // superseded
 
+  currentSessionId = sessionId;
+  showRecording(data);
   const result = data.result;
   if (!result) {
-    unopened(new Error('Its analysis hasn\'t finished.'));
+    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deleteSession(sessionId, {name})));
     return;
   }
-
   reportStandIn.show(null);
-  currentJobId = jobId;
-  currentSessionId = options && options.session ? jobId : null;
+  currentJobId = sessionId;
   eventGeneration += 1;
   notices.done();
-  showRecording(data);
   await renderResultPayload(result);
-  void sketchPanel.show(result, jobId);
-  loadedResultId = jobId;
+  void sketchPanel.show(result, sessionId);
+  loadedResultId = sessionId;
   transport.setReanalyze(true);
 
-  if ("has_audio" in data && data.has_audio === false) {
+  if (data.has_audio === false) {
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
@@ -170,9 +163,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     return;
   }
   try {
-    const artifact = options && options.session
-      ? await application.sessionAudio(jobId)
-      : await application.jobAudio(jobId);
+    const artifact = await application.sessionAudio(sessionId);
     if (loadToken !== studioLoadGeneration) {
       artifact.release();
       return;
@@ -702,6 +693,13 @@ async function openCompare(aId: string, bId: string) {
     return;
   }
   if (loadToken !== studioLoadGeneration) return; // superseded
+  if (!analyzed(a) || !analyzed(b)) {
+    compareState = null;
+    hideResults();
+    showLibraryPage(true);
+    notices.problem('Couldn\'t open the comparison', recordingOf(analyzed(a) ? b : a).name + ' has no saved analysis.');
+    return;
+  }
   const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
   const failed = resolved.find(result => result.status === 'rejected');
   const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
