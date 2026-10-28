@@ -1,11 +1,12 @@
 // Practice while a take runs, on the fixture runtime's stand-in Pyodide loader (release-fixture.mjs)
 // and a fake microphone: ten voiced 200 Hz chunks at -18 dBFS, then silence. The Transport takes the
-// tab bar's place, the readout is 128 px on a desktop and 96 px on a phone, and Esc stops the take.
+// tab bar's place, the readout is 128 px on a desktop and 96 px on a phone, Space on the page starts
+// a take and Esc stops it.
 // The fixture sends no packets after its voice, so silence mid-take is covered by the jsdom flow
 // cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site, startPracticeTake } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -55,4 +56,31 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('96px');
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+});
+
+test('Space pressed on the page, with no control focused, starts a take and Esc stops it', async ({ page }) => {
+  await skipWithoutFileSystem(page, server.url);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await chooseFeminineReference(page);
+  await page.evaluate(() => { location.hash = '#practice'; });
+  const start = page.getByRole('button', { name: 'Start', exact: true });
+  await expect(start).toBeEnabled();
+  const focusOnPage = async () => {
+    await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); });
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  };
+  // On a device without the analyzer, Space asks first like Start; after the download Practice is
+  // Ready again, so the take starts on the next Space.
+  await focusOnPage();
+  await page.keyboard.press(' ');
+  expect(await agreeToRuntimeDownload(page, transport(page).getByText('Recording', { exact: true }))).toBe(true);
+  await expect(transport(page)).not.toHaveAttribute('data-running');
+  await expect(start).toBeEnabled();
+  await focusOnPage();
+  await page.keyboard.press(' ');
+  await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
+  await expect(transport(page)).toHaveAttribute('data-running');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+  await expect(transport(page)).not.toHaveAttribute('data-running');
 });
