@@ -7,6 +7,7 @@ import { application } from '../application/bootstrap';
 import { bandReading } from '../band-status';
 import * as L from '../practice-logic';
 import { genderPrefs } from '../gender-prefs';
+import { referenceRanges } from '../home/headline';
 import { prefs as P } from '../prefs';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
@@ -55,6 +56,23 @@ export function renderTargetAside(state: PracticeState, ui: PracticeUI) {
     coding: genderPrefs.effective("practice") === true,
   });
   registry.call('onGoalBand', state);
+}
+
+// The reference ranges the pitch gauge draws as its ramp: only while Practice's gender coding is
+// on (it follows the Gender coding setting unless Practice sets its own), and only once the
+// reference profiles have loaded.
+export function pitchRamp(state: PracticeState) {
+  return genderPrefs.effective("practice") === true && state.pitchReferences?.length ? state.pitchReferences : null;
+}
+
+// The reference profiles' pitch ranges. A failed load draws no ramp, which is what coding off draws.
+export function loadReferenceRanges(state: PracticeState) {
+  return application.getProfiles().then(function (list) {
+    state.pitchReferences = referenceRanges(list.profiles).pitch;
+    updateBands(state);
+  }).catch(function (err) {
+    console.warn("Practice reference ranges failed to load; the gauge draws no ramp.", err);
+  });
 }
 
 // The live pitch against the take's band by the shared band-status rule. A pitch

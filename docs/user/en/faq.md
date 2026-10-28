@@ -16,7 +16,7 @@ Record a comparison reading at a regular interval, for example once a week, with
 
 ### Why did a number change after an update?
 
-An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare · A / B** shows **Method changed** instead of a difference, and Home's chart breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
+An update sometimes changes how a measurement is made, to fix an error or make it more accurate. Each saved result records which version of each method measured it. When two takes were measured with different versions, **Compare** shows **Method changed** instead of a difference, and Home's chart breaks the line with a note such as **Resonance measurement corrected**. A step across that break is a change of method, not of your voice. To compare an older take with a new one, press **Re-analyze 9 Oct the same way** in Compare (with the older take's date), or open the older take and press **Re-analyze**. [What's new](/docs/whats-new) lists the changes.
 
 ### Why do other tools give different numbers?
 

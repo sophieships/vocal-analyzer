@@ -1,8 +1,8 @@
 """Node-driven unit tests for compare-logic.ts (Studio A/B compare math).
 
 Pins the pure logic the jsdom compare view can't cover with a single fixture:
-the pair-suggestion heuristic (nearest earlier take by duration), the
-band-relative headline delta rows, and the "<a>/vs/<b>" deep-link grammar.
+whether a headline's method changed between the two takes, the headline
+values, the overlay preparation and the "<a>/vs/<b>" deep-link grammar.
 Skips without node.
 """
 
@@ -30,12 +30,9 @@ const newMethod = {
   headlines: {f0: 120, formant_dispersion: 1200},
   method_versions: {f0: "1", formant_dispersion: "2"},
 };
-const [pitchRow, resonanceRow] = C.headlineDeltas(oldMethod, newMethod);
-assert.strictEqual(pitchRow.methodMismatch, false);
-assert.strictEqual(pitchRow.delta, 20);
-assert.strictEqual(resonanceRow.methodMismatch, true);
-assert.strictEqual(resonanceRow.delta, null);
-assert.strictEqual(C.headlineDeltas(newMethod, newMethod)[1].methodMismatch, false);
+assert.strictEqual(C.methodChanged(oldMethod, newMethod, 'f0'), false);
+assert.strictEqual(C.methodChanged(oldMethod, newMethod, 'formant_dispersion'), true);
+assert.strictEqual(C.methodChanged(newMethod, newMethod, 'formant_dispersion'), false);
 
 
 // ── parseCompareArg / compareArg: the deep-link grammar ──────────────────────
@@ -54,56 +51,6 @@ assert.strictEqual(C.headlineValue({ headlines: { f0: 126 } }, 'f0'), 126);
 assert.strictEqual(C.headlineValue({ headlines: {} }, 'f0'), null, 'missing key -> null');
 assert.strictEqual(C.headlineValue({}, 'f0'), null, 'no headlines -> null');
 assert.strictEqual(C.headlineValue(null, 'f0'), null, 'no session -> null');
-
-// ── deltaDirection: band-relative goal semantics ─────────────────────────────
-var pitchBand = { low: 165, high: 255 };
-assert.strictEqual(C.deltaDirection(140, 160, pitchBand), 'toward', 'climb toward band');
-assert.strictEqual(C.deltaDirection(160, 140, pitchBand), 'away', 'drop away from band');
-assert.strictEqual(C.deltaDirection(300, 260, pitchBand), 'toward', 'easing down from above');
-assert.strictEqual(C.deltaDirection(200, 210, pitchBand), 'flat', 'move inside band = flat');
-assert.strictEqual(C.deltaDirection(140, 140, pitchBand), 'flat', 'no change = flat');
-assert.strictEqual(C.deltaDirection(140, 160, null), 'flat', 'no band = flat');
-
-// ── headlineDeltas: rows, deltas, direction; single-sided + absent handling ──
-var targets = {
-  pitch: { low: 165, high: 255 },
-  resonance: { low: 1175, high: 1600 },
-  expressiveness: { low: 3, high: 6 },
-};
-var A = { headlines: { f0: 140, formant_dispersion: 1100, pitch_expressiveness: 2.5 } };
-var B = { headlines: { f0: 160, formant_dispersion: 1090, pitch_expressiveness: 3.5 } };
-var rows = C.headlineDeltas(A, B, targets);
-assert.strictEqual(rows.length, 3, 'three headline rows');
-assert.deepStrictEqual(rows.map(function (r) { return r.key; }),
-  ['f0', 'formant_dispersion', 'pitch_expressiveness']);
-var f0Row = rows[0];
-assert.strictEqual(f0Row.a, 140);
-assert.strictEqual(f0Row.b, 160);
-assert.strictEqual(f0Row.delta, 20);
-assert.strictEqual(f0Row.direction, 'toward', 'pitch climbed toward band');
-assert.strictEqual(f0Row.unit, 'Hz');
-assert.strictEqual(rows[1].direction, 'away', 'dispersion eased farther below band');
-assert.strictEqual(rows[2].direction, 'toward', 'expressiveness rose into band');
-
-// A metric present in only one take: null delta + flat, still rendered.
-var oneSided = C.headlineDeltas(
-  { headlines: { f0: 140 } },
-  { headlines: { formant_dispersion: 1100 } },
-  targets,
-);
-assert.strictEqual(oneSided.length, 2, 'union of present metrics');
-assert.ok(oneSided.every(function (r) { return r.delta === null && r.direction === 'flat'; }),
-  'single-sided rows carry a null delta');
-// A metric absent from both is dropped entirely.
-var bothF0 = C.headlineDeltas({ headlines: { f0: 140 } }, { headlines: { f0: 160 } }, targets);
-assert.deepStrictEqual(
-  bothF0.map(function (r) { return r.key; }),
-  ['f0'],
-  'metrics absent from both sessions are omitted',
-);
-// No targets at all: rows still render, direction just stays flat.
-assert.ok(C.headlineDeltas(A, B, null).every(function (r) { return r.direction === 'flat'; }),
-  'no targets -> flat directions but rows survive');
 
 // ── overlay preparation: delegates to the shared timeline math ───────────────
 var timeline = { duration: 10, pitch_contour: [[0, 100]], formant_tracks: [] };

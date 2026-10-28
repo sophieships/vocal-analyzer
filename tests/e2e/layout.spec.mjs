@@ -215,9 +215,9 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
   }), `vocal-package:${runtimeId}`);
   await page.locator('#file-input').setInputFiles(silentWav());
   await page.getByRole('button', { name: 'Download and analyze' }).click();
-  const status = page.locator('#status-text');
-  await expect(status).toHaveText('Analyzing the recording…');
-  const cancel = page.getByRole('button', { name: 'Cancel analysis' });
+  const status = page.locator('#studio-notices .va-notice--progress');
+  await expect(status.locator('.va-notice__caption')).toHaveText('Analyzing the recording…');
+  const cancel = status.getByRole('button', { name: 'Cancel' });
   for (const control of [status, cancel]) {
     await expect(control).toBeInViewport({ ratio: 1 });
     const { x, width } = await control.boundingBox();

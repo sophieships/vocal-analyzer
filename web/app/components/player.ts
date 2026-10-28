@@ -12,8 +12,11 @@ interface PlayerProps {
   onToggle(): void;
   onSpeed(): void;
   onSeek(seconds: number): void;
-  onReanalyze(): void;
-  onMore(opener: HTMLElement): void;
+  /** The reading's Re-analyze, More and name; a transport without them (Compare's) leaves these out. */
+  onReanalyze?(): void;
+  onMore?(opener: HTMLElement): void;
+  /** The page ids of the reading's player (play-btn, transport-title, scrub, speed-btn, reanalyze-btn). */
+  ids?: boolean;
 }
 
 // Player (STUDIO.md, Player): Play, the scrub with the times under it, and the speed. On desktop
@@ -23,25 +26,27 @@ export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
   let duration = 0;
-  const play = el('button', { class: 'va-player__play', attrs: { type: 'button', id: 'play-btn' },
+  const id = (name: string) => (props.ids ? { id: name } : {});
+  const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
     on: { click: () => { if (available) props.onToggle(); } } });
-  const title = el('p', { class: 'va-player__name', attrs: { id: 'transport-title' } });
+  const title = el('p', { class: 'va-player__name', attrs: id('transport-title') });
   const caption = el('p', { class: 'va-player__caption' });
   const fill = el('span', { class: 'va-player__fill' });
   const knob = el('span', { class: 'va-player__knob' });
-  const scrub = el('div', { class: 'va-player__scrub', attrs: { id: 'scrub', role: 'slider', tabindex: '0',
+  const scrub = el('div', { class: 'va-player__scrub', attrs: { ...id('scrub'), role: 'slider', tabindex: '0',
     'aria-label': 'Seek within recording', 'aria-valuemin': '0' },
   children: [el('span', { class: 'va-player__rail', children: [fill, knob] })] });
   const now = el('span', { class: 'va-player__now' });
   const total = el('span', { class: 'va-player__total' });
   const speed = el('button', { class: 'va-player__speed', text: '1×',
-    attrs: { type: 'button', id: 'speed-btn', 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: true, disabled: true, onPress: () => props.onReanalyze() });
-  reanalyze.id = 'reanalyze-btn';
+    attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
+  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: true, disabled: true, onPress: () => props.onReanalyze?.() });
+  if (props.ids) reanalyze.id = 'reanalyze-btn';
   reanalyze.classList.add('va-player__desktop');
   const more = iconButton('ellipsis', 'More for Recording');
   more.classList.add('va-player__desktop');
-  more.addEventListener('click', () => props.onMore(more));
+  more.addEventListener('click', () => props.onMore?.(more));
+  const reading = !!props.onReanalyze;
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
@@ -99,8 +104,8 @@ export function player(props: PlayerProps) {
 
   const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' }, children: [
     play,
-    el('div', { class: 'va-player__title va-player__desktop', children: [title, caption] }),
-    el('div', { class: 'va-player__actions', children: [speed, reanalyze, more] }),
+    reading ? el('div', { class: 'va-player__title va-player__desktop', children: [title, caption] }) : null,
+    el('div', { class: 'va-player__actions', children: reading ? [speed, reanalyze, more] : [speed] }),
     el('div', { class: 'va-player__track', children: [scrub, el('div', { class: 'va-player__times', children: [now, total] })] }),
   ] });
   return {

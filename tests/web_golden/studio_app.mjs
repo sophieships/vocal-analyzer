@@ -9,6 +9,7 @@
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
 // Uploading several files at once is in studio_app_upload.mjs.
 // Deleting behind the undo bar is in studio_app_delete.mjs.
+// Following a job, its failure, the reading's states and the runtime question are in studio_app_states.mjs.
 // The library's own states (empty, loading, search, weeks, rows) are in studio_library_states.mjs.
 
 import { createRequire } from "node:module";
@@ -21,7 +22,7 @@ import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, deleteRow, drain, erroredRow, libRow, operationError, openSessions, requestBody, runCase,
-  setHash, statusIsError, statusText,
+  setHash, notices, showsError, chooseFile, hidden, libraryPage,
 } from "./studio_app_harness.mjs";
 import { sketchObjectUrls, sketchParams, sketchRow } from "./studio_sketch_fixture.mjs";
 
@@ -78,7 +79,8 @@ async function retryThenFailAgain() {
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs/e1/analyze"), 1, "a double-click sends one POST");
   assert.strictEqual(erroredRow(doc, "e1"), null, "a successful retry drops the errored row");
-  assert.ok(!statusIsError(doc), "a successful retry shows no error");
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing e1.wav", "Waiting for the analyzer to start…", []]],
+    "a successful retry follows the job");
   const source = sources.find((s) => s.url.includes("/jobs/e1/events"));
   assert.ok(source, "the retried job's progress stream is opened");
 
@@ -129,7 +131,7 @@ async function retryBenignConflicts() {
     erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
     assert.strictEqual(erroredRow(doc, "e1"), null, `a ${status} conflict drops the row`);
-    assert.ok(!statusIsError(doc), `a ${status} conflict is not reported as a failure`);
+    assert.ok(!showsError(doc), `a ${status} conflict is not reported as a failure`);
     const watched = sources.some((s) => s.url.includes("/jobs/e1/events"));
     assert.strictEqual(watched, watches, `a ${status} conflict ${watches ? "watches" : "does not watch"} the job`);
     if (!watches) {
@@ -156,8 +158,8 @@ async function retryFailures() {
     await drain();
     assert.ok(erroredRow(doc, "e1"), "a refused retry keeps the row");
     assert.ok(!erroredRow(doc, "e1").querySelector(".va-row__retry").disabled, "the row's controls re-enable");
-    assert.ok(statusIsError(doc), "the refusal is reported as an error");
-    assert.ok(statusText(doc).includes(reason), `the status carries the reason: ${statusText(doc)}`);
+    assert.deepStrictEqual(notices(doc), [["error", "Couldn't try e1.wav again", reason, ["Dismiss"]]],
+      "the refusal is an error notice with the reason");
     erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
     assert.strictEqual(server.count("POST", "/api/v1/jobs/e1/analyze"), 2, "the row can be retried again");
@@ -172,10 +174,19 @@ async function compareFromLibraryThenDeleteHalf() {
   const { window, doc, canvasCalls } = await boot(server);
   const button = (label) => [...doc.querySelectorAll("#studio-library button")].find((b) => b.textContent === label);
   assert.ok(button("Compare"), "two takes offer a Compare button");
+  const pickText = () => doc.querySelector(".va-library__pick-text").textContent;
+  // Escape leaves picking, back on Compare.
+  button("Compare").click();
+  assert.strictEqual(pickText(), "Pick two recordings to compare.");
+  libRow(doc, "s1").querySelector(".va-row__main").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  assert.strictEqual(doc.querySelector(".va-library__pick-text"), null, "Escape leaves picking");
+  assert.strictEqual(doc.activeElement, button("Compare"), "focus returns to Compare");
   button("Compare").click();
   libRow(doc, "s1").querySelector(".va-row__main").click();
+  assert.strictEqual(pickText(), "1 of 2 picked. Pick one more.");
   libRow(doc, "s2").querySelector(".va-row__main").click();
   await drain();
+  assert.strictEqual(pickText(), "Compare 1 Jun and 2 Jun");
   assert.strictEqual(window.location.hash, "#studio", "picking rows opens nothing yet");
   button("Compare these").click();
   await drain();
@@ -187,12 +198,10 @@ async function compareFromLibraryThenDeleteHalf() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "one fetch per take");
   assert.deepStrictEqual(openSessions(doc), [], "no single session is marked open during compare");
 
-  const overlayButton = doc.querySelector('#studio-compare [aria-controls="cmp-overlay-panel"]');
-  const before = canvasCalls.lineTo || 0;
-  const textsBefore = canvasCalls.texts.length;
-  overlayButton.click();
-  await drain();
-  assert.ok((canvasCalls.lineTo || 0) > before, "the overlay draws");
+  // Both stored reports fall on 1 Jun, so the heading names the takes.
+  assert.strictEqual(doc.querySelector("#studio-compare h1").textContent, "Compare s2.wav and s1.wav");
+  assert.ok((canvasCalls.lineTo || 0) > 0, "the overlay draws with the view");
+  const textsBefore = 0;
   // Pitch-axis ticks (resonance ticks sit above 1000 Hz here): the axis must
   // reach down to the stored reference ranges (lowest 90 Hz) and up to the
   // stored contour (peak 320 Hz, above every range).
@@ -204,7 +213,7 @@ async function compareFromLibraryThenDeleteHalf() {
   await drain();
   assert.strictEqual(doc.getElementById("studio-compare"), null, "deleting a compared take closes compare");
   assert.strictEqual(window.location.hash, "#studio", "the dangling compare link is dropped");
-  assert.ok(!statusIsError(doc), "the surface does not report an error");
+  assert.ok(!showsError(doc), "the surface does not report an error");
 }
 
 // Leaving the compare route tears the view down; a plain #studio/<id> after
@@ -219,6 +228,15 @@ async function compareRouteAway() {
   await setHash(window, "studio/s2");
   assert.strictEqual(doc.getElementById("studio-compare"), null);
   assert.deepStrictEqual(openSessions(doc), ["s2"], "a plain session link opens that session");
+
+  // Close returns to the library, with focus on its Compare.
+  await setHash(window, compareLogic.compareArg("s2", "s1"));
+  [...doc.querySelectorAll("#studio-compare button")].find((b) => b.textContent === "Close").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(doc.getElementById("studio-compare"), null, "Close tears compare down");
+  assert.ok(libraryPage(doc), "Close returns to the library");
+  assert.strictEqual(doc.activeElement.textContent, "Compare", "focus returns to Compare");
 }
 
 // Route changes and session loads share one load generation: only a real
@@ -259,17 +277,6 @@ async function loadGenerations() {
 
 
 // ── app.ts shell wiring ─────────────────────────────────────────────────────
-
-function libraryPage(doc) {
-  return doc.getElementById("dashboard").dataset.studioPage === "library";
-}
-
-function hidden(element) {
-  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
-    if (node.hidden || node.classList.contains("hidden") || node.style.display === "none") return true;
-  }
-  return false;
-}
 
 // #studio alone shows the library default state; a session loads only when
 // the route names one. Customize shows on Home only. Closing a session drops
@@ -363,8 +370,8 @@ async function backClosesReport() {
   assert.strictEqual(window.location.hash, "#studio", "the upload drops the open session's link");
   assert.deepStrictEqual(openSessions(doc), [], "the upload closes the open session");
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"], "the upload's job is followed");
-  assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
-  assert.ok(!hidden(doc.getElementById("loading-bar")), "the upload shows its progress bar");
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Waiting for the analyzer to start…", []]],
+    "the upload is followed in a progress notice");
 }
 
 // A report leads with the reading: the recording's name and date, the headline about each banded
@@ -452,233 +459,6 @@ async function phraseCards() {
   doc.querySelector(".va-header__back").click();
   await drain();
   assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the phrase cards");
-}
-
-function chooseFile(window, input, name) {
-  const file = new window.File(["RIFF"], name, { type: "audio/wav" });
-  Object.defineProperty(input, "files", { value: [file], configurable: true });
-  input.dispatchEvent(new window.Event("change", { bubbles: true }));
-}
-
-// An upload sends the saved analysis settings with the file, follows the job's
-// event stream through a transient drop, loads the finished result, reloads
-// Home's lists, and Re-analyze sends the same settings.
-async function uploadFollowsJobEvents() {
-  const server = new FakeServer(TWO);
-  const settings = { pitch_floor: 90, pitch_ceiling: 400 };
-  server.handlers.push(async (method, path) => {
-    if (method === "GET" && path === "/api/v1/config") {
-      return jsonResponse({ ...defaultBootBodies().config, analysis_settings: settings });
-    }
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "GET" && path === "/api/v1/jobs/up1") {
-      return jsonResponse({ id: "up1", status: "done", filename: "take.wav", result: RESULT });
-    }
-    if (method === "POST" && path === "/api/v1/sessions/up1/jobs") return jsonResponse({ job_id: "up2" });
-    return undefined;
-  });
-  const { window, doc, sources } = await boot(server, {}, "home");
-  const homeReloads = [];
-  window.vaTestModules.home.reload = () => { homeReloads.push("reload"); };
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  assert.strictEqual(window.location.hash, "#studio", "an upload opens Studio");
-  assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
-    [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
-  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
-  assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
-
-  // The engine's phase and message never reach the screen.
-  sources[0].emit("progress", JSON.stringify({
-    phase: "analyzing", fraction: 0.7, message: "Extracting pitch, formants, HNR...", filename: "take.wav",
-  }));
-  await drain();
-  assert.strictEqual(statusText(doc), "Analyzing the recording…");
-
-  sources[0].emit("error", undefined);
-  await drain();
-  assert.strictEqual(statusText(doc), "Connection interrupted. Reconnecting...");
-  assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream");
-
-  sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
-  assert.strictEqual(statusText(doc), "Analysis finished.");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "take.wav");
-  assert.deepStrictEqual(homeReloads, ["reload"], "a finished analysis reloads Home's lists");
-
-  doc.getElementById("reanalyze-btn").click();
-  await drain();
-  assert.deepStrictEqual(server.bodies("POST", "/api/v1/sessions/up1/jobs"),
-    [{ pitch_floor: "90", pitch_ceiling: "400" }]);
-  assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
-}
-
-// With the runtime not installed, an upload and a re-run ask before they
-// download it. Not now changes nothing: the open report stays open and no job
-// starts. Once the user agrees, the upload replaces the open report.
-async function runtimeDownloadAsksFirst() {
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => {
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
-    return undefined;
-  });
-  const { window, doc } = await boot(server);
-  // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
-  await setHash(window, "studio/s1");
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-  const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
-  const answer = async (label) => {
-    [...notice().querySelectorAll("button")].find((b) => b.textContent === label).click();
-    await drain();
-  };
-
-  doc.getElementById("reanalyze-btn").click();
-  await drain();
-  assert.ok(notice(), "a re-run asks first");
-  assert.strictEqual(notice().previousElementSibling, doc.getElementById("studio-status"));
-  await answer("Not now");
-  assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 0, "a declined re-run starts no job");
-
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  assert.ok(notice(), "an upload asks first");
-  assert.strictEqual(window.location.hash, "#studio/s1", "the open report stays open while Studio asks");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
-  await answer("Not now");
-  assert.strictEqual(notice(), null);
-  assert.strictEqual(window.location.hash, "#studio/s1", "a declined upload keeps the open report");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
-  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
-
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  await answer("Download and analyze");
-  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
-  assert.strictEqual(window.location.hash, "#studio", "the upload replaces the open report");
-}
-
-// Showing a saved report needs the runtime too. With it not installed, opening
-// a report or a compare asks in the detail pane before the report is fetched.
-// Not now leaves the library usable and the pane saying the report is not open,
-// with Ask again. With the runtime installed nothing asks.
-async function reportAsksBeforeRuntimeDownload() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  let size = 22_400_000;
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => size });
-  const pane = doc.getElementById("dashboard-main");
-  const region = (name) => doc.querySelector(`[aria-label="${name}"]`);
-  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
-
-  libRow(doc, "s1").querySelector(".va-row__main").click();
-  await drain();
-  assert.ok(pane.contains(region("Analysis runtime download")), "opening a report asks in the detail pane");
-  assert.ok(button("Analysis runtime download", "Download and open"));
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "the report is not fetched before the answer");
-  assert.ok(!libraryPage(doc), "the library page gives way to the question");
-
-  // Back while the question waits returns to the library; opening the report again asks again.
-  await setHash(window, "studio");
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.ok(libraryPage(doc), "the library page shows again");
-  libRow(doc, "s1").querySelector(".va-row__main").click();
-  await drain();
-  assert.ok(pane.contains(region("Analysis runtime download")), "the waiting question shows again");
-  assert.strictEqual(doc.activeElement, button("Analysis runtime download", "Download and open"));
-
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.ok(pane.contains(region("Report not opened")), "the pane says the report is not open");
-  assert.match(region("Report not opened").textContent, /needs the analysis runtime/);
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "a declined open fetches nothing");
-  assert.ok(doc.getElementById("studio-player").classList.contains("hidden"));
-  assert.ok(libRow(doc, "s2"), "the library stays");
-
-  // Another row asks again, in place of the declined message.
-  libRow(doc, "s2").querySelector(".va-row__main").click();
-  await drain();
-  assert.strictEqual(window.location.hash, "#studio/s2");
-  assert.strictEqual(region("Report not opened"), null);
-  assert.ok(pane.contains(region("Analysis runtime download")));
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-
-  button("Report not opened", "Ask again").click();
-  await drain();
-  button("Analysis runtime download", "Download and open").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "the agreed report is fetched");
-  assert.strictEqual(region("Report not opened"), null);
-  assert.ok(!doc.getElementById("studio-player").classList.contains("hidden"), "the report shows");
-  assert.deepStrictEqual(openSessions(doc), ["s2"]);
-
-  // The runtime installed: opening a report and a compare asks nothing.
-  size = 0;
-  await setHash(window, "studio/s1");
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-}
-
-// A compare shows two saved reports, so it asks the same way; Ask again asks again.
-async function compareAsksBeforeRuntimeDownload() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-  const region = (name) => doc.querySelector(`[aria-label="${name}"]`);
-  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
-
-  await setHash(window, compareLogic.compareArg("s1", "s2"));
-  assert.ok(button("Analysis runtime download", "Download and open"), "a compare asks first");
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0);
-  button("Report not opened", "Ask again").click();
-  await drain();
-  button("Analysis runtime download", "Download and open").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1);
-  assert.strictEqual(region("Report not opened"), null);
-  assert.strictEqual(statusText(doc), "Comparing takes.");
-}
-
-// A failed analysis reads as a sentence instead of the server's message. Retry is offered for
-// a retryable code and runs the job again; a recording that cannot be analyzed gets no Retry.
-async function jobFailureStatus() {
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => {
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "POST" && path === "/api/v1/jobs/up1/analyze") return jsonResponse({ job_id: "up1" });
-    return undefined;
-  });
-  const { window, doc, sources } = await boot(server);
-  const retry = doc.getElementById("status-retry-btn");
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  sources[0].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed: ValueError: bad" }));
-  await drain();
-  assert.match(statusText(doc), /^The analysis failed\. The recording is saved/);
-  assert.ok(statusIsError(doc) && !retry.hidden, "a failed analysis offers Retry");
-  assert.ok(doc.getElementById("loading-bar").classList.contains("hidden"), "the loading bar stops");
-
-  retry.click();
-  await drain();
-  assert.strictEqual(server.count("POST", "/api/v1/jobs/up1/analyze"), 1, "Retry runs the job again");
-  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events", "/api/v1/jobs/up1/events"]);
-  sources[1].emit("progress", JSON.stringify({ phase: "queued", fraction: 0, message: "queued", filename: "take.wav" }));
-  await drain();
-  assert.strictEqual(statusText(doc), "Waiting for the analyzer to start…");
-  assert.ok(!statusIsError(doc) && retry.hidden, "progress replaces the error and its Retry");
-
-  sources[1].emit("error", JSON.stringify({ code: "INVALID_AUDIO", message: "Recording is empty and cannot be analyzed." }));
-  await drain();
-  assert.match(statusText(doc), /^This recording cannot be analyzed\./);
-  assert.ok(statusIsError(doc) && retry.hidden, "a recording that cannot be analyzed gets no Retry");
-  doc.getElementById("status-dismiss-btn").click();
-  assert.ok(doc.getElementById("studio-status").hidden, "Dismiss clears the error");
 }
 
 // A live take's socket opens on the page's own origin.
@@ -801,7 +581,7 @@ async function hearItSideUnavailable() {
   await drain();
   assert.strictEqual(take.hidden, true, "the refused side is hidden");
   assert.strictEqual(target.hidden, false);
-  assert.ok(!statusIsError(doc), "a refused side is not an error");
+  assert.ok(!showsError(doc), "a refused side is not an error");
   target.click();
   await drain();
   assert.strictEqual(panel.querySelector("audio").getAttribute("src"), "blob:sketch-0");
@@ -824,11 +604,6 @@ const CASES = {
   "report-hierarchy": reportHierarchy,
   "close-cancels-pending-load": closeCancelsPendingLoad,
   "phrase-cards": phraseCards,
-  "upload-follows-job-events": uploadFollowsJobEvents,
-  "job-failure-status": jobFailureStatus,
-  "runtime-download-asks-first": runtimeDownloadAsksFirst,
-  "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
-  "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "live-socket-origin": liveSocketOrigin,
   "hear-it": hearIt,
   "hear-it-side-unavailable": hearItSideUnavailable,

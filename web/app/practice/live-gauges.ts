@@ -7,15 +7,18 @@
 import { liveGauge } from '../components/live-gauge';
 import * as L from '../practice-logic';
 import { clock } from '../recordings-format';
+import { landscapePhone } from '../phone-layout';
 import { el } from '../shared/dom-helpers';
 import { CONTOUR_PAST_S } from './contour-ribbon';
 import { registry } from './registry';
 import { gaugeNumeralText, gaugeUnitLabel } from './resonance-unit';
 import type { Gauge, GaugeDefinition, GaugeOptions, PracticeState } from './types';
 
-/** Trace length in packets: 8 s at the 20 ms packet cadence. */
-export const TRACE_LEN = 400;
 const PACKETS_PER_S = 50;
+/** The trace's window in seconds: 8, or 12 on a phone held sideways (PRACTICE.md decision 9). */
+const windowS = () => landscapePhone?.matches ? 12 : 8;
+/** Trace length in packets: the longest window at the 20 ms packet cadence. */
+export const TRACE_LEN = 12 * PACKETS_PER_S;
 
 /** The last `slots` trace samples, oldest first, padded so the newest always lands at the marker. */
 function padded(samples: ReadonlyArray<number | null>, slots: number) {
@@ -44,9 +47,10 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   g.render = (o: GaugeOptions) => {
     const contour = !!def.scale().contour;
     const domain = view.domain();
-    const slots = contour ? CONTOUR_PAST_S * PACKETS_PER_S : TRACE_LEN;
+    const seconds = windowS();
+    const slots = (contour ? CONTOUR_PAST_S : seconds) * PACKETS_PER_S;
     const trace = L.tracePath(padded(def.trace(), slots), domain.min, domain.max, view.nowX(), 100);
-    const window = contour && state.startMs ? clock((Date.now() - state.startMs) / 1000) + ' captured' : 'last 8 s';
+    const window = contour && state.startMs ? clock((Date.now() - state.startMs) / 1000) + ' captured' : 'last ' + seconds + ' s';
     if (o.phase === 'idle') {
       if (state.running && heard) return view.unvoiced({ trace, window });
       return g.renderIdle(state.running ? 'Ready when you are' : 'Ready');
@@ -95,15 +99,15 @@ export function rollingOpts(view: L.RollingView): GaugeOptions {
 }
 
 // Minimum wall-clock gap between spoken ring readouts (the polite live
-// region). The visible numeral is paced to ~7 Hz and held across short gaps
-// (createFeedbackDisplay, a3cb137); a screen reader wants a far calmer
+// region). The visible numeral changes at most every 200 ms (live-gauge.ts
+// NUMBER_MIN_MS); a screen reader wants a far calmer
 // cadence, so an announcement fires at most once per hold window (600 ms) and
 // only when the reading actually changed.
 var READOUT_MIN_GAP_MS = 600;
 
 // Mirror the gauge's held numeral + status phrase into its polite live region, but
 // only a genuinely new reading and no more than once per hold window — the
-// paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
+// visible number may change five times a second, yet a screen reader should hear a
 // calm summary, not every refresh. The string shaping is pure
 // (practice-logic.ts gaugeReadout); this half owns the DOM write + the cadence throttle.
 export function announceReadout(state: PracticeState, g: Gauge, o: GaugeOptions, nowMs: number) {
