@@ -9,7 +9,7 @@ import { prefs as P } from '../prefs';
 import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
-import type { TakeWriter } from '../storage/takes';
+import type { TakeWriter } from '../application/take-log';
 import { app } from '../studio/app';
 import { savedFeedbackMode } from './feedback-fading';
 import { renderTargetAside } from './goal-bands';

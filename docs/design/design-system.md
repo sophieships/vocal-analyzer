@@ -91,9 +91,9 @@ until their surface moves.
 
 ## Component classes
 
-Component classes live in `web/ui-src/input.css`, `practice.css` and
-`benchmarks.css` under `@layer components` (explicit rules, so never
-tree-shaken) and compile into the bundle:
+Component classes live in `web/ui-src/input.css` and the stylesheets it imports, one per
+component family or surface part (`controls.css`, `practice-recap.css`), under
+`@layer components` (explicit rules, so never tree-shaken) and compile into the bundle:
 
 - **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
 - **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
@@ -139,8 +139,8 @@ served bundle at `/dist/app.css`, hence `../fonts/`.
 ## Build
 
 The bundle `src/vocal_analyzer/web/static/dist/app.css` is **committed**; it is
-compiled from `web/ui-src/input.css`, which imports `practice.css`,
-`benchmarks.css` and `fonts.css`, by the Tailwind v4 CLI.
+compiled from `web/ui-src/input.css`, which imports the other stylesheets in
+`web/ui-src/`, by the Tailwind v4 CLI.
 
 - `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
   any file in `web/ui-src/` or `tokens.css` and commit the rebuilt bundle.**
