@@ -21,4 +21,9 @@ export interface CompareSide extends Omit<SessionSummary, "timestamp"> {
   timestamp?: string; metrics?: Metric[]; timeline?: TimelineData | null; durationSeconds?: number | null; ranges?: Ranges | null;
   hasAudio?: boolean; audioUrl?: string; dateLabel?: string | null; title?: string;
 }
-export interface CompareModel { a: CompareSide; b: CompareSide; targets?: Targets; onClose?: () => void }
+export interface CompareModel {
+  a: CompareSide; b: CompareSide; targets?: Targets; margins?: NearMargins;
+  onClose?: () => void;
+  /** Re-analyzes a take with today's method, from "Method changed". */
+  onReanalyze?: (sessionId: string) => void;
+}

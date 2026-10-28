@@ -4,7 +4,7 @@ import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
-import type { BandReading } from '../components/status-pill';
+import type { BandReading, Range } from '../components/status-pill';
 import type { transport } from '../components/transport';
 import type { ActionCircleConfig } from '../components/action-circle';
 import type { takePlayer } from '../components/take-player';
@@ -59,6 +59,8 @@ export interface PracticeState {
     nowS?: number; onPath?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; lastSummary?: Recap | null;
+  /** The reference profiles' pitch ranges, low to high, once loaded: the live gauge's ramp. */
+  pitchReferences: Array<Range & { label: string }> | null;
 }
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
@@ -77,8 +79,12 @@ export interface PracticeUI {
   exercisePicker: HTMLDivElement;
   /** The status line and the sequence controls under the gauge. */
   takeRow: HTMLDivElement;
-  /** Glance's caption under the dimmed gauge. */
+  /** Glance's caption above the dimmed gauge. */
   glanceCaption: HTMLParagraphElement;
+  /** Glance's "Hold to peek" button. */
+  peekButton: HTMLButtonElement;
+  /** The honesty line under the gauge on Idle while the reference ranges draw. */
+  referenceNote: HTMLParagraphElement;
   listenForLabel: HTMLParagraphElement;
   listenFor: HTMLParagraphElement;
   /** Says that Practice keeps its takes in memory because the browser blocks site storage. */

@@ -1,10 +1,13 @@
 /*
  * The live gauges' panel (PRACTICE.md, Idle and Running): the exercise picker and the target line
- * above the gauges the ring block shows, the Glance caption and the Blind card, the cue card, and
- * the Feedback, Metric and Mic controls under them.
+ * above the gauges the ring block shows, the Glance caption and its peek, the honesty line for the
+ * reference ranges, the Blind card, the cue card, and the Feedback, Metric and Mic controls under
+ * them.
  */
 import { prefs as P, type Preferences } from '../prefs';
 import { el, svgEl } from '../shared/dom-helpers';
+import { glancePeek } from './glance-peek';
+import { pitchRamp } from './goal-bands';
 import { choiceChip } from './practice-controls';
 import { LISTEN_FOR } from './session-ladder';
 import { targetLine } from './target-line';
@@ -29,7 +32,14 @@ export function rebuildGauges(surface: PracticeSurface) {
     g.updateBand();
     g.renderIdle(state.running ? "Ready when you are" : "Ready");
   });
+  renderReferenceNote(state, ui);
   syncGaugePicker(state, ui);
+}
+
+// The honesty line shows wherever the reference ranges draw: under the pitch gauge on Idle while
+// Practice's gender coding is on (DESIGN-VOICE.md, PRACTICE.md decision 4).
+export function renderReferenceNote(state: PracticeState, ui: PracticeUI) {
+  if (ui.referenceNote) ui.referenceNote.hidden = state.gaugeFields.indexOf("f0") < 0 || !pitchRamp(state);
 }
 
 // The Metric chip names the saved gauge choice.
@@ -108,7 +118,11 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The gauges live inside a zone CSS can dim (Glance) or hide (Blind); the tallies keep
   // running in every mode.
   ui.glanceCaption = el("p", { class: "va-practice__glance", text: "Trust your ear. The gauge is here when you want it." });
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.glanceCaption, ui.contourStrip] });
+  const peek = glancePeek(ui.main);
+  ui.peekButton = peek.button;
+  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.glanceCaption, ui.gaugesRow, ui.peekButton, ui.contourStrip] });
+  peek.hold(ui.gaugeZone);
+  ui.referenceNote = el("p", { class: "va-practice__references", text: "Reference ranges — an overlay you turned on, not a verdict.", attrs: { hidden: "" } });
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
   ui.listenForLabel = el("p", { class: "va-blind__label", text: "Listen for" });
   ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });
@@ -127,6 +141,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
   ui.gaugePanel = el("div", { class: "va-practice__panel", children: [
-    ui.targetLine.root, ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
+    ui.targetLine.root, ui.gaugeZone, ui.referenceNote, ui.blindCard, ui.gaugeControls, ui.cueCard,
   ] });
 }

@@ -38,7 +38,7 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 ### Whole recording and per vowel
 
-**Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what Home's trend, **Compare · A / B** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.
+**Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what Home's trend, **Compare** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.
 
 ## Reference bands
 

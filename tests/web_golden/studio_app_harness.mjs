@@ -1,6 +1,6 @@
 // The shared harness of the Studio jsdom cases (studio_app.mjs,
 // studio_app_upload.mjs, studio_app_delete.mjs): a fake server, the booted shell
-// with its undo-bar clock, library and status-line readers, and the case runner.
+// with its undo-bar clock, library and notice readers, and the case runner.
 
 import assert from "node:assert";
 
@@ -202,6 +202,13 @@ export async function setHash(window, hash) {
   await drain();
 }
 
+// The library's list items in order: each row's id, or "Undo bar" for the bar standing in a row's place.
+export function libraryOrder(doc) {
+  return [...doc.querySelectorAll("#studio-library .va-rows > *")]
+    .filter((node) => !node.matches(".va-undo-slot") || undoBar(doc))
+    .map((node) => node.getAttribute("data-session-id") ?? node.getAttribute("data-errored-id") ?? (node.matches(".va-undo-slot") ? "Undo bar" : "?"));
+}
+
 export function libRow(doc, id) {
   return doc.querySelector(`#studio-library .va-row[data-session-id="${id}"]`);
 }
@@ -228,11 +235,34 @@ export function openSessions(doc) {
   if (doc.getElementById("main-content").classList.contains("hidden")) return [];
   return [doc.getElementById("transport-title").textContent.replace(/\.wav$/, "")];
 }
-export function statusText(doc) {
-  return doc.getElementById("status-text").textContent;
+export function libraryPage(doc) {
+  return doc.getElementById("dashboard").dataset.studioPage === "library";
 }
-export function statusIsError(doc) {
-  return doc.getElementById("studio-status").classList.contains("is-error");
+
+export function hidden(element) {
+  for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+    if (node.hidden || node.classList.contains("hidden") || node.style.display === "none") return true;
+  }
+  return false;
+}
+
+export function chooseFile(window, input, name) {
+  const file = new window.File(["RIFF"], name, { type: "audio/wav" });
+  Object.defineProperty(input, "files", { value: [file], configurable: true });
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+}
+
+// The notices at the top of the Studio column, each as [kind, title, caption, action labels].
+export function notices(doc) {
+  return [...doc.getElementById("studio-notices").children].map((node) => [
+    [...node.classList].find((c) => c.startsWith("va-notice--"))?.slice("va-notice--".length) ?? node.className,
+    node.querySelector(".va-notice__title")?.textContent ?? null,
+    node.querySelector(".va-notice__caption")?.textContent ?? null,
+    [...node.querySelectorAll("button")].map((b) => b.textContent),
+  ]);
+}
+export function showsError(doc) {
+  return notices(doc).some((n) => n[0] === "error");
 }
 
 export const TWO = { items: [summary("s1", "2026-06-02T10:00:00Z"), summary("s2", "2026-06-01T10:00:00Z")] };

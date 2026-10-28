@@ -1,8 +1,8 @@
 /*
- * Editability affordances: the gender pill, the edit pencil and Home's customize mode.
+ * Editability affordances: the pill button, the edit pencil and Home's customize mode.
  */
 @layer components {
-  /* — editability affordances (gender pill, edit pencil, customize mode) — */
+  /* — editability affordances (pill button, edit pencil, customize mode) — */
   .mini-toggle {
     display: inline-flex;
     align-items: center;
@@ -24,17 +24,6 @@
   .mini-toggle:hover {
     color: var(--chalk);
     border-color: var(--fog-2);
-  }
-  .mini-toggle .dotx {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--mint);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent);
-  }
-  .mini-toggle.off .dotx {
-    background: var(--fog-2);
-    box-shadow: none;
   }
   .edit-pencil {
     color: var(--fog-2);
@@ -88,10 +77,6 @@
   body.editing .blk-tools {
     display: flex;
   }
-  body.editing .cell,
-  body.editing .score-cell {
-    position: relative;
-  }
   .add-block {
     display: none;
     margin: 0.6rem 0 1.4rem;
@@ -115,11 +100,5 @@
   }
   body.editing .add-block {
     display: block;
-  }
-  #editHint {
-    display: none;
-  }
-  body.editing #editHint {
-    display: flex;
   }
 }

@@ -1,6 +1,6 @@
 import { bandReading } from '../band-status';
 import * as L from '../practice-logic';
-import type { BandReading } from '../components/status-pill';
+import type { BandReading, Range } from '../components/status-pill';
 import { ribbonPaths } from './contour-ribbon';
 import type { Exercise, GaugeDefinition, PracticeState } from './types';
 
@@ -18,6 +18,8 @@ type GaugeSources = {
   /** The exercise the gauge shows: the take's while one runs, else the one picked. */
   exercise(): Exercise | null;
   pitchReading(value: number | null): BandReading;
+  /** The reference ranges the pitch gauge draws as its ramp, or null. */
+  pitchRamp(): Array<Range & { label: string }> | null;
   pitchDisplay: ReturnType<typeof L.createFeedbackDisplay>;
   dispersionDisplay: ReturnType<typeof L.createRollingEstimate>;
 };
@@ -34,7 +36,7 @@ export const RESONANCE_NO_BAND = 'Live resonance is a rougher estimate, so it ha
 // definition reads the live display and the take's bands through the sources
 // Practice hands it, so the gauge never holds a copy of either.
 export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefinition> {
-  const { state, takeBands, pitchDisplay, dispersionDisplay, pitchReading } = sources;
+  const { state, takeBands, pitchDisplay, dispersionDisplay, pitchReading, pitchRamp } = sources;
   return {
     f0: {
       key: "f0",
@@ -46,7 +48,7 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
       display: function () { return pitchDisplay; },
       reading: pitchReading,
       scale: () => ({ band: takeBands().target, near: pitchReading(null).near,
-        contour: movingContour(sources.exercise()), fallback: { min: PITCH_MIN, max: PITCH_MAX } }),
+        contour: movingContour(sources.exercise()), fallback: { min: PITCH_MIN, max: PITCH_MAX }, ramp: pitchRamp() }),
       trace: () => state.trace,
       ribbon: (domain, nowX) => {
         const exercise = sources.exercise();

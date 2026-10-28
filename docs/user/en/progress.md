@@ -34,14 +34,18 @@ When an app update changes how a number is measured, the line is not joined acro
 
 **Add recordings** chooses files to analyze; on a computer you can also drop files anywhere on Home. While a file is analyzed its row shows what the analyzer is doing and how far it is. A row that reads **Couldn't finish** names the reason and offers **Try again** when another attempt can work.
 
-## Compare · A / B
+## Compare
 
-In the Studio library, press **Compare**, pick two recordings, then press **Compare these**. The older one is take A and the newer one take B; pick two readings of the same passage for a fair comparison. The **Compare · A / B** panel lets you play the same moment in each take and shows **Headline deltas** for **Median pitch**, **Resonance · formant dispersion** and **Expressiveness**, with B minus A. **Show contour overlay** draws both takes' contours on one timeline.
+In the Studio library, press **Compare**, pick two recordings, then press **Compare these**; **Cancel** or Escape stops picking. Pick two readings of the same passage for a fair comparison. The page is titled with the two dates, older first, such as **Compare 9 Oct and 15 Oct** (with their names when both are from one day). **Close**, or **Library** on a phone, returns to the library.
 
-A delta cell that reads **Method changed** means the two takes were measured with different versions of that method, so their difference is not meaningful. Open the older take and press **Re-analyze** to measure it with the current version.
+- **Hear 9 Oct** and **Hear 15 Oct** switch the player between the takes at the same point in each, so you can play the same moment twice.
+- **Over the recording** draws both takes' pitch and resonance from start to end, the newer take in full colour and the older one paler in the same colour.
+- **What moved** shows pitch, resonance and expressiveness on a scale with your band: the solid dot is the newer take, the pale dot the older one, and a line such as **20 Hz toward your band since 9 Oct** says how far the newer take moved.
+
+A metric that reads **Method changed** was measured with different versions of the analysis in the two takes, so their difference is not meaningful. **Re-analyze 9 Oct the same way** measures the older take again with the current version, and Compare opens again with the new result.
 
 ## Hear the difference
 
-When the trend's range holds two analyzed recordings at least 14 days apart, Home shows a link such as **Hear 1 Sep against 14 Oct**, with the dates of the first and the latest of them. It opens **Compare · A / B** with those two recordings. Check that both are the same kind of speech before reading the difference.
+When the trend's range holds two analyzed recordings at least 14 days apart, Home shows a link such as **Hear 1 Sep against 14 Oct**, with the dates of the first and the latest of them. It opens **Compare** with those two recordings. Check that both are the same kind of speech before reading the difference.
 
 Listen as well as read: the numbers measure sound, not how people hear you. The [Practice recap](/docs/practice#the-recap) asks you to rate each take by ear before it shows the numbers.

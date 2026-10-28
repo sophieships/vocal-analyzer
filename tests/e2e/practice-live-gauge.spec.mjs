@@ -84,14 +84,18 @@ test('Glance dims the trace and marker to 30% but not the in-band zone until hov
   expect(await filter('.lg-zone')).toBe('none');
   expect(await filter('.lg-plot')).toBe('none');
   expect(await zone.evaluate(node => getComputedStyle(node).opacity)).toBe('1');
-  // Hovering the gauge peeks: the trace and the readout come back while the pointer stays.
+  // With a mouse, hovering the gauge peeks: the trace and the readout come back while the pointer
+  // stays. Only a device that reports (hover: hover) peeks this way; headless Firefox on Linux
+  // reports none. practice-landscape.spec.mjs covers the Space peek, which every device has.
   const readout = zone.locator('.va-gauge__readout');
   await expect(readout).toBeHidden();
-  await zone.locator('.lg-plot').hover();
-  await expect.poll(() => filter('.lg-trace')).toBe('none');
-  await expect(readout).toBeVisible();
-  await page.mouse.move(0, 0);
-  await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
+  if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
+    await zone.locator('.lg-plot').hover();
+    await expect.poll(() => filter('.lg-trace')).toBe('none');
+    await expect(readout).toBeVisible();
+    await page.mouse.move(0, 0);
+    await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
+  }
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
   await expect(zone).toBeHidden();
   await expect(page.locator('#practice-view .va-blind')).toBeVisible();
