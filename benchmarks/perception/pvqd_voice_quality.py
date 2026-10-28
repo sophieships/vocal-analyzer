@@ -14,7 +14,7 @@ import numpy.typing as npt
 from benchmarks.models import BenchmarkResultRow
 from benchmarks.validation import pvqd
 from benchmarks.validation.pvqd import PVQDVoiceQualityTargets
-from vocal_analyzer.engine.method_versions import method_version
+from vocal_analyzer.engine.method_versions import analysis_method_versions, method_version
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.perception.features import (
     FEATURE_METHOD_FIELDS,
@@ -42,7 +42,7 @@ PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_breathiness",
     "cape_v_strain",
 )
-PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v2"
+PVQD_PERCEPTION_MODEL_SCHEMA_VERSION = "pvqd-voice-quality-perception-v3"
 PVQD_PERCEPTION_MIN_FILE_COUNT = 296
 # Production bless gates for the PVQD CAPE-V voice-quality ridge baseline.
 # CAPE-V targets are on a 0-100 visual-analog scale, so these are absolute
@@ -107,6 +107,7 @@ class PVQDVoiceQualityModelReport:
     file_count: int
     target_names: tuple[str, ...]
     method_versions: dict[str, str]
+    experimental_method_versions: dict[str, list[str]]
     correction_failed_file_ids: tuple[str, ...] = ()
     model_name: str = PVQD_VOICE_QUALITY_MODEL_NAME
     model_version: str = PVQD_VOICE_QUALITY_MODEL_VERSION
@@ -141,6 +142,7 @@ class PVQDVoiceQualityModelReport:
             "file_count": self.file_count,
             "target_names": list(self.target_names),
             "method_versions": dict(self.method_versions),
+            "experimental_method_versions": dict(self.experimental_method_versions),
             "correction_failure": self.correction_failure_summary(),
             "model": self.model.to_dict(),
             "cross_validation": self.cross_validation.to_dict(),
@@ -160,6 +162,7 @@ class PVQDVoiceQualityModelReport:
             "validation_boundary": self.validation_boundary,
             "file_count": self.file_count,
             "method_versions": dict(self.method_versions),
+            "experimental_method_versions": dict(self.experimental_method_versions),
             "uncertainty_mae": self.held_out.macro_mae,
             "target_mae": {
                 metric.target_name: metric.mae for metric in self.held_out.target_metrics
@@ -287,8 +290,25 @@ def train_pvqd_voice_quality_model(
         file_count=len(table.file_ids),
         target_names=table.target_names,
         method_versions=table.method_versions,
+        experimental_method_versions=reduced_order_retry_versions(table.method_versions),
         correction_failed_file_ids=correction_failed_file_ids,
     )
+
+
+def reduced_order_retry_versions(method_versions: dict[str, str]) -> dict[str, list[str]]:
+    """Versions the reduced-order formant retry stamps on the pinned measurements.
+
+    No rated PVQD recording was measured with the retry (#878, #1128), so a
+    model accepts these stamps with experimental evidence only.
+    """
+    retry = analysis_method_versions(
+        ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
+    )
+    return {
+        field: [stamped]
+        for field, version in method_versions.items()
+        if (stamped := method_version(retry, field)) != version
+    }
 
 
 def perception_gate_summary(

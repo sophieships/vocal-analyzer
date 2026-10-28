@@ -217,7 +217,7 @@ def test_train_pvqd_voice_quality_model_reports_validation_boundary() -> None:
     assert payload["target_names"] == list(PVQD_VOICE_QUALITY_TARGET_NAMES)
     assert payload["cross_validation"]["n_splits"] == 3
     assert payload["held_out"]["n_samples"] >= 1
-    assert payload["artifact"]["schema_version"] == "pvqd-voice-quality-artifact-v1"
+    assert payload["artifact"]["schema_version"] == "pvqd-voice-quality-artifact-v2"
     assert payload["artifact"]["uncertainty_mae"] == report.held_out.macro_mae
     assert payload["artifact"]["target_mae"] == {
         metric.target_name: metric.mae for metric in report.held_out.target_metrics
@@ -305,6 +305,18 @@ def test_trained_artifact_declares_the_feature_method_versions_it_saw() -> None:
         "formants.per_vowel.evidence.segment_count": "3",
         "formants.per_vowel.evidence.vowel_class_count": "3",
         "formants.per_vowel.evidence.mean_stability": "3",
+    }
+    assert report.to_artifact_dict()["experimental_method_versions"] == {
+        "corrected_h1_h2_db": ["3"],
+        "h1_a3_db": ["3"],
+        "formants.formant_dispersion_hz": ["3"],
+        "formants.vtl_cm": ["3"],
+        "formants.per_vowel.aggregate.f1_median": ["6"],
+        "formants.per_vowel.aggregate.f2_median": ["6"],
+        "formants.per_vowel.aggregate.f3_median": ["6"],
+        "formants.per_vowel.evidence.segment_count": ["4"],
+        "formants.per_vowel.evidence.vowel_class_count": ["4"],
+        "formants.per_vowel.evidence.mean_stability": ["4"],
     }
 
 

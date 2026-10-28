@@ -42,6 +42,24 @@ CURRENT_PIPELINE_METHODS = {
     "formants.per_vowel.evidence.vowel_class_count": "3",
     "formants.per_vowel.evidence.mean_stability": "3",
 }
+# What a production analysis records when the corridor search also evaluates
+# one fewer Burg pole pair (#1120).
+REDUCED_ORDER_PIPELINE_METHODS = {
+    **CURRENT_PIPELINE_METHODS,
+    "formants.formant_dispersion_hz": "3",
+    "formants.vtl_cm": "3",
+    "formants.f1_median": "5",
+    "formants.f2_median": "5",
+    "formants.f3_median": "5",
+    "corrected_h1_h2_db": "3",
+    "h1_a3_db": "3",
+    "formants.per_vowel.aggregate.f1_median": "6",
+    "formants.per_vowel.aggregate.f2_median": "6",
+    "formants.per_vowel.aggregate.f3_median": "6",
+    "formants.per_vowel.evidence.segment_count": "4",
+    "formants.per_vowel.evidence.vowel_class_count": "4",
+    "formants.per_vowel.evidence.mean_stability": "4",
+}
 
 
 def _result() -> AnalysisResult:
@@ -90,6 +108,7 @@ def _artifact_payload() -> dict[str, object]:
         "validation_boundary": PVQD_VALIDATION_BOUNDARY,
         "file_count": 296,
         "method_versions": dict(METHOD_2_HARMONICS),
+        "experimental_method_versions": {"corrected_h1_h2_db": ["3"], "h1_a3_db": ["3"]},
         "uncertainty_mae": 6.5,
         "target_mae": {target_name: 6.5 for target_name in PVQD_VOICE_QUALITY_TARGET_NAMES},
         "model": model.to_dict(),
@@ -329,17 +348,84 @@ def test_artifact_without_declared_methods_does_not_load():
         PVQDVoiceQualityArtifact.from_dict(payload)
 
 
-def test_shipped_artifact_predicts_for_current_pipeline_result():
+@pytest.mark.parametrize(
+    ("methods", "evidence_status", "tier"),
+    [
+        (CURRENT_PIPELINE_METHODS, "externally_validated", "externally validated perception"),
+        (REDUCED_ORDER_PIPELINE_METHODS, "experimental", "experimental"),
+    ],
+)
+def test_shipped_artifact_predicts_for_current_pipeline_result(methods, evidence_status, tier):
+    from vocal_analyzer.models.profiles import get_profile
+    from vocal_analyzer.summaries.presentation import present_metrics
+
     _load_default_pvqd_voice_quality_artifact.cache_clear()
     artifact = load_pvqd_voice_quality_artifact()
     result = _result()
-    result.analysis_method_version = dict(CURRENT_PIPELINE_METHODS)
+    result.analysis_method_version = dict(methods)
+
+    result.voice_quality_perception = predict_pvqd_voice_quality(result, artifact)
+
+    assert result.voice_quality_perception is not None
+    assert result.voice_quality_perception.model_version == "pvqd-perception-v2"
+    assert result.voice_quality_perception.evidence_status == evidence_status
+    assert "voice_quality_perception" not in result.metric_evidence
+    stored = result.to_dict()["voice_quality_perception"]
+    assert stored["evidence_status"] == evidence_status
+    payload = present_metrics(result, get_profile(result.goal_profile))
+    metric = next(m for m in payload["metrics"] if m["key"] == "voice_quality_perception")
+    assert metric["extras"]["evidence_status"]["tier"] == tier
+    summary = next(
+        m for m in payload["evidence_status"]["metrics"] if m["key"] == "voice_quality_perception"
+    )
+    assert summary["tier"] == tier
+
+
+def test_artifact_rates_retry_methods_as_experimental():
+    result = _result()
+    result.analysis_method_version = {"corrected_h1_h2_db": "3", "h1_a3_db": "3"}
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
 
     prediction = predict_pvqd_voice_quality(result, artifact)
 
     assert prediction is not None
-    assert prediction.model_version == "pvqd-perception-v2"
-    assert "voice_quality_perception" not in result.metric_evidence
+    assert prediction.severity == 10.0
+    assert prediction.roughness == 20.0
+    assert prediction.breathiness == 30.0
+    assert prediction.strain == 40.0
+    assert prediction.evidence_status == "experimental"
+
+
+@pytest.mark.parametrize(
+    "methods",
+    [
+        {"corrected_h1_h2_db": "3", "h1_a3_db": "4"},
+        {"corrected_h1_h2_db": "2", "h1_a3_db": "1"},
+    ],
+)
+def test_artifact_refuses_method_versions_it_does_not_list(methods):
+    result = _result()
+    result.analysis_method_version = methods
+    artifact = PVQDVoiceQualityArtifact.from_dict(_artifact_payload())
+
+    assert predict_pvqd_voice_quality(result, artifact) is None
+    assert result.metric_evidence["voice_quality_perception"].reasons == ("incompatible_model",)
+
+
+@pytest.mark.parametrize(
+    "experimental",
+    [
+        {"formants.vtl_cm": ["3"]},
+        {"h1_a3_db": ["2", "3"]},
+        {"h1_a3_db": "3"},
+    ],
+)
+def test_artifact_rejects_experimental_versions_outside_its_pinned_methods(experimental):
+    payload = _artifact_payload()
+    payload["experimental_method_versions"] = experimental
+
+    with pytest.raises(ValueError, match="experimental_method_versions"):
+        PVQDVoiceQualityArtifact.from_dict(payload)
 
 
 @pytest.mark.parametrize(
