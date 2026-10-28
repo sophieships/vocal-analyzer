@@ -25,7 +25,8 @@ import {registerPackageWorker} from '../packages/register';
 import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
-import {jobProgressText, readingDeclined, readingSkeleton, studioNotices} from './studio-notices';
+import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices';
+import {createReportStandIn} from './report-stand-in';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {startAnalysisWithinCap} from '../application/audio-length';
@@ -114,8 +115,6 @@ let currentSessionId: string | null = null;
 let compareState: {aId: string; bId: string} | null = null;
 let compareArtifacts: AudioArtifact[] = [];
 let loadedResultId: string | null = null;
-// What the detail pane shows in place of a report that needs the runtime (standInForReport).
-let reportStandIn: HTMLElement | null = null;
 let eventGeneration = 0;
 
 // The open recording's name, for the notices about it.
@@ -130,11 +129,11 @@ async function loadSession(sessionId: string) {
 async function loadJob(jobId: string, options?: {session?: boolean}) {
   const loadToken = studioLoadGeneration + 1;
   studioLoadGeneration = loadToken;
-  if (options && options.session && !await reportRuntimeAgreed(loadToken, () => loadSession(jobId))) return;
+  if (options && options.session && !await reportStandIn.runtimeAgreed(loadToken, () => loadSession(jobId), jobId)) return;
   let data;
   const name = studioLibrary.labelOf(jobId) || 'this recording';
-  const unopened = (err: unknown) => standInForReport(notices.unopened(err, name, () => loadSession(jobId), closeSession));
-  if (mainContent.classList.contains('hidden')) standInForReport(readingSkeleton(name));
+  const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(jobId), closeSession));
+  if (mainContent.classList.contains('hidden')) reportStandIn.show(readingSkeleton(name));
   try {
     data = options && options.session
       ? await application.getSession(jobId)
@@ -151,7 +150,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     return;
   }
 
-  standInForReport(null);
+  reportStandIn.show(null);
   currentJobId = jobId;
   currentSessionId = options && options.session ? jobId : null;
   eventGeneration += 1;
@@ -199,7 +198,7 @@ function reanalyzeOpen() {
 
 // `then` replaces opening the finished result (Compare opens the pair again).
 async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
-  if (!await runtimeAgreed('re-run')) return;
+  if (!await runtimeAgreed()) return;
   const name = studioLibrary.labelOf(sessionId) || shownName;
   // The reading, or the compare, stays on screen and playable while it is analyzed again.
   notices.follow(name, jobProgressText({phase: 'queued'}), {verb: 'Re-analyzing', cancellable});
@@ -277,7 +276,7 @@ async function retryErroredJob(jobId: string, known = 'the recording') {
   let outcome;
   const name = studioLibrary.labelOf(jobId) || known;
   try {
-    outcome = await retryFailedJob(jobId, () => runtimeAgreed('retry'), () => {
+    outcome = await retryFailedJob(jobId, () => runtimeAgreed(), () => {
       studioLibrary.setErroredBusy(jobId, true);
       notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable});
     });
@@ -309,7 +308,7 @@ if (studioLibrary) {
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
     onRetry: (jobId) => retryErroredJob(jobId),
     onRetryBatch: (jobs) => {
-      uploadQueue.tryAgain(jobs, () => runtimeAgreed('retry')).catch((error) => {
+      uploadQueue.tryAgain(jobs, () => runtimeAgreed()).catch((error) => {
         notices.problem('Couldn\'t try again', errorMessage(error));
       });
     },
@@ -332,36 +331,18 @@ const triggerUpload = bindFileIntake({
 
 // The first analysis on a device downloads the analysis runtime, so an upload,
 // a re-run or a retry asks first. False when the user declined or the check failed.
-async function runtimeAgreed(verb: string, place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }, surface = 'studio') {
+async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }) {
   try {
-    return await confirmRuntimeDownload(surface, place, verb);
+    return await confirmRuntimeDownload(place);
   } catch (err) {
     notices.problem('Couldn\'t check the analyzer', errorMessage(err));
     return false;
   }
 }
 
-// Showing a saved report runs the analysis runtime, which refreshes its summary from the
-// current targets, so opening a report or a compare on a device without the runtime asks
-// first. The question, and after "Not now" a way to ask again, stand in the detail pane
-// where the report would show; the library stays usable. False when the user declined or
-// another load replaced this one (`loadToken`).
-async function reportRuntimeAgreed(loadToken: number, askAgain: () => void) {
-  const agreed = await runtimeAgreed('open', standInForReport, 'report');
-  if (loadToken !== studioLoadGeneration) return false;
-  standInForReport(agreed ? null : readingDeclined(askAgain));
-  return agreed;
-}
-
-/** Shows `node` at the top of the reading in place of the report, or with null removes the one shown. */
-function standInForReport(node: HTMLElement | null) {
-  reportStandIn?.remove();
-  reportStandIn = node;
-  if (!node) return;
-  setStudioPage('report');
-  dashboardMain.prepend(node);
-  node.scrollIntoView?.({block: 'nearest', behavior: 'instant'}); // jsdom has none
-}
+const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
+  current: loadToken => loadToken === studioLoadGeneration,
+  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.labelOf(sessionId) || 'recording'})});
 
 // One audio file opens its report when it finishes. Two or more go through the upload
 // queue Home uses: each is a row in the library, and the library shows the
@@ -374,7 +355,7 @@ function handleFiles(files: File[]) {
   if (skipped) {
     notices.warn(`${skipped} of ${files.length} files skipped`, 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.');
   }
-  void uploadQueue.upload(uploadable, () => runtimeAgreed('analyze'));
+  void uploadQueue.upload(uploadable, () => runtimeAgreed());
 }
 
 async function handleFile(file: File) {
@@ -385,7 +366,7 @@ async function handleFile(file: File) {
 
   // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
   if (shownRoute !== 'studio') navigate('studio');
-  if (!await runtimeAgreed('analyze')) return;
+  if (!await runtimeAgreed()) return;
 
   // An upload replaces the open recording, so the route drops its session first.
   closeSession();
@@ -704,9 +685,9 @@ async function openCompare(aId: string, bId: string) {
   currentSessionId = null;
   audio.pause();
   hideResults();
-  if (!await reportRuntimeAgreed(loadToken, () => openCompare(aId, bId))) return;
+  if (!await reportStandIn.runtimeAgreed(loadToken, () => openCompare(aId, bId))) return;
   compareState = { aId, bId };
-  standInForReport(readingSkeleton('the comparison'));
+  reportStandIn.show(readingSkeleton('the comparison'));
 
   let a;
   let b;
@@ -731,7 +712,7 @@ async function openCompare(aId: string, bId: string) {
   }
   if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
   compareArtifacts = artifacts.filter((artifact): artifact is AudioArtifact => artifact !== null);
-  standInForReport(null);
+  reportStandIn.show(null);
   const targets = b.result.targets || a.result.targets;
   compare.render({
     a: sessionModel(aId, a, artifacts[0]),
@@ -809,7 +790,7 @@ function hideResults() {
   timelineContainer.classList.add('hidden');
   mainContent.classList.add('hidden');
   loadedResultId = null;
-  standInForReport(null);
+  reportStandIn.show(null);
   transport.setReanalyze(false);
   studio.clear();
   sketchPanel.clear();

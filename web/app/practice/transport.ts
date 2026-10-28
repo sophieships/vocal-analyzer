@@ -125,10 +125,10 @@ export function clearSessionPanel(surface: PracticeSurface) {
   registry.call('onReset', state);
 }
 
-// Practice's question before it downloads the analysis runtime; `verb` names
-// the action on the agree button.
-export function confirmPracticeDownload(ui: PracticeUI, verb: string) {
-  return confirmRuntimeDownload("practice", function (notice) { ui.main.prepend(notice); }, verb);
+// Practice's question before it downloads the analysis runtime; the download's
+// notice sits with the take's notices.
+export function confirmPracticeDownload(ui: PracticeUI) {
+  return confirmRuntimeDownload(function (notice) { ui.noticeSlot.prepend(notice); });
 }
 
 export function persistExposure(surface: PracticeSurface) {

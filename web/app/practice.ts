@@ -27,6 +27,7 @@ import { createMicrophone } from './practice/microphone';
 import type { TakeInterruption } from './practice/interruptions';
 import { prefs as P } from './prefs';
 import { el } from './shared/dom-helpers';
+import { runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { phoneLayout } from './phone-layout';
 import { createGaugeDefs } from './practice/gauge-defs';
@@ -94,7 +95,7 @@ const run: TakeRun = {
   recapAudioArtifact: null,
   recapLock: null,
 };
-const targetSketch = createTargetSketch({ state, ui, confirmDownload: verb => confirmPracticeDownload(ui, verb) });
+const targetSketch = createTargetSketch({ state, ui, confirmDownload: () => confirmPracticeDownload(ui) });
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
   setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui });
@@ -102,8 +103,7 @@ const fading = createFeedbackFading({ state, ui, machine: () => run.takeSegmentM
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
   showMode: (mode, locked) => ui.feedbackChip?.set(mode, locked) });
 const { applyFeedbackMode } = fading;
-const library = createLibraryLoader({ state, ui,
-  confirmDownload: verb => confirmPracticeDownload(ui, verb), updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
+const library = createLibraryLoader({ state, ui, runtimeUsable: runtimeUsableWithoutAsking, updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
 const { loadExercises, reloadExercisesAfterTake } = library;
 
 const readouts = createLiveReadouts(state);

@@ -4,7 +4,7 @@
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
 import { backupFile } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -59,7 +59,7 @@ async function startChainTake(page, pin) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Stop', exact: true }));
+  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByText('Listening…')).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);

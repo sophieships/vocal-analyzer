@@ -21,7 +21,7 @@ test('an interrupted Practice take whose log never got its job id and an interru
   const { store, app } = await storage(t);
   installApplication(app);
   installDevice(createDeviceOperations({
-    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {},
+    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
     locks: null, now: () => Date.now() + 11 * 60_000,
   }));
   // Practice logs the take, the worker holds its recording under the take's record id, and the

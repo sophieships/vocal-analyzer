@@ -1,6 +1,7 @@
 """What the Studio shows while it works and when something fails (#1082): a followed upload, a
-failed job, the open reading's states and the runtime question, driven through the booted shell
-by ``tests/web_golden/studio_app_states.mjs``."""
+failed job and the open reading's states, driven through the booted shell by
+``tests/web_golden/studio_app_states.mjs``. The analyzer download question is in
+``test_studio_runtime_consent_dom.py``."""
 
 from __future__ import annotations
 
@@ -13,9 +14,6 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_states.mjs"
 CASES = [
     "upload-follows-job-events",
     "job-failure-status",
-    "runtime-download-asks-first",
-    "report-asks-before-runtime-download",
-    "compare-asks-before-runtime-download",
     "reading-loads",
     "reading-missing-id",
     "reading-load-fails",

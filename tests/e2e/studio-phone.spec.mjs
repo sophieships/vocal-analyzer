@@ -107,7 +107,7 @@ for (const width of [375, 390]) {
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
         await expect(page).toHaveURL(/#studio\/seed-18$/);
-        await agreeToRuntimeDownload(page, 'open', headerBack(page));
+        await agreeToRuntimeDownload(page, headerBack(page));
         // The opened row is gone with the library, so the focus moves to Back.
         await expect(headerBack(page)).toBeFocused();
         await expectReportPage(page, 'take-18.wav');
@@ -126,7 +126,7 @@ for (const width of [375, 390]) {
     test('a deep link opens the report page, and Back goes to the library on its row', async ({ page }) => {
       await page.goto(`${server.url}#studio/seed-05`);
       await page.reload();
-      await agreeToRuntimeDownload(page, 'open', headerBack(page));
+      await agreeToRuntimeDownload(page, headerBack(page));
       await expectReportPage(page, 'take-05.wav');
       await headerBack(page).click();
       await expect(page).toHaveURL(/#studio$/);

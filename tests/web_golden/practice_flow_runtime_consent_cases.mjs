@@ -1,0 +1,156 @@
+// Analyzer download consent cases for practice_flow.mjs: Start on a device without the runtime
+// opens the consent sheet, the download's notice, a stopped download, the question shared with
+// Home, and saved recordings that need the runtime for the exercise list. practice_flow.mjs runs
+// them with its own cases; tests/test_web/test_practice_runtime_consent_js.py asserts on them.
+
+import { IDBFactory } from "fake-indexeddb";
+import { GUIDED_EXERCISES, SAVED_REPORT, boot, drain } from "./practice_flow_fixture.mjs";
+import { absentRuntime, consentButton, downloadButton, downloadNotices, readConsent } from "./runtime_consent_fixture.mjs";
+
+export const RUNTIME_CONSENT_CASES = {
+  // A device without the runtime: Start opens the consent sheet before a take can begin.
+  // After "Download and continue" the download's notice follows it, and Practice returns
+  // to Ready without starting the microphone; the next Start begins the take.
+  async runtime_download_disclosure() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    const slot = ctx.ui.noticeSlot;
+    await ctx.click(ctx.ui.transportBtn);
+    const asked = { ...readConsent(doc), clients: ctx.clients.length };
+    await ctx.click(consentButton(doc, "Not now"));
+    const declined = { sheet: readConsent(doc) !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(consentButton(doc, "Download and continue"));
+    const downloading = { notices: downloadNotices(slot), clients: ctx.clients.length, downloads: runtime.downloads.length };
+    runtime.progress({ state: "downloading", receivedBytes: 11_200_000, totalBytes: 22_400_000 });
+    const halfway = downloadNotices(slot);
+    await ctx.click(ctx.ui.transportBtn); // a Start while it downloads
+    const startDuring = { sheet: readConsent(doc) !== null, clients: ctx.clients.length, downloads: runtime.downloads.length };
+    runtime.downloads[0].finish();
+    await drain();
+    const ready = { notices: downloadNotices(slot), clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
+    await ctx.click(ctx.ui.transportBtn);
+    return { asked, declined, downloading, halfway, startDuring, ready,
+      again: { sheet: readConsent(doc) !== null, clients: ctx.clients.length }, checks: runtime.sizes.length };
+  },
+
+  // A download that stops says where, with Try again, which resumes it, and Not now, after
+  // which the next Start asks again.
+  async runtime_download_fails() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    const slot = ctx.ui.noticeSlot;
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(consentButton(doc, "Download and continue"));
+    runtime.progress({ state: "downloading", receivedBytes: 8_000_000, totalBytes: 22_400_000 });
+    runtime.progress({ state: "failed", receivedBytes: 8_000_000, totalBytes: 22_400_000, error: "TypeError: network" });
+    runtime.downloads[0].fail(new Error("network"));
+    await drain();
+    const stopped = downloadNotices(slot);
+    await ctx.click(downloadButton(slot, "Try again"));
+    const retried = { notices: downloadNotices(slot), downloads: runtime.downloads.length };
+    runtime.downloads[1].fail(new Error("network"));
+    await drain();
+    await ctx.click(downloadButton(slot, "Not now"));
+    const gaveUp = { notices: downloadNotices(slot), clients: ctx.clients.length };
+    await ctx.click(ctx.ui.transportBtn);
+    return { stopped, retried, gaveUp, askedAgain: readConsent(doc) !== null, clients: ctx.clients.length };
+  },
+
+  // A question open in Practice is the one Home's upload waits on: one sheet, and agreeing
+  // starts the upload once the download finishes, while Practice stays Ready.
+  async runtime_download_asked_on_two_pages() {
+    const ctx = await boot({ ops: { startAnalysis: () => Promise.resolve({ job_id: "job-upload" }) } });
+    const doc = ctx.window.document;
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    const sheets = () => doc.querySelectorAll(".va-consent").length;
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
+    const practiceSheets = sheets();
+    await ctx.navigate("home");
+    const input = doc.querySelector('#home-view input[type="file"]');
+    const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
+    Object.defineProperty(input, "files", { value: [file] });
+    input.dispatchEvent(new ctx.window.Event("change"));
+    await drain();
+    const beforeAgree = { sheets: sheets(), uploads: ctx.callsOf("startAnalysis").length };
+    await ctx.click(consentButton(doc, "Download and continue"));
+    const home = doc.getElementById("home-view");
+    const downloading = { homeNotices: downloadNotices(home).length, uploads: ctx.callsOf("startAnalysis").length };
+    runtime.downloads[0].finish();
+    await drain();
+    return {
+      practiceSheets, beforeAgree, downloading,
+      after: { sheets: sheets(), notices: downloadNotices(doc).length, uploads: ctx.callsOf("startAnalysis").length, clients: ctx.clients.length },
+    };
+  },
+
+  // An installed runtime needs no download, so Start begins the take at once.
+  async installed_runtime_starts_without_asking() {
+    const ctx = await boot();
+    ctx.M.installDevice({ runtimeDownloadSize: async () => 0, runtimeInstalled: async () => true });
+    await ctx.click(ctx.ui.transportBtn);
+    return { sheet: readConsent(ctx.window.document) !== null, clients: ctx.clients.length };
+  },
+
+  // Saved recordings on a device without the analysis runtime, as a backup
+  // import leaves them: opening Practice does not ask and leaves free practice,
+  // Start asks, "Not now" changes nothing, and agreeing at Start builds the list
+  // once the download finishes; the take waits for the next Start.
+  async saved_recordings_ask_before_practice_downloads_the_runtime() {
+    const libraries = [];
+    const runtime = absentRuntime();
+    const ctx = await boot({
+      application: async (M, window) => {
+        const files = new Map();
+        const store = await M.openBrowserStore({
+          indexedDB: new IDBFactory(), channel: null, locks: null,
+          blobs: {
+            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
+            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
+          },
+        });
+        // The store accepts only plain objects of the page's realm, and the
+        // harness's structuredClone (Node's) returns objects of Node's realm.
+        const nodeClone = window.structuredClone;
+        window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
+        const provenance = { settings: {}, config: { goal_profile: "feminine" }, profile: { key: "feminine" }, runtime: { id: "praat", version: "1" }, models: [] };
+        await store.createJob({ id: "one", status: "queued" }, new window.Blob(["recording"], { type: "audio/wav" }), provenance);
+        const claim = await store.claimJob("one", "tab");
+        await store.completeJob("one", claim.generation, "tab", {
+          id: "one", filename: "voice.wav", label: null, timestamp: "2026-09-22T00:00:00Z", has_audio: true, result: SAVED_REPORT,
+        });
+        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
+        window.structuredClone = nodeClone;
+        M.installDevice(runtime.device);
+        const unused = async () => { throw new Error("no analysis in this case"); };
+        return M.createBrowserApplication({
+          store,
+          identity: { id: "absent-runtime", version: "1" },
+          runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
+          exercises: async (reports) => { libraries.push(reports.length); return GUIDED_EXERCISES; },
+        });
+      },
+    });
+    await drain();
+    const doc = ctx.window.document;
+    const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
+    const opened = { sheet: readConsent(doc) !== null, libraries: [...libraries], exercises: exercises() };
+    await ctx.click(ctx.ui.transportBtn);
+    const startAsked = { sheets: doc.querySelectorAll(".va-consent").length, clients: ctx.clients.length };
+    await ctx.click(consentButton(doc, "Not now"));
+    const declined = { sheet: readConsent(doc) !== null, libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(consentButton(doc, "Download and continue"));
+    runtime.downloads[0].finish();
+    await drain();
+    const agreed = { libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
+    await ctx.click(ctx.ui.transportBtn);
+    return { opened, startAsked, declined, agreed, nextStart: { clients: ctx.clients.length } };
+  },
+};

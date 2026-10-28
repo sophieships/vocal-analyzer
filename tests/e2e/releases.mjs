@@ -75,7 +75,7 @@ export async function startPracticeTake(page) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
+  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
 }
 
 // Chooses `label` through one of Practice's choice chips, named `title` ("Live gauges",
@@ -106,13 +106,24 @@ export const loggedTakeSeconds = page => page.evaluate(async () => {
   }
 });
 
-// An action that needs the runtime first asks to download it, unless the runtime is installed
-// or the page already asked. Agrees when the page asks, with `pressAgree` (a click unless given);
-// `started` shows once the action went ahead without asking.
-export async function agreeToRuntimeDownload(page, verb, started, pressAgree = agree => agree.click()) {
-  const agree = page.getByRole('region', { name: 'Analysis runtime download' }).getByRole('button', { name: `Download and ${verb}` });
-  await expect(agree.or(started).first()).toBeVisible();
-  if (await agree.isVisible()) await pressAgree(agree);
+// An action that needs the runtime first opens the consent sheet, unless the runtime is installed
+// or the page already asked. Agrees when the sheet opens, with `pressAgree` (a click unless
+// given), and waits until the download's notice has gone; `started` shows once the action went
+// ahead without asking. True when it agreed.
+export async function agreeToRuntimeDownload(page, started, pressAgree = agree => agree.click()) {
+  const agree = page.getByRole('dialog', { name: 'Download the analyzer once?' }).getByRole('button', { name: 'Download and continue' });
+  await expect(agree.or(started).filter({ visible: true }).first()).toBeVisible();
+  if (!await agree.isVisible()) return false;
+  await pressAgree(agree);
+  await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0, { timeout: 60_000 });
+  return true;
+}
+
+// Practice's Start, pressed: after the consent's download Practice is Ready again and the
+// microphone waits, so Start is pressed once more with `press` (a click unless given).
+// `started` shows once the take went ahead.
+export async function startAfterRuntimeDownload(page, started, press = button => button.click()) {
+  if (await agreeToRuntimeDownload(page, started, press)) await press(page.getByRole('button', { name: 'Start', exact: true }));
 }
 
 // The SHA-256 of the runtime manifest that the worker serves from the installed package, or

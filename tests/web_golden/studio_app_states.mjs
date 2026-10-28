@@ -1,28 +1,22 @@
 // jsdom cases for what the Studio shows while it works and when something fails: an upload
 // followed through its job events, a failed job with Try again and Delete, the open reading's
-// states (loading, a missing id, offline, a failed load, re-analysis) and the question before
-// the analysis runtime downloads, driven through the booted shell.
+// states (loading, a missing id, offline, a failed load, re-analysis), driven through the
+// booted shell. studio_runtime_consent.mjs has the question before the analyzer downloads.
 //
 // Usage: node studio_app_states.mjs <case>   (prints "OK" on success)
 
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { RESULT, sessionPayload } from "./studio_app_fixture.mjs";
+import { RESULT } from "./studio_app_fixture.mjs";
 import {
-  FakeServer, TWO, boot, chooseFile, drain, hidden, libRow, libraryPage, notices, openSessions, operationError, runCase,
+  FakeServer, TWO, boot, chooseFile, drain, hidden, libraryPage, notices, openSessions, operationError, runCase,
   setHash, undoBar, libraryOrder
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
 
-const require = createRequire(import.meta.url);
-const HERE = dirname(fileURLToPath(import.meta.url));
-const compareLogic = require(resolve(HERE, "..", "..", "web/app/studio/compare-logic.ts"));
 
 // An upload sends the saved analysis settings with the file, follows the job's
 // event stream through a transient drop, loads the finished result, reloads
@@ -80,143 +74,6 @@ async function uploadFollowsJobEvents() {
     "a re-analysis is followed above the reading");
   assert.ok(!hidden(doc.getElementById("main-content")), "the reading stays while it is analyzed again");
   assert.strictEqual(doc.getElementById("reanalyze-btn").disabled, true, "Re-analyze waits for the running one");
-}
-
-// With the runtime not installed, an upload and a re-run ask before they
-// download it. Not now changes nothing: the open report stays open and no job
-// starts. Once the user agrees, the upload replaces the open report.
-async function runtimeDownloadAsksFirst() {
-  const server = new FakeServer(TWO);
-  server.handlers.push(async (method, path) => {
-    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
-    return undefined;
-  });
-  const { window, doc } = await boot(server);
-  // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
-  await setHash(window, "studio/s1");
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-  const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
-  const answer = async (label) => {
-    [...notice().querySelectorAll("button")].find((b) => b.textContent === label).click();
-    await drain();
-  };
-
-  doc.getElementById("reanalyze-btn").click();
-  await drain();
-  assert.ok(notice(), "a re-run asks first");
-  assert.strictEqual(notice().parentElement, doc.getElementById("studio-notices"), "the ask is a notice at the top");
-  await answer("Not now");
-  assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 0, "a declined re-run starts no job");
-
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  assert.ok(notice(), "an upload asks first");
-  assert.strictEqual(window.location.hash, "#studio/s1", "the open report stays open while Studio asks");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
-  await answer("Not now");
-  assert.strictEqual(notice(), null);
-  assert.strictEqual(window.location.hash, "#studio/s1", "a declined upload keeps the open report");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
-  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
-
-  chooseFile(window, doc.getElementById("file-input"), "take.wav");
-  await drain();
-  await answer("Download and analyze");
-  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
-  assert.strictEqual(window.location.hash, "#studio", "the upload replaces the open report");
-}
-
-// Showing a saved report needs the runtime too. With it not installed, opening
-// a report or a compare asks in the detail pane before the report is fetched.
-// Not now leaves the library usable and the pane saying the report is not open,
-// with Ask again. With the runtime installed nothing asks.
-async function reportAsksBeforeRuntimeDownload() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  let size = 22_400_000;
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => size });
-  const pane = doc.getElementById("dashboard-main");
-  // The ask is labelled; the declined reading is the notice with its title.
-  const region = (name) => doc.querySelector(`[aria-label="${name}"]`)
-    ?? [...doc.querySelectorAll(".va-notice")].find((n) => n.querySelector(".va-notice__title").textContent === name) ?? null;
-  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
-
-  libRow(doc, "s1").querySelector(".va-row__main").click();
-  await drain();
-  assert.ok(pane.contains(region("Analysis runtime download")), "opening a report asks in the detail pane");
-  assert.ok(button("Analysis runtime download", "Download and open"));
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "the report is not fetched before the answer");
-  assert.ok(!libraryPage(doc), "the library page gives way to the question");
-
-  // Back while the question waits returns to the library; opening the report again asks again.
-  await setHash(window, "studio");
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.ok(libraryPage(doc), "the library page shows again");
-  libRow(doc, "s1").querySelector(".va-row__main").click();
-  await drain();
-  assert.ok(pane.contains(region("Analysis runtime download")), "the waiting question shows again");
-  assert.strictEqual(doc.activeElement, button("Analysis runtime download", "Download and open"));
-
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.ok(pane.contains(region("This reading opens with the analyzer")), "the pane says the report is not open");
-  assert.strictEqual(region("This reading opens with the analyzer").querySelector(".va-notice__caption").textContent,
-    "The analyzer downloads once, then stays in this browser.");
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "a declined open fetches nothing");
-  assert.ok(doc.getElementById("studio-player").classList.contains("hidden"));
-  assert.ok(libRow(doc, "s2"), "the library stays");
-
-  // Another row asks again, in place of the declined message.
-  libRow(doc, "s2").querySelector(".va-row__main").click();
-  await drain();
-  assert.strictEqual(window.location.hash, "#studio/s2");
-  assert.strictEqual(region("This reading opens with the analyzer"), null);
-  assert.ok(pane.contains(region("Analysis runtime download")));
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-
-  button("This reading opens with the analyzer", "Download and open").click();
-  await drain();
-  button("Analysis runtime download", "Download and open").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "the agreed report is fetched");
-  assert.strictEqual(region("This reading opens with the analyzer"), null);
-  assert.ok(!doc.getElementById("studio-player").classList.contains("hidden"), "the report shows");
-  assert.deepStrictEqual(openSessions(doc), ["s2"]);
-
-  // The runtime installed: opening a report and a compare asks nothing.
-  size = 0;
-  await setHash(window, "studio/s1");
-  assert.strictEqual(region("Analysis runtime download"), null);
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-}
-
-// A compare shows two saved reports, so it asks the same way; Ask again asks again.
-async function compareAsksBeforeRuntimeDownload() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  window.vaTestModules.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-  // The ask is labelled; the declined reading is the notice with its title.
-  const region = (name) => doc.querySelector(`[aria-label="${name}"]`)
-    ?? [...doc.querySelectorAll(".va-notice")].find((n) => n.querySelector(".va-notice__title").textContent === name) ?? null;
-  const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
-
-  await setHash(window, compareLogic.compareArg("s1", "s2"));
-  assert.ok(button("Analysis runtime download", "Download and open"), "a compare asks first");
-  button("Analysis runtime download", "Not now").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0);
-  button("This reading opens with the analyzer", "Download and open").click();
-  await drain();
-  button("Analysis runtime download", "Download and open").click();
-  await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-  assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1);
-  assert.strictEqual(region("This reading opens with the analyzer"), null);
-  assert.ok(doc.getElementById("studio-compare"), "the agreed compare opens");
-  assert.deepStrictEqual(notices(doc), []);
 }
 
 // A failed analysis reads as a sentence instead of the server's message. Retry is offered for
@@ -344,9 +201,6 @@ async function deleteOpenReading() {
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
-  "runtime-download-asks-first": runtimeDownloadAsksFirst,
-  "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
-  "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "reading-loads": readingLoads,
   "reading-missing-id": readingMissingId,
   "reading-load-fails": readingLoadFails,

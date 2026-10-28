@@ -5,7 +5,8 @@ import {notice} from '../components/notice';
 import {skeleton} from '../components/skeleton';
 import {failedState, jobFailure, stateLabel, TRY_AGAIN} from '../job-rows';
 import {showRuntimeDownload} from '../runtime-download';
-import {el, errorMessage} from '../shared/dom-helpers';
+import {button} from '../components/button';
+import {el, errorMessage, triggerDownload} from '../shared/dom-helpers';
 
 /**
  * The Studio's notices and reading states (SYSTEM-STATES.md §2, STUDIO.md States): one notice per
@@ -26,11 +27,8 @@ export function jobProgressText(progress: Pick<Contracts['JobProgress'], 'phase'
   return PROGRESS[progress.phase] ?? PROGRESS.analyzing;
 }
 
-/**
- * What a notice is about: the app or library, the job this page follows, the open reading, or the
- * analyzer's download while no job is followed.
- */
-type Subject = 'app' | 'job' | 'reading' | 'download';
+/** What a notice is about: the app or library, the job this page follows, or the open reading. */
+type Subject = 'app' | 'job' | 'reading';
 const RANK: Record<string, number> = {error: 0, offline: 0, progress: 1, warning: 2};
 const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
 
@@ -75,14 +73,11 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     if (node && focus) focusIfLost(focusTarget(node));
   }
 
-  // The download reads in the followed job's caption, or as its own notice when no job is followed.
+  // A download the followed job started reads in its caption; one the consent started has its own
+  // notice (runtime-consent.ts).
   function showCaption() {
     const caption = job?.node.querySelector('.va-notice__caption');
     if (caption && job) caption.textContent = download || job.caption;
-    const own = shown.get('download');
-    if (job || !download) { if (own) put('download', null); }
-    else if (own) own.querySelector('.va-notice__caption')!.textContent = download;
-    else put('download', notice({kind: 'progress', title: 'Downloading the analyzer', caption: download}));
   }
 
   /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
@@ -171,10 +166,27 @@ export function readingSkeleton(name: string) {
   return skeleton({shapes: ['standing', 'standing', 'standing', 'chart'], label: 'Loading ' + name});
 }
 
-/** The reading after "Not now": it opens once the analyzer is downloaded. */
-export function readingDeclined(askAgain: () => void) {
+/**
+ * The reading after "Not now": it opens once the analyzer is downloaded. With the recording's
+ * audio, Play and Download still work in the notice's body.
+ */
+export function readingDeclined(askAgain: () => void, recording?: {url: string; filename: string}) {
   const node = notice({kind: 'warning', title: 'This reading opens with the analyzer',
-    caption: 'The analyzer downloads once, then stays in this browser.', actions: [{label: 'Download and open', onPress: askAgain}]});
-  queueMicrotask(() => focusIfLost(focusTarget(node)));
+    caption: 'The analyzer downloads once, then stays in this browser.', actions: [{label: 'Download and open', onPress: askAgain}],
+    body: recording ? recordingControls(recording) : null});
+  // It answers the user's Not now, so focus moves to it even from the library row that asked.
+  queueMicrotask(() => focusTarget(node)?.focus());
   return node;
+}
+
+function recordingControls(recording: {url: string; filename: string}) {
+  const audio = el('audio', {attrs: {src: recording.url, preload: 'none'}});
+  const play = button({label: 'Play', kind: 'secondary', dense: true, onPress: () => {
+    if (audio.paused) void audio.play().catch(error => console.warn('The recording could not play', error));
+    else audio.pause();
+  }});
+  audio.addEventListener('play', () => { play.textContent = 'Pause'; });
+  audio.addEventListener('pause', () => { play.textContent = 'Play'; });
+  const download = button({label: 'Download', kind: 'secondary', dense: true, onPress: () => triggerDownload(recording.url, recording.filename)});
+  return el('div', {class: 'va-notice__controls', children: [play, download, audio]});
 }

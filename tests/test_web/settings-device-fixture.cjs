@@ -34,7 +34,7 @@ function fakeDevice(window, spec, log, importPreferences) {
     release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
       runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
       sourcesUrl: 'http://localhost/sources.html' },
-    watchRuntimeDownload: () => () => {},
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
     packages: {
       status: async (id) => installed.get(id) || null,
       list: async () => [...installed.values()],

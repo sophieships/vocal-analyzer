@@ -197,7 +197,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async getTargets() {
       return resolveTargets(await operations.getConfig(), (await readPreferences()).value);
     },
-    async getExercises(confirmDownload) {
+    async getExercises(runtimeUsable) {
       const ctx = await contextForUse();
       const library = await exercises.read('library', async () => {
         const analyses = (await ctx.store.listSessionSummaries()).flatMap(({analysis}) => analysis ? [{analysis}] : []);
@@ -205,7 +205,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         const preferences = (await readPreferences()).value;
         // Without saved recordings or a saved pitch anchor the library is the catalog's: no runtime needed.
         if (!analyses.length && preferences.target_overrides?.pitch?.anchor == null) return defaults.exercises[config.goal_profile];
-        if (!await confirmDownload()) throw new ApplicationError('CANCELLED', 'The analysis runtime download was declined.');
+        if (!await runtimeUsable()) throw new ApplicationError('CANCELLED', 'The exercise list needs the analysis runtime, which is not downloaded.');
         return ctx.exercises(analyses.slice(0, 100), {config, preferences});
       }, Infinity) as Contracts['ExerciseLibrary'];
       return structuredClone(library);

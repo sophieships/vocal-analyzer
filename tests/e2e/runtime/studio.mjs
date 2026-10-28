@@ -30,7 +30,7 @@ export const libraryRows = page => page.getByRole('region', { name: 'Library' })
 export async function upload(page, file) {
   await page.evaluate(() => { location.hash = '#studio'; });
   await page.locator('#file-input').setInputFiles(file);
-  await agreeToRuntimeDownload(page, 'analyze', page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
+  await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
 }
 
 // Uploads `file` in Studio, waits for the report and returns its median pitch in Hz. The first

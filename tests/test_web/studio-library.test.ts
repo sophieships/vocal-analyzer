@@ -62,7 +62,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
   installApplication(application);
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {},
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
   }));
 
   studioLibrary.init({});
@@ -113,7 +113,7 @@ test('an analysis that fails in another tab shows as a Couldn\'t finish row, and
   installApplication({ ...application, listSessions() { loads += 1; return application.listSessions(); } });
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {},
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
   }));
   const settle = () => new Promise(r => setTimeout(r, 400));
 

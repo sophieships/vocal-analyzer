@@ -4,7 +4,7 @@
 // reading. shell-layout.spec.mjs covers the header and the tab bar, and phone-layout.spec.mjs the
 // phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import { assembleRelease, chooseFeminineReference, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
 import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showHomeReferences, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
@@ -106,14 +106,20 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
   await page.goto('/#studio');
-  // Holding the runtime package's lock keeps the analysis waiting for its runtime. A route
-  // cannot hold the download instead: Firefox does not route the service worker's requests.
+  // The first recording downloads the runtime once the consent is agreed, and its analysis ends.
+  await page.locator('#file-input').setInputFiles(silentWav());
+  await agreeToRuntimeDownload(page, page.locator('#studio-notices .va-notice--progress'));
+  await expect(page.locator('#studio-notices .va-notice--progress')).toHaveCount(0);
+  // Holding the installed runtime package's lock then keeps the next analysis waiting for its
+  // runtime. A route cannot hold the download instead: Firefox does not route the service
+  // worker's requests.
   const { runtimeId } = await (await page.request.get('/release.json')).json();
   await page.evaluate(name => new Promise(granted => {
     void navigator.locks.request(name, () => { granted(); return new Promise(() => {}); });
   }), `vocal-package:${runtimeId}`);
-  await page.locator('#file-input').setInputFiles(silentWav());
-  await page.getByRole('button', { name: 'Download and analyze' }).click();
+  const second = silentWav();
+  second.buffer[44] = 1;
+  await page.locator('#file-input').setInputFiles({ ...second, name: 'take-2.wav' });
   const status = page.locator('#studio-notices .va-notice--progress');
   await expect(status.locator('.va-notice__caption')).toHaveText('Analyzing the recording…');
   const cancel = status.getByRole('button', { name: 'Cancel' });

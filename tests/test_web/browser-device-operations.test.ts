@@ -8,7 +8,7 @@ import { createDeviceOperations } from '../../web/app/application/device';
 import type { PackageInstaller } from '../../web/app/packages/installer';
 
 function deviceFor(store: Awaited<ReturnType<typeof openBrowserStore>>) {
-  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {},
+  return createDeviceOperations({ store, packages: {} as PackageInstaller, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
     release: { runtimeId: 'runtime', runtimeManifestUrl: '/m', runtimeManifestSha256: '0'.repeat(64), noticesUrl: '/n', sourcesUrl: '/s' } });
 }
 

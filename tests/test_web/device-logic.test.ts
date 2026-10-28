@@ -22,6 +22,13 @@ test('package sizes count the runtime files and use decimal units', () => {
   assert.deepEqual(L.packageSizes(runtime), { download: 13_300_000, unpacked: 25_300_000 });
 });
 
+test('a download range names the unit once when both ends share it', () => {
+  assert.equal(L.formatByteRange(18_000_000, 42_000_000), '18 of 42 MB');
+  assert.equal(L.formatByteRange(0, 42_000_000), '0 of 42 MB');
+  assert.equal(L.formatByteRange(800_000, 42_000_000), '800 KB of 42 MB');
+  assert.equal(L.formatByteRange(5_000_000, 5_000_000), '5.0 of 5.0 MB');
+});
+
 test('stored-file extensions follow the audio format', () => {
   const bytes = (text: string) => new TextEncoder().encode(text);
   assert.equal(L.storedFileExtension(bytes('RIFF\0\0\0\0WAVEfmt ')), '.wav');

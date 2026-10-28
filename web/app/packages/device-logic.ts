@@ -15,6 +15,14 @@ export function formatBytes(bytes: number): string {
   return `${value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`;
 }
 
+/** A part of a size against the whole, the unit written once when both share it: "18 of 42 MB". */
+export function formatByteRange(part: number, whole: number): string {
+  const total = formatBytes(whole);
+  const unit = total.slice(total.lastIndexOf(' '));
+  const done = part === 0 ? '0' : formatBytes(part);
+  return (done.endsWith(unit) ? done.slice(0, -unit.length) : done) + ' of ' + total;
+}
+
 export function packageSizes(manifest: PackageManifest): { download: number; unpacked: number } {
   const assets = packageAssets(manifest);
   return {

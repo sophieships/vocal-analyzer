@@ -18,7 +18,7 @@ export interface TargetSketchHost {
   state: PracticeState;
   ui: PracticeUI;
   /** Asks before downloading the analysis runtime; `verb` names the action on the agree button. */
-  confirmDownload(verb: string): Promise<unknown>;
+  confirmDownload(): Promise<unknown>;
 }
 
 export function createTargetSketch(host: TargetSketchHost) {
@@ -54,7 +54,7 @@ export function createTargetSketch(host: TargetSketchHost) {
           if (runtimeConsented()) { render(); return; }
           // The browser build renders with the analysis runtime, so a press asks before
           // downloading it; it does not ask when the runtime is installed.
-          host.confirmDownload("hear the target").then(render, function (err: unknown) {
+          host.confirmDownload().then(render, function (err: unknown) {
             console.warn("Practice could not check the analysis runtime", err);
           });
         } } });

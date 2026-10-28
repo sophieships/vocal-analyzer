@@ -51,7 +51,7 @@ async function browser(t: TestContext, locks: LockManager | null) {
   t.after(() => { application.dispose(); store.close(); });
   const device = createDeviceOperations({
     store, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, locks, now: () => NOW,
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, locks, now: () => NOW,
   });
   const hold = (id: string, createdAt: string, label: string | null = null) => store.createJob(
     { id, status: 'held', kind: 'analyze', label, created_at: createdAt, timestamp: createdAt }, threeSeconds(), provenance);

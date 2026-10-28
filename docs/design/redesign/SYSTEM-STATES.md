@@ -40,10 +40,10 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 
 ## 4. Specific moments
 - **Runtime consent (browser build):**
-  - The sheet: "Download the analyzer once?", with facts for Size (42 MB, once — placeholder), Kept, Privacy and For. Buttons: "Download and continue" / "Not now".
-  - After consent the sheet becomes a progress notice and the waiting job continues. Studio analyses automatically; Practice returns to Ready and doesn't start the mic by itself.
-  - After "Not now", a saved reading shows the warning "This reading opens with the analyzer" with Download and open. Playing, downloading and deleting the recording still work. Practice asks again on the next Start.
-  - If the download fails: "The download stopped at 18 of 42 MB", Try again.
+  - The sheet: "Download the analyzer once?", with facts for Size (the release's size, "42 MB, once"), Kept, Privacy and For. Buttons: "Download and continue" / "Not now". One question at a time: a second surface that needs the analyzer while the sheet or its download is open waits on the same answer.
+  - After consent the sheet becomes a progress notice ("Downloading the analyzer", "5.0 of 42 MB") on the surface that asked, and the waiting job continues once the download ends. Studio analyses automatically; Practice returns to Ready and doesn't start the mic by itself.
+  - After "Not now", a saved reading shows the warning "This reading opens with the analyzer" with Download and open, and Play and Download for the recording. Deleting it still works from the library. Practice asks again on the next Start. Opening Practice never asks: an exercise list built from saved recordings waits for the download, with free practice until then.
+  - If the download fails: "The download stopped at 18 of 42 MB", "Check the connection, then try again.", with Try again (continues the download without asking again) and Not now (as above).
 - **Take recovery:**
   - A warning notice at the top of Practice. Its body is the take: play, a waveform, the duration and a download icon. Actions: Save and analyze / Discard.
   - Discard acts at once with undo. No question first.

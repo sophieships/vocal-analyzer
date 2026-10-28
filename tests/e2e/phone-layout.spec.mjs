@@ -3,7 +3,7 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
 import { homeStandingsProblems } from './phone-home.mjs';
 import { defineElementNames, pageProblems, placementProblems, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
@@ -46,7 +46,7 @@ test.describe('phone layout of every route', () => {
     await expect(start).toBeEnabled();
     await start.click();
     const listening = page.getByText('Listening…');
-    await agreeToRuntimeDownload(page, 'start', listening);
+    await startAfterRuntimeDownload(page, listening);
     await expect(listening).toBeVisible();
   }
 
@@ -100,7 +100,7 @@ test.describe('phone layout of every route', () => {
       async open(page) {
         await page.goto(`${server.url}#studio/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
-        await agreeToRuntimeDownload(page, 'open', loaded);
+        await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         // The metric cards and vowel charts sit in families "Everything measured" opens; open them all
         // to include them.

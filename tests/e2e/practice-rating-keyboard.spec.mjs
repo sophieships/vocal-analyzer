@@ -6,7 +6,7 @@
 // fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -24,7 +24,7 @@ async function stopATake(page) {
   await expect(start).toBeEnabled();
   await start.click();
   const listening = page.getByText('Listening…');
-  await agreeToRuntimeDownload(page, 'start', listening);
+  await startAfterRuntimeDownload(page, listening);
   await expect(listening).toBeVisible();
   // A take shorter than one second of audio is not kept.
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);

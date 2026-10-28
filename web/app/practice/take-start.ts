@@ -7,6 +7,7 @@ import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
 import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
@@ -54,14 +55,18 @@ export async function freezeTake(surface: PracticeSurface) {
 }
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
-// Agreeing also builds the exercise list a refusal on opening Practice left empty.
-// Then the microphone: the first use explains it before the browser asks.
+// After the download Practice is Ready again and the microphone waits for the next
+// Start (SYSTEM-STATES.md §4); the download also builds an exercise list that needs
+// the runtime, which stays empty until then. Then the microphone: the first use
+// explains it before the browser asks.
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  confirmPracticeDownload(ui, "start").then(function (agreed) {
-    if (!agreed) return;
+  runtimeUsableWithoutAsking().then(function (usable) {
+    if (!usable) {
+      return confirmPracticeDownload(ui).then(function (agreed) { if (agreed) surface.library.loadExercises(); });
+    }
     return surface.microphone.ready(opener).then(function (allowed) {
       if (allowed) startTake(surface);
     }, function (err) {

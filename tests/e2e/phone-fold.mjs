@@ -15,7 +15,7 @@ export async function openFoldReading(page, url, viewport) {
   await chooseFeminineReference(page);
   await page.evaluate(() => { location.hash = '#studio/take-3'; });
   const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
-  await agreeToRuntimeDownload(page, 'open', loaded);
+  await agreeToRuntimeDownload(page, loaded);
   await expect(loaded).toBeVisible();
   await expect(page.locator(HERO_SCALES)).toHaveCount(3);
 }

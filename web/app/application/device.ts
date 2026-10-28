@@ -35,6 +35,8 @@ export interface DeviceOperations {
   packages: PackageInstaller;
   /** Reports the analysis runtime download that the first analysis or report starts; returns an unsubscribe function. */
   watchRuntimeDownload(listener: (progress: InstallProgress) => void): () => void;
+  /** Downloads and verifies this release's runtime, resuming an unfinished download; reports through `watchRuntimeDownload`. */
+  downloadRuntime(): Promise<void>;
   /** Bytes the first analysis or report would download for this release's runtime; 0 once it is installed. */
   runtimeDownloadSize(): Promise<number>;
   /** True when this release's runtime is installed; reads only local storage. */
@@ -59,6 +61,7 @@ export function createDeviceOperations(options: {
   packages: PackageInstaller;
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
+  downloadRuntime: DeviceOperations['downloadRuntime'];
   /** The default is `navigator.locks` when the browser has it. */
   locks?: LockManager | null;
   now?: () => number;
@@ -74,6 +77,7 @@ export function createDeviceOperations(options: {
     release: options.release,
     packages: options.packages,
     watchRuntimeDownload: options.watchRuntimeDownload,
+    downloadRuntime: options.downloadRuntime,
     runtimeDownloadSize: () => options.packages.downloadSize(options.release.runtimeManifestUrl, {
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),

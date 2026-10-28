@@ -4,6 +4,7 @@ import type { Contracts } from './application/contracts';
 import { privacyFacts } from './audio-privacy';
 import { bandReading } from './band-status';
 import { bandScale } from './components/band-scale';
+import { factList } from './components/fact-list';
 import { radioGroup } from './components/radio-option';
 import { startChoice } from './components/start-choice';
 import type { Range } from './components/status-pill';
@@ -96,9 +97,7 @@ export function bandStep(ctx: StepContext): Step {
 /** Where the voice stays in this build, with no controls of its own. */
 export function privacyStep(): Step {
   const { heading, facts } = privacyFacts();
-  return { heading, body: [el('dl', { class: 'va-card va-first-run__facts', children: facts.map(fact => el('div', { children: [
-    el('dt', { class: 'va-label', text: fact.label }), el('dd', { class: 'va-body', text: fact.text }),
-  ] })) })] };
+  return { heading, body: [factList(facts, 'va-card va-first-run__facts')] };
 }
 
 export function startStep(ctx: StepContext): Step {
