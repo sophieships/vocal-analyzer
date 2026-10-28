@@ -1,6 +1,6 @@
 /*
  * The practice cockpit's body: the stage (the take's notices, the guided session's header, the exercise picker, which stays
- * through the recap, then the gauge panel, the microphone's recovery page or the recap, the status and sequence row, the saved note) beside the aside's exercise copy, session context and target sketch.
+ * through the recap, then the gauge panel, the microphone's recovery page or the recap, the status and sequence row, the saved note) beside the aside's exercise copy and session context.
  */
 import { el } from '../shared/dom-helpers';
 import { FREE_PRACTICE_COPY } from './session-ladder';
@@ -16,7 +16,6 @@ function buildAside(surface: PracticeSurface) {
     el("p", { class: "kicker mb-3", text: "Exercise" }),
     ui.exerciseCopy,
     ui.sessionContext,
-    surface.targetSketch.build(),
   ] });
 }
 

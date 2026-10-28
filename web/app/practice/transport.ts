@@ -61,7 +61,6 @@ export function syncTransport(surface: PracticeSurface) {
     ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
-  surface.targetSketch.render();
   registry.call('onTransportSync', state);
 }
 
