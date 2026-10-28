@@ -50,18 +50,19 @@ export function reportBackup(timestamps) {
   )), { audio: true });
 }
 
-// On a phone, a Settings section other than Profile and bands opens from its Summary row; one
-// already open stays open.
-export async function openSettingsSection(page, title) {
+// On a phone, a Settings section other than Profile and bands opens from its Summary row, pressed
+// with `pressRow` (a click unless given); one already open stays open.
+export async function openSettingsSection(page, title, pressRow = row => row.click()) {
   if ((page.viewportSize()?.width ?? 1280) >= 640) return;
   const row = page.getByRole('button', { name: new RegExp(`^${title}`) });
-  if (await row.getAttribute('aria-expanded') === 'false') await row.click();
+  if (await row.getAttribute('aria-expanded') === 'false') await pressRow(row);
 }
 
-// Imports `file` in Settings of the site at `origin` and waits for the confirmation.
-export async function importBackup(page, origin, file) {
+// Imports `file` in Settings of the site at `origin` and waits for the confirmation. `pressRow`
+// opens the section on a phone (openSettingsSection).
+export async function importBackup(page, origin, file, pressRow) {
   await page.goto(`${origin}#settings`);
-  await openSettingsSection(page, 'Storage and backup');
+  await openSettingsSection(page, 'Storage and backup', pressRow);
   await page.getByLabel('Backup file').setInputFiles(file);
   await expect(page.getByText(/^Imported \d+ recordings?\./)).toBeVisible();
   // Opening the section on a phone scrolled the page; the next route starts from the top.
