@@ -3,7 +3,7 @@
 // step a handle by one and Shift by ten, a drag moves a handle to where it is released, and each
 // edit says Saved beside it and is still there after a reload. jsdom covers the save statuses and
 // the patches (tests/test_web/test_settings_profile_bands_dom.py); this covers layout and the pointer.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ viewport: { width: 390, height: 844 } });

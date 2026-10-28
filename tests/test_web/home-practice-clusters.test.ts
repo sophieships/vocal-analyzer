@@ -22,7 +22,7 @@ test('two same-day takes at 150 Hz under different goals are separate observatio
     take('b', 11, context(145, 175, 'goal-145-175'), 90),
     take('c', 12, context(155, 165, 'goal-155-165'), 60),
   ]);
-  assert.deepEqual(clusters.map(c => [c.takeCount, c.medianPercentInTarget, c.deltaPercentInTarget]), [[2, 50, null], [1, 90, null]]);
+  assert.deepEqual(clusters.map(c => [c.takeCount, c.medianPercentInTarget]), [[2, 50], [1, 90]]);
   const legacy = clusterPractice([
     { id: 'd', timestamp: '2026-10-20T10:00:00', exercise: 'Chant', percent_in_target: 40 },
     { id: 'e', timestamp: '2026-10-20T11:00:00', exercise: 'Chant', percent_in_target: 60 },

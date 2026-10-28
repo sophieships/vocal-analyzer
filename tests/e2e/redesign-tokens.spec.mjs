@@ -1,7 +1,7 @@
 // The redesign tokens (#1078) as each engine computes them on the assembled page, in both themes,
 // beside the shipped tokens and Tailwind's theme variables, whose values must not change. jsdom
 // cannot resolve var(), so this runs in a browser against the release (see README.md).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 
 // The config reduces motion for every spec; these tests read the full durations, and the
 // reduced-motion test asks for reduce itself.

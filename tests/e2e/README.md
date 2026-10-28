@@ -49,6 +49,8 @@ file system for the application's store, and its persistent contexts drop the pa
 Storage writes. The hard reload test runs only
 in Chromium, through the DevTools protocol.
 
+Every spec takes `test` and `expect` from `fixtures.mjs`. Its context records that first run was skipped before the page loads, because a new profile has no goal chosen and first run would cover the page a spec opens; a context a spec makes itself adds `skipFirstRun` as an init script, and `first-run.spec.mjs` sets `firstRun: true` to meet first run. Such a profile is on tracking only; `chooseFeminineReference` (`releases.mjs`) chooses Feminine reference in Settings for the specs whose Practice cues need a band.
+
 Each test gets a new browser context, so the service worker installs from scratch. A test
 that needs to take the site offline starts its own `startPreview` server and closes it;
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the
@@ -131,8 +133,7 @@ fake capture device. Every test runs with reduced motion (`use.contextOptions` i
 `playwright.config.mjs`). In CI a failed test runs once more and the report marks it flaky;
 locally a failure stands. With motion, the page scrolls smoothly and its sections rise in. A click
 that Playwright retries then scrolls its target with that animation, so the target can move between
-mouse down and mouse up, and in Firefox under load the click misses it. `practice-live-dot.spec.mjs`
-checks an animation and asks for motion again; a persistent context, as in
+mouse down and mouse up, and in Firefox under load the click misses it. A persistent context, as in
 `package-quota.spec.mjs`, does not take the configuration's options and sets reduced motion itself. `releases.mjs` assembles further releases, serves them one after another
 at one origin, and reads the installed shell and runtime packages. `seed.mjs` writes browser
 backups of saved recordings, imports them in Settings, and skips a test where the browser cannot

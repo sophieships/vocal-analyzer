@@ -10,7 +10,7 @@ This page follows Studio's report from top to bottom and says what each part mea
 
 ## Upload or record
 
-- **Upload:** press **Add recording** in the Studio library or **Upload recordings** on Home, or drop a file onto the page.
+- **Upload:** press **Add recording** in the Studio library or **Add recordings** on Home, or drop a file onto the page.
 - **Record:** in [Practice](/docs/practice), press **Start**, speak, press **Stop**, then choose **Save and analyze**.
 
 In the browser version, your first analysis asks to download the analysis runtime. It is a one-time download, its size is shown, and later analyses work without a network. Keep the tab open while the status line reads **Analyzing the recording…**. If the analysis is interrupted, the recording is kept and appears in the library as a **Couldn't finish** row with **Try again**.

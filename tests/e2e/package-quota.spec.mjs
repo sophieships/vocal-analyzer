@@ -6,7 +6,7 @@
 // again on the same profile. Chromium's quota is lowered through the DevTools protocol, which
 // lasts until the browser closes. Firefox's comes from its temporary storage limit, a preference
 // that applies from launch.
-import { expect, test } from '@playwright/test';
+import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { MUTED } from './browsers.mjs';
 import { assembleRelease, applicationCaches, site } from './releases.mjs';
 import { libraryRows, openSettings, runtimePackage } from './runtime/studio.mjs';
@@ -31,6 +31,7 @@ async function launch(browserType, browserName, headless, profile, origin, { lim
   // The page scrolls smoothly unless motion is reduced, and the Settings section rises in on entry,
   // so the Install button moves while Playwright scrolls to it and clicks.
   const context = await browserType.launchPersistentContext(profile, { ...options, headless, reducedMotion: 'reduce' });
+  await context.addInitScript(skipFirstRun);
   const page = context.pages()[0] ?? await context.newPage();
   if (limited && browserName === 'chromium') {
     const session = await context.newCDPSession(page);

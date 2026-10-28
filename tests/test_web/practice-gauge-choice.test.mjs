@@ -5,7 +5,7 @@ import test from 'node:test';
 import { validatePreferencesPatch } from '../../web/app/storage/preferences.ts';
 import { boot, plain } from './practice-registry-fixture.mjs';
 
-for (const [choice, fields] of [['pitch', ['f0']], ['resonance', ['formant_dispersion']], ['both', ['f0', 'formant_dispersion']]]) {
+for (const [choice, label, fields] of [['pitch', 'Pitch', ['f0']], ['resonance', 'Resonance', ['formant_dispersion']], ['both', 'Both', ['f0', 'formant_dispersion']]]) {
   test(`with no saved layout, the ${choice} gauge choice is saved and stays chosen`, async t => {
     const c = await boot(t);
     let prefs = plain(c.bodies.preferences);
@@ -17,10 +17,10 @@ for (const [choice, fields] of [['pitch', ['f0']], ['resonance', ['formant_dispe
     };
     await c.activate();
     // Pitch is already shown; another choice first, so the pitch choice sends a layout too.
-    if (choice === 'pitch') await c.click(c.hooks.ui.gaugeButtons.resonance);
-    await c.click(c.hooks.ui.gaugeButtons[choice]);
+    if (choice === 'pitch') await c.chooseMetric('Resonance');
+    await c.chooseMetric(label);
     assert.deepEqual(plain(c.hooks.state.gaugeFields), fields);
-    assert.equal(c.hooks.ui.gaugeButtons[choice].getAttribute('aria-pressed'), 'true');
+    assert.equal(c.hooks.ui.metricChip.root.querySelector('button').getAttribute('aria-label'), 'Live gauges: ' + label);
     assert.deepEqual(plain(prefs.layout.practice.map(block => block.type)), ['exercise_select', 'ring', 'target_band', 'trace', 'summary']);
     assert.deepEqual(c.warnings.filter(line => line.includes('gauge choice')), []);
   });

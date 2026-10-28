@@ -296,6 +296,10 @@
     .va-header[data-state="back"] .va-header__actions:not([hidden]) {
       display: flex;
     }
+    /* Running: the slot's feedback chip is the header's one control (PRACTICE.md decision 7). */
+    .va-header[data-state="running"] .va-header__right .va-btn--icon {
+      display: none;
+    }
     .va-header[data-state="running"] .va-header__slot:not([hidden]) {
       display: flex;
       flex: 1;
@@ -315,6 +319,10 @@
       border-top: 1px solid var(--va-line);
       font-family: var(--va-font-sans);
     }
+    /* Practice's transport takes the tab bar's place while a take runs (shell.setTransport). */
+    .va-tabbar[hidden] {
+      display: none;
+    }
   }
   /* The back button keeps its visible "Library" while it fits; under 20 rem it is the
      chevron alone, named by its aria-label. */
@@ -322,5 +330,85 @@
     .va-header__back-text {
       display: none;
     }
+  }
+
+  /* — First run (web/app/first-run.ts): full screen, in place of the header, tab bar and pages — */
+  html[data-first-run] body > :not(.va-first-run) {
+    display: none !important;
+  }
+  html[data-first-run] body {
+    padding-bottom: 0;
+  }
+  .va-first-run {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    max-width: 560px;
+    min-height: 100dvh;
+    margin-inline: auto;
+    padding: var(--space-3) var(--space-4) 0;
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-first-run__top {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--target-min);
+  }
+  .va-first-run__top .va-btn {
+    margin-left: auto;
+  }
+  /* The step names are read out with each segment; the drawing shows only "Step 1 of 4". */
+  .va-first-run .va-stepper__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .va-first-run__body {
+    flex: 1;
+    display: grid;
+    align-content: start;
+    gap: var(--space-4);
+  }
+  .va-first-run__heading:focus {
+    outline: none;
+  }
+  .va-first-run__body > .va-card {
+    padding-block: var(--space-2);
+  }
+  .va-first-run__examples,
+  .va-first-run__coding,
+  .va-first-run__facts {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .va-first-run__coding,
+  .va-first-run__facts {
+    padding: var(--space-4);
+  }
+  .va-first-run__facts dd {
+    margin: var(--space-1) 0 0;
+  }
+  /* Sticky, so Continue and Back stay in reach at larger text sizes. */
+  .va-first-run__foot {
+    position: sticky;
+    bottom: 0;
+    display: grid;
+    gap: var(--space-2);
+    padding: var(--space-3) 0 calc(var(--space-4) + env(safe-area-inset-bottom));
+    background: var(--surface-0);
+  }
+  .va-first-run__foot .va-btn--primary {
+    width: 100%;
+  }
+  .va-first-run__links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-6);
   }
 }

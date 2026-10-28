@@ -1,5 +1,5 @@
 {
-  "_comment": "Same data as home_linked.json. Clicking the linked practice row's 'Open in Studio' leaves Home for that take's Studio route.",
+  "_comment": "Same data as home_linked.json. Tapping the linked practice row leaves Home for that take's Studio route.",
   "view": "home",
   "fetch": {
     "sessions": {
@@ -50,7 +50,7 @@
   },
   "steps": [
     {
-      "click": "[data-block='recordings'] .row-rec button:not(.row-del)"
+      "click": "[data-block='recordings'] [data-practice-id] .va-row__main"
     },
     {
       "waitMs": 50

@@ -20,9 +20,9 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the Studio reading, the Practice take): top of the content column.
 - **About one item in a list:** in that item's row, failure included (as Home decided).
-  - Queued: a chip.
+  - Queued: a chip, and "Waits for 1 other" while another of the page's jobs runs ahead.
   - Uploading or analyzing: a progress bar in the band-scale slot (under the caption on phones) with Cancel.
-  - Cancelled: caption text with a quiet Analyze.
+  - Cancelled: the caption "Not analyzed" with a quiet Analyze.
   - Failed: an error chip "Couldn't finish", a caption naming the condition, and Try again. There is no separate error notice above the list.
 - **About the app** (offline, connection, server, access key): top of whichever surface is showing.
 - **One notice per subject.** A recording's lifecycle updates one notice in place: queued → uploading → analyzing (phase, step n of 4) → finished, failed or cancelled. A batch upload is one notice ("Analyzing 3 recordings — 1 done, 1 measuring resonance, 1 waiting").
@@ -69,7 +69,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Phone tab bar** (changed from Session 0, per the Session 5 brief): Home · Studio · **centre circle** · Settings. Settings takes the whole right half, since it's the least-visited destination. The phone header keeps the wordmark and the theme toggle only.
 - **The centre circle** (resolves Practice's open item):
   - On Home, Studio and Settings it reads Practice and opens Practice, ready but not recording.
-  - On Practice the same circle reads Start and starts the take. Its accessible name is "Start a take", since Practice's own Start is on the same page. Before a goal is chosen, while Practice's Start is not shown, it does nothing.
+  - On Practice the same circle reads Start and starts the take; it is Practice's only Start on a phone, and its accessible name is "Start". While Start is disabled (a take starting, stopping or waiting on its recap), it does nothing.
   - So a take is two taps from anywhere, in the same spot, and the mic never opens from a page that isn't showing the gauge.
   - While running, the circle becomes the 72 px Stop in the transport.
 - **Practice one tap away:** from every page, yes — Studio's reading sub-page and Settings sub-pages keep the tab bar. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), during a recap or interruption (Practice's action bar), or in Customize, which is a modal mode (Home's decision; Cancel or Esc is one tap). First run has no tab bar, and its last step offers Practise live.

@@ -122,96 +122,39 @@ assert.strictEqual(dedup[2].pendingSessionId, 's-deleted', 'unresolved id expose
 assert.strictEqual(dedup[0].pendingSessionId, null, 'linked rows have nothing to probe');
 assert.strictEqual(dedup[1].pendingSessionId, undefined, 'session rows carry no pending id');
 
-// monthStats: counts the deduped activity stream, practice time, and the
-// day streak (with one day of grace before today's first practice).
+// monthLine: this calendar month's recordings and practice from the deduped stream.
 var NOW = new Date(2026, 5, 11, 12).getTime(); // local Jun 11 2026, noon
 function iso(y, mo, d, h) { return new Date(y, mo, d, h == null ? 10 : h).toISOString(); }
 var msSessions = [
   { id: 's1', timestamp: iso(2026, 5, 10) },      // June, yesterday
-  { id: 's2', timestamp: iso(2026, 5, 9) },       // June
-  { id: 's3', timestamp: iso(2026, 4, 28) },      // May -> not this month
+  { id: 's2', timestamp: iso(2026, 5, 9) },       // June, claimed by p2
+  { id: 's3', timestamp: iso(2026, 4, 28) },      // May
+  { id: 's4', timestamp: iso(2026, 5, 2) },       // June
 ];
 var msPractice = [
-  { id: 'p1', timestamp: iso(2026, 5, 10, 18), duration_seconds: 600 },           // June
-  // claims s2:
-  { id: 'p2', timestamp: iso(2026, 5, 9, 18), duration_seconds: 300, session_id: 's2' },
-  { id: 'p3', timestamp: iso(2026, 4, 28, 18), duration_seconds: 900 },           // May
+  { id: 'p1', timestamp: iso(2026, 5, 10, 18), duration_seconds: 330 },
+  { id: 'p2', timestamp: iso(2026, 5, 9, 18), duration_seconds: 180, session_id: 's2' },
+  { id: 'p4', timestamp: iso(2026, 5, 9, 19), duration_seconds: 30 },
+  { id: 'p3', timestamp: iso(2026, 4, 28, 18), duration_seconds: 900 },  // May
 ];
-var stats = M.monthStats(msSessions, msPractice, NOW);
-// June entries after dedupe: s1, p1, p2 (s2 folded into p2) = 3
-assert.strictEqual(stats.sessions, 3, 'this-month count uses the deduped stream');
-assert.strictEqual(stats.practicedSeconds, 900, 'June practice time only (600 + 300)');
-// practicedDays: the two June practice days (Jun 9 via p2, Jun 10 via p1),
-// sorted; the May practice (p3) is out of month, the bare session s1 is not
-// a practice entry. daysInMonth is June's length (30).
-assert.deepStrictEqual(stats.practicedDays, [9, 10], 'practiced days this month, sorted');
-assert.strictEqual(stats.daysInMonth, 30, 'June has 30 days');
-// activity on Jun 9 + Jun 10, nothing today -> grace day keeps the streak at 2
-assert.strictEqual(stats.streakDays, 2, 'unbroken run through yesterday still counts');
-
-// activity today extends the streak; a gap breaks it
-var todayStats = M.monthStats([{ id: 't', timestamp: iso(2026, 5, 11) }], [], NOW);
-assert.strictEqual(todayStats.streakDays, 1, 'today alone -> streak 1');
-var gap = M.monthStats([{ id: 'g', timestamp: iso(2026, 5, 8) }], [], NOW);
-assert.strictEqual(gap.streakDays, 0, 'no activity today or yesterday -> streak 0');
-
-// empty / junk input
-assert.deepStrictEqual(
-  M.monthStats(null, null, NOW),
-  { sessions: 0, streakDays: 0, practicedSeconds: 0, practicedDays: [], daysInMonth: 30 }
-);
+assert.strictEqual(M.monthLine(msSessions, msPractice, NOW),
+  'This month: 2 recordings, and practice on 2 days for 9 minutes.',
+  'a take with a saved analysis counts as practice once');
+assert.strictEqual(M.monthLine([{ id: 'a', timestamp: iso(2026, 5, 3) }], [], NOW),
+  'This month: 1 recording.');
 assert.strictEqual(
-  M.monthStats([{ id: 'x', timestamp: 'not-a-date' }], [], NOW).sessions, 0,
-  'unparseable timestamps never count'
-);
-
-// monthStats year guard: the same calendar month a year earlier must not count
-var lastYear = M.monthStats(
-  [{ id: 'old', timestamp: iso(2025, 5, 10) }],
-  [{ id: 'oldp', timestamp: iso(2025, 5, 10, 18), duration_seconds: 500 }],
-  NOW
-);
-assert.strictEqual(lastYear.sessions, 0, 'June 2025 is not "this month" in June 2026');
-assert.strictEqual(lastYear.practicedSeconds, 0, 'old practice time does not count');
-assert.deepStrictEqual(lastYear.practicedDays, [], 'last-year practice is out of this month');
-
-// practicedDays counts practice entries only — an analysis-only day is not a
-// practiced day, and out-of-month practice is excluded (the consistency row).
-var practicedScope = M.monthStats(
-  [{ id: 'anaOnly', timestamp: iso(2026, 5, 5) }],                    // analysis, Jun 5
-  [{ id: 'pp', timestamp: iso(2026, 5, 6, 9), duration_seconds: 100 }],  // practice, Jun 6
-  NOW
-);
-assert.deepStrictEqual(practicedScope.practicedDays, [6], 'only practice days count');
-
-// streak across a month boundary (the setDate rollover is load-bearing)
-var JULY1 = new Date(2026, 6, 1, 12).getTime();
-var boundary = M.monthStats(
-  [{ id: 'b1', timestamp: iso(2026, 5, 30) }, { id: 'b2', timestamp: iso(2026, 5, 29) }],
-  [],
-  JULY1
-);
-assert.strictEqual(boundary.streakDays, 2, 'streak walks back across the month edge');
-
-// a duration-less practice record must not NaN the practiced sum
-var noDur = M.monthStats(
-  [],
-  [
-    { id: 'd1', timestamp: iso(2026, 5, 10, 9), duration_seconds: 240 },
-    { id: 'd2', timestamp: iso(2026, 5, 10, 10) },
-  ],
-  NOW
-);
-assert.strictEqual(noDur.practicedSeconds, 240, 'missing duration contributes 0, not NaN');
-
-// practicedLabel: minutes under an hour, hours:minutes (zero-padded) after
-assert.strictEqual(M.practicedLabel(0), '0m');
-assert.strictEqual(M.practicedLabel(45), '0m', 'sub-minute floors at 0m');
-assert.strictEqual(M.practicedLabel(2280), '38m');
-assert.strictEqual(M.practicedLabel(3570), '1:00', '59.5 min rounds to the hour');
-assert.strictEqual(M.practicedLabel(9600), '2:40');
-assert.strictEqual(M.practicedLabel(7500), '2:05', 'minutes zero-pad');
-assert.strictEqual(M.practicedLabel(null), '0m');
+  M.monthLine([], [{ id: 'q', timestamp: iso(2026, 5, 3), duration_seconds: 20 }], NOW),
+  'This month: practice on 1 day for under a minute.');
+var timed = { id: 'q', timestamp: iso(2026, 5, 3, 9), duration_seconds: 60 };
+var untimed = { id: 'r', timestamp: iso(2026, 5, 3, 10) };
+assert.strictEqual(M.monthLine([], [timed, untimed], NOW),
+  'This month: practice on 1 day for 1 minute.', 'a take without a duration adds no time');
+assert.strictEqual(M.monthLine(null, null, NOW), null, 'nothing -> no line');
+assert.strictEqual(M.monthLine([{ id: 'x', timestamp: 'not-a-date' }], [], NOW), null,
+  'unparseable timestamps never count');
+var lastYear = { id: 'oldp', timestamp: iso(2025, 5, 10, 18), duration_seconds: 500 };
+assert.strictEqual(M.monthLine([{ id: 'old', timestamp: iso(2025, 5, 10) }], [lastYear], NOW),
+  null, 'June 2025 is not this month in June 2026');
 
 // median: middle value, even-length averages the two middles, empty -> null
 assert.strictEqual(M.median([3, 1, 2]), 2, 'odd-length median');
@@ -256,15 +199,10 @@ assert.strictEqual(glideNew.medianPitchHz, 185, 'median pitch of {180,190} = 185
 assert.strictEqual(glideNew.medianPercentInTarget, 65, 'median % of {60,70} = 65');
 assert.strictEqual(glideNew.bestPercentInTarget, 70, 'best % is the max take');
 assert.strictEqual(glideNew.takes[0].id, 'a2', 'takes are newest-first within a cluster');
-// Delta vs the previous same-exercise session (Jun 3 Glide median % = 40)
-assert.strictEqual(glideNew.deltaPercentInTarget, 25, 'Jun-10 Glide 65% up 25 from Jun-3 40%');
-// The oldest Glide session has no earlier same-exercise cluster -> no delta.
-var glideOld = clusterFor('Glide', jun3);
-assert.strictEqual(glideOld.deltaPercentInTarget, null, 'first session of an exercise: no delta');
-// A single Stair session: no earlier Stair cluster -> no delta.
+assert.strictEqual(clusterFor('Glide', jun3).takeCount, 1,
+  'the Jun-3 Glide take is a session of its own');
 var stair = clusterFor('Stair', jun10);
 assert.strictEqual(stair.takeCount, 1, 'the lone Stair take is its own cluster');
-assert.strictEqual(stair.deltaPercentInTarget, null, 'the only Stair session carries no delta');
 
 // clusterPractice absorbs duplicate-heavy data: 30 identical dupes of one
 // take collapse to a single cluster with a take count of 30, not 30 rows.
@@ -325,18 +263,6 @@ assert.strictEqual(pitchSeries[1].v, 185, 'latest point is the Jun-10 median pit
 assert.deepStrictEqual(M.practiceSeries(psClusters, 'formant_dispersion'), []);
 assert.deepStrictEqual(M.practiceSeries(psClusters, 'pitch_expressiveness'), []);
 assert.deepStrictEqual(M.practiceSeries(null, 'f0'), [], 'null clusters -> []');
-
-// Delta chains through consecutive same-exercise sessions: with three Glide
-// sessions (pct medians 40 -> 50 -> 65), the middle compares to the FIRST
-// and the newest compares to the MIDDLE (not to the first).
-var chain = M.clusterPractice([
-  rec('c1', iso(2026, 5, 1, 9), 'Glide', 30, 40, 170, null),
-  rec('c2', iso(2026, 5, 2, 9), 'Glide', 30, 50, 175, null),
-  rec('c3', iso(2026, 5, 3, 9), 'Glide', 30, 65, 180, null),
-]);
-assert.strictEqual(chain[0].deltaPercentInTarget, 15, 'newest delta vs the middle session (65-50)');
-assert.strictEqual(chain[1].deltaPercentInTarget, 10, 'middle delta vs the first session (50-40)');
-assert.strictEqual(chain[2].deltaPercentInTarget, null, 'the first session has no delta');
 
 // compareEligible: the "Hear your progress" hero entry is earned only by two
 // analyzed sessions far enough apart (>=14 days) that the change is audible.

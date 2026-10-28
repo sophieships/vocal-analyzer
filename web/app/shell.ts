@@ -30,6 +30,8 @@ let practiceCircle: ActionCircleConfig = { label: 'Start', icon: 'mic', onActiva
 let back: HeaderBack | null = null;
 let running = false;
 let scrolled = false;
+// Practice's transport takes the tab bar's place from Start until the recap resolves.
+let transportShown = false;
 
 function syncHeaderState(route: string) {
   top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', PAGE_NAMES[route]);
@@ -64,6 +66,7 @@ function applyRoute() {
   top.setCurrent(route);
   tabs.setCurrent(route);
   circle.set(route === 'practice' ? practiceCircle : OPEN_PRACTICE);
+  tabs.root.hidden = transportShown && route === 'practice';
   followHeading(route);
   syncHeaderState(route);
 }
@@ -103,6 +106,11 @@ export const shell = {
   setActionCircle(config: ActionCircleConfig) {
     practiceCircle = config;
     if (parseRoute().route === 'practice') circle.set(config);
+  },
+  /** Whether Practice's transport replaces the tab bar on #practice. */
+  setTransport(on: boolean) {
+    transportShown = on;
+    tabs.root.hidden = on && parseRoute().route === 'practice';
   },
   /** The phone header's Back state, or null for the page's own state. */
   setBack(config: HeaderBack | null) {

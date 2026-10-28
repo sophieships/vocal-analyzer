@@ -1,35 +1,43 @@
-// Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: the
-// Practice blind-mode veil, the sticky header and its phone states, the tab bar's circle,
+// Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
+// Glance and Blind displays, the sticky header and its phone states, the tab bar's circle,
 // disabled ghost buttons, and keyboard access to Home's upload control. phone-layout.spec.mjs
 // covers the phone layout of every route. Runs against the assembled browser release (see README.md).
-import { expect, test } from '@playwright/test';
-import { chooseGoalIfAsked } from './releases.mjs';
+import { expect, test } from './fixtures.mjs';
+import { chooseFeminineReference } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
 async function openPractice(page) {
   await page.goto('/#practice');
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await expect(page.locator('#practice-view main')).toBeVisible();
 }
 
-test('blind feedback hides the live trace and session scores, and guide shows them again', async ({ page }) => {
+test('blind feedback swaps the gauge for the Blind card, glance hides the readout, and guide shows it again', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await openPractice(page);
-  const trace = page.locator('#practice-view section[data-block="trace"]');
-  const scores = page.locator('#practice-view .session-cells');
+  const gauge = page.locator('#practice-view .gauge-zone');
+  const readout = page.locator('#practice-view .va-gauge__readout');
+  const card = page.getByText('Just you and your ear.', { exact: true });
+  const caption = page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true });
   await page.getByRole('button', { name: 'Guide', exact: true }).click();
-  await expect(trace).toBeVisible();
-  await expect(scores).toBeVisible();
+  await expect(gauge).toBeVisible();
+  await expect(readout).toBeVisible();
+  await expect(card).toBeHidden();
+
+  await page.getByRole('button', { name: 'Glance', exact: true }).click();
+  await expect(readout).toBeHidden();
+  await expect(caption).toBeVisible();
 
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
-  await expect(trace).toBeHidden();
-  await expect(scores).toBeHidden();
+  await expect(gauge).toBeHidden();
+  await expect(card).toBeVisible();
 
   await page.getByRole('button', { name: 'Guide', exact: true }).click();
-  await expect(trace).toBeVisible();
-  await expect(scores).toBeVisible();
+  await expect(gauge).toBeVisible();
+  await expect(readout).toBeVisible();
+  await expect(card).toBeHidden();
 });
 
 test('the header stays at the top of the viewport while the page scrolls', async ({ page }) => {
@@ -142,9 +150,8 @@ test('the tab bar circle opens Practice from Home without starting the microphon
   const tabs = page.locator('body > nav.va-tabbar');
   await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
   await expect(page).toHaveURL(/#practice$/);
-  await chooseGoalIfAsked(page);
   await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
-  await expect(tabs.getByRole('button', { name: 'Start a take', exact: true })).toBeVisible();
+  await expect(tabs.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);
 });
 
@@ -221,14 +228,14 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
   expect(overflow).toBe(0);
 });
 
-test('Tab reaches the Home upload control, which shows a focus ring and opens the picker on Enter', async ({ page }) => {
+test('Tab reaches Add recordings on Home, which shows a focus ring and opens the picker on Enter', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.goto('/#home');
-  const upload = page.getByLabel('Drop recordings to analyze');
-  const ring = () => upload.evaluate(input => getComputedStyle(input.closest('label')).outlineStyle);
+  const add = page.locator('#home-view').getByRole('button', { name: 'Add recordings' });
+  const ring = () => add.evaluate(button => getComputedStyle(button).boxShadow);
   // A mouse click opens the picker without leaving a keyboard focus ring behind.
   const clicked = page.waitForEvent('filechooser');
-  await page.getByText('Drop recordings to analyze').click();
+  await add.click();
   await clicked;
   expect(await ring()).toBe('none');
   // Waiting for a file chooser turns on Chromium's interception of the picker. On a busy
@@ -236,12 +243,10 @@ test('Tab reaches the Home upload control, which shows a focus ring and opens th
   // then opens unintercepted and no event arrives. The wait starts before the focus steps,
   // whose round trips to the page complete after interception is on.
   const chooser = page.waitForEvent('filechooser');
-  // A fresh profile has no recordings, so the upload control is the first focusable
-  // element after the empty list's placeholder. Studio's hidden library says the same in
-  // its own view.
-  await page.locator('#home-view').getByText('No recordings yet').click();
+  // Clicking the list's heading starts the Tab order there, and Add recordings comes next.
+  await page.locator('#home-view').getByRole('heading', { name: 'Recordings and practice' }).click();
   await page.keyboard.press('Tab');
-  await expect(upload).toBeFocused();
+  await expect(add).toBeFocused();
   expect(await ring()).not.toBe('none');
   await page.keyboard.press('Enter');
   expect((await chooser).isMultiple()).toBe(true);
@@ -262,13 +267,13 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
 });
 
 // The "Today's session" pill carries the plan's title. At phone width with 200% text it wraps
-// inside the viewport; at desktop width it stays one line in a one-row transport bar (#971).
+// inside the viewport; at desktop width it stays one line inside the exercise picker (#971).
 test("the Today's session pill wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
   await skipWithoutFileSystem(page);
   // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
-  const pill = page.getByRole('button', { name: "Today's session Lift & steady", exact: true });
+  const pill = page.getByRole('button', { name: /^Today's session is ready: ?Lift & steady$/ });
   const title = pill.getByText('Lift & steady', { exact: true });
-  const bar = page.locator('.practice-bar > div');
+  const bar = page.locator('#practice-view .va-exercise-picker');
 
   await page.setViewportSize({ width: 375, height: 667 });
   await openPractice(page);
@@ -287,12 +292,13 @@ test("the Today's session pill wraps at phone width and 200% text and stays one 
   await expect(pill).toBeVisible();
   const lineHeight = await pill.evaluate(node => parseFloat(getComputedStyle(node).lineHeight));
   const pillBox = await pill.boundingBox();
-  const start = await page.getByRole('button', { name: 'Start', exact: true }).boundingBox();
+  const picker = await bar.boundingBox();
   // One line of text: the pill's content is no taller than its line height.
   expect(await pill.evaluate(node => {
     const style = getComputedStyle(node);
     return node.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
   })).toBeLessThanOrEqual(lineHeight + 1);
-  // One row: the pill and Start share a row.
-  expect(Math.abs((pillBox.y + pillBox.height / 2) - (start.y + start.height / 2))).toBeLessThanOrEqual(2);
+  // Inside the picker's card.
+  expect(pillBox.x).toBeGreaterThanOrEqual(picker.x);
+  expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(picker.x + picker.width);
 });

@@ -1,5 +1,5 @@
 // A Practice take from a fake microphone, analyzed live and in full by the real acoustic runtime.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
 import { SPEECH_WAV, practiceLogRow, savePracticeTake } from './studio.mjs';
 
@@ -10,7 +10,8 @@ test('a Practice take is saved to the practice log and is listed after a reload'
   await savePracticeTake(page);
   await page.reload();
   const row = await practiceLogRow(page);
-  await expect(row).toContainText(/Free practice\s*Practice/);
-  await expect(row).toContainText(/median \d+ Hz/);
-  await expect(row.getByRole('button', { name: 'Open in Studio' })).toBeVisible();
+  await expect(row.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
+  await expect(row.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
+  // The saved analysis makes the row open in Studio.
+  await expect(row.locator('button.va-row__main')).toBeVisible();
 });

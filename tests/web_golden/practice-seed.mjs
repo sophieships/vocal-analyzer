@@ -73,7 +73,7 @@ export async function drivePracticePackets(window, seed) {
   // transport select — BEFORE the take goes live: the change handler runs
   // setupExerciseContour, and it refuses picks once a take is running.
   if (seed.exercise) {
-    const select = window.document.querySelector("#practice-view select.sel");
+    const select = window.document.querySelector("#practice-view select.va-exercise-picker__select");
     if (!select) throw new Error("practice exercise select not found for seed.exercise");
     select.value = seed.exercise;
     select.dispatchEvent(new window.Event("change", { bubbles: true }));

@@ -2,17 +2,17 @@
  * Feedback fading (guide/glance/blind): the saved mode, the mode a segment or a carryover stage
  * forces, and the segmented control that shows and sets it.
  */
-import { el } from '../shared/dom-helpers';
+import { segmented } from '../components/segmented';
 import { patchSurfaceDisplays, prefs as P, type Preferences } from '../prefs';
 import * as SP from '../session-plan-logic';
 import type { SegmentMachine } from './take-context';
 import type { PracticeState, PracticeUI } from './types';
 
-var FEEDBACK_CHOICES = [
-  { key: "guide", label: "Guide" },
-  { key: "glance", label: "Glance" },
-  { key: "blind", label: "Blind" },
-];
+export const FEEDBACK_CHOICES = [
+  { value: "guide", label: "Guide" },
+  { value: "glance", label: "Glance" },
+  { value: "blind", label: "Blind" },
+] as const;
 
 // The saved surface feedback mode, defaulting to guide for a missing/unknown
 // value (keeps today's always-on gauges).
@@ -33,6 +33,8 @@ export interface FeedbackFadingHost {
   stageKind(): string | null;
   persistExposure(): void;
   setStatus(msg: string): void;
+  /** Shows the effective mode elsewhere, such as the Running header's feedback chip. */
+  showMode(mode: string, locked: boolean): void;
 }
 
 export function createFeedbackFading(host: FeedbackFadingHost) {
@@ -52,20 +54,19 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
     ui.main.setAttribute("data-fb", effective);
     var forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
     FEEDBACK_CHOICES.forEach(function (choice) {
-      var btn = ui.feedbackButtons[choice.key];
+      var btn = ui.feedbackButtons[choice.value];
       if (!btn) return;
       // The selected pill mirrors the EFFECTIVE mode: a forced-blind stage
       // shows Blind selected (the truth the surface is enacting), not the
       // saved mode it will return to — a disabled Guide reading as pressed
       // told the user (and aria-pressed told their screen reader) the
       // opposite of what the gauges were doing.
-      var on = choice.key === effective;
-      btn.classList.toggle("on", on);
-      btn.setAttribute("aria-pressed", on ? "true" : "false");
+      btn.setAttribute("aria-pressed", choice.value === effective ? "true" : "false");
       // A carryover stage locks the control to blind (ear-first by design).
       btn.disabled = forced;
       btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
     });
+    host.showMode(effective, forced);
   }
 
   // Persist the feedback mode as surface_display.practice.feedback_mode through
@@ -92,16 +93,11 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   }
 
   function feedbackControl() {
+    const control = segmented({ label: "Feedback", options: [...FEEDBACK_CHOICES], value: "guide", onChange: setFeedbackMode });
     ui.feedbackButtons = {};
-    const control = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Feedback fading" } });
-    FEEDBACK_CHOICES.forEach(function (choice) {
-      var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
-        on: { click: function () { setFeedbackMode(choice.key); } } });
-      ui.feedbackButtons[choice.key] = btn;
-      control.appendChild(btn);
-    });
+    FEEDBACK_CHOICES.forEach(function (choice, i) { ui.feedbackButtons[choice.value] = control.children[i] as HTMLButtonElement; });
     return control;
   }
 
-  return { forcedFeedback, applyFeedbackMode, feedbackControl };
+  return { forcedFeedback, applyFeedbackMode, feedbackControl, setFeedbackMode };
 }

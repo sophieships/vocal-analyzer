@@ -132,7 +132,7 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== startup.client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; ui.liveDot.classList.remove("idle"); surface.setStatus("Listening…");
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); ui.mic.refresh();
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap

@@ -5,9 +5,9 @@
 // locks the rating, the dots look locked (#997), in both themes and in forced colours, and the
 // chosen rating stays readable. The take runs on the fixture runtime's stand-in Pyodide loader
 // (release-fixture.mjs) and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -20,7 +20,7 @@ test.afterAll(async () => { await server?.close(); });
 async function stopATake(page) {
   await skipWithoutFileSystem(page, server.url);
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
@@ -45,12 +45,12 @@ async function accessibleNames(page) {
   return nodes.filter(node => !node.ignored && node.name?.value).map(node => node.name.value.toLowerCase());
 }
 
-// The take's percentages and Hz values: the text of the recap's numbers and of the side panel's
-// "This session" scores, which hold nothing from Stop until the rating or Skip (#953). Text under
-// aria-hidden, such as a band-scale's edge numbers, is never read, so it is left out: the band's
-// edges are known before the take and the target aside already says them.
+// The take's percentages and Hz values: the text of the recap's numbers, which hold nothing from
+// Stop until the rating or Skip (#953). Text under aria-hidden, such as a band-scale's edge
+// numbers, is never read, so it is left out: the band's edges are known before the take and the
+// target line already says them.
 async function takeValues(page) {
-  const text = await page.locator('.recap-numbers, .session-cells').evaluateAll(nodes => nodes.map(node => {
+  const text = await page.locator('.recap-numbers').evaluateAll(nodes => nodes.map(node => {
     const copy = node.cloneNode(true);
     copy.querySelectorAll('[aria-hidden="true"]').forEach(hidden => hidden.remove());
     return copy.textContent;
@@ -58,18 +58,6 @@ async function takeValues(page) {
   return [...new Set(text.match(/\d+(?:\.\d+)?\s?(?:%|Hz)/g) ?? [])].map(value => value.toLowerCase());
 }
 const readValues = (values, names) => values.filter(value => names.some(name => name.includes(value)));
-
-// Whether a drawn line reaches the eye: not hidden by `visibility`, nor by `display` or an opacity
-// of 0 on it or an ancestor. A flat line has no height, which Playwright's visibility check
-// counts as hidden.
-const lineShown = line => line.evaluate(path => {
-  if (getComputedStyle(path).visibility !== 'visible') return false;
-  for (let node = path; node; node = node.parentElement) {
-    const style = getComputedStyle(node);
-    if (style.display === 'none' || Number(style.opacity) === 0) return false;
-  }
-  return true;
-});
 
 const headline = page => page.getByText(/^\d+:\d\d practiced/);
 
@@ -284,10 +272,6 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
   const numbers = page.locator('.recap-numbers');
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced$/);
   expect(await takeValues(page)).toEqual([]);
-  // The pitch trace's line keeps the colour of the take's last pitch state, so it is not drawn
-  // at all: even a blurred line would show whether the take ended in the band.
-  const traceLine = page.locator('section[data-block="trace"] svg path');
-  await expect(traceLine).toHaveAttribute('d', '');
   // Before a pick, Show results is disabled and looks it.
   const opacity = name => page.getByRole('button', { name, exact: true }).evaluate(button => Number(getComputedStyle(button).opacity));
   expect(await opacity('Show results')).toBeLessThan(await opacity('Skip rating'));
@@ -301,8 +285,6 @@ for (const action of ['Show results', 'Skip rating']) test(`${action} is reached
 
   await expect(numbers).not.toHaveClass(/\bblurred\b/);
   await expect(numbers).toBeFocused();
-  await expect(traceLine).toHaveAttribute('d', /^M /);
-  expect(await lineShown(traceLine)).toBe(true);
   for (const n of [1, 2, 3, 4, 5]) await expect(group.getByRole('radio', { name: ratingName(n), exact: true })).toBeDisabled();
   await expect(group.getByRole('radio', { checked: true })).toHaveCount(action === 'Show results' ? 1 : 0);
   await expect(headline(page)).toHaveText(/^\d+:\d\d practiced · \d+% pitch in the target band$/);

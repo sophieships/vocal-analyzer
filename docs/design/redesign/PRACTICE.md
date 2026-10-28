@@ -16,10 +16,10 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 4. **Band and reference ranges.** The band owns the full width. Reference ranges draw only when gender coding is on and also turned on for Practice (Practice's default is off). They appear as an 8 px ramp at the left edge, with words only before a take. One honesty line appears on Idle.
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
 6. **No countdown; voice starts the clock.** Start arms the take ("Ready when you are"). The first voiced frame starts the clock and the exercise contour. Audio from Start onwards is kept.
-7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop the circle sits under the gauge. Space starts and Esc stops; Space is the peek key in Glance. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
+7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop, which has no tab bar, the transport holds the circle and stays at the foot of the window, sticky under the gauge. Space starts and Esc stops; Space is the peek key in Glance. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
 8. **Time in band while running is a growing duration** ("0:58 inside your band"), never a percentage. It shows in Guide only. In Glance and Blind the transport says "Recording" in that slot. The share in band waits for the recap.
 9. **Landscape phone.** The gauge takes the full height on the left, the readout sits in a top strip, and the transport is a vertical rail on the right with Stop at mid-height. The window is 12 s, and the header is hidden while running.
-10. **Live resonance.** It has no band (#662), no status colour, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, and says once: "Live resonance is a rougher estimate, so it has no band." In Both, pitch takes about 60 % of the width.
+10. **Live resonance.** It has no band (#662), no status colour, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, and says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
 11. **Recap order: listen, rate, numbers.**
     - Play is the only filled control until the person rates; Save is secondary until the numbers appear.
     - Before rating, nothing names or previews the numbers: "Your ear goes first. The numbers follow once you've rated." The quiet "Skip to the numbers" link is 13 px, in text.2.
@@ -119,5 +119,12 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 
 - The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
 - Resolved: the tab bar's centre circle reads Practice on Home, Studio and Settings and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079).
+- Shipped with Idle and Running (#1084, part 1), where the canvas left room:
+  - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
+  - The exercise picker stays above the recap; the gauge panel gives the recap its place.
+  - The phone transport stays docked from Start until the recap resolves. The recap's action bar takes its place with the recap work.
+  - The Mic picker names the microphone once the browser shares device names, after the first take's permission. Choosing a device and an idle level wait for the permission explainer.
+  - Peek is hover only for now (decision 5); press-and-hold and Space come with landscape.
+  - The status pill shipped as `.va-status-pill`; the canvas's `.pr-status` is not a class in the app (README.md).
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
 - The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.

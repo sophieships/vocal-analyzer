@@ -71,6 +71,8 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
 // animation frame with the rest of the live render.
 export function ingestExerciseScore(c: PracticeState["contour"], score: Contracts["RealtimePacket"]["exercise"], gatedVoiced: boolean) {
   if (!c.active || !score || score.exercise_id !== c.id) return;
+  c.nowS = score.timestamp_s;
+  c.onPath = gatedVoiced && score.within_target === true && !score.reason;
   // The server computes the verdict from the raw frame, upstream of the
   // client's voicing-onset gate — so a pitch-metric score for a frame the
   // gate refused carries onset-junk F0. Mirror the gate: no verdict

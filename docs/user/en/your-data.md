@@ -42,10 +42,12 @@ Import adds the recordings that aren't already on the device. It never replaces 
 
 ## Delete
 
-- **One recording:** the × beside it in Studio's library, or the delete control on its row on Home. Deleting removes its analysis and audio.
-- **A practice entry:** the delete control on its row in Home's **Recordings**.
+- **One recording:** **⋯** on its row in Studio's library or in Home's **Recordings and practice**, then **Delete recording**. Deleting removes its analysis and audio.
+- **A practice entry:** **⋯** on its row in Home's **Recordings and practice**, then **Delete take**, or **Delete all 4 takes** for a day's takes of one exercise.
 - **The analysis runtime:** remove it under Settings → **Analysis runtime** to free space; the app downloads it again for your next analysis.
 - **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
+
+A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.
 
 If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in Studio; **Delete files** removes them.
 

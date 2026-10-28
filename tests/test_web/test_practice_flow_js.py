@@ -11,7 +11,8 @@ user saw (status line, recap, notes, disabled controls) and what was sent
 patches). Every case runs in a fresh JSDOM.
 
 Siblings: ``test_practice_gauges_js.py`` covers the live gauges and their
-picker, ``test_practice_targets_js.py`` the target bands and
+picker, ``test_practice_take_clock_js.py`` the Transport's clock and time
+inside the band, ``test_practice_targets_js.py`` the target bands and
 ``test_practice_hear_target_js.py`` Hear the target;
 ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
 its Save and Discard; ``test_home_practice_dom.py`` renders the recap and live cockpit
@@ -110,26 +111,17 @@ def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:
     assert flow["installed_runtime_starts_without_asking"] == {"notice": False, "clients": 1}
 
 
-def test_practice_owns_its_status_and_live_dot_once_running(flow) -> None:
+def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
     """Pre-start transport hints show in the status line; once the take runs,
     the client's Studio-preview wording no longer replaces "Listening…". The
-    live dot is idle until the take starts."""
+    transport reads as running only once the take starts."""
     case = flow["startup_window"]
     assert case["preAckStatus"] == "Requesting microphone permission…"
     assert case["running"]["status"] == "Listening…"
     assert case["statusAfterClientHint"] == "Listening…"
-    assert case["idle"]["liveDotIdle"] is True
-    assert case["starting"]["liveDotIdle"] is True
-    assert case["running"]["liveDotIdle"] is False
-
-
-def test_a_new_take_starts_every_counter_and_the_trace_fresh(flow) -> None:
-    case = flow["new_take_starts_every_counter_fresh"]
-    assert case["recap"]["cells"] != ["—", "—"]
-    assert case["recapTrace"], "the finished take drew a trace"
-    assert case["newTake"]["cells"] == ["—", "—"]
-    assert case["newTakeTrace"] == ""
-    assert case["newTake"]["gaugesShown"] is True
+    assert case["idle"]["transportRunning"] is False
+    assert case["starting"]["transportRunning"] is False
+    assert case["running"]["transportRunning"] is True
 
 
 # ── stopping and the recap ─────────────────────────────────────────────────
@@ -214,7 +206,7 @@ def test_an_error_before_any_voice_resets_the_transport(flow) -> None:
     assert after["status"] == "Microphone disconnected."
     assert after["startDisabled"] is False
     assert after["stopDisabled"] is True
-    assert after["liveDotIdle"] is True
+    assert after["transportRunning"] is False
 
 
 def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:

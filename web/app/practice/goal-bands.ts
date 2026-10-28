@@ -1,14 +1,14 @@
 /*
- * The bands a take scores against and the aside that names them: the take's frozen pair while a
- * take runs or its recap pends, the goal profile's otherwise, where each band comes from, and the
- * resonance display unit.
+ * The bands a take scores against and the target line that names the pitch band: the take's
+ * frozen pair while a take runs or its recap pends, the goal profile's otherwise, where the band
+ * comes from, and the resonance display unit.
  */
 import { application } from '../application/bootstrap';
 import { bandReading } from '../band-status';
 import * as L from '../practice-logic';
+import { genderPrefs } from '../gender-prefs';
 import { prefs as P } from '../prefs';
 import { updateBands } from './live-gauges';
-import { resBandText } from './resonance-unit';
 import type { PracticeSurface } from './surface';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -35,20 +35,19 @@ export function takeLoadFailed(state: PracticeState) {
   return state.take ? state.takeTargetLoadFailed : state.targetLoadFailed;
 }
 
-// The aside's goal band and resonance band: a take's frozen pair while it is live or its recap
-// pends, the profile's otherwise; quiet until the first load resolves.
+// The target line's band: a take's frozen band while it is live or its recap pends, the
+// profile's otherwise; quiet until the first load resolves. The profile is named only while
+// Practice's gender coding is on, and a saved Settings override reads as the custom band.
 export function renderTargetAside(state: PracticeState, ui: PracticeUI) {
-  if (!ui.targetText) return;
-  if (!state.take && !state.targetLoaded && !state.targetLoadFailed) return;
+  if (!ui.targetLine) return;
   var bands = takeBands(state), t = state.take?.target;
   var goal = !t ? bands.target : t.goal_low_hz !== null && t.goal_high_hz !== null ? { low: t.goal_low_hz, high: t.goal_high_hz } : null;
-  ui.targetText.textContent = goal
-    ? Math.round(goal.low) + "–" + Math.round(goal.high) + " Hz"
-    : takeLoadFailed(state) ? "Couldn't load" : "Not targeted";
-  ui.resTargetText.textContent = bands.resonanceTarget
-    ? resBandText(bands.resonanceTarget, state.resonanceUnit)
-    : "Not targeted";
-  updateResUnitLabels(state, ui);
+  var prefs = P && P.get ? P.get() : null;
+  ui.targetLine.render({
+    band: goal, loaded: !!state.take || state.targetLoaded, loadFailed: takeLoadFailed(state),
+    custom: prefs?.target_overrides?.pitch?.low != null, profileKey: state.goalProfile,
+    coding: genderPrefs.effective("practice") === true,
+  });
 }
 
 // The live pitch against the take's band by the shared band-status rule. A pitch
@@ -70,48 +69,10 @@ export function resonanceUnit() {
   var prefs = P && P.get ? P.get() : null;
   return (prefs && prefs.display && prefs.display.resonance_unit) || "dispersion_hz";
 }
-// The aside's resonance-target section label names the unit on show.
-function updateResUnitLabels(state: PracticeState, ui: PracticeUI) {
-  if (!ui.resTargetLabel) return;
-  ui.resTargetLabel.textContent = state.resonanceUnit === "vtl_cm"
-    ? "Resonance target · vocal tract length"
-    : "Resonance target · formant dispersion";
-}
-// Re-apply the resonance unit to the already-built DOM after a Settings flip:
-// the gauges' units and band edges, the aside target line and its section label.
-// The live numeral picks up the new unit on the next packet (idle gauges read
-// "—"), so nothing here touches it.
-export function applyResonanceUnit(state: PracticeState, ui: PracticeUI) {
+// Re-apply the resonance unit to the gauges' units and band edges after a Settings flip. The
+// live numeral picks up the new unit on the next packet.
+export function applyResonanceUnit(state: PracticeState) {
   state.gauges.forEach(function (g) { g.updateBand(); });
-  updateResUnitLabels(state, ui);
-  if (ui.resTargetText) {
-    ui.resTargetText.textContent = state.resonanceTarget
-      ? resBandText(state.resonanceTarget, state.resonanceUnit) : "Not targeted";
-  }
-}
-
-// Where each band actually comes from: a saved Settings override ("your
-// custom band") or the goal profile's reference band, named. Honest
-// provenance — the bands here never derive from a single reading.
-var PROFILE_LABELS: Record<string, string> = {
-  feminine_reference: "feminine reference",
-  masculine_reference: "masculine reference",
-  androgynous_reference: "androgynous reference",
-  custom_tracking_only: "tracking-only",
-};
-
-function provenanceText(overridden: boolean, profileKey?: string) {
-  if (overridden) return "your custom band";
-  var label = profileKey ? PROFILE_LABELS[profileKey] : undefined;
-  return label ? "from your " + label + " profile" : "from your goal profile";
-}
-
-export function updateProvenance(state: PracticeState, ui: PracticeUI) {
-  if (!ui.pitchProvenance) return;
-  var prefs = P && P.get ? P.get() : null;
-  var overrides = (prefs && prefs.target_overrides) || {};
-  ui.pitchProvenance.textContent = provenanceText(overrides.pitch?.low != null, state.goalProfile);
-  ui.resProvenance.textContent = provenanceText(!!overrides.resonance, state.goalProfile);
 }
 
 export function loadTarget(surface: PracticeSurface) {

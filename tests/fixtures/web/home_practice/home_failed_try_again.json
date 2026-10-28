@@ -40,7 +40,7 @@
   ],
   "steps": [
     {
-      "click": "[data-failed-id='e1'] button[aria-label='Try again kitchen-test.wav']"
+      "click": "[data-errored-id='e1'] button[aria-label='Try again kitchen-test.wav']"
     }
   ]
 }
