@@ -144,4 +144,39 @@
   .va-contour-strip__dot {
     fill: var(--contour-hue);
   }
+
+  /* The aside's goal band and this exercise's target, with where the target's anchor comes from. */
+  .va-target-provenance {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+  }
+  .va-target-provenance[hidden] {
+    display: none;
+  }
+  .va-target-provenance__list {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-target-provenance__label {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-target-provenance__label + .va-target-provenance__value + .va-target-provenance__label {
+    margin-top: var(--space-3);
+  }
+  .va-target-provenance__value {
+    color: var(--text-1);
+    font: var(--text-body);
+    font-weight: 600;
+  }
+  .va-target-provenance__anchor,
+  .va-target-provenance__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
 }

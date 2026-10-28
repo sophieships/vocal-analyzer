@@ -101,8 +101,7 @@ component family or surface part (`controls.css`, `practice-recap.css`), under
   `.btn-amber`; every other action is `.btn-ghost`.
 - **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
 - **Settings controls:** `.set-row`, `.set-label`, `.set-help`, `.num`, `.to`,
-  `.switch` (toggle), `.seg` (segmented control), `.sel` (select),
-  `.reset-link`.
+  `.switch` (toggle), `.seg` (segmented control), `.sel` (select).
 - **Customize (edit mode):** `body.editing` gates `.blk-tools` (`.th` drag
   handle, `.hx` hide) and `.add-block`.
 
