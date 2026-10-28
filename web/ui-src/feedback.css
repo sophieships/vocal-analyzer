@@ -49,6 +49,12 @@
   .va-notice--error .va-notice__body {
     color: var(--error-ink);
   }
+  .va-notice__controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+  }
   .va-notice__body ul {
     display: grid;
     gap: var(--space-1);
@@ -199,6 +205,30 @@
   .va-sheet__body {
     color: var(--text-2);
     font: var(--text-body);
+  }
+  /* Stacked actions, the Primary first: the microphone explainer and the download consent. */
+  .va-sheet__actions {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+  /* The consent's facts: each label beside its value. */
+  .va-consent__facts {
+    display: grid;
+    gap: var(--space-2-5);
+    padding: var(--space-4);
+    background: var(--surface-2);
+  }
+  .va-consent__facts > div {
+    display: grid;
+    grid-template-columns: 6rem 1fr;
+    gap: var(--space-3);
+  }
+  .va-consent__facts dt {
+    color: var(--text-2);
+  }
+  .va-consent__facts dd {
+    margin: 0;
   }
   .va-confirm__actions {
     display: flex;

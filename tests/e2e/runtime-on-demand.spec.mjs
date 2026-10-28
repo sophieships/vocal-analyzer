@@ -43,20 +43,28 @@ test('opening Home and Practice requests no runtime file, and Start downloads th
     await expect.poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count()).toBeGreaterThan(1);
     expect(runtimeRequests.list()).toEqual([]);
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    // Start discloses the download with the size its manifest gives, and requests only the manifest.
-    const notice = page.getByRole('region', { name: 'Analysis runtime download' });
-    await expect(notice).toContainText('Analyzing your voice needs the analysis runtime');
-    await expect(notice).toContainText('Your recordings are analyzed in this browser and saved on this device; they are not uploaded.');
-    await expect(notice).toContainText(/pitch .* resonance .* expressiveness/);
+    // Start opens the consent sheet with the size its manifest gives, and requests only the manifest.
+    const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
     const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + asset.size_bytes, 0);
-    await expect(notice.locator('data')).toHaveAttribute('value', String(size));
+    // The fixture runtime is a few kilobytes; the sheet rounds it as Settings does.
+    expect(size).toBeGreaterThan(1000);
+    expect(size).toBeLessThan(10_000);
+    await expect(sheet.locator('dl > div').first()).toHaveText(`Size${(size / 1000).toFixed(1)} KB, once`);
+    await expect(sheet).toContainText('Your voice is measured on this device. Nothing is uploaded.');
+    await expect(sheet).toContainText('Measuring pitch, resonance and expressiveness');
+    await expect(sheet.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
-    await expect(page.getByText('Listening…')).toHaveCount(0);
-    await notice.getByRole('button', { name: 'Download and start' }).click();
-    await expect(page.getByText('Listening…')).toBeVisible();
-    await expect(notice).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Download and continue' }).click();
+    await expect(sheet).toHaveCount(0);
+    // After the download Practice is Ready again: the microphone waits for the next Start.
+    await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0);
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
+    await expect(page.getByText('Listening…')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(sheet).toHaveCount(0);
   } finally {
     await server.close();
   }
@@ -73,9 +81,8 @@ test('a saved report on a device without the runtime opens only after the user a
     await page.evaluate(() => { location.hash = '#studio'; });
     const row = name => page.getByRole('region', { name: 'Library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1.wav').click();
-    const notice = page.getByRole('region', { name: 'Analysis runtime download' });
-    await expect(notice).toContainText('Analyzing your voice needs the analysis runtime');
-    await expect(notice.getByRole('button', { name: 'Download and open' })).toBeFocused();
+    const notice = page.getByRole('dialog', { name: 'Download the analyzer once?' });
+    await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
     // Not now leaves the page saying so, with a way to ask again, and Back returns to the library.
@@ -91,7 +98,7 @@ test('a saved report on a device without the runtime opens only after the user a
     await expect(page).toHaveURL(/#studio$/);
     await row('take-2.wav').click();
     await expect(declined).toHaveCount(0);
-    await notice.getByRole('button', { name: 'Download and open' }).click();
+    await notice.getByRole('button', { name: 'Download and continue' }).click();
     await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2.wav');
     await expect(page.locator('#transport-title')).toHaveText('take-2.wav');
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);

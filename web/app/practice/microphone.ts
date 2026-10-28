@@ -137,7 +137,7 @@ export function createMicrophone(host: {
         content: [
           el('h2', { class: 'va-sheet__title', text: 'Practice listens through your microphone' }),
           el('p', { class: 'va-sheet__body', text: 'Your browser asks next. Practice uses the microphone only while this page is open. ' + audioPrivacy() }),
-          el('div', { class: 'va-mic-sheet__actions', children: [allow, button({ label: 'Not now', kind: 'quiet', onPress: () => sheet.close() })] }),
+          el('div', { class: 'va-sheet__actions', children: [allow, button({ label: 'Not now', kind: 'quiet', onPress: () => sheet.close() })] }),
         ] });
     });
   }

@@ -12,8 +12,8 @@ import type { PracticeState, PracticeUI } from './types';
 export interface LibraryLoaderHost {
   state: PracticeState;
   ui: PracticeUI;
-  /** Asks before downloading the analysis runtime; `verb` names the action on the agree button. */
-  confirmDownload(verb: string): Promise<boolean>;
+  /** True when the list may use the analysis runtime. Never asks: Start asks (take-start.ts). */
+  runtimeUsable(): Promise<boolean>;
   updateExerciseInfo(): void;
   applyActiveStage(): void;
 }
@@ -44,9 +44,9 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     var request = ++exercisesRequest;
     if (fullReloadInFlight) keepPlan = false;
     fullReloadInFlight = !keepPlan;
-    // With saved recordings on a device without the runtime, the list needs
-    // the runtime download, so opening Practice asks first.
-    exercisesLatest = application.getExercises(function () { return host.confirmDownload("practice"); }).then(function (data): Promise<void> | void {
+    // With saved recordings on a device without the runtime, the list needs the
+    // runtime download, so it stays empty until Start's consent downloads it.
+    exercisesLatest = application.getExercises(function () { return host.runtimeUsable(); }).then(function (data): Promise<void> | void {
       if (request !== exercisesRequest) return exercisesLatest;
       fullReloadInFlight = false;
       state.libraryProfile = structuredClone(data.profile);

@@ -179,7 +179,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     device: createDeviceOperations({store, packages, release, watchRuntimeDownload: listener => {
       downloadListeners.add(listener);
       return () => downloadListeners.delete(listener);
-    }}),
+    }, downloadRuntime: async () => { (await acquireRuntime()).release(); }}),
     dispose: () => {store.close(); takes.close();},
   };
 }

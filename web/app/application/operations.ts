@@ -46,9 +46,9 @@ export interface ApplicationOperations {
   getTargets(): Promise<Contracts['Targets']>;
   /**
    * The browser build builds a library from saved recordings with the analysis runtime; when that
-   * would download it, `confirmDownload` asks first and a refusal rejects with `CANCELLED`.
+   * needs the runtime, `runtimeUsable` says whether it may be used, and false rejects with `CANCELLED`.
    */
-  getExercises(confirmDownload: () => Promise<boolean>): Promise<Contracts['ExerciseLibrary']>;
+  getExercises(runtimeUsable: () => Promise<boolean>): Promise<Contracts['ExerciseLibrary']>;
   listPracticeRecords(): Promise<Contracts['PracticeRecordList']>;
   createPracticeRecord(
     record: Contracts['PracticeRecordCreate'],

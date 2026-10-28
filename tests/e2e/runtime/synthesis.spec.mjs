@@ -22,7 +22,7 @@ test('Practice plays the target sketch once the runtime download is agreed', asy
   expect(runtimeRequests).toEqual([]);
 
   await vowels.getByRole('button', { name: 'ee', exact: true }).click();
-  await agreeToRuntimeDownload(page, 'hear the target', audio.and(page.locator('[src^="blob:"]')));
+  await agreeToRuntimeDownload(page, audio.and(page.locator('[src^="blob:"]')));
 
   await expect(audio).toHaveAttribute('src', /^blob:/);
   const seconds = await audio.evaluate(element => new Promise((resolve, reject) => {

@@ -295,8 +295,8 @@ function deletePracticeRows(records: M.PracticeRecord[], label: string) {
 
 // The first analysis on a device downloads the analysis runtime, so an upload
 // or a retry asks first.
-function homeRuntimeAgreed(verb: string) {
-  return confirmRuntimeDownload("home", function (notice) { runtimeNoticeHost().appendChild(notice); }, verb);
+function homeRuntimeAgreed() {
+  return confirmRuntimeDownload(function (notice) { runtimeNoticeHost().appendChild(notice); });
 }
 
 // Try again for one row or a batch's failures. Each job that starts again
@@ -305,7 +305,7 @@ function homeRuntimeAgreed(verb: string) {
 function tryAgainJobs(failed: J.FailedJob[]) {
   failed.forEach(function (job) { state.retryBusy[job.id] = true; delete state.retryErrors[job.id]; });
   paint();
-  uploadQueue.tryAgain(failed, function () { return homeRuntimeAgreed("retry"); }).catch(function (err) {
+  uploadQueue.tryAgain(failed, function () { return homeRuntimeAgreed(); }).catch(function (err) {
     var message = "Couldn't start the analysis again: " + errorMessage(err);
     failed.forEach(function (job) {
       var entry = uploadQueue.jobs.get(job.id);
@@ -1012,7 +1012,7 @@ function recorded(sessionsLoaded: Promise<unknown>) {
 }
 
 // ── multi-file upload + background queue + live refresh ────────────────────
-// Holds the runtime download disclosure above the page, outside the content
+// Holds the runtime download's notice above the page, outside the content
 // that each render rebuilds.
 function runtimeNoticeHost() {
   var host = view.querySelector<HTMLElement>("#home-runtime-notice");
@@ -1025,7 +1025,7 @@ function runtimeNoticeHost() {
 
 // The first analysis on a device downloads the analysis runtime, so an upload asks first.
 function uploadFiles(files: FileList | File[]) {
-  void uploadQueue.upload(files, function () { return homeRuntimeAgreed("analyze"); });
+  void uploadQueue.upload(files, function () { return homeRuntimeAgreed(); });
 }
 
 // Records a failure this visit learned about, so the list names it once and,

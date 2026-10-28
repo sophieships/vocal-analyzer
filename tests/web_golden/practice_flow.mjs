@@ -17,13 +17,10 @@
 // home_render.mjs (Home/Practice DOM rendered from seeded state) and
 // practice_watcher.mjs (the saved-analysis SSE watcher).
 
-import { IDBFactory } from "fake-indexeddb";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { defaultBootBodies } from "./boot-fetch.mjs";
 import {
-  GUIDED_EXERCISES,
-  SAVED_REPORT,
   closeWindow,
   runCases,
   deferred,
@@ -44,6 +41,7 @@ import { GAUGE_CASES } from "./practice_flow_gauge_cases.mjs";
 import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
 import { HEAR_TARGET_CASES } from "./practice_flow_hear_target_cases.mjs";
 import { RUNNING_CASES } from "./practice_flow_running_cases.mjs";
+import { RUNTIME_CONSENT_CASES } from "./practice_flow_runtime_consent_cases.mjs";
 import { SESSION_CASES } from "./practice_flow_session_cases.mjs";
 import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
@@ -57,6 +55,7 @@ const CASES = {
   ...GOAL_CASES,
   ...HEAR_TARGET_CASES,
   ...RUNNING_CASES,
+  ...RUNTIME_CONSENT_CASES,
   ...SESSION_CASES,
   ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
@@ -77,69 +76,6 @@ const CASES = {
       hasExercise: "exercise" in options.config,
       metrics: options.config.enabled_metrics,
       finalize: options.finalize,
-    };
-  },
-
-  // A device reports the runtime download it would need; Start asks before
-  // a take can begin, and asks no more once the user agreed.
-  async runtime_download_disclosure() {
-    const ctx = await boot();
-    const doc = ctx.window.document;
-    const sizes = [];
-    ctx.M.installDevice({ runtimeDownloadSize: async () => { sizes.push(1); return 22_400_000; } });
-    const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
-    const button = (label) => [...notice().querySelectorAll("button")].find((b) => b.textContent === label);
-    await ctx.click(ctx.ui.transportBtn);
-    const asked = {
-      text: notice().textContent,
-      focused: doc.activeElement.textContent,
-      clients: ctx.clients.length,
-    };
-    await ctx.click(button("Not now"));
-    const declined = { notice: notice() !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
-    await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(button("Download and start"));
-    const agreed = { notice: notice() !== null, clients: ctx.clients.length, startDisabled: ctx.ui.transportBtn.disabled };
-    ctx.client.cb.onStopped(null);
-    await drain();
-    // The download is still running (the size is unchanged), but the user already agreed.
-    await ctx.click(ctx.ui.transportBtn);
-    return { asked, declined, agreed, again: { notice: notice() !== null, clients: ctx.clients.length }, checks: sizes.length };
-  },
-
-  // A question left open in Practice does not hide Home's: an upload there
-  // shows its own notice, and agreeing there answers both.
-  async runtime_download_asked_on_two_pages() {
-    const ctx = await boot({ ops: { startAnalysis: () => Promise.resolve({ job_id: "job-upload" }) } });
-    const doc = ctx.window.document;
-    ctx.M.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-    const notices = () => [...doc.querySelectorAll('[aria-label="Analysis runtime download"]')];
-    await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
-    const practiceNotices = notices().length;
-    await ctx.navigate("home");
-    const input = doc.querySelector('#home-view input[type="file"]');
-    const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
-    Object.defineProperty(input, "files", { value: [file] });
-    input.dispatchEvent(new ctx.window.Event("change"));
-    await drain();
-    const homeNotice = notices().find((n) => doc.getElementById("home-view").contains(n));
-    const beforeAgree = { notices: notices().length, homeShown: shown(homeNotice), uploads: ctx.callsOf("startAnalysis").length };
-    await ctx.click([...homeNotice.querySelectorAll("button")].find((b) => b.textContent === "Download and analyze"));
-    return {
-      practiceNotices, beforeAgree,
-      after: { notices: notices().length, uploads: ctx.callsOf("startAnalysis").length, clients: ctx.clients.length },
-    };
-  },
-
-  // An installed runtime needs no download, so Start begins the take at once.
-  async installed_runtime_starts_without_asking() {
-    const ctx = await boot();
-    ctx.M.installDevice({ runtimeDownloadSize: async () => 0 });
-    await ctx.click(ctx.ui.transportBtn);
-    return {
-      notice: ctx.window.document.querySelector('[aria-label="Analysis runtime download"]') !== null,
-      clients: ctx.clients.length,
     };
   },
 
@@ -262,61 +198,6 @@ const CASES = {
       afterStale, secondStops: second.stops, clients: ctx.clients.length,
       deletes: ctx.callsOf("deleteSession"),
     };
-  },
-
-  // Saved recordings on a device without the analysis runtime, as a backup
-  // import leaves them: opening Practice asks before the exercise list
-  // downloads the runtime, Start asks the same question for the take, "Not
-  // now" leaves free practice, and agreeing at Start builds the list.
-  async saved_recordings_ask_before_practice_downloads_the_runtime() {
-    const libraries = [];
-    const ctx = await boot({
-      application: async (M, window) => {
-        const files = new Map();
-        const store = await M.openBrowserStore({
-          indexedDB: new IDBFactory(), channel: null, locks: null,
-          blobs: {
-            async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
-            async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
-          },
-        });
-        // The store accepts only plain objects of the page's realm, and the
-        // harness's structuredClone (Node's) returns objects of Node's realm.
-        const nodeClone = window.structuredClone;
-        window.structuredClone = (value) => window.JSON.parse(JSON.stringify(value));
-        const provenance = { settings: {}, config: { goal_profile: "feminine" }, profile: { key: "feminine" }, runtime: { id: "praat", version: "1" }, models: [] };
-        await store.createJob({ id: "one", status: "queued" }, new window.Blob(["recording"], { type: "audio/wav" }), provenance);
-        const claim = await store.claimJob("one", "tab");
-        await store.completeJob("one", claim.generation, "tab", {
-          id: "one", filename: "voice.wav", label: null, timestamp: "2026-09-22T00:00:00Z", has_audio: true, result: SAVED_REPORT,
-        });
-        await store.putSetting("app-config", window.JSON.parse('{"goal_profile_chosen": true}'));
-        window.structuredClone = nodeClone;
-        M.installDevice({ runtimeDownloadSize: async () => 22_400_000 });
-        const unused = async () => { throw new Error("no analysis in this case"); };
-        return M.createBrowserApplication({
-          store,
-          identity: { id: "absent-runtime", version: "1" },
-          runtime: { analyze: unused, presentReport: unused, cancel() {}, dispose() {} },
-          exercises: async (reports) => { libraries.push(reports.length); return GUIDED_EXERCISES; },
-        });
-      },
-    });
-    await drain();
-    const doc = ctx.window.document;
-    const notice = () => doc.querySelector('[aria-label="Analysis runtime download"]');
-    const buttons = () => (notice() ? [...notice().querySelectorAll("button")].map((b) => b.textContent) : []);
-    const button = (label) => [...notice().querySelectorAll("button")].find((b) => b.textContent === label);
-    const exercises = () => ctx.ui.exerciseSelect.options.length - 1;
-    const opened = { notice: notice() !== null, buttons: buttons(), libraries: [...libraries], exercises: exercises() };
-    await ctx.click(ctx.ui.transportBtn);
-    const startAsked = { notices: doc.querySelectorAll('[aria-label="Analysis runtime download"]').length, buttons: buttons(), clients: ctx.clients.length };
-    await ctx.click(button("Not now"));
-    const declined = { notice: notice() !== null, libraries: [...libraries], exercises: exercises(), clients: ctx.clients.length };
-    await ctx.click(ctx.ui.transportBtn);
-    await ctx.click(button("Download and start"));
-    await drain();
-    return { opened, startAsked, declined, agreed: { libraries, exercises: exercises(), clients: ctx.clients.length } };
   },
 
   async loader_holds_until_targets_settle() {

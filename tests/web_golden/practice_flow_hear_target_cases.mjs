@@ -7,6 +7,7 @@ import { defaultBootBodies } from "./boot-fetch.mjs";
 import {
   boot, deferred, drain, playing, shown, sketchResult, sketchView, synthesisCapabilities, text, warnLogs,
 } from "./practice_flow_fixture.mjs";
+import { consentButton } from "./runtime_consent_fixture.mjs";
 
 export const HEAR_TARGET_CASES = {
   async hear_the_target_renders_each_vowel_and_locks_during_a_take() {
@@ -44,7 +45,8 @@ export const HEAR_TARGET_CASES = {
   async hear_the_target_asks_before_the_browser_runtime_downloads() {
     const run = async (installed) => {
       let renders = 0;
-      const device = { runtimeInstalled: async () => installed.now, runtimeDownloadSize: async () => (installed.now ? 0 : 22_400_000) };
+      const device = { runtimeInstalled: async () => installed.now, runtimeDownloadSize: async () => (installed.now ? 0 : 22_400_000),
+        watchRuntimeDownload: () => () => {}, downloadRuntime: async () => { installed.now = true; } };
       const ctx = await boot({
         application: async (M) => { M.installDevice(device); return M.application; },
         ops: {
@@ -53,16 +55,15 @@ export const HEAR_TARGET_CASES = {
         },
       });
       await drain();
-      const notice = () => ctx.window.document.querySelector('[aria-label="Analysis runtime download"]');
-      const view = () => ({ ...sketchView(ctx), notice: notice() !== null, requests: ctx.callsOf("synthesizeSketch").length });
-      return { ctx, notice, view };
+      const view = () => ({ ...sketchView(ctx), notice: ctx.window.document.querySelector(".va-consent") !== null, requests: ctx.callsOf("synthesizeSketch").length });
+      return { ctx, view };
     };
 
     const fresh = await run({ now: false });
     const freshOpened = fresh.view();
     await fresh.ctx.click(fresh.ctx.ui.sketchButtons.i);
     const freshAsked = fresh.view();
-    await fresh.ctx.click([...fresh.notice().querySelectorAll("button")].find((b) => b.textContent === "Download and hear the target"));
+    await fresh.ctx.click(consentButton(fresh.ctx.window.document, "Download and continue"));
     await drain();
     const freshAgreed = fresh.view();
 

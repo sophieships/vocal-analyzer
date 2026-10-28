@@ -6,7 +6,7 @@
 // and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, site } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, site, startAfterRuntimeDownload } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -64,7 +64,7 @@ for (const size of [100, 200]) {
 
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole('button', { name: 'Start', exact: true }).click();
-      await agreeToRuntimeDownload(page, 'start', page.getByRole('button', { name: 'Stop', exact: true }));
+      await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
       await expect(page.getByText('Listening…')).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectReadoutTogether(page, theme);
