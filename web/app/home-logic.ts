@@ -127,6 +127,26 @@ function outside(value: number, band: { low: number; high: number }) {
 }
 
 /**
+ * The change since the previous recording as distance to the band, without the recording it is
+ * since: "21 Hz toward your band", "4 Hz further from your band", "moved inside", "steady".
+ * Without a band it is the raw change ("11 Hz higher"). Null without both values.
+ */
+function deltaChange(read: MetricRead): { kind: DeltaKind; change: string } | null {
+  if (read.value == null || read.prior == null) return null;
+  if (!read.band) {
+    var raw = distanceText(Math.abs(read.value - read.prior), read.unit);
+    return { kind: 'plain', change: raw ? raw + (read.value > read.prior ? ' higher' : ' lower') : 'steady' };
+  }
+  var now = outside(read.value, read.band), before = outside(read.prior, read.band);
+  if (now === 0 && before > 0) return { kind: 'inside', change: 'moved inside' };
+  var moved = distanceText(Math.abs(before - now), read.unit);
+  if (!moved) return { kind: 'steady', change: 'steady' };
+  return now < before
+    ? { kind: 'toward', change: moved + ' toward your band' }
+    : { kind: 'away', change: moved + ' further from your band' };
+}
+
+/**
  * The change since the previous recording, as distance to the band: "21 Hz toward your band
  * since last time", "4 Hz further from your band since last time", "moved inside since last
  * time", "steady since last time". Without a band it is the raw change in plain words ("11 Hz
@@ -134,24 +154,28 @@ function outside(value: number, band: { low: number; high: number }) {
  * without both values.
  */
 export function deltaWords(read: MetricRead, since = 'last time'): { kind: DeltaKind; text: string } | null {
-  if (read.value == null || read.prior == null) return null;
-  if (!read.band) {
-    var change = distanceText(Math.abs(read.value - read.prior), read.unit);
-    return { kind: 'plain', text: change
-      ? change + (read.value > read.prior ? ' higher' : ' lower') + ' than ' + since
-      : 'steady since ' + since };
-  }
-  var now = outside(read.value, read.band), before = outside(read.prior, read.band);
-  if (now === 0 && before > 0) return { kind: 'inside', text: 'moved inside since ' + since };
-  var moved = distanceText(Math.abs(before - now), read.unit);
-  if (!moved) return { kind: 'steady', text: 'steady since ' + since };
-  return now < before
-    ? { kind: 'toward', text: moved + ' toward your band since ' + since }
-    : { kind: 'away', text: moved + ' further from your band since ' + since };
+  var delta = deltaChange(read);
+  if (!delta) return null;
+  var raw = delta.kind === 'plain' && delta.change !== 'steady';
+  return { kind: delta.kind, text: delta.change + (raw ? ' than ' : ' since ') + since };
 }
 
 function listText(names: string[]) {
   return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+
+/** Items with the same key, in the order each key first appears. */
+function grouped<T extends { metric: HomeMetric }>(items: T[], key: (item: T) => string): T[][] {
+  var groups = new Map<string, T[]>();
+  items.forEach(item => {
+    var at = key(item);
+    groups.set(at, [...(groups.get(at) || []), item]);
+  });
+  return [...groups.values()];
+}
+
+function names(group: Array<{ metric: HomeMetric }>) {
+  return listText(group.map(item => item.metric));
 }
 
 /**
@@ -169,16 +193,11 @@ export function headline(reads: MetricRead[]): string | null {
     return 'Your ' + named.map((read, i) => read.metric + (i ? ' ' : ' was ')
       + valueText(read.value as number, read.unit)).join(' and your ') + '.';
   }
-  var groups: Array<{ phrase: string; names: string[] }> = [];
-  banded.forEach(read => {
-    var phrase = bandStatusText(read.status as BandStatus, read.unit);
-    var group = groups.find(g => g.phrase === phrase);
-    if (group) group.names.push(read.metric);
-    else groups.push({ phrase: phrase, names: [read.metric] });
-  });
+  var phrased = banded.map(read => ({ metric: read.metric, phrase: bandStatusText(read.status as BandStatus, read.unit) }));
+  var groups = grouped(phrased, item => item.phrase);
   var together = groups.length === 1 && banded.length > 1 ? (banded.length === 2 ? ' both' : ' all') : '';
-  var text = groups.map(g => 'your ' + listText(g.names) + together + ' sat '
-    + (g.names.length > 1 ? g.phrase.replace(/your band$/, 'your bands') : g.phrase)).join('; ');
+  var text = groups.map(g => 'your ' + names(g) + together + ' sat '
+    + (g.length > 1 ? g[0].phrase.replace(/your band$/, 'your bands') : g[0].phrase)).join('; ');
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }
 
