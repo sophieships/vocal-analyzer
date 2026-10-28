@@ -9,6 +9,7 @@ import * as SP from '../session-plan-logic';
 import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
 import { takeBands, takeLoadFailed } from './goal-bands';
+import { endWithoutVoice, showInterruption, type TakeInterruption } from './interruptions';
 import { recapNumbers } from './recap-numbers';
 import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
@@ -16,7 +17,9 @@ import type { PracticeSurface } from './surface';
 import { persistExposure, resetTransport, showRecap, syncTransport } from './transport';
 import type { Exercise, PracticeState, Recap } from './types';
 
-export async function finishSession(surface: PracticeSurface, notice = "Stopped.") {
+// A take that ended without Stop shows its interruption before the recap; one that heard no
+// voice ends without a recap. `status` is the status line's message once the take has ended.
+export async function finishSession(surface: PracticeSurface, interruption?: TakeInterruption, status = "Stopped.") {
   const { state, run } = surface;
   run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), surface.fading.forcedFeedback()) || "guide";
   state.finishing = true;
@@ -91,12 +94,17 @@ export async function finishSession(surface: PracticeSurface, notice = "Stopped.
   }
   state.heldJobId = null;
   run.endingFeedback = null;
-  resetTransport(surface, writeError ? errorMessage(writeError) : notice);
+  resetTransport(surface, writeError ? errorMessage(writeError) : status);
+  if (!summary.sampleCount) {
+    await endWithoutVoice(surface);
+    return;
+  }
 
   const recap = state.lastSummary;
   armRecapPlayer(surface, recap);
-  fillRecap(surface, recap, takeExercise || null, durationS, summary, stageKind);
-  showRecap(surface);
+  fillRecap(surface, recap, takeExercise || null, durationS, stageKind);
+  if (interruption) showInterruption(surface, interruption);
+  else showRecap(surface);
 }
 
 // Listen-back player: point it at the held take's audio, or hide it when
@@ -137,7 +145,7 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
 
 // Fresh recap: the numbers, the headline's share in the band among them, wait for the ear.
 function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
-  summary: ReturnType<typeof L.summarize>, stageKind: ReturnType<typeof activeStageKind>) {
+  stageKind: ReturnType<typeof activeStageKind>) {
   const { state, ui } = surface;
   const numbers = recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), clock(state.voicedS) ?? "0:00", takeBands(state));
   surface.decision.resetRatingGate((clock(durationS) ?? "0:00") + " practiced", numbers.share, numbers.render);
@@ -148,23 +156,16 @@ function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercis
   });
   ui.takeQualityNote.textContent = quality.reason || "";
   ui.takeQualityNote.style.display = quality.reason ? "" : "none";
-  // A session with no voiced audio is nothing worth logging — show the recap
-  // but hide Save so an empty/aborted take can't enter the practice log.
-  // Discard, then the only way on, becomes the primary action. A poor take
-  // that had voice makes Try again the primary action and keeps Save.
-  var voicedTake = summary.sampleCount > 0;
-  var retryFirst = voicedTake && quality.kind !== "fine";
-  ui.saveBtn.style.display = voicedTake ? "" : "none";
+  // A poor take makes Try again the primary action and keeps Save.
+  var retryFirst = quality.kind !== "fine";
   ui.tryAgainBtn.style.display = retryFirst ? "" : "none";
   ui.saveBtn.classList.toggle("btn-amber", !retryFirst);
   ui.saveBtn.classList.toggle("btn-ghost", retryFirst);
-  ui.discardBtn.classList.toggle("btn-amber", !voicedTake);
-  ui.discardBtn.classList.toggle("btn-ghost", voicedTake);
   ui.saveBtn.disabled = false;
   ui.discardBtn.disabled = false;
   ui.tryAgainBtn.disabled = false;
   // The "moves you to the next stage" hint only applies inside a guided ladder.
-  ui.saveHint.style.display = stageKind && summary.sampleCount > 0 ? "" : "none";
+  ui.saveHint.style.display = stageKind ? "" : "none";
   ui.saveError.style.display = "none";
   for (const nodes of registry.collect('recapNodes', recap, state.take)) {
     surface.slots.recapHeadline.append(...(nodes?.headline || []));

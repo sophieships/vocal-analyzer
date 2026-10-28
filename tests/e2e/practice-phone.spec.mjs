@@ -10,7 +10,7 @@ import { skipWithoutFileSystem } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 // The first live gauge lies wholly inside the viewport and the page has not scrolled.

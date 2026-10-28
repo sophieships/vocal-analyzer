@@ -1,0 +1,150 @@
+/*
+ * Practice's microphone and interruptions (SYSTEM-STATES.md §4, PRACTICE.md "One primary action,
+ * by screen"): the Mic picker with its idle level, the explainer sheet's buttons, the recovery page
+ * in place of the gauge, the take's notices and the recap and interruption action bar.
+ * Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* — Mic picker: the name over a native select, and the idle input level under it — */
+  .va-mic {
+    display: grid;
+    gap: var(--space-1);
+    color: var(--text-2);
+    font-size: 0.85rem;
+  }
+  .va-mic__main {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 44px;
+  }
+  .va-mic__select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .va-mic__main:has(.va-mic__select:not([hidden])) {
+    color: var(--text-1);
+    text-decoration: underline;
+    text-underline-offset: var(--underline-offset, 3px);
+  }
+  .va-mic__main:has(:focus-visible) {
+    outline: 2px solid var(--focus, var(--accent-ink));
+    outline-offset: 4px;
+    border-radius: var(--va-radius-sm);
+  }
+  .va-mic__level {
+    display: block;
+    width: 100%;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .va-mic__level[hidden] {
+    display: none;
+  }
+  .va-mic__fill {
+    display: block;
+    width: 0%;
+    height: 100%;
+    background: var(--text-2);
+  }
+  .va-mic-sheet__actions {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+  }
+
+  /* — The take's notices, at the top of the content column — */
+  .va-practice__notices {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-practice__notices:empty {
+    display: none;
+  }
+  .va-practice__notices .va-notice:focus {
+    outline: none;
+  }
+  .va-practice__notices .va-notice:focus-visible {
+    outline: 2px solid var(--focus, var(--accent-ink));
+    outline-offset: 2px;
+  }
+
+  /* — The recovery page takes the gauge's place while the microphone is blocked or missing — */
+  .va-practice:not([data-mic-problem]) .va-mic-recovery,
+  .va-practice[data-mic-problem] :is(.va-practice__panel, .va-exercise-picker) {
+    display: none;
+  }
+  .va-mic-recovery {
+    display: grid;
+    gap: var(--space-4);
+    font-family: var(--va-font-sans);
+  }
+  .va-mic-recovery__heading {
+    color: var(--text-1);
+    font: 600 1.25rem / 1.3 var(--va-font-sans);
+  }
+  .va-mic-recovery__steps {
+    display: grid;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: step;
+    color: var(--text-1);
+  }
+  .va-mic-recovery__steps li {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: var(--space-3);
+    align-items: start;
+    counter-increment: step;
+  }
+  .va-mic-recovery__steps li::before {
+    content: counter(step);
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  /* — An interrupted take: the gauge stays, dimmed at its last state, behind the notice — */
+  .va-practice[data-interrupted="take"] .gauge-zone {
+    opacity: 0.4;
+  }
+
+  /* — Recap and interruption action bar: the tab bar's place on phones; desktop puts the
+       actions on the notice — */
+  .va-action-bar {
+    display: none;
+  }
+  @media (max-width: 639px) {
+    .va-action-bar {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      gap: var(--space-2);
+      padding: var(--space-4) 16px calc(var(--space-4) + env(safe-area-inset-bottom));
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+    }
+    #practice-view:has(.va-action-bar) {
+      z-index: 11;
+    }
+    #practice-view:has(.va-action-bar) .va-transport,
+    .va-practice[data-interrupted="take"] .va-practice__notices .va-notice__actions {
+      display: none;
+    }
+  }
+}

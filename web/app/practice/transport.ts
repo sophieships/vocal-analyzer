@@ -55,8 +55,19 @@ export function syncTransport(surface: PracticeSurface) {
   if (state.running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
   shell.setHeaderSlot(state.running && window.location.hash === "#practice" ? ui.runningHeader.root : null);
   takeActivity.set(state.running || state.starting);
+  // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
+  surface.microphone.follow(!docked);
   surface.targetSketch.render();
   registry.call('onTransportSync', state);
+}
+
+// The circle reads Try again after the browser refused the microphone or a take heard no voice
+// (the Design System's Action circle), on the tab bar on phones and in the transport on desktop.
+export function setStartLabel(surface: PracticeSurface, label: 'Start' | 'Try again') {
+  const { ui } = surface;
+  ui.startCircle = { ...ui.startCircle, label };
+  shell.setActionCircle(ui.startCircle);
+  ui.transport.setIdleLabel(label);
 }
 
 // Wipe one take's story off the session panel: tallies, samples, trace, and

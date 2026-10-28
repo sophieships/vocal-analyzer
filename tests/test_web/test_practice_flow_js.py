@@ -15,9 +15,11 @@ picker, ``test_practice_take_clock_js.py`` the Transport's clock and time
 inside the band, ``test_practice_targets_js.py`` the target bands and
 ``test_practice_hear_target_js.py`` Hear the target;
 ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
-its Save and Discard; ``test_home_practice_dom.py`` renders the recap and live cockpit
-from seeded state; ``test_practice_watcher_js.py`` covers the saved-analysis
-watcher's reconnect and probe outcomes.
+its Save and Discard; ``test_practice_interruptions_js.py`` the microphone's
+states and a take that ended early or heard no voice;
+``test_home_practice_dom.py`` renders the recap and live cockpit from seeded
+state; ``test_practice_watcher_js.py`` covers the saved-analysis watcher's
+reconnect and probe outcomes.
 """
 
 from __future__ import annotations
@@ -130,9 +132,9 @@ def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
 def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
     """A mostly silent take and a clipped take each get a one-sentence reason
     and Try again as the primary action, with Save still offered; a good take
-    gets neither; an empty take keeps Discard as its only exit."""
+    gets neither."""
     case = flow["poor_take_recaps"]
-    silent, clipped, fine, empty = case["silent"], case["clipped"], case["fine"], case["empty"]
+    silent, clipped, fine = case["silent"], case["clipped"], case["fine"]
     assert silent["takeQualityNote"] == "Most of this take was silence."
     assert clipped["takeQualityNote"] == (
         "The microphone clipped often in this take; move it back or lower the gain."
@@ -143,84 +145,22 @@ def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
     assert fine["takeQualityNote"] is None
     assert fine["tryAgainShown"] is False
     assert fine["primaryAction"] == ["Save and analyze"]
-    assert empty["takeQualityNote"] == "No voice was picked up in this take."
-    assert empty["saveShown"] is False
-    assert empty["tryAgainShown"] is False
-    assert empty["primaryAction"] == ["Discard"]
-
-
-def test_a_connection_drop_after_voice_keeps_the_take(flow) -> None:
-    """A mid-take disconnect recovers the logged audio and links its analysis."""
-    case = flow["connection_drop_after_voice_keeps_the_take"]
-    recap = case["recap"]
-    assert recap["recapShown"] is True
-    assert recap["saveShown"] is True
-    assert recap["status"] == "Connection lost. The take was kept — save or discard it."
-    assert case["submitted"] == [["recovered-job"]]
-
-
-def test_an_interrupted_take_keeps_its_audio_and_says_why(flow) -> None:
-    """A capture that ended early (here the duration limit) still saved the audio
-    recorded so far as the held take: the recap opens with the reason, and Save
-    submits that held job and links the record to it."""
-    case = flow["interrupted_take_is_kept_with_its_notice"]
-    recap = case["recap"]
-    assert recap["recapShown"] is True
-    assert recap["saveShown"] is True
-    assert recap["status"] == (
-        "Recording reached the 10-minute limit."
-        " The take up to that point was kept — save or discard it."
-    )
-    assert case["submitted"] == [["job-7"]]
-
-
-def test_a_take_that_could_not_be_saved_is_offered_for_download(flow) -> None:
-    """When the audio could not be stored, onError hands the take back: the
-    message is shown with a download button that saves exactly that file, and
-    nothing claims the take was kept. After voice the recap still opens; before
-    any voice the transport resets."""
-    message = (
-        "The recording could not be saved. Browser storage is full. Download the take to keep it."
-    )
-    case = flow["unsaved_take_is_offered_for_download"]
-    for name, recap_shown in (("afterVoice", True), ("beforeVoice", False)):
-        branch = case[name]
-        assert branch["after"]["recapShown"] is recap_shown, name
-        assert branch["after"]["startDisabled"] is recap_shown, name
-        assert branch["after"]["status"] == message + " Download the take", name
-        assert branch["buttons"] == ["Download the take"], name
-        assert branch["downloads"] == [
-            {
-                "size": 44 + 32000 * 2,
-                "type": "audio/wav",
-                "href": "blob:take",
-                "filename": "realtime-session.wav",
-            }
-        ], name
-        assert branch["submitted"] == [], name
-
-
-def test_an_error_before_any_voice_resets_the_transport(flow) -> None:
-    after = flow["error_before_voice_resets"]["after"]
-    assert after["recapShown"] is False
-    assert after["status"] == "Microphone disconnected."
-    assert after["startDisabled"] is False
-    assert after["stopDisabled"] is True
-    assert after["transportRunning"] is False
 
 
 def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
-    """Isolated single voiced frames are onsets the gate refuses: no voiced
-    time, no median, and no Save for a take that only contained them. The
-    gate re-arms for each take, so a take that ended voiced does not let the
-    next take's first frame through."""
-    for name in ("onset_frame_is_gated_from_the_take", "voicing_gate_rearms_for_each_take"):
+    """Isolated single voiced frames are onsets the gate refuses, so a take
+    that only contained them heard no voice: it is discarded and ends without
+    a recap. The gate re-arms for each take, so a take that ended voiced does
+    not let the next take's first frame through."""
+    for name, job in (
+        ("onset_frame_is_gated_from_the_take", "job-1"),
+        ("voicing_gate_rearms_for_each_take", "job-2"),
+    ):
         recap = flow[name]["recap"]
-        assert recap["saveShown"] is False, name
-        assert "0%pitch in the target band" in recap["stats"], name
-    stats = flow["onset_frame_is_gated_from_the_take"]["stats"]
-    assert "Median pitch —" in stats
-    assert "0:00voiced time" in stats
+        assert recap["recapShown"] is False, name
+        titles = [notice["title"] for notice in flow[name]["notices"]]
+        assert titles == ["No voice was heard in this take"], name
+        assert flow[name]["deleted"][-1] == [job], name
 
 
 def test_an_ambiguous_pitch_frame_still_moves_the_gauge(flow) -> None:

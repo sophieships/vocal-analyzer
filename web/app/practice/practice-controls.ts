@@ -1,11 +1,9 @@
 /*
  * Practice's controls around the gauge (PRACTICE.md decisions 7 and 13; #1084 items 1 and 3): the
- * Metric chip that chooses the live gauges, the Mic picker naming the microphone, and the Running
- * header, where the exercise is a label (it cannot change mid-take) and the feedback chip is the
+ * Metric chip that chooses the live gauges and the Running header, where the exercise is a label (it cannot change mid-take) and the feedback chip is the
  * one control. A chip opens a sheet with one Segmented choice; choosing closes the sheet.
  */
 import { chip } from '../components/chip';
-import { icon } from '../components/icons';
 import { segmented } from '../components/segmented';
 import { openSheet } from '../components/sheet';
 import { el, setText } from '../shared/dom-helpers';
@@ -48,21 +46,6 @@ export function choiceChip<Value extends string>(props: {
       current = value;
       locked = isLocked;
       draw();
-    },
-  };
-}
-
-/** The microphone the browser will use: its name once the browser shares names (after a take's permission). */
-export function micPicker() {
-  const name = el('span', { class: 'va-mic__name', text: 'Microphone' });
-  return {
-    root: el('div', { class: 'va-mic', children: [icon('mic', 20), name] }),
-    refresh() {
-      void navigator.mediaDevices?.enumerateDevices?.().then(devices => {
-        const inputs = devices.filter(device => device.kind === 'audioinput');
-        const used = inputs.find(device => device.deviceId === 'default') ?? inputs[0];
-        setText(name, used?.label.replace(/^Default - /, '') || 'Microphone');
-      }, () => setText(name, 'Microphone'));
     },
   };
 }

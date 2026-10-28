@@ -12,7 +12,7 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 Practice uses the goal you chose in the first-time setup, or **Tracking only (no target)** if you skipped it, in which case it shows no target band. To change your goal later, use Settings ([Set your goal](/docs/goal)).
 
-Choose **Free practice** or an exercise from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. The browser asks for microphone permission the first time. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
+Choose **Free practice** or an exercise from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. The first time, Practice says why it needs the microphone: choose **Allow microphone**, then **Allow** in the browser's own prompt. **Not now** leaves Practice as it was. Once the site may use the microphone, **Microphone** under the gauge names it; with two or more microphones it is a menu, and this browser remembers the one you choose. The bar under it shows the input level while no take is running. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
 
 Above the gauge, the target line gives your pitch band and where it comes from: your goal profile, named only while Practice's gender coding is on, or **Your custom band**. **Edit** opens Settings, and the **?** explains the measure. The line shows while a pitch gauge does; the **Live gauges** chip under the gauge chooses **Pitch**, **Resonance** or **Both**.
 
@@ -93,7 +93,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 
 From the moment you press **Stop** until the numbers show, the screen holds no pitch, resonance or percentage from the take: the live gauges and their spoken readouts are empty. Your band and the exercise's target stay on screen.
 
-Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. **Save and analyze** is hidden when the take had no voice in it. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline, without the take's share, and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.
+Then choose **Save and analyze** or **Discard**. Saving runs the full analysis on the recording and keeps your rating with it; the take then appears in Studio's library and on Home. When the take was mostly silence (less than 40% of it had voice) or the microphone clipped for more than 2% of it, the recap says so under the headline, without the take's share, and offers **Try again**, which discards the take and starts a new one; you can still save it. In the browser version, a take you start while an analysis is running waits until it finishes.
 
 Both versions keep every practice record until you delete it.
 
@@ -105,12 +105,13 @@ Practice keeps an unsaved copy of each take in the browser's site storage until 
 
 | Message | What to do |
 |---|---|
-| **Microphone permission was denied.** | Allow the microphone for this site in the browser's site settings, reload the page and press **Start** again. |
-| **No microphone was found.** | Check that a microphone is connected and selected as the input device. |
+| **The microphone is blocked for this site** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens Studio. |
+| **No microphone was found.** | Connect a microphone, then press **Try again**. |
+| **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** under the gauge names, then press **Try again**. |
 | **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
 | **This browser does not support AudioWorklet.** (or AudioContext, or **This browser does not expose microphone capture.**) | Use a current version of Chrome, Edge, Firefox or Safari. Uploading files still works. |
-| **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. |
-| **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | Reconnect or reselect the microphone and start again. |
+| **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. The take so far is kept: **Review the take** opens its recap, or **Discard** it. |
+| **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | The take so far is kept: **Review the take** opens its recap, or **Discard** it. Reconnect or reselect the microphone before the next take. |
 | **Microphone capture fell behind.** or **Microphone recording lost samples.** | Close other busy apps and keep takes short. |
 
 When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**

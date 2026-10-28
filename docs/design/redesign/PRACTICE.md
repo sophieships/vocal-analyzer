@@ -123,8 +123,15 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
   - The exercise picker stays above the recap; the gauge panel gives the recap its place.
   - The phone transport stays docked from Start until the recap resolves. The recap's action bar takes its place with the recap work.
-  - The Mic picker names the microphone once the browser shares device names, after the first take's permission. Choosing a device and an idle level wait for the permission explainer.
+  - The Mic picker names the microphone once the browser shares device names, after the first take's permission.
   - Peek is hover only for now (decision 5); press-and-hold and Space come with landscape.
   - The status pill shipped as `.va-status-pill`; the canvas's `.pr-status` is not a class in the app (README.md).
+- Shipped with the microphone and interruptions (#1084, part 2):
+  - Start asks through the permission explainer only while the browser has not decided; a site that may already use the microphone starts at once. Not now leaves Practice at Idle.
+  - With permission, the Mic picker lists the inputs when there are two or more, and remembers the choice in this browser. The input level under it runs only at Idle, while Practice is the page on screen; a take, its finish and its decision release it.
+  - Denied and No microphone put the recovery page in the gauge's place; the circle reads Try again and starts the take once the browser allows it. The denied steps follow this browser, with Steps for another browser to pick Chrome or Edge, Firefox or Safari.
+  - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
+  - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
+  - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
 - The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.
