@@ -21,7 +21,7 @@ Find the message you see, or the symptom, and what to do about it.
 
 ## An analysis fails or a report won't open
 
-Studio's status line, under the top rail, says what went wrong, with **Retry** when retrying can help. The recording is kept, and a failed analysis waits in the library under **Needs attention**.
+Studio's status line, under the top rail, says what went wrong, with **Retry** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
 
 | Message | What to do |
 |---|---|
@@ -36,7 +36,7 @@ Studio's status line, under the top rail, says what went wrong, with **Retry** w
 | **This report is not open. Showing a saved report needs the analysis runtime, which this browser has not downloaded.** | Press **Ask again** and accept the download. |
 | **The analysis failed. The recording is saved, so you can retry the analysis.** | Press **Retry**. If it fails again, see [If you report a bug](#if-you-report-a-bug). |
 
-In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row under **Needs attention** then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.
+In the installed app, an analysis that makes no progress for 30 minutes is stopped. The library row then reads **Analysis stalled after 30 minutes with no progress. Try a shorter recording or a smaller whisper model, then re-run.** Long recordings with transcription on a slow computer are the usual cause; choose a smaller Whisper model in Settings and retry.
 
 ## Recordings or results are missing
 
