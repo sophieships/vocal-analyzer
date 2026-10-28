@@ -1,15 +1,20 @@
 /*
- * The adaptive pitch target on Practice: the cents recap of a held-note take, the next take's
+ * The adaptive pitch target on Practice: the step results of a held-note take, the next take's
  * target it proposes (saved only when the take is saved), the first-use offer of a measured anchor,
- * the aside's target and anchor lines, and the way back to the anchor from recordings.
+ * the aside's target and anchor lines, and the way back to the anchor from recordings. The recap's
+ * parts are the StepResults and TargetDecision components; this module decides what they say.
  */
 import type { Contracts } from '../application/contracts';
+import { stepResults } from '../components/step-results';
+import { targetDecision, type TargetDecisionState } from '../components/target-decision';
 import * as L from '../practice-logic';
 import { prefs as P, type Preferences } from '../prefs';
 import { el } from '../shared/dom-helpers';
 import { STEPPING_KINDS, anchorHz as hz, anchorSource, nextAnchor, offeredAnchor, roundAnchor, savedInitial, stepContext,
   type HoldReason, type StepContext, type TakeEvidence } from './adaptive-target';
-import { centsRecapLines, centsSummary } from './cents-scoring';
+import { centsSummary } from './cents-scoring';
+import { goalView } from './goal-bands';
+import { bandValue } from './target-line';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { TakeContext } from './take-context';
 import type { Exercise, PracticeState } from './types';
@@ -19,23 +24,14 @@ type Outcome =
   | { kind: 'step'; hz: number; from: number; context: StepContext }
   | { kind: 'hold'; hz: number; reason: HoldReason; tolerance: number }
   | { kind: 'offer'; hz: number; from: number }
-  | { kind: 'kept' | 'accepted' | 'changed' | 'none'; hz: number };
-
-const stays = (value: number) => 'Next take: target stays at ' + hz(value);
-const HOLD_TEXT: Record<HoldReason, (tolerance: number) => string> = {
-  unusable: () => '; this take was too short or unclear to judge',
-  inside: () => ', inside your goal band',
-  spread: tolerance => '; moving it needs 4 in 5 scored frames within ±' + tolerance + ' cents',
-  unsteady: () => '; moving it back needs 4 in 5 scored frames off on the same side',
-  overshoot: () => '; your median sat past it, toward your goal band',
-  edge: () => ', the edge of its range',
-};
+  | { kind: 'accepted' | 'declined' | 'changed' | 'none'; hz: number };
 
 let state: PracticeState;
 let host: PracticeHost;
 let evidence: TakeEvidence | null = null;
 let firstAt: number | null = null;
-let recap: { ctx: TakeContext; tolerance: number; outcome: Outcome; box: HTMLElement; shown: boolean } | null = null;
+/** `keepable`: the take's context lets Save step the target, so Keep shows before the reveal whatever the outcome. */
+let recap: { ctx: TakeContext; tolerance: number; outcome: Outcome; keepable: boolean; kept: boolean; shown: boolean } | null = null;
 let saving = false;
 /** The anchor the exercise list must carry before Start unlocks after a write; null means any unsaved anchor. */
 let awaiting: { anchor: number | null } | null = null;
@@ -49,7 +45,10 @@ const anchorLine = el('p', { class: 'text-xs text-fog2 mt-1.5', children: [ancho
 const statusText = el('span');
 const retryBtn = el('button', { class: 'reset-link ml-2', text: 'Retry', attrs: { type: 'button', hidden: '' } });
 const status = el('p', { class: 'text-xs mt-2', attrs: { role: 'status', tabindex: '-1' }, children: [statusText, retryBtn] });
-aside.append(el('div', { class: 'set-label', text: "This exercise's target" }), targetLine, anchorLine, status);
+// The goal band beside the exercise's own target, so neither is read as the other (X04).
+const goalLine = el('p', { class: 'font-600 mt-1' });
+aside.append(el('div', { class: 'set-label', text: 'Goal band' }), goalLine,
+  el('div', { class: 'set-label mt-4', text: "This exercise's target" }), targetLine, anchorLine, status);
 
 function say(text: string, again: (() => void) | null = null, focus = false) {
   statusText.textContent = text;
@@ -72,6 +71,7 @@ function renderAside() {
   const source = (state.take ? state.take.target.anchor_source : state.libraryProfile?.pitch_anchor_source) ?? 'default';
   aside.hidden = !def || def.metric !== 'pitch_hz' || anchor === null;
   if (aside.hidden || anchor === null || !def) return;
+  goalLine.textContent = bandValue(goalView(state));
   const value = def.targets[0]?.value;
   const steps = STEPPING_KINDS.includes(def.kind) && value !== undefined;
   targetLine.hidden = !steps;
@@ -106,45 +106,55 @@ function decide(ctx: TakeContext, def: Exercise, ev: TakeEvidence): Outcome {
     : { kind: 'step', hz: decision.nextHz, from: anchor, context: stepContext(initial, ctx.target) };
 }
 
-function outcomeNodes(outcome: Outcome): Node[] {
-  const line = el('p', { attrs: { tabindex: '-1' } });
-  const button = (text: string, onClick: () => void) =>
-    el('button', { class: 'btn-ghost rounded-xl px-3 h-8 text-xs ml-2', text, attrs: { type: 'button' }, on: { click: onClick } });
-  const replace = (next: Outcome) => { recap!.outcome = next; recap!.box.lastElementChild!.replaceWith(...outcomeNodes(next)); };
+/** What the target decision says: before the reveal the same line for every outcome, after it the outcome. */
+function decisionState(): TargetDecisionState | null {
+  if (!recap) return null;
+  const { outcome, kept, shown } = recap;
+  if (!shown) return recap.keepable ? { kind: 'pending', kept } : null;
+  if (kept && (outcome.kind === 'step' || outcome.kind === 'hold')) return { kind: 'kept', target: hz(recap.ctx.target.anchor_hz!) };
   switch (outcome.kind) {
-    case 'step':
-      line.textContent = 'Next take: target steps ' + (outcome.hz > outcome.from ? 'up' : 'down') + ' to ' + hz(outcome.hz) + ' when you save';
-      line.append(button("Keep today's target", () => { replace({ kind: 'kept', hz: outcome.from }); recap!.box.querySelector<HTMLElement>('p:last-child')!.focus(); }));
-      break;
-    case 'hold': line.textContent = stays(outcome.hz) + HOLD_TEXT[outcome.reason](outcome.tolerance); break;
-    case 'kept': line.textContent = stays(outcome.hz) + " (you kept today's target)"; break;
-    case 'changed': line.textContent = 'Your goal band or anchor changed during this take, so the next target is not moved'; break;
-    case 'accepted': line.textContent = 'Next take: target ' + hz(outcome.hz); break;
-    case 'offer':
-      line.textContent = 'Your pitch sat near ' + hz(outcome.hz) + ' in this take.';
-      line.append(button('Use ' + hz(outcome.hz) + ' as my starting target', () => {
-        replace({ kind: 'accepted', hz: outcome.hz });
-        void write(outcome.hz, { initial_anchor_hz: outcome.hz, goal_fingerprint: recap!.ctx.target.goal_fingerprint,
-          goal_low_hz: recap!.ctx.target.goal_low_hz!, goal_high_hz: recap!.ctx.target.goal_high_hz!, goal_direction: recap!.ctx.target.goal_direction });
-      }), button('Keep the default ' + hz(outcome.from), () => replace({ kind: 'none', hz: outcome.from })));
-      break;
-    case 'none': return [el('span')];
+    case 'step': return { kind: 'step', direction: outcome.hz > outcome.from ? 'up' : 'down', next: hz(outcome.hz) };
+    case 'hold': return { kind: 'hold', target: hz(outcome.hz), reason: outcome.reason, tolerance: outcome.tolerance };
+    case 'offer': return { kind: 'offer', offered: hz(outcome.hz), current: hz(outcome.from) };
+    case 'accepted': case 'declined': return { kind: outcome.kind, target: hz(outcome.hz) };
+    case 'changed': return { kind: 'changed' };
+    case 'none': return null;
   }
-  return [line];
 }
+const showDecision = () => decision.show(decisionState());
+
+const results = stepResults();
+const decision = targetDecision({
+  onKeep() { recap!.kept = true; showDecision(); },
+  // The offer's two buttons show only while the outcome is the offer.
+  onAccept() {
+    const { ctx, outcome } = recap!;
+    if (outcome.kind !== 'offer') return;
+    recap!.outcome = { kind: 'accepted', hz: outcome.hz };
+    showDecision();
+    void write(outcome.hz, { initial_anchor_hz: outcome.hz, goal_fingerprint: ctx.target.goal_fingerprint,
+      goal_low_hz: ctx.target.goal_low_hz!, goal_high_hz: ctx.target.goal_high_hz!, goal_direction: ctx.target.goal_direction });
+  },
+  onDecline() {
+    const outcome = recap!.outcome;
+    if (outcome.kind !== 'offer') return;
+    recap!.outcome = { kind: 'declined', hz: outcome.from };
+    showDecision();
+  },
+});
 
 /** Turns a pending step or offer into the changed state, in place when the recap shows it. */
 function markChanged() {
   if (!recap || (recap.outcome.kind !== 'step' && recap.outcome.kind !== 'offer')) return;
   recap.outcome = { kind: 'changed', hz: recap.ctx.target.anchor_hz ?? 0 };
-  if (recap.shown) recap.box.lastElementChild!.replaceWith(...outcomeNodes(recap.outcome));
+  if (recap.shown) showDecision();
 }
 
 function renderRecap() {
   if (!recap || recap.shown) return;
   recap.shown = true;
-  const lines = centsRecapLines(centsSummary(evidence!), recap.tolerance).map(text => el('p', { text }));
-  recap.box.replaceChildren(...lines, ...outcomeNodes(recap.outcome));
+  results.show([{ name: null, score: centsSummary(evidence!), toleranceCents: recap.tolerance }]);
+  showDecision();
 }
 
 /** Saves `anchor` (null: removes the anchor and its context, keeping the band), then reloads the exercise list. */
@@ -172,7 +182,7 @@ async function write(anchor: number | null, context: StepContext | null) {
   }
   awaiting = { anchor: anchor === null ? null : roundAnchor(anchor) };
   saving = false;
-  if (anchor === null && recap && recap.outcome.kind === 'step') recap.outcome = { kind: 'none', hz: recap.outcome.from };
+  if (anchor === null) markChanged();
   say(anchor === null ? 'Using the anchor from your recordings again.' : 'Next take: target ' + hz(anchor) + '.', null, anchor === null);
   await reload();
 }
@@ -255,9 +265,13 @@ registerPracticeModule({
   recapNodes(_summary, ctx) {
     const def = state.takeDefinition;
     if (!evidence || !ctx || !def) return {};
-    const box = el('div', { class: 'text-sm mt-4 space-y-1' });
-    recap = { ctx, tolerance: def.tolerance, outcome: decide(ctx, def, evidence), box, shown: false };
-    return { numbers: [box] };
+    const target = ctx.target;
+    const keepable = STEPPING_KINDS.includes(def.kind) && target.anchor_hz !== null && (target.anchor_source ?? 'default') !== 'default'
+      && target.goal_low_hz !== null && target.goal_high_hz !== null;
+    recap = { ctx, tolerance: def.tolerance, outcome: decide(ctx, def, evidence), keepable, kept: false, shown: false };
+    results.show([]);
+    showDecision();
+    return { numbers: [results.root], decision: [decision.root] };
   },
   savePayload() {
     const summary = evidence && centsSummary(evidence);
@@ -266,7 +280,7 @@ registerPracticeModule({
   },
   onSaved() {
     const outcome = recap?.outcome;
-    if (outcome?.kind === 'step') {
+    if (outcome?.kind === 'step' && !recap!.kept) {
       if (contextChanged(recap!.ctx)) say('Your goal band or anchor changed during this take, so the next target is not moved.');
       else void write(outcome.hz, outcome.context);
     }
@@ -275,4 +289,5 @@ registerPracticeModule({
   onReveal: renderRecap,
   onDiscard() { recap = null; },
   onReset() { evidence = recap ? evidence : null; renderAside(); },
+  onGoalBand() { renderAside(); },
 });

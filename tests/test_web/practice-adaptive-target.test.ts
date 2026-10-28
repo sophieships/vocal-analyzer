@@ -1,8 +1,8 @@
-// The adaptive pitch target's step rule and the cents recap, with hand-worked values.
+// The adaptive pitch target's step rule and the cents score of a take, with hand-worked values.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nextAnchor, offeredAnchor, savedInitial, stepContext, type TakeEvidence } from '../../web/app/practice/adaptive-target';
-import { centsRecapLines, centsSummary } from '../../web/app/practice/cents-scoring';
+import { centsSummary } from '../../web/app/practice/cents-scoring';
 
 const frames = (...runs: Array<[number, number]>) => runs.flatMap(([count, cents]) => Array(count).fill(cents) as number[]);
 // 20 ms frames with no gaps; `within` is how many sat inside the tolerance.
@@ -28,12 +28,6 @@ test('a bimodal take with a centred median holds the target', () => {
     { action: 'hold', nextHz: 180, reason: 'spread' });
   const replay = take(frames([198, -294.4777], [198, 303.5011]), 0);
   assert.deepEqual(nextAnchor(180, 180, { low: 200, high: 260 }, 115, replay), { action: 'hold', nextHz: 180, reason: 'spread' });
-  assert.deepEqual(centsRecapLines(centsSummary(replay), 115), [
-    'Median centred (within 15 cents)',
-    'Middle half of offsets spans 598 cents',
-    '0% within ±115 cents of the target',
-    'Scored 7.9 s of clear voicing; silence and uncertain frames are left out',
-  ]);
 });
 
 test('a take needs 2 s scored over 4/5 of its held-note interval and a clean recording', () => {
@@ -91,15 +85,6 @@ test('a saved step context applies only to the goal it was saved for', () => {
   assert.equal(savedInitial(saved, { ...target, goal_fingerprint: 'goal-b' }), null);
   assert.equal(savedInitial('not json', target), null);
   assert.equal(savedInitial(null, target), null);
-});
-
-test('offset wording names the side and the size in semitones', () => {
-  const lines = (errors: number[]) => centsRecapLines(centsSummary(take(errors, 0)), 95)[0];
-  assert.equal(lines([-100, -100, -100]), 'Median 100 cents below target, about 1 semitone');
-  assert.equal(lines([60, 60]), 'Median 60 cents above target, about half a semitone');
-  assert.equal(lines([20]), 'Median 20 cents above target, less than half a semitone');
-  assert.equal(centsRecapLines(centsSummary(take(frames([100, -200], [100, 200]), 0)), 95)[1], 'Middle half of offsets spans 400 cents');
-  assert.deepEqual(centsRecapLines(null, 95), ['No voiced frames were scored']);
 });
 
 test('the recap statistics take the median of an even count as the mean of its middle pair', () => {

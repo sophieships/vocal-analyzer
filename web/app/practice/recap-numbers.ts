@@ -12,6 +12,7 @@ import { STEPPING_KINDS, anchorSource } from './adaptive-target';
 import { recapDeltas } from './recap-comparison';
 import { recapScales } from './recap-scales';
 import { resonanceText } from './resonance-unit';
+import { bandText } from './target-line';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
 const percent = (value: number) => Math.round(value) + ' %';
@@ -32,7 +33,7 @@ function exerciseCell(recap: Recap, exercise: Exercise) {
 /** Where the band the take was scored on came from, in the glossary's interface copy (#954). */
 function targetSource(state: PracticeState, exercise: Exercise | null, band: L.Band | null) {
   if (!band) return null;
-  const range = Math.round(band.low) + '–' + Math.round(band.high) + ' Hz';
+  const range = bandText(band);
   if (!exercise) return 'Goal band, ' + range;
   const anchor = state.take?.target.anchor_hz;
   const from = exercise.metric === 'pitch_hz' && anchor != null && STEPPING_KINDS.includes(exercise.kind)
