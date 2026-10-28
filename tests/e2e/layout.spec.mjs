@@ -142,7 +142,6 @@ test('the tab bar circle opens Practice from Home without starting the microphon
   const tabs = page.locator('body > nav.va-tabbar');
   await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
   await expect(page).toHaveURL(/#practice$/);
-  await chooseFeminineReference(page);
   await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
   await expect(tabs.getByRole('button', { name: 'Start a take', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);

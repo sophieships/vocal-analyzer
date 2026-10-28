@@ -78,7 +78,6 @@ test('Tab moves through Practice in the order the controls appear on screen', as
   // WebKit on macOS follows Safari: Tab skips buttons and Option-Tab reaches them.
   const tab = browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab';
   await page.goto(`${server.url}#practice`);
-  await chooseFeminineReference(page);
   const exercise = page.getByRole('combobox', { name: 'Exercise' });
   await expect(exercise).toBeVisible();
   await exercise.focus();
@@ -116,7 +115,6 @@ test('Tab moves through Practice in the order the controls appear on screen', as
 
 test('a picker keeps focus when the window turns wider than a phone and back', async ({ page }) => {
   await page.goto(`${server.url}#practice`);
-  await chooseFeminineReference(page);
   const guide = page.getByRole('button', { name: 'Guide', exact: true });
   await guide.focus();
   await page.setViewportSize({ width: 844, height: 390 });
