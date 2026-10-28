@@ -63,7 +63,7 @@ export function deltaLine(reads: HL.MetricRead[]): HTMLElement | null {
   const clauses = HL.sinceLastTime(reads);
   if (!clauses.length) return null;
   const line = el('p', { class: 'va-deltas', text: 'Since last time: ' });
-  clauses.forEach((clause, i) => line.append(...(i ? ['; '] : []), delta(clause, 'span')));
+  clauses.forEach((clause, i) => line.append(...(i ? ['; '] : []), delta({ ...clause, tag: 'span' })));
   line.append('.');
   return line;
 }
