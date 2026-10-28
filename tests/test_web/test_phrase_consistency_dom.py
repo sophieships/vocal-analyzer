@@ -1,17 +1,18 @@
-"""jsdom render test for the Studio phrase-consistency chips.
+"""jsdom render test for the Studio phrase cards.
 
-Drives ``tests/web_golden/phrase_render.mjs``, which renders the chips into a
+Drives ``tests/web_golden/phrase_render.mjs``, which renders the cards into a
 minimal DOM with a transcript card and self-asserts (prints "OK"). This wrapper
 manages the node/jsdom runtime and surfaces failures; the pure phrase math is
 covered by test_phrase_logic_js.py.
 
 What it pins:
-    - the chips mount as an additive #phrase-consistency-card immediately
-      before the transcript card (never a rewrite of the transcript);
-    - one chip per phrase, drifted phrases carry the excursion + word name;
+    - the cards mount as #phrase-consistency-card immediately before the
+      transcript card;
+    - one card per phrase: its title and times, "50 % inside", a fill as
+      wide as that share, and the note ("Dipped under your band at "going".");
     - re-render replaces rather than appends;
-    - graceful degrade without a transcript (chips render, no word names) and
-      with no target band (the card is removed).
+    - without a transcript the note gives the time, and with no target band
+      the card is removed.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ def _require_runtime() -> None:
         )
 
 
-def test_phrase_chips_render() -> None:
+def test_phrase_cards_render() -> None:
     _require_runtime()
     proc = subprocess.run(
         ["node", str(HARNESS_ENTRYPOINT)],

@@ -2,16 +2,18 @@ import {SyncTranscript} from './transcript';
 import {AudioController} from './audio';
 import {bindTransportKeys} from './transport-keys';
 import {TimelineRenderer} from './timeline';
+import {renderTimelineHead} from './timeline-head';
 import {studio} from './studio';
 import {sketchPanel} from './sketch-panel';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import type {CompareSide} from './types';
-import * as phraseChips from './phrase-consistency';
-import * as scrubLogic from './scrub-logic';
+import * as phraseCards from './phrase-consistency';
+import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
-import {buildTransportMeta, formatTranscriptionMeta} from './transport-meta';
-import {recordingOf} from './reading';
+import {openRecordingMenu, recordingOf} from './reading';
+import {player} from '../components/player';
+import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
 import {reportDeclined} from './report-declined';
@@ -79,22 +81,31 @@ if (device) {
     error => console.warn('Runtime download status unavailable', error));
 }
 const dropOverlay = element<HTMLElement>('drop-overlay');
-const playerBar = element<HTMLElement>('player-bar');
-const playBtn = element<HTMLButtonElement>('play-btn');
-const timeDisplay = element<HTMLElement>('time-display');
-const speedBtn = element<HTMLButtonElement>('speed-btn');
-const scrubEl = element<HTMLElement>('scrub');
-const scrubFill = scrubEl ? scrubEl.querySelector('i') : null;
-const scrubHead = scrubEl ? scrubEl.querySelector('b') : null;
-const reanalyzeBtn = element<HTMLButtonElement>('reanalyze-btn');
-const transportTitle = element<HTMLElement>('transport-title');
-const transportMeta = element<HTMLElement>('transport-meta');
+const playerHost = element<HTMLElement>('studio-player');
 const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
 
 const audio = new AudioController();
+const transport = player({
+  clock: seconds => clock(seconds) ?? '0:00',
+  keyTime: seekTimeFromKey,
+  onToggle() {
+    audio.toggle().then(playing => {
+      if (playing) sketchPanel.pause();
+      transport.setPlaying(playing);
+    }, err => {
+      transport.setPlaying(false);
+      setStatus('Playback failed: ' + errorMessage(err), true);
+    });
+  },
+  onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
+  onSeek: seekTo,
+  onReanalyze: reanalyzeOpen,
+  onMore(opener) { openRecordingMenu(opener, false); },
+});
+playerHost.appendChild(transport.root);
 let currentAudioArtifact: AudioArtifact | null = null;
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
@@ -106,25 +117,6 @@ window.addEventListener('pagehide', event => {
 const timeline = new TimelineRenderer(element<HTMLCanvasElement>('timeline-canvas'));
 const transcript = new SyncTranscript(element<HTMLElement>('transcript-card'));
 
-const timelineZoom = element<HTMLElement>('timeline-zoom');
-function syncZoomButtons(mode: string) {
-  if (!timelineZoom) return;
-  timelineZoom.querySelectorAll<HTMLButtonElement>('button[data-zoom]').forEach((b) => {
-    b.classList.toggle('on', b.dataset.zoom === mode);
-  });
-}
-if (timelineZoom) {
-  timelineZoom.addEventListener('click', (e) => {
-    const btn = e.target instanceof Element ? e.target.closest<HTMLButtonElement>('button[data-zoom]') : null;
-    if (!btn) return;
-    syncZoomButtons(timeline.setZoomMode(btn.dataset.zoom ?? 'phrase'));
-  });
-}
-function applyPreferredZoom() {
-  const preferences = prefs.get();
-  const zoom = (preferences && preferences.display && preferences.display.default_timeline_zoom) || 'phrase';
-  syncZoomButtons(timeline.setZoomMode(zoom));
-}
 let currentJobId: string | null = null;
 let currentSessionId: string | null = null;
 let compareState: {aId: string; bId: string} | null = null;
@@ -135,6 +127,8 @@ let reportStandIn: HTMLElement | null = null;
 let eventGeneration = 0;
 
 let lastLoadedStatus = '';
+// Set when the library opened the reading on a phone: the header's Back takes the focus after the render.
+let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
   await loadJob(sessionId, { session: true });
@@ -172,20 +166,14 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
   await renderResultPayload(result);
   void sketchPanel.show(result, jobId);
   loadedResultId = jobId;
-  if (reanalyzeBtn) {
-    reanalyzeBtn.disabled = false;
-    reanalyzeBtn.style.display = '';
-  }
+  transport.setReanalyze(true);
 
   if ("has_audio" in data && data.has_audio === false) {
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
-    if (reanalyzeBtn) {
-      reanalyzeBtn.disabled = true;
-      reanalyzeBtn.style.display = 'none';
-    }
-    setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+    transport.setReanalyze(false);
+    transport.setAudio(false);
     return;
   }
   try {
@@ -200,14 +188,19 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     currentAudioArtifact?.release();
     currentAudioArtifact = artifact;
     await audio.load(artifact.url);
-    setTransportAudio(true);
+    transport.setAudio(true);
   } catch (err) {
-    setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+    transport.setAudio(false);
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
     setStatus('Failed to load audio: ' + errorMessage(err), true);
   }
+}
+
+function reanalyzeOpen() {
+  const sourceId = currentSessionId || loadedResultId;
+  if (sourceId) void rerunSession(sourceId);
 }
 
 async function rerunSession(sessionId: string) {
@@ -246,9 +239,6 @@ function closeSession() {
     window.history.replaceState(null, '', '#studio');
   }
 }
-
-const closeSessionBtn = element<HTMLButtonElement>('close-session-btn');
-if (closeSessionBtn) closeSessionBtn.addEventListener('click', closeSession);
 
 // The delete is deferred behind the undo bar (pending-deletes.ts): the row
 // leaves the rail at once, the open reading closes, and the delete is sent
@@ -500,7 +490,7 @@ function setSummaryFallbackState(message: string) {
 }
 
 export async function renderResultPayload(result: AnalysisReport) {
-  playerBar.classList.remove('hidden');
+  playerHost.classList.remove('hidden');
   timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
   showLibraryPage(false);
@@ -518,10 +508,14 @@ export async function renderResultPayload(result: AnalysisReport) {
     timelineContainer.classList.add('hidden');
     renderWarnings.push('Timeline unavailable: ' + errorMessage(err));
   }
-  if (timelineRendered) applyPreferredZoom();
+  if (timelineRendered) renderTimelineHead(element('timeline-head'), zoom => timeline.setZoomMode(zoom));
 
   try {
     studio.render(result);
+    if (focusBackAfterRender) {
+      focusBackAfterRender = false;
+      shell.focusBack();
+    }
   } catch (err) {
     setSummaryFallbackState('Summary unavailable: ' + errorMessage(err));
     renderWarnings.push('Summary unavailable: ' + errorMessage(err));
@@ -529,7 +523,7 @@ export async function renderResultPayload(result: AnalysisReport) {
 
   try {
     if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
-      transcript.setData(result.transcript, result.ranges);
+      transcript.setData(result.transcript);
     } else {
       transcript.clear();
     }
@@ -539,40 +533,27 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   try {
-    if (phraseChips) phraseChips.render(result);
+    if (phraseCards) phraseCards.render(result);
   } catch (err) {
-    if (phraseChips) phraseChips.clear();
-    renderWarnings.push('Phrase consistency unavailable: ' + errorMessage(err));
+    if (phraseCards) phraseCards.clear();
+    renderWarnings.push('Phrase cards unavailable: ' + errorMessage(err));
   }
 
-  updateTimeDisplay();
+  syncTime();
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(result.transcript_status.message);
   }
-  if (typeof transportMeta !== 'undefined' && transportMeta) {
-    transportMeta.title = result.analysis_settings
-      ? 'Analysis settings used: ' + Object.entries(result.analysis_settings)
-        .map(([key, value]) => key + ': ' + (value == null ? 'none' : value)).join('; ')
-      : 'Analysis settings were not recorded for this result.';
-    const transcriptionMeta = formatTranscriptionMeta(result);
-    if (transcriptionMeta && !transportMeta.textContent.includes(transcriptionMeta)) {
-      transportMeta.textContent = transportMeta.textContent
-        ? transportMeta.textContent + ' · ' + transcriptionMeta
-        : transcriptionMeta;
-    }
-  }
-
   if (renderWarnings.length) {
     setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
   }
 }
 
 /** Names the loaded recording in the transport and the reading. */
-function showRecording(data: Parameters<typeof buildTransportMeta>[0] & Parameters<typeof recordingOf>[0]) {
-  transportTitle.textContent = data.filename || data.label || 'Current recording';
-  transportMeta.textContent = buildTransportMeta(data);
-  studio.setRecording(recordingOf(data));
+function showRecording(data: Parameters<typeof recordingOf>[0]) {
+  const recording = recordingOf(data);
+  transport.setRecording(recording);
+  studio.setRecording(recording);
 }
 
 async function loadResults(jobId: string) {
@@ -581,7 +562,7 @@ async function loadResults(jobId: string) {
     data = await application.getJob(jobId);
     if (!data.result) throw new Error('Analysis is not complete yet.');
   } catch (err) {
-    setPlayIcon(false);
+    transport.setPlaying(false);
     setStatus('Failed to fetch analysis results: ' + errorMessage(err), true);
     return;
   }
@@ -590,7 +571,7 @@ async function loadResults(jobId: string) {
   await renderResultPayload(data.result);
   void sketchPanel.show(data.result, jobId);
   loadedResultId = jobId;
-  if (reanalyzeBtn) reanalyzeBtn.disabled = false;
+  transport.setReanalyze(true);
 
   try {
     const artifact = await application.jobAudio(jobId);
@@ -598,9 +579,9 @@ async function loadResults(jobId: string) {
     currentAudioArtifact?.release();
     currentAudioArtifact = artifact;
     await audio.load(artifact.url);
-    setTransportAudio(true);
+    transport.setAudio(true);
   } catch (err) {
-    setTransportAudio(false, TRANSPORT_NO_AUDIO_NOTE);
+    transport.setAudio(false);
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
@@ -609,143 +590,29 @@ async function loadResults(jobId: string) {
 }
 
 
-const TRANSPORT_NO_AUDIO_NOTE = 'playback unavailable for this recording';
-let transportAudioAvailable = false;
-
-function setPlayIcon(playing: boolean) {
-  playBtn.textContent = playing ? '❙❙' : '▶';
-}
-
-function setTransportAudio(available: boolean, note?: string) {
-  transportAudioAvailable = available;
-  playBtn.disabled = !available;
-  speedBtn.disabled = !available;
-  if (scrubEl) {
-    scrubEl.classList.toggle('disabled', !available);
-    scrubEl.setAttribute('aria-disabled', available ? 'false' : 'true');
-  }
-  if (available) {
-    playBtn.title = 'Play/Pause';
-    playBtn.setAttribute('aria-label', 'Play or pause');
-    updateTimeDisplay();
-    return;
-  }
-  setPlayIcon(false);
-  timeDisplay.textContent = 'no audio';
-  if (note) {
-    playBtn.title = note;
-    playBtn.setAttribute('aria-label', note);
-  }
-}
-
-playBtn.addEventListener('click', async () => {
-  if (!transportAudioAvailable) return;
-  try {
-    const playing = await audio.toggle();
-    if (playing) sketchPanel.pause();
-    setPlayIcon(playing);
-  } catch (err) {
-    setPlayIcon(false);
-    setStatus('Playback failed: ' + errorMessage(err), true);
-  }
-});
-
-speedBtn.addEventListener('click', () => {
-  const next = audio.cycleSpeed();
-  speedBtn.textContent = next + 'x';
-});
-
 function seekTo(time: number) {
   audio.seek(time);
   timeline.setCursorTime(time);
   transcript.update(time);
-  updateTimeDisplay();
-}
-
-if (scrubEl) {
-  const seekFromPointer = (clientX: number) => {
-    const rect = scrubEl.getBoundingClientRect();
-    if (rect.width <= 0 || !audio.duration) return;
-    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    seekTo(frac * audio.duration);
-  };
-  let scrubbing = false;
-  scrubEl.addEventListener('pointerdown', (e) => {
-    if (!transportAudioAvailable) return;
-    scrubbing = true;
-    if (scrubEl.setPointerCapture && e.pointerId != null) {
-      scrubEl.setPointerCapture(e.pointerId);
-    }
-    seekFromPointer(e.clientX);
-  });
-  scrubEl.addEventListener('pointermove', (e) => {
-    if (scrubbing) seekFromPointer(e.clientX);
-  });
-  const endScrub = () => { scrubbing = false; };
-  scrubEl.addEventListener('pointerup', endScrub);
-  scrubEl.addEventListener('pointercancel', endScrub);
-
-  scrubEl.addEventListener('keydown', (e) => {
-    if (!transportAudioAvailable || !audio.duration) return;
-    const next = scrubLogic.seekTimeFromKey(
-      e.key, e.shiftKey, audio.currentTime, audio.duration
-    );
-    if (next === null) return;
-    e.preventDefault();
-    seekTo(next);
-  });
-}
-
-if (reanalyzeBtn) {
-  reanalyzeBtn.addEventListener('click', () => {
-    const sourceId = currentSessionId || loadedResultId;
-    if (sourceId) rerunSession(sourceId);
-  });
+  syncTime();
 }
 
 audio.onTimeUpdate((time) => {
   timeline.setCursorTime(time);
   transcript.update(time);
-  updateTimeDisplay();
+  syncTime();
 });
 
 audio.onEnded(() => {
-  setPlayIcon(false);
-  updateTimeDisplay();
+  transport.setPlaying(false);
+  syncTime();
 });
 
-timeline.onSeek((time) => {
-  audio.seek(time);
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  updateTimeDisplay();
-});
+timeline.onSeek(seekTo);
+transcript.onSeek(seekTo);
 
-transcript.onSeek((time) => {
-  audio.seek(time);
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  updateTimeDisplay();
-});
-
-function updateTimeDisplay() {
-  timeDisplay.textContent = scrubLogic.clockText(audio.currentTime) + ' / ' + scrubLogic.clockText(audio.duration);
-  updateScrub();
-}
-
-function updateScrub() {
-  if (!scrubEl) return;
-  const duration = audio.duration || 0;
-  const frac = duration > 0 ? Math.max(0, Math.min(1, audio.currentTime / duration)) : 0;
-  const pct = (frac * 100).toFixed(2) + '%';
-  if (scrubFill) scrubFill.style.width = pct;
-  if (scrubHead) scrubHead.style.left = pct;
-  scrubEl.setAttribute('aria-valuemax', String(Math.round(duration)));
-  scrubEl.setAttribute('aria-valuenow', String(Math.round(audio.currentTime || 0)));
-  scrubEl.setAttribute(
-    'aria-valuetext',
-    scrubLogic.clockText(audio.currentTime) + ' of ' + scrubLogic.clockText(duration)
-  );
+function syncTime() {
+  transport.setTime(audio.currentTime, audio.duration);
 }
 
 
@@ -923,11 +790,12 @@ export const app = {
 };
 
 studio.setHandlers({status: setStatus, header: shell.setBack, back: closeSession, upload: triggerUpload,
-  remove() { if (currentSessionId) deleteSession(currentSessionId); }});
+  remove() { if (currentSessionId) deleteSession(currentSessionId); },
+  reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
 sketchPanel.setHandlers({
   onPlay() {
     audio.pause();
-    setPlayIcon(false);
+    transport.setPlaying(false);
   },
   onStatus: setStatus,
 });
@@ -940,7 +808,7 @@ function isAnalyzerActive() {
   return !analyzerView || !analyzerView.classList.contains('hidden');
 }
 
-bindTransportKeys(isAnalyzerActive, playBtn, audio);
+bindTransportKeys(isAnalyzerActive, transport.toggle, audio);
 
 
 function setStatus(msg: string, isError = false) {
@@ -972,8 +840,8 @@ function setStudioPage(page: 'library' | 'report', sessionId: string | null = nu
     return;
   }
   if (page === 'report') {
-    // The opened row is hidden on a phone; move focus to Back.
-    if (showReading(shownArg) && !playerBar.classList.contains('hidden')) closeSessionBtn.focus();
+    // The opened row is hidden on a phone; focus moves to the header's Back once the reading is drawn.
+    focusBackAfterRender = showReading(shownArg);
     return;
   }
   const kept = showLibrary(element('studio-library'));
@@ -981,18 +849,15 @@ function setStudioPage(page: 'library' | 'report', sessionId: string | null = nu
 }
 
 function hideResults() {
-  playerBar.classList.add('hidden');
+  playerHost.classList.add('hidden');
   timelineContainer.classList.add('hidden');
   mainContent.classList.add('hidden');
   loadedResultId = null;
   standInForReport(null);
-  if (reanalyzeBtn) {
-    reanalyzeBtn.disabled = true;
-    reanalyzeBtn.style.display = '';
-  }
+  transport.setReanalyze(false);
   if (studio) studio.clear();
   sketchPanel.clear();
-  if (phraseChips) phraseChips.clear();
+  if (phraseCards) phraseCards.clear();
   transcript.clear();
 }
 

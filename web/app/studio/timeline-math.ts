@@ -279,3 +279,16 @@ export function bucketCount(plotWidth: number) {
   return Math.max(2, Math.floor(Math.max(1, plotWidth || 1) / PX_PER_BUCKET));
 }
 
+// Pure axis-label layout: place tick labels in priority order (first wins),
+// hiding any later label whose y-position lands within `minGap` px of an
+// already-placed one. Stops the 9px Hz labels stacking on top of each other
+// when band boundaries sit close together (UX review V1).
+export function layoutAxisLabels(values: number[], scaleY: (value: number) => number, minGap: number) {
+  var placedYs: number[] = [];
+  return (values || []).map(function (v) {
+    var y = scaleY(v);
+    var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
+    if (!collides) placedYs.push(y);
+    return { value: v, y: y, show: !collides };
+  });
+}

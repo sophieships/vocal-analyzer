@@ -1,7 +1,7 @@
 import type { TranscriptSegment, TargetBandView } from '../application/generated';
 import type { Series } from './timeline-math';
 export interface Phrase { start: number; end: number; frames: Array<[number, number]> }
-export interface PhraseRead { index: number; start: number; end: number; voicedSeconds: number; inBandSeconds: number; pctInBand: number; dip: {state: 'below' | 'above'; time: number; word: string | null} | null }
+export interface PhraseRead { index: number; start: number; end: number; voicedSeconds: number; inBandSeconds: number; pctInBand: number; dip: {side: 'under' | 'over'; time: number; word: string | null} | null }
 /*
  * Pure phrase-consistency math for Studio — extracted so the phrase splitting
  * and per-phrase target-band read are unit-testable without a DOM.
@@ -77,7 +77,7 @@ export function wordAt(time: number, words?: TranscriptSegment[] | null) {
 
 // Per-phrase consistency read. For each phrase:
 //   { index, start, end, voicedSeconds, inBandSeconds, pctInBand (0..1),
-//     dip: { state: 'below'|'above', word|null, time } | null }
+//     dip: { side: 'under'|'over', word|null, time } | null }
 // pctInBand is the share of the phrase's voiced time inside the band; dip is
 // the single furthest out-of-band voiced frame (null when the whole phrase
 // stayed inside the band). Returns [] when there's no band to judge against. Words
@@ -99,7 +99,7 @@ export function phraseConsistency(contour: Series | null, band?: TargetBandView 
         inBand += hop;
       } else if (Math.abs(off) > worst) {
         worst = Math.abs(off);
-        dip = { state: off < 0 ? "below" : "above", time: frame[0], word: wordAt(frame[0], words) };
+        dip = { side: off < 0 ? "under" : "over", time: frame[0], word: wordAt(frame[0], words) };
       }
     });
     return {

@@ -23,10 +23,7 @@
 @import "./shell.css";
 @import "./settings-rows.css";
 @import "./feedback.css";
-@import "./player-bar.css";
 @import "./controls.css";
-@import "./transcript.css";
-@import "./phrase-consistency.css";
 @import "./band-scale.css";
 @import "./charts.css";
 @import "./home.css";
@@ -34,6 +31,7 @@
 @import "./studio-library.css";
 @import "./editability.css";
 @import "./studio-reading.css";
+@import "./studio-player.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -132,6 +130,10 @@
   .btn-ghost:hover:not(:disabled) {
     border-color: var(--fog-2);
     background: color-mix(in srgb, var(--chalk) 4%, transparent);
+  }
+  .btn-ghost:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
   .icon-btn {
     border: 1px solid var(--line-2);
@@ -388,24 +390,29 @@
     margin: 0 auto;
     padding: 1.5rem;
   }
-  /* When the player bar wraps (see player-bar.css), the metric bays and
-     vowel charts keep only the page's own gutter, as the report's blocks
-     above them do. */
+  /* Below 14rem across (a 375px phone from ~140% text) the metric bays and vowel charts keep
+     only the page's own gutter, as the report's blocks above them do. A row label alone is
+     about 10rem across, so the sketch table's three columns do not fit: each row label takes a
+     line of its own above its take and target values. */
   @container studio-main (max-width: 14rem) {
     .main-content {
       padding-inline: 0;
     }
-  }
-  .timeline-container {
-    position: relative;
-    padding: 1.75rem 0 2.25rem;
-    border-top: 1px solid var(--line);
-  }
-  #timeline-canvas {
-    display: block;
-    width: 100%;
-    border-top: 1px solid var(--line);
-    cursor: crosshair;
+    .sketch-table,
+    .sketch-table thead,
+    .sketch-table tbody {
+      display: block;
+    }
+    .sketch-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sketch-table th[scope="row"] {
+      grid-column: 1 / -1;
+    }
+    .sketch-table thead td:empty {
+      display: none;
+    }
   }
   .vowel-charts-grid {
     display: grid;

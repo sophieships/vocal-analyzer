@@ -56,7 +56,7 @@ assert.ok(Math.abs(r0.pctInBand - 0.5) < 1e-9, 'half the voiced time in band');
 assert.ok(Math.abs(r0.voicedSeconds - 0.04) < 1e-9);
 assert.ok(Math.abs(r0.inBandSeconds - 0.02) < 1e-9);
 assert.ok(r0.dip, 'a dip is reported');
-assert.strictEqual(r0.dip.state, 'below', 'drifted below the band');
+assert.strictEqual(r0.dip.side, 'under', 'drifted under the band');
 assert.ok(Math.abs(r0.dip.time - 0.03) < 1e-9, 'dip is the furthest frame (140, not 150)');
 assert.strictEqual(r0.dip.word, 'going', 'names the word spoken at the dip');
 
@@ -65,9 +65,9 @@ var allIn = P.phraseConsistency([[0, 200], [0.01, 210]], band, words, 1.0);
 assert.strictEqual(allIn[0].dip, null, 'no dip when the phrase stays in band');
 assert.strictEqual(allIn[0].pctInBand, 1);
 
-// Above-band excursion is reported as 'above'.
+// An excursion over the band is reported as 'over'.
 var high = P.phraseConsistency([[0, 300]], band, [], 1.0);
-assert.strictEqual(high[0].dip.state, 'above');
+assert.strictEqual(high[0].dip.side, 'over');
 
 // Equal-magnitude excursions: the EARLIEST frame keeps the dip (strict '>'),
 // so the reported word is stable rather than drifting to a later repeat.

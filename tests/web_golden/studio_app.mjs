@@ -46,7 +46,7 @@ async function selectAndClose() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "the session is fetched");
   assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading shows the loaded session");
   
-  doc.getElementById("close-session-btn").click();
+  doc.querySelector(".va-header__back").click();
   await drain();
   assert.deepStrictEqual(openSessions(doc), [], "closing the reading returns to the library");
   assert.strictEqual(window.location.hash, "#studio", "closing drops the session deep link");
@@ -287,7 +287,7 @@ async function routesAndCustomize() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
   assert.ok(!hidden(doc.getElementById("main-content")), "the session renders");
   const entries = window.history.length;
-  doc.getElementById("close-session-btn").click();
+  doc.querySelector(".va-header__back").click();
   await drain();
   assert.strictEqual(window.location.hash, "#studio");
   assert.strictEqual(window.history.length, entries, "closing adds no history entry");
@@ -420,8 +420,7 @@ async function closeCancelsPendingLoad() {
   const { window, doc } = await boot(server);
   server.hold("s1");
   await setHash(window, "studio/s1");
-  doc.getElementById("close-session-btn").click();
-  await drain();
+  await setHash(window, "studio");
   server.release("s1");
   await drain();
   assert.strictEqual(window.location.hash, "#studio");
@@ -430,8 +429,8 @@ async function closeCancelsPendingLoad() {
   assert.deepStrictEqual(openSessions(doc), []);
 }
 
-// Phrase-consistency chips render with a banded result and clear on close.
-async function phraseChips() {
+// Phrase cards render with a banded result and clear on close.
+async function phraseCards() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
     if (method !== "GET" || path !== "/api/v1/sessions/s1") return undefined;
@@ -448,11 +447,11 @@ async function phraseChips() {
   const { window, doc } = await boot(server);
   await setHash(window, "studio/s1");
   const card = doc.getElementById("phrase-consistency-card");
-  assert.ok(card, "the chips render for a result with a target band");
-  assert.strictEqual(card.querySelectorAll(".pc-chip").length, 2);
-  doc.getElementById("close-session-btn").click();
+  assert.ok(card, "the phrase cards render for a result with a target band");
+  assert.strictEqual(card.querySelectorAll(".va-phrase").length, 2);
+  doc.querySelector(".va-header__back").click();
   await drain();
-  assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the chips");
+  assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the phrase cards");
 }
 
 function chooseFile(window, input, name) {
@@ -595,7 +594,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.ok(pane.contains(region("Report not opened")), "the pane says the report is not open");
   assert.match(region("Report not opened").textContent, /needs the analysis runtime/);
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "a declined open fetches nothing");
-  assert.ok(doc.getElementById("player-bar").classList.contains("hidden"));
+  assert.ok(doc.getElementById("studio-player").classList.contains("hidden"));
   assert.ok(libRow(doc, "s2"), "the library stays");
 
   // Another row asks again, in place of the declined message.
@@ -613,7 +612,7 @@ async function reportAsksBeforeRuntimeDownload() {
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "the agreed report is fetched");
   assert.strictEqual(region("Report not opened"), null);
-  assert.ok(!doc.getElementById("player-bar").classList.contains("hidden"), "the report shows");
+  assert.ok(!doc.getElementById("studio-player").classList.contains("hidden"), "the report shows");
   assert.deepStrictEqual(openSessions(doc), ["s2"]);
 
   // The runtime installed: opening a report and a compare asks nothing.
@@ -783,7 +782,7 @@ async function hearIt() {
   assert.ok(toggles.every((b) => !b.disabled));
   assert.strictEqual(reason.hidden, true);
 
-  doc.getElementById("close-session-btn").click();
+  doc.querySelector(".va-header__back").click();
   await drain();
   assert.deepStrictEqual(urls.revoked.sort(), ["blob:sketch-0", "blob:sketch-1"], "closing frees both sketches");
   assert.strictEqual(panel.childElementCount, 0);
@@ -824,7 +823,7 @@ const CASES = {
   "deep-link-boot": deepLinkBoot,
   "report-hierarchy": reportHierarchy,
   "close-cancels-pending-load": closeCancelsPendingLoad,
-  "phrase-chips": phraseChips,
+  "phrase-cards": phraseCards,
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
