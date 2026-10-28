@@ -1,5 +1,5 @@
 // Practice when the browser refuses the microphone, as after the user denies the permission
-// prompt (#582 row 6). The release's fixture runtime has the stand-in Pyodide loader
+// prompt (#582 row 6; SYSTEM-STATES.md §4 "Microphone"). The release's fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs). WebKit skips: Playwright's WebKit has no fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { deniedMicrophone } from './browsers.mjs';
@@ -11,13 +11,21 @@ let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
 
-test('Start reports the denial, records nothing and leaves Start available', async ({ page, browserName }) => {
+test('Start shows the steps to allow it, records nothing and offers Try again', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.goto(server.url);
   await startPracticeTake(page);
-  await expect(page.getByText('Microphone permission was denied.')).toBeVisible();
-  const start = page.getByRole('button', { name: 'Start', exact: true });
-  await expect(start).toBeEnabled();
+  // Chromium's refusing stand-in prompt leaves the permission unasked, so Practice explains the
+  // microphone first; Firefox reports it blocked and asks nothing.
+  if (browserName === 'chromium') {
+    await page.getByRole('dialog', { name: 'Allow microphone' }).getByRole('button', { name: 'Allow microphone' }).click();
+  }
+  const blocked = page.getByRole('status').filter({ hasText: 'The microphone is blocked for this site' });
+  await expect(blocked).toBeFocused();
+  await expect(page.getByRole('heading', { name: browserName === 'firefox' ? 'In Firefox' : 'In Chrome or Edge' })).toBeVisible();
+  await expect(page.getByLabel('Steps for another browser')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Upload a recording instead' })).toHaveAttribute('href', '#studio');
+  await expect(page.getByRole('button', { name: 'Try again', exact: true }).first()).toBeEnabled();
   await expect(page.getByText('Listening…')).toBeHidden();
   await expect(page.getByText('Take recap')).toBeHidden();
   expect(await loggedTakeSeconds(page)).toBe(0);

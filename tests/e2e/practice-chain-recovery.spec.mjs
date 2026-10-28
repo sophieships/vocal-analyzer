@@ -10,7 +10,7 @@ import { backupFile } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
 test.afterAll(async () => { await server?.close(); });
 
 const PINNED = '5c1d2e3f-0000-4000-8000-000000000001';
