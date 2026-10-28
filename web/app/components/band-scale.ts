@@ -5,6 +5,7 @@
  * The status comes in as a reading from bandReading (web/app/band-status.ts).
  */
 import { el } from '../shared/dom-helpers';
+import { chip } from './chip';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
 import { statusPill, type BandReading, type Range } from './status-pill';
 
@@ -27,6 +28,10 @@ export interface BandScaleProps {
   format?: (value: number) => string;
   /** Reference ranges under the rail, at Standing and Hero sizes; never for expressiveness. Words show at Hero. */
   underlay?: Array<Range & { label: string }>;
+  /** The Explain control, beside the label. */
+  explain?: HTMLElement;
+  /** Low confidence: a hollow dot and the "Lower confidence" chip. */
+  lowConfidence?: boolean;
 }
 
 const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
@@ -67,16 +72,19 @@ export function bandScale(props: BandScaleProps): HTMLElement {
     }
     const dot = el('span', { class: 'bs-dot', style: `left:${percent(at(value))}` });
     if (overflow) dot.setAttribute('data-overflow', overflow);
+    if (props.lowConfidence) dot.setAttribute('data-confidence', 'low');
     track.append(dot);
   }
   return el('div', {
     class: 'va-band-scale', attrs: { 'data-size': size, 'data-metric': metric },
     children: [
       el('div', { class: 'bs-head', children: [
-        el('span', { class: 'bs-label', text: props.label }),
+        props.explain ? el('span', { class: 'bs-title', children: [el('span', { class: 'bs-label', text: props.label }), props.explain] })
+          : el('span', { class: 'bs-label', text: props.label }),
         el('span', { class: 'bs-value', text: value === null ? '—' : format(value) }),
         overflow ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
         value === null ? null : statusPill(reading),
+        value !== null && props.lowConfidence ? chip({ text: 'Lower confidence' }) : null,
       ] }),
       track,
     ],
