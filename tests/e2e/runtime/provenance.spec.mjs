@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '../fixtures.mjs';
 import { ROOT } from '../release-fixture.mjs';
+import { chooseFeminineReference } from '../releases.mjs';
 import { SPEECH_WAV, analyze } from './studio.mjs';
 
 const sha256 = path => createHash('sha256').update(readFileSync(path)).digest('hex');
@@ -31,6 +32,8 @@ test('a WAV and a FLAC upload each save a report whose provenance names the uplo
   const SPEECH_FLAC = test.info().outputPath('cmu-slt-a0001.flac');
   execFileSync('uv', ['run', 'python', 'scripts/encode_flac_fixture.py', SPEECH_FLAC], { cwd: ROOT });
   await page.goto(process.env.E2E_ORIGIN);
+  // The provenance names the profile the report was analysed under; an unchosen goal is tracking only.
+  await chooseFeminineReference(page);
   await analyze(page, SPEECH_WAV);
   await analyze(page, SPEECH_FLAC);
   await expect.poll(async () => (await savedProvenance(page)).length).toBe(2);
