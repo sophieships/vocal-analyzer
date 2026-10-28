@@ -123,6 +123,10 @@
     background: var(--bs-hue);
     border: var(--bs-ring) solid var(--surface-1);
   }
+  /* Compare's older take: the same hue at --chart-older-take-alpha, under the newer dot. */
+  .bs-dot--older {
+    opacity: var(--chart-older-take-alpha);
+  }
   /* The low edge's number ends at its edge and the high edge's starts there, so a narrow band's
      two numbers never cover each other. */
   .bs-edge {

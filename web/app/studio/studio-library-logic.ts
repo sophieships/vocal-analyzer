@@ -100,6 +100,8 @@ export function comparePair(picks: string[], sessions: Dated[]) {
   if (picked.length !== 2) return null;
   picked.sort((a, b) => (parseTimestamp(a) ?? 0) - (parseTimestamp(b) ?? 0));
   const [older, newer] = picked;
-  return { aId: older.id, bId: newer.id, text: 'Compare ' + F.dateLabel(older.timestamp) + ' and ' + F.dateLabel(newer.timestamp) };
+  const [a, b] = F.pairLabels({date: F.dateLabel(older.timestamp), name: F.displayName(older)},
+    {date: F.dateLabel(newer.timestamp), name: F.displayName(newer)});
+  return { aId: older.id, bId: newer.id, text: 'Compare ' + a + ' and ' + b };
 }
 

@@ -107,4 +107,16 @@
     border-width: 1px 0;
     background: var(--band-lane);
   }
+  .va-legend__sample--older,
+  .va-legend__sample--older-dot {
+    opacity: var(--chart-older-take-alpha);
+  }
+  .va-legend__sample--dot,
+  .va-legend__sample--older-dot {
+    width: 10px;
+    height: 10px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--chart-hue);
+  }
 }

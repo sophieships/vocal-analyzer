@@ -8,7 +8,7 @@ import { ApplicationError, type Contracts } from '../application/contracts';
 import type { Subscription } from '../application/operations';
 import { home } from '../home';
 import { jobEvents } from '../job-events';
-import { jobProgressText } from '../studio/status-region';
+import { jobProgressText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
 import type { PracticeUI } from './types';
 
