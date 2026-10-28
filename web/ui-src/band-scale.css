@@ -453,6 +453,38 @@
     margin-left: calc(var(--bs-live-dot) / 2 + 10px);
     border: 2.5px solid var(--text-3);
   }
+  /* The reference ranges (PRACTICE.md decision 4): an 8 px ramp at the left edge in one neutral at
+     three opacities, low to high, with each range's word at the right before a take. */
+  .lg-ramp-step {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
+  .lg-ramp-step::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 8px;
+    background: var(--ref-1);
+  }
+  .lg-ramp-step:nth-child(2)::before {
+    background: var(--ref-2);
+  }
+  .lg-ramp-step:nth-child(3)::before {
+    background: var(--ref-3);
+  }
+  .lg-ramp-label {
+    position: absolute;
+    top: 50%;
+    right: var(--space-2);
+    transform: translateY(-50%);
+    color: var(--text-3);
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .va-gauge[data-ramp] .lg-edge {
+    left: calc(8px + var(--space-2));
+  }
   /* A personal reference is neutral: text colour, never a status or metric colour. */
   .lg-ref {
     height: 0;

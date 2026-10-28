@@ -15,7 +15,8 @@ import type { PracticeState } from './types';
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
-  // inside normal speech, pace the numeral/state so it stays readable, but
+  // inside normal speech, smooth the numeral/state over 150 ms (the gauge sets
+  // the rate the number changes at, live-gauge.ts NUMBER_MIN_MS), but
   // keep per-frame `raw` for the marker position so scales keep their instant
   // feel. stateFor reads the bands at call time through takeBands(), so band
   // edits apply between takes without rebuilding the reducers while a live
