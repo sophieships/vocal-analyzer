@@ -19,6 +19,8 @@ benchmarks/baselines/public/*/validation-report.md linguist-generated
 /package-lock.json linguist-generated
 tests/web_golden/package-lock.json linguist-generated
 /uv.lock linguist-generated
+# web/browser-runtime/README.md: uv pip compile <bare pins> --generate-hashes -o <this file>
+web/browser-runtime/build-requirements.txt linguist-generated
 # uv run python -m benchmarks.perception.pvqd_voice_quality <run_dir>
 benchmarks/perception/pvqd_voice_quality_v2_report.json linguist-generated
 src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json linguist-generated
