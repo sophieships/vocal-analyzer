@@ -1,5 +1,6 @@
-// Render tests for the Button, Chip and Explain control in web/app/components/: roles, names
-// and what each does when pressed.
+// Render tests for the Button, Field, Chip, Radio option, Explain control, Save status and Band
+// editor in web/app/components/: roles, names and states, and what each does when pressed, typed
+// into or stepped with the keyboard.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -7,6 +8,10 @@ import test from 'node:test';
 import { button } from '../../web/app/components/button';
 import { chip } from '../../web/app/components/chip';
 import { explainControl } from '../../web/app/components/explain-control';
+import { numberField } from '../../web/app/components/field';
+import { radioGroup } from '../../web/app/components/radio-option';
+import { saveStatus } from '../../web/app/components/save-status';
+import { bandEditor, type BandEditorProps } from '../../web/app/components/band-editor';
 
 // The components touch the document only when called, so the page can come after the imports.
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
@@ -29,6 +34,16 @@ function nameOf(node: Element): string {
   const forLabel = node.id && doc.querySelector(`label[for="${node.id}"]`);
   return forLabel ? forLabel.textContent! : node.textContent!;
 }
+
+function describedBy(node: Element): string[] {
+  return (node.getAttribute('aria-describedby') || '').split(' ').filter(Boolean)
+    .map(id => doc.getElementById(id)!.textContent!);
+}
+
+const key = (node: Element, name: string, shiftKey = false) => {
+  node.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, shiftKey, bubbles: true }));
+  node.dispatchEvent(new dom.window.KeyboardEvent('keyup', { key: name, shiftKey, bubbles: true }));
+};
 
 test('a button runs its action on press, and a disabled one does not', () => {
   const pressed: string[] = [];
@@ -60,4 +75,134 @@ test('the explain control is named for its metric and hands itself to the sheet 
   assert.equal(control.hasAttribute('title'), false);
   control.click();
   assert.deepEqual(openers, [control]);
+});
+
+test('a field with an invalid value says why under it and saves nothing', () => {
+  const saved: number[] = [];
+  const field = mount(numberField({
+    label: 'Band low edge', unit: 'Hz', value: 165, onSave: v => saved.push(v),
+    validate: v => (Number.isFinite(v) && v < 255 ? null : 'Not saved: your band is still 165–255 Hz'),
+  }));
+  const input = field.querySelector('input')!;
+  assert.equal(nameOf(input), 'Band low edge');
+  assert.deepEqual(describedBy(input), ['Hz']);
+
+  input.value = '300';
+  input.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(input.getAttribute('aria-invalid'), 'true');
+  assert.deepEqual(describedBy(input), ['Hz', 'Not saved: your band is still 165–255 Hz']);
+  input.value = '';
+  input.dispatchEvent(new dom.window.Event('change'));
+  assert.deepEqual(saved, []);
+
+  input.value = '170';
+  input.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(input.getAttribute('aria-invalid'), 'false');
+  assert.deepEqual(describedBy(input), ['Hz']);
+  assert.deepEqual(saved, [170]);
+});
+
+test('radio options choose with a press or the arrow keys, with one tab stop', () => {
+  const changes: string[] = [];
+  const preview = doc.createElement('span');
+  const group = mount(radioGroup({ label: 'Profile', value: 'feminine', onChange: v => changes.push(v), options: [
+    { value: 'feminine', label: 'Feminine', caption: '165–255 Hz', preview },
+    { value: 'androgynous', label: 'Androgynous', caption: '145–175 Hz', preview: doc.createElement('span') },
+    { value: 'tracking', label: 'Tracking only', caption: 'No band' }] }));
+  const radios = [...group.querySelectorAll('[role="radio"]')] as HTMLElement[];
+  const checked = () => radios.filter(r => r.getAttribute('aria-checked') === 'true').map(nameOf);
+  const stops = () => radios.filter(r => r.tabIndex === 0).map(nameOf);
+  assert.equal(group.getAttribute('role'), 'radiogroup');
+  assert.deepEqual(checked(), ['Feminine']);
+  assert.deepEqual(describedBy(radios[0]), ['165–255 Hz']);
+  assert.equal(radios[2].querySelector('.va-radio__preview'), null);
+
+  radios[0].dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+  assert.deepEqual(checked(), ['Tracking only']);
+  assert.deepEqual(stops(), ['Tracking only']);
+  assert.equal(doc.activeElement, radios[2]);
+  radios[1].click();
+  assert.deepEqual(checked(), ['Androgynous']);
+  assert.deepEqual(changes, ['tracking', 'androgynous']);
+});
+
+test('radio rows with nothing chosen keep one tab stop on the first, and choosing it reports it', () => {
+  const changes: string[] = [];
+  const group = mount(radioGroup({ label: 'Profile', value: '', rows: true, onChange: v => changes.push(v), options: [
+    { value: 'feminine', label: 'Feminine' }, { value: 'masculine', label: 'Masculine' }] }));
+  const radios = [...group.querySelectorAll('[role="radio"]')] as HTMLElement[];
+  assert.ok(group.classList.contains('va-radio-group--rows'));
+  assert.deepEqual(radios.map(r => r.getAttribute('aria-checked')), ['false', 'false']);
+  assert.deepEqual(radios.map(r => r.tabIndex), [0, -1]);
+  radios[0].click();
+  assert.deepEqual(changes, ['feminine']);
+});
+
+test('the save status says Saving, then Saved, and a failure offers Retry and what is in effect', async () => {
+  const save = saveStatus();
+  mount(save.root);
+  assert.equal(save.root.getAttribute('role'), 'status');
+  save.saving();
+  assert.equal(save.root.textContent, 'Saving…');
+  save.saved();
+  assert.equal(save.root.textContent, 'Saved');
+  const retries: string[] = [];
+  save.failed('Your band is still 165–255 Hz.', () => retries.push('retry'));
+  assert.equal(save.root.textContent, "Didn't save·RetryYour band is still 165–255 Hz.");
+  (save.root.querySelector('button') as HTMLButtonElement).click();
+  assert.deepEqual(retries, ['retry']);
+});
+
+function editor(overrides: Partial<BandEditorProps> = {}) {
+  const commits: Array<{ low: number; high: number }> = [];
+  const props: BandEditorProps = {
+    metric: 'pitch', name: 'Pitch', detail: 'median pitch', unit: 'Hz', scale: { min: 80, max: 320 },
+    limits: { min: 80, max: 320 }, step: 1, band: { low: 165, high: 255 }, reference: null, last: null,
+    caption: 'From your feminine reference profile.', note: null, validate: () => null,
+    onCommit: band => commits.push(band), onExplain() {}, reset: null, status: doc.createElement('span'),
+    ...overrides,
+  };
+  return { node: mount(bandEditor(props)), commits };
+}
+
+test('a band handle steps by one with an arrow and ten with Shift, and saves once the keys settle', async () => {
+  const { node, commits } = editor();
+  const low = node.querySelector('[role="slider"]') as HTMLElement;
+  assert.equal(nameOf(low), 'Pitch band, low edge');
+  assert.equal(low.getAttribute('aria-valuetext'), '165 Hz');
+  key(low, 'ArrowRight');
+  assert.equal(low.getAttribute('aria-valuenow'), '166');
+  key(low, 'ArrowRight', true);
+  assert.equal(low.getAttribute('aria-valuenow'), '176');
+  key(low, 'ArrowLeft');
+  assert.equal((node.querySelector('input') as HTMLInputElement).value, '175');
+  assert.deepEqual(commits, []);
+  await new Promise(r => setTimeout(r, 450));
+  assert.deepEqual(commits, [{ low: 175, high: 255 }]);
+});
+
+test('a band handle stops one step short of the other edge and at the limits', () => {
+  const { node } = editor({ band: { low: 250, high: 255 }, limits: { min: 80, max: 260 } });
+  const [low, high] = node.querySelectorAll('[role="slider"]') as unknown as HTMLElement[];
+  key(low, 'ArrowRight', true);
+  assert.equal(low.getAttribute('aria-valuenow'), '254');
+  key(high, 'ArrowRight', true);
+  assert.equal(high.getAttribute('aria-valuenow'), '260');
+  assert.equal(high.getAttribute('aria-valuemax'), '260');
+});
+
+test('a band typed into a field saves, and one the check refuses says why and saves nothing', () => {
+  const { node, commits } = editor({
+    validate: band => (band.low < band.high ? null : 'Not saved: your band is still 165–255 Hz'),
+  });
+  const [low, high] = node.querySelectorAll('input') as unknown as HTMLInputElement[];
+  assert.equal(nameOf(high), 'Pitch band, high edge');
+  low.value = '300';
+  low.dispatchEvent(new dom.window.Event('change'));
+  assert.equal(node.querySelector('.va-field__message')!.textContent, 'Not saved: your band is still 165–255 Hz');
+  assert.deepEqual(commits, []);
+  low.value = '150';
+  low.dispatchEvent(new dom.window.Event('change'));
+  assert.deepEqual(commits, [{ low: 150, high: 255 }]);
+  assert.equal(node.querySelector('[role="slider"]')!.getAttribute('aria-valuenow'), '150');
 });

@@ -539,7 +539,7 @@ const CASES = {
     const server = goalServer();
     const ctx = await boot({ ops: server.ops });
     const before = await goalView(ctx);
-    await saveGoalInSettings(ctx, "masculine_reference");
+    await saveGoalInSettings(ctx, "Masculine reference");
     await ctx.navigate("practice");
     return { before, after: await goalView(ctx), requests: server.requests() };
   },
@@ -553,7 +553,7 @@ const CASES = {
     await ctx.pick("resonance-target");
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200]);
-    await saveGoalInSettings(ctx, "masculine_reference");
+    await saveGoalInSettings(ctx, "Masculine reference");
     await ctx.navigate("practice");
     const finishing = {
       cue: text(ctx.ui.cueText),

@@ -3,14 +3,14 @@ import { el } from './shared/dom-helpers';
 /** A segmented control: one button per option, the chosen one marked "on" by syncSeg. */
 export type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
 
-/** A Settings row: a label and help text beside the row's control. */
-export function settingRow(label: string, help: string, control: HTMLElement) {
+/** A Settings row: a label and help text beside the row's control and its save status. */
+export function settingRow(label: string, help: string, control: HTMLElement, status?: HTMLElement) {
   return el("div", { class: "set-row", children: [
     el("div", { class: "min-w-0", children: [
       el("div", { class: "set-label", text: label }),
       el("div", { class: "set-help", text: help }),
     ] }),
-    control,
+    status ? el("div", { class: "flex items-center flex-wrap gap-2 shrink-0", children: [control, status] }) : control,
   ] });
 }
 

@@ -9,7 +9,7 @@ export interface AnalysisDefaults {
   formant_mode: NonNullable<Contracts['ConfigUpdate']['formant_mode']>;
   sibilant_method: NonNullable<Contracts['ConfigUpdate']['sibilant_method']>;
 }
-// Reset to defaults restores the values a fresh install analyzes with.
+// A setting that was never saved reads as the value a fresh install analyzes with.
 export function analysisDefaults(settings: Partial<Contracts['AnalysisSettings']>): AnalysisDefaults {
   var fresh = catalog.config.analysis_settings;
   // The config never saves per_vowel alone, though AnalysisSettings allows it.

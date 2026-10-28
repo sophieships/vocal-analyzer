@@ -9,7 +9,7 @@ Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Buil
 - Creating things is an action, not a setting: "Add reference", "Export backup", "Download now".
 
 ## Destructive actions: undo first, confirm only when undo can't exist
-- Act at once with the 8 s undo bar: switching profile when bands were custom (names what was replaced), reset to profile (the link becomes "Undo reset"), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an old runtime version, reset a page layout.
+- Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an old runtime version, reset a page layout.
 - Confirm sheet, then undo: restoring a backup (the sheet says what is added and what is replaced; the undo bar after it removes what was added and puts your settings back).
 - Confirm sheet only: removing the current analysis runtime (re-downloadable, 42 MB).
 - No global "Reset to defaults".
@@ -25,6 +25,9 @@ The footer (Continue, Back) is sticky so it stays reachable at 125 % text. Re-en
 - The profile is a radio group of four, not a select.
 - Each band is edited on the band-scale itself: two ink handles (44 px hit, arrow keys ±1 step, Shift ±10) plus two number fields. The scale is fixed while editing (pitch 80–320 Hz, resonance 900–1500 Hz or 11.5–19.5 cm, expressiveness 0–10 ST). The last recording's dot is drawn on it, so the editor is its own live preview, with one sentence saying where that recording sits.
 - A custom band shows the profile's band as an outline; "Reset to profile" appears.
+- Switching profile keeps custom bands: each one stays on top of the new profile, and its caption names the new profile ("Custom, from your masculine reference profile."). Nothing is replaced, so the switch has no undo bar.
+- Until a profile is chosen, none of the four is selected and the bands read as tracking only, with "Pick a profile above to set your bands."
+- Each editor's caption names where the band comes from: "From your feminine reference profile." or "Custom, from your feminine reference profile."; with gender coding off, "your reference profile". The last recording's sentence uses the shared status phrase: "Your last recording, 150 Hz, sits 15 Hz under your band."
 - Resonance edits in whichever unit Display uses; in cm the scale runs short to long, so the reference words read feminine to masculine.
 - Desktop only: a "How it reads on Home" preview (three standings) and a Practice mini-zone. On phones it is dropped, because the editor already shows the same thing.
 - Tracking only shows the three measurements as dots on rails with "No band", and no editors.

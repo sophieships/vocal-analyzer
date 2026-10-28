@@ -1,30 +1,28 @@
-"""Behaviour coverage for the Settings surface (web/app/settings.ts).
+"""Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
-The band math is node-tested via settings-logic.ts. These tests boot
-settings.ts under jsdom with a stubbed application and drive the whisper
-backend selector, the analysis defaults, the speaker references, the gender
-switch, Save and a failed load, then read the resulting controls and status
-line.
+These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
+(flip gender coding, change a select, a segment or a field, reset the layouts, load again after a
+failure) and read what the page shows: the head, each control's save status, the analysis
+defaults, the transcription and reference sections, and what the stub stores received. The
+profile and band editors are in test_settings_profile_bands_dom.py.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
-from tests.test_web.settings_harness import render_settings
+from tests.test_web.settings_harness import (
+    LAST_HEADLINES,
+    SAVED_STATUS,
+    TRANSCRIPTION_MLX_MISSING,
+    failed_status,
+    render_settings,
+)
 
 pytestmark = pytest.mark.xdist_group(name="settings_dom")
 
-STATIC_DIR = Path("web/app")
-
-
-# ── whisper-backend capability gating (real DOM via jsdom) ──────────────────
-
-
-_TRANSCRIPTION_MLX_MISSING = {"transcription": {"faster_whisper": True, "mlx": False}}
 _TRANSCRIPTION_NONE = {"transcription": {"faster_whisper": False, "mlx": False}}
+_MLX = TRANSCRIPTION_MLX_MISSING
 
 _SAVED_ANALYSIS = {
     "pitch_floor": 90.0,
@@ -34,264 +32,79 @@ _SAVED_ANALYSIS = {
 }
 
 _DOM_SCENARIOS = {
-    # Saved overrides written by another client: one sets a single bound, one is inverted.
-    "partial_band_overrides": {
-        "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "auto",
-        "target_overrides": {"pitch": {"low": 170}, "resonance": {"low": 1400, "high": 1200}},
+    "loaded": {"capabilities": _MLX, "last": LAST_HEADLINES},
+    "browser": {"environment": "browser", "capabilities": _TRANSCRIPTION_NONE},
+    "gender_off": {"capabilities": _MLX, "steps": [{"gender": True}]},
+    "gender_fails_then_retry": {
+        "capabilities": _MLX,
+        "faults": {"gender": True},
+        "steps": [
+            {"gender": True, "snap": "failed"},
+            {"faults": {"gender": False}},
+            {"press": "Retry"},
+        ],
     },
-    "browser": {
-        "environment": "browser",
-        "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "auto",
-    },
-    "save_gender": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "mlx",
-        "select_backend": "auto",
-        "save": True,
-    },
-    "reset_gender": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "mlx",
-        "reset": True,
-    },
-    # mlx not installed, but the saved backend (auto) still resolves.
-    "mlx_missing_saved_auto": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-    },
-    # the saved backend itself is the unavailable one — the guard case.
-    "saved_mlx_unavailable": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "mlx",
-    },
-    # neither transcription backend installed — even "auto" is unavailable.
-    "no_backends_saved_auto": {
-        "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "auto",
-    },
-    # nothing installed with a CONCRETE saved backend — the same
-    # nothing-installed copy must show ("pick another" would point at an
-    # all-disabled list).
-    "no_backends_saved_mlx": {
-        "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "mlx",
-    },
-    # gender switch flipped while another edit is pending.
-    "toggle_gender_with_pending_edit": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "select_backend": "faster-whisper",
-        "toggle_gender": True,
-    },
-    "toggle_gender_clean": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "toggle_gender": True,
-    },
-    # the gender write fails and a concurrent Save already stored "off".
-    "toggle_gender_write_fails_server_off": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "toggle_gender": True,
-        "fail_gender_write": True,
-        "reconcile": "server_off",
-    },
-    # the gender write fails and the reconciling GET /config fails too.
-    "toggle_gender_write_and_reconcile_fail": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "toggle_gender": True,
-        "fail_gender_write": True,
-        "reconcile": "fail",
-    },
-    "save_with_prefs_patch_rejected": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "select_backend": "faster-whisper",
-        "edit_preferences": True,
-        "fail_prefs_patch": True,
-        "save": True,
-    },
-    # The user changes the timeline zoom and the pitch band, and another tab saves a VTL unit
-    # and an expressiveness band before this tab's Save, which the store refuses; then Save again.
-    "preferences_conflict": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_preferences": True,
-        "newer_preferences": {
-            "display": {"resonance_unit": "vtl_cm"},
-            "target_overrides": {"expressiveness": {"low": 2, "high": 7}},
-        },
-        "save": True,
-        "save_again": True,
-    },
-    # Analysis defaults saved by an earlier Save or by the CLI.
-    "analysis_saved": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "analysis_settings": _SAVED_ANALYSIS,
-    },
-    "analysis_edited_and_saved": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "analysis_settings": _SAVED_ANALYSIS,
-        "edit_analysis": {
-            "Pitch floor": "60",
-            "Pitch ceiling": "800",
-            "Formant mode": "both",
-            "Sibilant analysis": "word_gated",
-        },
-        "save": True,
+    "analysis_saved": {"capabilities": _MLX, "analysis_settings": _SAVED_ANALYSIS},
+    "analysis_edited": {
+        "capabilities": _MLX,
+        "steps": [
+            {"change": "Pitch floor", "value": "60"},
+            {"change": "Formant mode", "value": "whole"},
+            {"change": "Sibilant analysis", "value": "word_gated"},
+        ],
     },
     "analysis_pitch_inverted": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Pitch floor": "500", "Pitch ceiling": "400"},
-        "save": True,
+        "capabilities": _MLX,
+        "steps": [
+            {"change": "Pitch ceiling", "value": "150"},
+            {"change": "Pitch floor", "value": "200"},
+        ],
     },
-    "analysis_reset": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "analysis_settings": _SAVED_ANALYSIS,
-        "reset": True,
+    "analysis_fails": {
+        "capabilities": _MLX,
+        "faults": {"config": True},
+        "steps": [{"change": "Formant mode", "value": "whole"}],
     },
-    "unchosen_analysis_edited_and_saved": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
+    "unchosen_analysis_edited": {
+        "capabilities": _MLX,
         "goal_profile_chosen": False,
-        "edit_analysis": {"Pitch floor": "65"},
-        "save": True,
+        "steps": [{"change": "Pitch floor", "value": "65"}],
     },
-    "unchosen_profile_changed_and_saved": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "goal_profile_chosen": False,
-        "edit_analysis": {"Base profile": "masculine_reference"},
-        "save": True,
-    },
-    "unchosen_profile_confirmed_and_saved": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "goal_profile_chosen": False,
-        "confirm_profile": True,
-        "save": True,
-    },
-    # The profile write lands but the gender write fails; the person then
-    # switches the profile back and saves again with an analysis edit.
-    "profile_saved_gender_failed_then_reverted": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "goal_profile_chosen": False,
-        "edit_analysis": {"Base profile": "masculine_reference"},
-        "fail_gender_write": True,
-        "save": True,
-        "save_again": True,
-        "edit_before_save_again": {
-            "Base profile": "feminine_reference",
-            "Pitch floor": "70",
-        },
-    },
-    "unchosen_profile_picked_then_reset": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "goal_profile_chosen": False,
-        "edit_analysis": {"Base profile": "masculine_reference"},
-        "reset": True,
-    },
-    "unchosen_profile_confirmed_during_save": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "goal_profile_chosen": False,
-        "edit_analysis": {"Pitch floor": "65"},
-        "save": True,
-        "confirm_during_save": True,
-    },
-    "analysis_saved_gender_failed_then_reverted": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Pitch floor": "65"},
-        "fail_gender_write": True,
-        "save": True,
-        "save_again": True,
-        "edit_before_save_again": {"Pitch floor": "75"},
-    },
-    "targets_saved_gender_failed_then_reverted": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Pitch floor": "65", "Speaking pitch (median F0) low": "150"},
-        "fail_gender_write": True,
-        "save": True,
-        "save_again": True,
-        "edit_before_save_again": {"Speaking pitch (median F0) low": "165"},
-    },
-    "targets_only_saved_gender_failed": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Speaking pitch (median F0) low": "150"},
-        "fail_gender_write": True,
-        "save": True,
-    },
-    "targets_rejected_config_saved_gender_failed": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Pitch floor": "65", "Speaking pitch (median F0) low": "150"},
-        "fail_prefs_patch": True,
-        "fail_gender_write": True,
-        "save": True,
-    },
-    "override_kept_across_profile_change_then_cleared": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "target_overrides": {"pitch": {"low": 165, "high": 255}},
-        "edit_analysis": {"Base profile": "masculine_reference"},
-        "fail_gender_write": True,
-        "save": True,
-        "save_again": True,
-        "edit_before_save_again": {
-            "Speaking pitch (median F0) low": "90",
-            "Speaking pitch (median F0) high": "155",
-        },
-    },
-    "browser_analysis_edited_and_saved": {
+    "browser_analysis_edited": {
         "environment": "browser",
         "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "auto",
-        "edit_analysis": {"Pitch floor": "90"},
-        "save": True,
+        "steps": [{"change": "Pitch floor", "value": "90"}],
+    },
+    "layouts_reset": {"capabilities": _MLX, "steps": [{"press": "Reset all layouts"}]},
+    "load_fails_then_retry": {
+        "capabilities": _MLX,
+        "fail_first_capabilities": True,
+        "steps": [{"snap": "failed"}, {"press": "Try again"}],
     },
     # The installed app lists one enrolled reference; the user enrolls another
     # and deletes the first.
-    "references": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "references": ["voice"],
-        "drive_references": True,
-    },
-    "load_fails": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
-        "whisper_backend": "auto",
-        "fail_capabilities": True,
-    },
+    "references": {"capabilities": _MLX, "references": ["voice"], "drive_references": True},
+    # mlx not installed, but the saved backend (auto) still resolves.
+    "mlx_missing_saved_auto": {"capabilities": _MLX},
+    # the saved backend itself is the unavailable one.
+    "saved_mlx_unavailable": {"capabilities": _MLX, "whisper_backend": "mlx"},
+    # neither transcription backend installed: even "auto" is unavailable.
+    "no_backends_saved_auto": {"capabilities": _TRANSCRIPTION_NONE},
+    "no_backends_saved_mlx": {"capabilities": _TRANSCRIPTION_NONE, "whisper_backend": "mlx"},
     # an old server that omits the capabilities field entirely.
-    "old_server_no_capabilities": {
-        "capabilities": None,
-        "whisper_backend": "mlx",
-    },
-    # the remediation flow: saved backend unavailable, then the user picks an
-    # available one through the real change handler.
+    "old_server_no_capabilities": {"capabilities": None, "whisper_backend": "mlx"},
+    # the saved backend is unavailable, then the user picks an available one.
     "remediate_pick_available": {
-        "capabilities": _TRANSCRIPTION_MLX_MISSING,
+        "capabilities": _MLX,
         "whisper_backend": "mlx",
-        "select_backend": "auto",
+        "steps": [{"change": "Whisper backend", "value": "auto"}],
     },
 }
 
 
 @pytest.fixture(scope="module")
-def backend_selector() -> dict[str, dict]:
-    """Render every capability scenario in one node process, keyed by name."""
+def settings_page() -> dict[str, dict]:
+    """Render every scenario in one node process, keyed by name."""
     return render_settings(_DOM_SCENARIOS)
 
 
@@ -302,13 +115,138 @@ def _option(rendered: dict, value: str) -> dict:
     raise AssertionError(f"no backend option with value {value!r} in {rendered['options']}")
 
 
+# ── head and save model ─────────────────────────────────────────────────────
+
+
+def test_the_head_names_the_page_the_save_model_and_the_build(
+    settings_page: dict[str, dict],
+) -> None:
+    loaded = settings_page["loaded"]
+    assert loaded["head"] == {
+        "title": "Settings",
+        "sentence": "Changes save as you make them, and confirm beside what you changed.",
+        "build": "Local server",
+    }
+    assert settings_page["browser"]["head"]["build"] == "Browser version"
+    assert loaded["saveButtons"] == 0
+
+
+def test_a_failed_load_says_so_hides_the_controls_and_loads_again_on_request(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["load_fails_then_retry"]
+    failed = rendered["snaps"]["failed"]
+    assert failed["loadNotice"] is not None and failed["loadNotice"].startswith(
+        "Settings load failed"
+    )
+    assert failed["bodyHidden"] is True
+    assert rendered["loadNotice"] is None
+    assert rendered["bodyHidden"] is False
+    assert rendered["configUpdates"] == []
+
+
+# ── display, analysis defaults, layouts ─────────────────────────────────────
+
+
+def test_gender_coding_saves_on_click_and_clears_page_exceptions(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["gender_off"]
+    assert rendered["globalCalls"] == [False]
+    assert rendered["configUpdates"] == [{"show_classification": False}]
+    assert rendered["genderChecked"] == "false"
+    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
+    assert all(prefs["gender_coding"] == "inherit" for prefs in rendered["surfaceDisplay"].values())
+
+
+def test_a_failed_gender_write_turns_the_switch_back_and_retry_saves_it(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["gender_fails_then_retry"]
+    failed = rendered["snaps"]["failed"]
+    assert failed["genderChecked"] == "true"
+    assert failed["saves"]["Gender coding"] == failed_status("Gender coding is still on.")
+    assert rendered["genderChecked"] == "false"
+    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
+    assert rendered["configUpdates"] == [{"show_classification": False}] * 2
+
+
+def test_settings_shows_the_saved_analysis_defaults(settings_page: dict[str, dict]) -> None:
+    assert settings_page["analysis_saved"]["analysis"] == {
+        "Pitch floor": "90",
+        "Pitch ceiling": "450",
+        "Formant mode": "whole",
+        "Sibilant analysis": "off",
+    }
+
+
+def test_each_analysis_default_saves_on_its_own(settings_page: dict[str, dict]) -> None:
+    rendered = settings_page["analysis_edited"]
+    assert rendered["configUpdates"] == [
+        {"pitch_floor": 60, "pitch_ceiling": 600},
+        {"formant_mode": "whole"},
+        {"sibilant_method": "word_gated"},
+    ]
+    assert rendered["saves"]["Pitch range"] == SAVED_STATUS
+    assert rendered["saves"]["Formant mode"] == SAVED_STATUS
+    assert rendered["saves"]["Sibilant analysis"] == SAVED_STATUS
+
+
+def test_an_inverted_pitch_range_is_not_saved_and_says_what_is_in_effect(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["analysis_pitch_inverted"]
+    assert rendered["pitchError"] == (
+        "The pitch ceiling must be above the floor. Not saved: still 75\u2013150 Hz."
+    )
+    assert rendered["configUpdates"] == [{"pitch_floor": 75, "pitch_ceiling": 150}]
+    assert rendered["analysis"]["Pitch floor"] == "200"
+
+
+def test_a_failed_analysis_default_goes_back_and_names_the_value_in_effect(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["analysis_fails"]
+    assert rendered["analysis"]["Formant mode"] == "both"
+    assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
+
+
+def test_saving_an_analysis_default_does_not_name_the_goal_profile(
+    settings_page: dict[str, dict],
+) -> None:
+    """Naming goal_profile marks the goal as chosen, so an analysis-only save omits it."""
+    rendered = settings_page["unchosen_analysis_edited"]
+    assert rendered["configUpdates"] == [{"pitch_floor": 65, "pitch_ceiling": 600}]
+    assert rendered["goalProfileChosen"] is False
+
+
+def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["browser_analysis_edited"]
+    assert rendered["configUpdates"] == [{"pitch_floor": 90, "pitch_ceiling": 600}]
+    assert "word_gated" not in rendered["sibilantOptions"]
+    assert "word_gated" in settings_page["analysis_saved"]["sibilantOptions"]
+
+
+def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
+    rendered = settings_page["layouts_reset"]
+    assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
+    assert {"layout": {"home": [], "studio": [], "practice": []}} in rendered["deviceLog"][
+        "preferencePatches"
+    ]
+
+
+# ── whisper backend and the environment's sections ─────────────────────────
+
+
 def test_unavailable_backend_option_is_disabled_and_annotated(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
     """A false transcription capability disables its <option> and appends the
     'not installed' annotation to the option label (via textContent — options
     hold only text). The installed backends stay enabled and un-annotated."""
-    rendered = backend_selector["mlx_missing_saved_auto"]
+    rendered = settings_page["mlx_missing_saved_auto"]
     mlx = _option(rendered, "mlx")
     assert mlx["disabled"] is True, "mlx option should be disabled when not installed"
     assert "not installed" in mlx["text"], "the missing annotation should be appended"
@@ -319,32 +257,11 @@ def test_unavailable_backend_option_is_disabled_and_annotated(
         assert opt["disabled"] is False, f"{value} is installed and must stay enabled"
         assert "not installed" not in opt["text"], f"{value} must not be annotated"
     # The saved backend (auto) is available here, so no warning is surfaced.
-    assert rendered["status"] == "No unsaved changes."
-
-
-def test_settings_renders_profile_backed_expressiveness_editor(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["old_server_no_capabilities"]
-
-    assert "Expressiveness (pitch variation)" in rendered["bandLabels"]
-
-
-def test_settings_edits_the_band_practice_scores_against(
-    backend_selector: dict[str, dict],
-) -> None:
-    """A saved bound replaces the profile's on its own, and an inverted override
-    is ignored, the same as the targets Practice and Home resolve."""
-    inputs = backend_selector["partial_band_overrides"]["bandInputs"]
-    pitch = [value for label, value in inputs.items() if label.startswith("Speaking pitch")]
-    resonance = [value for label, value in inputs.items() if label.startswith("Resonance")]
-
-    assert pitch == ["170", "255"]
-    assert resonance == ["1175", "1300"]
+    assert rendered["backendWarning"] is None
 
 
 def test_auto_disabled_only_when_no_backend_installed(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
     """'auto' resolves to whichever transcription backend is present, so it is
     disabled only when every backend is explicitly reported missing. With
@@ -354,101 +271,78 @@ def test_auto_disabled_only_when_no_backend_installed(
     nothing_installed = (
         "No Whisper backend is installed on this machine — transcription is unavailable."
     )
-    rendered = backend_selector["no_backends_saved_auto"]
+    rendered = settings_page["no_backends_saved_auto"]
     for value in ("auto", "faster-whisper", "mlx"):
         assert _option(rendered, value)["disabled"] is True, f"{value} should be disabled"
-    assert rendered["status"] == nothing_installed, (
+    assert rendered["backendWarning"] == nothing_installed, (
         "the nothing-installed case gets its own copy (auto is a resolver, not a package)"
     )
     # Same copy when the saved backend is concrete: "install it or pick
     # another" would point at an all-disabled list.
-    concrete = backend_selector["no_backends_saved_mlx"]
+    concrete = settings_page["no_backends_saved_mlx"]
     assert concrete["value"] == "mlx", "the concrete saved backend is still not rewritten"
-    assert concrete["status"] == nothing_installed, (
+    assert concrete["backendWarning"] == nothing_installed, (
         "a concrete saved backend with nothing installed gets the nothing-installed copy too"
     )
 
 
 def test_persisted_unavailable_backend_warns_without_rewriting(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
     """A saved backend that is no longer installed must be surfaced (disabled
     option + a warning) but NEVER silently rewritten: the select keeps the saved
-    value selected so a later Save can't clobber the user's choice."""
-    rendered = backend_selector["saved_mlx_unavailable"]
+    value selected and nothing is written."""
+    rendered = settings_page["saved_mlx_unavailable"]
     assert rendered["value"] == "mlx", "the saved backend must not be rewritten"
     mlx = _option(rendered, "mlx")
     assert mlx["disabled"] is True and mlx["selected"] is True, (
         "the unavailable saved backend stays selected even while disabled"
     )
-    assert rendered["status"] is not None and "isn't installed" in rendered["status"], (
-        "the persisted-unavailable case must surface a warning"
+    assert rendered["backendWarning"] == (
+        "Your saved Whisper backend (MLX (Apple Silicon)) isn't installed on this machine "
+        "— install it or pick another."
     )
-    # Nothing was edited, so Save stays gated off — the warned state alone
-    # cannot trigger a write of the (still-unchanged) saved value.
-    assert rendered["saveDisabled"] is True
+    assert rendered["configUpdates"] == []
 
 
 def test_absent_capabilities_leaves_every_backend_enabled(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
     """An old server that omits the capabilities field must not brick the
     selector: every backend stays enabled and no warning is raised, even for a
     saved backend that a newer server might have flagged."""
-    rendered = backend_selector["old_server_no_capabilities"]
+    rendered = settings_page["old_server_no_capabilities"]
     for value in ("auto", "faster-whisper", "mlx"):
         opt = _option(rendered, value)
         assert opt["disabled"] is False, f"{value} must stay enabled without a capabilities report"
         assert "not installed" not in opt["text"]
     assert rendered["value"] == "mlx"
-    assert rendered["status"] == "No unsaved changes."
+    assert rendered["backendWarning"] is None
 
 
-def test_picking_an_available_backend_clears_the_warning_and_enables_save(
-    backend_selector: dict[str, dict],
+def test_picking_an_available_backend_saves_it_and_clears_the_warning(
+    settings_page: dict[str, dict],
 ) -> None:
-    """The recovery flow the warning copy points at ("pick another") must work:
-    starting from a persisted-unavailable backend, selecting an available one
-    through the real change handler swaps the warning for the dirty prompt and
-    enables Save. (After the pick, the live selection is available, so the
-    warning branch is false on its own — this does not pin syncControls'
-    else-if ordering for a state where both are true.) Guards a refactor that
-    keys the warning off the loaded (not live) selection, or drops the status
-    re-sync on change — every existing test only observes the post-load
-    snapshot and would miss both."""
-    rendered = backend_selector["remediate_pick_available"]
-    assert rendered["value"] == "auto", "the change handler should move the live selection"
-    assert rendered["status"] == "Unsaved changes — press Save to apply.", (
-        "picking an available backend replaces the capability warning with the dirty prompt"
-    )
-    assert "isn't installed" not in (rendered["status"] or ""), "the warning must clear"
-    assert rendered["saveDisabled"] is False, "the edit must be savable"
-    # The unavailable option stays disabled+annotated for context; only the
-    # selection moved.
+    """The recovery the warning points at ("pick another"): picking an available backend saves
+    it and the warning goes, while the unavailable option stays disabled and annotated."""
+    rendered = settings_page["remediate_pick_available"]
+    assert rendered["value"] == "auto"
+    assert rendered["configUpdates"] == [{"whisper_backend": "auto"}]
+    assert rendered["saves"]["Whisper backend"] == SAVED_STATUS
+    assert rendered["backendWarning"] is None
     mlx = _option(rendered, "mlx")
     assert mlx["disabled"] is True and "not installed" in mlx["text"]
 
 
-def test_save_and_reset_clear_gender_overrides_via_resolver(backend_selector):
-    for name, expected_calls in (("save_gender", [True]), ("reset_gender", [True, True])):
-        rendered = backend_selector[name]
-        assert rendered["globalCalls"] == expected_calls
-        assert rendered["notifications"] >= len(expected_calls)
-        assert all(
-            prefs["gender_coding"] == "inherit" for prefs in rendered["surfaceDisplay"].values()
-        )
-
-
-def test_browser_settings_hides_native_controls(backend_selector: dict[str, dict]) -> None:
-    assert backend_selector["browser"]["nativeSectionsHidden"] is True
-    assert backend_selector["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
-    assert backend_selector["browser"]["status"] == "No unsaved changes."
+def test_browser_settings_hides_native_controls(settings_page: dict[str, dict]) -> None:
+    assert settings_page["browser"]["nativeSectionsHidden"] is True
+    assert settings_page["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
 
 
 def test_settings_enrolls_and_deletes_speaker_references(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
-    rendered = backend_selector["references"]["references"]
+    rendered = settings_page["references"]["references"]
     assert rendered["listed"] == ["voice"]
     assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
     assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
@@ -462,265 +356,13 @@ def test_settings_enrolls_and_deletes_speaker_references(
 
 
 def test_browser_settings_does_not_ask_for_speaker_references(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
-    assert backend_selector["browser"]["deviceLog"]["referenceCalls"] == []
-
-
-def test_gender_switch_persists_on_click_and_keeps_other_edits_pending(
-    backend_selector: dict[str, dict],
-) -> None:
-    """Flipping the switch writes show_classification at once; a pending
-    edit elsewhere on the form stays unsaved and Save stays enabled."""
-    rendered = backend_selector["toggle_gender_with_pending_edit"]
-    assert rendered["globalCalls"] == [False]
-    assert {"show_classification": False} in rendered["configUpdates"]
-    assert rendered["genderChecked"] == "false"
-    assert rendered["status"] == (
-        "Gender coding off everywhere — saved. Other changes still need Save."
-    )
-    assert rendered["saveDisabled"] is False
-
-
-def test_gender_switch_alone_leaves_the_form_clean(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["toggle_gender_clean"]
-    assert rendered["status"] == "Gender coding off everywhere — saved."
-    assert rendered["saveDisabled"] is True
-
-
-def test_failed_gender_write_shows_the_server_value(backend_selector: dict[str, dict]) -> None:
-    """A failed write reconciles against GET /config rather than reverting
-    blindly, and falls back to the pre-toggle value when that GET fails."""
-    message = "Couldn't save gender coding — the switch shows the saved value."
-    server_off = backend_selector["toggle_gender_write_fails_server_off"]
-    assert server_off["genderChecked"] == "false"
-    assert server_off["status"] == message
-    assert server_off["saveDisabled"] is True
-    both_fail = backend_selector["toggle_gender_write_and_reconcile_fail"]
-    assert both_fail["genderChecked"] == "true"
-    assert both_fail["status"] == message
-    assert both_fail["saveDisabled"] is True
-
-
-def test_save_writes_config_even_when_the_prefs_patch_fails(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["save_with_prefs_patch_rejected"]
-    assert any(
-        update.get("whisper_backend") == "faster-whisper" for update in rendered["configUpdates"]
-    ), "the config PUT must still run after the preferences PATCH is rejected"
-    assert rendered["status"] == (
-        "Saved your profile, analysis defaults and transcription, "
-        "but not your targets/display — try Save again."
-    )
-    assert rendered["saveDisabled"] is False, "the unsaved preferences half stays retryable"
-
-
-def test_save_after_another_tab_saved_keeps_edits_and_takes_the_newer_values(
-    backend_selector: dict[str, dict],
-) -> None:
-    """The refused Save shows why, keeps the user's zoom and pitch edits, and shows the other
-    tab's unit and expressiveness band; the next Save sends only the user's edits."""
-    rendered = backend_selector["preferences_conflict"]
-    refused = rendered["afterFirstSave"]
-    assert refused["status"] == (
-        "Preferences changed in another tab. Your edits are kept; press Save to apply them."
-    )
-    assert refused["saveDisabled"] is False
-    assert refused["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
-    assert refused["bandInputs"]["Speaking pitch (median F0) low"] == "150"
-    assert refused["bandInputs"]["Expressiveness (pitch variation) low"] == "2"
-    assert refused["bandInputs"]["Expressiveness (pitch variation) high"] == "7"
-
-    # Each Save also resets per-surface gender coding through its own patch.
-    form_patches = [
-        patch
-        for patch in rendered["deviceLog"]["preferencePatches"]
-        if "display" in patch or "target_overrides" in patch
-    ]
-    assert len(form_patches) == 2
-    assert form_patches[-1] == {
-        "target_overrides": {"pitch": {"low": 150, "high": 255}},
-        "display": {"default_timeline_zoom": "full"},
-    }
-    stored = rendered["storedPreferences"]
-    assert stored["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
-    assert stored["target_overrides"] == {
-        "pitch": {"low": 150, "high": 255},
-        "expressiveness": {"low": 2, "high": 7},
-    }
-    assert rendered["status"] == "No unsaved changes."
-
-
-def test_failed_settings_load_shows_the_reload_prompt(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["load_fails"]
-    assert rendered["status"] == "Couldn't load your saved profile — reload to edit."
-    assert rendered["saveDisabled"] is True
-
-
-def test_settings_shows_the_saved_analysis_defaults(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["analysis_saved"]
-    assert rendered["analysis"] == {
-        "Pitch floor": "90",
-        "Pitch ceiling": "450",
-        "Formant mode": "whole",
-        "Sibilant analysis": "off",
-    }
-    assert rendered["status"] == "No unsaved changes."
-    assert rendered["saveDisabled"] is True
-
-
-def test_edited_analysis_defaults_save_to_config(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["analysis_edited_and_saved"]
-    assert rendered["configUpdates"][0] == {
-        "pitch_floor": 60,
-        "pitch_ceiling": 800,
-        "formant_mode": "both",
-        "sibilant_method": "word_gated",
-        "whisper_model": "small",
-        "whisper_backend": "auto",
-    }
-    assert rendered["status"] == "No unsaved changes."
-
-
-def test_saving_an_analysis_default_does_not_name_the_goal_profile(
-    backend_selector: dict[str, dict],
-) -> None:
-    """Naming goal_profile marks the goal as chosen, so an analysis-only save omits it."""
-    rendered = backend_selector["unchosen_analysis_edited_and_saved"]
-    update = rendered["configUpdates"][0]
-    assert rendered["initialPitchFloor"] == "75"
-    assert all("goal_profile" not in u for u in rendered["configUpdates"])
-    assert update["pitch_floor"] == 65
-    assert rendered["goalProfileChosen"] is False
-    assert rendered["status"] == "No unsaved changes."
-
-
-def test_saving_a_changed_profile_names_it(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["unchosen_profile_changed_and_saved"]
-    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
-    assert rendered["goalProfileChosen"] is True
-
-
-def test_confirming_the_displayed_profile_names_it(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["unchosen_profile_confirmed_and_saved"]
-    assert rendered["configUpdates"][0]["goal_profile"] == "feminine_reference"
-    assert rendered["goalProfileChosen"] is True
-    assert rendered["status"] == "No unsaved changes."
-
-
-def test_a_profile_changed_back_after_a_failed_gender_write_is_sent(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["profile_saved_gender_failed_then_reverted"]
-    profiles = [u["goal_profile"] for u in rendered["configUpdates"] if "goal_profile" in u]
-    assert profiles == ["masculine_reference", "feminine_reference"]
-
-
-def test_reset_after_picking_a_profile_leaves_the_goal_unchosen(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["unchosen_profile_picked_then_reset"]
-    assert all("goal_profile" not in u for u in rendered["configUpdates"])
-    assert rendered["goalProfileChosen"] is False
-
-
-def test_the_profile_cannot_be_confirmed_while_a_save_is_running(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["unchosen_profile_confirmed_during_save"]
-    assert rendered["confirmDuringSave"] == {"disabled": True}
-    assert all("goal_profile" not in u for u in rendered["configUpdates"])
-    assert rendered["saveDisabled"] is True
-
-
-def test_an_analysis_default_changed_back_after_a_failed_gender_write_is_sent(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["analysis_saved_gender_failed_then_reverted"]
-    floors = [u["pitch_floor"] for u in rendered["configUpdates"] if "pitch_floor" in u]
-    assert floors == [65, 75]
-
-
-def test_a_target_changed_back_after_a_failed_gender_write_is_sent(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["targets_saved_gender_failed_then_reverted"]
-    assert rendered["afterFirstSave"]["status"] == (
-        "Saved your settings, but couldn't apply gender coding — use the switch to try again."
-    )
-    assert rendered["afterFirstSave"]["saveDisabled"] is True
-    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
-    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
-
-
-def test_a_targets_only_save_whose_gender_write_failed_points_to_the_switch(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["targets_only_saved_gender_failed"]
-    assert rendered["status"] == (
-        "Saved your settings, but couldn't apply gender coding — use the switch to try again."
-    )
-    assert rendered["saveDisabled"] is True
-    assert rendered["storedPreferences"]["target_overrides"]["pitch"] == {"low": 150, "high": 255}
-
-
-def test_rejected_targets_are_named_when_the_gender_write_also_failed(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["targets_rejected_config_saved_gender_failed"]
-    assert rendered["status"] == "Saved the rest, but not your targets/display — try Save again."
-    assert rendered["saveDisabled"] is False
-    assert rendered["configUpdates"][0]["pitch_floor"] == 65
-
-
-def test_an_override_cleared_after_a_profile_save_whose_gender_write_failed_is_sent(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["override_kept_across_profile_change_then_cleared"]
-    assert rendered["configUpdates"][0]["goal_profile"] == "masculine_reference"
-    assert rendered["deviceLog"]["preferencePatches"][-1]["target_overrides"] == {"pitch": None}
-    assert "pitch" not in rendered["storedPreferences"]["target_overrides"]
-
-
-def test_an_inverted_pitch_range_blocks_save(backend_selector: dict[str, dict]) -> None:
-    rendered = backend_selector["analysis_pitch_inverted"]
-    assert rendered["pitchError"] == "The pitch ceiling must be above the floor."
-    assert rendered["status"] == "Fix the pitch range to save."
-    assert rendered["saveDisabled"] is True
-    assert rendered["configUpdates"] == []
-
-
-def test_reset_restores_the_fresh_install_analysis_defaults(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["analysis_reset"]
-    [update] = [u for u in rendered["configUpdates"] if "pitch_floor" in u]
-    assert (
-        update["pitch_floor"],
-        update["pitch_ceiling"],
-        update["formant_mode"],
-        update["sibilant_method"],
-    ) == (75, 600, "both", "energy")
-
-
-def test_browser_saves_analysis_defaults_without_whisper_fields(
-    backend_selector: dict[str, dict],
-) -> None:
-    rendered = backend_selector["browser_analysis_edited_and_saved"]
-    assert rendered["configUpdates"][0] == {
-        "pitch_floor": 90,
-        "pitch_ceiling": 600,
-        "formant_mode": "both",
-        "sibilant_method": "energy",
-    }
-    assert rendered["status"] == "No unsaved changes."
-    assert "word_gated" not in rendered["sibilantOptions"], "the browser build has no transcription"
-    assert "word_gated" in backend_selector["analysis_saved"]["sibilantOptions"]
+    assert settings_page["browser"]["deviceLog"]["referenceCalls"] == []
 
 
 def test_word_gated_is_offered_only_with_a_transcription_backend(
-    backend_selector: dict[str, dict],
+    settings_page: dict[str, dict],
 ) -> None:
-    assert "word_gated" not in backend_selector["no_backends_saved_auto"]["sibilantOptions"]
-    assert "word_gated" in backend_selector["mlx_missing_saved_auto"]["sibilantOptions"]
+    assert "word_gated" not in settings_page["no_backends_saved_auto"]["sibilantOptions"]
+    assert "word_gated" in settings_page["mlx_missing_saved_auto"]["sibilantOptions"]

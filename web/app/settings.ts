@@ -1,7 +1,6 @@
 import * as L from './settings-logic';
-import * as authApi from './shared/auth-fetch';
 import { el } from './shared/dom-helpers';
-import { prefs, type Preferences, type PreferencesPatch } from './prefs';
+import { prefs, type Preferences } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application } from './application/bootstrap';
 import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
@@ -10,34 +9,33 @@ import { buildDeviceSections, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
 import { buildMoreSection } from './settings-more';
 import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
-import { METRICS } from './settings-metrics';
-import { bandRow, fmt } from './settings-band-row';
 import { populateBackendOptions } from './settings-whisper-backend';
-import { ApplicationError } from './application/contracts';
 import type { Contracts } from './application/contracts';
-import { effectiveBand } from './application/targets';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
+import { buildProfileSection, loadProfileSection, setProfileDisplay } from './settings-profile';
+import { patchPreferences, saveChange } from './settings-save';
+import { chip } from './components/chip';
+import { notice } from './components/notice';
+import { saveStatus, type SaveStatus } from './components/save-status';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
-  profileSelect: HTMLSelectElement;
-  bandsHost: HTMLDivElement;
   gender: HTMLDivElement;
   unitSeg: Segment;
   zoomSeg: Segment;
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
+  backendWarning: HTMLParagraphElement;
   pitchFloorInput: HTMLInputElement;
   pitchCeilingInput: HTMLInputElement;
   pitchError: HTMLDivElement;
   formantModeSelect: HTMLSelectElement;
   sibilantMethodSelect: HTMLSelectElement;
-  status: HTMLParagraphElement;
-  resetBtn: HTMLButtonElement;
-  saveBtn: HTMLButtonElement;
-  confirmProfileBtn: HTMLButtonElement;
   authKeyInput: HTMLInputElement;
   authStatus: HTMLDivElement;
+  buildChip: HTMLElement;
+  loadNotice: HTMLDivElement;
+  body: HTMLDivElement;
 }
 interface DisplayChoices {
   resonance_unit: 'dispersion_hz' | 'vtl_cm';
@@ -46,31 +44,14 @@ interface DisplayChoices {
 interface SettingsState {
   built: boolean;
   environment: 'http' | 'browser';
-  profiles: Contracts['Profiles']['profiles'];
-  defaultProfile: string;
-  profileKey: string;
-  profileSelected: boolean;
   showClassification: boolean;
   whisperModel: string;
   whisperBackend: string;
   supportedWhisperModels: string[];
   supportedWhisperBackends: string[];
   capabilities: Contracts['AppConfig']['capabilities'] | null;
-  loadedProfileKey: string;
-  loadedShowClassification: boolean;
-  loadedWhisperModel: string;
-  loadedWhisperBackend: string;
   analysis: AnalysisDefaults;
-  loadedAnalysis: AnalysisDefaults;
-  configLoadFailed: boolean;
-  overrides: NonNullable<Preferences['target_overrides']>;
   display: DisplayChoices;
-  // The saved preferences the form was built from, so Save sends only what the user changed.
-  loadedOverrides: NonNullable<Preferences['target_overrides']>;
-  loadedDisplay: DisplayChoices;
-  bands: Record<string, L.Band>;
-  baseline: string | null;
-  saving: boolean;
 }
 
 var PROFILE_FALLBACK = "custom_tracking_only";
@@ -82,10 +63,6 @@ var WHISPER_BACKEND_FALLBACK = "auto";
 var state: SettingsState = {
   built: false,
   environment: 'browser',
-  profiles: [],          // [{key, display_name, target_bands}]
-  defaultProfile: PROFILE_FALLBACK,
-  profileKey: PROFILE_FALLBACK,
-  profileSelected: false,
   showClassification: true,
   whisperModel: WHISPER_MODEL_FALLBACK,
   whisperBackend: WHISPER_BACKEND_FALLBACK,
@@ -96,60 +73,16 @@ var state: SettingsState = {
   // never bricked. Consumed to disable/annotate unavailable backend options
   // and to warn when the saved backend itself is unavailable.
   capabilities: null,
-  // What /config last reported — the config-write baseline, so save() only
-  // PUTs /config when one of these scalar config values actually changed.
-  loadedProfileKey: PROFILE_FALLBACK,
-  loadedShowClassification: true,
-  loadedWhisperModel: WHISPER_MODEL_FALLBACK,
-  loadedWhisperBackend: WHISPER_BACKEND_FALLBACK,
   analysis: analysisDefaults({}),
-  loadedAnalysis: analysisDefaults({}),
-  configLoadFailed: false,
-  overrides: {},         // {metric: {low, high}} from preferences
   display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-  loadedOverrides: {},
-  loadedDisplay: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
-  bands: {},             // {metric: {low, high}} the edited values
-  baseline: null,        // serialized snapshot for dirty detection
-  saving: false,
 };
 let ui = {} as SettingsControls;
-
-function profileByKey(key: string) {
-  for (var i = 0; i < state.profiles.length; i++) {
-    if (state.profiles[i].key === key) return state.profiles[i];
-  }
-  return null;
-}
-
-// {metric: {low, high}} the selected profile targets by default (no overrides).
-function profileDefaults(key: string) {
-  var p = profileByKey(key);
-  var out: Record<string, L.Band> = {};
-  if (p && p.target_bands) {
-    Object.keys(p.target_bands).forEach(function (m) {
-      var b = p!.target_bands[m];
-      if (b) out[m] = { low: b.low, high: b.high };
-    });
-  }
-  return out;
-}
-
-// The band Practice scores against with these overrides, for each metric the
-// profile targets.
-function bandsFor(overrides: SettingsState["overrides"], profileKey = state.profileKey) {
-  var defs = profileDefaults(profileKey);
-  var bands: Record<string, L.Band> = {};
-  Object.keys(defs).forEach(function (m) {
-    bands[m] = effectiveBand(defs[m], overrides[m]);
-  });
-  return bands;
-}
-
-// Edited bands start as the bands the saved overrides give.
-function initBands() {
-  state.bands = bandsFor(state.overrides);
-}
+// The save status beside each control (SETTINGS.md "Save model").
+const status = {
+  gender: saveStatus(), unit: saveStatus(), zoom: saveStatus(), whisperModel: saveStatus(),
+  whisperBackend: saveStatus(), pitchRange: saveStatus(), formantMode: saveStatus(), sibilant: saveStatus(),
+  layouts: saveStatus(),
+};
 
 function displayChoices(pr: Preferences): DisplayChoices {
   return {
@@ -158,50 +91,27 @@ function displayChoices(pr: Preferences): DisplayChoices {
   };
 }
 
-// A stable serialization of everything that gets persisted, for dirty checks.
-function serialize(profile: string, profileSelected: boolean, gender: boolean, whisperModel: string,
-  whisperBackend: string, analysis: AnalysisDefaults, display: DisplayChoices, bands: Record<string, L.Band>) {
-  return JSON.stringify({
-    profile: profile,
-    profileSelected: profileSelected,
-    gender: gender,
-    whisper_model: whisperModel,
-    whisper_backend: whisperBackend,
-    analysis: analysis,
-    display: display,
-    overrides: L.diffOverrides(profileDefaults(profile), bands),
-  });
-}
-function snapshot(display = state.display, bands = state.bands) {
-  return serialize(state.profileKey, state.profileSelected, state.showClassification, state.whisperModel,
-    state.whisperBackend, state.analysis, display, bands);
-}
-// What the stores hold, as far as this page last saved or loaded them.
-function savedSnapshot() {
-  return serialize(state.loadedProfileKey, false, state.loadedShowClassification, state.loadedWhisperModel,
-    state.loadedWhisperBackend, state.loadedAnalysis, state.loadedDisplay,
-    bandsFor(state.loadedOverrides, state.loadedProfileKey));
-}
-function isDirty() { return state.baseline !== null && snapshot() !== state.baseline; }
-
-function analysisChanged() {
-  return JSON.stringify(state.analysis) !== JSON.stringify(state.loadedAnalysis);
-}
-
-function bandsValid() {
-  return Object.keys(state.bands).every(function (m) {
-    var b = state.bands[m];
-    return L.validateBand(b.low, b.high).ok;
+// Shows `next` at once and saves it; a failed save puts back the value the stores hold.
+function saveSetting<T>(saving: SaveStatus, read: () => T, write: (value: T) => void, next: T,
+  persist: (value: T) => Promise<unknown>, stillInEffect: (value: T) => string) {
+  const previous = read();
+  return saveChange(saving, {
+    apply() { write(next); syncControls(); },
+    save: () => persist(next),
+    revert() { write(previous); syncControls(); },
+    inEffect: () => stillInEffect(previous),
   });
 }
 
-// ── build (static skeleton; data fills in via render) ───────────────────────
+function saveAnalysis<K extends keyof AnalysisDefaults>(saving: SaveStatus, key: K, value: AnalysisDefaults[K], said: (value: AnalysisDefaults[K]) => string) {
+  void saveSetting(saving, () => state.analysis[key], v => { state.analysis[key] = v; }, value,
+    v => application.updateConfig({ [key]: v }), v => "Still " + said(v) + ".");
+}
+
+// ── build (static skeleton; data fills in via load) ─────────────────────────
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
 
-  ui.profileSelect = el("select", { class: "sel", attrs: { "aria-label": "Base profile" },
-    on: { change: function (e) { onProfileChange(this.value); } } });
-  ui.bandsHost = el("div", {});
   ui.gender = el("div", { class: "switch", attrs: { role: "switch", tabindex: "0", "aria-checked": "true", "aria-label": "Gender coding" },
     on: { click: toggleGender, keydown: function (e) {
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleGender(); }
@@ -209,76 +119,80 @@ function build() {
   ui.unitSeg = buildSeg([
     { value: "dispersion_hz", label: "Formant dispersion (Hz)" },
     { value: "vtl_cm", label: "Vocal tract length (cm)" },
-  ], function (v) { state.display.resonance_unit = v; syncControls(); });
+  ], function (v) {
+    if (v === state.display.resonance_unit) return;
+    void saveSetting(status.unit, () => state.display.resonance_unit, u => { state.display.resonance_unit = u; showBandUnits(); }, v,
+      u => patchPreferences({ display: { resonance_unit: u } }), u => "Resonance still shows in " + L.resonanceUnitLabel(u) + ".");
+  });
   ui.zoomSeg = buildSeg([
     { value: "phrase", label: "Phrase" },
     { value: "full", label: "Full recording" },
-  ], function (v) { state.display.default_timeline_zoom = v; syncControls(); });
+  ], function (v) {
+    if (v === state.display.default_timeline_zoom) return;
+    void saveSetting(status.zoom, () => state.display.default_timeline_zoom, z => { state.display.default_timeline_zoom = z; }, v,
+      z => patchPreferences({ display: { default_timeline_zoom: z } }),
+      z => "The timeline still opens at " + (z === "full" ? "the full recording" : "a phrase") + ".");
+  });
   ui.whisperModelSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper model" },
-    on: { change: function (e) { state.whisperModel = this.value; syncControls(); } } });
+    on: { change: function () {
+      void saveSetting(status.whisperModel, () => state.whisperModel, m => { state.whisperModel = m; }, this.value,
+        m => application.updateConfig({ whisper_model: m }), m => "Still " + m + ".");
+    } } });
   ui.whisperBackendSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper backend" },
-    on: { change: function (e) { state.whisperBackend = this.value; syncControls(); } } });
+    on: { change: function () {
+      void saveSetting(status.whisperBackend, () => state.whisperBackend, b => { state.whisperBackend = b; }, this.value,
+        b => application.updateConfig({ whisper_backend: b }), b => "Still " + L.whisperOptionLabel(b) + ".");
+    } } });
+  ui.backendWarning = el("p", { class: "set-help", attrs: { hidden: true } });
 
   ui.pitchFloorInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch floor" },
-    on: { change: function (e) { onPitchEdit("pitch_floor", this.value); } } });
+    on: { change: onPitchEdit } });
   ui.pitchCeilingInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch ceiling" },
-    on: { change: function (e) { onPitchEdit("pitch_ceiling", this.value); } } });
+    on: { change: onPitchEdit } });
   ui.pitchError = el("div", { class: "text-xs mt-1", style: "color:var(--rust)", attrs: { hidden: true } });
   ui.formantModeSelect = el("select", { class: "sel", attrs: { "aria-label": "Formant mode" },
-    on: { change: function (e) { state.analysis.formant_mode = this.value as AnalysisDefaults['formant_mode']; syncControls(); } } });
+    on: { change: function () {
+      saveAnalysis(status.formantMode, "formant_mode", this.value as AnalysisDefaults['formant_mode'], optionLabel(FORMANT_MODES));
+    } } });
   populateOptions(ui.formantModeSelect, FORMANT_MODES.map(function (m) { return m.value; }), optionLabel(FORMANT_MODES));
   ui.sibilantMethodSelect = el("select", { class: "sel", attrs: { "aria-label": "Sibilant analysis" },
-    on: { change: function (e) { state.analysis.sibilant_method = this.value as AnalysisDefaults['sibilant_method']; syncControls(); } } });
-
-  ui.status = el("p", { class: "text-xs text-fog2", text: "" });
-  ui.resetBtn = el("button", { class: "btn-ghost rounded-xl px-4 h-11 text-sm", text: "Reset to defaults",
-    attrs: { type: "button" }, on: { click: resetDefaults } });
-  ui.saveBtn = el("button", { class: "btn-amber rounded-xl px-5 h-11 text-sm", text: "Save changes",
-    attrs: { type: "button" }, on: { click: save } });
+    on: { change: function () {
+      saveAnalysis(status.sibilant, "sibilant_method", this.value as AnalysisDefaults['sibilant_method'], optionLabel(SIBILANT_METHODS));
+    } } });
 
   // Hidden until the first load has filled in the targets, the environment's sections and the
   // packages, so the page lays out once and a control does not move while it is being pressed.
-  var main = el("main", { class: "va-settings max-w-[1040px] mx-auto px-6", attrs: { hidden: true } });
+  var main = el("main", { class: "va-settings", attrs: { hidden: true } });
 
-  main.appendChild(el("section", { class: "reveal pt-9 pb-2", children: [
-    el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Settings" }),
-    el("p", { class: "text-fog mt-1.5", text:
-      "Most changes apply across Studio, Practice, and Home when you press Save below. "
-      + "Gender coding applies immediately." }),
-  ] }));
-
-  // Targets
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("div", { class: "flex items-center justify-between flex-wrap gap-3 mb-2", children: [
-      el("p", { class: "kicker", text: "Targets · your goal bands" }),
-      el("label", { class: "flex items-center flex-wrap gap-2.5 text-sm min-w-0 max-w-full", children: [
-        el("span", { class: "text-fog2", text: "Base profile" }), ui.profileSelect,
-      ] }),
-      ui.confirmProfileBtn = el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-sm", attrs: { type: "button" },
-        text: "Use this profile", on: { click: function () { state.profileSelected = true; syncControls(); } } }),
+  main.appendChild(el("header", { class: "va-settings__head", children: [
+    el("div", { class: "va-settings__title", children: [
+      el("h1", { class: "va-page", text: "Settings" }),
+      ui.buildChip = el("span", {}),
     ] }),
-    el("p", { class: "set-help mb-2", text:
-      "Your edits are layered on the selected profile — they set the shaded bands in Studio, "
-      + "the ring on Practice, and the target line on Home." }),
-    ui.bandsHost,
+    el("p", { class: "va-body", text: "Changes save as you make them, and confirm beside what you changed." }),
   ] }));
+  ui.loadNotice = main.appendChild(el("div", {}));
+  ui.body = main.appendChild(el("div", { attrs: { hidden: true } }));
+  const body = ui.body;
+
+  body.appendChild(buildProfileSection());
 
   // Display
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("p", { class: "kicker mb-2", text: "Display" }),
     settingRow("Gender coding",
       "Show the masculine / androgynous / feminine reference bands and position colouring. "
       + "Turn off to see raw values and your own target band only. Applies everywhere "
-      + "immediately and clears any per-page gender-coding toggles.", ui.gender),
+      + "immediately and clears any per-page gender-coding toggles.", ui.gender, status.gender.root),
     settingRow("Resonance unit",
       "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
-      + "default, centimetres when that's more intuitive.", ui.unitSeg),
+      + "default, centimetres when that's more intuitive.", ui.unitSeg, status.unit.root),
     settingRow("Default timeline zoom",
-      "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg),
+      "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg, status.zoom.root),
   ] }));
 
   // Analysis defaults
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("p", { class: "kicker mb-2", text: "Analysis defaults" }),
     el("p", { class: "set-help mb-2", text:
       "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
@@ -291,43 +205,43 @@ function build() {
           + "raise the ceiling if your highest pitch is cut off." }),
         ui.pitchError,
       ] }),
-      el("div", { class: "flex items-center gap-2.5 shrink-0", children: [
+      el("div", { class: "flex items-center flex-wrap gap-2.5 shrink-0", children: [
         ui.pitchFloorInput, el("span", { class: "to", text: "–" }), ui.pitchCeilingInput,
-        el("span", { class: "to", text: "Hz" }),
+        el("span", { class: "to", text: "Hz" }), status.pitchRange.root,
       ] }),
     ] }),
     settingRow("Formant mode",
       "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
-      + "sessions. Both adds a set for each vowel.", ui.formantModeSelect),
+      + "sessions. Both adds a set for each vowel.", ui.formantModeSelect, status.formantMode.root),
     settingRow("Sibilant analysis",
       "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
       + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
-      ui.sibilantMethodSelect),
+      ui.sibilantMethodSelect, status.sibilant.root),
   ] }));
 
   // Transcription
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
+  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("p", { class: "kicker mb-2", text: "Transcription" }),
     settingRow("Whisper backend",
       "Auto chooses the fastest available backend on this machine: MLX on native Apple Silicon when installed, faster-whisper elsewhere.",
-      ui.whisperBackendSelect),
+      ui.whisperBackendSelect, status.whisperBackend.root),
+    ui.backendWarning,
     settingRow("Whisper model",
       "Small is the default quality/speed balance for word timestamps. Smaller models are faster; larger models are heavier.",
-      ui.whisperModelSelect),
+      ui.whisperModelSelect, status.whisperModel.root),
   ] }));
 
-  buildReferencesSection(main);
+  buildReferencesSection(body);
 
   // Remote access — the shared-secret access key for a tailscale-served
-  // server. Client-local (stored per device in localStorage via auth-fetch),
-  // so it saves on edit independently of the one-save form below.
+  // server. Client-local (stored per device in localStorage via auth-fetch).
   ui.authKeyInput = el("input", { class: "sel", attrs: {
     type: "password", autocomplete: "off", autocapitalize: "none",
     spellcheck: "false", placeholder: "Paste your access key",
     "aria-label": "Remote access key" },
     on: { change: function (e) { onAuthKeyChange(ui.authStatus, this.value); } } });
   ui.authStatus = el("div", { class: "set-help", text: "" });
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
+  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
     el("p", { class: "kicker mb-2", text: "Remote access" }),
     settingRow("Access key",
       "Only needed when this server is exposed to your tailnet with a shared "
@@ -339,421 +253,112 @@ function build() {
   ] }));
 
   // An import can add preferences and settings. Reading them again applies them on every
-  // surface and gives the next Save the current revision. The form is always redrawn from
-  // them, so a later Save cannot write an unsaved edit over an imported value.
-  buildDeviceSections(main, function () {
-    const hadUnsavedEdits = isDirty();
-    return Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(load).then(() => hadUnsavedEdits);
+  // surface and redraws this page from them.
+  buildDeviceSections(body, function () {
+    return Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(load);
   });
-  buildReminderSection(main);
+  buildReminderSection(body);
 
   // Layout
-  main.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
+  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
     el("p", { class: "kicker mb-2", text: "Layout" }),
     settingRow("Per-surface panel layout",
       "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
-      el("button", { class: "btn-ghost rounded-lg px-4 h-11 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } })),
+      el("button", { class: "btn-ghost rounded-lg px-4 h-11 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } }),
+      status.layouts.root),
   ] }));
 
-  buildMoreSection(main);
-
-  // Save bar
-  main.appendChild(el("section", { class: "reveal rule pt-6 pb-16", children: [
-    el("div", { class: "flex items-center justify-between flex-wrap gap-4", children: [
-      ui.status,
-      el("div", { class: "flex items-center flex-wrap gap-3", children: [ui.resetBtn, ui.saveBtn] }),
-    ] }),
-  ] }));
+  buildMoreSection(body);
 
   view.appendChild(main);
   state.built = true;
 }
 
-// Whether the currently-selected whisper backend (the saved one until the
-// user edits — unavailable options are disabled, so a select edit can only
-// move to an available one) is unavailable on this host per the capability
-// report.
-// Drives the persisted-but-unavailable warning without ever rewriting
-// state.whisperBackend (we annotate + warn, never silently switch the
-// user's saved choice).
-function savedBackendUnavailable() {
-  return !L.backendAvailability(state.capabilities, state.whisperBackend).available;
-}
-
-// ── render the editable band rows for the current profile ───────────────────
-function renderBands() {
-  var host = ui.bandsHost;
-  while (host.firstChild) host.removeChild(host.firstChild);
-  var defs = profileDefaults(state.profileKey);
-  var keys = Object.keys(state.bands);
-  if (!keys.length) {
-    host.appendChild(el("p", { class: "set-help", style: "border-top:1px solid var(--line);padding-top:1.2rem",
-      text: "This profile tracks your measurements without a target band. Pick a reference profile to set goals." }));
-    return;
-  }
-  METRICS.forEach(function (metric) {
-    if (!state.bands[metric.key]) return;
-    host.appendChild(bandRow(metric, state.bands[metric.key], defs[metric.key], { onEdit: onBandEdit, onReset: resetRow }));
-  });
-}
-
 // ── interactions ────────────────────────────────────────────────────────────
-function onProfileChange(key: string) {
-  state.profileKey = key;
-  state.profileSelected = true;
-  initBands();
-  renderBands();
-  syncControls();
+// A pitch range saves when both numbers are valid; otherwise the field says why and what is still in effect.
+function onPitchEdit() {
+  var floor = parseFloat(ui.pitchFloorInput.value), ceiling = parseFloat(ui.pitchCeilingInput.value);
+  var error = L.pitchRangeError(floor, ceiling);
+  ui.pitchError.textContent = error ? error + " Not saved: still " + state.analysis.pitch_floor + "–" + state.analysis.pitch_ceiling + " Hz." : "";
+  ui.pitchError.hidden = error === null;
+  if (error) return;
+  var range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
+  void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, { pitch_floor: floor, pitch_ceiling: ceiling },
+    r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
 }
 
-function onBandEdit(metricKey: string, edge: "low" | "high", raw: string) {
-  var band = state.bands[metricKey];
-  if (!band) return;
-  var num = parseFloat(raw);
-  var next = { low: band.low, high: band.high };
-  next[edge] = num;
-  var clamped = L.clampBand(metricKey, next.low, next.high);
-  state.bands[metricKey] = clamped;
-  renderBands();
-  // A finite entry outside the sanity domain is silently rewritten by the
-  // clamp — tell the user instead of letting their value change unexplained.
-  if (Number.isFinite(num) && clamped[edge] !== num) {
-    var unit = (L.DOMAINS[metricKey] && L.DOMAINS[metricKey].unit) || "Hz";
-    setStatus("Outside the supported range — capped to " + fmt(clamped[edge]) + " " + unit + ".");
-    syncSaveButton();
-  } else {
-    syncControls();
-  }
+// The switch also resets every page-level gender-coding exception (genderPrefs.setGlobal), so
+// the global switch visibly applies everywhere.
+function toggleGender() {
+  void saveSetting(status.gender, () => state.showClassification, on => { state.showClassification = on; showBandUnits(); },
+    !state.showClassification, on => genderPrefs.setGlobal(on), on => "Gender coding is still " + (on ? "on" : "off") + ".");
 }
 
-function onPitchEdit(field: "pitch_floor" | "pitch_ceiling", raw: string) {
-  state.analysis[field] = parseFloat(raw);
-  syncControls();
-}
-
-function pitchValid() {
-  return L.pitchRangeError(state.analysis.pitch_floor, state.analysis.pitch_ceiling) === null;
-}
-
-function resetRow(metricKey: string) {
-  var defs = profileDefaults(state.profileKey);
-  if (defs[metricKey]) state.bands[metricKey] = { low: defs[metricKey].low, high: defs[metricKey].high };
-  renderBands();
-  syncControls();
-}
-
-// The gender switch persists on click (a role="switch" that only applied on
-// a distant Save read as an instant toggle — flip-and-navigate silently
-// discarded the change). Optimistic: flip + rebaseline now, revert if the
-// write fails. Other pending edits keep the one-save model. Persisting goes
-// through genderPrefs.setGlobal, which also resets every page-level
-// gender-coding exception — the global switch must visibly apply everywhere.
-function toggleGender(value?: boolean | Event) {
-  if (state.saving) return;
-  var next = typeof value === "boolean" ? value : !state.showClassification;
-  state.showClassification = next;
-  if (state.configLoadFailed) { syncControls(); return; } // Save is gated off; stay local
-  var prevLoaded = state.loadedShowClassification;
-  state.loadedShowClassification = next;
-  rebaselineGender(next);
-  syncControls();
-  var write = genderPrefs.setGlobal(next);
-  write.then(function () {
-    var message = "Gender coding " + (next ? "on" : "off") + " everywhere — saved.";
-    if (isDirty()) message += " Other changes still need Save.";
-    setStatus(message);
-  }).catch(function (err) {
-    console.warn("Gender coding save failed", err);
-    // Reconcile with the server rather than blindly reverting: a Save
-    // racing this toggle re-sends show_classification in its own config
-    // PUT, so the pre-toggle value may no longer be what's on disk.
-    application.getConfig()
-      .catch(function () { return null; })
-      .then(function (cfg) {
-        var saved = cfg ? cfg.show_classification !== false : prevLoaded;
-        state.showClassification = saved;
-        state.loadedShowClassification = saved;
-        rebaselineGender(saved);
-        syncControls();
-        setStatus("Couldn't save gender coding — the switch shows the saved value.");
-      });
-  });
-}
-
-// Surgical baseline update for the self-persisting switch: move only the
-// saved gender value so flipping it never blesses (or dirties) the other
-// pending form edits.
-function rebaselineGender(value: boolean) {
-  if (state.baseline === null) return;
-  try {
-    var base = JSON.parse(state.baseline) as {gender: boolean};
-    base.gender = value;
-    state.baseline = JSON.stringify(base);
-  } catch (_err) { /* unparseable baseline — leave it alone */ }
-}
-
-function resetDefaults() {
-  state.profileKey = state.defaultProfile;
-  state.profileSelected = false;
-  toggleGender(true);
-  state.whisperModel = WHISPER_MODEL_FALLBACK;
-  state.whisperBackend = WHISPER_BACKEND_FALLBACK;
-  state.analysis = analysisDefaults({});
-  state.display = { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" };
-  state.overrides = {};
-  initBands();
-  renderBands();
-  syncControls();
+function showBandUnits() {
+  setProfileDisplay({ coding: state.showClassification, resonanceUnit: state.display.resonance_unit });
 }
 
 function resetLayouts() {
+  status.layouts.saving();
   prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
-    setStatus("Layouts reset.");
+    status.layouts.saved();
   }).catch(function (err) {
     console.warn("Layout reset failed", err);
-    setStatus("Couldn't reset layouts — try again.");
+    status.layouts.failed("Your layouts are unchanged.", resetLayouts);
   });
 }
 
-// ── sync controls + save affordance to state ────────────────────────────────
-// Disable Save while saving, when the saved profile failed to load (so a
-// fallback can't overwrite it), or when the form is unchanged/invalid.
-function syncSaveButton() {
-  ui.saveBtn.disabled =
-    state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid();
-  // A confirmation made mid-save would miss that save's request and then be cleared with it.
-  ui.confirmProfileBtn.disabled = state.saving;
-}
-
+// ── sync controls to state ──────────────────────────────────────────────────
 function syncControls() {
-  // profile select
-  if (ui.profileSelect.value !== state.profileKey) ui.profileSelect.value = state.profileKey;
-  // gender switch
   ui.gender.classList.toggle("on", state.showClassification);
   ui.gender.setAttribute("aria-checked", state.showClassification ? "true" : "false");
-  // segmented controls
   syncSeg(ui.unitSeg, state.display.resonance_unit);
   syncSeg(ui.zoomSeg, state.display.default_timeline_zoom);
   if (ui.whisperModelSelect.value !== state.whisperModel) ui.whisperModelSelect.value = state.whisperModel;
   if (ui.whisperBackendSelect.value !== state.whisperBackend) ui.whisperBackendSelect.value = state.whisperBackend;
   syncNumber(ui.pitchFloorInput, state.analysis.pitch_floor);
   syncNumber(ui.pitchCeilingInput, state.analysis.pitch_ceiling);
-  var pitchError = L.pitchRangeError(state.analysis.pitch_floor, state.analysis.pitch_ceiling);
-  ui.pitchError.textContent = pitchError || "";
-  ui.pitchError.hidden = pitchError === null;
   if (ui.formantModeSelect.value !== state.analysis.formant_mode) ui.formantModeSelect.value = state.analysis.formant_mode;
   if (ui.sibilantMethodSelect.value !== state.analysis.sibilant_method) ui.sibilantMethodSelect.value = state.analysis.sibilant_method;
-  syncSaveButton();
-  // status — skipped while a save is mid-flight or a save() set its own message.
-  if (state.saving) return;
-  // One save model: edits apply on Save, so the idle copy must not imply
-  // auto-save ("All changes saved." next to a disabled Save button read as
-  // two competing save models — UX review U6).
-  if (state.configLoadFailed) setStatus("Couldn't load your saved profile — reload to edit.");
-  else if (!bandsValid()) setStatus("Fix the highlighted band to save.");
-  else if (!pitchValid()) setStatus("Fix the pitch range to save.");
-  else if (isDirty()) setStatus("Unsaved changes — press Save to apply.");
-  else if (state.environment === "http" && savedBackendUnavailable())
-    // When even "auto" is unavailable — which (per the fail-open rule in
-    // backendAvailability) means every known backend is explicitly reported
-    // missing — nothing on this machine can transcribe, so "install it or
-    // pick another" (with every option disabled) would mislead regardless of
-    // which backend is saved. Say what's actually wrong instead.
-    setStatus(!L.backendAvailability(state.capabilities, "auto").available
+  // The saved Whisper backend is annotated and warned about, never rewritten. When even "auto"
+  // is unavailable (backendAvailability fails open, so every known backend is reported
+  // missing), nothing on this machine can transcribe, which the warning says instead.
+  var unavailable = state.environment === "http" && !L.backendAvailability(state.capabilities, state.whisperBackend).available;
+  ui.backendWarning.hidden = !unavailable;
+  ui.backendWarning.textContent = !unavailable ? ""
+    : !L.backendAvailability(state.capabilities, "auto").available
       ? "No Whisper backend is installed on this machine — transcription is unavailable."
       : "Your saved Whisper backend (" + L.whisperOptionLabel(state.whisperBackend)
-        + ") isn't installed on this machine — install it or pick another.");
-  else setStatus("No unsaved changes.");
+        + ") isn't installed on this machine — install it or pick another.";
 }
 
 // Leaves an entry the user is still correcting (such as an empty field) as typed.
 function syncNumber(input: HTMLInputElement, value: number) {
-  if (Number.isFinite(value) && parseFloat(input.value) !== value) input.value = fmt(value);
+  if (Number.isFinite(value) && parseFloat(input.value) !== value) input.value = String(value);
 }
-
-function setStatus(msg: string) { ui.status.textContent = msg; }
-
-// ── persist ─────────────────────────────────────────────────────────────────
-// What the user changed since the form loaded, or null.
-function preferencesPatch(): PreferencesPatch | null {
-  var saved = bandsFor(state.loadedOverrides);
-  var edited: Record<string, L.Band> = {};
-  Object.keys(state.bands).forEach(function (m) {
-    if (!L.bandsEqual(state.bands[m], saved[m])) edited[m] = state.bands[m];
-  });
-  var overrides = L.diffOverrides(profileDefaults(state.profileKey), edited, state.loadedOverrides);
-  var display: Partial<DisplayChoices> = {};
-  if (state.display.resonance_unit !== state.loadedDisplay.resonance_unit)
-    display.resonance_unit = state.display.resonance_unit;
-  if (state.display.default_timeline_zoom !== state.loadedDisplay.default_timeline_zoom)
-    display.default_timeline_zoom = state.display.default_timeline_zoom;
-  var patch: PreferencesPatch = {};
-  if (Object.keys(overrides).length) patch.target_overrides = overrides;
-  if (Object.keys(display).length) patch.display = display;
-  return Object.keys(patch).length ? patch : null;
-}
-
-function adoptSavedPreferences(pr: Preferences) {
-  state.overrides = pr.target_overrides || {};
-  state.loadedOverrides = state.overrides;
-  state.loadedDisplay = displayChoices(pr);
-}
-
-// After a write conflict: takes the newer saved value for every band and display choice the
-// user has not edited, and keeps the user's edits.
-function mergeNewerPreferences(pr: Preferences) {
-  var saved = bandsFor(state.loadedOverrides);
-  var display = displayChoices(pr);
-  var newer = bandsFor(pr.target_overrides || {});
-  Object.keys(newer).forEach(function (m) {
-    if (!state.bands[m] || L.bandsEqual(state.bands[m], saved[m])) state.bands[m] = newer[m];
-  });
-  if (state.display.resonance_unit === state.loadedDisplay.resonance_unit)
-    state.display.resonance_unit = display.resonance_unit;
-  if (state.display.default_timeline_zoom === state.loadedDisplay.default_timeline_zoom)
-    state.display.default_timeline_zoom = display.default_timeline_zoom;
-  adoptSavedPreferences(pr);
-  state.baseline = savedSnapshot();
-  renderBands();
-}
-
-function save() {
-  if (state.saving || state.configLoadFailed || !isDirty() || !bandsValid() || !pitchValid()) return;
-  state.saving = true;
-  setStatus("Saving…");
-  ui.saveBtn.disabled = true;
-  ui.confirmProfileBtn.disabled = true;
-  // The values this save sends. Controls stay editable while it runs, so the
-  // requests and the bookkeeping after them read these, and an edit made in
-  // the meantime stays unsaved.
-  var sent = {
-    profileKey: state.profileKey,
-    profileSelected: state.profileSelected,
-    gender: state.showClassification,
-    whisperModel: state.whisperModel,
-    whisperBackend: state.whisperBackend,
-    analysis: { ...state.analysis },
-    display: { ...state.display },
-    bands: JSON.parse(JSON.stringify(state.bands)) as Record<string, L.Band>,
-  };
-  var prefsPatch = preferencesPatch();
-  var configChanged = state.profileSelected || state.profileKey !== state.loadedProfileKey
-    || state.showClassification !== state.loadedShowClassification
-    || state.whisperModel !== state.loadedWhisperModel
-    || state.whisperBackend !== state.loadedWhisperBackend
-    || analysisChanged();
-  // Persist the validation-prone preferences first (target_overrides can
-  // 422), but ALWAYS continue to the config PUT: config.toml and
-  // preferences.json are independent stores, and a rejected PATCH must not
-  // silently block the profile / gender / whisper write. Each half updates
-  // its own saved-state bookkeeping, so a retry only re-sends what failed.
-  var prefsSaved = false;
-  var configSaved = false;
-  var genderFailed = false;
-  var prefsError: unknown = null;
-  (prefsPatch ? prefs.patch(prefsPatch) : Promise.resolve(null)).then(function (server) {
-    if (!server) return;
-    prefsSaved = true;
-    adoptSavedPreferences(server);
-  }, function (err) {
-    // prefs.patch here is pessimistic (no optimisticNext), so a rejected
-    // PATCH leaves the cache untouched. Record and move on to config.
-    prefsError = err;
-  }).then(function () {
-    if (!configChanged) return null;
-    var update: Contracts["ConfigUpdate"] = { ...sent.analysis };
-    if (sent.profileSelected || sent.profileKey !== state.loadedProfileKey) update.goal_profile = sent.profileKey;
-    // The browser build has no transcription, and its config refuses Whisper fields.
-    if (state.environment === "http") {
-      update.whisper_model = sent.whisperModel;
-      update.whisper_backend = sent.whisperBackend;
-    }
-    return application.updateConfig(update).then(function (cfg) {
-      // The config write landed, so later saves compare against it even when
-      // the gender write below fails. A Whisper choice changed during the
-      // save keeps the user's value; otherwise the form shows what was stored.
-      var storedModel = cfg.whisper_model || sent.whisperModel;
-      var storedBackend = cfg.whisper_backend || sent.whisperBackend;
-      if (state.whisperModel === sent.whisperModel) state.whisperModel = storedModel;
-      if (state.whisperBackend === sent.whisperBackend) state.whisperBackend = storedBackend;
-      if (state.profileKey === sent.profileKey) state.profileSelected = false;
-      sent.whisperModel = storedModel;
-      sent.whisperBackend = storedBackend;
-      sent.profileSelected = false;
-      state.loadedProfileKey = sent.profileKey;
-      state.loadedWhisperModel = storedModel;
-      state.loadedWhisperBackend = storedBackend;
-      state.loadedAnalysis = { ...sent.analysis };
-      configSaved = true;
-    });
-  }).then(function () {
-    return genderPrefs.setGlobal(sent.gender).catch(function (err: unknown) {
-      genderFailed = true;
-      throw err;
-    });
-  }).then(function () {
-    state.loadedShowClassification = sent.gender;
-    state.saving = false;
-    if (prefsError instanceof ApplicationError && prefsError.code === "PREFERENCES_CONFLICT") {
-      return prefs.reload().then(function (newer) {
-        mergeNewerPreferences(newer);
-        syncControls();
-        if (isDirty()) setStatus("Preferences changed in another tab. Your edits are kept; press Save to apply them.");
-      });
-    }
-    if (prefsError) {
-      // Config landed and the preferences did not: the form stays dirty for the
-      // preferences half only, so a retry re-sends just that. An auth refusal
-      // points at the key field on this page instead of suggesting a retry
-      // that will fail identically.
-      state.baseline = savedSnapshot();
-      console.warn("Settings save failed (preferences)", prefsError);
-      var prefsAuthMsg = authApi
-        ? authApi.authErrorMessage(prefsError instanceof ApplicationError ? prefsError.status : undefined)
-        : null;
-      setStatus(prefsAuthMsg
-        || "Saved your profile, analysis defaults and transcription, but not your targets/display — try Save again.");
-      syncSaveButton();
-      return;
-    }
-    state.baseline = serialize(sent.profileKey, sent.profileSelected, sent.gender, sent.whisperModel,
-      sent.whisperBackend, sent.analysis, sent.display, sent.bands);
-    syncControls(); // dirty only for edits made during the save
-  }).catch(function (err) {
-    console.warn("Settings save failed", err);
-    state.saving = false;
-    // Compare later edits with what did land, so a value changed back is saved again.
-    if (prefsSaved || configSaved) state.baseline = savedSnapshot();
-    var authMsg = authApi ? authApi.authErrorMessage(err instanceof ApplicationError ? err.status : undefined) : null;
-    setStatus(authMsg || L.partialSaveMessage(isDirty(), prefsSaved || configSaved, [
-      prefsPatch && !prefsSaved ? "targets/display" : "",
-      configChanged && !configSaved ? "profile and analysis defaults" : "",
-      genderFailed && state.showClassification !== state.loadedShowClassification ? "gender coding" : "",
-    ].filter(Boolean), genderFailed));
-    syncSaveButton();
-  });
-}
-
 
 // ── load + activation ───────────────────────────────────────────────────────
-function populateProfileOptions() {
-  var sel = ui.profileSelect;
-  while (sel.firstChild) sel.removeChild(sel.firstChild);
-  state.profiles.forEach(function (p) {
-    sel.appendChild(el("option", { text: p.display_name, attrs: { value: p.key } }));
-  });
+// A page that could not read the saved settings shows none of them, so no control can save a
+// fallback value over them.
+function showLoadFailure(failed: boolean) {
+  ui.body.hidden = failed;
+  ui.loadNotice.replaceChildren(...(failed ? [notice({
+    kind: "error", title: "Settings load failed",
+    caption: "Your saved settings couldn't be read, so they can't be changed until they load.",
+    actions: [{ label: "Try again", onPress: () => { void load(); } }],
+  })] : []));
 }
 
 function load() {
   var prefsState = prefs.get();
   return Promise.all([
-    application.getConfig().catch(() => null),
-    application.getProfiles().catch(() => null),
+    application.getConfig(),
+    application.getProfiles(),
     prefsState ? Promise.resolve(prefsState) : prefs.load(),
     application.getCapabilities(),
-  ]).then(function (res) {
-    var cfg = res[0], prof = res[1], pr = res[2];
-    state.environment = res[3].environment;
+  ]).then(function ([cfg, prof, pr, capabilities]) {
+    state.environment = capabilities.environment;
+    ui.buildChip.replaceChildren(chip({ text: state.environment === "http" ? "Local server" : "Browser version" }));
     view.querySelectorAll<HTMLElement>("[data-native-settings]").forEach(section => {
       section.hidden = state.environment !== "http";
     });
@@ -762,35 +367,26 @@ function load() {
     });
     const deviceLoaded = state.environment === "browser" ? loadDevice() : undefined;
     if (state.environment === "http") refreshReferences();
-    if (cfg) {
-      state.profileKey = cfg.goal_profile || PROFILE_FALLBACK;
-      state.showClassification = cfg.show_classification !== false;
-      state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
-        ? cfg.supported_models
-        : [WHISPER_MODEL_FALLBACK];
-      state.supportedWhisperBackends = Array.isArray(cfg.supported_backends) && cfg.supported_backends.length
-        ? cfg.supported_backends
-        : [WHISPER_BACKEND_FALLBACK];
-      state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
-      state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
-      state.analysis = analysisDefaults(cfg.analysis_settings || {});
-      // A server that predates the capabilities field leaves this null, which
-      // backendAvailability reads as all-available (never brick the selector).
-      // A PRESENT-but-malformed report gets the same all-available treatment,
-      // but unlike the old-server case it is a server schema regression —
-      // leave a breadcrumb instead of letting the gating no-op untraceably.
-      if (L.capabilitiesMalformed(cfg.capabilities)) {
-        console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
-      }
-      state.capabilities = cfg.capabilities || null;
-      state.configLoadFailed = false;
-    } else {
-      // Don't render the fallback profile as if it were saved — that would let
-      // a Save overwrite real config with defaults. Flag it; syncControls gates
-      // Save off and shows a reload prompt.
-      state.configLoadFailed = true;
-      console.warn("Settings: /config did not load; showing fallback, not your saved profile.");
+    state.showClassification = cfg.show_classification !== false;
+    state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
+      ? cfg.supported_models
+      : [WHISPER_MODEL_FALLBACK];
+    state.supportedWhisperBackends = Array.isArray(cfg.supported_backends) && cfg.supported_backends.length
+      ? cfg.supported_backends
+      : [WHISPER_BACKEND_FALLBACK];
+    state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
+    state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
+    state.analysis = analysisDefaults(cfg.analysis_settings || {});
+    // A server that predates the capabilities field leaves this null, which
+    // backendAvailability reads as all-available (never brick the selector).
+    // A PRESENT-but-malformed report gets the same all-available treatment,
+    // but unlike the old-server case it is a server schema regression —
+    // leave a breadcrumb instead of letting the gating no-op untraceably.
+    if (L.capabilitiesMalformed(cfg.capabilities)) {
+      console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
     }
+    state.capabilities = cfg.capabilities || null;
+    state.display = displayChoices(pr);
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
     // Word-gated needs transcription: the browser build has none, and an installed app
     // may lack every Whisper backend. A saved Word-gated default stays selectable.
@@ -801,35 +397,16 @@ function load() {
       .map(function (m) { return m.value; }), optionLabel(SIBILANT_METHODS));
     populateBackendOptions(ui.whisperBackendSelect, state.supportedWhisperBackends, state.capabilities,
       state.whisperBackend);
-    if (prof) {
-      state.profiles = prof.profiles || [];
-      state.defaultProfile = prof.default_profile || PROFILE_FALLBACK;
-    }
-    if (pr) {
-      adoptSavedPreferences(pr);
-      state.display = { ...state.loadedDisplay };
-    }
-    state.loadedProfileKey = state.profileKey;
-    state.profileSelected = false;
-    state.loadedShowClassification = state.showClassification;
-    state.loadedWhisperModel = state.whisperModel;
-    state.loadedWhisperBackend = state.whisperBackend;
-    state.loadedAnalysis = { ...state.analysis };
-    populateProfileOptions();
-    initBands();
-    state.baseline = snapshot();
-    renderBands();
     syncControls();
+    showLoadFailure(false);
     if (state.environment === "http") loadAuthStatus(ui.authKeyInput, ui.authStatus);
-    return deviceLoaded;
+    return Promise.all([deviceLoaded, loadProfileSection({
+      profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
+      overrides: pr.target_overrides || {}, coding: state.showClassification, resonanceUnit: state.display.resonance_unit,
+    })]);
   }).catch(function (err) {
-    // Leaving the pre-load state with a null baseline silently bricked the
-    // form: Save stayed disabled (nothing is "dirty" against no baseline)
-    // while the status claimed "No unsaved changes". Flag the failure so
-    // syncControls shows the reload prompt; the next activate() retries.
     console.warn("Settings load failed", err);
-    state.configLoadFailed = true;
-    if (state.built) syncControls();
+    showLoadFailure(true);
   });
 }
 

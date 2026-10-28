@@ -161,13 +161,16 @@ test.describe('phone layout of every route', () => {
       async open(page) {
         await page.goto(`${server.url}#settings`);
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
+        // The imported backup chose no goal, so the band editors appear once a profile is picked.
+        await page.getByRole('radio', { name: 'Feminine reference' }).click();
+        await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toBeVisible();
       },
       actions: page => [
-        ['Base profile picker', page.getByRole('combobox', { name: 'Base profile' })],
+        ['Feminine reference profile', page.getByRole('radio', { name: 'Feminine reference' })],
+        ['Pitch band low handle', page.getByRole('slider', { name: 'Pitch band, low edge' })],
+        ['Pitch band high field', page.getByRole('spinbutton', { name: 'Pitch band, high edge' })],
         button(page, 'Export backup'),
         button(page, 'Import backup'),
-        button(page, 'Reset to defaults'),
-        button(page, 'Save changes'),
       ],
     },
   ];

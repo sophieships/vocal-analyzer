@@ -1,5 +1,5 @@
 {
-  "_comment": "Home first paints resonance in Hz. The user switches the resonance unit to centimetres in Settings and saves, then returns to Home, whose data has not changed: Home repaints so the resonance cell reads cm (same sessions as home_vtl_cm.json).",
+  "_comment": "Home first paints resonance in Hz. The user switches the resonance unit to centimetres in Settings, which saves the choice at once, then returns to Home, whose data has not changed: Home repaints so the resonance cell reads cm (same sessions as home_vtl_cm.json).",
   "view": "home",
   "fetch": {
     "sessions": {
@@ -65,29 +65,11 @@
               "default_timeline_zoom": "phrase"
             }
           }
-        },
-        {
-          "method": "PUT",
-          "url": "/api/v1/config$",
-          "body": {
-            "analysis_settings": {},
-            "capabilities": {},
-            "goal_profile": "feminine_reference",
-            "goal_profile_chosen": true,
-            "show_classification": true,
-            "supported_backends": [],
-            "supported_models": [],
-            "whisper_backend": "auto",
-            "whisper_model": "tiny"
-          }
         }
       ]
     },
     {
       "click": "#settings-view button[data-value='vtl_cm']"
-    },
-    {
-      "click": "#settings-view button.btn-amber"
     },
     {
       "hash": "home"

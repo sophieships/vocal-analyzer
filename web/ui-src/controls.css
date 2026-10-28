@@ -1,16 +1,20 @@
 /*
  * Controls and content components (DESIGN-COMPONENTS.md §5; the Design System file, pages
- * Controls and Content): Button, Chip kinds and Explain control. Built by web/app/components/.
+ * Controls and Content): Button, Field, Chip kinds, Radio option, Explain control and Save
+ * status, and the shared type roles and card. Built by web/app/components/.
  * Every control is at least 44 × 44 to press: one drawn smaller extends its hit area with an
  * inset ::after.
  */
 @layer components {
   .va-btn,
-  .va-explain {
+  .va-explain,
+  .va-radio {
     position: relative;
     font-family: var(--va-font-sans);
   }
-  .va-explain:focus-visible {
+  .va-explain:focus-visible,
+  .va-radio:focus-visible,
+  .va-field__input:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
   }
@@ -58,6 +62,51 @@
     cursor: not-allowed;
   }
 
+  /* — Field: a number input with its unit inside — */
+  /* One column as wide as the field, so a number input's intrinsic width cannot widen it. */
+  .va-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1-5);
+  }
+  .va-field__label {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-field__box {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: var(--control-h);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    color: var(--text-1);
+  }
+  .va-field__input {
+    flex: 1;
+    min-width: 0;
+    min-height: calc(var(--control-h) - 2px);
+    padding: 0 var(--space-2) 0 var(--space-3-5);
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: inherit;
+    font: var(--text-body);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-field__unit {
+    padding-right: var(--space-3-5);
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-field__box:has(.va-field__input[aria-invalid="true"]) {
+    border-color: var(--error-ink);
+  }
+  .va-field__message {
+    color: var(--error-ink);
+    font: var(--text-caption);
+  }
+
   /* — Chip kinds (the Neutral chip is in shell.css) — */
   .va-chip--in { background: var(--status-in-fill); color: var(--status-in-ink); }
   .va-chip--near { background: var(--status-near-fill); color: var(--status-near-ink); }
@@ -71,6 +120,63 @@
   .va-chip--pitch .va-chip__dot { background: var(--metric-pitch-ink); }
   .va-chip--resonance .va-chip__dot { background: var(--metric-resonance-ink); }
   .va-chip--expressiveness .va-chip__dot { background: var(--metric-expressiveness-ink); }
+
+  /* — Radio option: a card per option, or plain rows in one card — */
+  .va-radio-group {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-radio {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: var(--space-14);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    cursor: pointer;
+  }
+  .va-radio[aria-checked="true"] {
+    border: 2px solid var(--text-1);
+    padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
+  }
+  .va-radio-group--rows {
+    gap: 0;
+  }
+  .va-radio-group--rows .va-radio,
+  .va-radio-group--rows .va-radio[aria-checked="true"] {
+    padding: var(--space-2) 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .va-radio-group--rows .va-radio + .va-radio {
+    border-top: 1px solid var(--va-line);
+  }
+  .va-radio__mark {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--text-2);
+    border-radius: var(--radius-pill);
+  }
+  .va-radio[aria-checked="true"] .va-radio__mark {
+    border-color: var(--text-1);
+    background: radial-gradient(circle, var(--text-1) 0 4.5px, transparent 5px);
+  }
+  .va-radio__text {
+    display: grid;
+    gap: var(--space-0-5);
+  }
+  .va-radio__label {
+    color: var(--text-1);
+    font: 500 1rem / 1.3 var(--va-font-sans);
+  }
+  .va-radio__caption {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
 
   /* — Explain control: 28 px drawn, 44 px to press — */
   .va-explain {
@@ -95,5 +201,59 @@
   }
   .va-explain:hover {
     color: var(--text-1);
+  }
+
+  /* — Save status, beside the control that saved — */
+  .va-save {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-1-5);
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-save[data-state="saving"] {
+    color: var(--text-3);
+  }
+  .va-save[data-state="failed"] {
+    color: var(--error-ink);
+  }
+  .va-save__effect {
+    flex-basis: 100%;
+  }
+
+  /* — Type roles and the card — */
+  .va-page {
+    color: var(--text-1);
+    font: var(--text-page);
+  }
+  .va-section {
+    color: var(--text-1);
+    font: var(--text-section);
+  }
+  .va-body {
+    color: var(--text-2);
+    font: var(--text-body);
+  }
+  .va-caption {
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-card {
+    padding: var(--space-5);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-card);
+    background: var(--surface-1);
+  }
+}
+
+@layer utilities {
+  @media (max-width: 639px) {
+    .va-radio {
+      grid-template-columns: auto 1fr;
+    }
+    .va-radio__preview {
+      grid-column: 2;
+    }
   }
 }

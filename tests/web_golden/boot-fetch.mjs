@@ -14,6 +14,7 @@ export const BOOT_ROUTES = [
   [/\/api\/v1\/sessions/, "sessions"],
   [/\/api\/v1\/references/, "references"],
   [/\/api\/v1\/preferences/, "preferences"],
+  [/\/api\/v1\/profiles/, "profiles"],
   [/\/api\/v1\/exercises/, "exercises"],
   [/\/api\/v1\/ui\/catalog/, "uiCatalog"],
 ];
@@ -46,6 +47,20 @@ export function defaultBootBodies() {
       target_overrides: {},
       layout: {},
       display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+    },
+    profiles: {
+      default_profile: "feminine_reference",
+      profiles: [
+        {
+          key: "feminine_reference", display_name: "Feminine reference", description: "",
+          target_labels: {}, classify_metrics: [], target_directions: {},
+          target_bands: { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } },
+        },
+        {
+          key: "custom_tracking_only", display_name: "Tracking only", description: "",
+          target_labels: {}, classify_metrics: [], target_directions: {}, target_bands: {},
+        },
+      ],
     },
     exercises: {
       items: [],

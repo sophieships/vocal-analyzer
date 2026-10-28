@@ -1,9 +1,39 @@
 /*
- * Settings rows (web/app/settings-row.ts and the Settings sections): a label
- * with its help text beside the row's controls, and the band fields with their
- * reset link. Imported by input.css into the same `components` layer.
+ * Settings (web/app/settings.ts, settings-profile.ts and settings-row.ts): the page head, the
+ * profile and bands section, and the rows of the other sections, a label with its help text
+ * beside the row's controls, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
  */
 @layer components {
+  .va-settings {
+    max-width: 1040px;
+    margin-inline: auto;
+    padding: var(--space-8) var(--space-6) var(--space-14);
+  }
+  .va-settings__head {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-8);
+  }
+  .va-settings__title,
+  .va-settings__section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+  }
+  .va-settings__section-head {
+    margin-bottom: var(--space-3);
+  }
+  .va-settings-profile {
+    display: grid;
+    gap: var(--space-4);
+    padding-bottom: var(--space-10);
+  }
+  .va-settings-profile__card {
+    display: grid;
+    gap: var(--space-2);
+    padding-block: var(--space-2) var(--space-4);
+  }
   .set-row {
     display: flex;
     align-items: flex-start;
@@ -60,6 +90,11 @@
     color: var(--amber-ink);
   }
 
+  @media (max-width: 639px) {
+    .va-settings {
+      padding-inline: var(--space-4);
+    }
+  }
   @media (max-width: 760px) {
     .set-row {
       flex-direction: column;

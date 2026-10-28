@@ -20,6 +20,12 @@ interface DeferredDelete {
   keys: string[];
   /** User text naming what goes, e.g. "reading-week-3.wav" or "4 takes from today"; rendered with textContent. */
   label: string;
+  /**
+   * The bar's text for an undoable change that is not a delete, such as a band reset ("Reset
+   * your pitch band; it was 150–255 Hz"). Offline such a change still waits for the bar; a
+   * commit that fails restores it.
+   */
+  undoMessage?: string;
   /** Removes the row from the screen and moves focus. Runs after the bar shows. */
   hide(): void;
   /** Sends the delete. */
@@ -148,13 +154,13 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
 
   /** One bar at a time: a second delete sends the first. */
   function defer(item: DeferredDelete): void {
-    if (env.offline()) {
+    if (env.offline() && !item.undoMessage) {
       void deleteNow(item);
       return;
     }
     void flush();
     pending = item;
-    bar.show('Deleted ' + item.label);
+    bar.show(item.undoMessage ?? 'Deleted ' + item.label);
     item.hide();
     const active = doc.activeElement as HTMLElement | null;
     if (active && active !== doc.body && !bar.root.contains(active)) focusAfterBar = active;

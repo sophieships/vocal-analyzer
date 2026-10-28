@@ -28,13 +28,6 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "device": {"grant": True},
     },
-    # The same, with an unsaved Settings edit (full timeline zoom) when the backup is imported.
-    "browser_device_import_dirty": {
-        "environment": "browser",
-        "capabilities": _TRANSCRIPTION_NONE,
-        "whisper_backend": "auto",
-        "device": {"grant": True, "edit_before_import": True},
-    },
     # The same, with a backup chosen while this browser's storage is still opening.
     "browser_device_opens_late": {
         "environment": "browser",
@@ -137,7 +130,6 @@ def test_browser_settings_applies_imported_preferences_without_a_page_reload(
     assert after_import["preferenceReads"] == 1
     assert after_import["sharedResonanceUnit"] == "vtl_cm"
     assert after_import["shownResonanceUnit"] == "vtl_cm"
-    assert "Unsaved Settings changes" not in rendered["device"]["importStatus"]
 
 
 def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
@@ -148,25 +140,6 @@ def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
     after_import = settings_device["browser_device"]["device"]["afterImport"]
     assert after_import["sharedGenderDefault"] is False
     assert after_import["genderSwitch"] == "false"
-
-
-def test_browser_settings_import_replaces_unsaved_edits_and_says_so(
-    settings_device: dict[str, dict],
-) -> None:
-    """An unsaved edit (full timeline zoom) is replaced by the preferences after the import,
-    the import status says so, and a Save afterwards does not write the old edit back."""
-    rendered = settings_device["browser_device_import_dirty"]
-    after_import = rendered["device"]["afterImport"]
-    assert after_import["shownResonanceUnit"] == "vtl_cm"
-    assert after_import["shownTimelineZoom"] == "phrase"
-    assert rendered["device"]["importStatus"].endswith(
-        "Unsaved Settings changes were replaced by the preferences on this device after the import."
-    )
-    assert all(
-        patch.get("display", {}).get("default_timeline_zoom") != "full"
-        for patch in after_import["patchesFromSave"]
-    )
-    assert rendered["saveDisabled"] is True
 
 
 def test_browser_settings_lists_packages_with_size_links_and_removal(
