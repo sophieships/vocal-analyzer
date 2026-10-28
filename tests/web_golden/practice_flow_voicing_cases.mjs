@@ -1,8 +1,9 @@
 // Voicing-gate cases for practice_flow.mjs: a take's isolated voiced frames are onsets the gate
-// refuses, and the gate re-arms for each take. practice_flow.mjs runs them with its own cases;
+// refuses, so a take of only those heard no voice, and the gate re-arms for each take. practice_flow.mjs runs them with its own cases;
 // tests/test_web/test_practice_flow_js.py asserts on them.
 
-import { boot, drain, recapNumbers, silent, snapshot, voiced } from "./practice_flow_fixture.mjs";
+import { boot, drain, silent, snapshot, voiced } from "./practice_flow_fixture.mjs";
+import { notices } from "./practice_notices.mjs";
 
 export const VOICING_CASES = {
   async onset_frame_is_gated_from_the_take() {
@@ -19,11 +20,7 @@ export const VOICING_CASES = {
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
-    await ctx.click(ctx.ui.skipRatingBtn);
-    return {
-      recap: snapshot(ctx),
-      stats: recapNumbers(ctx.ui),
-    };
+    return { recap: snapshot(ctx), notices: notices(ctx), deleted: ctx.callsOf("deleteSession") };
   },
 
   async voicing_gate_rearms_for_each_take() {
@@ -38,7 +35,6 @@ export const VOICING_CASES = {
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-2");
     await drain();
-    await ctx.click(ctx.ui.skipRatingBtn);
-    return { recap: snapshot(ctx) };
+    return { recap: snapshot(ctx), notices: notices(ctx), deleted: ctx.callsOf("deleteSession") };
   },
 };

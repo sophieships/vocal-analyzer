@@ -1,0 +1,14 @@
+{
+  "_comment": "Practice after Stop on a take that heard no voice (empty pitchSamples -> summary.sampleCount === 0). finishSession discards the take and shows the no-voice notice in place of the recap, with Try again on the circle.",
+  "view": "practice",
+  "practice": {
+    "durationSeconds": 12,
+    "pitchSamples": [],
+    "dispersionSamples": [],
+    "target": { "low": 165, "high": 255 },
+    "voicedSeconds": 0,
+    "inTargetSeconds": 0,
+    "exercise": "",
+    "exercisesById": {}
+  }
+}

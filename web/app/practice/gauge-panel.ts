@@ -5,7 +5,7 @@
  */
 import { prefs as P, type Preferences } from '../prefs';
 import { el, svgEl } from '../shared/dom-helpers';
-import { choiceChip, micPicker } from './practice-controls';
+import { choiceChip } from './practice-controls';
 import { LISTEN_FOR } from './session-ladder';
 import { targetLine } from './target-line';
 import { CONTOUR_H, CONTOUR_W } from './exercise-contour';
@@ -87,10 +87,9 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.metricChip = choiceChip({ title: "Live gauges", options: GAUGE_CHOICES.map(choice => ({ value: choice.key, label: choice.label })),
     value: "pitch", kind: key => key === "both" ? "neutral" : key as "pitch" | "resonance",
     onChange: key => setGauges(surface, GAUGE_CHOICES.find(choice => choice.key === key)!.fields) });
-  ui.mic = micPicker();
   ui.gaugeControls = el("div", { class: "va-practice__controls", children: [
     el("div", { class: "va-practice__feedback", children: [el("span", { class: "va-practice__feedback-label", text: "Feedback" }), ui.feedbackControl] }),
-    el("div", { class: "va-practice__inputs", children: [ui.metricChip.root, ui.mic.root] }),
+    el("div", { class: "va-practice__inputs", children: [ui.metricChip.root, surface.microphone.picker] }),
   ] });
   // Live exercise-contour strip: the target contour (neutral) with the observed trace on the
   // same exercise-time axis, and the running on-contour percentage. Shown only for an exercise

@@ -7,12 +7,22 @@ import type { LiveCapture, LiveEvent } from './application/operations';
 import microphoneWorkletUrl from './mic-capture-worklet.ts?worker&url';
 
 export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'discarding';
+/**
+ * Why capture ended before Stop while the audio recorded so far was kept. `tab-hidden` is the
+ * person leaving the tab; `failure` is something that broke: the microphone disconnecting or
+ * its permission ending, capture falling behind, the live analysis stopping.
+ */
+export interface Interruption { message: string; cause: 'tab-hidden' | 'failure' }
+/** The browser refused the microphone (`denied`) or has none to give (`missing`). */
+export class MicrophoneError extends Error {
+  constructor(readonly problem: 'denied' | 'missing', message: string) { super(message); }
+}
 export interface RealtimeCallbacks {
   onPacket?(packet: Contracts['RealtimePacket']): void;
   onStarted?(config: Contracts['RealtimeConfig']): void;
-  // `notice` says why capture ended early when the take was saved after an
+  // `interruption` says why capture ended early when the take was saved after an
   // interruption rather than a Stop.
-  onStopped?(jobId: string | null, notice?: string): void;
+  onStopped?(jobId: string | null, interruption?: Interruption): void;
   onDiscarded?(): void;
   // `recording` is the unsaved take when saving it failed.
   onError?(message: string, recording?: File): void;
@@ -25,6 +35,8 @@ export interface RealtimeStartOptions {
   config?: Contracts['RealtimeStart'];
   take?: TakeWriter;
   finalize?: { mode: 'hold'; label?: string };
+  /** The microphone the person chose; the browser's default when left out or gone. */
+  deviceId?: string;
 }
 export interface RealtimeController {
   readonly captureClock: { now(): number };
@@ -47,13 +59,47 @@ export function detectSupport(): { ok: boolean; reason?: string } {
   if (!globalThis.AudioWorkletNode) return { ok: false, reason: 'This browser does not support AudioWorklet.' };
   return { ok: true };
 }
+/** getUserMedia's refusals, by the names browsers give them, as the problem Practice shows; null for any other error. */
+export function microphoneError(error: unknown): MicrophoneError | null {
+  if (!(error instanceof Error)) return null;
+  if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return new MicrophoneError('denied', 'Microphone permission was denied.');
+  if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return new MicrophoneError('missing', 'No microphone was found.');
+  return null;
+}
 function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return 'Microphone permission was denied.';
-    if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return 'No microphone was found.';
-    return error.message;
-  }
-  return 'Failed to start microphone capture.';
+  return microphoneError(error)?.message ?? (error instanceof Error ? error.message : 'Failed to start microphone capture.');
+}
+/** Opens the microphone unprocessed (live analysis needs the raw signal), on `deviceId` when the person chose one. */
+export function openMicrophone(deviceId?: string): Promise<MediaStream> {
+  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
+    ...(deviceId ? { deviceId: { ideal: deviceId } } : {}) } });
+}
+/** The site's microphone permission, or `prompt` where the browser cannot say without asking. */
+export async function microphonePermission(): Promise<PermissionState> {
+  const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).catch(() => null);
+  return status?.state ?? 'prompt';
+}
+/**
+ * Follows the level of an open microphone, 0 to 1 on the same scale as the take's level meter
+ * (-40 to 0 dBFS), once per frame. The returned function stops it and releases the microphone.
+ */
+export function followLevel(stream: MediaStream, onLevel: (level: number) => void): () => void {
+  const context = new (audioConstructor()!)();
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  context.createMediaStreamSource(stream).connect(analyser);
+  const samples = new Float32Array(analyser.fftSize);
+  let frame = requestAnimationFrame(function read() {
+    analyser.getFloatTimeDomainData(samples);
+    const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+    onLevel(rms > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(rms) + 40) / 40)) : 0);
+    frame = requestAnimationFrame(read);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    stream.getTracks().forEach(track => track.stop());
+    void context.close().catch(error => console.warn('Failed to close the microphone level:', error));
+  };
 }
 class CaptureCancelledError extends Error {
   readonly realtimeCancelled = true;
@@ -81,9 +127,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let audioReady: (() => void) | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let hint: ReturnType<typeof setTimeout> | undefined;
-  let interruption: string | undefined;
+  let interruption: Interruption | undefined;
   let saving = false;
-  const visibility = () => { if (document.visibilityState === 'hidden' && state === 'running') interrupted('Recording stopped when the tab became inactive.'); };
+  const visibility = () => { if (document.visibilityState === 'hidden' && state === 'running') interrupted('Recording stopped when the tab became inactive.', 'tab-hidden'); };
   const deviceChange = () => {
     const deviceId = stream?.getAudioTracks()[0]?.getSettings().deviceId;
     if (!deviceId || state !== 'running') return;
@@ -119,10 +165,10 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   // A microphone-side failure after capture started finalizes the take like
   // Stop does. The PCM that revealed a gap is never sent, so the saved audio
   // is contiguous.
-  function interrupted(message: string) {
+  function interrupted(message: string, cause: Interruption['cause'] = 'failure') {
     if (state === 'idle' || saving) return;
     if ((state === 'running' || state === 'stopping') && capture?.isOpen()) {
-      interruption = message;
+      interruption = { message, cause };
       releaseMicrophone(); awaitFinalization();
       callbacks.onStatus?.(message + ' Saving the recorded take...');
       saving = true; capture.stop();
@@ -142,9 +188,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     }
     else if (event.type === 'started') started(event.config);
     else if (event.type === 'interrupted') {
-      interruption = event.error.message; saving = true;
+      interruption = { message: event.error.message, cause: 'failure' }; saving = true;
       releaseMicrophone(); awaitFinalization();
-      callbacks.onStatus?.(interruption + ' Saving the recorded take...');
+      callbacks.onStatus?.(interruption.message + ' Saving the recorded take...');
     }
     else if (event.type === 'stopped') {
       const notice = interruption;
@@ -164,7 +210,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const reject = rejectStart; rejectStart = undefined;
       if (reject) { reject(new Error(event.error.message)); cleanup(); }
       else {
-        const message = interruption ? interruption + ' ' + event.error.message : event.error.message;
+        const message = interruption ? interruption.message + ' ' + event.error.message : event.error.message;
         cleanup(); callbacks.onError?.(message, event.recording);
       }
     } else if (event.type === 'closed' && state !== 'idle') {
@@ -212,7 +258,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const wait = <T>(pending: Promise<T>): Promise<T> => Promise.race([pending, cancelled]);
       callbacks.onStatus?.('Requesting microphone...');
       try {
-        const acquired = await wait(navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(acquired => {
+        const acquired = await wait(openMicrophone(options.deviceId).then(acquired => {
           if (token !== generation) { acquired.getTracks().forEach(track => track.stop()); throw new CaptureCancelledError(); }
           return acquired;
         }));
@@ -265,7 +311,11 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         navigator.mediaDevices.addEventListener('devicechange', deviceChange);
         callbacks.onStarted?.(startedConfig);
         callbacks.onStatus?.('Live preview running.');
-      } catch (error) { if (token === generation) cleanup(); if (error instanceof CaptureCancelledError) throw error; throw new Error(errorMessage(error)); }
+      } catch (error) {
+        if (token === generation) cleanup();
+        if (error instanceof CaptureCancelledError) throw error;
+        throw microphoneError(error) ?? new Error(errorMessage(error));
+      }
     },
     stop() {
       if (state === 'idle' || state === 'stopping') return;

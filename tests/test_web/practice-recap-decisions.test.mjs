@@ -67,7 +67,8 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   await c.start(); c.clock.capture = 2; c.hooks.segmentAction('next'); await drain();
   const writer = c.clients.at(-1).options.take, pending = deferred(), update = writer.update.bind(writer);
   writer.update = async patch => { if (patch.practice) await pending.promise; return update(patch); };
-  if (terminal === 'automatic-stop') c.clients.at(-1).cb.onStopped('automatic-held', 'Recording limit reached.');
+  c.voice();
+  if (terminal === 'automatic-stop') c.clients.at(-1).cb.onStopped('automatic-held', { message: 'Recording limit reached.', cause: 'failure' });
   else void c.clients.at(-1).cb.onError('Microphone disconnected.');
   await drain();
   const display = c.hooks.ui.main.getAttribute('data-fb'), {running, finishing} = c.hooks.state;
@@ -212,11 +213,11 @@ test('a page error after the take is discarded is thrown out of the click, not s
 });
 
 test('a take log write that fails mid-take stops the take and keeps what was recorded', async t => {
-  const c = await boot(t); await c.activate(); await c.start();
+  const c = await boot(t); await c.activate(); await c.start(); c.voice();
   const client = c.clients.at(-1), writer = client.options.take, interrupts = [];
   client.interrupt = error => {
     interrupts.push(String(error));
-    client.cb.onStopped('held', 'The recording could not be written to browser storage. QuotaExceededError');
+    client.cb.onStopped('held', { message: 'The recording could not be written to browser storage. QuotaExceededError', cause: 'failure' });
   };
   writer.append(new ArrayBuffer(96000));
   await new Promise(resolve => setTimeout(resolve, 600)); // the 500 ms flush interval
@@ -230,7 +231,13 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   assert.deepEqual(interrupts, ['Error: QuotaExceededError']);
   assert.equal(c.hooks.state.running, false);
   assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
-  assert.equal(c.hooks.ui.status.textContent, 'The recording could not be written to browser storage. QuotaExceededError The take up to that point was kept — save or discard it.');
+  const shown = c.hooks.ui.noticeSlot.querySelector('.va-notice');
+  assert.equal(shown.querySelector('.va-notice__title').textContent, 'The recording could not be written to browser storage. QuotaExceededError');
+  assert.equal(c.window.document.activeElement, shown);
+  assert.equal(c.hooks.ui.recapPanel.style.display, 'none');
+  const review = [...shown.querySelectorAll('button')].find(node => node.textContent === 'Review the take');
+  await c.click(review);
+  assert.equal(c.hooks.ui.recapPanel.style.display, '');
   await c.click(c.hooks.ui.discardBtn);
 });
 
