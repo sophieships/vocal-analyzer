@@ -75,8 +75,9 @@
   }
   /* Phone (#900 item 7, STUDIO.md "Phone reading"): the name is in the header, so the title row
      shows the date as a caption. The date, the headline and the provenance stand 8 px apart, and
-     the hero rows, the Reference ranges switch and the quality notes 16 px. The hero track is
-     48 px. */
+     the hero rows, the Reference ranges switch and the quality notes 16 px. A hero scale draws
+     the Standing geometry in its 48 px track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge
+     numbers; the reference words are in the honesty line, not under the scale. */
   @media (max-width: 639px) {
     .va-reading {
       gap: var(--space-2);
@@ -103,12 +104,26 @@
     }
     .va-reading .va-band-scale[data-size="hero"] {
       --bs-h: var(--bs-standing-h);
+      --bs-rail: var(--bs-standing-rail);
+      --bs-band: var(--bs-standing-band);
+      --bs-dot: var(--bs-standing-dot);
+      --bs-ring: var(--bs-standing-ring);
+      --bs-ref: var(--bs-standing-ref);
     }
     .va-reading .va-band-scale[data-size="hero"] .bs-head {
       row-gap: var(--space-0-5);
     }
     .va-reading .va-band-scale[data-size="hero"] .va-status-pill {
       align-self: flex-end;
+    }
+    /* Room under the track for the line of edge numbers, which starts 2 px under the band; 1.4em
+       is that line, the 14 px numbers at the scale's 1.3 line height. */
+    .va-reading .va-band-scale[data-size="hero"] .bs-track {
+      margin-bottom: calc(var(--bs-band) / 2 + var(--space-0-5) + 1.4em - var(--bs-h) / 2);
+    }
+    .va-reading .va-band-scale[data-size="hero"] .bs-ref {
+      padding-top: 0;
+      font-size: 0;
     }
   }
 
