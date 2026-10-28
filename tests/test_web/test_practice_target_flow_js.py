@@ -34,7 +34,7 @@ def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> No
     case = flow["tracking_only_profile"]
     assert case["idle"]["targetText"] == "Not targeted"
     assert case["gauge"]["edgesHidden"] is True
-    assert case["recap"]["headline"] == "0:30 practiced"
+    assert case["recap"]["headline"] == "Free practice take, 0:30"
     assert case["recap"]["recapDelta"].startswith("No pitch band is targeted")
     assert case["record"] == {
         "target_low": None,

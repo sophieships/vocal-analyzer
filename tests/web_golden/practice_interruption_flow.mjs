@@ -8,7 +8,7 @@
 // asserts on it.
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
-import { boot, drain, lastRecord, runCases, snapshot, text } from "./practice_flow_fixture.mjs";
+import { boot, confirmButton, drain, lastRecord, runCases, snapshot, text } from "./practice_flow_fixture.mjs";
 import { MICROPHONE_CASES } from "./practice_microphone_cases.mjs";
 import { interruptionView, press } from "./practice_notices.mjs";
 
@@ -55,13 +55,13 @@ const CASES = {
     await drain();
     const interrupted = { ...snapshot(ctx), ...interruptionView(ctx) };
     // On phones the same choice sits in the action bar; its Review the take opens the recap too.
-    await press(ctx, ctx.window.document.querySelector(".va-action-bar"), "Review the take");
+    await press(ctx, ctx.window.document.querySelector(".va-action-bar:not(.va-action-bar--recap)"), "Review the take");
     const recap = { ...snapshot(ctx), ...interruptionView(ctx), focused: ctx.window.document.activeElement === ctx.ui.recapPanel };
     await ctx.click(ctx.ui.saveBtn);
     return { interrupted, recap, submitted: ctx.callsOf("submitHeldJob"), record: lastRecord(ctx) };
   },
 
-  // A take that ended when the tab was hidden is a warning, and its Discard deletes the take.
+  // A take that ended when the tab was hidden is a warning, and its Discard, confirmed, deletes the take.
   async hidden_tab_take_is_discarded_from_its_notice() {
     const ctx = await boot();
     await ctx.startTake();
@@ -71,6 +71,8 @@ const CASES = {
     await drain();
     const interrupted = { ...snapshot(ctx), ...interruptionView(ctx) };
     await press(ctx, ctx.ui.noticeSlot, "Discard");
+    // The take was never saved, so the Confirm sheet asks first.
+    await ctx.click(confirmButton(ctx.window, "Discard the take"));
     const after = { ...snapshot(ctx), ...interruptionView(ctx), focused: ctx.window.document.activeElement === ctx.ui.exerciseSelect };
     return { interrupted, after, deleted: ctx.callsOf("deleteSession"), submitted: ctx.callsOf("submitHeldJob") };
   },

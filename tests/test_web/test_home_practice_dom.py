@@ -129,8 +129,13 @@ def test_home_failed_layout_save_shows_the_server_reason(
 
 def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
     html = rendered_scenarios["practice_exercise_saved.json"]
-    assert "exercise adherence" in html
-    assert "100%" in html
+    assert re.search(
+        r'<p class="va-stat__label">On the contour</p>\s*'
+        r'<p class="va-stat__value va-num">100 %</p>\s*'
+        r'<p class="va-stat__caption">within 18 Hz of the path</p>',
+        html,
+    )
+    assert '<p class="va-caption">This exercise\'s target, about 132\u2013238 Hz</p>' in html
 
 
 def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
@@ -139,5 +144,6 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
     resonance band, no in-band % and no adherence."""
     html = rendered_scenarios["practice_uncalibrated.json"]
     assert "This exercise is not scored" in html
-    assert "exercise adherence" not in html
+    assert ">On the contour<" not in html
+    assert ">Time in your band<" not in html
     assert "% live resonance in the target band" not in html

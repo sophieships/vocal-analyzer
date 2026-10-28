@@ -26,7 +26,7 @@ export const VOICING_CASES = {
   async voicing_gate_rearms_for_each_take() {
     const ctx = await boot();
     await ctx.takeToRecap({ f0s: [200, 200, 200, 200, 200] }); // ends voiced
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.startTake();
     ctx.client.cb.onPacket(voiced(200)); // the new take's first voiced frame
     ctx.client.cb.onPacket(silent());

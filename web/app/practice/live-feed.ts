@@ -133,6 +133,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
     dispView: dispView,
     level: L.levelFraction(frame.rms_dbfs ?? null),
   };
+  state.levels.push(state.live.level);
   let segmentIndex: number | null = null;
   if (run.takeSegmentMachine) {
     const before = JSON.stringify(run.takeSegmentMachine.intervals());

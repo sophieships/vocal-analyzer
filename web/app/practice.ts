@@ -64,6 +64,7 @@ var state: PracticeState = {
   startMs: 0,
   voiceStartMs: 0,
   stoppedAtMs: 0,
+  levels: [],
   voicedS: 0,
   pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
   inTargetS: 0, // voiced time spent inside the pitch band this take
@@ -133,7 +134,7 @@ function build() {
   buildTransportControls(surface);
   buildSessionControls(surface);
   buildGaugePanel(surface);
-  ui.recapPanel = buildRecap(ui, decision, () => start(surface));
+  ui.recapPanel = buildRecap(ui, decision);
   // After a save, where the take went: the practice log lives on Home.
   ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
   ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [

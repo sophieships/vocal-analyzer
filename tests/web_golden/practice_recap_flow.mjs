@@ -1,4 +1,5 @@
-// jsdom harness for the Practice recap: what Stop opens, then Save and Discard.
+// jsdom harness for the Practice recap: what Stop opens, the rating or Skip that shows the
+// numbers, then Save and Discard.
 //
 // Usage: node practice_recap_flow.mjs [case ...]
 // Boots the real Practice surface in jsdom (practice_flow_fixture.mjs), takes a
@@ -20,6 +21,7 @@ import {
   deferred,
   drain,
   boot,
+  confirmButton,
   voiced,
   exerciseScore,
   shown,
@@ -31,6 +33,79 @@ import {
 } from "./practice_flow_fixture.mjs";
 
 exitOnUnhandledRejection();
+
+const NUMBER = /\d\s*(Hz|%|cm)/;
+
+// Every text in the Practice view that holds a number with a unit.
+function numbersInView(ctx) {
+  const view = ctx.window.document.getElementById("practice-view");
+  const walker = ctx.window.document.createTreeWalker(view, ctx.window.NodeFilter.SHOW_TEXT);
+  const found = [];
+  while (walker.nextNode()) if (NUMBER.test(walker.currentNode.data)) found.push(walker.currentNode.data);
+  return found;
+}
+
+function buttonNamed(ctx, name) {
+  return Array.from(ctx.ui.recapPanel.querySelectorAll("button")).find((node) => text(node) === name);
+}
+
+// The recap's blocks in the order they sit in the page; a block outside the page is left out.
+function readOrder(ctx) {
+  const { ui } = ctx;
+  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock], ["actions", ui.summaryActions]]
+    .filter(([, node]) => ui.recapPanel.contains(node))
+    .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
+    .map(([name]) => name);
+}
+
+// The recap between Stop and the rating.
+function beforeRating(ctx) {
+  const { ui } = ctx;
+  const rating = ui.ratingBlock.querySelector('[role="radiogroup"]');
+  return {
+    recap: snapshot(ctx),
+    intro: [text(ui.recapIntro.querySelector("h2")), text(ui.recapIntro.querySelector("p"))],
+    playLabel: ui.recapPlayer.root.querySelector(".va-player__play").getAttribute("aria-label"),
+    audioCalls: ctx.callsOf("jobAudio"),
+    audioSrc: ui.recapPlayer.audio.getAttribute("src"),
+    waveformBars: ui.recapPlayer.root.querySelectorAll(".va-waveform__bar").length,
+    question: text(ctx.window.document.getElementById(rating.getAttribute("aria-labelledby"))),
+    questionCaption: text(ctx.window.document.getElementById(rating.getAttribute("aria-describedby"))),
+    radios: ui.ratingRadios.map((radio) => radio.getAttribute("aria-label")),
+    ends: Array.from(ui.ratingBlock.querySelectorAll(".va-rating__ends > *")).map(text),
+    revealNote: text(ui.ratingBlock.querySelector(".va-recap__rate > p")),
+    skip: text(ui.skipRatingBtn),
+    actions: Array.from(ui.summaryActions.querySelectorAll("button")).map((node) => [text(node), node.className]),
+    numbersInPage: ui.numbersBlock.isConnected,
+    numbersInView: numbersInView(ctx),
+    readOrder: readOrder(ctx),
+  };
+}
+
+// The recap once the rating or Skip has shown its numbers.
+function afterReveal(ctx) {
+  const { ui } = ctx;
+  return {
+    recap: snapshot(ctx),
+    ear: text(ui.numbersBlock.querySelector(".va-recap__ear-text")),
+    earAction: text(ui.numbersBlock.querySelector(".va-recap__ear button")),
+    focused: ctx.window.document.activeElement === ui.numbersBlock.querySelector(".va-recap__ear-text"),
+    introShown: !ui.recapIntro.hidden && ui.recapIntro.isConnected,
+    ratingInPage: ui.ratingBlock.isConnected,
+    numbersInPage: ui.numbersBlock.isConnected,
+    readOrder: readOrder(ctx),
+  };
+}
+
+// The take `rating_reveals_the_numbers` sings: the onset frame the voicing gate refuses, then 17
+// seconds at 200 Hz and 8 at 300 Hz in 2.08 s frames, each at 1190 Hz live resonance.
+async function singRatedTake(ctx) {
+  const frame = (f0) => voiced(f0, { frame: { duration_s: 2.08 }, resonance: { formant_dispersion_hz: 1190 } });
+  ctx.client.cb.onPacket(frame(200));
+  for (let i = 0; i < 17; i++) ctx.client.cb.onPacket(frame(200));
+  for (let i = 0; i < 8; i++) ctx.client.cb.onPacket(frame(300));
+  await drain();
+}
 
 const CASES = {
   async stop_and_recap() {
@@ -45,33 +120,76 @@ const CASES = {
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-1");
     await drain();
-    const { ui } = ctx;
-    const readOrder = [ui.recapPlayer, ui.ratingBlock, ui.numbersBlock, ui.summaryActions]
-      .map((node) => ({ node, name: node === ui.recapPlayer ? "listen" : node === ui.ratingBlock
-        ? "rate" : node === ui.numbersBlock ? "numbers" : "actions" }))
-      .sort((a, b) => (a.node.compareDocumentPosition(b.node) & 4 ? -1 : 1))
-      .map((entry) => entry.name);
-    return {
-      finishing, recap: snapshot(ctx), stops: ctx.client.stops,
-      audioCalls: ctx.callsOf("jobAudio"),
-      audioSrc: ui.recapAudio.getAttribute("src"),
-      numbersBlurred: ui.numbersBlock.classList.contains("blurred"),
-      readOrder,
-      ratingScale: Array.from(ui.ratingDots[0].parentElement.parentElement.children).map(text),
+    return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
+  },
+
+  // A rated take: three earlier comparable takes rated 3, 3 and 4 averaging 61 % in the band, then
+  // a 1:24 take with 52 s of voice, 17 of its 25 scored seconds at 200 Hz inside the 165–255 Hz
+  // band and 8 at 300 Hz above it, all at 1190 Hz live resonance.
+  async rating_reveals_the_numbers() {
+    const ctx = await boot();
+    await ctx.startTake();
+    const earlier = (id, percent, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
+      duration_seconds: 60, percent_in_target: percent, exercise_adherence: null, self_rating: rating,
+      context: structuredClone(ctx.state.take) });
+    ctx.state.practiceRecords = [earlier("r3", 67, 4), earlier("r2", 61, 3), earlier("r1", 55, 3)];
+    await singRatedTake(ctx);
+    ctx.clock.now += 84_000;
+    await ctx.click(ctx.ui.transportBtn);
+    ctx.client.cb.onStopped("job-1");
+    await drain();
+    const before = beforeRating(ctx);
+    await ctx.click(ctx.ui.ratingRadios[3]);
+    const after = afterReveal(ctx);
+    await ctx.click(buttonNamed(ctx, "Change"));
+    const changing = { checked: ctx.ui.ratingRadios.map((radio) => radio.checked), numbersInPage: ctx.ui.numbersBlock.isConnected,
+      focused: ctx.window.document.activeElement === ctx.ui.ratingRadios[3] };
+    await ctx.click(ctx.ui.ratingRadios[4]);
+    const changed = text(ctx.ui.numbersBlock.querySelector(".va-recap__ear-text"));
+    await ctx.click(ctx.ui.saveBtn);
+    return { before, after, changing, changed, record: lastRecord(ctx), submitted: ctx.callsOf("submitHeldJob") };
+  },
+
+  async skip_reveals_the_numbers_unrated() {
+    const ctx = await boot();
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.skipRatingBtn);
+    const after = afterReveal(ctx);
+    await ctx.click(ctx.ui.saveBtn);
+    return { after, record: lastRecord(ctx) };
+  },
+
+  // Discard of a take that was never saved asks first: Keep it keeps the recap as it was, and
+  // Discard the take deletes the held take.
+  async discard_asks_first() {
+    const ctx = await boot();
+    await ctx.takeToRecap({ jobId: "job-1" });
+    await ctx.click(ctx.ui.discardBtn);
+    const sheet = ctx.window.document.querySelector(".va-confirm");
+    const asked = {
+      title: text(sheet.querySelector(".va-sheet__title")),
+      body: text(sheet.querySelector(".va-sheet__body")),
+      buttons: Array.from(sheet.querySelectorAll("button")).map(text),
+      focused: text(ctx.window.document.activeElement),
     };
+    await ctx.click(confirmButton(ctx.window, "Keep it"));
+    const kept = { ...snapshot(ctx), sheetOpen: ctx.window.document.querySelector(".va-confirm") !== null,
+      deletes: ctx.callsOf("deleteSession"), focused: ctx.window.document.activeElement === ctx.ui.discardBtn,
+      numbersInPage: ctx.ui.numbersBlock.isConnected };
+    await ctx.discard();
+    return { asked, kept, after: snapshot(ctx), deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
   },
 
   async save_linked() {
     const submit = deferred();
     const ctx = await boot({ ops: { submitHeldJob: () => submit.promise } });
     await ctx.takeToRecap({ jobId: "job-1" });
-    await ctx.click(ctx.ui.ratingDots[3]);
-    const blurredAfterPick = ctx.ui.numbersBlock.classList.contains("blurred");
-    await ctx.click(ctx.ui.showResultsBtn);
-    const rated = { blurredAfterPick, numbersBlurred: ctx.ui.numbersBlock.classList.contains("blurred") };
+    await ctx.click(ctx.ui.ratingRadios[3]);
     await ctx.click(ctx.ui.saveBtn);
     const inFlight = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    ctx.ui.discardBtn.click();
+    await drain();
+    const sheetOpenedMidSave = ctx.window.document.querySelector(".va-confirm") !== null;
     submit.resolve({ job_id: "job-1" });
     await drain();
     const saved = snapshot(ctx);
@@ -80,7 +198,7 @@ const CASES = {
     watcher.onEvent({ type: "done" });
     await drain();
     return {
-      rated, inFlight, saved,
+      inFlight, saved, sheetOpenedMidSave,
       link: link ? { text: text(link), href: link.getAttribute("href") } : null,
       submitted: ctx.callsOf("submitHeldJob"),
       deletes: ctx.callsOf("deleteSession"),
@@ -119,9 +237,8 @@ const CASES = {
       await drain();
       const started = text(ctx.ui.status);
       await ctx.click(ctx.ui.transportBtn);
-      ctx.client.cb.onStopped("job-2");
+      ctx.client.cb.onStopped("job-2"); // no voice, so it is discarded without a recap
       await drain();
-      await ctx.click(ctx.ui.discardBtn);
       await ctx.click(ctx.ui.transportBtn);
       results[environment] = {
         notes, noteAfterDone: text(ctx.ui.savedNoteText), waiting, clientHint, started,
@@ -315,7 +432,7 @@ const CASES = {
   async discard_deletes_the_held_take() {
     const ctx = await boot();
     await ctx.takeToRecap({ jobId: "job-1" });
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     const after = snapshot(ctx);
     return { after, deletes: ctx.callsOf("deleteSession"), records: ctx.callsOf("createPracticeRecord") };
   },
@@ -332,7 +449,7 @@ const CASES = {
     } });
     await ctx.takeToRecap({ jobId: "job-1" });
     const firstRecap = [...held];
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.takeToRecap({ jobId: "job-2" });
     return { firstRecap, secondRecap: [...held] };
   },
@@ -340,7 +457,7 @@ const CASES = {
   async discard_delete_failure() {
     const ctx = await boot({ ops: { deleteSession: () => Promise.reject(new Error("503")) } });
     await ctx.takeToRecap({ jobId: "job-1" });
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     return { after: snapshot(ctx), errors: errorLogs(ctx) };
   },
 };
