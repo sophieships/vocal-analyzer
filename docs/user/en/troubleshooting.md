@@ -70,9 +70,26 @@ If **Median F0** is about half or double what you expect, the pitch tracker lock
 
 Some variation between takes is normal. Large jumps usually come from a change in microphone, distance, room or kind of speech; see [Compare like with like](/docs/progress#compare-like-with-like). **Method changed** in **Compare** means an update changed how that number is measured; see the [FAQ](/docs/faq#why-did-a-number-change-after-an-update).
 
+## Microphone messages
+
+| Message | What to do |
+|---|---|
+| **The microphone is blocked for this site** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens Studio. |
+| **No microphone was found.** | Connect a microphone, then press **Try again**. |
+| **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** under the gauge names, then press **Try again**. |
+| **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
+| **This browser does not support AudioWorklet.** (or AudioContext, or **This browser does not expose microphone capture.**) | Use a current version of Chrome, Edge, Firefox or Safari. Uploading files still works. |
+| **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. The take so far is kept: **Review the take** opens its recap, or **Discard** it. |
+| **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | The take so far is kept: **Review the take** opens its recap, or **Discard** it. Reconnect or reselect the microphone before the next take. |
+| **Microphone capture fell behind.** or **Microphone recording lost samples.** | Close other busy apps and keep takes short. |
+
+When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
+
+A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use.
+
 ## Practice won't start or stops
 
-[Microphone messages](/docs/practice#microphone-messages) covers permission, a missing microphone and interruptions. Other messages:
+[Microphone messages](#microphone-messages) covers permission, a missing microphone and interruptions. Other messages:
 
 - **Could not start the microphone.** or **Microphone error.** Reload the page and press **Start** again. If it repeats, restart the browser.
 - **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.

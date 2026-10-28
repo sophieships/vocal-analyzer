@@ -307,6 +307,11 @@ export function onContourPercent(withinCount: number, scoredCount: number) {
   if (!scoredCount || scoredCount <= 0) return null;
   return Math.round((withinCount / scoredCount) * 100);
 }
+// The take's clock: seconds since the voice first started, 0 before it does. It ticks through
+// silence once the voice has started.
+export function takeElapsedS(voiceStartMs: number, nowMs: number) {
+  return voiceStartMs ? (nowMs - voiceStartMs) / 1000 : 0;
+}
 export function levelFraction(dbfs: number | null) {
   if (dbfs == null || isNaN(dbfs) || !isFinite(dbfs)) return 0;
   return Math.max(0, Math.min(1, (dbfs + 40) / 40));

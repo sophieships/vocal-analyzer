@@ -16,10 +16,10 @@ test.afterAll(async () => { await server?.close(); });
 // Boxes of the step text, the live gauge and the step row's live value, and the page's overflow.
 const measure = page => page.evaluate(() => {
   const box = selector => document.querySelector(`#practice-view ${selector}`)?.getBoundingClientRect().toJSON() ?? null;
-  const text = document.querySelector('#practice-view .chain-prompt-text');
+  const text = document.querySelector('#practice-view .va-chain-prompt__text');
   return {
-    prompt: box('.chain-prompt-text'), gauge: box('.va-gauge'), live: box('.chain-live'),
-    liveText: document.querySelector('#practice-view .chain-live')?.textContent ?? '',
+    prompt: box('.va-chain-prompt__text'), gauge: box('.va-gauge'), live: box('.va-chain-prompt__live'),
+    liveText: document.querySelector('#practice-view .va-chain-prompt__live')?.textContent ?? '',
     clipped: text ? text.scrollWidth > text.clientWidth : true,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     height: window.innerHeight,
@@ -54,7 +54,7 @@ async function openLongStep(page, size, theme) {
   }, { size, theme });
   await chooseChipOption(page, 'Live gauges', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
-  await page.getByRole('button', { name: 'oo too', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('Lou spoons cool soup at noon, too', { exact: true })).toBeVisible();
@@ -72,8 +72,9 @@ for (const size of [100, 125, 200]) {
       await page.keyboard.press('Shift+Tab');
       await page.keyboard.press('Tab');
       await expect(less).toBeFocused();
-      const outline = await less.evaluate(node => getComputedStyle(node).outlineStyle);
-      expect(outline).not.toBe('none');
+      // The focus ring is the button's box shadow.
+      const ring = await less.evaluate(node => getComputedStyle(node).boxShadow);
+      expect(ring).not.toBe('none');
 
       await page.evaluate(() => window.scrollTo(0, 0));
       const start = page.getByRole('button', { name: 'Start', exact: true });

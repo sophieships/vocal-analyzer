@@ -1,7 +1,7 @@
 /*
- * Practice's Idle controls above the gauge (S1, S5; PRACTICE.md decision 12): the exercise picker
- * with the guided session's entry and stepper (practice/transport-bar.ts, session-ladder.ts) and the
- * target line (practice/target-line.ts). Imported by input.css into the same `components` layer.
+ * Practice's Idle controls above the gauge (S1, S5): the exercise picker (practice/transport-bar.ts)
+ * and the target line (practice/target-line.ts). Imported by input.css into the same `components`
+ * layer.
  */
 @layer components {
   /* The exercise picker: the title is the face, the native select covers it to take the click. */
@@ -75,98 +75,5 @@
     display: inline-block;
     padding-block: max(0px, (44px - 1lh) / 2);
     margin-block: min(0px, (1lh - 44px) / 2);
-  }
-
-  /* — guided session — */
-  /* Free mode: an entry pill under the exercise picker. */
-  .session-entry {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.9rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: transparent;
-    cursor: pointer;
-    font-size: 0.78rem;
-    color: var(--chalk);
-    /* At large text sizes on a phone the title wraps under its label (#971). */
-    flex-wrap: wrap;
-    transition:
-      background 0.2s,
-      border-color 0.2s;
-  }
-  .session-entry:hover:not(:disabled) {
-    background: var(--raise);
-    border-color: var(--line-2);
-  }
-  .session-entry:disabled {
-    opacity: 0.45;
-    cursor: default;
-  }
-  /* Guided mode: the stepper that replaces the select in the picker. */
-  .session-stepper {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
-  }
-  .step-btn {
-    width: 44px;
-    height: 44px;
-    flex: none;
-    border-radius: 999px;
-    border: 1px solid var(--line-2);
-    display: grid;
-    place-items: center;
-    background: transparent;
-    cursor: pointer;
-    font-size: 0.9rem;
-    line-height: 1;
-    color: var(--fog);
-    transition:
-      background 0.2s,
-      border-color 0.2s;
-  }
-  .step-btn:hover:not(:disabled) {
-    background: var(--raise);
-    color: var(--chalk);
-  }
-  .step-btn:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-  .step-pips {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.32rem;
-  }
-  .step-pip {
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 999px;
-    border: 1px solid var(--line-2);
-    background: transparent;
-  }
-  .step-pip-done {
-    border-color: var(--mint-deep);
-    background: var(--mint-deep);
-  }
-  .step-pip-active {
-    border-color: var(--amber-deep);
-    background: var(--amber-ink);
-    box-shadow: 0 0 7px var(--glow);
-  }
-  /* The exit control is a <button> wearing the link style — strip the UA
-     button chrome so it reads like the other pencil links. */
-  .session-stepper .edit-pencil {
-    background: none;
-    border: none;
-    padding: 0;
-    white-space: nowrap;
-  }
-  .session-stepper .edit-pencil:disabled {
-    opacity: 0.45;
-    pointer-events: none;
   }
 }

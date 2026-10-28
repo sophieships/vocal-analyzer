@@ -10,6 +10,7 @@
  * this page load and is never stored; eligibility reads canonical Hz, whatever unit the gauge shows.
  */
 import { live_resonance_estimator } from '../application/catalog.json';
+import { button } from '../components/button';
 import { prefs as P } from '../prefs';
 import { dateLabel } from '../recordings-format';
 import { el, setText } from '../shared/dom-helpers';
@@ -24,19 +25,18 @@ let reference: Reference = { source: 'none' };
 let records: readonly SavedTake[] = [];
 let gauge: Gauge | null = null;
 let cached: { records: readonly SavedTake[]; key: string; choices: ReturnType<typeof pinChoices> } | null = null;
-const control = (text: string, onClick: () => void) => el('button', { class: 'btn-ghost rounded-lg px-3 h-8 text-xs',
-  text, attrs: { type: 'button' }, on: { click: onClick } });
+const control = (label: string, onPress: () => void) => button({ label, kind: 'secondary', dense: true, onPress });
 const takeBtn = control('Snapshot', () => setReference(live()));
 const pinBtn = control('Pin matching take', () => setReference(pinned('saved')));
 const exploreBtn = control('Pin another take (exploration)', () => setReference(pinned('exploration')));
 const clearBtn = control('Clear', () => setReference(reference.source === 'none' ? null : { source: 'none' }));
-const captionText = el('p', { class: 'snapshot-caption mono text-xs text-fog2 mt-2 text-center min-h-5' });
-const reasonText = el('p', { class: 'text-xs text-fog2 mt-1 text-center' });
+const captionText = el('p', { class: 'va-snapshot__caption' });
+const reasonText = el('p', { class: 'va-snapshot__reason' });
 const announcer = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
-const panel = el('div', { class: 'snapshot-controls mt-3 w-full', children: [
-  el('div', { class: 'flex flex-wrap items-center justify-center gap-2', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
+const panel = el('div', { class: 'va-snapshot', children: [
+  el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
   captionText, reasonText,
-  el('p', { class: 'text-xs text-fog2 mt-1 text-center leading-relaxed',
+  el('p', { class: 'va-snapshot__note',
     text: 'Experimental reading: compare the same vowel at a similar pitch. The grey band shows how much the reading varied.' }),
   announcer,
 ] });

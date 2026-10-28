@@ -184,38 +184,35 @@ test('at desktop width the Practice aside is top-aligned and names the goal band
   expect(box.height).toBeLessThan(stage.height - 1);
 });
 
-// The "Today's session" pill carries the plan's title. At phone width with 200% text it wraps
-// inside the viewport; at desktop width it stays one line inside the exercise picker (#971).
-test("the Today's session pill wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
+// The "Today's session" entry button carries the plan's title. At phone width with 200% text it
+// wraps inside the viewport; at desktop width it stays one line inside the exercise picker (#971).
+test("the Today's session entry wraps at phone width and 200% text and stays one line on a desktop", async ({ page }) => {
   await skipWithoutFileSystem(page);
   // A fresh profile has no recordings, so Practice offers the catalog's feminine plan.
-  const pill = page.getByRole('button', { name: /^Today's session is ready: ?Lift & steady$/ });
-  const title = pill.getByText('Lift & steady', { exact: true });
+  const pill = page.getByRole('button', { name: "Today's session is ready: Lift & steady", exact: true });
   const bar = page.locator('#practice-view .va-exercise-picker');
 
   await page.setViewportSize({ width: 375, height: 667 });
   await openPractice(page);
   await expect(pill).toBeVisible();
   await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
-  for (const [name, node] of [['pill', pill], ['title', title]]) {
-    const { x, width } = await node.boundingBox();
-    expect(x, name).toBeGreaterThanOrEqual(0);
-    expect(x + width, name).toBeLessThanOrEqual(375);
-  }
+  const { x, width } = await pill.boundingBox();
+  expect(x).toBeGreaterThanOrEqual(0);
+  expect(x + width).toBeLessThanOrEqual(375);
   expect(await bar.evaluate(node => node.scrollWidth - node.clientWidth)).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.reload();
   await expect(pill).toBeVisible();
-  const lineHeight = await pill.evaluate(node => parseFloat(getComputedStyle(node).lineHeight));
   const pillBox = await pill.boundingBox();
   const picker = await bar.boundingBox();
-  // One line of text: the pill's content is no taller than its line height.
+  // One line of text: the label lays out in a single line box.
   expect(await pill.evaluate(node => {
-    const style = getComputedStyle(node);
-    return node.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-  })).toBeLessThanOrEqual(lineHeight + 1);
+    const range = document.createRange();
+    range.selectNodeContents(node.firstChild);
+    return range.getClientRects().length;
+  })).toBe(1);
   // Inside the picker's card.
   expect(pillBox.x).toBeGreaterThanOrEqual(picker.x);
   expect(pillBox.x + pillBox.width).toBeLessThanOrEqual(picker.x + picker.width);

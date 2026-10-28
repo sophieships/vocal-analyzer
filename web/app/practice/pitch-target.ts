@@ -5,6 +5,7 @@
  * parts are the StepResults and TargetDecision components; this module decides what they say.
  */
 import type { Contracts } from '../application/contracts';
+import { button } from '../components/button';
 import { stepResults } from '../components/step-results';
 import { targetDecision, type TargetDecisionState } from '../components/target-decision';
 import * as L from '../practice-logic';
@@ -37,18 +38,21 @@ let saving = false;
 let awaiting: { anchor: number | null } | null = null;
 let retry: (() => void) | null = null;
 
-const aside = el('div', { class: 'rule mt-5 pt-5', attrs: { hidden: '' } });
-const targetLine = el('p', { class: 'font-600 mt-1' });
+const aside = el('div', { class: 'va-target-provenance', attrs: { hidden: '' } });
+const targetLine = el('dd', { class: 'va-target-provenance__value' });
 const anchorText = el('span');
-const resetBtn = el('button', { class: 'reset-link', text: 'Use my recordings', attrs: { type: 'button' } });
-const anchorLine = el('p', { class: 'text-xs text-fog2 mt-1.5', children: [anchorText, resetBtn] });
+const resetBtn = button({ label: 'Use my recordings', kind: 'quiet', onPress: () => void write(null, null) });
+const anchorLine = el('dd', { class: 'va-target-provenance__anchor', children: [anchorText, resetBtn] });
 const statusText = el('span');
-const retryBtn = el('button', { class: 'reset-link ml-2', text: 'Retry', attrs: { type: 'button', hidden: '' } });
-const status = el('p', { class: 'text-xs mt-2', attrs: { role: 'status', tabindex: '-1' }, children: [statusText, retryBtn] });
+const retryBtn = button({ label: 'Retry', kind: 'quiet', onPress: () => retry?.() });
+retryBtn.hidden = true;
+const status = el('p', { class: 'va-target-provenance__status', attrs: { role: 'status', tabindex: '-1' }, children: [statusText, retryBtn] });
 // The goal band beside the exercise's own target, so neither is read as the other (X04).
-const goalLine = el('p', { class: 'font-600 mt-1' });
-aside.append(el('div', { class: 'set-label', text: 'Goal band' }), goalLine,
-  el('div', { class: 'set-label mt-4', text: "This exercise's target" }), targetLine, anchorLine, status);
+const goalLine = el('dd', { class: 'va-target-provenance__value' });
+aside.append(el('dl', { class: 'va-target-provenance__list', children: [
+  el('dt', { class: 'va-target-provenance__label', text: 'Goal band' }), goalLine,
+  el('dt', { class: 'va-target-provenance__label', text: "This exercise's target" }), targetLine, anchorLine,
+] }), status);
 
 function say(text: string, again: (() => void) | null = null, focus = false) {
   statusText.textContent = text;
@@ -79,7 +83,7 @@ function renderAside() {
     const spread = 2 ** (def.tolerance / 1200);
     targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents · about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
   } else if (steps) targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' Hz';
-  anchorText.textContent = anchorSource(source, anchor) + (source === 'saved' && !state.running ? ' · ' : '');
+  anchorText.textContent = anchorSource(source, anchor);
   resetBtn.hidden = source !== 'saved' || state.running;
 }
 
@@ -219,8 +223,6 @@ registerPracticeModule({
     state = practiceState;
     host = practiceHost;
     slots.asideFooter.append(aside);
-    resetBtn.addEventListener('click', () => void write(null, null));
-    retryBtn.addEventListener('click', () => retry?.());
     let band = JSON.stringify([pitchOverride(P.get())?.low, pitchOverride(P.get())?.high]);
     P.subscribe(prefs => {
       const next = JSON.stringify([pitchOverride(prefs)?.low, pitchOverride(prefs)?.high]);

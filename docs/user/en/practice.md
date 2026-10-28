@@ -12,7 +12,7 @@ Practice listens to your microphone and shows your pitch and resonance while you
 
 Practice uses the goal you chose in the first-time setup, or **Tracking only (no target)** if you skipped it, in which case it shows no target band. To change your goal later, use Settings ([Set your goal](/docs/goal)).
 
-Choose **Free practice** or an exercise from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. While a take runs, **Space** never stops it. The first time, Practice says why it needs the microphone: choose **Allow microphone**, then **Allow** in the browser's own prompt. **Not now** leaves Practice as it was. Once the site may use the microphone, **Microphone** under the gauge names it; with two or more microphones it is a menu, and this browser remembers the one you choose. The bar under it shows the input level while no take is running. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
+Choose **Free practice** or an exercise from the card at the top of the page, press **Start**, speak, then press **Stop**. The **Space** key also starts a take and **Esc** stops it. While a take runs, **Space** never stops it. The first time, Practice says why it needs the microphone: choose **Allow microphone**, then **Allow** in the browser's own prompt. **Not now** leaves Practice as it was. If the microphone is blocked or missing, or a take stops on its own, [Microphone messages](/docs/troubleshooting#microphone-messages) says what to do. Once the site may use the microphone, **Microphone** under the gauge names it; with two or more microphones it is a menu, and this browser remembers the one you choose. The bar under it shows the input level while no take is running. In the browser version, the analysis runtime has to be downloaded once before the first take; the app offers the download. In free practice, the pitch gauge shows the pitch target band from [Set your goal](/docs/goal).
 
 Above the gauge, the target line gives your pitch band and where it comes from: your goal profile, named only while Practice's gender coding is on, or **Your custom band**. **Edit** opens Settings, and the **?** explains the measure. The line shows while a pitch gauge does; the **Live gauges** chip under the gauge chooses **Pitch**, **Resonance** or **Both**.
 
@@ -54,7 +54,7 @@ The step's text appears above the gauges. The sounds around the target word chan
 
 Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
 
-Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The arrows go back to an earlier stage, and **exit to free practice** leaves the plan; choosing another exercise leaves it too. The plan's progress is not kept after you leave the page.
+Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The bar above the exercise shows the stages and how many are done; while a take runs it names the stage and shows the take's time against the stage's length, such as 0:48 of 2:00, and on a phone it takes the header's place. Press it to open the session: choose a stage to go to it, set **Feedback**, or press **Switch to free practice** to leave the plan. Those wait while a take runs or until you save or discard it. The plan's progress is not kept after you leave the page.
 
 ## Guide, Glance and Blind
 
@@ -106,23 +106,6 @@ Both versions keep every practice record until you delete it.
 When you delete a practice record on Home, the app remembers its id, so a save of the same take that arrives later, from a retry or from recovery, is refused. The delete also removes this browser's unsaved copy of the take, and the unsaved-recordings list no longer offers a take whose record was deleted. The installed app keeps practice records and deleted ids in `practice.db` in the data folder. When it starts, it copies the records and deleted ids an older version left in `practice_records.json` and `practice_deleted_ids.json`. If one of those files cannot be read, the installed app refuses to list, save or delete practice records and names the file; once the file is restored, reloading the page copies it.
 
 Practice keeps an unsaved copy of each take in the browser's site storage until you save or discard it, so a take survives a closed tab. When the browser blocks site storage, the installed app still records and saves takes, and Practice shows **This browser blocks site storage. An unsaved take is lost if the page closes.** The browser version needs site storage for every recording and does not start a take without it.
-
-## Microphone messages
-
-| Message | What to do |
-|---|---|
-| **The microphone is blocked for this site** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens Studio. |
-| **No microphone was found.** | Connect a microphone, then press **Try again**. |
-| **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** under the gauge names, then press **Try again**. |
-| **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
-| **This browser does not support AudioWorklet.** (or AudioContext, or **This browser does not expose microphone capture.**) | Use a current version of Chrome, Edge, Firefox or Safari. Uploading files still works. |
-| **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. The take so far is kept: **Review the take** opens its recap, or **Discard** it. |
-| **The selected microphone disconnected.**, **Microphone access ended.** or **Audio capture was interrupted.** | The take so far is kept: **Review the take** opens its recap, or **Discard** it. Reconnect or reselect the microphone before the next take. |
-| **Microphone capture fell behind.** or **Microphone recording lost samples.** | Close other busy apps and keep takes short. |
-
-When a take stops early, the message ends with **Saving the recorded take...** or **The interrupted recording was not saved.**
-
-A take is written to this browser's storage as you record it: every live take in the browser version, and each Practice take in the installed app. If the tab closes or crashes during a take, the app lists it the next time you open it, with **Save and analyze**, **Download** and **Discard**. In the installed app, the browser treats `localhost` and `127.0.0.1` as different sites, so microphone permission has to be given to the one you use. More fixes are on [Troubleshooting](/docs/troubleshooting).
 
 ## Practise safely
 
