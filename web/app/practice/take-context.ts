@@ -3,6 +3,7 @@ import { definitionDigest, effectiveGoalFingerprint } from '../application/targe
 import type { SegmentOptions } from './segments-logic';
 import { createSegmentMachine } from './segments-logic';
 import { chainFields } from './chain-position';
+import type { ModuleTakeFields } from './registry';
 
 type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type TakeContext = Contracts['TakeContext'];
@@ -10,7 +11,7 @@ export type SegmentMachine = ReturnType<typeof createSegmentMachine>;
 
 export async function createTakeContext(exercise: Exercise | null, profile: Contracts['ExerciseLibrary']['profile'] | null,
   targets: Contracts['Targets'], profileKey: string | null, savedMode: TakeContext['feedback']['saved_mode'],
-  machine: SegmentMachine | null, sequenceId: string | null): Promise<TakeContext> {
+  machine: SegmentMachine | null, sequenceId: string | null, moduleFields: ModuleTakeFields = {}): Promise<TakeContext> {
   const pitch = targets.targets.pitch;
   // The separation policy reaches comparisons through score_method only, so the digest hashes the definition without it.
   const { separation_policy: _policy, ...definition } = exercise ?? {};
@@ -29,7 +30,7 @@ export async function createTakeContext(exercise: Exercise | null, profile: Cont
     supplied: { sequence_id: sequenceId, start_segment_id: machine?.current().id ?? null, text_ids: machine?.current().shows_supplied_text ? [machine.current().id] : null,
       ...chainFields(exercise, sequenceId, machine?.current().id ?? null) },
     feedback: { saved_mode: savedMode, intervals: machine?.intervals() ?? [], excluded_frames: 0 },
-    sequence_outcome: machine?.outcome() ?? null, snapshot_source_record_id: null, assessment_id: null,
+    sequence_outcome: machine?.outcome() ?? null, snapshot_source_record_id: moduleFields.snapshot_source_record_id ?? null, assessment_id: null,
   });
 }
 

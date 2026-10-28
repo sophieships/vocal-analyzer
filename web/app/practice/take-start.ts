@@ -44,7 +44,7 @@ export async function freezeTake(surface: PracticeSurface) {
   selected.machine?.startTake();
   if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
   const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
-    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null);
+    state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null, registry.takeContext(state));
   if (generation !== run.takeGeneration) return;
   state.take = context;
   surface.fading.applyFeedbackMode();
