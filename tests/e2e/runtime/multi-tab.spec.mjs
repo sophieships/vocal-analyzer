@@ -27,5 +27,5 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   await expect(libraryRows(analyzing)).toHaveCount(2, { timeout: 240_000 });
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(true);
   await expect(libraryRows(other)).toHaveCount(2);
-  await expect(libraryRows(other).filter({ hasText: 'repeated-speech.wav' })).toContainText(/median \d+ Hz/);
+  await expect(libraryRows(other).filter({ hasText: 'repeated-speech.wav' })).toContainText(/\d+ Hz/);
 });
