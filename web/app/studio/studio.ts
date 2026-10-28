@@ -116,10 +116,12 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
       ] });
     }
 
+    // The label keeps its longest word whole: where the dot and Explain do not fit beside it, they
+    // wrap under it.
     var children = [
-      el("div", { class: "flex items-center gap-1.5", children: [
+      el("div", { class: "flex flex-wrap items-center gap-1.5", children: [
         el("span", {
-          class: "min-w-0 text-[.6rem] uppercase tracking-wide text-fog2 font-600 break-words hyphens-auto",
+          class: "text-[.6rem] uppercase tracking-wide text-fog2 font-600 break-words",
           text: L.shortLabelOf(metric),
           title: metric.tooltip || metric.label,
         }),

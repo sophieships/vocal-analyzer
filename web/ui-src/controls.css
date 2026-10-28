@@ -134,7 +134,8 @@
   }
 
   /* — Segmented: the chosen segment is raised, never coloured — */
-  /* At large text the buttons wrap onto more rows, and a long label wraps in its button. */
+  /* Each button starts from its label's width and shares the spare width. At large text the
+     buttons wrap onto more rows, and a long label wraps in its button between words. */
   .va-seg {
     display: inline-flex;
     flex-wrap: wrap;
@@ -145,13 +146,13 @@
     background: var(--surface-2);
   }
   .va-seg__btn {
-    flex: 1;
+    flex: 1 1 auto;
     min-height: calc(var(--control-h) - 2 * var(--space-0-75));
     padding: 0 var(--space-3-5);
     border-radius: var(--radius-segment);
     color: var(--text-2);
     font: 500 0.9375rem / 1.2 var(--va-font-sans);
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
   .va-seg__btn::after {
     content: "";
