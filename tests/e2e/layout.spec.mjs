@@ -214,8 +214,8 @@ test.describe('the phone folds', () => {
   test.afterAll(async () => { await server?.close(); });
 
   for (const [name, viewport, overrun] of [
-    ['at 100 %', INSTALLED, 'HOME100'],
-    ['at 125 % zoom', INSTALLED_125, 'HOME125'],
+    ['at 100 %', INSTALLED, "the Next row's Start button ends 160 px under the tab bar"],
+    ['at 125 % zoom', INSTALLED_125, "the Next row's Start button ends 445 px under the tab bar, standing 2 116 px and standing 3 254 px"],
   ]) {
     test(`Home installed ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
       if (overrun) test.fail(true, `On main ${overrun}`);
@@ -233,8 +233,8 @@ test.describe('the phone folds', () => {
   }
 
   for (const [name, viewport, overrun] of [
-    ['at 100 %', INSTALLED, 'STUDIO100'],
-    ['at 125 % zoom', INSTALLED_125, 'STUDIO125'],
+    ['at 100 %', INSTALLED, 'the third hero scale ends 133 px under the player'],
+    ['at 125 % zoom', INSTALLED_125, 'the first hero scale ends 26 px under the player, the second 211 px and the third 397 px'],
   ]) {
     test(`the Studio reading installed ${name} with reference ranges off: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
       if (overrun) test.fail(true, `On main ${overrun}`);
