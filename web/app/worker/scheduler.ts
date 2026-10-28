@@ -37,9 +37,7 @@ export interface AnalysisTask {
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport };
 type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
-/** `report` is the saved session's report, which a take sketch maps. */
-type SynthesisTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { sketch: Contracts['SketchRequest']; report?: AnalysisReport };
-type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['SketchView'];
+type Result = AnalysisReport | Contracts['ExerciseLibrary'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -51,7 +49,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | ExercisesTask | SynthesisTask;
+  task: AnalysisTask | PresentationTask | ExercisesTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -92,16 +90,6 @@ export class BrowserAnalysisRuntime {
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       this.queue.push({ task: { ...context, reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
-      void this.pump();
-    });
-  }
-
-  /** Renders a sketch in the worker, which installs klattwerk's render wheel on the first call. */
-  synthesize(sketch: Contracts['SketchRequest'], report: AnalysisReport | undefined, context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<Contracts['SketchView']> {
-    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
-    const id = crypto.randomUUID();
-    return new Promise((resolve, reject) => {
-      this.queue.push({ task: { ...context, sketch, ...(report ? { report } : {}), jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['SketchView']), reject, detach: () => {} });
       void this.pump();
     });
   }
@@ -243,8 +231,8 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (event.type === 'result' || event.type === 'exercises-result' || event.type === 'synthesis-result') {
-            const expected = 'sketch' in pending.task ? 'synthesis-result' : 'reports' in pending.task ? 'exercises-result' : 'result';
+          else if (event.type === 'result' || event.type === 'exercises-result') {
+            const expected = 'reports' in pending.task ? 'exercises-result' : 'result';
             if (event.type !== expected) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
             if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
             this.finish(event.result);
@@ -280,12 +268,9 @@ export class BrowserAnalysisRuntime {
         ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
         ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
         ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
-      } : 'sketch' in pending.task
-        ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'synthesize', sketch: pending.task.sketch,
-          ...(pending.task.report ? { report: pending.task.report } : {}) }
-        : 'report' in pending.task
-          ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
-          : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
+      } : 'report' in pending.task
+        ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
+        : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,
         manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
     } catch (error) {

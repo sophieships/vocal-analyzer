@@ -288,7 +288,6 @@ def application_bundle(destination, annotated_types):
         "visualizations",
         "exercises",
         "realtime",
-        "synthesis",
     ):
         paths.extend((package / name).rglob("*.py"))
         paths.extend((package / name).rglob("*.json"))
@@ -411,17 +410,6 @@ def copy_pyodide(runtime, destination):
         shutil.copyfile(runtime / name, destination / name)
 
 
-def synthesis_wheel(destination):
-    """Copy the pinned NumPy-only klattwerk render wheel, which the worker installs on the
-    first synthesis request. The wheel is vendored because its release is private (D-056)."""
-    spec = LOCK["synthesis"]
-    source = HERE / spec["path"]
-    verify(source, spec["sha256"])
-    destination.mkdir(parents=True)
-    shutil.copyfile(source, destination / source.name)
-    return destination / source.name
-
-
 def package(work, wheel, output):
     record = json.loads((work / "build-record.json").read_text())
     verify(wheel, record["wheel_sha256"])
@@ -452,7 +440,6 @@ def package(work, wheel, output):
         output / "application.zip",
         vendored_package(work, "annotated_types_source") / "annotated_types",
     )
-    synthesis = synthesis_wheel(output / "synthesis")
     sources = [
         (p, "upstream/" + p.name)
         for p in (work / "downloads").iterdir()
@@ -497,7 +484,6 @@ def package(work, wheel, output):
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
         },
-        "synthesis": metadata(synthesis, output),
         "source": metadata(output / "corresponding-source.tar.gz", output),
         "build_record": metadata(output / "build-record.json", output),
         "required_capabilities": ["webassembly", "worker"],
@@ -521,10 +507,6 @@ def package(work, wheel, output):
             {
                 "title": "NumPy: BSD-3-Clause",
                 "url": "https://github.com/numpy/numpy/blob/v2.2.5/LICENSE.txt",
-            },
-            {
-                "title": "klattwerk: MIT",
-                "url": "https://opensource.org/license/mit",
             },
             {
                 "title": "Emscripten: MIT or NCSA",

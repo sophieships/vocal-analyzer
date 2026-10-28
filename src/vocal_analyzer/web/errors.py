@@ -142,7 +142,6 @@ class RaisedApiError(Exception):
 # ── Stable error-code constants ───────────────────────────────────────
 
 # 4xx
-CODE_SKETCH_UNAVAILABLE = "sketch_unavailable"
 CODE_ROUTE_NOT_FOUND = "route_not_found"
 CODE_METHOD_NOT_ALLOWED = "method_not_allowed"
 CODE_HTTP_ERROR = "http_error"
@@ -177,7 +176,6 @@ CODE_AUTH_INVALID = "auth_invalid"
 CODE_CROSS_SITE_REQUEST = "cross_site_request"
 
 # 5xx
-CODE_SYNTHESIS_UNAVAILABLE = "synthesis_unavailable"
 CODE_INTERNAL_ERROR = "internal_error"
 CODE_AUDIO_SAVE_FAILED = "audio_save_failed"
 CODE_PRACTICE_SAVE_FAILED = "practice_save_failed"

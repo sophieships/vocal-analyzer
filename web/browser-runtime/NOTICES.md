@@ -53,9 +53,6 @@ Each component keeps its own license. The license texts are in `LICENSES/`:
   bundled-library notices in `LICENSES/numpy_source/LICENSES_bundled.txt`.
 - platformdirs 4.11.12: MIT, `LICENSES/platformdirs_source/LICENSE`.
 - annotated-types 0.7.0: MIT, `LICENSES/annotated_types_source/LICENSE`.
-- klattwerk 0.2.1, the NumPy-only render wheel
-  `synthesis/klattwerk_lite-0.2.1-py3-none-any.whl` that the synthesis sketches
-  load: MIT, `LICENSES/klattwerk/LICENSE`. The wheel carries its Python source.
 - Emscripten 4.0.9 compiled the WebAssembly and supplies its runtime support
   code: MIT or University of Illinois/NCSA, `LICENSES/emscripten/LICENSE`.
   The WebAssembly links musl libc (MIT,

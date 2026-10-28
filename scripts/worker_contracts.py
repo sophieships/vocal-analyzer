@@ -80,17 +80,6 @@ def worker_definitions(
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
             ),
-            # `report` is the saved session's report for a take sketch.
-            message(
-                "synthesize",
-                {
-                    "sketch": {"$ref": "#/$defs/SketchRequest"},
-                    "report": report_ref,
-                    "config": {"$ref": "#/$defs/AppConfig"},
-                    "preferences": {"$ref": "#/$defs/Preferences"},
-                },
-                ("report",),
-            ),
             message("cancel", {}),
             message("release", {"artifacts": array(artifact)}),
         ]
@@ -108,10 +97,6 @@ def worker_definitions(
             message(
                 "exercises-result",
                 {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes},
-            ),
-            message(
-                "synthesis-result",
-                {"result": {"$ref": "#/$defs/SketchView"}, "heapBytes": heap_bytes},
             ),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),

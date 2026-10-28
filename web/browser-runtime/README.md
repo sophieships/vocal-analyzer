@@ -80,11 +80,6 @@ core release are not copied; the source archive keeps the complete Pyodide sourc
 `application.zip` contains the scientific-report modules, platformdirs and
 annotated-types. Optional
 inference dependencies and model weights require their separate installers.
-`synthesis/klattwerk_lite-0.2.1-py3-none-any.whl` is klattwerk's NumPy-only render
-wheel (klattwerk v0.2.1, MIT). It is committed under `vendor/` because its GitHub
-release is private, and `synthesis` in `runtime.lock.json` pins its SHA-256. It is a
-runtime package asset, so it installs and stays offline with the runtime; the worker
-verifies it and unpacks it into Pyodide on the first synthesis request.
 `corresponding-source.tar.gz`, `LICENSES/` and `NOTICES.md` accompany redistribution.
 `LICENSES/` holds the license files from every source archive, the Emscripten
 system libraries linked into the WASM and the committed `licenses/` texts. Those

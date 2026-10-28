@@ -49,35 +49,6 @@ test('the exercises request sends saved reports with the goal context and accept
   runtime.dispose();
 });
 
-test('a sketch request sends the saved report for a take, none for a target, and accepts only a sketch result', async () => {
-  const { runtime, workers } = setup();
-  const { config, preferences } = task('sketch');
-  const sketch = { wav_base64: 'UklGRg==', params: { f0_hz: 200, formants_hz: [700, 1220, 2600, 3500, 4500], bandwidths_hz: [86, 89, 164, 200, 250],
-    oq: 0.6, tilt_db: 0, ah_db: 0, duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null } };
-  const take = runtime.synthesize({ kind: 'take', session_id: 'saved' }, report as never, { config, preferences });
-  await flush();
-  const { request } = workers[0].messages[0];
-  assert.equal(request.type, 'synthesize');
-  assert.deepEqual(request.sketch, { kind: 'take', session_id: 'saved' });
-  assert.equal(request.report.analysis.pitch.median, 200);
-  workers[0].event({ type: 'synthesis-result', result: sketch, heapBytes });
-  assert.equal((await take).wav_base64, 'UklGRg==');
-  const target = runtime.synthesize({ kind: 'target', vowel: 'i' }, undefined, { config, preferences });
-  await flush();
-  assert.equal('report' in workers[0].messages[1].request, false);
-  workers[0].event({ type: 'result', result: report, artifacts: [], heapBytes });
-  await assert.rejects(target, { code: 'CONTRACT_INVALID' });
-  runtime.dispose();
-});
-
-test('a runtime without the synthesis wheel answers a sketch request as unavailable', async () => {
-  const { installSynthesis } = await import('../../web/app/worker/runtime.ts?instance=synthesis') as typeof import('../../web/app/worker/runtime');
-  const unpacked: unknown[] = [];
-  const py = { unpackArchive: (...args: unknown[]) => { unpacked.push(args); } } as never;
-  await assert.rejects(installSynthesis(py), { code: 'CAPABILITY_UNAVAILABLE' });
-  assert.deepEqual(unpacked, []);
-});
-
 test('cancel/retry recreates worker and rejects stale delivery even with same store generation', async () => {
   const { runtime, workers } = setup();
   const a = runtime.analyze(task('one'));
@@ -297,7 +268,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
     format: 'iife', logLevel: 'silent', plugins: [{
       name: 'runtime-test', setup(builder) {
         builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
-        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);\nexport const installSynthesis = async () => {};' }));
+        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);' }));
       },
     }],
   });

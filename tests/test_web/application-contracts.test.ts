@@ -273,26 +273,6 @@ test('live operations preserve authenticated handshake, controls and invalid-mes
   assert.throws(() => capture.sendAudio(new ArrayBuffer(4)), ApplicationError);
 });
 
-test('HTTP synthesis returns parameters and a WAV audio artifact', async () => {
-  const params = { f0_hz: 200, formants_hz: [500, 1500, 2500, 3500, 4500],
-    bandwidths_hz: [70, 100, 160, 200, 250], oq: 0.6, tilt_db: 0, ah_db: 0,
-    duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null };
-  const app = createHttpApplication(environment(async (input, init) => {
-    assert.equal(input, '/api/v1/synthesis/sketch');
-    assert.equal(init?.method, 'POST');
-    assert.deepEqual(JSON.parse(init!.body as string), { kind: 'target' });
-    return Response.json({ params, wav_base64: btoa('RIFF') });
-  }));
-  const sketch = await app.synthesizeSketch({ kind: 'target' });
-  assert.deepEqual(sketch.params, params);
-  try {
-    const blob = await (await fetch(sketch.audio.url)).blob();
-    assert.equal(blob.type, 'audio/wav');
-    assert.equal(await blob.text(), 'RIFF');
-  } finally { sketch.audio.release(); }
-  await assert.rejects(fetch(sketch.audio.url));
-});
-
 test('default transports send the stored access key on writes and explain a refusal', async (t) => {
   const calls: { input: RequestInfo | URL; init?: RequestInit }[] = [];
   Object.assign(globalThis, {

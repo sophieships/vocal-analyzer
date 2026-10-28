@@ -5,7 +5,6 @@ import { createBrowserApplication, type BrowserContext } from '../../web/app/app
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
-import type { AnalysisReport } from '../../web/app/application/contracts';
 
 test('upload saves original audio and report, reload plays, rerun compares, export and delete persist', async () => {
   const {context, options} = await setup();
@@ -200,33 +199,5 @@ test('session list carries the method versions Python resolved for each headline
   assert.equal(await terminal(app, accepted.job_id), 'done');
   const sessions = validate('SessionList', await app.listSessions());
   assert.deepEqual(sessions.items[0].method_versions, versions);
-  app.dispose(); context.store.close();
-});
-
-test('a browser sketch of a take renders from its saved report, a target sketch from the goal alone', async () => {
-  const {context} = await setup();
-  const requests: {kind: string; report: unknown; goal: string}[] = [];
-  context.runtime.synthesize = async (sketch, saved, {config}) => {
-    requests.push({kind: sketch.kind, report: saved, goal: config.goal_profile});
-    return {wav_base64: btoa('RIFF sketch'), params: {f0_hz: 200, formants_hz: [700, 1220, 2600, 3500, 4500], bandwidths_hz: [86, 89, 164, 200, 250],
-      oq: 0.6, tilt_db: 0, ah_db: 0, duration_s: 1.5, provenance: [], vowel: null, measured_slope_db_per_oct: null}};
-  };
-  const app = createBrowserApplication(context);
-  await app.updateConfig({goal_profile: 'feminine_reference'});
-  const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
-  assert.equal(await terminal(app, accepted.job_id), 'done');
-  const take = await app.synthesizeSketch({kind: 'take', session_id: accepted.job_id});
-  assert.equal(take.params.f0_hz, 200);
-  assert.equal(await (await fetch(take.audio.url)).text(), 'RIFF sketch');
-  take.audio.release();
-  const target = await app.synthesizeSketch({kind: 'target', vowel: 'a'});
-  target.audio.release();
-  assert.equal(requests.length, 2);
-  assert.equal(requests[0].kind, 'take');
-  assert.equal((requests[0].report as AnalysisReport).analysis.pitch.median, 200);
-  assert.deepEqual([requests[1].kind, requests[1].report, requests[1].goal], ['target', undefined, 'feminine_reference']);
-  await assert.rejects(app.synthesizeSketch({kind: 'take', session_id: 'missing'}), {code: 'NOT_FOUND'});
-  await assert.rejects(app.synthesizeSketch({kind: 'take'} as never), {code: 'CONTRACT_INVALID'});
-  assert.equal(requests.length, 2);
   app.dispose(); context.store.close();
 });

@@ -363,9 +363,6 @@
         "model_present": false,
         "onnxruntime": false
       },
-      "synthesis": {
-        "klattwerk": false
-      },
       "transcription": {
         "faster_whisper": false,
         "mlx": false

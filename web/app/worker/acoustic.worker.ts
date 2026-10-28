@@ -1,7 +1,7 @@
 import { ApplicationError, validate } from '../application/contracts';
 import { parseWorkerRequest } from '../application/worker-protocol';
 import type { WorkerEvent, WorkerRequest } from '../application/worker-protocol';
-import { getRuntime, installSynthesis, loadedApplicationSha256 } from './runtime';
+import { getRuntime, loadedApplicationSha256 } from './runtime';
 import { mappedError } from './errors';
 import { handleLiveRequest } from './live-worker';
 import { handleSpeakerFeatures } from './speaker-feature-worker';
@@ -57,24 +57,6 @@ async function handle(data: unknown): Promise<void> {
     const py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined,
       message => notifyProgress(message, 'loading', 0));
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (request.type === 'synthesize') {
-      try {
-        await installSynthesis(py);
-        py.globals.set('_browser_input', JSON.stringify({ sketch: request.sketch, report: request.report, config: request.config, preferences: request.preferences }));
-        const encoded = await py.runPythonAsync('from browser_entry import synthesize_json\nsynthesize_json(_browser_input)');
-        if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python sketch must be JSON.');
-        const outcome: unknown = JSON.parse(encoded);
-        if (outcome && typeof outcome === 'object' && 'error' in outcome) {
-          const error = validate('OperationError', outcome.error);
-          throw new ApplicationError(error.code, error.message);
-        }
-        terminal = { ...identity, type: 'synthesis-result', result: validate('SketchView', outcome), heapBytes: py._module.HEAP8.length };
-      } finally {
-        py.globals.delete('_browser_input');
-        await py.runPythonAsync('import gc; gc.collect(); None');
-      }
-      return;
-    }
     if (request.type === 'present' || request.type === 'exercises') {
       try {
         const input = request.type === 'present'

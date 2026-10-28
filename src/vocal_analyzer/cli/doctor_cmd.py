@@ -17,7 +17,7 @@ from pathlib import Path
 
 from rich.table import Table
 
-from vocal_analyzer.capabilities import synthesis_capabilities, wespeaker_model_present
+from vocal_analyzer.capabilities import wespeaker_model_present
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.engine.install_hints import INSTALL_ALL_EXTRAS, WESPEAKER_MODEL_HINT
 
@@ -101,13 +101,6 @@ def doctor() -> None:
         "speaker similarity — WeSpeaker model",
         _status(model_ok),
         "" if model_ok else WESPEAKER_MODEL_HINT,
-    )
-
-    synthesis_ok = synthesis_capabilities()["klattwerk"]
-    table.add_row(
-        "synthesis — klattwerk",
-        _status(synthesis_ok),
-        "" if synthesis_ok else "make sync (private repository access required)",
     )
 
     cache_dir = _whisper_cache_dir()

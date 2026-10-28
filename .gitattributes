@@ -32,7 +32,6 @@ spikes/speaker_browser/evidence-firefox.json linguist-generated
 src/vocal_analyzer/web/static/fonts/** linguist-vendored
 src/vocal_analyzer/web/static/licenses/*.txt linguist-vendored
 web/app/inference/speaker-licenses/*.txt linguist-vendored
-web/browser-runtime/vendor/** linguist-vendored
 web/browser-runtime/licenses/** linguist-vendored
 web/browser-speech/*-LICENSE linguist-vendored
 
