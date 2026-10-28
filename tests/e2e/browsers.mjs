@@ -57,7 +57,8 @@ export function toneMicrophone() {
     void context.resume();
     const [track] = capture.stream.getAudioTracks();
     const stop = track.stop.bind(track);
-    track.stop = () => { stop(); void context.close(); };
+    // The page can stop the track more than once; the context closes once.
+    track.stop = () => { stop(); if (context.state !== 'closed') void context.close(); };
     return capture.stream;
   };
 }
