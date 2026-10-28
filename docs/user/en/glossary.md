@@ -6,13 +6,13 @@ category: reference
 
 # Glossary
 
-Each measurement below shows the same text as its **i** button in Studio's **All metrics**. The other terms are the words you meet on screen and in these pages.
+Each measurement below shows the same text as its **i** button in Studio's **Everything measured**. The other terms are the words you meet on screen and in these pages.
 
 ## Terms
 
-- **[All metrics](/docs/first-result#all-metrics)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families.
 - **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only (no target)**.
 - **[Compare · A / B](/docs/progress#compare-a-b)**: two takes side by side, with the difference B minus A for **Median pitch**, **Resonance · formant dispersion** and **Expressiveness**.
+- **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
 - **[Evidence dots](/docs/first-result#evidence-dots)**: the coloured dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[Exercise adherence](/docs/practice#the-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
@@ -23,10 +23,10 @@ Each measurement below shows the same text as its **i** button in Studio's **All
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
 - **[Method changed](/docs/progress#compare-a-b)**: shown in a comparison when the two takes were measured with different versions of a method, so their difference is not meaningful.
 - **[Not measured](/docs/first-result#not-measured)**: the list of measurements the app can't produce for a take, each with its reason.
-- **[Perception spectrum](/docs/first-result#perception-spectrum)**: scales that place your median pitch and resonance among the masculine, androgynous and feminine reference bands.
-- **[Reading · this take](/docs/first-result#reading-this-take)**: the sentence at the top of a Studio report that says which reference band your median pitch and resonance fall in.
-- **[Recording quality](/docs/first-result#recording-quality)**: a note under Studio's key numbers that names a problem with the recording itself, such as noise or clipping.
+- **[Reading](/docs/first-result#the-reading)**: the top of a Studio report: one sentence about each measurement that has a band, and a scale each for pitch, resonance and expressiveness.
+- **[Recording quality](/docs/first-result#recording-quality)**: a note under Studio's **Reference ranges** switch that names a problem with the recording itself, such as noise or clipping.
 - **[Reference band](/docs/limits#reference-bands-not-targets)**: a masculine, androgynous or feminine range that summarises published group averages and has not been tested with listeners.
+- **[Reference ranges](/docs/first-result#reference-ranges)**: the masculine, androgynous and feminine shading on Studio's pitch and resonance scales, shown while gender coding is on.
 - **[Sibilant](/docs/spectral#what-you-see)**: a hissing consonant such as /s/ or /z/; the app measures the /s/-like ones and leaves out "sh".
 - **[Spectral tilt](/docs/quality#voice-quality-h1)**: how quickly the harmonics of your voice weaken from low to high frequencies, which **Voice quality H1\*** measures.
 - **[ST](/docs/pitch#expressiveness)**: semitone, a twelfth of an octave, a step that sounds the same size at any pitch.

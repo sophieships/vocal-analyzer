@@ -1,5 +1,5 @@
 {
-  "_comment": "A failure appears on a reload (it failed in another tab) in a row the capped list does not show: a Notice names it with Show it.",
+  "_comment": "A failure appears on a reload (it failed in another tab) older than the eight entries Home shows: an error Notice names it with its reason, Try again and Delete.",
   "view": "home",
   "fetch": {
     "sessions": {
@@ -50,6 +50,13 @@
           "id": "s7",
           "filename": "take-7.wav",
           "timestamp": "2026-01-07T09:00:00Z",
+          "duration_seconds": 10,
+          "headlines": {}
+        },
+        {
+          "id": "s8",
+          "filename": "take-8.wav",
+          "timestamp": "2026-01-06T09:00:00Z",
           "duration_seconds": 10,
           "headlines": {}
         }
@@ -122,6 +129,13 @@
                 "id": "s7",
                 "filename": "take-7.wav",
                 "timestamp": "2026-01-07T09:00:00Z",
+                "duration_seconds": 10,
+                "headlines": {}
+              },
+              {
+                "id": "s8",
+                "filename": "take-8.wav",
+                "timestamp": "2026-01-06T09:00:00Z",
                 "duration_seconds": 10,
                 "headlines": {}
               }

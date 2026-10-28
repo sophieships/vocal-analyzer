@@ -4,11 +4,10 @@
  * recording. Positions stay canonical (Hz or ST); resonance numbers and phrases follow the
  * resonance-unit preference.
  */
-import { bandReading, bandStatusText } from '../band-status';
 import { bandScale } from '../components/band-scale';
 import { delta } from '../components/delta';
 import type { Range } from '../components/status-pill';
-import { CHANNEL_DISPLAY, channelBand, channelDisplay, channelStatus } from '../home-channels';
+import { CHANNEL_DISPLAY, channelRead } from '../home-channels';
 import * as HL from '../home-logic';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -42,20 +41,8 @@ export function standings(input: StandingsInput): Standing[] {
     const channel = CHANNEL_DISPLAY[key];
     const metric = channel.target as HL.HomeMetric;
     const raw = input.sessions[0]?.headlines?.[key] ?? null;
-    const rawBand = channelBand(channel, input.targets);
-    const shown = channelDisplay(channel, raw, rawBand, input.resonanceUnit);
-    const prior = priorValue(key, input.sessions);
-    const status = channelStatus(channel, raw, rawBand, shown, input.nearMargins);
-    const band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
-    const reading = bandReading(metric, raw, band, channel.unit, { marginSt: input.nearMargins[metric] });
-    if (status) reading.text = bandStatusText(status, shown.unit);
-    const read: HL.MetricRead = {
-      metric, unit: shown.unit, status,
-      value: shown.value ?? null,
-      prior: prior == null ? null : channelDisplay(channel, prior, rawBand, input.resonanceUnit).value ?? null,
-      band: shown.band ? { low: shown.band[0], high: shown.band[1] } : null,
-    };
-    const cm = shown.unit === 'cm';
+    const { read, band, reading } = channelRead(key, raw, priorValue(key, input.sessions), input.targets, input.nearMargins, input.resonanceUnit);
+    const cm = read.unit === 'cm';
     const words = HL.deltaWords(read);
     const node = el('div', { class: 'va-standing', attrs: { 'data-metric': metric }, children: [
       bandScale({

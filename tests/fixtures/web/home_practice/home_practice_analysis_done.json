@@ -1,5 +1,5 @@
 {
-  "_comment": "A practice take's analysis is running; its job stream then reports done and the session list now includes it. Home refreshes both lists and the row links up with Open in Studio.",
+  "_comment": "A practice take's analysis is running; its job stream then reports done and the session list now includes it. Home refreshes both lists and the row opens in Studio.",
   "view": "home",
   "fetch": {
     "practiceRecords": {

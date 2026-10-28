@@ -18,7 +18,7 @@ Formants are tracked over the whole recording and summarised from the voiced mom
 
 ### Formant dispersion
 
-The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is Studio's **Resonance · formant disp.** key number and the marker on the resonance row of the **Perception spectrum**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
+The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a Studio report. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
 
 ### Vocal tract length
 
@@ -42,7 +42,7 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 ## Reference bands
 
-The **Perception spectrum** places your formant dispersion against these bands, in {{ formant_dispersion_unit }}:
+With **Reference ranges** on, Studio's resonance scale places your formant dispersion against these bands, in {{ formant_dispersion_unit }}:
 
 | Band | From | To |
 |---|---|---|

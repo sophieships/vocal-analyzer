@@ -20,9 +20,9 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the Studio reading, the Practice take): top of the content column.
 - **About one item in a list:** in that item's row, failure included (as Home decided).
-  - Queued: a chip.
+  - Queued: a chip, and "Waits for 1 other" while another of the page's jobs runs ahead.
   - Uploading or analyzing: a progress bar in the band-scale slot (under the caption on phones) with Cancel.
-  - Cancelled: caption text with a quiet Analyze.
+  - Cancelled: the caption "Not analyzed" with a quiet Analyze.
   - Failed: an error chip "Couldn't finish", a caption naming the condition, and Try again. There is no separate error notice above the list.
 - **About the app** (offline, connection, server, access key): top of whichever surface is showing.
 - **One notice per subject.** A recording's lifecycle updates one notice in place: queued → uploading → analyzing (phase, step n of 4) → finished, failed or cancelled. A batch upload is one notice ("Analyzing 3 recordings — 1 done, 1 measuring resonance, 1 waiting").

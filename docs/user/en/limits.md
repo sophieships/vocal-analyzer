@@ -43,4 +43,4 @@ The bands and the vowel classes come from English speakers. In tonal languages p
 
 ## Evidence dots
 
-The coloured dot on each cell in **All metrics** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **PVQD perception**, which predicts voice-quality ratings, not gender, and is currently switched off. [Your first result](/docs/first-result#evidence-dots) explains each dot.
+The coloured dot on each cell in **Everything measured** says how well the measurement itself has been checked, for example against reference measurements from outside the project. It says nothing about how listeners hear your voice. The only listener-based measurement is **PVQD perception**, which predicts voice-quality ratings, not gender, and is currently switched off. [Your first result](/docs/first-result#evidence-dots) explains each dot.

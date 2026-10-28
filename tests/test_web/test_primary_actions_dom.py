@@ -74,10 +74,9 @@ def _primary_actions(dom: str) -> list[str]:
     "scenario", ["home_populated.json", "home_linked.json", "home_capped.json"]
 )
 def test_home_offers_one_primary_action(rendered_scenarios: dict[str, str], scenario: str) -> None:
-    """The Next card's Start practice is Home's one primary action; recording rows'
-    Open in Studio and the practice links beside them are secondary."""
+    """The Next card's Start practice is Home's one primary action; the list's Add recordings
+    is secondary."""
     dom = scenario_dom(rendered_scenarios, scenario)
-    assert "Open in Studio" in dom, "the scenario renders a row action"
     assert _primary_actions(dom) == ["Start practice"]
 
 

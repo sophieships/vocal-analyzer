@@ -1,7 +1,6 @@
 import type { Metric, Band, Targets, Ranges, Tolerances, NearMargins } from './types';
 import { evidence } from '../application/catalog.json';
-import { bandStatus, bandStatusText, distanceText } from '../band-status';
-import type { BandStatus } from '../band-status';
+import { bandStatus, bandStatusText } from '../band-status';
 /*
  * Pure logic for the Studio renderer — extracted from studio.ts so the branch
  * matrix (verdict phrasing, the key->family fallback for pre-tagging sessions,
@@ -103,6 +102,31 @@ export function recordingQualityNotes(metrics: Metric[]) {
       .map(function (m) { return m.formatted_value!; });
   }
 
+// The recording-quality warnings behind a low-confidence metric: those whose reason code is one
+// of the metric's confidence reasons. The Explain sheet lists them under "In this recording".
+export function confidenceConditions(metric: Metric, metrics: Metric[]) {
+    var reasons = (metric.extras && metric.extras.confidence_reasons) || [];
+    if (!lowConfidence(metric)) return [];
+    return metrics
+      .filter(function (m) { return m.category === "warning" && !!m.formatted_value && reasons.indexOf(m.extras?.reason ?? "") >= 0; })
+      .map(function (m) { return m.formatted_value!; });
+  }
+
+var NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six"];
+function counted(count: number, one: string, many: string, word?: boolean) {
+    return (word && count < NUMBER_WORDS.length ? NUMBER_WORDS[count] : String(count)) + " " + (count === 1 ? one : many);
+  }
+
+// The "Everything measured" sentence: "18 measurements in four families, two vowel charts, and
+// 3 things this recording couldn't give." Vowel charts and unmeasured things are left out at zero.
+export function measuredSummary(counts: { measurements: number; families: number; vowelCharts: number; unmeasured: number }) {
+    var parts = [counted(counts.measurements, "measurement", "measurements") + " in " + counted(counts.families, "family", "families", true)];
+    if (counts.vowelCharts) parts.push(counted(counts.vowelCharts, "vowel chart", "vowel charts", true));
+    if (counts.unmeasured) parts.push(counted(counts.unmeasured, "thing", "things") + " this recording couldn't give");
+    var last = parts.pop()!;
+    return (parts.length ? parts.join(", ") + (parts.length > 1 ? ", and " : " and ") : "") + last + ".";
+  }
+
 export function familyOf(m: Metric) { return m.family || FALLBACK_FAMILY[m.key] || "Other"; }
 export function isLead(m: Metric) {
     return m.is_family_default || FALLBACK_DEFAULT[familyOf(m)] === m.key;
@@ -125,39 +149,6 @@ export function verdictText(metrics: Metric[] | undefined, codingOn?: boolean | 
     if (lean(rc)) parts.push(lean(rc) + " resonance");
     if (!parts.length) return "Tracking your voice — gender coding is off.";
     return cap(parts.join(", ")) + ".";
-  }
-
-  // Headline as renderable parts: the phrase for a lead that sits outside its
-  // target band, beyond the near margin, is emphasized (amber in the renderer)
-  // — the eye lands on the lever first. Near reads as ordinary text. Without
-  // targets nothing is emphasized; without classifications it falls back to
-  // the gender-off line, like verdictText.
-export function verdictParts(
-    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {},
-    margins: NearMargins = {}
-  ) {
-    var pitch = byKey(metrics, "f0");
-    var disp = byKey(metrics, "formant_dispersion");
-    var ps = leadStatus("pitch", pitch, targets, tolerances, margins);
-    var rs = leadStatus("resonance", disp, targets, tolerances, margins);
-    var phrases = [];
-    var pc = lean(pitch?.classification);
-    var rc = lean(disp?.classification);
-    if (pc) phrases.push({ text: pc + " pitch", emphasis: !!ps && ps.state === "out" });
-    if (rc) phrases.push({ text: rc + " resonance", emphasis: !!rs && rs.state === "out" });
-    if (!phrases.length) {
-      return [{ text: "Tracking your voice — gender coding is off.", emphasis: false }];
-    }
-    var parts = [];
-    phrases.forEach(function (phrase, i) {
-      if (i > 0) parts.push({ text: ", ", emphasis: false });
-      parts.push({
-        text: i === 0 ? cap(phrase.text) : phrase.text,
-        emphasis: phrase.emphasis,
-      });
-    });
-    parts.push({ text: ".", emphasis: false });
-    return parts;
   }
 
   // Split a metric into {value, unit} for big-value/small-unit rendering.
@@ -216,7 +207,7 @@ export const FORMANT_TONES: Record<string, string> = { f1_median: "f1", f2_media
 
 // A metric the analyzer flags as low confidence reads "about" before its
 // distance; the state itself does not change.
-function lowConfidence(metric: Metric | null | undefined) {
+export function lowConfidence(metric: Metric | null | undefined) {
     return !!metric && !!metric.extras && metric.extras.confidence === "low";
   }
 
@@ -379,100 +370,14 @@ function leadStatus(
     );
   }
 
-// Outside the band, near or beyond it: the lead has room to move.
-function offBand(st: BandStatus | null) {
-    return !!st && (st.state === "near" || st.state === "out");
-  }
-
 export function fmtHz(v: number) { return Math.round(v) + " Hz"; }
 export function fmtBand(band: Band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
-
-  // Data-driven verdict subline (prototype: "Median 126 Hz — 19 Hz below your
-  // 145–175 Hz target band ✎. Resonance is tracking well; pitch height is the
-  // lever with the most headroom."). Returns an array of parts —
-  // {text}, {mono} (inline number), {edit: true} (✎ link to Settings) — or
-  // null when no target band applies (tracking-only profile, missing leads),
-  // in which case the caller keeps its generic practice-loop sentence.
-export function verdictDetail(
-    metrics: Metric[] | undefined, targets: Targets = {}, tolerances: Tolerances = {},
-    margins: NearMargins = {}
-  ) {
-    targets = targets || {};
-    var pitch = byKey(metrics, "f0");
-    var disp = byKey(metrics, "formant_dispersion");
-    var ps = leadStatus("pitch", pitch, targets, tolerances, margins);
-    var rs = leadStatus("resonance", disp, targets, tolerances, margins);
-    if (!ps && !rs) return null;
-
-    // Lead sentence: an off-band lead wins (pitch over resonance — the
-    // stronger perceptual cue); otherwise pitch leads when it has a band.
-    var leadPitch = offBand(ps) || (!offBand(rs) && !!ps);
-    var lead = leadPitch
-      ? { name: "Median", metric: pitch!, st: ps!, band: targets.pitch! }
-      : { name: "Formant dispersion", metric: disp!, st: rs!, band: targets.resonance! };
-    var amount = distanceText(lead.st.distance, "Hz", lowConfidence(lead.metric));
-    var bandName = fmtBand(lead.band) + " target band";
-
-    var parts: Array<{text?: string; mono?: string; edit?: boolean}> = [{ text: lead.name + " " }, { mono: fmtHz(lead.metric.value!) }];
-    if (lead.st.state === "in") {
-      parts.push({ text: " sits inside your " + bandName + " " });
-    } else if (lead.st.state === "edge") {
-      parts.push({ text: " is at the edge of your " + bandName + " " });
-    } else if (lead.st.state === "near") {
-      // The status word comes first, then the distance (docs/design/near-margin.md).
-      parts.push({ text: " is near your " + bandName + ", " });
-      if (amount) parts.push({ mono: amount });
-      parts.push({ text: (amount ? " " : "just ") + lead.st.side + " " });
-    } else if (!amount) {
-      // A distance that rounds to zero must not read "0 Hz under" — say "just".
-      parts.push({ text: " — just " + lead.st.side + " your " + bandName + " " });
-    } else {
-      parts.push({ text: " — " });
-      parts.push({ mono: amount });
-      parts.push({ text: " " + lead.st.side + " your " + bandName + " " });
-    }
-    parts.push({ edit: true });
-    parts.push({ text: "." });
-
-    var pIn = ps && ps.state === "in";
-    var pEdge = ps && ps.state === "edge";
-    var pOff = offBand(ps);
-    var rIn = rs && rs.state === "in";
-    var rEdge = rs && rs.state === "edge";
-    var rOff = offBand(rs);
-    var closing = "";
-    if (pOff && rIn) closing = "Resonance is tracking well; pitch height is the lever with the most headroom.";
-    else if (pOff && rOff) closing = "Resonance is off band too — pitch is usually the stronger lever.";
-    else if (pOff) closing = "Pitch height is the lever with the most headroom.";
-    else if (rOff && pIn) closing = "Pitch is tracking well; resonance is the lever with the most headroom.";
-    else if (rOff) closing = "Resonance is the lever with the most headroom.";
-    else if (pIn && rIn) closing = "Resonance is tracking well too — both leads are in their target bands.";
-    else if (pEdge && rEdge) closing = "Both leads are too close to their band edges to say which side they are on.";
-    else if (pEdge && rIn) closing = "Resonance is tracking well; pitch is too close to its band edge to say which side it is on.";
-    else if (pEdge) closing = "Pitch is too close to its band edge to say which side it is on.";
-    else if (rEdge && pIn) closing = "Pitch is tracking well; resonance is too close to its band edge to say which side it is on.";
-    else if (rEdge) closing = "Resonance is too close to its band edge to say which side it is on.";
-    if (closing) parts.push({ text: " " + closing });
-    return parts;
-  }
 
 export function genderCodingOn(metrics: Metric[] | undefined) {
     return !!(
       byKey(metrics, "f0")?.classification ||
       byKey(metrics, "formant_dispersion")?.classification
     );
-  }
-
-  // Remove classification annotations (pure — inputs untouched) so every
-  // downstream renderer behaves exactly as it does for a coding-off payload:
-  // their "no classification = coding off" semantics predate the per-surface
-  // toggle and stay valid unchanged.
-export function stripClassifications(metrics: Metric[] | undefined) {
-    return (metrics || []).map(function (m) {
-      if (!m || m.classification == null) return m;
-      const { classification, ...copy } = m;
-      return copy;
-    });
   }
 
   // Evidence info ({cls, label}) for a metric's tier, or null.

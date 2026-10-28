@@ -227,7 +227,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         function updateTimeDisplay() {{}}
         function applyPreferredZoom() {{}}
         let currentSessionId = null;
-        function showReportProfile() {{}}
+        function showRecording() {{}}
         function setStatus(message) {{
           statusMessages.push(message);
         }}
@@ -369,6 +369,7 @@ def _run_load_audio_scenario(
         function setStatus() {{}}
         function updateTimeDisplay() {{}}
         async function renderResultPayload() {{}}
+        function showRecording() {{}}
         const sketchPanel = {{show() {{}}}};
         async function fetch() {{
           const payload = {{ result: {{}}, filename: 'x' }};

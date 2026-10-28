@@ -1,0 +1,85 @@
+{
+  "_comment": "The recording list has not answered when Home stops waiting for it: the list shows three Skeleton rows, announced once as loading.",
+  "view": "home",
+  "dataTimeout": true,
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s1",
+          "timestamp": "2026-01-14T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "morning-read.wav",
+          "headlines": {
+            "f0": 180
+          }
+        }
+      ],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      },
+      "errored": []
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": []
+    }
+  },
+  "routes": [
+    {
+      "url": "/api/v1/sessions\\?",
+      "hold": "list",
+      "body": {
+        "items": [
+          {
+            "id": "s1",
+            "timestamp": "2026-01-14T10:00:00Z",
+            "duration_seconds": 32,
+            "label": "morning-read.wav",
+            "headlines": {
+              "f0": 180
+            }
+          }
+        ],
+        "errored": [],
+        "next_cursor": null,
+        "near_margins": {
+          "pitch": 1.0,
+          "resonance": 0.5,
+          "expressiveness": 0.5
+        },
+        "targets": {
+          "pitch": {
+            "low": 165,
+            "high": 255
+          },
+          "resonance": {
+            "low": 1175,
+            "high": 1300
+          },
+          "expressiveness": {
+            "low": 3.0,
+            "high": 6.0
+          }
+        }
+      }
+    }
+  ]
+}

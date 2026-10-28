@@ -77,6 +77,11 @@ function freshWindow() {
     { url: 'http://localhost/#studio', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
+  // jsdom has no layout; the families the card moves to are recorded instead.
+  window.scrolledTo = [];
+  window.Element.prototype.scrollIntoView = function () {
+    window.scrolledTo.push(this.dataset.family);
+  };
   Object.assign(globalThis, {window, document: window.document,
     getComputedStyle: window.getComputedStyle.bind(window), DOMParser: window.DOMParser});
   return window;
@@ -107,6 +112,35 @@ function renderReports(window, reports, probe) {
   }
   return out;
 }
+
+// The #900 item 9 demo profile (pitch 165-255 Hz, resonance 1175-1300 Hz, expressiveness
+// 3.0-6.0 ST) and a take inside, near and outside it: pitch 200 Hz is inside, resonance
+// 1315 Hz is 15 Hz over (within the 1-semitone near margin), expressiveness 2.0 ST is 1 ST
+// under (beyond its 0.5 ST margin).
+const DEMO_TAKE = {
+  metrics: [
+    { ...metric('f0', 'Median pitch', 200, 'Hz'), family: 'Pitch',
+      tooltip: 'Median pitch explained.' },
+    { ...metric('pitch_range', 'Pitch range', 9, 'ST'), family: 'Pitch', category: 'secondary' },
+    { ...metric('pitch_expressiveness', 'Expressiveness', 2.0, 'ST'), family: 'Pitch',
+      category: 'secondary',
+      tooltip: 'Expressiveness explained.' },
+    { ...metric('formant_dispersion', 'Formant dispersion', 1315, 'Hz'), family: 'Resonance',
+      tooltip: 'Formant dispersion explained.' },
+    { ...metric('hnr', 'HNR', 18, 'dB'), family: 'Weight & quality', category: 'secondary' },
+  ],
+  ranges: {
+    pitch: {masculine: {low: 85, high: 145}, androgynous: {low: 145, high: 175},
+      feminine: {low: 175, high: 255}},
+    formant_dispersion: {masculine: {low: 950, high: 1080},
+      androgynous: {low: 1080, high: 1160}, feminine: {low: 1160, high: 1300}},
+  },
+  targets: { pitch: {low: 165, high: 255}, resonance: {low: 1175, high: 1300},
+    expressiveness: {low: 3.0, high: 6.0} },
+  near_margins: { pitch: 1, resonance: 1, expressiveness: 0.5 },
+  presented_profile: { key: 'feminine_reference', display_name: 'Feminine reference' },
+  unavailable: [],
+};
 
 const SCENARIOS = {
   // Flips the resonance-unit pref and fires the prefs subscriber, then fires it
@@ -203,27 +237,26 @@ const SCENARIOS = {
   },
 
   // The lines of each report's recording-quality note (null when Studio renders
-  // none) and whether the verdict block holds that note.
+  // none) and whether the reading's top holds that note.
   recordingQuality(window, reports) {
     return renderReports(window, reports, (doc) => {
       const note = doc.querySelector('[data-block="recording_quality"]');
       return {
         lines: note ? Array.from(note.querySelectorAll('li'), (li) => li.textContent) : null,
-        inVerdict: !!doc.querySelector('[data-block="verdict"] [data-block="recording_quality"]'),
+        inReading: !!doc.querySelector('[data-block="reading"] [data-block="recording_quality"]'),
         page: doc.body.textContent,
       };
     });
   },
 
-  // Renders a take with a recording genderPrefs stub, clicks the gender-coding
-  // pill, and reports the setSurface(surface, mode) call, the pill's state after
-  // the subscription re-render, and how the .reveal blocks settle. Runs last:
-  // its wait for the reveal timeout also covers the timeouts earlier scenarios
-  // left on their closed windows.
-  pill(window) {
+  // Renders the demo profile's take (pitch inside, resonance near, expressiveness out) with a
+  // recording genderPrefs stub, reads the top of the reading, turns Reference ranges off and
+  // reads it again, and reports how the .reveal blocks settle. Runs after the other scenarios:
+  // its wait for the reveal timeout also covers the timeouts they left on their closed windows.
+  reading(window) {
     const {genderPrefs} = load('gender-prefs.ts');
-    // effective() serves the current flag; setSurface() records the write, flips
-    // the flag and notifies (the optimistic-update contract of gender-prefs.ts).
+    // effective() serves the current flag; setSurface() records the write, flips the flag and
+    // notifies (the optimistic-update contract of gender-prefs.ts).
     const state = { on: true };
     const calls = [];
     const subscribers = [];
@@ -238,55 +271,98 @@ const SCENARIOS = {
       subscribe: (fn) => subscribers.push(fn),
     });
     const {studio} = load('studio/studio.ts');
-
-    studio.render({
-      metrics: [
-        metric('f0', 'Median pitch', 200, 'Hz'),
-        metric('formant_dispersion', 'Formant dispersion', 1200, 'Hz'),
-      ],
-      ranges: {
-        pitch: {masculine: {low: 85, high: 145}, androgynous: {low: 145, high: 175},
-          feminine: {low: 175, high: 255}},
-        formant_dispersion: {masculine: {low: 950, high: 1080},
-          androgynous: {low: 1080, high: 1160}, feminine: {low: 1160, high: 1300}},
-      },
-      targets: {},
-    });
+    studio.setRecording({ name: 'Harbour reading', caption: '15 Oct, 0:24' });
+    studio.render(DEMO_TAKE);
 
     const doc = window.document;
+    const top = doc.getElementById('studio-top');
     const view = () => ({
-      spectrumTracks: doc.querySelectorAll('#studio-top .spec').length,
-      text: doc.getElementById('studio-top').textContent,
+      title: top.querySelector('h1')?.textContent ?? null,
+      headline: top.querySelector('.va-reading__headline')?.textContent ?? null,
+      provenance: top.querySelector('[data-block="report-profile"]')?.textContent ?? null,
+      editBands: top.querySelector('[data-block="report-profile"] a')?.getAttribute('href') ?? null,
+      heroes: [...top.querySelectorAll('.va-band-scale[data-size="hero"]')].map((hero) => ({
+        label: hero.querySelector('.bs-label').textContent,
+        value: hero.querySelector('.bs-value').textContent,
+        status: hero.querySelector('.va-status-pill')?.textContent ?? null,
+        edges: [...hero.querySelectorAll('.bs-edge')].map((edge) => edge.textContent),
+        underlay: [...hero.querySelectorAll('.bs-ref')].map((ref) => ref.textContent),
+        explain: hero.querySelector('button.va-explain')?.getAttribute('aria-label') ?? null,
+      })),
+      switchChecked: top.querySelector('.va-reading__references .va-switch')
+        ?.getAttribute('aria-checked') ?? null,
+      caption: top.querySelector('.va-reading__references .va-caption')?.textContent ?? null,
     });
     const reveals = (id) => doc.querySelectorAll('#' + id + ' .reveal').length;
-    const topRevealsBeforeAnimationEnd = reveals('studio-top');
-    doc.querySelectorAll('#studio-top .reveal').forEach((node) => {
-      node.dispatchEvent(new window.Event('animationend'));
-    });
-    const topRevealsAfterAnimationEnd = reveals('studio-top');
     const bayRevealsBeforeTimeout = reveals('studio-bays');
     const viewOn = view();
 
-    const pillOn = doc.querySelector('#studio-top button[role="switch"]');
-    if (!pillOn) throw new Error('gender-coding pill not rendered');
-    const before = { checked: pillOn.getAttribute('aria-checked'), text: pillOn.textContent };
-    pillOn.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const pillAfter = doc.querySelector('#studio-top button[role="switch"]');
+    const toggle = top.querySelector('.va-reading__references .va-switch');
+    toggle.focus();
+    toggle.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     const viewOff = view();
+    const focusKept = doc.activeElement === top.querySelector('.va-reading__references .va-switch');
 
     return new Promise((resolve) => setTimeout(() => resolve({
-      before,
-      calls,
-      after: pillAfter
-        ? { checked: pillAfter.getAttribute('aria-checked'), text: pillAfter.textContent }
-        : null,
-      viewOn,
-      viewOff,
-      topRevealsBeforeAnimationEnd,
-      topRevealsAfterAnimationEnd,
-      bayRevealsBeforeTimeout,
+      calls, viewOn, viewOff, focusKept, bayRevealsBeforeTimeout,
       revealsAfterTimeout: reveals('studio-top') + reveals('studio-bays'),
     }), 950));
+  },
+
+  // A take whose pitch is low confidence: what its hero shows and what its Explain sheet lists.
+  lowConfidence(window) {
+    genderCodingOn();
+    const {studio} = load('studio/studio.ts');
+    const take = JSON.parse(JSON.stringify(DEMO_TAKE));
+    const f0 = take.metrics.find((m) => m.key === 'f0');
+    f0.value = 150;
+    f0.extras = { confidence: 'low', confidence_reasons: ['short_voiced'] };
+    take.metrics.push({ key: 'warning_0', label: 'Warning', category: 'warning', family: 'Other',
+      value: null, unit: '', formatted_value: 'Only 2 seconds were voiced.',
+      extras: { reason: 'short_voiced' } });
+    studio.render(take);
+    const doc = window.document;
+    const hero = doc.querySelector('#studio-top .va-band-scale[data-metric="pitch"]');
+    hero.querySelector('button.va-explain').click();
+    const sheet = doc.querySelector('[role="dialog"]');
+    return {
+      dot: hero.querySelector('.bs-dot').getAttribute('data-confidence'),
+      chip: hero.querySelector('.va-chip')?.textContent ?? null,
+      status: hero.querySelector('.va-status-pill').textContent,
+      conditions: [...sheet.querySelectorAll('li')].map((li) => li.textContent).filter(Boolean),
+      others: [...doc.querySelectorAll('#studio-top .bs-dot[data-confidence]')].length,
+    };
+  },
+
+  // The "Everything measured" card: its sentence and buttons, and which families are open after
+  // pressing Pitch, then Show everything, then Show everything again.
+  measured(window) {
+    genderCodingOn();
+    const {studio} = load('studio/studio.ts');
+    studio.render(DEMO_TAKE);
+    const doc = window.document;
+    const card = doc.querySelector('[data-block="everything_measured"]');
+    const buttons = () => [...card.querySelectorAll('button')].map((b) => ({
+      text: b.textContent, expanded: b.getAttribute('aria-expanded'),
+    }));
+    const open = () => [...doc.querySelectorAll('[data-family][data-open]')]
+      .map((n) => n.dataset.family);
+    const press = (text) => [...card.querySelectorAll('button')]
+      .find((b) => b.textContent === text).click();
+    const initial = { open: open(), buttons: buttons() };
+    press('Pitch 3');
+    const afterPitch = { open: open(), buttons: buttons() };
+    studio.render(DEMO_TAKE);
+    const afterRerender = open();
+    press('Show everything');
+    const afterAll = { open: open(), buttons: buttons() };
+    press('Show everything');
+    return {
+      sentence: card.querySelector('p').textContent,
+      title: card.querySelector('h2').textContent,
+      initial, afterPitch, afterRerender, afterAll,
+      afterNone: open(), scrolledTo: window.scrolledTo,
+    };
   },
 };
 

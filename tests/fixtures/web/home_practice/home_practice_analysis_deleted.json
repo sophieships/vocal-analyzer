@@ -54,7 +54,10 @@
       ]
     },
     {
-      "click": "button[aria-label='Delete Pending humming']"
+      "click": "[aria-label='More actions for Pending humming']"
+    },
+    {
+      "click": "[role='dialog'] .va-menu-item"
     },
     {
       "undo": "expire"

@@ -13,7 +13,6 @@ export interface PracticeCluster {
   takes: PracticeRecord[]; takeCount: number; totalSeconds: number;
   medianPitchHz: number | null;
   medianPercentInTarget: number | null; bestPercentInTarget: number | null;
-  deltaPercentInTarget: number | null;
 }
 type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 'at' | 'takes' | 'totalSeconds'> & {
   _pitch: number[]; _pct: number[];
@@ -76,15 +75,6 @@ export function pruneSimilarityTrajectory(payload: Contracts["SimilarityTrajecto
   return Object.assign({}, payload, { points: kept });
 }
 
-// "36m" under an hour, then hours:minutes ("2:40"); zero-ish input floors
-// at "0m" rather than faking precision.
-export function practicedLabel(seconds: number | null | undefined) {
-  if (!seconds || isNaN(seconds) || seconds < 60) return "0m";
-  var minutes = Math.round(seconds / 60);
-  if (minutes < 60) return minutes + "m";
-  return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
-}
-
 // Trend points ({t: ISO timestamp, v}) from the last `days` days. Points
 // with unparseable timestamps are dropped rather than guessed at.
 export function filterRecentPoints<T extends TrendPoint>(points: T[], days: number, nowMs: number) {
@@ -137,56 +127,29 @@ export function mergedActivity(sessions: SessionSummary[], practiceRecords: Prac
   return entries;
 }
 
-// "This month" stats from the same deduped activity stream the recordings
-// list renders (a practice take with a linked session counts once):
-//   sessions  — activity entries in the current calendar month
-//   streakDays — consecutive days with any activity ending today (a day of
-//                grace: an unbroken run through yesterday still counts —
-//                the streak shouldn't read 0 before today's practice)
-//   practicedSeconds — practice duration recorded this month
-//   practicedDays — sorted list of the day-of-month numbers (each in
-//                   1..daysInMonth) that had a practice take this month, for
-//                   the consistency dot row (neutral "N days this month",
-//                   never a broken-streak framing)
-//   daysInMonth — length of the current calendar month (for the dot row grid)
-export function monthStats(sessions: SessionSummary[], practiceRecords: PracticeRecord[], nowMs: number) {
+// Home's month line from the same deduped activity stream the list shows (a practice take with a
+// saved analysis counts once, as practice): "This month: 2 recordings, and practice on 3 days for
+// 9 minutes." Null when the calendar month holds neither.
+export function monthLine(sessions: SessionSummary[], practiceRecords: PracticeRecord[], nowMs: number) {
   var now = new Date(nowMs);
-  var entries = mergedActivity(sessions, practiceRecords);
-  var activityDays: Record<string, boolean> = {};
-  var monthCount = 0;
-  var practicedSeconds = 0;
-  var practicedDayNums: Record<number, boolean> = {};
-  function dayKey(d: Date) { return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
-  entries.forEach(function (entry) {
+  var recordings = 0;
+  var seconds = 0;
+  var days: Record<number, boolean> = {};
+  mergedActivity(sessions, practiceRecords).forEach(function (entry) {
     if (!entry.at) return; // unparseable timestamps don't fake activity
     var d = new Date(entry.at);
-    activityDays[dayKey(d)] = true;
-    var inMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-    if (!inMonth) return;
-    monthCount += 1;
-    if (entry.kind === "practice") {
-      practicedDayNums[d.getDate()] = true;
-      if (entry.item && entry.item.duration_seconds) practicedSeconds += entry.item.duration_seconds;
-    }
+    if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return;
+    if (entry.kind === "session") { recordings += 1; return; }
+    days[d.getDate()] = true;
+    seconds += entry.item.duration_seconds || 0;
   });
-  var streak = 0;
-  var cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  if (!activityDays[dayKey(cursor)]) cursor.setDate(cursor.getDate() - 1);
-  while (activityDays[dayKey(cursor)]) {
-    streak += 1;
-    cursor.setDate(cursor.getDate() - 1); // calendar step (DST-safe)
-  }
-  var practicedDays = Object.keys(practicedDayNums)
-    .map(Number)
-    .sort(function (a, b) { return a - b; });
-  var daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  return {
-    sessions: monthCount,
-    streakDays: streak,
-    practicedSeconds: practicedSeconds,
-    practicedDays: practicedDays,
-    daysInMonth: daysInMonth,
-  };
+  function count(n: number, noun: string) { return n + " " + noun + (n === 1 ? "" : "s"); }
+  var dayCount = Object.keys(days).length;
+  var minutes = Math.round(seconds / 60);
+  var practice = dayCount ? "practice on " + count(dayCount, "day") + " for " + (minutes ? count(minutes, "minute") : "under a minute") : "";
+  var made = recordings ? count(recordings, "recording") : "";
+  if (!made && !practice) return null;
+  return "This month: " + (made && practice ? made + ", and " + practice : made || practice) + ".";
 }
 
 // Median of a numeric list (already finite; caller filters). Even-length
@@ -198,8 +161,8 @@ export function median(values: number[]) {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-// Local calendar day key ("2026-5-9") — the same shape monthStats uses, so
-// "one practice session" means one day the same way everywhere.
+// Local calendar day key ("2026-5-9"), so "one practice session" means one day the same way
+// everywhere.
 function dayKeyOf(ms: number) {
   var d = new Date(ms);
   return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
@@ -208,8 +171,7 @@ function dayKeyOf(ms: number) {
 // Group practice records into clusters, one "practice session" per (calendar day, exercise,
 // take setup): takes under another goal, anchor or scoring are separate observations. Duplicate
 // records are absorbed as extra takes. Each cluster exposes takes (newest first), takeCount,
-// total seconds, median pitch, best/median % in the target band, and the delta in median % vs
-// the previous cluster of the same exercise and setup (null when none). Undated records cluster
+// total seconds, median pitch and best/median % in the target band. Undated records cluster
 // under "undated" (at=0). Pure; newest cluster first.
 export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
   var groups: Record<string, ClusterAccumulator> = Object.create(null);
@@ -249,23 +211,8 @@ export function clusterPractice(records: PracticeRecord[]): PracticeCluster[] {
       medianPitchHz: median(c._pitch),
       medianPercentInTarget: median(c._pct),
       bestPercentInTarget: c._pct.length ? Math.max.apply(null, c._pct) : null,
-      deltaPercentInTarget: null,
     };
   });
-  // Delta vs the previous same-exercise session: walk each exercise oldest ->
-  // newest so a cluster's delta compares it to the session right before it.
-  var prevByExercise: Record<string, PracticeCluster> = Object.create(null);
-  clusters
-    .slice()
-    .sort(function (a, b) { return a.at - b.at; })
-    .forEach(function (c) {
-      var exKey = c.key.slice(c.dayKey.length);
-      var prev = prevByExercise[exKey];
-      if (prev && prev.medianPercentInTarget != null && c.medianPercentInTarget != null) {
-        c.deltaPercentInTarget = c.medianPercentInTarget - prev.medianPercentInTarget;
-      }
-      prevByExercise[exKey] = c;
-    });
   clusters.sort(function (a, b) { return b.at - a.at; });
   return clusters;
 }

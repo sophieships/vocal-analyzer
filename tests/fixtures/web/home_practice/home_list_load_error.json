@@ -1,0 +1,48 @@
+{
+  "_comment": "A first visit whose recording list fails to load: Home shows a Notice with Try again in the list's place.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      },
+      "errored": []
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": []
+    }
+  },
+  "routes": [
+    {
+      "url": "/api/v1/sessions\\?",
+      "status": 500,
+      "body": {
+        "code": "internal_error",
+        "message": "The session list could not be read."
+      }
+    }
+  ],
+  "expectConsole": [
+    "Home: failed to load sessions",
+    "Studio library refresh failed"
+  ]
+}
