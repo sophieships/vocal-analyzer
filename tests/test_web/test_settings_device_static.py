@@ -129,7 +129,7 @@ def test_browser_settings_applies_imported_preferences_without_a_page_reload(
     after_import = rendered["device"]["afterImport"]
     assert after_import["preferenceReads"] == 1
     assert after_import["sharedResonanceUnit"] == "vtl_cm"
-    assert after_import["shownResonanceUnit"] == "vtl_cm"
+    assert after_import["shownResonanceUnit"] == "cm"
 
 
 def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
