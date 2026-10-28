@@ -12,7 +12,7 @@ import { savedFeedbackMode } from './feedback-fading';
 import { renderTargetAside } from './goal-bands';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
-import { renderSessionPlan } from './session-ladder';
+import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import type { PracticeUI } from './types';
@@ -54,8 +54,12 @@ export function syncTransport(surface: PracticeSurface) {
   var docked = live || state.finishing || recapPending;
   ui.transport.root.toggleAttribute("data-docked", docked);
   shell.setTransport(docked);
+  // A guided take's Running header is the session header, which opens the session sheet.
+  var guided = !!state.sessionMachine && !state.sessionMachine.view().free;
   if (state.running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
-  shell.setHeaderSlot(state.running && window.location.hash === "#practice" ? ui.runningHeader.root : null);
+  renderSessionHeader(state, ui);
+  shell.setHeaderSlot(state.running && window.location.hash === "#practice"
+    ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
   takeActivity.set(state.running || state.starting);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);

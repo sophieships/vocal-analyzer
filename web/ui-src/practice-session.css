@@ -1,0 +1,189 @@
+/*
+ * The guided session (PRACTICE.md decision 12): the session header above the exercise picker,
+ * a second one in the phone's Running header, the locked "Blind for this stage" chip and the
+ * session sheet (practice/session-header.ts, session-sheet.ts). Imported by input.css into the
+ * same `components` layer.
+ */
+@layer components {
+  .va-practice__session:not([hidden]) {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+  }
+  .va-exercise-picker > .va-btn {
+    align-self: flex-start;
+  }
+
+  /* The session header: the Stepper over one line, and all of it one button. */
+  .va-session-header {
+    position: relative;
+    display: grid;
+    align-content: center;
+    gap: var(--space-2);
+    justify-self: stretch;
+    min-width: 0;
+    min-height: var(--target-min);
+    border-radius: var(--radius-control);
+  }
+  .va-session-header .va-stepper__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .va-session-header__open {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-1);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  /* The Stepper is a list, which a button cannot hold, so the button's hit area covers it. */
+  .va-session-header__open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+  .va-session-header__open:focus-visible {
+    outline: none;
+  }
+  .va-session-header__open:focus-visible::after {
+    box-shadow: var(--shadow-focus);
+  }
+  .va-session-header__text {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 var(--space-2);
+    min-width: 0;
+  }
+  .va-session-header__title {
+    min-width: 0;
+    font: 600 1rem / 1.3 var(--va-font-sans);
+  }
+  .va-session-header__caption {
+    color: var(--text-3);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-session-header__open > .va-icon {
+    flex: none;
+    color: var(--text-3);
+  }
+  /* In the Running header the line stays one line in the header's fixed height. */
+  .va-header__slot .va-session-header {
+    flex: 1;
+  }
+  .va-header__slot .va-session-header__text {
+    flex-wrap: nowrap;
+  }
+  .va-header__slot .va-session-header__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .va-header__slot .va-session-header__caption {
+    flex: none;
+  }
+  @media (max-width: 639px) {
+    .va-practice[data-take] .va-practice__session .va-session-header {
+      display: none;
+    }
+  }
+
+  /* — The session sheet — */
+  .va-session-sheet__stages {
+    display: grid;
+    gap: var(--space-0-5);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .va-session-sheet__stage {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    width: 100%;
+    min-height: 52px;
+    padding: var(--space-1-5) var(--space-2-5);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--text-1);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .va-session-sheet__stage:disabled {
+    cursor: default;
+  }
+  .va-session-sheet__stage:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  [aria-current="step"] > .va-session-sheet__stage {
+    background: var(--surface-2);
+  }
+  /* A done stage's marker is neutral: a surface 2 circle with a text 1 check, never filled ink. */
+  .va-session-sheet__marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border: 1.5px solid var(--va-line);
+    border-radius: var(--radius-pill);
+    color: var(--text-2);
+    font: 600 13px / 1 var(--va-font-sans);
+  }
+  .va-session-sheet__marker[data-done] {
+    border-color: var(--surface-2);
+    background: var(--surface-2);
+    color: var(--text-1);
+  }
+  [aria-current="step"] .va-session-sheet__marker {
+    border-color: var(--text-1);
+    color: var(--text-1);
+  }
+  .va-session-sheet__name {
+    display: grid;
+    font: 500 1rem / 1.3 var(--va-font-sans);
+  }
+  .va-session-sheet__state {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  [aria-current="step"] .va-session-sheet__state {
+    color: var(--text-1);
+  }
+  .va-session-sheet__feedback {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-1);
+  }
+  .va-session-sheet__feedback .va-seg {
+    flex: 1;
+  }
+  .va-session-sheet__label {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-session-sheet > .va-btn {
+    width: 100%;
+    margin-top: var(--space-2);
+  }
+}

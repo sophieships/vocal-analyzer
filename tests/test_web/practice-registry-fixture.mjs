@@ -170,6 +170,12 @@ export function alertsAdded(c) {
   return () => { record(observer.takeRecords()); return texts; };
 }
 
+/** Opens the session sheet from the session header and chooses the stage at `index`. */
+export async function chooseStage(c, index) {
+  await c.click(c.hooks.ui.sessionHeader.open);
+  await c.click(c.window.document.querySelectorAll('.va-session-sheet__stage')[index]);
+}
+
 /** The open Confirm sheet's button named `label`. */
 export function confirmButton(window, label) {
   const button = [...window.document.querySelectorAll('.va-confirm button')].find(node => node.textContent === label);

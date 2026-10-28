@@ -1,8 +1,10 @@
 /*
- * The transport and the controls around it (PRACTICE.md decisions 7, 8 and 13): the transport's
- * Start/Stop circle, the tab bar's Start, the Running header, the exercise picker with the guided
- * session's entry and stepper, the status line and the take's sequence controls.
+ * The transport and the controls around it (PRACTICE.md decisions 7, 8, 12 and 13): the
+ * transport's Start/Stop circle, the tab bar's Start, the Running header, the exercise picker
+ * with the guided session's entry, the session header, the status line and the take's sequence
+ * controls.
  */
+import { button } from '../components/button';
 import { icon } from '../components/icons';
 import { transport } from '../components/transport';
 import { clock } from '../recordings-format';
@@ -10,7 +12,9 @@ import { el } from '../shared/dom-helpers';
 import { shell } from '../shell';
 import { FEEDBACK_CHOICES } from './feedback-fading';
 import { choiceChip, runningHeader } from './practice-controls';
-import { enterGuidedSession, renderSessionPlan, stepStage, switchToFreePractice, updateExerciseInfo } from './session-ladder';
+import { sessionHeader } from './session-header';
+import { enterGuidedSession, renderSessionPlan, updateExerciseInfo } from './session-ladder';
+import { blindForStageChip, openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
 import { segmentAction, stop } from './transport';
@@ -59,35 +63,26 @@ export function buildTransportControls(surface: PracticeSurface) {
 }
 
 // The exercise picker: the exercise's title with a chevron, the native select over it to take
-// the choice, and under it the guided session's entry (free mode) or its stepper (guided).
+// the choice, and under it the guided session's entry (free mode) or the stage's caption
+// (guided). In guided mode the session header sits above the picker; while a take runs on a
+// phone the Running header carries a second one, so each screen width shows one.
 export function buildSessionControls(surface: PracticeSurface) {
   const { ui } = surface;
   ui.exerciseTitle = el("h2", { class: "va-exercise-picker__title", text: "Free practice" });
-  ui.sessionEntryTitle = el("span", { class: "font-600", text: "" });
-  ui.sessionEntryBtn = el("button", { class: "session-entry", attrs: { type: "button" },
-    on: { click: function () { enterGuidedSession(surface); } },
-    children: [el("span", { text: "Today's session is ready:" }), ui.sessionEntryTitle] });
-  ui.sessionEntryBtn.style.display = "none";
-  ui.stepPrev = el("button", { class: "step-btn", attrs: { type: "button", "aria-label": "Previous stage" }, text: "‹",
-    on: { click: function () { stepStage(surface, -1); } } });
-  ui.stepNext = el("button", { class: "step-btn", attrs: { type: "button", "aria-label": "Next stage" }, text: "›",
-    on: { click: function () { stepStage(surface, 1); } } });
-  ui.stepPips = el("span", { class: "step-pips", attrs: { "aria-hidden": "true" } });
-  ui.stepLabel = el("span", { class: "text-sm font-600", text: "" });
-  ui.stepMeta = el("span", { class: "text-fog2 text-xs mono", text: "" });
-  ui.freePracticeLink = el("button", { class: "edit-pencil text-xs font-600", attrs: { type: "button" }, text: "exit to free practice",
-    on: { click: function () { switchToFreePractice(surface); } } });
-  ui.stepper = el("span", { class: "session-stepper", attrs: { role: "group", "aria-label": "Today's session" }, children: [
-    ui.stepPrev, ui.stepPips,
-    el("span", { class: "flex items-baseline gap-2 min-w-0", children: [ui.stepLabel, ui.stepMeta] }),
-    ui.stepNext, ui.freePracticeLink,
-  ] });
-  ui.stepper.style.display = "none";
-  // One wrapper carries the catalog block id whichever face is showing.
-  ui.sessionControls = el("span", { class: "contents", attrs: { "data-block": "session_plan" }, children: [ui.sessionEntryBtn, ui.stepper] });
+  ui.sessionEntryBtn = button({ label: "", kind: "secondary", dense: true, onPress: function () { enterGuidedSession(surface); } });
+  ui.sessionEntryBtn.hidden = true;
+  ui.stageCaption = el("p", { class: "va-caption", attrs: { hidden: "" } });
+  const open = function (opener: HTMLElement) { openSessionSheet(surface, opener); };
+  ui.sessionHeader = sessionHeader(open);
+  ui.runningSessionHeader = sessionHeader(open);
+  ui.stageLock = blindForStageChip();
+  ui.stageLock.hidden = true;
+  // The catalog's session block: the header and, on a stage that forces Blind, its locked chip.
+  ui.sessionBlock = el("div", { class: "va-practice__session", attrs: { "data-block": "session_plan", hidden: "" },
+    children: [ui.sessionHeader.root, ui.stageLock] });
   ui.exercisePicker = el("div", { class: "va-exercise-picker", children: [
     el("div", { class: "va-exercise-picker__main", children: [ui.exerciseTitle, icon("chevron-down"), ui.exerciseSelect] }),
-    ui.sessionControls,
+    ui.stageCaption, ui.sessionEntryBtn,
   ] });
 }
 

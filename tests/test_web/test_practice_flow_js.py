@@ -282,43 +282,123 @@ def test_the_rail_describes_the_selected_exercise(flow) -> None:
     }
 
 
-def test_the_guided_ladder_steps_exits_and_drops_to_free_on_a_divergent_pick(flow) -> None:
+CONTEXT = (
+    "Bright & steady — resonance has been running on the darker side, so today leans brighter."
+)
+
+
+def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(flow) -> None:
+    """The entry button enters the plan: the session header shows above the picker with its
+    Stepper, the picker captions the stage, and the header opens the session sheet. Choosing a
+    stage there makes it active; Switch to free practice and a divergent pick leave the plan.
+    A carryover stage shows the locked "Blind for this stage" chip, in the page and the sheet."""
     case = flow["guided_ladder_navigation"]
-    assert case["free"]["selectShown"] is True
-    assert case["free"]["stepperShown"] is False
+    free = case["free"]
+    assert (free["selectShown"], free["sessionShown"], free["entryShown"]) == (True, False, True)
+    assert free["entry"] == "Today's session is ready: Bright & steady"
     entered = case["entered"]
-    assert (entered["selectShown"], entered["stepperShown"]) == (False, True)
-    assert entered["label"] == "1/4 · Warmup — straw hum"
-    assert entered["exercise"] == "sovte-warmup"
-    assert entered["prevDisabled"] is True
-    assert case["next"]["label"] == "2/4 · Resonance Target"
-    assert case["next"]["exercise"] == "resonance-target"
-    assert case["prev"]["label"] == "1/4 · Warmup — straw hum"
+    assert (entered["selectShown"], entered["sessionShown"], entered["entryShown"]) == (
+        False,
+        True,
+        False,
+    )
+    assert entered["line"] == ["Today's session", "0 of 4 done"]
+    assert entered["steps"] == ["current", "upcoming", "upcoming", "upcoming"]
+    assert (entered["caption"], entered["exercise"], entered["context"]) == (
+        "Warmup, 2 min",
+        "sovte-warmup",
+        CONTEXT,
+    )
+    opened = case["opened"]
+    assert opened["name"] == "Bright & steady"
+    assert opened["paragraphs"] == ["Bright & steady", "Today's session, 4 stages, about 9 minutes"]
+    assert opened["rows"] == [
+        ["1", "Warmup — straw hum", "Warmup, 2 min", "Now"],
+        ["2", "Resonance Target", "Drill, 3 min", ""],
+        ["3", "Phrase — read a line", "Phrase, 2 min", ""],
+        ["4", "Carryover — say it like you'd say it", "Carryover, 2 min, gauges off", ""],
+    ]
+    assert opened["current"] == ["step", None, None, None]
+    assert opened["disabled"] == [False] * 5
+    assert opened["feedback"] == [["Guide", "true"], ["Glance", "false"], ["Blind", "false"]]
+    second = case["second"]
+    assert (second["steps"], second["caption"], second["exercise"], second["sheetClosed"]) == (
+        ["upcoming", "current", "upcoming", "upcoming"],
+        "Drill, 3 min",
+        "resonance-target",
+        True,
+    )
+    first = case["first"]
+    assert (first["steps"], first["exercise"]) == (
+        ["current", "upcoming", "upcoming", "upcoming"],
+        "sovte-warmup",
+    )
     exited = case["exited"]
-    assert (exited["selectShown"], exited["stepperShown"], exited["exercise"]) == (True, False, "")
+    assert (
+        exited["selectShown"],
+        exited["sessionShown"],
+        exited["entryShown"],
+        exited["exercise"],
+    ) == (True, False, True, "")
+    carryover = case["carryover"]
+    assert (carryover["steps"], carryover["caption"]) == (
+        ["upcoming", "upcoming", "upcoming", "current"],
+        "Carryover, 2 min, gauges off",
+    )
+    assert carryover["lock"] == ["Blind for this stage", "note"]
+    assert case["carryoverFeedback"] == "Blind for this stage"
     divergent = case["divergentPick"]
-    assert (divergent["selectShown"], divergent["stepperShown"]) == (True, False)
-    assert divergent["exercise"] == "carryover-prompt"
+    assert (divergent["selectShown"], divergent["sessionShown"], divergent["exercise"]) == (
+        True,
+        False,
+        "carryover-prompt",
+    )
 
 
 def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) -> None:
-    """The rail is read-only while a take runs or a recap decision pends (a
-    pick mid-recap does not move the rung either); a saved take records its
-    stage and plan and advances; Discard never completes the rung, Try again
-    deletes the take and starts a new one on the same rung, and only Save
-    advances; the last rung announces completion."""
+    """While a take runs, the session header names the stage and the take's time against the
+    stage's length, in the page and in the Running header; the sheet's stages and Switch to free
+    practice wait while a take runs or a recap decision pends (a pick mid-recap does not move the
+    rung either); a saved take records its stage and plan and advances; Discard never completes
+    the rung, and only Save advances; the last rung announces completion and every stage reads
+    Saved."""
     case = flow["guided_ladder_take_lifecycle"]
-    assert case["running"] == {"next": True, "exit": True}
-    assert case["recapLocked"] == {"next": True, "exit": True, "saveHintShown": True}
-    assert case["labelAfterLockedClick"] == "1/4 · Warmup — straw hum"
-    assert case["labelAfterRecapPick"] == "1/4 · Warmup — straw hum"
+    running = case["running"]
+    assert running["header"] == {
+        "line": ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"],
+        "steps": ["current", "upcoming", "upcoming", "upcoming"],
+    }
+    assert running["slot"] is True
+    assert running["slotLine"] == ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"]
+    note = "The stages and free practice open again once this take is saved or discarded."
+    assert (running["rows"], running["free"], running["note"]) == (True, True, note)
+    assert running["labelAfterLockedClick"] == "Warmup — straw hum"
+    assert case["recapLocked"] == {
+        "rows": True,
+        "free": True,
+        "note": note,
+        "saveHintShown": True,
+        "header": ["Today's session", "0 of 4 done"],
+    }
+    assert case["labelAfterLockedClick"] == "Warmup — straw hum"
+    assert case["labelAfterRecapPick"] == "Warmup — straw hum"
     assert case["record"]["stage_kind"] == "warmup"
     assert case["record"]["plan_id"] == "guided-bright"
     assert case["record"]["exercise_id"] == "sovte-warmup"
-    assert case["afterSave"] == "2/4 · Resonance Target"
+    assert case["afterSave"] == "Resonance Target"
+    assert case["afterSaveHeader"] == {
+        "line": ["Today's session", "1 of 4 done"],
+        "steps": ["done", "current", "upcoming", "upcoming"],
+    }
     assert case["emptySaveShown"] is False
-    assert case["afterEmptyDiscard"] == "2/4 · Resonance Target"
-    assert case["afterRealDiscard"] == "2/4 · Resonance Target"
-    assert case["afterSaveAfterDiscards"] == "3/4 · Phrase — read a line"
-    assert case["completeContext"].startswith("Session complete — every stage is done.")
-    assert case["completeEntryTitle"] == "Bright & steady · complete ✓"
+    assert case["afterEmptyDiscard"] == "Resonance Target"
+    assert case["afterRealDiscard"] == "Resonance Target"
+    assert case["afterSaveAfterDiscards"] == "Phrase — read a line"
+    assert case["completeContext"].startswith("Session complete: every stage is done.")
+    assert case["completeHeader"] == {
+        "line": ["Today's session", "All 4 stages done"],
+        "steps": ["done", "done", "done", "done"],
+    }
+    assert [row[0] for row in case["completeRows"]] == ["", "", "", ""]
+    assert [row[3] for row in case["completeRows"]] == ["Saved", "Saved", "Saved", "Saved"]
+    assert case["completeEntry"] == "Today's session: Bright & steady, all 4 done"

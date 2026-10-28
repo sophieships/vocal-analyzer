@@ -44,6 +44,7 @@ import { GAUGE_CASES } from "./practice_flow_gauge_cases.mjs";
 import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
 import { HEAR_TARGET_CASES } from "./practice_flow_hear_target_cases.mjs";
 import { RUNNING_CASES } from "./practice_flow_running_cases.mjs";
+import { SESSION_CASES } from "./practice_flow_session_cases.mjs";
 import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
@@ -56,6 +57,7 @@ const CASES = {
   ...GOAL_CASES,
   ...HEAR_TARGET_CASES,
   ...RUNNING_CASES,
+  ...SESSION_CASES,
   ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
   ...VOICING_CASES,
@@ -453,90 +455,6 @@ const CASES = {
       free, contourShown,
       picked: { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
         cue: text(ctx.ui.cueText), cueShown: shown(ctx.ui.cueCard) },
-    };
-  },
-
-  async guided_ladder_navigation() {
-    const ctx = await boot({ bodies: guidedBodies() });
-    const view = () => ({
-      selectShown: shown(ctx.ui.exerciseSelect),
-      stepperShown: shown(ctx.ui.stepper),
-      label: text(ctx.ui.stepLabel),
-      exercise: ctx.state.exercise,
-      prevDisabled: ctx.ui.stepPrev.disabled,
-      nextDisabled: ctx.ui.stepNext.disabled,
-      exitDisabled: ctx.ui.freePracticeLink.disabled,
-      entryDisabled: ctx.ui.sessionEntryBtn.disabled,
-      entryTitle: text(ctx.ui.sessionEntryTitle),
-      context: shown(ctx.ui.sessionContext) ? text(ctx.ui.sessionContext) : null,
-    });
-    const free = view();
-    await ctx.click(ctx.ui.sessionEntryBtn);
-    const entered = view();
-    await ctx.click(ctx.ui.stepNext);
-    const next = view();
-    await ctx.click(ctx.ui.stepPrev);
-    const prev = view();
-    await ctx.click(ctx.ui.freePracticeLink);
-    const exited = view();
-    await ctx.click(ctx.ui.sessionEntryBtn);
-    await ctx.pick("carryover-prompt"); // diverges from the active rung
-    const divergentPick = view();
-    return { free, entered, next, prev, exited, divergentPick };
-  },
-
-  async guided_ladder_take_lifecycle() {
-    const ctx = await boot({ bodies: guidedBodies() });
-    const label = () => text(ctx.ui.stepLabel);
-    await ctx.click(ctx.ui.sessionEntryBtn);
-    await ctx.startTake();
-    const running = { next: ctx.ui.stepNext.disabled, exit: ctx.ui.freePracticeLink.disabled };
-    await ctx.sing([180, 180, 180, 180, 180]);
-    ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
-    await drain();
-    const recapLocked = {
-      next: ctx.ui.stepNext.disabled, exit: ctx.ui.freePracticeLink.disabled,
-      saveHintShown: shown(ctx.ui.saveHint),
-    };
-    ctx.ui.stepNext.disabled = false; // a click that reaches the handler anyway
-    await ctx.click(ctx.ui.stepNext);
-    const labelAfterLockedClick = label();
-    await ctx.pick("carryover-prompt"); // a pick while the recap decision pends
-    const labelAfterRecapPick = label();
-    await ctx.click(ctx.ui.saveBtn);
-    const record = lastRecord(ctx);
-    const afterSave = label();
-    // An empty take (no voiced audio) is discarded on its own and keeps the rung.
-    await ctx.startTake();
-    ctx.clock.now += 3_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-2");
-    await drain();
-    const emptySaveShown = shown(ctx.ui.saveBtn);
-    const afterEmptyDiscard = label();
-    // Discarding a real take keeps the rung, so the user can do it again.
-    await ctx.takeToRecap({ jobId: "job-3", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.discard();
-    const afterRealDiscard = label();
-    // The next saved take moves on from the rung the discards kept.
-    await ctx.takeToRecap({ jobId: "job-7", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.saveBtn);
-    const afterSaveAfterDiscards = label();
-    // Finish the remaining rungs.
-    await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.saveBtn);
-    await ctx.takeToRecap({ jobId: "job-5", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.saveBtn);
-    const context = text(ctx.ui.sessionContext);
-    await ctx.click(ctx.ui.freePracticeLink);
-    return {
-      running, recapLocked, labelAfterLockedClick, labelAfterRecapPick, afterSave,
-      record: { stage_kind: record.stage_kind, plan_id: record.plan_id,
-        exercise_id: record.exercise_id, self_rating: record.self_rating },
-      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterSaveAfterDiscards,
-      completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
     };
   },
 
