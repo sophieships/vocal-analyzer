@@ -3,7 +3,7 @@ import type { Preferences } from '../prefs';
 
 // Canonical practice block list (catalog order) for layout PATCHes when the
 // user has no saved practice layout yet.
-export const DEFAULT_PRACTICE_LAYOUT = [
+const DEFAULT_PRACTICE_LAYOUT = [
   { id: "exercise_select", type: "exercise_select" },
   { id: "ring", type: "ring", fields: ["f0"] },
   { id: "target_band", type: "target_band" },
