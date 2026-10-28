@@ -256,6 +256,11 @@
     background: color-mix(in srgb, var(--accent-fill) 22%, transparent);
     color: var(--text-1);
   }
+  /* A wordless stretch reads as a note between the words, never as a word. */
+  .va-transcript__gap {
+    color: var(--text-3);
+    font-style: italic;
+  }
 }
 
 /* The shell sets the phone's scroll padding in the utilities layer (shell.css), which a rule in the
