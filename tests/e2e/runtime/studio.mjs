@@ -97,7 +97,7 @@ export async function savePracticeTake(page) {
   await expect(page.getByText(/^0:0[3-9]$/).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
   const recap = page.locator('[data-block="summary"]');
-  await expect(recap.getByText('Take recap')).toBeVisible();
+  await expect(recap).toBeVisible();
   await recap.getByRole('button', { name: 'Save and analyze' }).click();
   await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
 }

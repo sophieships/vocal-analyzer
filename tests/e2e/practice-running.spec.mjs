@@ -31,7 +31,7 @@ test('on a desktop the transport records with the input level, the readout is 12
   // The fixture's second of voice repaints the clock while it lasts; the jsdom flow cases time it.
   await expect(transport(page).locator('.va-transport__time')).toHaveText(/^0:0\d$/);
   await page.keyboard.press('Escape');
-  await expect(page.getByText('Take recap', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   await expect(transport(page)).not.toHaveAttribute('data-running');
 });
 
@@ -54,5 +54,5 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('96px');
   await stop.click();
-  await expect(page.getByText('Take recap', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });

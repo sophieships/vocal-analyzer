@@ -43,7 +43,7 @@ test('upload, a Practice take, backup export and reload request only static file
     await expect(page.getByText('Listening…')).toBeVisible();
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
-    await expect(page.getByText('Take recap')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 
     // Export: the backup holds the uploaded recording's audio.
     await page.evaluate(() => { location.hash = '#settings'; });

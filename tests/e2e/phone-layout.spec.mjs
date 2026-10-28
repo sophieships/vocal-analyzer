@@ -150,13 +150,13 @@ test.describe('phone layout of every route', () => {
         // A take shorter than one second of audio is not kept.
         await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
         await page.getByRole('button', { name: 'Stop', exact: true }).click();
-        await expect(page.getByText('Take recap')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
       },
-      // Each rating is a visually hidden radio; its label is the dot a finger presses.
+      // Each rating is a visually hidden radio; its label is the cell a finger presses.
       actions: page => [
-        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: ['1 of 5, not yet', '2 of 5', '3 of 5', '4 of 5', '5 of 5, close'][n - 1], exact: true }) })]),
-        button(page, 'Show results'),
-        button(page, 'Skip rating'),
+        button(page, 'Play the take'),
+        ...[1, 2, 3, 4, 5].map(n => [`${n} of 5 rating`, page.locator('label', { has: page.getByRole('radio', { name: ['1 of 5, Far from it', '2 of 5', '3 of 5', '4 of 5', '5 of 5, Very close'][n - 1], exact: true }) })]),
+        button(page, 'Skip to the numbers'),
         button(page, 'Discard'),
         button(page, 'Save and analyze'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
