@@ -7,18 +7,15 @@ export function clock(seconds: number | null | undefined) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
-// "Jun 7" (with the year when it differs from today's).
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "7 Jun", day before month (DESIGN-VOICE.md §7), with the year when it differs from today's.
 export function dateLabel(timestamp: string | number | Date | null | undefined) {
   if (!timestamp) return null;
   var d = new Date(timestamp);
   if (isNaN(d.getTime())) return null;
-  var opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-  try {
-    return d.toLocaleDateString(undefined, opts);
-  } catch (_err) {
-    return null;
-  }
+  var label = d.getDate() + " " + MONTHS[d.getMonth()];
+  return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
 }
 
 // Session display name; saved live-mic takes all share the internal
