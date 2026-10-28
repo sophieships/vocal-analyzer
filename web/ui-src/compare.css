@@ -46,11 +46,14 @@
     height: 2px;
     border-radius: 999px;
   }
+  /* The overlay draws both takes in each lane's hue: the older take (A) at
+     --chart-older-take-alpha, the newer (B) at full strength. */
   .cmp-legend-item i.take-a {
-    background: var(--amber-ink);
+    background: var(--text-1);
+    opacity: var(--chart-older-take-alpha);
   }
   .cmp-legend-item i.take-b {
-    background: var(--azure);
+    background: var(--text-1);
   }
   .cmp-target-note::before {
     content: "";

@@ -95,15 +95,15 @@ out.invalidRejected = resolve('not-a-real-colour', 0.4);
 // The hex fast path never touches the DOM.
 out.hexFast = resolve('#3FD8A4', 0.4);
 
-// refreshPalette warn split + dedupe: --azure is PRESENT but computes to
+// refreshPalette warn split + dedupe: --band-lane is PRESENT but computes to
 // transparent (unresolvable) so it warns; every other token is ABSENT (no
 // stylesheet) so it stays silent. A second refresh must NOT re-warn.
-window.document.documentElement.style.setProperty('--azure', 'transparent');
-const waveFallback = palette.TL.wave;
+window.document.documentElement.style.setProperty('--band-lane', 'transparent');
+const bandFallback = palette.TL.band;
 palette.refreshPalette();
 palette.refreshPalette();
 out.warns = warns.slice();
-out.waveFallbackHeld = palette.TL.wave === waveFallback;
+out.bandFallbackHeld = palette.TL.band === bandFallback;
 
 console.log(JSON.stringify(out));
 })().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
@@ -143,7 +143,7 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     # The present-but-transparent token warns exactly once across two refreshes
     # (dedupe), naming the token and its value; the absent tokens stay silent.
     assert len(out["warns"]) == 1, f"expected one deduped warn, got {out['warns']}"
-    assert "--azure" in out["warns"][0]
+    assert "--band-lane" in out["warns"][0]
     assert "transparent" in out["warns"][0]
     # The unresolvable token kept the visible dark fallback (never painted invisible).
-    assert out["waveFallbackHeld"] is True
+    assert out["bandFallbackHeld"] is True

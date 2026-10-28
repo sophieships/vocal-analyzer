@@ -281,7 +281,7 @@ global.window = Object.assign(new EventTarget(), {
   devicePixelRatio: 1,
   requestAnimationFrame: () => 0,
   getComputedStyle: () => ({
-    getPropertyValue: (name) => (name === '--ink' ? TOKENS[attributes['data-theme']] : ''),
+    getPropertyValue: (name) => (name === '--surface-0' ? TOKENS[attributes['data-theme']] : ''),
   }),
 });
 global.document = {

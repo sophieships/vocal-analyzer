@@ -5,10 +5,12 @@ import { resonanceUnit } from '../prefs';
 import * as SL from '../settings-logic';
 import * as M from './timeline-math';
 import { strokeBandLaneEdges } from '../components/band-lane';
-import { TL, refreshPalette } from './timeline-palette';
+import { STROKE, TL, refreshPalette } from './timeline-palette';
 import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
 export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
 type Lane = {y: number; h: number; label: string};
+// The canvas text face: the design system's sans (--va-font-sans).
+const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispCm: Grid; wave: Envelope}>>;
 /**
  * Canvas timeline — the legible redesign.
@@ -16,10 +18,11 @@ type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispC
  * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
  * RESONANCE (F1-F3 spacing in Hz, or the vocal-tract length it implies in cm
  * when Settings' resonance unit is cm). Each lane has a real axis in the
- * left margin and a shaded band — the user's resolved target band when the
- * payload carries one, else the feminine reference band. A thin waveform sits
- * on top and word labels at the bottom; an amber playhead (triangle marker +
- * line) tracks playback and the canvas is click-to-seek.
+ * left margin; the pitch lane shades the person's band as a band lane
+ * (components/band-lane.ts) whatever the gender coding. A thin waveform sits
+ * on top and the words at the bottom, the current word on the accent at 22 %;
+ * a --text-1 playhead (triangle marker + line) tracks playback and the canvas
+ * is click-to-seek. Colours come from timeline-palette.ts.
  *
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
  * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
@@ -36,20 +39,6 @@ type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispC
  * differs from whole-recording F1-F4 OLS and has no population or target bands.
  */
 
-// Pure axis-label layout: place tick labels in priority order (first wins),
-// hiding any later label whose y-position lands within `minGap` px of an
-// already-placed one. Stops the 9px Hz labels stacking on top of each other
-// when band boundaries sit close together (UX review V1).
-export function layoutAxisLabels(values: number[], scaleY: (value: number) => number, minGap: number) {
-  var placedYs: number[] = [];
-  return (values || []).map(function (v) {
-    var y = scaleY(v);
-    var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
-    if (!collides) placedYs.push(y);
-    return { value: v, y: y, show: !collides };
-  });
-}
-
 // The dispersion reference range as vocal-tract lengths. The range only sets
 // the resonance lane's scale, so each band converts through the shared helper.
 function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
@@ -63,7 +52,6 @@ function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
 }
 
 export class TimelineRenderer {
-  static layoutAxisLabels = layoutAxisLabels;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   data: TimelineData | null;
@@ -104,10 +92,10 @@ export class TimelineRenderer {
     this.PHRASE_SECONDS = 12;
 
     this.tracks = {
-      waveform: { y: 4, h: 40, label: "WAVEFORM" },
-      pitch: { y: 56, h: 92, label: "PITCH · Hz" },
-      disp: { y: 164, h: 92, label: "RESONANCE · F1–F3 spacing (Hz)" },
-      words: { y: 268, h: 28, label: "WORDS" },
+      waveform: { y: 4, h: 40, label: "Waveform" },
+      pitch: { y: 56, h: 92, label: "Pitch · Hz" },
+      disp: { y: 164, h: 92, label: "Resonance · F1–F3 spacing (Hz)" },
+      words: { y: 268, h: 28, label: "Words" },
     };
     this.totalHeight = 304;
     // Left gutter for Hz tick labels (prototype): the axis reads in the
@@ -289,12 +277,10 @@ export class TimelineRenderer {
     };
   }
 
-  // Which band a lane shades, and how the band annotation names it. The
-  // user's resolved target band wins when present (the legend says "Target",
-  // so the shading must follow Settings overrides and non-feminine profiles);
-  // no target means no shading. Pure: node-tested.
+  // Which band a lane shades, and how the band annotation names it: the
+  // person's resolved band (Settings overrides and every profile move it),
+  // with gender coding on or off; no band means no shading. Pure: node-tested.
   _laneBand(_range: ReferenceRange | null | undefined, targetBand: TargetBandView | null | undefined) {
-    if (!this._codingOn()) return null;
     if (targetBand && targetBand.low != null && targetBand.high != null) {
       return { low: targetBand.low, high: targetBand.high, name: "target" };
     }
@@ -310,7 +296,7 @@ export class TimelineRenderer {
     var hspan = hi - lo;
     var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
-    // Shaded band (the user's target when available) with its two edges.
+    // The person's band as a band lane: the --band-lane fill and its two edges.
     var yTop = 0, yBot = 0;
     if (band) {
       yTop = scaleY(band.high);
@@ -331,8 +317,8 @@ export class TimelineRenderer {
     // Pure: timeline-math.axisTicks.
     var plan = M.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
     var ticks = plan.ticks;
-    var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    var labels = M.layoutAxisLabels(plan.labelOrder, scaleY, 11);
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
     ctx.textAlign = "right";
@@ -374,7 +360,7 @@ export class TimelineRenderer {
     ctx.rect(x0, lane.y, w - x0, lane.h);
     ctx.clip();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = STROKE.line;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -423,25 +409,29 @@ export class TimelineRenderer {
     ctx.restore();
   }
 
+  // Each word in a --surface-2 box; the word under the playhead sits on
+  // --accent-fill at 22 % over the background, its text in --text-1.
   _drawWords(ctx: CanvasRenderingContext2D, w: number) {
     var t = this.tracks.words;
     var words = this.data?.word_segments || [];
     if (!words.length) return;
-    ctx.font = "10px 'Martian Mono', Menlo, monospace";
+    ctx.font = "12px " + FONT;
     ctx.textBaseline = "middle";
     for (var i = 0; i < words.length; i++) {
       var seg = words[i];
       if (seg.end < this.viewStart || seg.start > this.viewEnd) continue;
+      var current = this.cursorTime >= seg.start && this.cursorTime <= seg.end;
       var x1 = Math.max(this.plotX0, this._timeToX(seg.start));
       var x2 = Math.min(w, this._timeToX(seg.end));
       var segW = x2 - x1;
-      ctx.fillStyle = TL.wordBg;
+      ctx.fillStyle = current ? TL.bg : TL.wordBg;
       ctx.fillRect(x1, t.y, segW, t.h);
-      ctx.strokeStyle = TL.wordBorder;
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(x1, t.y, segW, t.h);
+      if (current) {
+        ctx.fillStyle = TL.wordCurrent;
+        ctx.fillRect(x1, t.y, segW, t.h);
+      }
       if (segW > 16) {
-        ctx.fillStyle = TL.wordText;
+        ctx.fillStyle = current ? TL.wordCurrentText : TL.wordText;
         var tw = ctx.measureText(seg.text).width;
         if (tw < segW - 4) ctx.fillText(seg.text, x1 + (segW - tw) / 2, t.y + t.h / 2);
       }
@@ -449,7 +439,7 @@ export class TimelineRenderer {
   }
 
   _drawLaneLabels(ctx: CanvasRenderingContext2D) {
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.laneLabel;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
@@ -462,29 +452,28 @@ export class TimelineRenderer {
     ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
   }
 
+  // The playhead: a --chart-playhead line in --text-1 under a 12 px triangle.
   _drawCursor(ctx: CanvasRenderingContext2D) {
     if (this.cursorTime < this.viewStart || this.cursorTime > this.viewEnd) return;
     var x = this._timeToX(this.cursorTime);
     ctx.strokeStyle = TL.cursor;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = STROKE.playhead;
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.moveTo(x, 8);
     ctx.lineTo(x, this.totalHeight);
     ctx.stroke();
-    // Top triangle marker (prototype): the playhead reads as a marker, not a
-    // stray gridline.
     ctx.fillStyle = TL.cursor;
     ctx.beginPath();
-    ctx.moveTo(x - 5, 0);
-    ctx.lineTo(x + 5, 0);
+    ctx.moveTo(x - 6, 0);
+    ctx.lineTo(x + 6, 0);
     ctx.lineTo(x, 8);
     ctx.closePath();
     ctx.fill();
   }
 
   _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "bottom";
     ctx.textAlign = "left";

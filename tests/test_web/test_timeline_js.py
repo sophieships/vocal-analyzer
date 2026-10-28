@@ -84,7 +84,7 @@ assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even in phrase 
 // layoutAxisLabels: first (priority) label wins, later colliding labels hide
 // (UX review V1 — the 165/155 stack). Gridlines are unaffected; only `show`
 // drives label drawing.
-const layout = TimelineRenderer.layoutAxisLabels;
+const layout = require(process.cwd() + "/web/app/studio/timeline-math.ts").layoutAxisLabels;
 const identity = (v) => v;
 const placed = layout([165, 255, 90, 160], identity, 11);
 assert.strictEqual(placed[0].show, true, 'priority label always shows');
@@ -361,11 +361,11 @@ const TL = palette.TL;
 const fallbackBand = TL.band;
 global.document = { documentElement: {} };
 global.window.getComputedStyle = () => ({
-  getPropertyValue: (name) => ({ '--ink': '#f4f1ea', '--azure': '#3c73bd' }[name] || ''),
+  getPropertyValue: (name) => ({ '--surface-0': '#f2f1f6', '--text-3': '#66636f' }[name] || ''),
 });
 palette.refreshPalette();
-assert.strictEqual(TL.bg, '#f4f1ea', 'solid token resolved from the theme');
-assert.strictEqual(TL.wave, 'rgba(60,115,189,0.3)', 'derived token resolved with alpha');
+assert.strictEqual(TL.bg, '#f2f1f6', 'solid token resolved from the theme');
+assert.strictEqual(TL.wave, 'rgba(102,99,111,0.5)', 'derived token resolved with alpha');
 assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');
 
 // The resize handler rAF-gates a burst of `resize` events into ONE

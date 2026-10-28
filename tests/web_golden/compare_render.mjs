@@ -153,6 +153,12 @@ assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
 assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
 const paintsOnOpen = paints();
 assert.ok(paintsOnOpen >= 1, "opening the overlay paints the canvas");
+// Each lane draws both takes in its own hue: the older take (A) at the
+// --chart-older-take-alpha of .45, the newer (B) solid (the dark tokens: no stylesheet here).
+const strokes = new Set(canvasCalls.filter(([name]) => name === "=strokeStyle").map(([, [value]]) => value));
+for (const colour of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
+  assert.ok(strokes.has(colour), `the overlay strokes ${colour}; it stroked ${[...strokes].join(", ")}`);
+}
 assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
 assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
 window.dispatchEvent(new window.Event("va-theme-change"));

@@ -30,7 +30,9 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     # Every block opened by the light selector LINE (the header comment also
     # mentions it) is light; the rest of the file is dark. No block nests.
     light_pattern = re.compile(r'^\[data-theme="light"\] \{[^}]*\}', re.MULTILINE)
-    light_block = "\n".join(light_pattern.findall(tokens_css))
+    # The bare `:root` block (sizes, widths, alphas) applies in both themes.
+    shared_block = "\n".join(re.findall(r"^:root \{[^}]*\}", tokens_css, re.MULTILINE))
+    light_block = "\n".join(light_pattern.findall(tokens_css)) + "\n" + shared_block
     dark_block = light_pattern.sub("", tokens_css)
     assert light_block, "tokens.css has no light theme block"
     for name in sorted(names):

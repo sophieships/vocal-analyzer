@@ -3,13 +3,12 @@ import * as L from './studio-logic';
 import {el} from '../shared/dom-helpers';
 import {genderPrefs as G} from '../gender-prefs';
 import {clockText} from './scrub-logic';
-import {laneBounds, niceTicks} from './timeline-math';
-import {TL, refreshPalette} from './timeline-palette';
+import {niceTicks} from './timeline-math';
+import {STROKE, TL, refreshPalette} from './timeline-palette';
 import type {Band, CompareModel} from './types';
 import {strokeBandLaneEdges} from '../components/band-lane';
 type TakeKey = 'a' | 'b';
 type OverlaySeries = ReturnType<typeof C.sampleOverlay>;
-type OverlayGrid = NonNullable<OverlaySeries>['pitch'];
 type OverlayPalette = typeof TL;
 interface CompareState {
   model: CompareModel; audios: Record<TakeKey, HTMLAudioElement>; activeKey: TakeKey;
@@ -49,21 +48,9 @@ interface CompareState {
   var host: HTMLElement | null = null;
   var state: CompareState | null = null; // { model, audios: {a, b}, activeKey, ... }
 
-  function valuesFromGrid(grid: OverlayGrid | null | undefined) {
-    return grid ? grid.values.filter((v): v is number => v != null && !isNaN(v)) : [];
-  }
-
   function targetFor(model: CompareModel, key: string) {
     var band = model && model.targets && model.targets[key];
     return band && band.low != null && band.high != null ? band : null;
-  }
-
-  function boundsFor(model: CompareModel, laneKey: string, gridA: OverlayGrid | null | undefined, gridB: OverlayGrid | null | undefined, target: Band | null | undefined) {
-    var vals = valuesFromGrid(gridA).concat(valuesFromGrid(gridB));
-    // ranges is a server-wide constant (results_view.FRONTEND_RANGES), so one
-    // side's copy covers both takes.
-    var side = (model.a && model.a.ranges) || (model.b && model.b.ranges) || {};
-    return laneBounds(vals, laneKey === "pitch" ? side.pitch : null, target);
   }
 
   class CompareOverlay {
@@ -115,13 +102,13 @@ interface CompareState {
     });
   };
 
-  _stroke(grid: OverlayGrid | null | undefined, duration: number, scaleY: (value: number) => number, color: string) {
+  _stroke(grid: NonNullable<OverlaySeries>['pitch'] | null | undefined, duration: number, scaleY: (value: number) => number, color: string) {
     if (!grid || !grid.values || !(duration > 0)) return;
     const ctx = this.ctx;
     if (!ctx) return;
     var plotW = this.width - this.plotX;
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
+    ctx.lineWidth = STROKE.line;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -141,7 +128,7 @@ interface CompareState {
   _lane(lane: {key: "pitch" | "dispersion"; y: number; h: number; label: string}, seriesA: OverlaySeries, seriesB: OverlaySeries, target: Band | null | undefined, palette: OverlayPalette) {
     const ctx = this.ctx;
     if (!ctx) return;
-    const bounds = boundsFor(this.model, lane.key, seriesA && seriesA[lane.key], seriesB && seriesB[lane.key], target);
+    const bounds = C.overlayBounds(this.model, lane.key, seriesA && seriesA[lane.key], seriesB && seriesB[lane.key], target);
     if (!bounds) return;
     var self = this;
     var scaleY = function (value: number) {
@@ -179,8 +166,10 @@ interface CompareState {
     ctx.textAlign = "left";
     ctx.textBaseline = "bottom";
     ctx.fillText(lane.label, this.plotX, lane.y - 7);
-    if (seriesA) this._stroke(seriesA[lane.key], seriesA.duration, scaleY, palette.takeA);
-    if (seriesB) this._stroke(seriesB[lane.key], seriesB.duration, scaleY, palette.takeB);
+    // The older take (A) in the lane's hue at --chart-older-take-alpha, the newer at full strength.
+    var pitch = lane.key === "pitch";
+    if (seriesA) this._stroke(seriesA[lane.key], seriesA.duration, scaleY, pitch ? palette.pitchOlder : palette.dispOlder);
+    if (seriesB) this._stroke(seriesB[lane.key], seriesB.duration, scaleY, pitch ? palette.pitch : palette.disp);
   };
 
   draw() {

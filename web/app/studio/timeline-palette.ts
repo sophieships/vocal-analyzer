@@ -2,28 +2,31 @@
  * The canvas palette the Studio timeline and Compare draw with (timeline.ts, compare.ts). A canvas
  * cannot read `var()`, so refreshPalette resolves each entry from the live design tokens.
  */
-// Theme palette. The values below are the dark-theme fallbacks (canvas can't
-// read `var()` directly); refreshPalette() re-resolves every entry from the
-// live design tokens so the canvas follows data-theme like the rest of the
-// page instead of staying pinned dark inside the light theme.
+// The dark theme's values (tokens.css), until refreshPalette re-resolves every entry from the live
+// tokens, so the canvas follows data-theme like the rest of the page. Solid entries are the
+// tokens' hex values; the translucent ones derive from a token and an alpha.
 export const TL = {
-  bg: "#0E1014",
-  grid: "rgba(125,134,153,0.18)",
-  axisText: "#7D8699", // keep in sync with --fog-2 (dark) in tokens.css
-  laneLabel: "#9AA1B1",
-  cursor: "#F2B33D", // amber playhead (prototype) — red read as an error state
-  pitch: "#F2B33D",
-  disp: "#3FD8A4", // mint — the on-target colour, not the waveform's azure
-  takeA: "#F2B33D",
-  takeB: "#5AA0E6",
-  band: "rgba(63,216,164,0.10)",
-  bandEdge: "#948f9c", // --text-3 (dark)
-  bandText: "#4FE0AE", // keep in sync with --mint-ink (dark)
-  wave: "rgba(90,160,230,0.30)",
-  wordBg: "rgba(242,179,61,0.08)",
-  wordBorder: "rgba(242,179,61,0.20)",
-  wordText: "#9AA1B1",
+  bg: "#141319", // --surface-0
+  grid: "#36353f", // --va-line
+  axisText: "#948f9c", // --text-3
+  laneLabel: "#b4b1bc", // --text-2
+  cursor: "#f1eff4", // --text-1
+  pitch: "#72c9ec", // --metric-pitch-line
+  disp: "#e5c062", // --metric-resonance-line
+  pitchOlder: "rgba(114,201,236,0.45)", // --metric-pitch-line at --chart-older-take-alpha
+  dispOlder: "rgba(229,192,98,0.45)", // --metric-resonance-line at --chart-older-take-alpha
+  band: "rgba(255,255,255,0.09)", // --band-lane
+  bandEdge: "#948f9c", // --text-3
+  bandText: "#948f9c", // --text-3
+  wave: "rgba(148,143,156,0.5)", // --text-3 at half strength
+  wordBg: "#28272f", // --surface-2
+  wordText: "#b4b1bc", // --text-2
+  wordCurrent: "rgba(241,239,244,0.22)", // --accent-fill at 22 %
+  wordCurrentText: "#f1eff4", // --text-1
 };
+
+// Stroke widths in px: the metric lines (--chart-line) and the playhead (--chart-playhead).
+export const STROKE = { line: 2.5, playhead: 2 };
 
 // "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else. A fast path for
 // resolveTokenRgba (the common case — the committed tokens are plain hex); any
@@ -100,9 +103,9 @@ export function resolveTokenRgba(value: string | null, alpha: number) {
 // to a single breadcrumb.
 var warnedTokens = (typeof Set === "function") ? new Set() : null;
 
-// Re-resolve the canvas palette from the live tokens (tokens.css). Solid
-// entries map 1:1 to a custom property; translucent ones derive from a token
-// plus a fixed alpha. Any unreadable token keeps its current value.
+// Re-resolve the canvas palette from the live tokens (tokens.css). Solid entries map 1:1 to a
+// custom property; translucent ones derive from a token plus an alpha, the older take's from
+// --chart-older-take-alpha. Any unreadable token keeps its current value.
 export function refreshPalette() {
   if (typeof document === "undefined" || typeof window.getComputedStyle !== "function") return;
   var cs = window.getComputedStyle(document.documentElement);
@@ -110,29 +113,37 @@ export function refreshPalette() {
     var v = (cs.getPropertyValue(name) || "").trim();
     return v || null;
   }
+  function size(name: string, fallback: number) {
+    var v = parseFloat(token(name) || "");
+    return isFinite(v) && v > 0 ? v : fallback;
+  }
+  STROKE.line = size("--chart-line", STROKE.line);
+  STROKE.playhead = size("--chart-playhead", STROKE.playhead);
+  var older = size("--chart-older-take-alpha", 0.45);
   var solid: Partial<Record<keyof typeof TL, string>> = {
-    bg: "--ink",
-    axisText: "--fog-2",
-    laneLabel: "--fog",
-    cursor: "--amber-fill",
-    pitch: "--amber-ink",
-    disp: "--mint",
-    takeA: "--amber-ink",
-    takeB: "--azure",
-    bandText: "--mint-ink",
+    bg: "--surface-0",
+    grid: "--va-line",
+    axisText: "--text-3",
+    laneLabel: "--text-2",
+    cursor: "--text-1",
+    pitch: "--metric-pitch-line",
+    disp: "--metric-resonance-line",
     bandEdge: "--text-3",
-    wordText: "--fog",
+    bandText: "--text-3",
+    wordBg: "--surface-2",
+    wordText: "--text-2",
+    wordCurrentText: "--text-1",
   };
   (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
     var v = token(solid[key]!);
     if (v) TL[key] = v;
   });
   var translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
-    grid: ["--fog-2", 0.18],
-    band: ["--mint", 0.1],
-    wave: ["--azure", 0.3],
-    wordBg: ["--amber-fill", 0.08],
-    wordBorder: ["--amber-fill", 0.2],
+    pitchOlder: ["--metric-pitch-line", older],
+    dispOlder: ["--metric-resonance-line", older],
+    band: ["--band-lane", 1],
+    wave: ["--text-3", 0.5],
+    wordCurrent: ["--accent-fill", 0.22],
   };
   (Object.keys(translucent) as Array<keyof typeof TL>).forEach(function (key) {
     var tokenName = translucent[key]![0];
