@@ -53,6 +53,14 @@ def test_player_shows_time_and_routes_its_controls(observed: dict[str, Any]) -> 
     ]
 
 
+def test_transport_only_player_has_no_reading_controls_or_ids(observed: dict[str, Any]) -> None:
+    case = observed["transportOnly"]
+    assert case["ids"] == []
+    assert case["buttons"] == ["Play", "Playback speed 1\u00d7"]
+    assert case["title"] is None
+    assert case["calls"] == ["toggle"]
+
+
 def test_zoom_opens_at_the_timeline_setting(observed: dict[str, Any]) -> None:
     case = observed["zoomFromSetting"]
     assert case["title"] == "Timeline"

@@ -35,6 +35,7 @@ function mountPlayer(modules, doc, calls) {
     onSeek: (s) => calls.push("seek " + s),
     onReanalyze: () => calls.push("reanalyze"),
     onMore: (opener) => calls.push("more " + opener.getAttribute("aria-label")),
+    ids: true,
   });
   doc.body.appendChild(ui.root);
   return ui;
@@ -87,6 +88,28 @@ const cases = {
       speed: doc.getElementById("speed-btn").textContent,
       title: doc.getElementById("transport-title").textContent,
       caption: ui.root.querySelector(".va-player__caption").textContent,
+    };
+  },
+  transportOnly() {
+    // Compare's transport: no reading to re-analyze, and no page ids that would clash with the
+    // reading's player.
+    const { doc, modules } = fresh();
+    const calls = [];
+    const ui = modules.player({
+      clock: (s) => Math.floor(s / 60) + ":" + String(Math.round(s) % 60).padStart(2, "0"),
+      keyTime: () => null,
+      onToggle: () => calls.push("toggle"),
+      onSpeed: () => calls.push("speed"),
+      onSeek: (s) => calls.push("seek " + s),
+    });
+    doc.body.appendChild(ui.root);
+    ui.setAudio(true);
+    ui.root.querySelector(".va-player__play, [aria-label='Play']").click();
+    return {
+      calls,
+      ids: [...ui.root.querySelectorAll("[id]")].map((n) => n.id),
+      buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
+      title: ui.root.querySelector(".va-player__title")?.textContent ?? null,
     };
   },
   zoomFromSetting() {
