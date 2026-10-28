@@ -1,6 +1,6 @@
-// Render tests for the Button, Field, Switch, Chip, Radio option, Explain control, Save status,
-// Band editor, Empty state, Skeleton and Delta in web/app/components/: roles, names and states,
-// and what each does when pressed, typed into or stepped with the keyboard.
+// Render tests for the Button, Field, Segmented, Switch, Chip, Radio option, Explain control,
+// Save status, Band editor, Empty state, Skeleton and Delta in web/app/components/: roles, names
+// and states, and what each does when pressed, typed into or stepped with the keyboard.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { explainControl } from '../../web/app/components/explain-control';
 import { numberField } from '../../web/app/components/field';
 import { radioGroup } from '../../web/app/components/radio-option';
 import { saveStatus } from '../../web/app/components/save-status';
+import { segmented } from '../../web/app/components/segmented';
 import { bandEditor, type BandEditorProps } from '../../web/app/components/band-editor';
 import { skeleton } from '../../web/app/components/skeleton';
 import { switchControl } from '../../web/app/components/switch';
@@ -211,6 +212,21 @@ test('a band typed into a field saves, and one the check refuses says why and sa
   low.dispatchEvent(new dom.window.Event('change'));
   assert.deepEqual(commits, [{ low: 150, high: 255 }]);
   assert.equal(node.querySelector('[role="slider"]')!.getAttribute('aria-valuenow'), '150');
+});
+
+test('the segmented control presses the chosen segment and reports a new choice once', () => {
+  const changes: string[] = [];
+  const group = mount(segmented({ label: 'Feedback', value: 'guide', onChange: v => changes.push(v), options: [
+    { value: 'guide', label: 'Guide' }, { value: 'glance', label: 'Glance' }, { value: 'blind', label: 'Blind' }] }));
+  const pressed = () => [...group.querySelectorAll('[aria-pressed="true"]')].map(b => b.textContent);
+  assert.equal(group.getAttribute('role'), 'group');
+  assert.equal(nameOf(group), 'Feedback');
+  assert.deepEqual(pressed(), ['Guide']);
+  (group.querySelectorAll('button')[2] as HTMLButtonElement).click();
+  (group.querySelectorAll('button')[2] as HTMLButtonElement).click();
+  assert.deepEqual(pressed(), ['Blind']);
+  assert.deepEqual(changes, ['blind']);
+  assert.throws(() => segmented({ label: 'One', value: 'a', onChange() {}, options: [{ value: 'a', label: 'A' }] }), RangeError);
 });
 
 test('the switch is named by its label, and says Saved once the save resolves', async () => {

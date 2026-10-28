@@ -129,46 +129,9 @@ export function sampleOverlay(prepared: ReturnType<typeof prepareOverlay>, plotW
     };
   }
 
-export function parseTimestamp(session: SessionSummary | null | undefined) {
+export function parseTimestamp(session: {timestamp?: string | null} | null | undefined) {
     var t = Date.parse(session?.timestamp || "");
     return isNaN(t) ? null : t;
-  }
-
-  // Suggest an A/B pair from the session list. B is the currently open session
-  // (or the newest, when none is open); A is the earlier session whose duration
-  // is closest to B's — a like-for-like take rather than an arbitrary neighbour
-  // — breaking ties toward the more recent candidate. Returns { aId, bId } or
-  // null when there is no earlier session to pair with.
-export function suggestPair(sessions: SessionSummary[] | null | undefined, currentId?: string | null) {
-    var list = (sessions || []).filter(function (s) { return s && s.id != null; });
-    if (list.length < 2) return null;
-    var sorted = list.slice().sort(function (x, y) {
-      return (parseTimestamp(y) || 0) - (parseTimestamp(x) || 0);
-    });
-    var b = null;
-    if (currentId != null) {
-      for (var i = 0; i < sorted.length; i++) {
-        if (sorted[i].id === currentId) { b = sorted[i]; break; }
-      }
-    }
-    if (!b) b = sorted[0];
-    var bAt = parseTimestamp(b) || 0;
-    var bDur = b.duration_seconds != null && !isNaN(b.duration_seconds)
-      ? Number(b.duration_seconds) : null;
-    var best: {s: SessionSummary; durGap: number; at: number} | null = null;
-    for (const s of sorted) {
-      if (s.id === b.id) continue;
-      var at = parseTimestamp(s) || 0;
-      if (at >= bAt) continue; // A must be strictly earlier than B
-      var durGap = bDur != null && s.duration_seconds != null && !isNaN(s.duration_seconds)
-        ? Math.abs(Number(s.duration_seconds) - bDur)
-        : Infinity;
-      if (!best || durGap < best.durGap || (durGap === best.durGap && at > best.at)) {
-        best = { s: s, durGap: durGap, at: at };
-      }
-    }
-    if (!best) return null;
-    return { aId: best.s.id, bId: b.id };
   }
 
   // Parse a compare deep-link arg "<idA>/vs/<idB>" -> { aId, bId } or null.

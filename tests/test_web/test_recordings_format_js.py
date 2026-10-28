@@ -1,7 +1,7 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
-recordings-format.ts is the single copy of the mm:ss / "Jun 7" / "Live session" /
-"median N Hz" language rendered on Home rows, the Studio library rail, and
+recordings-format.ts is the single copy of the mm:ss / "7 Jun" / "Live session" /
+"median N Hz" language rendered on Home rows, the Studio library, and
 the Studio header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
 tests pin the one behavior. Skips without node.
@@ -31,16 +31,12 @@ assert.strictEqual(F.clock(-119), '0:00', 'negative durations clamp to zero');
 assert.strictEqual(F.clock(null), null);
 assert.strictEqual(F.clock(NaN), null);
 
-// dateLabel: month + day; the year only when it differs from today's.
+// dateLabel: day before month; the year only when it differs from today's.
 const thisYear = new Date();
-thisYear.setMonth(5, 7); // Jun 7 of the current year
-assert.strictEqual(F.dateLabel(thisYear.toISOString()).includes('7'), true);
-assert.strictEqual(
-  F.dateLabel(thisYear.toISOString()).includes(String(thisYear.getFullYear())),
-  false,
-  'current year is omitted'
-);
-assert.strictEqual(F.dateLabel('2001-06-07T12:00:00Z').includes('2001'), true);
+thisYear.setMonth(5, 7); // 7 Jun of the current year, local noon
+thisYear.setHours(12);
+assert.strictEqual(F.dateLabel(thisYear), '7 Jun', 'current year is omitted');
+assert.strictEqual(F.dateLabel(new Date(2001, 5, 7, 12)), '7 Jun 2001');
 assert.strictEqual(F.dateLabel('not a date'), null);
 assert.strictEqual(F.dateLabel(null), null);
 

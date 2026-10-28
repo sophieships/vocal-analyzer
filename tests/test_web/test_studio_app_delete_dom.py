@@ -1,4 +1,4 @@
-"""Deleting from the Studio rail behind the undo bar (#347, #906), driven
+"""Deleting from the Studio library behind the undo bar (#347, #906), driven
 through the booted shell by ``tests/web_golden/studio_app_delete.mjs``."""
 
 from __future__ import annotations

@@ -60,10 +60,11 @@ export interface FailedJob {
   has_audio?: boolean;
 }
 
-export type JobRowState = 'queued' | 'analyzing' | 'failed' | 'cancelled';
+export type JobRowState = 'queued' | 'uploading' | 'analyzing' | 'failed' | 'cancelled';
 
 const STATE_LABELS: Record<JobRowState, string> = {
   queued: 'Queued',
+  uploading: 'Uploading',
   analyzing: 'Analyzing',
   failed: "Couldn't finish",
   cancelled: 'Cancelled',

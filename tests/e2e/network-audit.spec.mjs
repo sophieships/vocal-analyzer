@@ -32,11 +32,11 @@ test('upload, a Practice take, backup export and reload request only static file
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
-    // kept under "Needs attention".
+    // kept as a "Couldn't finish" row.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
     await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
-    const library = page.getByRole('complementary', { name: 'Recording library' });
-    await expect(library.getByText('Needs attention')).toBeVisible({ timeout: 60_000 });
+    const library = page.getByRole('region', { name: 'Library' });
+    await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 
     // Recording: a Practice take from the fake microphone, kept in the browser store on Stop.
     await startPracticeTake(page);

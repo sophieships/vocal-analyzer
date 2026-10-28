@@ -34,17 +34,6 @@
     border: 1px solid var(--line-2);
   }
 
-  /* A job row's state (Queued, Analyzing, Couldn't finish, Cancelled) in words. */
-  .lib-row-state {
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: var(--fog);
-  }
-  .lib-row-errored .lib-row-state {
-    color: var(--rust);
-  }
   /* A list Notice (job-rows.ts createListNotice): one line of news above a list,
      with its actions. Empty, it takes no space but stays in the page so its
      status role announces the next Notice. */

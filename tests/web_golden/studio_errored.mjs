@@ -1,12 +1,12 @@
-// jsdom harness for the Studio library's failed-analysis group (#348). It loads
+// jsdom harness for the Studio library's failed rows (#348, SYSTEM-STATES.md §2). It loads
 // web/app/studio/studio-library.ts through tsx against a controllable session
 // list, then drives, in order:
-//   1. render: an errored job renders as a distinct .lib-row-errored row
-//      carrying its error message (via textContent — no raw HTML), never as a
-//      selectable session row, under its own quiet heading;
-//   2. retry: the Retry control reports the job id to app.ts (onRetry) and
+//   1. render: an errored job renders in its week as a failed row with the
+//      "Couldn't finish" chip and its reason (via textContent — no raw HTML), never as a
+//      selectable session row;
+//   2. retry: Try again reports the job id to app.ts (onRetry) and
 //      optimistically drops the row;
-//   3. delete: the Delete control reports the id to app.ts (onDelete), and
+//   3. delete: the ⋯ sheet's Delete recording reports the id to app.ts (onDelete), and
 //      removeLocal prunes the errored row — a failing reconcile refresh must
 //      not resurrect it.
 //
@@ -52,24 +52,36 @@ const dom = new JSDOM(html, {
 
 const { window } = dom;
 Object.assign(globalThis, {window, document: window.document, localStorage: {getItem: () => null, setItem() {}}});
+window.Element.prototype.scrollIntoView = function () {};
 console.warn = (...args) => warnings.push(args.map(String).join(' '));
 const {installApplication, application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.ts'));
 installApplication({...application, listSessions: async (cursor) => {
   const response = await fetchImpl('/api/v1/sessions' + (cursor ? '?cursor=' + cursor : ''));
   if (!response.ok) throw new Error('Session list failed');
   return response.json();
-}});
+}, listPracticeRecords: async () => ({items: []})});
 const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function erroredRows() {
-  return Array.from(window.document.querySelectorAll(".lib-row-errored")).map((r) =>
+  return Array.from(window.document.querySelectorAll(".va-row[data-errored-id]")).map((r) =>
     r.getAttribute("data-errored-id"),
   );
 }
 function sessionRows() {
-  return Array.from(window.document.querySelectorAll(".lib-row:not(.lib-row-errored)")).map((r) =>
+  return Array.from(window.document.querySelectorAll(".va-row[data-session-id]")).map((r) =>
     r.getAttribute("data-session-id"),
   );
+}
+function erroredRow(id) {
+  return window.document.querySelector(`.va-row[data-errored-id="${id}"]`);
+}
+// Opens a row's ⋯ action sheet and presses Delete recording.
+function pressDelete(id) {
+  erroredRow(id).querySelector(".va-row__end").click();
+  const item = [...window.document.querySelectorAll('[role="dialog"] .va-menu-item')]
+    .find((b) => b.textContent === "Delete recording");
+  assert.ok(item, "the action sheet offers Delete recording");
+  item.click();
 }
 
 async function drain(rounds = 6) {
@@ -120,30 +132,24 @@ async function main() {
   await drain();
 
   assert.deepStrictEqual(sessionRows(), ["s1"], "the saved session renders as an ordinary row");
-  assert.deepStrictEqual(erroredRows(), ["e1", "e2"], "both failed analyses render in the group");
+  assert.deepStrictEqual(erroredRows(), ["e1", "e2"], "both failed analyses render as rows");
 
-  // The error message is present as text (textContent, not raw HTML).
-  const firstMsg = window.document.querySelector(
-    '.lib-row-errored[data-errored-id="e1"] .lib-row-errmsg',
-  );
-  assert.ok(firstMsg, "the errored row carries a message element");
+  // The chip names the state and the reason is present as text (textContent, not raw HTML).
+  assert.strictEqual(erroredRow("e1").querySelector(".va-chip").textContent, "Couldn't finish");
   assert.strictEqual(
-    firstMsg.textContent,
+    erroredRow("e1").querySelector(".va-row__reason").textContent,
     "Analysis failed: dispersion crash",
     "the failure reason is shown verbatim",
   );
-  // The quiet heading labels the group.
-  assert.ok(
-    window.document.querySelector(".lib-errored-head"),
-    "the failed-analysis group has its own heading",
-  );
+  assert.strictEqual(erroredRow("e1").querySelector(".va-row__name").textContent, "e1.wav");
+  assert.strictEqual(erroredRow("e1").querySelector(".va-row__main").tagName, "DIV", "a failed row does not open");
 
-  // Phase 2 — retry: the Retry control reports the id to app.ts (onRetry) and
+  // Phase 2 — retry: Try again reports the id to app.ts (onRetry) and
   // app.ts's removeErrored drops the row optimistically.
-  const retryBtn = window.document.querySelector(
-    '.lib-row-errored[data-errored-id="e1"] .lib-row-retry',
-  );
-  assert.ok(retryBtn, "the errored row has a Retry control");
+  const retryBtn = erroredRow("e1").querySelector(".va-row__retry");
+  assert.ok(retryBtn, "the errored row has a Try again control");
+  assert.strictEqual(retryBtn.textContent, "Try again");
+  assert.strictEqual(retryBtn.getAttribute("aria-label"), "Try again e1.wav");
   retryBtn.dispatchEvent(new window.Event("click"));
   await drain();
   assert.deepStrictEqual(retried, ["e1"], "Retry reports the job id to app.ts");
@@ -152,14 +158,10 @@ async function main() {
   await drain(1);
   assert.deepStrictEqual(erroredRows(), ["e2"], "removeErrored drops the retried row");
 
-  // Phase 3 — delete: the Delete control routes through app.ts's shared
+  // Phase 3 — delete: the ⋯ sheet's Delete recording routes through app.ts's shared
   // onDelete, and removeLocal prunes the errored row (a failing reconcile
   // refresh must not resurrect it — #347).
-  const delBtn = window.document.querySelector(
-    '.lib-row-errored[data-errored-id="e2"] .lib-row-del',
-  );
-  assert.ok(delBtn, "the errored row has a Delete control");
-  delBtn.dispatchEvent(new window.Event("click"));
+  pressDelete("e2");
   await drain();
   assert.deepStrictEqual(
     deleted, [{ id: "e2", errored: true }],
@@ -184,14 +186,10 @@ async function main() {
   await drain();
   Lib.setErroredBusy("b1", true);
   await drain(1);
-  const busyRetry = window.document.querySelector(
-    '.lib-row-errored[data-errored-id="b1"] .lib-row-retry',
-  );
-  const busyDel = window.document.querySelector(
-    '.lib-row-errored[data-errored-id="b1"] .lib-row-del',
-  );
-  assert.ok(busyRetry.hasAttribute("disabled"), "Retry disables while the request is in flight");
-  assert.ok(busyDel.hasAttribute("disabled"), "Delete disables while the request is in flight");
+  const busyRetry = erroredRow("b1").querySelector(".va-row__retry");
+  const busyMore = erroredRow("b1").querySelector(".va-row__end");
+  assert.ok(busyRetry.hasAttribute("disabled"), "Try again disables while the request is in flight");
+  assert.ok(busyMore.hasAttribute("disabled"), "⋯ disables while the request is in flight");
   const retriesBefore = retried.length;
   busyRetry.dispatchEvent(new window.Event("click"));
   await drain(1);
@@ -199,28 +197,27 @@ async function main() {
   Lib.setErroredBusy("b1", false);
   await drain(1);
   assert.ok(
-    !window.document
-      .querySelector('.lib-row-errored[data-errored-id="b1"] .lib-row-retry')
-      .hasAttribute("disabled"),
+    !erroredRow("b1").querySelector(".va-row__retry").hasAttribute("disabled"),
     "clearing the busy flag re-enables the controls",
   );
 
   // Phase 5 — pruned audio: has_audio:false means a Retry could only 404, so
   // the row is delete-only with an honest hint. Also: an errored-only library
-  // still surfaces the group (never "No recordings yet").
+  // still shows the row (never the empty state).
   const noAudio = errored("only", "boom");
   noAudio.has_audio = false;
   fetchImpl = async () => listResponse({ items: [], errored: [noAudio] });
   await Lib.refresh();
   await drain();
-  assert.deepStrictEqual(erroredRows(), ["only"], "an errored-only library shows the group");
+  assert.deepStrictEqual(erroredRows(), ["only"], "an errored-only library shows the row");
+  assert.ok(!window.document.body.textContent.includes("No recordings yet"), "an errored-only library is not empty");
   assert.strictEqual(sessionRows().length, 0, "no session rows when there are no saved sessions");
-  const prunedRow = window.document.querySelector('.lib-row-errored[data-errored-id="only"]');
+  const prunedRow = erroredRow("only");
   assert.strictEqual(
-    prunedRow.querySelector(".lib-row-retry"), null,
-    "a row without audio offers no Retry",
+    prunedRow.querySelector(".va-row__retry"), null,
+    "a row without audio offers no Try again",
   );
-  assert.ok(prunedRow.querySelector(".lib-row-del"), "delete stays available");
+  assert.ok(prunedRow.querySelector(".va-row__end"), "the ⋯ delete stays available");
   assert.ok(
     prunedRow.textContent.includes("Audio no longer available — delete only."),
     "the delete-only hint explains why Retry is missing",

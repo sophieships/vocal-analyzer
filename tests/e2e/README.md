@@ -123,8 +123,8 @@ checks run in files served by the release.
 
 `backup-failed-upload.spec.mjs` uploads a recording that fails to analyze, because the fixture
 runtime has no Pyodide, exports a backup, deletes the application's IndexedDB database and
-recording files, imports the backup, and checks that the recording file and its "Needs attention"
-row with Retry come back.
+recording files, imports the backup, and checks that the recording file and its "Couldn't finish"
+row with Try again come back.
 
 `browsers.mjs` holds the launch options: every browser runs muted, and `fakeMicrophone` adds a
 fake capture device. Every test runs with reduced motion (`use.contextOptions` in

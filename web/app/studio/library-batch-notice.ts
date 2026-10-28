@@ -1,33 +1,34 @@
+import {notice} from '../components/notice';
 import * as J from '../job-rows';
 import {uploadQueue, batchSummaryText} from '../upload-queue';
 
-// Scrolls to a failed row and focuses its Try again, or the row when it has none.
-function showErrored(host: HTMLElement, jobId: string) {
-  var rows = host.querySelectorAll<HTMLElement>("[data-errored-id]");
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i].getAttribute("data-errored-id") !== jobId) continue;
-    if (typeof rows[i].scrollIntoView === "function") rows[i].scrollIntoView({ block: "nearest" });
-    var retry = rows[i].querySelector<HTMLElement>(".lib-row-retry:not([disabled])");
-    if (!retry) rows[i].setAttribute("tabindex", "-1");
-    (retry || rows[i]).focus();
-    return;
-  }
+/** Scrolls to a failed row and focuses its Try again, or the row when it has none. */
+export function showErrored(host: HTMLElement, jobId: string) {
+  const found = [...host.querySelectorAll<HTMLElement>('[data-errored-id]')].find(row => row.getAttribute('data-errored-id') === jobId);
+  if (!found) return;
+  if (typeof found.scrollIntoView === 'function') found.scrollIntoView({block: 'nearest'});
+  const retry = found.querySelector<HTMLElement>('.va-row__retry:not([disabled])');
+  if (!retry) found.setAttribute('tabindex', '-1');
+  (retry || found).focus();
 }
 
-// The Studio library's Notice for a finished upload batch: its summary, Show for
-// the first failed row and Try again for the retryable ones. Null while no
-// finished batch is waiting.
-export function batchNoticeContent(
-  host: HTMLElement, onRetryBatch: ((jobs: J.FailedJob[]) => void) | undefined,
-): J.NoticeContent | null {
-  var batch = uploadQueue.finishedBatch();
+/**
+ * The Notice for a finished upload batch (SYSTEM-STATES.md §2): its summary, then Try again for
+ * the retryable files or Show for the first failed row, and Dismiss. Null while no finished batch
+ * is waiting.
+ */
+export function batchNotice(host: HTMLElement, onRetryBatch: ((jobs: J.FailedJob[]) => void) | undefined) {
+  const batch = uploadQueue.finishedBatch();
   if (!batch) return null;
-  var actions = [];
-  var firstFailed = batch.failedIds[0];
-  if (firstFailed) actions.push({ label: "Show", onClick: function () { showErrored(host, firstFailed); } });
-  if (batch.retryable.length && onRetryBatch) {
-    var retryable = batch.retryable;
-    actions.push({ label: J.TRY_AGAIN, onClick: function () { uploadQueue.dismissBatch(); onRetryBatch(retryable); } });
-  }
-  return { key: "batch-" + batch.id, text: batchSummaryText(batch), actions: actions, onDismiss: function () { uploadQueue.dismissBatch(); } };
+  const dismiss = {label: 'Dismiss', kind: 'quiet' as const, onPress: () => uploadQueue.dismissBatch()};
+  const retryable = batch.retryable;
+  const first = batch.failedIds[0];
+  const lead = retryable.length && onRetryBatch
+    ? {label: J.TRY_AGAIN, onPress: () => { uploadQueue.dismissBatch(); onRetryBatch(retryable); }}
+    : first ? {label: 'Show', onPress: () => showErrored(host, first)} : null;
+  return notice({
+    kind: batch.failed ? 'warning' : 'finished',
+    title: batchSummaryText(batch),
+    actions: lead ? [lead, dismiss] : [dismiss],
+  });
 }

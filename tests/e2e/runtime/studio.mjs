@@ -23,7 +23,7 @@ export function repeatedSpeech(times) {
   return { name: 'repeated-speech.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, ...Array(times).fill(data)]) };
 }
 
-export const libraryRows = page => page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem');
+export const libraryRows = page => page.getByRole('region', { name: 'Library' }).getByRole('listitem');
 
 export async function upload(page, file) {
   await page.evaluate(() => { location.hash = '#studio'; });

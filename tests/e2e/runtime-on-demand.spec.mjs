@@ -72,14 +72,14 @@ test('a saved report on a device without the runtime opens only after the user a
     // Recordings imported from a backup, as on a new device.
     await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
     await page.evaluate(() => { location.hash = '#studio'; });
-    const row = name => page.getByRole('complementary', { name: 'Recording library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
+    const row = name => page.getByRole('region', { name: 'Library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1.wav').click();
     const notice = page.getByRole('region', { name: 'Analysis runtime download' });
     await expect(notice).toContainText('Analyzing your voice needs the analysis runtime');
     await expect(notice.getByRole('button', { name: 'Download and open' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
-    // Not now leaves the pane saying so, with a way to ask again, and the library usable.
+    // Not now leaves the page saying so, with a way to ask again, and Back returns to the library.
     await notice.getByRole('button', { name: 'Not now' }).click();
     const declined = page.getByRole('region', { name: 'Report not opened' });
     await expect(declined).toContainText('needs the analysis runtime');
@@ -88,6 +88,8 @@ test('a saved report on a device without the runtime opens only after the user a
     await expect(page.locator('#player-bar')).toBeHidden();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
+    await page.goBack();
+    await expect(page).toHaveURL(/#studio$/);
     await row('take-2.wav').click();
     await expect(declined).toHaveCount(0);
     await notice.getByRole('button', { name: 'Download and open' }).click();

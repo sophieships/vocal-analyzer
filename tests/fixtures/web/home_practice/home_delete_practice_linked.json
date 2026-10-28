@@ -90,6 +90,7 @@
   "expectConsole": [
     "Home: failed to load sessions",
     "Practice records load failed",
-    "Studio library refresh failed"
+    "Studio library refresh failed",
+    "Practice takes did not load"
   ]
 }

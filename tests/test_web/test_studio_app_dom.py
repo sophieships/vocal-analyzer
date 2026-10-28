@@ -1,7 +1,7 @@
 """Behavioral jsdom tests for the Studio surface's app.ts wiring.
 
 Each case boots the full shell through ``tests/web_golden/studio_app.mjs``
-against a fake server and drives it the way a user does: rail clicks, hash
+against a fake server and drives it the way a user does: row clicks, hash
 routes, confirm dialogs, job-progress events. The harness self-asserts and
 prints "OK"; this wrapper runs one case per test so a failure names the flow.
 
@@ -23,13 +23,9 @@ HARNESS_NODE_MODULES = REPO_ROOT / "tests" / "web_golden" / "node_modules"
 WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 CASES = [
-    # Library rail
-    "rail-rows-read-like-home",
-    "rail-collapse",
-    "rail-first-load-failure",
-    "rail-compare-gating",
-    "rail-reloads-on-return",
-    "rail-keeps-focus-on-same-list",
+    # Library page
+    "library-reloads-on-return",
+    "library-keeps-focus-on-same-list",
     # Selection
     "select-and-close",
     # Retrying a failed analysis
@@ -38,7 +34,7 @@ CASES = [
     "retry-benign-conflicts",
     "retry-failures",
     # A/B compare routing
-    "compare-from-rail-then-delete-half",
+    "compare-from-library-then-delete-half",
     "compare-route-away",
     "load-generations",
     # Shell wiring in app.ts

@@ -70,17 +70,43 @@
     </div>
   </div>
   <div class="dashboard" data-studio-page="report" id="dashboard">
-    <aside aria-label="Recording library" class="studio-library" id="studio-library">
-      <div class="flex items-center justify-between mb-3">
-        <p class="kicker">Library</p>
-        <button aria-expanded="true" aria-label="Hide the library" class="lib-collapse" title="Hide the library" type="button">‹</button>
+    <section aria-labelledby="studio-library-title" class="va-library" id="studio-library">
+      <div class="va-library__head">
+        <h1 class="va-library__title" id="studio-library-title">Library</h1>
+        <button class="va-btn va-btn--primary va-btn--dense" hidden="" type="button">
+          <svg aria-hidden="true" class="va-icon" data-icon="upload" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24" width="20">
+            <path d="M12 3v12"></path>
+            <path d="m17 8-5-5-5 5"></path>
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          </svg>
+          Add recording
+        </button>
       </div>
-      <div class="mb-3 list-notice" data-list-notice="" role="status">
-        <p class="list-notice-text"></p>
-        <div class="list-notice-actions"></div>
+      <div class="va-library__tools" hidden="">
+        <div class="va-search" role="search">
+          <input aria-label="Search recordings" autocomplete="off" class="va-search__input" placeholder="Search names" spellcheck="false" type="search" />
+        </div>
+        <div class="va-library__filters">
+          <div aria-label="Show" class="va-seg" role="group">
+            <button aria-pressed="true" class="va-seg__btn" type="button">All</button>
+            <button aria-pressed="false" class="va-seg__btn" type="button">Recordings</button>
+            <button aria-pressed="false" class="va-seg__btn" type="button">Practice</button>
+          </div>
+          <button aria-pressed="false" class="va-btn va-btn--quiet" hidden="" type="button">Compare</button>
+        </div>
+        <a class="va-link va-library__latest" hidden=""></a>
       </div>
-      <p class="text-xs text-fog2">No recordings yet — drop an audio file to analyze one.</p>
-    </aside>
+      <div class="va-library__notices"></div>
+      <div class="va-library__pick" hidden="" role="status"></div>
+      <div class="va-library__list">
+        <section class="va-empty">
+          <h2 class="va-empty__title">No recordings yet</h2>
+          <p class="va-empty__body">Add a recording to see its pitch, resonance and expressiveness against your bands.</p>
+          <button class="va-btn va-btn--primary" type="button">Upload a recording</button>
+          <p class="va-empty__note">Your recordings are sent to the vocal-analyzer server this page comes from, which analyzes and stores them.</p>
+        </section>
+      </div>
+    </section>
     <main class="dashboard-main" id="dashboard-main">
       <div class="player-bar" id="player-bar">
         <button aria-label="Close this recording — back to the library" class="icon-btn rounded-lg w-8 h-8 grid place-items-center shrink-0" id="close-session-btn" title="Close this recording" type="button">
@@ -447,13 +473,6 @@
             </div>
           </section>
         </div>
-      </div>
-      <div class="empty-state" id="empty-state" style="display: none;">
-        <h2>Studio</h2>
-        <p>Pick a recording from the library to see its pitch, resonance, and quality mapped on an interactive timeline — or analyze a new one.</p>
-        <button class="btn-amber rounded-xl px-6 py-2.5 cursor-pointer" id="empty-upload-btn">Upload audio file</button>
-        <p style="font-size:0.75rem; color:var(--fog-2);">or drop a file anywhere · WAV / MP3 / AIFF</p>
-        <p id="audio-privacy" style="font-size:0.75rem; color:var(--fog-2);">Your recordings are sent to the vocal-analyzer server this page comes from, which analyzes and stores them.</p>
       </div>
     </main>
   </div>

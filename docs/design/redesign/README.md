@@ -52,14 +52,15 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
-| ListRow | `.va-row`, *planned* | | `__value`, `__end`, `__progress` |
+| ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`) | | `__main`, `__name`, `__caption`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
 | LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` *planned* | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header`, *planned* | | title `.va-section` |
-| Segmented | `.va-seg`, *planned* | | `__btn` (`aria-pressed`) |
+| SearchField | `.va-search` (`role="search"`) | | `__input` |
+| Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
 | Select | `.va-select`, *planned* | | |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
@@ -69,6 +70,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Switch | `.va-switch` (`role="switch"`) | | `__status`; row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | UndoBar | `.va-undo` | | `__text`, `__life` |
+| WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 
 Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):
 

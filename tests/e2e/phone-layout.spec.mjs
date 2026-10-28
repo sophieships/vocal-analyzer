@@ -12,8 +12,8 @@ import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 
 // Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
-// running and at its recap, and Settings, at 375 and 390 px in both themes, with every route but
-// the Studio library also at 125% text size, and every route at 200%. In each state:
+// running and at its recap, and Settings, at 375 and 390 px in both themes, at 100, 125 and 200%
+// text size. In each state:
 // - the page does not scroll sideways;
 // - each primary action is inside the viewport and, scrolled to the middle of the viewport, is
 //   the element under its own centre rather than a sticky bar;
@@ -73,14 +73,16 @@ test.describe('phone layout of every route', () => {
     },
     {
       name: 'Studio library',
-      textSizes: [100, 200],
+      textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#studio`);
-        await expect(page.getByRole('complementary', { name: 'Recording library' }).getByRole('listitem')).toHaveCount(3);
+        await expect(page.getByRole('region', { name: 'Library' }).getByRole('listitem')).toHaveCount(3);
       },
       actions: page => [
-        button(page, 'Upload audio file'),
-        button(page, 'Compare A/B'),
+        button(page, 'Add recording'),
+        ['Search field', page.getByRole('searchbox', { name: 'Search recordings' })],
+        ...['All', 'Recordings', 'Practice'].map(name => [`${name} filter`, page.locator('#studio-library').getByRole('button', { name, exact: true })]),
+        button(page, 'Compare'),
         ['take-1.wav row', page.getByRole('button', { name: /^take-1\.wav / })],
         button(page, 'More actions for take-1.wav'),
       ],

@@ -1,12 +1,12 @@
 // The shared harness of the Studio jsdom cases (studio_app.mjs,
 // studio_app_upload.mjs, studio_app_delete.mjs): a fake server, the booted shell
-// with its undo-bar clock, rail and status-line readers, and the case runner.
+// with its undo-bar clock, library and status-line readers, and the case runner.
 
 import assert from "node:assert";
 
 import { VirtualConsole } from "jsdom";
 
-import { bootAppShell } from "./app-shell.mjs";
+import { bootAppShell, installClock } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { sessionPayload, summary } from "./studio_app_fixture.mjs";
 
@@ -101,8 +101,9 @@ export async function drain(rounds = 10) {
 }
 
 // `storage`: entries to seed into localStorage before the app runs, or
-// "throws" for a browser whose storage access throws (private mode).
-export async function boot(server, storage = {}, hash = "studio") {
+// "throws" for a browser whose storage access throws (private mode). `now`, when given,
+// is the time `new Date()` and Date.now() read in the page.
+export async function boot(server, storage = {}, hash = "studio", { now } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
@@ -116,6 +117,7 @@ export async function boot(server, storage = {}, hash = "studio") {
     url: "http://localhost/index.html#" + hash,
     virtualConsole,
     beforeParse(window) {
+      if (now) installClock(window, () => now);
       window.fetch = (input, init) => server.fetch(input, init);
       if (storage === "throws") {
         Object.defineProperty(window, "localStorage", {
@@ -201,22 +203,30 @@ export async function setHash(window, hash) {
 }
 
 export function libRow(doc, id) {
-  return doc.querySelector(`#studio-library .lib-row[data-session-id="${id}"]`);
+  return doc.querySelector(`#studio-library .va-row[data-session-id="${id}"]`);
+}
+// Opens a library row's ⋯ action sheet and picks the named action.
+export function rowAction(doc, row, label) {
+  row.querySelector(".va-row__end").click();
+  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')]
+    .find((button) => button.textContent === label);
+  assert.ok(item, `the action sheet offers ${label}`);
+  item.click();
 }
 // Deletes a session row through its ⋯ action sheet.
 export function deleteRow(doc, id) {
-  libRow(doc, id).querySelector(".lib-row-more").click();
-  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')]
-    .find((button) => button.textContent === "Delete recording");
-  assert.ok(item, "the action sheet offers Delete recording");
-  item.click();
+  rowAction(doc, libRow(doc, id), "Delete recording");
 }
 export function erroredRow(doc, id) {
-  return doc.querySelector(`#studio-library .lib-row-errored[data-errored-id="${id}"]`);
+  return doc.querySelector(`#studio-library .va-row[data-errored-id="${id}"]`);
 }
-export function pressedRows(doc) {
-  return Array.from(doc.querySelectorAll('#studio-library .lib-row-main[aria-pressed="true"]'))
-    .map((b) => b.closest(".lib-row").getAttribute("data-session-id"));
+// The session the reading page shows: [] on the library page, during compare, or when
+// no reading is loaded. The fixture's filename is `<id>.wav`.
+export function openSessions(doc) {
+  if (doc.getElementById("dashboard").dataset.studioPage !== "report") return [];
+  if (doc.getElementById("studio-compare")) return [];
+  if (doc.getElementById("main-content").classList.contains("hidden")) return [];
+  return [doc.getElementById("transport-title").textContent.replace(/\.wav$/, "")];
 }
 export function statusText(doc) {
   return doc.getElementById("status-text").textContent;

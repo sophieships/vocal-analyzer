@@ -85,6 +85,8 @@ function installShellStubs(window) {
     return 0;
   };
   window.cancelAnimationFrame = () => {};
+  // jsdom has no layout and does not implement scrolling the window.
+  window.scrollTo = () => {};
 }
 
 // Build the shell and resolve once the window's load event has fired, so every

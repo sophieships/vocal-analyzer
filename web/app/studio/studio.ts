@@ -347,8 +347,7 @@ import {openExplainSheet} from '../components/explain-sheet';
     });
   }
 
-  // Whether this viewer last left the full metric list open. Per device,
-  // like the library rail's collapse.
+  // Whether this viewer last left the full metric list open. Per device.
   var ALL_METRICS_OPEN_KEY = "va-studio-all-metrics-open";
 
   function renderBays(result: StudioReport) {

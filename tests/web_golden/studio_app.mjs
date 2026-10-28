@@ -1,5 +1,5 @@
-// jsdom harness for the Studio surface's app.ts wiring: the library rail, the
-// single-session detail pane, the errored-job Retry flows, the A/B
+// jsdom harness for the Studio surface's app.ts wiring: the library page, the
+// single-session reading, the errored-job Retry flows, the A/B
 // compare view, and the shell around them (routes, uploads and job events,
 // Whisper defaults, the live-take handoff), driven
 // through the booted shell the way a user drives them (row clicks, hash
@@ -9,6 +9,7 @@
 // Each case boots a fresh shell and self-asserts; see CASES at the bottom.
 // Uploading several files at once is in studio_app_upload.mjs.
 // Deleting behind the undo bar is in studio_app_delete.mjs.
+// The library's own states (empty, loading, search, weeks, rows) are in studio_library_states.mjs.
 
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
@@ -19,7 +20,7 @@ import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { erroredJob, FULL_RESULT, RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
 import {
-  FakeServer, TWO, boot, deleteRow, drain, erroredRow, libRow, operationError, pressedRows, requestBody, runCase,
+  FakeServer, TWO, boot, deleteRow, drain, erroredRow, libRow, operationError, openSessions, requestBody, runCase,
   setHash, statusIsError, statusText,
 } from "./studio_app_harness.mjs";
 import { sketchObjectUrls, sketchParams, sketchRow } from "./studio_sketch_fixture.mjs";
@@ -31,7 +32,6 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 const { authErrorMessage } = require(resolve(REPO_ROOT, "web/app/shared/auth-fetch.ts"));
 const compareLogic = require(resolve(REPO_ROOT, "web/app/studio/compare-logic.ts"));
-const recFormat = require(resolve(REPO_ROOT, "web/app/recordings-format.ts"));
 const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"));
 
 // A row click opens that session in the detail pane and marks it active;
@@ -39,24 +39,23 @@ const { HEADLINE_METRICS } = require(resolve(REPO_ROOT, "web/app/descriptors.ts"
 async function selectAndClose() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  assert.ok(libRow(doc, "s1"), "the rail renders inside the booted Studio shell");
+  assert.ok(libRow(doc, "s1"), "the library renders inside the booted Studio shell");
 
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  libRow(doc, "s1").querySelector(".va-row__main").click();
   await drain();
   assert.strictEqual(window.location.hash, "#studio/s1", "a row click routes to the session");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "the session is fetched");
-  assert.deepStrictEqual(pressedRows(doc), ["s1"], "the loaded session's row is marked active");
-  assert.ok(libRow(doc, "s1").classList.contains("on"));
-
+  assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading shows the loaded session");
+  
   doc.getElementById("close-session-btn").click();
   await drain();
-  assert.deepStrictEqual(pressedRows(doc), [], "closing the pane clears the active row");
+  assert.deepStrictEqual(openSessions(doc), [], "closing the reading returns to the library");
   assert.strictEqual(window.location.hash, "#studio", "closing drops the session deep link");
 }
 
 // Retry POSTs the analyze go-signal once (a double-click while the request is
 // outstanding is ignored), drops the row, and watches the re-queued job. The
-// rail refreshes when the job fails again, so the take returns to the group.
+// library refreshes when the job fails again, so the take returns as a failed row.
 async function retryThenFailAgain() {
   const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
   let openPost;
@@ -70,11 +69,11 @@ async function retryThenFailAgain() {
   });
   const { doc, sources } = await boot(server);
 
-  erroredRow(doc, "e1").querySelector(".lib-row-retry").click();
+  erroredRow(doc, "e1").querySelector(".va-row__retry").click();
   await drain();
-  assert.ok(erroredRow(doc, "e1").querySelector(".lib-row-retry").disabled, "Retry disables while in flight");
-  assert.ok(erroredRow(doc, "e1").querySelector(".lib-row-del").disabled, "Delete disables while in flight");
-  erroredRow(doc, "e1").querySelector(".lib-row-retry").dispatchEvent(new doc.defaultView.Event("click"));
+  assert.ok(erroredRow(doc, "e1").querySelector(".va-row__retry").disabled, "Retry disables while in flight");
+  assert.ok(erroredRow(doc, "e1").querySelector(".va-row__end").disabled, "⋯ disables while in flight");
+  erroredRow(doc, "e1").querySelector(".va-row__retry").dispatchEvent(new doc.defaultView.Event("click"));
   await drain();
   openPost();
   await drain();
@@ -88,11 +87,11 @@ async function retryThenFailAgain() {
   server.library = { items: [], errored: [erroredJob("e1")] };
   source.emit("error", JSON.stringify({ code: "ANALYSIS_FAILED", message: "boom again" }));
   await drain();
-  assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "a job error refreshes the rail");
-  assert.ok(erroredRow(doc, "e1"), "a retried job that fails again returns to Needs attention");
+  assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "a job error refreshes the library");
+  assert.ok(erroredRow(doc, "e1"), "a retried job that fails again returns as a failed row");
 }
 
-// When the retried job finishes, the rail refreshes and the take appears as a
+// When the retried job finishes, the library refreshes and the take appears as a
 // saved session.
 async function retryThenDone() {
   const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
@@ -102,19 +101,19 @@ async function retryThenDone() {
     return undefined;
   });
   const { doc, sources } = await boot(server);
-  erroredRow(doc, "e1").querySelector(".lib-row-retry").click();
+  erroredRow(doc, "e1").querySelector(".va-row__retry").click();
   await drain();
   const source = sources.find((s) => s.url.includes("/jobs/e1/events"));
   server.library = { items: [summary("e1", "2026-06-01T10:00:00Z")], errored: [] };
   source.emit("done", JSON.stringify({ job_id: "e1" }));
   await drain();
-  assert.ok(libRow(doc, "e1"), "a finished retry shows up as a saved session in the rail");
+  assert.ok(libRow(doc, "e1"), "a finished retry shows up as a saved session in the library");
   assert.strictEqual(erroredRow(doc, "e1"), null);
 }
 
 // A 409 saying the job is already on its way is not a failure: the row drops
 // and the job is watched. A 409 saying it already finished drops the row and
-// refreshes the rail without watching.
+// refreshes the library without watching.
 async function retryBenignConflicts() {
   for (const [status, watches] of [["queued", true], ["analyzing", true], ["transcribing", true], ["done", false]]) {
     const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
@@ -128,14 +127,14 @@ async function retryBenignConflicts() {
     // The conflict means the server no longer lists the job as errored.
     server.library = { items: [], errored: [] };
     const listsBefore = server.count("GET", "/api/v1/sessions");
-    erroredRow(doc, "e1").querySelector(".lib-row-retry").click();
+    erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
     assert.strictEqual(erroredRow(doc, "e1"), null, `a ${status} conflict drops the row`);
     assert.ok(!statusIsError(doc), `a ${status} conflict is not reported as a failure`);
     const watched = sources.some((s) => s.url.includes("/jobs/e1/events"));
     assert.strictEqual(watched, watches, `a ${status} conflict ${watches ? "watches" : "does not watch"} the job`);
     if (!watches) {
-      assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "an already-done job refreshes the rail");
+      assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "an already-done job refreshes the library");
     }
   }
 }
@@ -154,27 +153,32 @@ async function retryFailures() {
       return undefined;
     });
     const { doc } = await boot(server);
-    erroredRow(doc, "e1").querySelector(".lib-row-retry").click();
+    erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
     assert.ok(erroredRow(doc, "e1"), "a refused retry keeps the row");
-    assert.ok(!erroredRow(doc, "e1").querySelector(".lib-row-retry").disabled, "the row's controls re-enable");
+    assert.ok(!erroredRow(doc, "e1").querySelector(".va-row__retry").disabled, "the row's controls re-enable");
     assert.ok(statusIsError(doc), "the refusal is reported as an error");
     assert.ok(statusText(doc).includes(reason), `the status carries the reason: ${statusText(doc)}`);
-    erroredRow(doc, "e1").querySelector(".lib-row-retry").click();
+    erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
     assert.strictEqual(server.count("POST", "/api/v1/jobs/e1/analyze"), 2, "the row can be retried again");
   }
 }
 
-// The rail's Compare button deep-links to #studio/<a>/vs/<b>; the route opens
+// The library's Compare picks two rows, then Compare these deep-links to #studio/<a>/vs/<b>; the route opens
 // the compare view from one fetch per take, and the view carries each take's
 // stored contour. Deleting one of the two takes tears the view down.
-async function compareFromRailThenDeleteHalf() {
+async function compareFromLibraryThenDeleteHalf() {
   const server = new FakeServer(TWO);
   const { window, doc, canvasCalls } = await boot(server);
-  const button = Array.from(doc.querySelectorAll("#studio-library .lib-compare-slot button"))[0];
-  assert.ok(button, "two takes offer a Compare button");
-  button.click();
+  const button = (label) => [...doc.querySelectorAll("#studio-library button")].find((b) => b.textContent === label);
+  assert.ok(button("Compare"), "two takes offer a Compare button");
+  button("Compare").click();
+  libRow(doc, "s1").querySelector(".va-row__main").click();
+  libRow(doc, "s2").querySelector(".va-row__main").click();
+  await drain();
+  assert.strictEqual(window.location.hash, "#studio", "picking rows opens nothing yet");
+  button("Compare these").click();
   await drain();
   const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#studio\//, ""));
   assert.ok(pair, `the Compare button routes to a compare deep link (${window.location.hash})`);
@@ -182,7 +186,7 @@ async function compareFromRailThenDeleteHalf() {
   assert.ok(doc.getElementById("studio-compare"), "the compare view mounts");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1, "one fetch per take");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "one fetch per take");
-  assert.deepStrictEqual(pressedRows(doc), [], "no single session is marked open during compare");
+  assert.deepStrictEqual(openSessions(doc), [], "no single session is marked open during compare");
 
   const overlayButton = doc.querySelector('#studio-compare [aria-controls="cmp-overlay-panel"]');
   const before = canvasCalls.lineTo || 0;
@@ -215,7 +219,7 @@ async function compareRouteAway() {
   assert.strictEqual(doc.getElementById("studio-compare"), null, "leaving the route tears compare down");
   await setHash(window, "studio/s2");
   assert.strictEqual(doc.getElementById("studio-compare"), null);
-  assert.deepStrictEqual(pressedRows(doc), ["s2"], "a plain session link opens that session");
+  assert.deepStrictEqual(openSessions(doc), ["s2"], "a plain session link opens that session");
 }
 
 // Route changes and session loads share one load generation: only a real
@@ -229,7 +233,7 @@ async function loadGenerations() {
   await setHash(booted.window, "home");
   server.release("s1");
   await drain();
-  assert.deepStrictEqual(pressedRows(booted.doc), ["s1"], "a bare route change keeps the pending load");
+  assert.deepStrictEqual(openSessions(booted.doc), ["s1"], "a bare route change keeps the pending load");
 
   // A -> B -> A before B resolves: B's late response must not replace A.
   server = new FakeServer(TWO);
@@ -240,7 +244,7 @@ async function loadGenerations() {
   await setHash(booted.window, "studio/s1");
   server.release("s2");
   await drain();
-  assert.deepStrictEqual(pressedRows(booted.doc), ["s1"], "returning to the open session cancels the pending one");
+  assert.deepStrictEqual(openSessions(booted.doc), ["s1"], "returning to the open session cancels the pending one");
 
   // Opening compare supersedes a pending single-session load.
   server = new FakeServer(TWO);
@@ -251,20 +255,12 @@ async function loadGenerations() {
   server.release("s1");
   await drain();
   assert.ok(booted.doc.getElementById("studio-compare"), "compare stays open");
-  assert.deepStrictEqual(pressedRows(booted.doc), [], "the superseded session does not load");
+  assert.deepStrictEqual(openSessions(booted.doc), [], "the superseded session does not load");
 }
 
 
-function rail(doc) {
-  return doc.getElementById("studio-library");
-}
-function railRows(doc) {
-  return Array.from(rail(doc).querySelectorAll(".lib-row[data-session-id]"))
-    .map((r) => r.getAttribute("data-session-id"));
-}
-function compareButton(doc) {
-  return rail(doc).querySelector(".lib-compare-slot button");
-}
+// ── app.ts shell wiring ─────────────────────────────────────────────────────
+
 function storageEntries(window) {
   const entries = {};
   for (let i = 0; i < window.localStorage.length; i += 1) {
@@ -274,118 +270,9 @@ function storageEntries(window) {
   return entries;
 }
 
-// Rail rows use Home's recording-card wording (the shared recordings-format
-// module): name, then date · duration · median pitch; a live take reads as a
-// live session. Each row's delete control names its row for screen readers.
-async function railRowsReadLikeHome() {
-  const live = { ...summary("live1", "2026-06-03T09:30:00Z"), filename: "realtime-session.wav", duration_seconds: 75.4, headlines: { f0: 201.6 } };
-  const plain = { ...summary("s1", "2026-06-02T10:00:00Z"), label: "Morning glide", headlines: {} };
-  const server = new FakeServer({ items: [live, plain] });
-  const { doc } = await boot(server);
-  for (const session of [live, plain]) {
-    const row = rail(doc).querySelector(`.lib-row[data-session-id="${session.id}"]`);
-    const [nameEl, metaEl] = row.querySelectorAll(".lib-row-main span");
-    const name = recFormat.displayName(session);
-    const meta = [
-      recFormat.dateLabel(session.timestamp),
-      recFormat.clock(session.duration_seconds),
-      recFormat.medianHz(session.headlines.f0),
-    ].filter(Boolean).join(" · ");
-    assert.strictEqual(nameEl.textContent, name, "the row name matches Home's wording");
-    assert.strictEqual(metaEl.textContent, meta, "the row meta matches Home's wording");
-    const more = row.querySelector(".lib-row-more");
-    assert.strictEqual(more.getAttribute("aria-label"), `More actions for ${name}`, "the ⋯ control names its row");
-  }
-  assert.strictEqual(recFormat.displayName(live), "Live session", "fixture sanity: a live take");
+function libraryPage(doc) {
+  return doc.getElementById("dashboard").dataset.studioPage === "library";
 }
-
-// Hiding the rail folds it to one re-opener that announces its state; the
-// choice survives a reload on the same device; storage that throws leaves the
-// rail visible.
-async function railCollapse() {
-  const server = new FakeServer(TWO);
-  const first = await boot(server);
-  const hide = rail(first.doc).querySelector('button[aria-expanded="true"]');
-  assert.ok(hide, "the open rail has a collapse toggle that reports expanded");
-  hide.click();
-  await drain();
-  assert.ok(rail(first.doc).classList.contains("collapsed"), "the rail collapses");
-  assert.deepStrictEqual(railRows(first.doc), [], "a collapsed rail shows no rows");
-  const buttons = rail(first.doc).querySelectorAll("button");
-  assert.strictEqual(buttons.length, 1, "a collapsed rail is a single re-opener");
-  assert.strictEqual(buttons[0].getAttribute("aria-expanded"), "false", "the re-opener reports collapsed");
-
-  const reloaded = await boot(new FakeServer(TWO), storageEntries(first.window));
-  assert.ok(rail(reloaded.doc).classList.contains("collapsed"), "the collapse survives a reload");
-  rail(reloaded.doc).querySelector('button[aria-expanded="false"]').click();
-  await drain();
-  assert.ok(!rail(reloaded.doc).classList.contains("collapsed"), "the re-opener expands the rail");
-  assert.deepStrictEqual(railRows(reloaded.doc), ["s1", "s2"], "the rows come back");
-
-  const again = await boot(new FakeServer(TWO), storageEntries(reloaded.window));
-  assert.ok(!rail(again.doc).classList.contains("collapsed"), "expanding is remembered too");
-
-  const privateMode = await boot(new FakeServer(TWO), "throws");
-  assert.ok(!rail(privateMode.doc).classList.contains("collapsed"), "throwing storage defaults to visible");
-  assert.deepStrictEqual(railRows(privateMode.doc), ["s1", "s2"]);
-  rail(privateMode.doc).querySelector('button[aria-expanded="true"]').click();
-  await drain();
-  assert.ok(rail(privateMode.doc).classList.contains("collapsed"), "collapsing still works without storage");
-}
-
-// A failed first load shows an error with a Retry, never the empty-library
-// message; Retry loads the list once the server answers.
-async function railFirstLoadFailure() {
-  const empty = await boot(new FakeServer({ items: [] }));
-  const emptyText = rail(empty.doc).textContent;
-
-  const server = new FakeServer(new Error("network down"));
-  const { doc } = await boot(server);
-  assert.deepStrictEqual(railRows(doc), []);
-  assert.notStrictEqual(rail(doc).textContent, emptyText, "a failed load does not read as an empty library");
-  const retry = Array.from(rail(doc).querySelectorAll("button")).find((b) => !b.hasAttribute("aria-expanded"));
-  assert.ok(retry, "a failed first load offers Retry");
-  server.library = TWO;
-  retry.click();
-  await drain();
-  assert.deepStrictEqual(railRows(doc), ["s1", "s2"], "Retry loads the library");
-}
-
-// The Compare button appears only when compare-logic finds a real pair for the
-// open (or newest) take, and a selection change updates it without rebuilding
-// the rows, so keyboard focus stays on the clicked row.
-async function railCompareGating() {
-  const single = await boot(new FakeServer({ items: [summary("s1", "2026-06-02T10:00:00Z")] }));
-  assert.strictEqual(compareButton(single.doc), null, "one take offers no Compare");
-
-  const sessions = [summary("s1", "2026-06-02T10:00:00Z"), summary("s2", "2026-06-01T10:00:00Z")];
-  const server = new FakeServer({ items: sessions });
-  const { window, doc } = await boot(server);
-  assert.ok(compareButton(doc), "two takes offer Compare");
-  assert.ok(compareLogic.suggestPair(sessions, null), "fixture sanity: the newest take has a pair");
-  assert.strictEqual(compareLogic.suggestPair(sessions, "s2"), null, "fixture sanity: the oldest take has none");
-
-  const oldest = rail(doc).querySelector('.lib-row[data-session-id="s2"] .lib-row-main');
-  oldest.focus();
-  oldest.click();
-  await drain();
-  assert.deepStrictEqual(pressedRows(doc), ["s2"]);
-  assert.strictEqual(compareButton(doc), null, "opening the oldest take removes Compare");
-  assert.strictEqual(doc.activeElement, oldest, "the clicked row keeps keyboard focus");
-  assert.ok(oldest.isConnected, "the row was not rebuilt");
-
-  const newest = rail(doc).querySelector('.lib-row[data-session-id="s1"] .lib-row-main');
-  newest.click();
-  await drain();
-  assert.ok(compareButton(doc), "opening the newest take offers Compare again");
-  compareButton(doc).click();
-  await drain();
-  const expected = compareLogic.suggestPair(sessions, "s1");
-  assert.strictEqual(window.location.hash, "#" + compareLogic.compareArg(expected.aId, expected.bId),
-    "Compare routes to the suggested pair for the open take");
-}
-
-// ── app.ts shell wiring ─────────────────────────────────────────────────────
 
 function hidden(element) {
   for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
@@ -403,7 +290,7 @@ async function routesAndCustomize() {
   const customize = doc.getElementById("home-customize-btn");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0,
     "#studio alone loads no session");
-  assert.ok(!hidden(doc.getElementById("empty-state")), "the default state shows");
+  assert.ok(libraryPage(doc), "#studio shows the library page");
   assert.ok(hidden(customize), "Customize is hidden on Studio");
 
   await setHash(window, "studio/s1");
@@ -415,7 +302,7 @@ async function routesAndCustomize() {
   assert.strictEqual(window.location.hash, "#studio");
   assert.strictEqual(window.history.length, entries, "closing adds no history entry");
   assert.ok(hidden(doc.getElementById("main-content")), "closing hides the session");
-  assert.ok(!hidden(doc.getElementById("empty-state")), "closing shows the default state");
+  assert.ok(libraryPage(doc), "closing shows the library page");
 
   await setHash(window, "home");
   assert.ok(hidden(customize), "Done is hidden on Home");
@@ -424,9 +311,9 @@ async function routesAndCustomize() {
 }
 
 // A session added on another surface in this tab (a backup import in
-// Settings) shows in the rail on returning to Studio. Moving between sessions
+// Settings) shows in the library on returning to Studio. Moving between sessions
 // inside Studio does not reload the list.
-async function railReloadsOnReturn() {
+async function libraryReloadsOnReturn() {
   const server = new FakeServer({ items: [summary("s2", "2026-06-01T10:00:00Z")] });
   const { window, doc } = await boot(server);
   assert.ok(libRow(doc, "s2"));
@@ -438,7 +325,7 @@ async function railReloadsOnReturn() {
   assert.ok(libRow(doc, "s1"), "the imported session shows on returning to Studio");
 
   const lists = server.count("GET", "/api/v1/sessions");
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  libRow(doc, "s1").querySelector(".va-row__main").click();
   await drain();
   assert.strictEqual(window.location.hash, "#studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions"), lists, "opening a session keeps the loaded list");
@@ -446,16 +333,16 @@ async function railReloadsOnReturn() {
 
 // A reload that finds the same sessions keeps the rows, so the row the reader focused
 // keeps focus.
-async function railKeepsFocusOnSameList() {
+async function libraryKeepsFocusOnSameList() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  libRow(doc, "s1").querySelector(".lib-row-main").focus();
+  libRow(doc, "s1").querySelector(".va-row__main").focus();
 
   const lists = server.count("GET", "/api/v1/sessions");
   await setHash(window, "settings");
   await setHash(window, "studio");
   assert.ok(server.count("GET", "/api/v1/sessions") > lists, "returning to Studio reloads the library");
-  assert.strictEqual(doc.activeElement?.closest(".lib-row")?.getAttribute("data-session-id"), "s1",
+  assert.strictEqual(doc.activeElement?.closest(".va-row")?.getAttribute("data-session-id"), "s1",
     "the focused row keeps focus");
 }
 
@@ -468,7 +355,7 @@ async function backClosesReport() {
     return undefined;
   });
   const { window, doc, sources } = await boot(server);
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  libRow(doc, "s1").querySelector(".va-row__main").click();
   await drain();
   assert.ok(!hidden(doc.getElementById("main-content")), "the row opens its report");
 
@@ -476,15 +363,15 @@ async function backClosesReport() {
   await drain();
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(hidden(doc.getElementById("main-content")), "Back hides the report");
-  assert.ok(!hidden(doc.getElementById("empty-state")), "Back shows the library's default state");
-  assert.deepStrictEqual(pressedRows(doc), [], "Back clears the active row");
+  assert.ok(libraryPage(doc), "Back shows the library page");
+  assert.deepStrictEqual(openSessions(doc), [], "Back closes the reading");
 
   await setHash(window, "studio/s2");
-  assert.deepStrictEqual(pressedRows(doc), ["s2"], "a session opens again after Back");
+  assert.deepStrictEqual(openSessions(doc), ["s2"], "a session opens again after Back");
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
   assert.strictEqual(window.location.hash, "#studio", "the upload drops the open session's link");
-  assert.deepStrictEqual(pressedRows(doc), [], "the upload closes the open session");
+  assert.deepStrictEqual(openSessions(doc), [], "the upload closes the open session");
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"], "the upload's job is followed");
   assert.strictEqual(statusText(doc), "Recording saved. Waiting for the analyzer to start…");
   assert.ok(!hidden(doc.getElementById("loading-bar")), "the upload shows its progress bar");
@@ -545,7 +432,7 @@ async function deepLinkBoot() {
   const { doc } = await boot(server, {}, "studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
   assert.strictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
-  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
 }
 
 // A load that resolves after the user closed the session does not paint.
@@ -561,7 +448,7 @@ async function closeCancelsPendingLoad() {
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(hidden(doc.getElementById("main-content")), "the late session stays hidden");
   assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
-  assert.deepStrictEqual(pressedRows(doc), []);
+  assert.deepStrictEqual(openSessions(doc), []);
 }
 
 // Phrase-consistency chips render with a banded result and clear on close.
@@ -680,11 +567,11 @@ async function runtimeDownloadAsksFirst() {
   await drain();
   assert.ok(notice(), "an upload asks first");
   assert.strictEqual(window.location.hash, "#studio/s1", "the open report stays open while Studio asks");
-  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
   await answer("Not now");
   assert.strictEqual(notice(), null);
   assert.strictEqual(window.location.hash, "#studio/s1", "a declined upload keeps the open report");
-  assert.deepStrictEqual(pressedRows(doc), ["s1"]);
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
 
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
@@ -707,18 +594,18 @@ async function reportAsksBeforeRuntimeDownload() {
   const region = (name) => doc.querySelector(`[aria-label="${name}"]`);
   const button = (name, label) => [...region(name).querySelectorAll("button")].find((b) => b.textContent === label);
 
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  libRow(doc, "s1").querySelector(".va-row__main").click();
   await drain();
   assert.ok(pane.contains(region("Analysis runtime download")), "opening a report asks in the detail pane");
   assert.ok(button("Analysis runtime download", "Download and open"));
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "the report is not fetched before the answer");
-  assert.strictEqual(doc.getElementById("empty-state").style.display, "none");
+  assert.ok(!libraryPage(doc), "the library page gives way to the question");
 
-  // Back while the question waits restores the empty state; opening the report again asks again.
+  // Back while the question waits returns to the library; opening the report again asks again.
   await setHash(window, "studio");
   assert.strictEqual(region("Analysis runtime download"), null);
-  assert.strictEqual(doc.getElementById("empty-state").style.display, "");
-  libRow(doc, "s1").querySelector(".lib-row-main").click();
+  assert.ok(libraryPage(doc), "the library page shows again");
+  libRow(doc, "s1").querySelector(".va-row__main").click();
   await drain();
   assert.ok(pane.contains(region("Analysis runtime download")), "the waiting question shows again");
   assert.strictEqual(doc.activeElement, button("Analysis runtime download", "Download and open"));
@@ -733,7 +620,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.ok(libRow(doc, "s2"), "the library stays");
 
   // Another row asks again, in place of the declined message.
-  libRow(doc, "s2").querySelector(".lib-row-main").click();
+  libRow(doc, "s2").querySelector(".va-row__main").click();
   await drain();
   assert.strictEqual(window.location.hash, "#studio/s2");
   assert.strictEqual(region("Report not opened"), null);
@@ -748,7 +635,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s2"), 1, "the agreed report is fetched");
   assert.strictEqual(region("Report not opened"), null);
   assert.ok(!doc.getElementById("player-bar").classList.contains("hidden"), "the report shows");
-  assert.deepStrictEqual(pressedRows(doc), ["s2"]);
+  assert.deepStrictEqual(openSessions(doc), ["s2"]);
 
   // The runtime installed: opening a report and a compare asks nothing.
   size = 0;
@@ -943,21 +830,17 @@ async function hearItSideUnavailable() {
 }
 
 const CASES = {
-  "rail-rows-read-like-home": railRowsReadLikeHome,
-  "rail-collapse": railCollapse,
-  "rail-first-load-failure": railFirstLoadFailure,
-  "rail-compare-gating": railCompareGating,
-  "rail-reloads-on-return": railReloadsOnReturn,
+  "library-reloads-on-return": libraryReloadsOnReturn,
   "select-and-close": selectAndClose,
   "retry-then-fail-again": retryThenFailAgain,
   "retry-then-done": retryThenDone,
   "retry-benign-conflicts": retryBenignConflicts,
   "retry-failures": retryFailures,
-  "compare-from-rail-then-delete-half": compareFromRailThenDeleteHalf,
+  "compare-from-library-then-delete-half": compareFromLibraryThenDeleteHalf,
   "compare-route-away": compareRouteAway,
   "load-generations": loadGenerations,
   "routes-and-customize": routesAndCustomize,
-  "rail-keeps-focus-on-same-list": railKeepsFocusOnSameList,
+  "library-keeps-focus-on-same-list": libraryKeepsFocusOnSameList,
   "back-closes-report": backClosesReport,
   "deep-link-boot": deepLinkBoot,
   "report-hierarchy": reportHierarchy,
