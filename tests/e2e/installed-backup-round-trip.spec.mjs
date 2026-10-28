@@ -11,7 +11,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
@@ -87,6 +87,7 @@ test('a backup goes from the browser version to the installed app and back', asy
   const fromInstalled = await request.get(`${installed}/api/v1/backup`);
   expect(fromInstalled.status()).toBe(200);
   const context = await browser.newContext();
+  await context.addInitScript(skipFirstRun);
   const fresh = await context.newPage();
   await fresh.goto(`${process.env.E2E_ORIGIN}#settings`);
   await fresh.getByLabel('Backup file').setInputFiles({ name: 'installed.vab', mimeType: 'application/octet-stream', buffer: await fromInstalled.body() });

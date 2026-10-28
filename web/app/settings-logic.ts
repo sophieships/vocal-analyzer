@@ -1,5 +1,5 @@
 import * as validators from './application/validators.js';
-import { validateSettings } from './application/contracts';
+import { validateSettings, type Contracts } from './application/contracts';
 import { bandWidthSt } from './band-status';
 
 export interface Band { low: number; high: number }
@@ -229,4 +229,11 @@ export function backendAvailability(capabilities: unknown, backendValue: unknown
     ? keyAvailable("faster_whisper") || keyAvailable("mlx")
     : keyAvailable(key);
   return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };
+}
+
+/** A profile as a radio option: its name, and its pitch band to start or that it has none (Settings and first run). */
+export function profileOption(profile: Contracts['Profiles']['profiles'][number]) {
+  const pitch = profile.target_bands.pitch;
+  return { value: profile.key, label: profile.display_name,
+    caption: pitch ? `Pitch band ${pitch.low}–${pitch.high} Hz to start.` : 'No bands, just your numbers over time.' };
 }

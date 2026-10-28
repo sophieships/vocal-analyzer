@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { ROOT } from '../release-fixture.mjs';
 import { SPEECH_WAV, analyze } from './studio.mjs';
 

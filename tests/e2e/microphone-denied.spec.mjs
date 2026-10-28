@@ -1,7 +1,7 @@
 // Practice when the browser refuses the microphone, as after the user denies the permission
 // prompt (#582 row 6). The release's fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs). WebKit skips: Playwright's WebKit has no fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { deniedMicrophone } from './browsers.mjs';
 import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
 

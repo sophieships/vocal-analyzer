@@ -1,7 +1,7 @@
 // While Practice records, the live dot pulses a mint ring: its animation grows a box-shadow and
 // fades it, and the dot itself keeps its size (#980). The take runs on the fixture runtime's
 // stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';

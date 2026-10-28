@@ -4,6 +4,9 @@ import { patchSurfaceDisplays, prefs, type PrefsStore } from './prefs';
 
 export type GenderMode = 'inherit' | 'on' | 'off';
 
+/** The caption under every Gender coding switch for the default: Settings' Display and first run's step 2. */
+export const GENDER_CODING_CAPTION = 'Draws the typical ranges for voices heard as masculine, androgynous and feminine faintly under your bands, to compare against, never as a verdict.';
+
 export function resolve(overrideMode: string | null | undefined, globalOn: boolean | null | undefined) {
   if (overrideMode === 'on') return true;
   if (overrideMode === 'off') return false;

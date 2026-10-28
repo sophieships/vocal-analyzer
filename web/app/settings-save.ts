@@ -1,6 +1,7 @@
 // Saving one Settings control (SETTINGS.md "Save model"): the change shows at once, its status
 // sits beside the control, and a failed save puts the control back and says what is in effect.
 import * as authApi from './shared/auth-fetch';
+import { application } from './application/bootstrap';
 import { ApplicationError } from './application/contracts';
 import type { SaveStatus } from './components/save-status';
 import { prefs, type PreferencesPatch } from './prefs';
@@ -43,4 +44,9 @@ export function patchPreferences(body: PreferencesPatch) {
     if (!(error instanceof ApplicationError && error.code === 'PREFERENCES_CONFLICT')) throw error;
     return prefs.reload().then(() => prefs.patch(body));
   });
+}
+
+/** Saves the goal profile, which also marks it chosen: Settings' profile radio and first run both save through here. */
+export function saveGoalProfile(key: string) {
+  return application.updateConfig({ goal_profile: key });
 }

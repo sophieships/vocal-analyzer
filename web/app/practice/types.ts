@@ -45,7 +45,7 @@ export interface PracticeState {
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
-  goalProfile?: string; goalProfileChosen?: boolean; lastSummary?: Recap | null;
+  goalProfile?: string; lastSummary?: Recap | null;
 }
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
@@ -127,9 +127,6 @@ export interface PracticeUI {
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
   loader: HTMLDivElement;
-  goalChoice: HTMLElement;
-  goalChoiceButtons: HTMLDivElement;
-  goalChoiceError: HTMLParagraphElement;
   recapPanel: HTMLDivElement;
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;

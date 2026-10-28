@@ -152,13 +152,3 @@ export function buildTraceSection(ui: PracticeUI) {
     })(),
   ] });
 }
-
-export function buildGoalChoice(ui: PracticeUI) {
-  ui.goalChoice = el("section", { class: "max-w-[1180px] mx-auto px-6 pt-8 pb-8", style: "display:none",
-    attrs: { "aria-labelledby": "practice-goal-heading" }, children: [
-      el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Choose your goal",
-        attrs: { id: "practice-goal-heading" } }),
-      ui.goalChoiceButtons = el("div", { class: "flex flex-wrap gap-3 mt-5" }),
-      ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
-    ] });
-}
