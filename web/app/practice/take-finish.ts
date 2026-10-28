@@ -159,6 +159,7 @@ function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercis
     surface.slots.recapHeadline.append(...(nodes?.headline || []));
     surface.slots.recapNumbers.append(...(nodes?.numbers || []));
     surface.slots.recapAfterNumbers.append(...(nodes?.afterNumbers || []));
+    surface.slots.recapDecision.append(...(nodes?.decision || []));
   }
 }
 

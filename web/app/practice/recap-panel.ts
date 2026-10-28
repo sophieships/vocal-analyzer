@@ -1,8 +1,9 @@
 /*
  * The recap that replaces the gauges after Stop (PRACTICE.md decision 11; S10–S12). Read order is
  * decision order: the take, Listen back first with the player, the Rating (recap-rating.ts), and
- * once rated or skipped, the numbers in the Rating's place; then the action bar's Discard and
- * Save and analyze. It takes focus when Review the take opens it after an interruption.
+ * once rated or skipped, the numbers in the Rating's place; then the next take's target (#932) and
+ * the action bar's Discard and Save and analyze. It takes focus when Review the take opens it after
+ * an interruption.
  */
 import { actionBar } from '../components/action-bar';
 import { takePlayer } from '../components/take-player';
@@ -43,6 +44,8 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
     ui.takeQualityNote,
     ui.recapHeadline = el('div'),
     ui.ratingBlock,
+    // The next take's target, with Keep before the reveal: beside the Save it applies to.
+    ui.recapDecision = el('div'),
     ui.summaryActions,
     ui.saveHint,
     ui.saveError,

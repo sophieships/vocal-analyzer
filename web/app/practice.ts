@@ -147,7 +147,7 @@ function build() {
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
-    recapAfterNumbers: ui.recapAfterNumbers, asideFooter: el("div"), main,
+    recapAfterNumbers: ui.recapAfterNumbers, recapDecision: ui.recapDecision, asideFooter: el("div"), main,
   };
   main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
   view.append(main, ui.transport.root);

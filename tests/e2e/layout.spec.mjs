@@ -1,8 +1,8 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
-// Glance and Blind displays, disabled ghost buttons, keyboard access to Home's upload control, and
-// the phone folds of Home and the Studio reading. shell-layout.spec.mjs covers the header and the
-// tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against the assembled
-// browser release (see README.md).
+// Glance and Blind displays and its aside's alignment, disabled ghost buttons, keyboard access to
+// Home's upload control, and the phone folds of Home and the Studio reading. shell-layout.spec.mjs
+// covers the header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs
+// against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
 import { assembleRelease, chooseFeminineReference, site } from './releases.mjs';
 import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
@@ -164,6 +164,24 @@ test('at phone width the Home trend chart labels are at least 11 px', async ({ p
     .map(text => parseFloat(getComputedStyle(text).fontSize) * text.getScreenCTM().a)));
   await expect.poll(smallestLabel).toBeGreaterThanOrEqual(11);
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
+});
+
+// At desktop width the aside beside the stage starts at the stage's top and is only as tall as its
+// content, and it names the goal band apart from this exercise's target (#954, X04).
+test('at desktop width the Practice aside is top-aligned and names the goal band beside the exercise target', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openPractice(page);
+  await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('chant');
+  const aside = page.locator('#practice-view aside');
+  const band = await page.locator('#practice-view .va-target-line__value').textContent();
+  expect(band).toMatch(/^\d+–\d+ Hz$/);
+  // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
+  await expect(aside).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
+  const box = await aside.boundingBox();
+  expect(Math.abs(box.y - stage.y)).toBeLessThanOrEqual(1);
+  expect(box.height).toBeLessThan(stage.height - 1);
 });
 
 // The "Today's session" pill carries the plan's title. At phone width with 200% text it wraps

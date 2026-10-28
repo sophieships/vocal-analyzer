@@ -117,6 +117,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   surface.slots.recapHeadline.replaceChildren();
   surface.slots.recapNumbers.replaceChildren();
   surface.slots.recapAfterNumbers.replaceChildren();
+  surface.slots.recapDecision.replaceChildren();
   registry.call('onReset', state);
 }
 

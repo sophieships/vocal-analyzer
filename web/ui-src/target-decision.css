@@ -1,0 +1,43 @@
+/*
+ * The recap's step results and target decision (#932): the cents lines of each step, and the line
+ * that says where the next take's target goes with its actions (Keep today's target, the starting
+ * target's two choices). Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  .va-step-results {
+    display: grid;
+    gap: var(--space-4);
+  }
+  .va-step-results__step {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-step-results__name {
+    color: var(--text-2);
+    font: var(--text-label);
+  }
+  .va-step-results__line {
+    color: var(--text-1);
+    font: var(--text-caption);
+  }
+  .va-target-decision {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-target-decision[hidden] {
+    display: none;
+  }
+  .va-target-decision__line {
+    color: var(--text-1);
+    font: var(--text-body);
+  }
+  /* Focus lands on the line when a press replaces the button that had it; the line is not a control. */
+  .va-target-decision__line:focus {
+    outline: none;
+  }
+  .va-target-decision__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}

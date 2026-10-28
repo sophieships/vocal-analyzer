@@ -50,11 +50,14 @@ preferences. Settings drops it when it saves a band edit and keeps the anchor.
 
 - A proposed step is written in `onSaved` only, after re-checking that the live goal band and the
   exercise list's anchor still match the take's frozen context. A change is reported and nothing
-  is written. Discard and **Keep today's target** write nothing.
+  is written. Discard and **Keep today's target** write nothing. Keep shows before the rating for
+  every take whose context could step (stepping kind, pitch target, a saved or recording-derived
+  anchor, a goal band), so pressing it reveals nothing about the outcome.
 - With source `default`, nothing steps. A usable take offers the measured median
   (`anchor · 2^(median/1200)`, 0.1 Hz); accepting writes it at once with itself as initial anchor.
 - **Use my recordings** writes the override without `anchor` and `step_context` (the band stays,
-  or the override goes when there is none) and cancels a pending step.
+  or the override goes when there is none) and cancels a pending step; a recap that shows the step
+  then says the next target is not moved.
 - After a write the module reloads the exercise list and locks Start until the list carries the
   written anchor (or no saved anchor after a reset); a failed reload offers **Retry**.
 - A failed write keeps the last confirmed target and offers **Retry**.

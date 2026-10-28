@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deferred, drain } from './practice-registry-fixture.mjs';
-import { aside, library, numbers, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { aside, decision, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 // Constant Pitch scores within ±115 cents; the goal band is 165–255 Hz.
 const corridor = (anchor, pitch = { anchor }) =>
@@ -30,7 +30,7 @@ test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and 
   const first = await setup(t, corridor(150));
   await qualifyingTake(first, 'take-1');
   await reveal(first);
-  assert.match(numbers(first), /Next take: target steps up to 154\.4 Hz when you save/);
+  assert.match(decision(first), /Next take: target steps up to 154\.4 Hz when you save/);
   first.library = library(154.4, 'saved');
   await first.click(first.hooks.ui.saveBtn);
   await drain();
@@ -46,7 +46,7 @@ test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and 
   sing(second, [150, -100, true]);
   await second.stop('take-2');
   await reveal(second);
-  assert.match(numbers(second), /Next take: target steps down to 150 Hz when you save/);
+  assert.match(decision(second), /Next take: target steps down to 150 Hz when you save/);
   second.library = library(150, 'saved');
   await second.click(second.hooks.ui.saveBtn);
   await drain();
@@ -60,10 +60,10 @@ test('a band edit during the recap cancels the pending step', async t => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
-  assert.match(numbers(c), /Next take: target steps up to 185\.3 Hz when you save/);
+  assert.match(decision(c), /Next take: target steps up to 185\.3 Hz when you save/);
   await c.M.prefs.patch({ target_overrides: { pitch: { low: 210, high: 270 } } });
   await drain();
-  assert.match(numbers(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
+  assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 210, high: 270 } } }]);
