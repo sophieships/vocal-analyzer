@@ -238,24 +238,24 @@ function closeSession() {
   }
 }
 
-// The delete is deferred behind the undo bar (pending-deletes.ts): the row
-// leaves the rail at once, the open reading closes, and the delete is sent
-// when the bar expires. Undo brings the row back and reopens the reading.
+// The delete is deferred behind the undo bar (pending-deletes.ts), which stands
+// in the row's place; the open reading closes, and the delete is sent when the
+// bar expires. Undo brings the row back and reopens the reading.
 function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: string}) {
   const wasOpen = currentSessionId === sessionId;
   const label = studioLibrary.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');
   pendingDeletes.defer({
     keys: ['session:' + sessionId],
     label,
+    inRow: studioLibrary.undoInRow(sessionId),
     hide() {
-      const at = studioLibrary.indexOf(sessionId);
       if (wasOpen) closeSession();
-      if (compare && compare.involves(sessionId)) {
+      if (compare.involves(sessionId)) {
         exitCompare();
         closeSession();
       }
       studioLibrary.removeLocal(sessionId);
-      pendingDeletes.focusRowAt(studioLibrary.rows(), at);
+      pendingDeletes.focusUndo();
     },
     commit: () => application.deleteSession(sessionId),
     restore() {
@@ -681,13 +681,12 @@ function openSession(sessionId: string) {
 
 
 function exitCompare() {
-  const wasActive = !!compareState
-    || !!(compare && compare.isActive());
+  const wasActive = !!compareState || compare.isActive();
   if (wasActive) {
     studioLoadGeneration = studioLoadGeneration + 1;
   }
   compareState = null;
-  if (compare) compare.clear();
+  compare.clear();
   for (const artifact of compareArtifacts) artifact.release();
   compareArtifacts = [];
   return wasActive;
@@ -695,7 +694,7 @@ function exitCompare() {
 
 async function openCompare(aId: string, bId: string) {
   if (compareState && compareState.aId === aId && compareState.bId === bId
-    && compare && compare.isActive()) {
+    && compare.isActive()) {
     return;
   }
   exitCompare();

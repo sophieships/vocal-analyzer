@@ -202,6 +202,13 @@ export async function setHash(window, hash) {
   await drain();
 }
 
+// The library's list items in order: each row's id, or "Undo bar" for the bar standing in a row's place.
+export function libraryOrder(doc) {
+  return [...doc.querySelectorAll("#studio-library .va-rows > *")]
+    .filter((node) => !node.matches(".va-undo-slot") || undoBar(doc))
+    .map((node) => node.getAttribute("data-session-id") ?? node.getAttribute("data-errored-id") ?? (node.matches(".va-undo-slot") ? "Undo bar" : "?"));
+}
+
 export function libRow(doc, id) {
   return doc.querySelector(`#studio-library .va-row[data-session-id="${id}"]`);
 }

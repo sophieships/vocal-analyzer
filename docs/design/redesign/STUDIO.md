@@ -48,7 +48,7 @@ The Figma App file has no frames for these states; this section is the spec. Not
 - Failed (the followed job) = error Notice "Couldn't finish take.wav" with the reason and what is kept; Try again first (omitted when retrying can't help) and Secondary "Delete", which deletes behind the Undo bar. A job the person cancelled reads "Stopped analyzing take.wav" as a warning. Focus moves to the first action when the control that had it went away.
 - The reading did not load = error Notice "Couldn't open s1.wav" with the reason and Try again; offline = offline Notice "You're offline", "s1.wav opens when the connection is back.", Try again.
 - Missing id (a link to a recording that isn't saved) = Empty state "This recording isn't in your library", "Its link names a recording that isn't saved here.", with a "Library" action that takes the focus.
-- Deleting the open recording returns to the library with the Undo bar, focus on the row that takes its place.
+- Deleting the open recording returns to the library with the Undo bar in its row's place and focus on Undo; when the delete is sent, focus moves to the row now in that place.
 - Warnings after loading are one warning Notice at the top ("Part of this reading is missing", "Two parts of this reading are missing", one line per part), as SYSTEM-STATES.md §2 groups them; this replaces the earlier "in the slot of the missing part".
 - No audio = player says so ("No audio" in place of the times); play, 1× and Re-analyze disabled; reading complete.
 - Gender coding off = underlays, reference words and the honesty line go; personal bands stay everywhere, including the timeline lanes.

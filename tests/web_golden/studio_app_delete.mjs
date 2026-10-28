@@ -10,7 +10,7 @@ import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { erroredJob } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, drain, erroredRow, libRow, openSessions, operationError, rowAction, runCase, setHash,
-  deleteRow, notices, undoBar,
+  deleteRow, libraryOrder, notices, undoBar,
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -30,16 +30,17 @@ async function deleteOpenSession() {
   await drain();
   assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
-  assert.strictEqual(libRow(doc, "s1"), null, "the row leaves at once");
+  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the bar stands in the row's place");
   assert.deepStrictEqual(openSessions(doc), [], "deleting the open session closes it");
   assert.strictEqual(window.location.hash, "#studio", "the dangling deep link is dropped");
   const bar = undoBar(doc);
   assert.ok(bar, "the undo bar shows");
   assert.strictEqual(bar.getAttribute("role"), "status", "the bar is announced");
   assert.strictEqual(bar.querySelector(".va-undo__text").textContent, "Deleted s1.wav");
-  assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves to the next row");
+  assert.strictEqual(doc.activeElement, bar.querySelector("button"), "focus moves to Undo");
 
   await expireUndo();
+  assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves on to the row now in its place");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "the delete is sent when the bar expires");
   assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "the library reconciles with the server");
   assert.strictEqual(libRow(doc, "s1"), null, "the deleted row is gone although the refresh failed");

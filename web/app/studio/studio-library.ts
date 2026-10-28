@@ -78,6 +78,9 @@ const notices = el('div', {class: 'va-library__notices'});
 const pickBar = el('div', {class: 'va-library__pick', attrs: {role: 'status'}});
 const list = el('div', {class: 'va-library__list'});
 let noticeKey = '';
+// A delete from this list shows its Undo bar in the deleted row's place: between the rows that
+// were beside it, found again by id after the list re-renders.
+let undoSlot: {key: string; next: string | null; previous: string | null} | null = null;
 
 if (host) {
   host.append(
@@ -189,9 +192,39 @@ function weekSection(group: L.WeekGroup<ListItem>) {
   ]});
 }
 
+function renderList() {
+  renderRows();
+  placeUndo();
+}
+
+const rowId = (row: Element | null | undefined) => row?.getAttribute('data-session-id') ?? row?.getAttribute('data-errored-id') ?? null;
+
+/**
+ * Keeps `sessionId`'s place for its delete's Undo bar, as pending-deletes' `inRow`, whose
+ * `focusNext` focuses the row then in that place; undefined when the row isn't listed.
+ */
+function undoInRow(sessionId: string) {
+  const row = rowOf(sessionId);
+  if (!row) return undefined;
+  const at = [...rows()].indexOf(row);
+  undoSlot = {key: 'session:' + sessionId, next: rowId(row.nextElementSibling), previous: rowId(row.previousElementSibling)};
+  return {focusNext: () => pendingDeletes.focusRowAt(rows(), at)};
+}
+
+function placeUndo() {
+  const bar = undoSlot && pendingDeletes.inRowBar(undoSlot.key);
+  if (!undoSlot || !bar) { undoSlot = null; return; }
+  const slot = el('div', {class: 'va-undo-slot', attrs: {role: 'listitem'}, children: [bar]});
+  const next = undoSlot.next && rowOf(undoSlot.next);
+  const previous = undoSlot.previous && rowOf(undoSlot.previous);
+  if (next) next.before(slot);
+  else if (previous) previous.after(slot);
+  else (list.querySelector('.va-rows') ?? list).append(slot);
+}
+
 // The body under the controls: Skeleton rows while the first load runs, the error notice alone
 // when it failed, the Empty state with the one Upload action, no matches, or the week groups.
-function renderList() {
+function renderRows() {
   if (!host) return;
   const any = hasRows();
   add.hidden = state.loaded && !any;
@@ -290,10 +323,11 @@ function refresh() {
     if (!unchanged) render();
   }, error => {
     if (call !== refreshes) return;
-    // A loaded list stays on screen; with nothing loaded the error notice shows with Try again.
+    // A loaded list stays on screen untouched, with the focus in it; with nothing loaded the
+    // error notice shows with Try again.
     console.warn('Studio library refresh failed; keeping the current list.', error);
     state.failed = true;
-    render();
+    if (!state.loaded || !hasRows()) render();
   });
 }
 
@@ -387,6 +421,7 @@ export const studioLibrary = {
   },
   refresh,
   removeLocal,
+  undoInRow,
   removeErrored,
   setErroredBusy,
   focusRow,

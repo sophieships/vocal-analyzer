@@ -15,7 +15,7 @@ import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { RESULT, sessionPayload } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, chooseFile, drain, hidden, libRow, libraryPage, notices, openSessions, operationError, runCase,
-  setHash, undoBar,
+  setHash, undoBar, libraryOrder
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -337,7 +337,8 @@ async function deleteOpenReading() {
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(libraryPage(doc), "deleting the open recording returns to the library");
   assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1.wav");
-  assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves to the row in its place");
+  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the Undo bar stands in its row's place");
+  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
 }
 
 const CASES = {
