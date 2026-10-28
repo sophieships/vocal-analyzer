@@ -143,15 +143,19 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
         : notice({kind: 'error', title: 'Couldn\'t open ' + name, caption: errorMessage(error), actions: again}), true);
       return null;
     },
+    /** Compare refused because one of the two entries holds an analysis an older version saved. */
+    olderComparison(name: string) {
+      problem('Couldn\'t open the comparison', name + ' was analyzed by an older version of Vocal Analyzer, and Studio can\'t show it.');
+    },
     /**
-     * A saved entry without an analysis: an Empty state, returned to stand in for the reading, that
-     * says so and offers Delete.
+     * A saved entry whose analysis an older version saved in a form Studio can't read (its result is
+     * null): an Empty state, returned to stand in for the reading, that says so and offers Delete.
      */
     unanalyzed(hasAudio: boolean, remove: () => void): HTMLElement {
       put('reading', null);
-      const node = emptyState({title: 'This recording has no saved analysis',
-        body: hasAudio ? 'Nothing was measured for it, so there is no reading to show.'
-          : 'Nothing was measured for it, and its audio isn\'t saved, so there is no reading to show.',
+      const older = 'This entry\'s analysis was saved by an older version of Vocal Analyzer, and Studio can\'t show it.';
+      const node = emptyState({title: 'Saved by an older version',
+        body: hasAudio ? older : older + ' Its recording wasn\'t kept.',
         action: {label: 'Delete recording', onPress: remove}});
       queueMicrotask(() => focusIfLost(focusTarget(node)));
       return node;

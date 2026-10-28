@@ -697,7 +697,7 @@ async function openCompare(aId: string, bId: string) {
     compareState = null;
     hideResults();
     showLibraryPage(true);
-    notices.problem('Couldn\'t open the comparison', recordingOf(analyzed(a) ? b : a).name + ' has no saved analysis.');
+    notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
     return;
   }
   const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);

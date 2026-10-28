@@ -206,12 +206,12 @@ async function readingWithoutAnalysis() {
   server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/a1"
     ? jsonResponse({ ...april, result: null }) : undefined));
   const { window, doc } = await boot(server);
-  assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?, no saved analysis$/);
+  assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?, older analysis, can't be shown$/);
   await setHash(window, "studio/a1");
   const empty = doc.querySelector("#dashboard-main .va-empty");
-  assert.strictEqual(empty.querySelector("h2").textContent, "This recording has no saved analysis");
+  assert.strictEqual(empty.querySelector("h2").textContent, "Saved by an older version");
   assert.strictEqual(empty.querySelector(".va-empty__body").textContent,
-    "Nothing was measured for it, and its audio isn't saved, so there is no reading to show.");
+    "This entry's analysis was saved by an older version of Vocal Analyzer, and Studio can't show it. Its recording wasn't kept.");
   assert.deepStrictEqual(notices(doc), [], "an entry without an analysis is not an error notice");
   assert.strictEqual(doc.activeElement.textContent, "Delete recording", "focus moves to Delete recording");
   doc.activeElement.click();

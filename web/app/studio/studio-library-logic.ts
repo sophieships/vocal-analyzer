@@ -77,10 +77,10 @@ export function passesFilter(isPractice: boolean, filter: LibraryFilter) {
   return filter === 'all' || (filter === 'practice') === isPractice;
 }
 
-/** "15 Oct, 0:24", with ", practice take" for a take saved from Practice and ", no saved analysis" for an entry without one. */
+/** "15 Oct, 0:24", with ", practice take" for a take saved from Practice and ", older analysis, can't be shown" for an entry whose analysis an older version saved. */
 export function rowCaption(item: { timestamp?: string; duration_seconds?: number | null; has_analysis?: boolean }, isPractice: boolean) {
   return [F.dateLabel(item.timestamp), F.clock(item.duration_seconds), isPractice ? 'practice take' : null,
-    item.has_analysis === false ? 'no saved analysis' : null]
+    item.has_analysis === false ? 'older analysis, can\'t be shown' : null]
     .filter(Boolean).join(', ');
 }
 
