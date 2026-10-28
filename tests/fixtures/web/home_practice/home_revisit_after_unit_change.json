@@ -69,7 +69,7 @@
       ]
     },
     {
-      "click": "#settings-view button[data-value='vtl_cm']"
+      "click": "#settings-view [role='group'][aria-label='Resonance unit'] .va-seg__btn:last-child"
     },
     {
       "hash": "home"

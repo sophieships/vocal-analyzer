@@ -31,7 +31,7 @@ The line under it says where the bands come from, such as **Bands from your femi
 Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. The **?** button beside each name explains the measurement.
 
 - **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
-- **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **Vocal tract length (cm)** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
+- **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
 - **Expressiveness:** how much your pitch moves around its median, in semitones. Higher means more varied intonation.
 
 When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
@@ -62,11 +62,11 @@ In the browser version, and in the installed app with the synthesizer, **Hear it
 - **This take** plays a sketch of this take's median pitch and whole-recording F1–F3.
 - **Target** plays a sketch from the middle of your pitch and resonance target bands.
 
-Each sketch is made the first time you press its button; switching between them afterwards is immediate. The table below lists what each sketch uses: pitch, formant dispersion (in cm when **Resonance unit** is **Vocal tract length (cm)**), and F1–F3. The target's F1–F3, and each sketch's **Spectral tilt** and **Open quotient**, appear once that sketch has been made. While a Practice take is starting, running or finishing, the buttons are disabled and the panel reads **Stop the take first**. The panel is absent in the browser version and in an installed app without the synthesizer.
+Each sketch is made the first time you press its button; switching between them afterwards is immediate. The table below lists what each sketch uses: pitch, formant dispersion (in cm when **Resonance unit** is **cm**), and F1–F3. The target's F1–F3, and each sketch's **Spectral tilt** and **Open quotient**, appear once that sketch has been made. While a Practice take is starting, running or finishing, the buttons are disabled and the panel reads **Stop the take first**. The panel is absent in the browser version and in an installed app without the synthesizer.
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. When **Resonance unit** is **Vocal tract length (cm)**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 

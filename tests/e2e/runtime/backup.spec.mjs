@@ -13,8 +13,9 @@ test('a backup restores saved sessions, their reports and recordings, the settin
   expectSpeechMedian(median);
   await savePracticeTake(page);
   await openSettings(page);
-  await page.getByRole('button', { name: 'Vocal tract length (cm)' }).click();
-  await expect(page.locator('.set-row', { hasText: 'Resonance unit' }).getByRole('status')).toHaveText('Saved');
+  const unitRow = page.locator('.va-setting', { hasText: 'Resonance unit' });
+  await unitRow.getByRole('group', { name: 'Resonance unit' }).getByRole('button', { name: 'cm' }).click();
+  await expect(unitRow.getByRole('status')).toHaveText('Saved');
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   const download = await downloaded;

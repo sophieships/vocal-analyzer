@@ -6,6 +6,7 @@
  * off, because coding is a display preference applied here in the browser.
  */
 import { application } from '../application/bootstrap';
+import type { Contracts } from '../application/contracts';
 import { audioPrivacy } from '../audio-privacy';
 import { button } from '../components/button';
 import { emptyState } from '../components/empty-state';
@@ -28,19 +29,24 @@ export interface HeadlineInput extends StandingsInput {
 
 const REFERENCE_METRICS = ['pitch', 'resonance'];
 
+/** The reference profiles' pitch and resonance ranges, low to high, for the band-scales' underlay. */
+export function referenceRanges(profiles: Contracts['Profiles']['profiles']): ProfileInfo['references'] {
+  const references: ProfileInfo['references'] = {};
+  for (const metric of REFERENCE_METRICS) {
+    references[metric] = profiles.flatMap(profile => {
+      const band = profile.target_bands[metric], label = profile.target_labels[metric];
+      return band && label ? [{ low: band.low, high: band.high, label }] : [];
+    }).sort((a, b) => a.low - b.low);
+  }
+  return references;
+}
+
 /** Reads the goal profile's name and the reference profiles' pitch and resonance ranges. */
 export function loadProfileInfo(): Promise<ProfileInfo> {
   return Promise.all([application.getConfig(), application.getProfiles(), genderPrefs.ready()])
     .then(([config, list]) => {
       const goal = list.profiles.find(profile => profile.key === config.goal_profile);
-      const references: ProfileInfo['references'] = {};
-      for (const metric of REFERENCE_METRICS) {
-        references[metric] = list.profiles.flatMap(profile => {
-          const band = profile.target_bands[metric], label = profile.target_labels[metric];
-          return band && label ? [{ low: band.low, high: band.high, label }] : [];
-        }).sort((a, b) => a.low - b.low);
-      }
-      return { name: goal ? goal.display_name.toLowerCase() : null, references };
+      return { name: goal ? goal.display_name.toLowerCase() : null, references: referenceRanges(list.profiles) };
     });
 }
 

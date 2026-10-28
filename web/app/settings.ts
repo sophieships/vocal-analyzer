@@ -1,20 +1,21 @@
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
-import { prefs, type Preferences } from './prefs';
+import { prefs } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application } from './application/bootstrap';
 import { accessKeyRow, loadAuthStatus } from './settings-access-key';
 import { buildReferencesSection, refreshReferences } from './settings-references';
 import { buildDeviceSections, deviceState, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
-import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
+import { optionLabel, populateOptions, settingRow } from './settings-row';
 import { populateBackendOptions, showBackendWarning, transcriptionGroup } from './settings-whisper-backend';
 import type { Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
-import { buildProfileSection, loadProfileSection, setProfileDisplay } from './settings-profile';
-import { patchPreferences, saveChange } from './settings-save';
+import { buildProfileSection, loadProfileSection } from './settings-profile';
+import { buildDisplaySection, displayState, loadDisplay } from './settings-display';
+import { saveChange } from './settings-save';
 import * as S from './settings-summaries';
-import { pageOutline } from './page-outline';
+import { skeleton } from './components/skeleton';
 import { settingsLayout, type SettingsLayout } from './settings-index';
 import { button } from './components/button';
 import { chip } from './components/chip';
@@ -26,9 +27,6 @@ import { saveStatus, type SaveStatus } from './components/save-status';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
-  gender: HTMLDivElement;
-  unitSeg: Segment;
-  zoomSeg: Segment;
   whisperModelSelect: HTMLSelectElement;
   whisperBackendSelect: HTMLSelectElement;
   backendWarning: HTMLParagraphElement;
@@ -39,26 +37,20 @@ interface SettingsControls {
   authKeyInput: HTMLInputElement;
   authStatus: HTMLParagraphElement;
   buildChip: HTMLElement;
-  outline: HTMLDivElement;
+  outline: HTMLElement;
   loadNotice: HTMLDivElement;
   body: HTMLDivElement;
   layout: SettingsLayout;
 }
-interface DisplayChoices {
-  resonance_unit: 'dispersion_hz' | 'vtl_cm';
-  default_timeline_zoom: 'phrase' | 'full';
-}
 interface SettingsState {
   built: boolean;
   environment: 'http' | 'browser';
-  showClassification: boolean;
   whisperModel: string;
   whisperBackend: string;
   supportedWhisperModels: string[];
   supportedWhisperBackends: string[];
   capabilities: Contracts['AppConfig']['capabilities'] | null;
   analysis: AnalysisDefaults;
-  display: DisplayChoices;
   /** Whether the server asks for an access key; null until /auth answers. */
   authRequired: boolean | null;
 }
@@ -72,7 +64,6 @@ var WHISPER_BACKEND_FALLBACK = "auto";
 var state: SettingsState = {
   built: false,
   environment: 'browser',
-  showClassification: true,
   whisperModel: WHISPER_MODEL_FALLBACK,
   whisperBackend: WHISPER_BACKEND_FALLBACK,
   supportedWhisperModels: [WHISPER_MODEL_FALLBACK],
@@ -83,7 +74,6 @@ var state: SettingsState = {
   // and to warn when the saved backend itself is unavailable.
   capabilities: null,
   analysis: analysisDefaults({}),
-  display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
   authRequired: null,
 };
 let ui = {} as SettingsControls;
@@ -91,17 +81,10 @@ let ui = {} as SettingsControls;
 const rows: Record<string, SummaryRow> = {};
 // The save status beside each control (SETTINGS.md "Save model").
 const status = {
-  gender: saveStatus(), unit: saveStatus(), zoom: saveStatus(), whisperModel: saveStatus(),
+  whisperModel: saveStatus(),
   whisperBackend: saveStatus(), pitchRange: saveStatus(), formantMode: saveStatus(), sibilant: saveStatus(),
   layouts: saveStatus(),
 };
-
-function displayChoices(pr: Preferences): DisplayChoices {
-  return {
-    resonance_unit: pr.display && pr.display.resonance_unit === "vtl_cm" ? "vtl_cm" : "dispersion_hz",
-    default_timeline_zoom: pr.display && pr.display.default_timeline_zoom === "full" ? "full" : "phrase",
-  };
-}
 
 // Shows `next` at once and saves it; a failed save puts back the value the stores hold.
 function saveSetting<T>(saving: SaveStatus, read: () => T, write: (value: T) => void, next: T,
@@ -139,27 +122,6 @@ function pitchField(label: string, key: 'pitch_floor' | 'pitch_ceiling') {
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
 
-  ui.gender = el("div", { class: "switch", attrs: { role: "switch", tabindex: "0", "aria-checked": "true", "aria-label": "Gender coding" },
-    on: { click: toggleGender, keydown: function (e) {
-      if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleGender(); }
-    } } });
-  ui.unitSeg = buildSeg([
-    { value: "dispersion_hz", label: "Formant dispersion (Hz)" },
-    { value: "vtl_cm", label: "Vocal tract length (cm)" },
-  ], function (v) {
-    if (v === state.display.resonance_unit) return;
-    void saveSetting(status.unit, () => state.display.resonance_unit, u => { state.display.resonance_unit = u; showBandUnits(); }, v,
-      u => patchPreferences({ display: { resonance_unit: u } }), u => "Resonance still shows in " + L.resonanceUnitLabel(u) + ".");
-  });
-  ui.zoomSeg = buildSeg([
-    { value: "phrase", label: "Phrase" },
-    { value: "full", label: "Full recording" },
-  ], function (v) {
-    if (v === state.display.default_timeline_zoom) return;
-    void saveSetting(status.zoom, () => state.display.default_timeline_zoom, z => { state.display.default_timeline_zoom = z; }, v,
-      z => patchPreferences({ display: { default_timeline_zoom: z } }),
-      z => "The timeline still opens at " + (z === "full" ? "the full recording" : "a phrase") + ".");
-  });
   const transcription = transcriptionGroup({
     model: status.whisperModel.root, onModel: (model) => {
       void saveSetting(status.whisperModel, () => state.whisperModel, m => { state.whisperModel = m; }, model,
@@ -184,10 +146,11 @@ function build() {
 
   // Hidden until the first load has filled in the targets, the environment's sections and the
   // packages, so the page lays out once and a control does not move while it is being pressed.
-  // The outline stands in for it meanwhile.
+  // The Skeleton stands in for it meanwhile.
   var main = el("main", { class: "va-settings", attrs: { hidden: true } });
-  ui.outline = pageOutline("Loading Settings", [{ height: 120 }, { height: 320 }, { height: 72 }, { height: 72 }]);
-  ui.outline.classList.add("va-settings");
+  ui.outline = el("div", { class: "va-settings", children: [
+    skeleton({ shapes: ["row", "standing", "standing", "standing", "row", "row"], label: "Loading Settings" }),
+  ] });
 
   main.appendChild(el("header", { class: "va-settings__head", children: [
     el("div", { class: "va-settings__title", children: [
@@ -216,17 +179,7 @@ function build() {
     return row;
   };
   const sections = [
-    section("display", "Display", [
-      settingRow("Gender coding",
-        "Show the masculine / androgynous / feminine reference bands and position colouring. "
-        + "Turn off to see raw values and your own target band only. Applies everywhere "
-        + "immediately and clears any per-page gender-coding toggles.", ui.gender, status.gender.root),
-      settingRow("Resonance unit",
-        "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
-        + "default, centimetres when that's more intuitive.", ui.unitSeg, status.unit.root),
-      settingRow("Default timeline zoom",
-        "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg, status.zoom.root),
-    ]),
+    section("display", "Display", buildDisplaySection(refreshSummaries)),
     section("analysis", "Analysis defaults", [
       el("p", { class: "va-caption", text:
         "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
@@ -271,11 +224,11 @@ function build() {
 
 function refreshSummaries() {
   if (!state.built) return;
-  const pages = { home: genderPrefs.overrideMode("home"), studio: genderPrefs.overrideMode("studio"), practice: genderPrefs.overrideMode("practice") };
+  const display = displayState();
   const online = navigator.onLine;
   const shown = deviceState();
   const labels = { formant_mode: optionLabel(FORMANT_MODES)(state.analysis.formant_mode), sibilant_method: optionLabel(SIBILANT_METHODS)(state.analysis.sibilant_method) };
-  rows.display.setSummary(S.displaySummary(state.showClassification, pages, state.display.resonance_unit));
+  rows.display.setSummary(S.displaySummary(display.coding, display.pages, display.resonanceUnit));
   rows.analysis.setSummary(S.analysisSummary(state.analysis, analysisDefaults({}), key => labels[key]));
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
   rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
@@ -297,17 +250,6 @@ function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
     r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
 }
 
-// The switch also resets every page-level gender-coding exception (genderPrefs.setGlobal), so
-// the global switch visibly applies everywhere.
-function toggleGender() {
-  void saveSetting(status.gender, () => state.showClassification, on => { state.showClassification = on; showBandUnits(); },
-    !state.showClassification, on => genderPrefs.setGlobal(on), on => "Gender coding is still " + (on ? "on" : "off") + ".");
-}
-
-function showBandUnits() {
-  setProfileDisplay({ coding: state.showClassification, resonanceUnit: state.display.resonance_unit });
-}
-
 function resetLayouts() {
   status.layouts.saving();
   prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
@@ -321,10 +263,6 @@ function resetLayouts() {
 
 // ── sync controls to state ──────────────────────────────────────────────────
 function syncControls() {
-  ui.gender.classList.toggle("on", state.showClassification);
-  ui.gender.setAttribute("aria-checked", state.showClassification ? "true" : "false");
-  syncSeg(ui.unitSeg, state.display.resonance_unit);
-  syncSeg(ui.zoomSeg, state.display.default_timeline_zoom);
   if (ui.whisperModelSelect.value !== state.whisperModel) ui.whisperModelSelect.value = state.whisperModel;
   if (ui.whisperBackendSelect.value !== state.whisperBackend) ui.whisperBackendSelect.value = state.whisperBackend;
   syncNumber(ui.pitchFloorInput, state.analysis.pitch_floor);
@@ -370,7 +308,6 @@ function load() {
     });
     const deviceLoaded = state.environment === "browser" ? loadDevice() : undefined;
     if (state.environment === "http") refreshReferences();
-    state.showClassification = cfg.show_classification !== false;
     state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
       ? cfg.supported_models
       : [WHISPER_MODEL_FALLBACK];
@@ -389,7 +326,7 @@ function load() {
       console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
     }
     state.capabilities = cfg.capabilities || null;
-    state.display = displayChoices(pr);
+    loadDisplay(cfg.show_classification !== false, pr);
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
     // Word-gated needs transcription: the browser build has none, and an installed app
     // may lack every Whisper backend. A saved Word-gated default stays selectable.
@@ -405,9 +342,10 @@ function load() {
     if (state.environment === "http") {
       loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
     }
+    const display = displayState();
     return Promise.all([deviceLoaded, loadProfileSection({
       profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
-      overrides: pr.target_overrides || {}, coding: state.showClassification, resonanceUnit: state.display.resonance_unit,
+      overrides: pr.target_overrides || {}, coding: display.coding, homeCoding: display.homeCoding, resonanceUnit: display.resonanceUnit,
     })]);
   }).catch(function (err) {
     console.warn("Settings load failed", err);

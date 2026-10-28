@@ -255,6 +255,19 @@ test('a switch whose save fails turns back and says it was not saved', async () 
   assert.equal(row.querySelector('[role="status"]')!.textContent, 'Not saved: the server did not answer');
 });
 
+test('a switch given the caller\'s status writes nothing into it and shows it beside the switch', async () => {
+  const kept = document.createElement('span');
+  kept.textContent = 'Saving…';
+  const row = mount(switchControl({ label: 'Studio', checked: false, status: kept, onChange: async () => {} }));
+  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
+  control.click();
+  await settle();
+  assert.equal(control.getAttribute('aria-checked'), 'true');
+  assert.equal(kept.textContent, 'Saving…');
+  assert.equal(control.nextElementSibling, kept);
+  assert.equal(row.querySelectorAll('.va-switch__status').length, 0);
+});
+
 test('an empty state offers at most its one action, as the Primary', () => {
   const pressed: string[] = [];
   const first = mount(emptyState({ title: 'Start with one short recording.', body: 'Read aloud for about 30 seconds.',
