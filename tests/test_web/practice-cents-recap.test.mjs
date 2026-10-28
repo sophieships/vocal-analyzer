@@ -49,7 +49,7 @@ test('a cents take with no scored frame shows none of the cents recap lines and 
 // Median of an even count: the mean of the two middle values, (−50 + 50) / 2 = 0.
 // Spread: the 75th minus the 25th percentile, each at index p · (n − 1) with linear interpolation:
 // 0.25 · 199 = 49.75 lies between two −50s, 0.75 · 199 = 149.25 between two +50s, so 50 − (−50) = 100.
-// Scored time: 200 frames of 0.02 s, 4 s.
+// Scored time: 200 frames of 20 ms, 4,000 ms, saved as exactly 4 s (a float sum of 0.02 s gives 4.000000000000003).
 test('a split take saves median 0 and spread 100 in the record and in the take log row a reload recovers', async t => {
   const c = await setup(t);
   await c.start();
@@ -63,7 +63,7 @@ test('a split take saves median 0 and spread 100 in the record and in the take l
     assert.equal(record.error_unit, 'cents');
     assert.equal(record.median_offset, 0);
     assert.equal(record.offset_iqr, 100);
-    assert.ok(Math.abs(record.scored_seconds - 4) < 1e-9, String(record.scored_seconds));
+    assert.equal(record.scored_seconds, 4);
   }
   assert.deepEqual(row, saved);
 });

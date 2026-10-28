@@ -10,7 +10,7 @@ import type { TakeContext } from './take-context';
 const STEP_CENTS = 50;
 /** A median within this many cents of the target counts as centred. */
 const CENTRE_WINDOW_CENTS = 75;
-const MIN_SCORED_SECONDS = 2;
+const MIN_SCORED_MS = 2000;
 /** A take is usable when its scored frames cover at least 4/5 of the held-note interval. */
 const COVERAGE = [4, 5];
 /** An advance needs at least 4/5 of the scored frames within tolerance, compared by raw counts. */
@@ -23,9 +23,11 @@ export const STEPPING_KINDS = ['constant_pitch', 'chant'];
 
 /** What a take's scored frames say, gathered from the cents-unit frame scores. */
 export interface TakeEvidence {
-  errors: number[]; within: number; scoredSeconds: number;
-  /** From the first scored frame's start to the last one's end. */
-  intervalSeconds: number;
+  errors: number[]; within: number;
+  /** The scored frames' total duration, each frame rounded to whole milliseconds. */
+  scoredMs: number;
+  /** From the first scored frame's start to the last one's end, rounded to whole milliseconds. */
+  intervalMs: number;
   qualityFine: boolean;
 }
 export interface Goal { low: number; high: number }
@@ -37,8 +39,8 @@ export type StepDecision = { action: 'up' | 'down'; nextHz: number } | { action:
 const share = (count: number, total: number, [num, den]: number[]) => count * den >= total * num;
 
 function usable(evidence: TakeEvidence) {
-  const scored = evidence.scoredSeconds, interval = evidence.intervalSeconds;
-  return evidence.qualityFine && scored >= MIN_SCORED_SECONDS && interval > 0 && share(scored * 1000, interval * 1000, COVERAGE);
+  const scored = evidence.scoredMs, interval = evidence.intervalMs;
+  return evidence.qualityFine && scored >= MIN_SCORED_MS && interval > 0 && share(scored, interval, COVERAGE);
 }
 
 /** The anchor range a step may reach: the initial anchor and the goal widened by one tolerance, within 60-700 Hz. */

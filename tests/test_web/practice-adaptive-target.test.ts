@@ -5,9 +5,9 @@ import { nextAnchor, offeredAnchor, savedInitial, stepContext, type TakeEvidence
 import { centsRecapLines, centsSummary } from '../../web/app/practice/cents-scoring';
 
 const frames = (...runs: Array<[number, number]>) => runs.flatMap(([count, cents]) => Array(count).fill(cents) as number[]);
-// 0.02 s frames with no gaps; `within` is how many sat inside the tolerance.
-function take(errors: number[], within: number, frameS = 0.02, qualityFine = true): TakeEvidence {
-  return { errors, within, scoredSeconds: errors.length * frameS, intervalSeconds: errors.length * frameS, qualityFine };
+// 20 ms frames with no gaps; `within` is how many sat inside the tolerance.
+function take(errors: number[], within: number, frameMs = 20, qualityFine = true): TakeEvidence {
+  return { errors, within, scoredMs: errors.length * frameMs, intervalMs: errors.length * frameMs, qualityFine };
 }
 const GOAL = { low: 165, high: 255 };
 
@@ -37,12 +37,15 @@ test('a bimodal take with a centred median holds the target', () => {
 });
 
 test('a take needs 2 s scored over 4/5 of its held-note interval and a clean recording', () => {
-  const short = take(frames([99, 0]), 99);
-  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, short).action, 'hold');
-  const gappy = { ...take(frames([150, 0]), 150), intervalSeconds: 3.76 };
-  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, gappy).action, 'hold');
-  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, { ...gappy, intervalSeconds: 3.75 }).action, 'up');
-  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([150, 0]), 150, 0.02, false)).action, 'hold');
+  // 99 frames of 20 ms are 1,980 ms; 100 frames are exactly 2,000 ms.
+  assert.deepEqual(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([99, 0]), 99)),
+    { action: 'hold', nextHz: 180, reason: 'unusable' });
+  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([100, 0]), 100)).action, 'up');
+  // 150 frames are 3,000 ms scored; 3,000 · 5 = 15,000 = 3,750 · 4, so 3,750 ms is the widest interval covered 4/5.
+  const gappy = { ...take(frames([150, 0]), 150), intervalMs: 3751 };
+  assert.deepEqual(nextAnchor(180, 180, { low: 200, high: 260 }, 95, gappy), { action: 'hold', nextHz: 180, reason: 'unusable' });
+  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, { ...gappy, intervalMs: 3750 }).action, 'up');
+  assert.equal(nextAnchor(180, 180, { low: 200, high: 260 }, 95, take(frames([150, 0]), 150, 20, false)).action, 'hold');
 });
 
 test('a retreat needs a stable miss away from the goal', () => {
@@ -72,7 +75,7 @@ test('the first-use offer is the measured median, only from a usable take', () =
   // 120 Hz against a 180 Hz default: 1200 * log2(120 / 180) = -701.955 cents.
   assert.equal(offeredAnchor(180, take(frames([150, -701.955]), 0)), 120);
   assert.equal(offeredAnchor(180, take(frames([99, -701.955]), 0)), null);
-  assert.equal(offeredAnchor(180, take(frames([150, -701.955]), 0, 0.02, false)), null);
+  assert.equal(offeredAnchor(180, take(frames([150, -701.955]), 0, 20, false)), null);
   assert.equal(offeredAnchor(180, take(frames([150, -2000]), 0)), null);
 });
 
@@ -100,7 +103,7 @@ test('the recap statistics take the median of an even count as the mean of its m
   // 100 at +50 and 100 at −50: median (−50 + 50) / 2 = 0; quartiles at indexes 49.75 and 149.25 of
   // the sorted 200 sit inside each run, so the spread is 50 − (−50) = 100.
   assert.deepEqual(centsSummary(take(frames([100, 50], [100, -50]), 200)),
-    { medianOffsetCents: 0, offsetIqrCents: 100, scoredSeconds: 4, percentWithin: 100 });
+    { medianOffsetCents: 0, offsetIqrCents: 100, scoredMs: 4000, percentWithin: 100 });
   // Exactly ±300 cents, 198 of each: median 0 and spread 600. The replay's 4.5117 and 597.9788 come
   // from its measured offsets, −294.4777 and +303.5011, not from ±300.
   const exact = centsSummary(take(frames([198, -300], [198, 300]), 0))!;

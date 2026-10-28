@@ -6,7 +6,7 @@
 import { median, percentile } from '../practice-logic';
 import type { TakeEvidence } from './adaptive-target';
 
-export interface CentsSummary { medianOffsetCents: number; offsetIqrCents: number; scoredSeconds: number; percentWithin: number }
+export interface CentsSummary { medianOffsetCents: number; offsetIqrCents: number; scoredMs: number; percentWithin: number }
 
 /** Within this many cents of the target, the recap calls the median centred. */
 const CENTRED_WORDING_CENTS = 15;
@@ -18,7 +18,7 @@ export function centsSummary(evidence: TakeEvidence): CentsSummary | null {
   return {
     medianOffsetCents: median(errors)!,
     offsetIqrCents: percentile(errors, 0.75)! - percentile(errors, 0.25)!,
-    scoredSeconds: evidence.scoredSeconds,
+    scoredMs: evidence.scoredMs,
     percentWithin: Math.round(evidence.within / errors.length * 100),
   };
 }
@@ -38,7 +38,7 @@ function offsetText(medianCents: number) {
 
 export function centsRecapLines(summary: CentsSummary | null, toleranceCents: number) {
   if (!summary) return ['No voiced frames were scored'];
-  const tenths = Math.round(summary.scoredSeconds * 10) / 10;
+  const tenths = Math.round(summary.scoredMs / 100) / 10;
   return [
     offsetText(summary.medianOffsetCents),
     'Middle half of offsets spans ' + Math.round(summary.offsetIqrCents) + ' cents',

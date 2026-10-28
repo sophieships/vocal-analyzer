@@ -226,7 +226,7 @@ registerPracticeModule({
   transportLocked: () => saving || !!awaiting,
   onTakeStart(ctx) {
     const cents = ctx?.score_method?.error_unit === 'cents' && state.takeDefinition?.metric === 'pitch_hz';
-    evidence = cents ? { errors: [], within: 0, scoredSeconds: 0, intervalSeconds: 0, qualityFine: false } : null;
+    evidence = cents ? { errors: [], within: 0, scoredMs: 0, intervalMs: 0, qualityFine: false } : null;
     firstAt = null;
     recap = null;
     renderAside();
@@ -236,9 +236,9 @@ registerPracticeModule({
     if (!evidence || !score || !L.accumulateExerciseScore(tally, score, gated) || !Number.isFinite(score.error)) return;
     evidence.errors.push(score.error!);
     evidence.within += tally.within;
-    evidence.scoredSeconds += frameS;
+    evidence.scoredMs += Math.round(frameS * 1000);
     firstAt ??= score.timestamp_s;
-    evidence.intervalSeconds = score.timestamp_s + frameS - firstAt;
+    evidence.intervalMs = Math.round((score.timestamp_s + frameS - firstAt) * 1000);
   },
   onTakeEnd() {
     if (!evidence) return;
@@ -256,7 +256,7 @@ registerPracticeModule({
   savePayload() {
     const summary = evidence && centsSummary(evidence);
     return summary ? { error_unit: 'cents', median_offset: summary.medianOffsetCents,
-      offset_iqr: summary.offsetIqrCents, scored_seconds: summary.scoredSeconds } : {};
+      offset_iqr: summary.offsetIqrCents, scored_seconds: summary.scoredMs / 1000 } : {};
   },
   onSaved() {
     const outcome = recap?.outcome;
