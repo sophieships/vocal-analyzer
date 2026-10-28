@@ -39,7 +39,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
-| ActionBar (Practice) | `.va-action-bar`, a group of a Secondary Discard and the Primary recovering action; on phones it takes the tab bar's place | | |
+| ActionBar (Practice) | `.va-action-bar`, a group of a Secondary Discard and the recovering action (Primary, or Secondary for Save before the rating); on phones it takes the tab bar's place | `--recap` (the recap's bar) | |
 | ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
@@ -66,7 +66,9 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, and Practice's in `.va-practice__notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
+| Rating (Practice recap) | `.va-rating` (`role="radiogroup"`, labelled by its question and described by its caption) | | `__question`, `__caption`, `__options`, `__option` (the label a finger presses), `__input` (the native radio), `__ends` |
 | Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
+| Recap (Practice) | `.va-recap` (`aria-label="Take recap"`) | | `__take` (the take's line), `__intro`, `__rate`, `__error`, `__numbers` (in the page only after the rating or Skip), `__ear`, `__ear-text`, `__standing`, `__stats`, `__deltas` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header` | | `__text`, `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
@@ -76,15 +78,18 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
 | StartChoice (first run) | `.va-start-choice` (one button, named by its title and described by its caption) | | `__icon`, `__text`, `__title`, `__caption` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
+| StatCell | `.va-stat` | | `__label`, `__value` (`.va-num`), `__caption` |
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
 | Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
+| TakePlayer (Practice recap) | `.va-player-slot` around `.va-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle` (reads Start, or Try again after a refused microphone or a take with no voice), `__disc`, `__right`, `__level`, `__fill`, `__label` |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
+| Waveform | `.va-waveform` (decorative, `aria-hidden`) | | `__bar` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 
 Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):

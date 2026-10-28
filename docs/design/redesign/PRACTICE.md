@@ -26,7 +26,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
     - The rating prompt says "Go with your first impression after listening."
     - Once rated, the numbers sit beside the ear's own history: "You heard your last three glides as 3, 3 and 4."
     - The chosen rating is shown raised (surface.2, 2 px text.1 ring), not filled ink.
-    - Discard acts at once with an 8 s undo.
+    - Discard of a take that was never saved or downloaded asks first, in the Confirm sheet: "Keep it" keeps the take and "Discard the take" deletes it.
 12. **Guided sessions.** The header becomes a stepper with five static segments: done in ink, current in text.3, upcoming in surface.2. Nothing fills with time while you speak; the time is the text "0:48 of 2:00". Tapping the stepper opens the session sheet, which has a per-stage feedback mode and "Switch to free practice". Carryover forces Blind and shows a locked "Blind for this stage" chip. Saving or discarding a take advances. Session complete lists each stage as saved or discarded, with no scores. Done markers are neutral (surface.2 circle with a text.1 check), never filled ink.
 13. **Blind gives, it doesn't withhold.** It opens with "Just you and your ear." and "Listen the way a friend would hear you. Easy and unhurried is enough." Below that is a "Listen for" card ("Where the sound sits, and whether it feels easy"), or the exercise's line or prompt. There is no second level bar; the transport's input level and "Recording" are enough. Carryover reads "This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."
 
@@ -88,7 +88,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 - **Recap:**
   - Listen and rate
   - Numbers shown
-  - Discarded with undo
+  - Discard, asking first
   - Saved, with the link to Home
   - No voiced audio
 - **Interruptions:**
@@ -133,5 +133,11 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
   - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
   - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
+- Shipped with the recap (#1084, part 3):
+  - Stop opens Listen back first: the header names the exercise and the take's length ("Free practice take, 1:24"), then Play, the take's Waveform, and the Rating. Discard and Save and analyze are both secondary until the numbers show.
+  - A click, Space or Enter rates at once and shows the numbers; the arrow keys move the choice without rating until Enter, Space or Tab out of the group. Skip to the numbers shows them with no rating. Until either, none of the take's numbers is in the page.
+  - With the numbers, the Rating gives way to the ear line ("Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4.") with Change, or "You skipped the rating." with Rate it. The line names the takes "takes" for every exercise.
+  - The numbers are the Standing, the line naming the band they were scored on, and Stat cells for time in the band, the contour (contour exercises), resonance ("live estimate, no band", rounded to 10 Hz) and voiced time. The comparisons count only earlier takes with a compatible context; the first take after an anchor step says "New target: 185.3 Hz (was 180.0 Hz)."
+  - Try again is gone from the recap; the circle starts the next take.
+  - The recovery notice still has no player; Review the take opens the recap, where Play is.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
-- The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.
