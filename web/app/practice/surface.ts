@@ -9,6 +9,7 @@ import type * as SP from '../session-plan-logic';
 import type { TakeWriter } from '../storage/takes';
 import type { createFeedbackFading } from './feedback-fading';
 import type { createLibraryLoader } from './library-loader';
+import type { createRecapDecision } from './recap-decision';
 import type { PracticeSlots } from './registry';
 import type { SegmentMachine } from './take-context';
 import type { createTakeFigures } from './take-figures';
@@ -50,5 +51,6 @@ export interface PracticeSurface {
   figures: ReturnType<typeof createTakeFigures>;
   fading: ReturnType<typeof createFeedbackFading>;
   library: ReturnType<typeof createLibraryLoader>;
+  decision: ReturnType<typeof createRecapDecision>;
   setStatus(msg: string): void;
 }
