@@ -333,7 +333,7 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
     } catch (e) {
       console.warn("vowel charts failed", e);
       vowels.clear();
-      onStatus?.("Vowel charts unavailable: " + (e instanceof Error ? e.message : String(e)), true);
+      onStatus?.("Couldn't draw the vowel charts", e instanceof Error ? e.message : String(e));
     }
     return ["vowel-space-panel", "vowel-bars-panel"].filter(function (id) {
       var panel = document.getElementById(id);
@@ -381,8 +381,8 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
   /** Names the recording the next render reads; clearStudio forgets it. */
   function setRecording(next: Recording | null) { recording = next; }
 
-  let onStatus: ((message: string, error: boolean) => void) | undefined;
-  function setHandlers(next: ReadingHandlers & { status(message: string, error: boolean): void }) {
+  let onStatus: ((title: string, caption: string) => void) | undefined;
+  function setHandlers(next: ReadingHandlers & { status(title: string, caption: string): void }) {
     onStatus = next.status;
     setReadingHandlers(next);
   }

@@ -130,23 +130,24 @@ function outside(value: number, band: { low: number; high: number }) {
  * The change since the previous recording, as distance to the band: "21 Hz toward your band
  * since last time", "4 Hz further from your band since last time", "moved inside since last
  * time", "steady since last time". Without a band it is the raw change in plain words ("11 Hz
- * higher than last time"). Null without both values.
+ * higher than last time"). `since` names the earlier recording ("9 Oct" in Compare). Null
+ * without both values.
  */
-export function deltaWords(read: MetricRead): { kind: DeltaKind; text: string } | null {
+export function deltaWords(read: MetricRead, since = 'last time'): { kind: DeltaKind; text: string } | null {
   if (read.value == null || read.prior == null) return null;
   if (!read.band) {
     var change = distanceText(Math.abs(read.value - read.prior), read.unit);
     return { kind: 'plain', text: change
-      ? change + (read.value > read.prior ? ' higher' : ' lower') + ' than last time'
-      : 'steady since last time' };
+      ? change + (read.value > read.prior ? ' higher' : ' lower') + ' than ' + since
+      : 'steady since ' + since };
   }
   var now = outside(read.value, read.band), before = outside(read.prior, read.band);
-  if (now === 0 && before > 0) return { kind: 'inside', text: 'moved inside since last time' };
+  if (now === 0 && before > 0) return { kind: 'inside', text: 'moved inside since ' + since };
   var moved = distanceText(Math.abs(before - now), read.unit);
-  if (!moved) return { kind: 'steady', text: 'steady since last time' };
+  if (!moved) return { kind: 'steady', text: 'steady since ' + since };
   return now < before
-    ? { kind: 'toward', text: moved + ' toward your band since last time' }
-    : { kind: 'away', text: moved + ' further from your band since last time' };
+    ? { kind: 'toward', text: moved + ' toward your band since ' + since }
+    : { kind: 'away', text: moved + ' further from your band since ' + since };
 }
 
 function listText(names: string[]) {

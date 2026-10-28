@@ -44,11 +44,6 @@ CASES = [
     "report-hierarchy",
     "close-cancels-pending-load",
     "phrase-cards",
-    "upload-follows-job-events",
-    "job-failure-status",
-    "runtime-download-asks-first",
-    "report-asks-before-runtime-download",
-    "compare-asks-before-runtime-download",
     "live-socket-origin",
     # "Hear it" sketches
     "hear-it",

@@ -1,16 +1,14 @@
-// jsdom harness for the Studio A/B compare view (web/app/studio/compare.ts).
+// jsdom harness for Studio's Compare (web/app/studio/compare.ts).
 //
 // Usage: node compare_render.mjs
-// Renders the compare view directly (no full app boot) into a minimal DOM and
-// asserts its additive structure + the A/B switcher wiring. Prints "OK" on
-// success; throws (non-zero exit) on the first failed assertion.
+// Renders the compare view directly (no full app boot) into a minimal DOM and asserts its
+// header, transport, overlay and "What moved" rows. Prints "OK" on success; throws (non-zero
+// exit) on the first failed assertion.
 //
-// Unlike home_render.mjs this does not boot the shell — run under
-// `node --import tsx --import ./worker-url.mjs`, it points the global window
-// and document at a fresh jsdom window, requires compare.ts (and its
-// compare-logic / studio-logic imports) and drives compare.render(model) with
-// a canned model, so the render + switch logic is exercised without stubbing
-// getSession / audio fetches.
+// Run under `node --import tsx --import ./worker-url.mjs`, it points the global window and
+// document at a fresh jsdom window, requires compare.ts and drives compare.render(model) with a
+// canned model. Each take's audio is captured as it is made, so the harness can report its
+// metadata and playback state.
 
 import assert from "node:assert";
 import { createRequire } from "node:module";
@@ -51,16 +49,28 @@ window.HTMLCanvasElement.prototype.getContext = function () {
 window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
   return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
 };
-// jsdom leaves HTMLMediaElement play/pause/load unimplemented (they log a
-// noisy "Not implemented" jsdomError). Stub them so the switcher's pause/play
-// calls are deterministic no-ops and don't trip the error guard.
-window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
+// jsdom leaves HTMLMediaElement play/pause/load unimplemented. Stub them so playback calls are
+// deterministic and don't trip the error guard; every Audio the view makes is kept in `made`.
+window.HTMLMediaElement.prototype.play = function () { this.plays = (this.plays || 0) + 1; return Promise.resolve(); };
 window.HTMLMediaElement.prototype.pause = function () {};
 window.HTMLMediaElement.prototype.load = function () {};
+const made = [];
+function Audio() {
+  const audio = new window.Audio();
+  let time = 0;
+  Object.defineProperty(audio, "currentTime", { configurable: true, get: () => time, set: (t) => { time = t; } });
+  made.push(audio);
+  return audio;
+}
+function loaded(audio, duration) {
+  Object.defineProperty(audio, "duration", { configurable: true, value: duration });
+  audio.dispatchEvent(new window.Event("loadedmetadata"));
+}
 
-Object.assign(globalThis, {window, document: window.document, getComputedStyle: window.getComputedStyle.bind(window)});
+Object.assign(globalThis, {window, document: window.document, Audio, localStorage: window.localStorage, requestAnimationFrame: window.requestAnimationFrame,
+  getComputedStyle: window.getComputedStyle.bind(window)});
 const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
-assert.ok(Compare && typeof Compare.render === "function", "compare module attached");
+const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function metrics(pitchClass, resClass) {
   return [
@@ -104,97 +114,98 @@ const model = {
   onClose() { model._closed = true; },
 };
 
+model.onReanalyze = (id) => { model._reanalyzed = id; };
 Compare.render(model);
 assert.strictEqual(sawError, false, "render produced no console/jsdom error");
 assert.strictEqual(Compare.isActive(), true, "compare reports active after render");
 
 const doc = window.document;
-// Additive DOM: inserted into #dashboard-main, single #studio-compare section.
 const section = doc.getElementById("studio-compare");
-assert.ok(section, "#studio-compare section mounted");
 assert.strictEqual(section.parentElement.id, "dashboard-main", "mounted inside the Studio main column");
-assert.strictEqual(doc.querySelectorAll("#studio-compare").length, 1, "exactly one compare section");
 assert.ok(doc.getElementById("detail-pane").isConnected, "the single-session detail pane is left in place");
 assert.strictEqual(doc.getElementById("dashboard-main").firstElementChild, section, "compare mounts above the detail pane");
 
-// Two audio elements, one per take.
-const audios = section.querySelectorAll("audio");
-assert.strictEqual(audios.length, 2, "two audio elements (A + B)");
-assert.strictEqual(audios[0].getAttribute("src"), "/api/v1/sessions/sess-a/audio");
-assert.strictEqual(audios[1].getAttribute("src"), "/api/v1/sessions/sess-b/audio");
+// Header: the two takes by date, older first, and Close.
+assert.strictEqual(section.querySelector("h1").textContent, "Compare Jun 24 and Jul 4");
+assert.strictEqual(doc.activeElement, section.querySelector("h1"), "focus moves to the heading");
+const buttonNamed = (label) => [...section.querySelectorAll("button")].find((b) => b.textContent === label);
+buttonNamed("Close").click();
+assert.strictEqual(model._closed, true, "Close leaves Compare");
 
-// Headline delta table: one row per shared metric (3), each with A/B + Δ cells.
-const rows = section.querySelectorAll(".cmp-table tbody tr");
-assert.strictEqual(rows.length, 3, "three headline delta rows");
-const firstDelta = rows[0].querySelector("td:last-child");
-assert.strictEqual(firstDelta.textContent, "+20 Hz", "pitch delta B-A rendered");
-assert.ok(firstDelta.classList.contains("delta-up"), "pitch climbed toward band -> mint (delta-up)");
-// Dispersion eased farther below the band -> away -> amber.
-assert.ok(rows[1].querySelector("td:last-child").classList.contains("text-amber"),
-  "dispersion moved away from band -> amber");
+// One Audio per take, each loading its own recording.
+assert.deepStrictEqual(made.map((a) => a.src.replace(/^.*\/api/, "/api")),
+  ["/api/v1/sessions/sess-a/audio", "/api/v1/sessions/sess-b/audio"]);
+const play = section.querySelector(".va-player__play, [aria-label='Play']");
+assert.strictEqual(play.disabled, true, "play waits for the newer take's audio");
+loaded(made[0], 30);
+loaded(made[1], 31);
+await flush();
+assert.strictEqual(play.disabled, false, "the newer take can play once loaded");
+assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:31", "the transport shows the newer take");
 
-// Both takes' verdict lines render (studio-logic.verdictText).
-const takes = section.querySelectorAll(".cmp-take");
-assert.strictEqual(takes.length, 2, "two take cards");
-assert.ok(/pitch/i.test(takes[0].textContent), "take A carries a verdict line");
+// Hear 24 Jun / Hear 4 Jul keeps the place and resumes only if a take was playing.
+const hear = [...section.querySelectorAll('[aria-label="Take to hear"] button')];
+assert.deepStrictEqual(hear.map((b) => [b.textContent, b.getAttribute("aria-pressed")]),
+  [["Hear Jun 24", "false"], ["Hear Jul 4", "true"]]);
+play.click();
+await flush();
+made[1].currentTime = 15.5;
+hear[0].click();
+await flush();
+assert.strictEqual(made[0].currentTime, 15, "Jun 24 seeks to Jul 4's place (half way)");
+assert.strictEqual(made[0].plays, 1, "switching from a playing take resumes on the other");
+assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:30");
+play.click();
+await flush();
+made[0].currentTime = 7.5;
+hear[1].click();
+await flush();
+assert.strictEqual(made[1].currentTime, 7.75, "Jul 4 seeks to Jun 24's place (a quarter)");
+assert.strictEqual(made[1].plays, 1, "switching from a paused take does not start playback");
 
-// Timeline overlay is lazy, accessible, and uses the shared math + palette.
-const overlayButton = section.querySelector('[aria-controls="cmp-overlay-panel"]');
-const overlayPanel = section.querySelector("#cmp-overlay-panel");
-const overlayCanvas = section.querySelector("#cmp-overlay-canvas");
-assert.ok(overlayButton && overlayPanel && overlayCanvas, "overlay control, panel, and canvas render");
-assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "false", "overlay starts collapsed");
-assert.strictEqual(overlayPanel.hidden, true, "collapsed panel is hidden");
-const paints = () => canvasCalls.filter(([name]) => name === "setTransform").length;
-overlayButton.click();
-assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
-assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
-  "disclosure button carries aria-expanded only (no doubled toggle semantics)");
-assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
-const paintsOnOpen = paints();
-assert.ok(paintsOnOpen >= 1, "opening the overlay paints the canvas");
-// Each lane draws both takes in its own hue: the older take (A) at the
-// --chart-older-take-alpha of .45, the newer (B) solid (the dark tokens: no stylesheet here).
+// The overlay draws both takes in each lane's hue: the older (Jun 24) at the
+// --chart-older-take-alpha of .45, the newer solid (the dark tokens: no stylesheet here).
 const strokes = new Set(canvasCalls.filter(([name]) => name === "=strokeStyle").map(([, [value]]) => value));
 for (const colour of ["rgba(114,201,236,0.45)", "#72c9ec", "rgba(229,192,98,0.45)", "#e5c062"]) {
   assert.ok(strokes.has(colour), `the overlay strokes ${colour}; it stroked ${[...strokes].join(", ")}`);
 }
-assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
-assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
+const texts = canvasCalls.filter(([name]) => name === "fillText").map(([, [text]]) => text);
+assert.ok(texts.includes("Pitch · Hz") && texts.includes("Resonance · F1–F3 spacing (Hz)"), `lane labels: ${texts}`);
+const legend = (title) => [...section.querySelectorAll("section")].find((n) => n.getAttribute("aria-label") === title)
+  .querySelector(".va-legend, [class*=legend]").textContent;
+assert.strictEqual(legend("Over the recording"), "Jul 4Jun 24");
+const paints = () => canvasCalls.filter(([name]) => name === "setTransform").length;
+const before = paints();
 window.dispatchEvent(new window.Event("va-theme-change"));
-assert.ok(paints() > paintsOnOpen, "a theme change repaints the canvas");
-overlayButton.click();
-assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
+assert.ok(paints() > before, "a theme change repaints the canvas");
 
-// A/B switcher: B active on open; switching takes seeks the other take to the
-// same position fraction and resumes playback only if the current take was
-// playing. jsdom media elements report no duration, so each take's playback
-// state is set on the element directly.
-function mediaState(audio, { duration, currentTime, paused }) {
-  Object.defineProperty(audio, "duration", { configurable: true, value: duration });
-  Object.defineProperty(audio, "currentTime", { configurable: true, writable: true, value: currentTime });
-  Object.defineProperty(audio, "paused", { configurable: true, writable: true, value: paused });
-  audio.plays = 0;
-  audio.play = function () { this.plays += 1; this.paused = false; return Promise.resolve(); };
-  audio.pause = function () { this.paused = true; };
-}
-const switchBtns = section.querySelectorAll(".seg button");
-assert.strictEqual(switchBtns.length, 2, "two switch buttons");
-assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "true", "B active on open");
-assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "false");
-mediaState(audios[0], { duration: 30, currentTime: 0, paused: true });
-mediaState(audios[1], { duration: 31, currentTime: 15.5, paused: false });
-switchBtns[0].click();
-assert.strictEqual(switchBtns[0].getAttribute("aria-pressed"), "true", "switch to A flips active");
-assert.strictEqual(switchBtns[1].getAttribute("aria-pressed"), "false");
-assert.strictEqual(audios[0].currentTime, 15, "A seeks to B's position fraction (half way)");
-assert.strictEqual(audios[1].paused, true, "the take switched away from pauses");
-assert.strictEqual(audios[0].plays, 1, "switching from a playing take resumes on the other");
-audios[0].pause();
-audios[0].currentTime = 7.5;
-switchBtns[1].click();
-assert.strictEqual(audios[1].currentTime, 7.75, "B seeks to A's position fraction (a quarter)");
-assert.strictEqual(audios[1].plays, 0, "switching from a paused take does not start playback");
+// What moved: per metric the newer value, both dots, and the Delta since the older take.
+const rows = [...section.querySelectorAll(".va-compare__row")];
+assert.deepStrictEqual(rows.map((r) => [
+  r.querySelector(".bs-label").textContent, r.querySelector(".bs-value").textContent,
+  r.querySelectorAll(".bs-dot").length, r.querySelectorAll(".bs-dot--older").length,
+  r.querySelector(".va-delta").className.replace("va-delta va-delta--", ""), r.querySelector(".va-delta").textContent,
+]), [
+  ["Pitch", "160 Hz", 2, 1, "toward", "20 Hz toward your band since Jun 24"],
+  ["Resonance", "1090 Hz", 2, 1, "away", "10 Hz further from your band since Jun 24"],
+  ["Expressiveness", "3.5 ST", 2, 1, "inside", "moved inside since Jun 24"],
+]);
+assert.strictEqual(legend("What moved"), "Jul 4Jun 24");
+
+// A metric measured with a different method has no delta: the chip, the reason, and a
+// Re-analyze of the older take.
+Compare.render({ ...model, a: { ...model.a, method_versions: { f0: "1" } }, b: { ...model.b, method_versions: { f0: "2" } } });
+const changed = doc.querySelector('#studio-compare .va-compare__row[data-metric="pitch"]');
+assert.strictEqual(changed.querySelector(".va-delta"), null, "no delta across methods");
+assert.strictEqual(changed.querySelector(".bs-dot--older"), null, "no older dot across methods");
+assert.strictEqual(changed.querySelector(".va-compare__method p").textContent,
+  "The two takes were measured with different versions of the analysis.");
+assert.match(changed.textContent, /^Pitch.*Method changed/);
+[...changed.querySelectorAll("button")].find((b) => b.textContent === "Re-analyze Jun 24 the same way").click();
+assert.strictEqual(model._reanalyzed, "sess-a");
+assert.strictEqual(made.length, 4, "a new render makes a fresh pair of takes");
+loaded(made[2], 30);
+loaded(made[3], 31);
 
 // involves() answers the delete-half bookkeeping; clear() removes the section.
 assert.strictEqual(Compare.involves("sess-a"), true);

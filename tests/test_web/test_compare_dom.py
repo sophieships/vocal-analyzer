@@ -1,4 +1,4 @@
-"""jsdom render test for the Studio A/B compare view (web/app/studio/compare.ts).
+"""jsdom render test for Studio's Compare (web/app/studio/compare.ts).
 
 Sibling to ``test_dom_golden.py`` and ``test_home_practice_dom.py``: those boot
 the full shell; this one drives ``tests/web_golden/compare_render.mjs``, which
@@ -8,15 +8,12 @@ so this wrapper only manages the node/jsdom runtime + surfaces failures.
 
 What it pins:
     - the compare view mounts as a single additive #studio-compare section
-      inside the Studio main column (never a rewrite of the detail pane);
-    - two audio elements, one per take, with the right src;
-    - the headline delta table renders one row per shared metric with a
-      band-relative direction colour (mint toward / amber away);
-    - the A/B switcher toggles aria-pressed, seeks the other take to the same
-      position fraction, and resumes playback only if the current take was
-      playing;
-    - the overlay toggle is accessible, lazy, theme-aware, and delegates its
-      axis ticks and palette to the shared timeline modules while labeling current targets;
+      inside the Studio main column, above the detail pane;
+    - the header names both takes by date, older first, takes focus, and Close leaves;
+    - one audio per take; "Hear <date>" keeps the place and resumes only a playing take;
+    - the overlay strokes the older take at --chart-older-take-alpha (.45) in the same hue;
+    - "What moved" shows each metric with both dots and the Delta since the older take, or
+      "Method changed" with a Re-analyze of the older take;
     - involves()/clear() answer the delete-half + teardown bookkeeping.
 """
 

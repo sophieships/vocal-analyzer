@@ -12,6 +12,7 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_delete.mjs"
 CASES = [
     "delete-open-session",
     "delete-errored",
+    "delete-only-session",
     "undo-delete-open-session",
     "pagehide-sends-delete",
     "delete-failure-restores-row",
