@@ -360,7 +360,7 @@ def _run_analysis(
         effective_backend = whisper_backend or user_config.whisper_backend
         transcription = transcribe_for_analysis(
             audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
-            sibilant_method=config.sibilant_method,
+            language=resolved_alignment_language, sibilant_method=config.sibilant_method,
             begin=lambda: _update_job(
                 job_id, attempt=attempt, status="transcribing",
                 progress="Transcribing with Whisper...",

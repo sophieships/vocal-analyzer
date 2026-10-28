@@ -110,7 +110,16 @@ def test_transcribe_extracts_word_segments():
     assert result.vowel_formants == []
     mock_module.WhisperModel.assert_called_once_with("base", device="cpu", compute_type="int8")
     mock_model = mock_module.WhisperModel.return_value
-    mock_model.transcribe.assert_called_once_with("test.wav", word_timestamps=True, beam_size=1)
+    mock_model.transcribe.assert_called_once_with(
+        "test.wav",
+        word_timestamps=True,
+        beam_size=1,
+        language="en",
+        condition_on_previous_text=False,
+        compression_ratio_threshold=2.4,
+        log_prob_threshold=-1.0,
+        no_speech_threshold=0.6,
+    )
 
 
 def test_transcribe_handles_empty_generator():

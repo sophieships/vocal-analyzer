@@ -74,6 +74,11 @@ def test_transcribe_extracts_word_segments():
         path_or_hf_repo="mlx-community/whisper-small-mlx",
         word_timestamps=True,
         verbose=None,
+        language="en",
+        condition_on_previous_text=False,
+        compression_ratio_threshold=2.4,
+        logprob_threshold=-1.0,
+        no_speech_threshold=0.6,
     )
 
 

@@ -2178,6 +2178,25 @@
       "title": "MetricFamily",
       "type": "string"
     },
+    "NonSpeechSpan": {
+      "description": "A voiced stretch with no transcribed word, such as humming or a chant, in seconds.",
+      "properties": {
+        "end": {
+          "title": "End",
+          "type": "number"
+        },
+        "start": {
+          "title": "Start",
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "title": "NonSpeechSpan",
+      "type": "object"
+    },
     "OperationError": {
       "properties": {
         "code": {
@@ -7219,6 +7238,13 @@
         "model_name": {
           "title": "Model Name",
           "type": "string"
+        },
+        "non_speech_spans": {
+          "items": {
+            "$ref": "#/$defs/NonSpeechSpan"
+          },
+          "title": "Non Speech Spans",
+          "type": "array"
         },
         "segments": {
           "items": {

@@ -178,6 +178,21 @@ def test_supplied_inference_uses_shared_calculations(monkeypatch, sine_200hz):
     assert report["timeline"]["phone_segments"] == report["alignment"]["phone_segments"]
 
 
+def test_report_marks_the_voiced_stretch_without_words(sine_200hz):
+    def spans(words):
+        transcript = TranscriptResult("", words, "fixture", [])
+        report = pipeline.run_analysis_pipeline(
+            sine_200hz, **_inputs(AnalysisConfig()), transcript=transcript,
+        ).report
+        return report["transcript"]["non_speech_spans"]
+
+    # The 3 s sine is voiced from start to end.
+    [span] = spans([])
+    assert span["start"] < 0.1
+    assert span["end"] > 2.9
+    assert spans([TranscriptSegment("see", 0.1, 1.0)]) == []
+
+
 def test_checkpoint_cancels_before_workspace(monkeypatch, sine_200hz):
     prepare = Mock()
     monkeypatch.setattr(pipeline, "prepare_analysis_workspace", prepare)

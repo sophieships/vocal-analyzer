@@ -33,6 +33,7 @@ from vocal_analyzer.engine.neural.speaker_similarity import (
     resolve_speaker_similarity,
 )
 from vocal_analyzer.engine.timeline import extract_timeline_from_workspace
+from vocal_analyzer.engine.transcript_cleanup import find_non_speech_spans
 from vocal_analyzer.models.profiles import BandOverride, VoiceGoalProfile
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.timeline import (
@@ -272,6 +273,9 @@ def run_analysis_pipeline(
                 ),
             }
         else:
+            transcript.non_speech_spans = find_non_speech_spans(
+                result.voiced_times, transcript.segments,
+            )
             try:
                 from vocal_analyzer.engine.vowel_formants import (
                     extract_segment_formants,

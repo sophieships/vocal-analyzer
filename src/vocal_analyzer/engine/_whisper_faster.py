@@ -20,11 +20,19 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.transcript_cleanup import (
+    COMPRESSION_RATIO_THRESHOLD,
+    LOGPROB_THRESHOLD,
+    NO_SPEECH_THRESHOLD,
+    WhisperSegment,
+    WhisperWord,
+    kept_words,
+)
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.models.transcription import TranscriptResult
 
 _DEFAULT_DEVICE = "cpu"
 _DEFAULT_COMPUTE_TYPE = "int8"
@@ -38,13 +46,8 @@ _ModelCacheKey = tuple[str, str, str]
 
 
 class _WhisperModelProtocol(Protocol):
-    def transcribe(
-        self,
-        audio: str,
-        *,
-        word_timestamps: bool,
-        beam_size: int,
-    ) -> tuple[Iterable[Any], Any]: ...
+    # Keyword options as the library names them; see the call below.
+    def transcribe(self, audio: str, **options: Any) -> tuple[Iterable[Any], Any]: ...
 
 
 class _WhisperModelFactory(Protocol):
@@ -142,55 +145,74 @@ def _get_cached_model(
         return cached
 
 
+def _metric(segment: Any, name: str) -> float | None:
+    value = getattr(segment, name, None)
+    return None if value is None else float(value)
+
+
+def _segment_from_payload(segment: Any) -> WhisperSegment:
+    if segment.words is None:
+        # word_timestamps=True was requested; if words is None here
+        # the backend dropped them silently.
+        raise TranscriptionPayloadError(
+            "faster-whisper segment is missing word timestamps despite "
+            "word_timestamps=True. This usually indicates an upstream "
+            "API change or a misconfigured model."
+        )
+    words: list[WhisperWord] = []
+    for word in segment.words:
+        if word.start is None or word.end is None:
+            raise TranscriptionPayloadError(
+                f"faster-whisper word '{word.word!r}' is missing start/end "
+                "timing. This can happen on very short utterances; the "
+                "per-word formant pipeline requires both to be present."
+            )
+        words.append(WhisperWord(text=word.word, start=float(word.start), end=float(word.end)))
+    return WhisperSegment(
+        words=words,
+        compression_ratio=_metric(segment, "compression_ratio"),
+        avg_logprob=_metric(segment, "avg_logprob"),
+        no_speech_prob=_metric(segment, "no_speech_prob"),
+    )
+
+
 def transcribe_faster_whisper(
     audio_path: Path,
     model_name: str,
+    *,
+    language: str | None = None,
 ) -> TranscriptResult:
     """Transcribe ``audio_path`` with faster-whisper at word granularity.
 
     Uses ``compute_type="int8"`` — CTranslate2's standard CPU precision,
     empirically adequate for word-timestamp accuracy on this pipeline's
     fixtures. Higher-precision modes (``int8_float16`` / ``float32``)
-    are left unexposed here.
+    are left unexposed here. ``language`` is a Whisper language code; None
+    lets Whisper detect it. Windows are decoded without the previous
+    window's text, and hallucinated segments and non-words are dropped
+    (``transcript_cleanup``).
     """
     cached = _get_cached_model(model_name)
     # beam_size=1 (greedy). The upstream default of 5 does ~5x more
     # decoder work per step with no measurable transcript-quality gain
     # on this pipeline's fixtures.
-    segments: list[TranscriptSegment] = []
-    full_text_parts: list[str] = []
-
     with cached.transcribe_lock:
         segments_iter, _info = cached.model.transcribe(
-            str(audio_path), word_timestamps=True, beam_size=1
+            str(audio_path),
+            word_timestamps=True,
+            beam_size=1,
+            language=language,
+            condition_on_previous_text=False,
+            compression_ratio_threshold=COMPRESSION_RATIO_THRESHOLD,
+            log_prob_threshold=LOGPROB_THRESHOLD,
+            no_speech_threshold=NO_SPEECH_THRESHOLD,
         )
-        for seg in segments_iter:
-            full_text_parts.append(seg.text)
-            if seg.words is None:
-                # word_timestamps=True was requested; if words is None here
-                # the backend dropped them silently.
-                raise TranscriptionPayloadError(
-                    "faster-whisper segment is missing word timestamps despite "
-                    "word_timestamps=True. This usually indicates an upstream "
-                    "API change or a misconfigured model."
-                )
-            for word in seg.words:
-                if word.start is None or word.end is None:
-                    raise TranscriptionPayloadError(
-                        f"faster-whisper word '{word.word!r}' is missing start/end "
-                        "timing. This can happen on very short utterances; the "
-                        "per-word formant pipeline requires both to be present."
-                    )
-                segments.append(
-                    TranscriptSegment(
-                        text=word.word.strip(),
-                        start=round(float(word.start), 3),
-                        end=round(float(word.end), 3),
-                    )
-                )
+        segments = kept_words(
+            [_segment_from_payload(segment) for segment in segments_iter], language,
+        )
 
     return TranscriptResult(
-        full_text="".join(full_text_parts).strip(),
+        full_text=" ".join(segment.text for segment in segments),
         segments=segments,
         model_name=model_name,
         vowel_formants=[],

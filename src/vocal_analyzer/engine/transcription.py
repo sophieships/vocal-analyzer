@@ -14,7 +14,9 @@ from typing import Final, Literal, get_args
 
 from vocal_analyzer.engine._whisper_faster import transcribe_faster_whisper
 from vocal_analyzer.engine._whisper_mlx import transcribe_mlx_whisper
+from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.transcript_cleanup import whisper_language
 from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
@@ -97,6 +99,7 @@ def transcribe_audio(
     model_name: str = DEFAULT_MODEL,
     *,
     backend: str = DEFAULT_BACKEND,
+    language: str | None = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> TranscriptResult:
     """Transcribe an audio file and return word-level segments.
 
@@ -106,6 +109,8 @@ def transcribe_audio(
             The ``base`` model (74M params) is recommended — it provides
             accurate word-level timestamps for clear speech recordings
             while keeping download size reasonable (~150 MB).
+        language: The analysis language tag (``alignment_language``), e.g. ``en``;
+            None lets Whisper detect the language.
     """
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
@@ -113,6 +118,7 @@ def transcribe_audio(
         )
 
     resolved_backend = resolve_whisper_backend(backend)
+    code = whisper_language(language)
     if resolved_backend == "mlx":
-        return transcribe_mlx_whisper(audio_path, model_name)
-    return transcribe_faster_whisper(audio_path, model_name)
+        return transcribe_mlx_whisper(audio_path, model_name, language=code)
+    return transcribe_faster_whisper(audio_path, model_name, language=code)
