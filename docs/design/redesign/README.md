@@ -42,6 +42,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
 | BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-underlay`, `.bs-ref`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot`, `.bs-edge` (`.bs-edge--low`), `.bs-overflow` |
+| BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |
 | Brand mark | `.va-mark` | | |
 | Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--dense`; `--circle` *planned* | |
 | Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
@@ -54,7 +55,9 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ListRow | `.va-row`, *planned* | | `__value`, `__end`, `__progress` |
 | LiveGauge | `.va-gauge` (`data-metric`, `data-status`) | `--glance`, `--light-in` *planned* | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
-| NumberInput | `.va-field`, *planned* | `--error` | `__unit`; message `.va-field-msg`; a band's two fields `.va-band-fields` |
+| NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
+| RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
+| SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header`, *planned* | | title `.va-section` |
 | Segmented | `.va-seg`, *planned* | | `__btn` (`aria-pressed`) |
 | Select | `.va-select`, *planned* | | |
@@ -67,7 +70,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | UndoBar | `.va-undo` | | `__text`, `__life` |
 
-Shared classes that belong to no single component (all *planned* except `.va-icon`):
+Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):
 
 - Root and figures: `.va` (the app root), `.va-num` (tabular figures), `.va-unit`.
 - Type roles: `.va-live`, `.va-hnum`, `.va-page` (page title), `.va-section`, `.va-body`, `.va-caption`, `.va-label`, `.va-link`.
