@@ -8,6 +8,8 @@ interface ChipProps {
   text: string;
   kind?: ChipKind;
   icon?: IconName;
+  /** A glyph after the text, such as the chevron of a chip that opens a choice. */
+  trailing?: IconName;
   /** Makes the chip a button with a 44 px hit area. */
   onPress?: () => void;
 }
@@ -19,7 +21,7 @@ export function chip(props: ChipProps): HTMLElement {
   const kind = props.kind || 'neutral';
   const lead = props.icon ? icon(props.icon, 16)
     : METRIC_KINDS.has(kind) ? el('span', { class: 'va-chip__dot', attrs: { 'aria-hidden': 'true' } }) : null;
-  const options = { class: 'va-chip va-chip--' + kind, children: [lead, el('span', { text: props.text })] };
+  const options = { class: 'va-chip va-chip--' + kind, children: [lead, el('span', { text: props.text }), props.trailing ? icon(props.trailing, 16) : null] };
   const onPress = props.onPress;
   return onPress
     ? el('button', { ...options, attrs: { type: 'button' }, on: { click: () => onPress() } })
