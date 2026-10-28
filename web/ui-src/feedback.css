@@ -210,8 +210,18 @@
   .va-menu-item .va-icon {
     color: var(--text-2);
   }
-  .va-menu-item:hover {
+  .va-menu-item:hover:not(:disabled) {
     background: var(--surface-2);
+  }
+  .va-menu-item:disabled {
+    color: var(--text-3);
+  }
+  .va-menu-item__text {
+    display: grid;
+  }
+  .va-menu-item__note {
+    color: var(--text-2);
+    font: var(--text-caption);
   }
   .va-menu-item:focus-visible {
     outline: none;
