@@ -3,16 +3,21 @@
 // element in a problem, is installed by phone-layout.spec.mjs.
 import { expect } from '@playwright/test';
 
-// The phone shell: the header at rest (wordmark and theme toggle) and the tab bar.
+// The phone shell in a header state: at rest, the header (wordmark and theme toggle) and the tab
+// bar; while a Practice take runs, the header's feedback chip alone, with the transport in the
+// tab bar's place; in the recap, the header at rest with the transport still docked.
 const shellHeader = page => page.locator('body > header.va-header');
-export const shell = page => {
+export const shell = (page, state = 'rest') => {
   const header = shellHeader(page);
   const tabs = page.locator('body > nav.va-tabbar');
+  const theme = ['header theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })];
+  if (state === 'running') return [['header feedback chip', header.getByRole('button', { name: /^Feedback: / })]];
+  const atRest = [['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })], theme];
+  if (state === 'recap') return atRest;
   return [
-    ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
-    ['header theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })],
+    ...atRest,
     ...['Home', 'Studio', 'Settings'].map(name => [`${name} tab`, tabs.getByRole('link', { name, exact: true })]),
-    ['action circle', tabs.getByRole('button', { name: /^(Practice|Start a take)$/ })],
+    ['action circle', tabs.getByRole('button', { name: /^(Practice|Start)$/ })],
   ];
 };
 
@@ -23,7 +28,9 @@ export const shellControlProblems = page => page.evaluate(() => {
   const problems = [];
   for (const control of document.querySelectorAll('body > header.va-header :is(a, button), body > nav.va-tabbar :is(a, button)')) {
     if (!control.checkVisibility({ visibilityProperty: true })) continue;
-    const box = control.getBoundingClientRect();
+    const box = control.getBoundingClientRect().toJSON();
+    // A chip is drawn 28 px tall; its ::after reaches the 44 px a finger presses.
+    if (control.classList.contains('va-chip')) box.height -= 2 * parseFloat(getComputedStyle(control, '::after').top);
     if (box.width < 43.5 || box.height < 43.5) problems.push(`${name(control)} is ${Math.round(box.width)} x ${Math.round(box.height)} px, under 44 x 44`);
     if (box.left < 0 || box.top < 0 || box.right > document.documentElement.clientWidth || box.bottom > window.innerHeight) {
       problems.push(`${name(control)} reaches outside the viewport`);
@@ -32,19 +39,21 @@ export const shellControlProblems = page => page.evaluate(() => {
   return problems;
 });
 
-// Scrolled to the end, the lowest content of the page ends above the tab bar.
+// Scrolled to the end, the lowest content of the page ends above the tab bar, or above Practice's
+// transport where it takes the tab bar's place.
 export const hiddenUnderTabBar = page => page.evaluate(() => {
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-  const bar = document.querySelector('body > nav.va-tabbar').getBoundingClientRect();
-  const content = [...document.body.querySelectorAll('*')].filter(node => !node.closest('body > header, body > nav.va-tabbar')
+  const bar = (document.querySelector('body > nav.va-tabbar:not([hidden])') ?? document.querySelector('.va-transport[data-docked]')).getBoundingClientRect();
+  const content = [...document.body.querySelectorAll('*')].filter(node => !node.closest('body > header, body > nav.va-tabbar, .va-transport')
     && !['fixed', 'sticky'].includes(getComputedStyle(node).position)
     && node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().height > 0);
   const bottom = Math.max(...content.map(node => node.getBoundingClientRect().bottom));
   return bottom > bar.top + 1 ? [`the page's last content ends at ${Math.round(bottom)} px, under the tab bar at ${Math.round(bar.top)} px`] : [];
 });
 
-// Back at the top of the page, where the header is at rest again.
-export async function scrollToTop(page) {
+// Back at the top of the page, where the header is at rest again, or still Running while a take
+// runs.
+export async function scrollToTop(page, state = 'rest') {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(shellHeader(page)).toHaveAttribute('data-state', 'rest');
+  await expect(shellHeader(page)).toHaveAttribute('data-state', state === 'running' ? 'running' : 'rest');
 }

@@ -22,7 +22,8 @@ test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 // - no text is cut off by its own box or by an ancestor that hides overflow;
 // - Tab reaches every visible control;
 // - every control of the shell (header and tab bar) is at least 44 x 44 px and inside the
-//   viewport, and scrolled to the end, the page's last content sits above the tab bar.
+//   viewport, and scrolled to the end, the page's last content sits above the tab bar, or above
+//   Practice's transport from Start until the recap resolves.
 // A failure lists every problem of the test by text size and element.
 test.describe('phone layout of every route', () => {
   // Opening a saved report and starting a take run on the stand-in Pyodide loader of this
@@ -121,20 +122,21 @@ test.describe('phone layout of every route', () => {
       actions: page => [
         button(page, 'Start'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
-        ...['Pitch', 'Resonance', 'Both', 'Guide', 'Glance', 'Blind'].map(name => button(page, name)),
+        button(page, 'Explain pitch'),
+        button(page, 'Live gauges: Pitch'),
+        ...['Guide', 'Glance', 'Blind'].map(name => button(page, name)),
       ],
     },
     {
       name: 'Practice running',
+      shell: 'running',
       textSizes: [100, 125, 200],
       open: openPracticeTake,
-      actions: page => [
-        button(page, 'Stop'),
-        ...['Pitch', 'Resonance', 'Both', 'Guide', 'Glance', 'Blind'].map(name => button(page, name)),
-      ],
+      actions: page => [button(page, 'Stop')],
     },
     {
       name: 'Practice recap',
+      shell: 'recap',
       textSizes: [100, 125, 200],
       async open(page) {
         await openPracticeTake(page);
@@ -332,9 +334,9 @@ test.describe('phone layout of every route', () => {
             for (const textSize of route.textSizes) {
               if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
               const at = `${textSize}% text:`;
-              await scrollToTop(page);
+              await scrollToTop(page, route.shell);
               for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
-              for (const [label, action] of [...shell(page), ...route.actions(page)]) {
+              for (const [label, action] of [...shell(page, route.shell), ...route.actions(page)]) {
                 if (!(await action.isVisible())) problems.push(`${at} ${label} is not visible`);
                 else for (const problem of await placementProblems(action)) problems.push(`${at} ${label} ${problem}`);
               }
