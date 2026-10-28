@@ -83,6 +83,9 @@ const profileByKey = (key: string) => state.inputs.profiles.find(profile => prof
 const defaults = (): Record<string, Range> => ({ ...(profileByKey(state.inputs.profileKey)?.target_bands || {}) }) as Record<string, Range>;
 const bandOf = (metric: string): Range => effectiveBand(defaults()[metric], state.inputs.overrides[metric]);
 const resetKey = (metric: string) => 'band-reset:' + metric;
+// How many band edits each metric has had, so a reset can tell that an edit has replaced it.
+const bandEdits = new Map<string, number>();
+const editsOf = (metric: string) => bandEdits.get(metric) ?? 0;
 const cm = (metric: BandMetric) => metric.key === 'resonance' && state.inputs.resonanceUnit === 'vtl_cm';
 const unitOf = (metric: BandMetric) => (cm(metric) ? 'cm' : metric.key === 'expressiveness' ? 'ST' : 'Hz');
 const stepOf = (metric: BandMetric) => (cm(metric) ? 0.1 : L.DOMAINS[metric.key].step);
@@ -185,14 +188,18 @@ function editorFor(metric: BandMetric): HTMLElement {
 }
 
 function saveBand(metric: BandMetric, band: Range) {
-  // A reset still waiting on its undo bar is sent first, so it cannot land over this edit.
-  if (pendingDeletes.isPending(resetKey(metric.key))) void pendingDeletes.flush();
+  bandEdits.set(metric.key, editsOf(metric.key) + 1);
+  // A reset still waiting on its undo bar is sent first and this edit goes out once it settles,
+  // so the reset cannot land over the edit. The edit then owns the band's display and status.
+  const resetSent = pendingDeletes.isPending(resetKey(metric.key)) ? pendingDeletes.flush() : Promise.resolve();
   const previous = state.inputs.overrides[metric.key];
   const was = bandOf(metric.key);
   const patch = L.diffOverrides(defaults(), { [metric.key]: band }, state.inputs.overrides);
   void saveChange(bandStatuses.get(metric.key)!, {
     apply() { setOverride(metric.key, patch[metric.key]); renderBands(); },
-    save: () => patchPreferences({ target_overrides: patch }).then(server => setOverride(metric.key, server.target_overrides?.[metric.key])),
+    save: () => resetSent
+      .then(() => patchPreferences({ target_overrides: patch }))
+      .then(server => setOverride(metric.key, server.target_overrides?.[metric.key])),
     revert() { setOverride(metric.key, previous); renderBands(); },
     inEffect: () => `Your band is still ${bandText(metric, was)}.`,
   });
@@ -204,6 +211,9 @@ function resetBand(metric: BandMetric) {
   const previous = state.inputs.overrides[metric.key];
   const was = bandOf(metric.key);
   const patch = L.diffOverrides(defaults(), { [metric.key]: defaults()[metric.key] }, state.inputs.overrides);
+  // An edit made while the bar is up sends the reset early and takes over the band.
+  const edits = editsOf(metric.key);
+  const current = () => editsOf(metric.key) === edits;
   pendingDeletes.defer({
     keys: [resetKey(metric.key)], label: metric.name.toLowerCase() + ' band',
     undoMessage: `Reset your ${metric.name.toLowerCase()} band; it was ${bandText(metric, was)}`,
@@ -211,14 +221,14 @@ function resetBand(metric: BandMetric) {
     commit() {
       status.saving();
       return patchPreferences({ target_overrides: patch }).then((server) => {
-        setOverride(metric.key, server.target_overrides?.[metric.key]);
+        if (current()) setOverride(metric.key, server.target_overrides?.[metric.key]);
       });
     },
-    restore() { setOverride(metric.key, previous); renderBands(); },
-    committed() { status.saved(); renderBands(); },
+    restore() { if (current()) { setOverride(metric.key, previous); renderBands(); } },
+    committed() { if (current()) { status.saved(); renderBands(); } },
     failed(error) {
       console.warn('Settings: the band reset did not save', error);
-      status.failed(`Your band is still ${bandText(metric, was)}.`, () => resetBand(metric));
+      if (current()) status.failed(`Your band is still ${bandText(metric, was)}.`, () => resetBand(metric));
     },
   });
 }

@@ -156,7 +156,8 @@ function snapshotSettings(doc) {
 
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
-// `faults` names the writes that fail right now (config, gender, prefs); a step can change it.
+// `faults` names the writes that fail right now (config, gender, prefs) and
+// `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
 function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
   let capabilityReads = 0;
   let references = (scenario.references || []).map((name) => ({ name }));
@@ -194,6 +195,10 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
     },
     patchPreferences: async (body) => {
       deviceLog.preferencePatches.push(body);
+      // The first preferences write is answered late.
+      if (faults.slow_first_prefs_patch_ms && deviceLog.preferencePatches.length === 1) {
+        await new Promise((resolve) => setTimeout(resolve, faults.slow_first_prefs_patch_ms));
+      }
       if (faults.prefs && !('surface_display' in body)) {
         throw new Error('prefs patch rejected');
       }

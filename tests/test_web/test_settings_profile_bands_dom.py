@@ -74,6 +74,16 @@ _DOM_SCENARIOS = {
             {"route": "#home"},
         ],
     },
+    "band_edit_during_reset_bar": {
+        "capabilities": _MLX,
+        "target_overrides": _CUSTOM_PITCH,
+        "faults": {"slow_first_prefs_patch_ms": 100},
+        "steps": [
+            {"press": "Reset to profile"},
+            {"key": "ArrowRight", "on": "Pitch band, low edge"},
+            {"waitMs": 700},
+        ],
+    },
     "profile_switch_keeps_edits": {
         "capabilities": _MLX,
         "target_overrides": _CUSTOM_PITCH,
@@ -303,6 +313,17 @@ def test_reset_to_profile_acts_at_once_offers_undo_and_saves_when_the_bar_ends(
     assert _target_patches(rendered) == [{"pitch": None}]
     assert rendered["storedPreferences"]["target_overrides"] == {}
     assert rendered["saves"]["pitch"] == SAVED_STATUS
+
+
+def test_an_edit_during_the_reset_bar_is_sent_after_the_reset_and_is_what_stays(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["band_edit_during_reset_bar"]
+    assert _target_patches(rendered) == [{"pitch": None}, {"pitch": {"low": 166, "high": 255}}]
+    assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 166, "high": 255}}
+    assert rendered["editors"]["pitch"]["fields"] == ["166", "255"]
+    assert rendered["saves"]["pitch"] == SAVED_STATUS
+    assert rendered["undoBar"] is None
 
 
 def test_tracking_only_shows_the_three_measurements_without_a_band(
