@@ -137,6 +137,7 @@ export interface PracticeUI {
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
+  recapDecision: HTMLDivElement;
   main: HTMLElement;
   feedbackButtons: Record<string, HTMLButtonElement>;
   ratingRadios: HTMLInputElement[];
