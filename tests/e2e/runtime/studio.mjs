@@ -23,7 +23,9 @@ export function repeatedSpeech(times) {
   return { name: 'repeated-speech.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, ...Array(times).fill(data)]) };
 }
 
-export const libraryRows = page => page.getByRole('region', { name: 'Library' }).getByRole('listitem');
+// The recordings listed; an Undo bar standing in a deleted row's place is not one.
+export const libraryRows = page => page.getByRole('region', { name: 'Library' }).getByRole('listitem')
+  .filter({ hasNot: page.locator('.va-undo') });
 
 export async function upload(page, file) {
   await page.evaluate(() => { location.hash = '#studio'; });
