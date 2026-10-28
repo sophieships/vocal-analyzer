@@ -1,6 +1,6 @@
 import { application } from './application/bootstrap';
 import { ApplicationError, type Contracts } from './application/contracts';
-import type { AudioArtifact, Subscription } from './application/operations';
+import type { AudioArtifact } from './application/operations';
 import * as L from './practice-logic';
 import { createTakeContext, segmentMachine, copyExposure, type TakeContext, type SegmentMachine } from './practice/take-context';
 import type { TakeWriter } from './storage/takes';
@@ -17,6 +17,7 @@ import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap
 import { resBandText } from './practice/resonance-unit';
 import { announceReadout, liveOpts, makeGauge, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
 import { createTakeFigures } from './practice/take-figures';
+import { startupStatus, watchSavedAnalysis } from './practice/saved-analysis';
 import { bandReading } from './band-status';
 import * as SP from './session-plan-logic';
 import { prefs as P, type Preferences } from './prefs';
@@ -26,10 +27,6 @@ import { pageOutline } from './page-outline';
 import { authErrorMessage } from './shared/auth-fetch';
 import { realtimeClient, type RealtimeController } from './realtime-client';
 import { app } from './studio/app';
-import { home } from './home';
-import { studioLibrary } from './studio/studio-library';
-import { jobEvents } from './job-events';
-import { jobProgressText } from './studio/status-region';
 import { phoneLayout } from './phone-layout';
 import { icon } from './components/icons';
 import { shell } from './shell';
@@ -110,7 +107,7 @@ let recapAudioArtifact: AudioArtifact | null = null;
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
 const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
-  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis });
+  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands().target });
 const { renderSessionStats, renderTrace, idleGauges } = figures;
 const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
@@ -1642,162 +1639,6 @@ function deleteHeldJob(jobId: string) {
   });
 }
 
-// Saved-analysis watcher lifecycle. Only one take's analysis is followed at
-// a time (this surface shows a single saved-take note), so a new Save closes
-// the prior take's SSE follow and bumps a generation token that neuters any
-// callback — or in-flight probe — a superseded watcher has already scheduled.
-// Without this, take A's watcher/probe could resolve late and overwrite take
-// B's note. Mirrors home.ts's practiceWatchers map.
-var savedAnalysisWatcher: Subscription | null = null;
-var savedAnalysisToken = 0;
-// True from a linked Save until its analysis reaches a terminal state.
-var savedAnalysisRunning = false;
-// In the browser build one acoustic worker serves both analysis and live
-// capture, and a live take is granted the worker only when the running
-// analysis finishes; the native server runs the two independently. Null
-// until the first linked Save reads the application's capabilities.
-var liveWaitsForAnalysis: boolean | null = null;
-
-// A take started while a saved take is being analyzed waits for the worker;
-// say so in the startup status instead of leaving "Requesting microphone…"
-// on screen for the length of the analysis.
-function startupStatus(msg: string) {
-  return savedAnalysisRunning && liveWaitsForAnalysis
-    ? msg + " The take will start when the running analysis finishes."
-    : msg;
-}
-
-// Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
-// the note on "checking…" indefinitely (home.ts's probe has no analogue —
-// its rows just stay unresolved; this note is user-facing, so it must land).
-var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
-
-// After a linked Save, follow the analysis to its terminal state — no
-// surface shows errored jobs, so without this a failed analysis would be
-// presented as eternally "running". Same shared watcher Home uses for
-// uploads (parse-guarded frames, capped reconnects).
-function watchSavedAnalysis(jobId: string) {
-  // Supersede the prior take: stop its SSE follow and claim a fresh
-  // generation. Any callback the old watcher/probe already queued sees a
-  // stale token and no-ops instead of clobbering this take's note.
-  if (savedAnalysisWatcher) savedAnalysisWatcher.close();
-  savedAnalysisWatcher = null;
-  savedAnalysisToken += 1;
-  var token = savedAnalysisToken;
-  savedAnalysisRunning = true;
-  if (liveWaitsForAnalysis === null) {
-    application.getCapabilities().then(caps => {
-      liveWaitsForAnalysis = caps.environment === "browser";
-    }, (error: unknown) => {
-      console.warn("Practice could not read the application capabilities", error);
-    });
-  }
-  function current() {
-    return token === savedAnalysisToken;
-  }
-  // The terminal notes (ready, failed, needs refresh, gone) end the follow.
-  // A progress event read before the terminal state but delivered after it
-  // (the browser build publishes each store change without ordering) must
-  // not replace the terminal note.
-  var settled = false;
-  function settle() {
-    if (!current()) return false;
-    settled = true;
-    savedAnalysisRunning = false;
-    return true;
-  }
-  function showProgress(progress: Contracts['JobProgress']) {
-    if (!current() || settled) return;
-    ui.savedNoteText.textContent = "Saved. " + jobProgressText(progress) + " ";
-  }
-  function refreshSavedAnalysisLists() {
-    // The take is now a done session: tell the surfaces that list it.
-    // Without this ping Home kept the practice card unlinked ("no Open
-    // in Studio") until the next hard navigation. Refresh each surface
-    // independently and swallow-and-log failures: one surface throwing must
-    // not skip the other, and neither may bubble into the probe chain and
-    // revert the just-set terminal note (it would be relabeled "probe failed").
-    try {
-      if (home && home.reload) {
-        home.reload();
-      }
-    } catch (err) {
-      console.warn("Practice saved-analysis Home refresh failed", err);
-    }
-    try {
-      if (studioLibrary) studioLibrary.refresh();
-    } catch (err) {
-      console.warn("Practice saved-analysis Studio refresh failed", err);
-    }
-  }
-  function showReady() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent = "Saved — the full analysis is ready. ";
-    refreshSavedAnalysisLists();
-  }
-  function showFailed() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent = "Saved the summary — the full analysis failed. ";
-  }
-  function showNeedsRefresh() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent =
-      "Saved — refresh Home or Studio to check the full analysis status. ";
-  }
-  function showGone() {
-    if (!settle()) return;
-    ui.savedNoteText.textContent =
-      "Saved the summary — the full analysis is no longer available. ";
-  }
-  function probeAfterExhaustion() {
-    if (!current()) return;
-    ui.savedNoteText.textContent = "Saved — checking the full analysis status. ";
-    // Time-bound the probe: a hung request must resolve to a terminal note
-    // rather than leaving "checking…" on screen forever. AbortError lands in
-    // the catch below, which degrades to the refresh hint.
-    let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("Saved analysis probe timed out")), SAVED_ANALYSIS_PROBE_TIMEOUT_MS);
-    });
-    Promise.race([application.getJob(jobId), timeout])
-      .then(job => {
-        if (job.status === "done") showReady();
-        else if (job.status === "error") showFailed();
-        else showNeedsRefresh();
-      })
-      .catch((error: unknown) => {
-        if (!current()) return;
-        if (error instanceof ApplicationError && error.status === 404) { showGone(); return; }
-        console.warn("Practice saved-analysis probe failed", error);
-        showNeedsRefresh();
-      })
-      .finally(() => clearTimeout(timer));
-  }
-
-  try {
-    savedAnalysisWatcher = jobEvents.watchJob(jobId, {
-      onProgress: showProgress,
-      onDone: showReady,
-      onError: function (info) {
-        if (info.transient) return;
-        if (info.exhausted) {
-          probeAfterExhaustion();
-          return;
-        }
-        // Terminal server error frame: keep the diagnostic (job-events carries
-        // the server's message/payload) rather than dropping it behind the
-        // generic note — otherwise a failure's cause is unrecoverable.
-        console.warn("Practice saved-analysis failed", info.message, info.payload);
-        showFailed();
-      },
-    });
-  } catch (error) {
-    console.warn("Practice saved-analysis watcher could not attach", error);
-    showNeedsRefresh();
-  }
-
-}
-
 function summaryPayload(s: Recap) {
   return {
     duration_seconds: s.duration,
@@ -1988,7 +1829,7 @@ export const practiceTestHooks = {
   handlePacket: handlePacket,
   renderLive: renderLive,
   applyFeedbackMode: applyFeedbackMode,
-  watchSavedAnalysis: watchSavedAnalysis,
+  watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
   renderTargetAside: renderTargetAside,
   freezeTake: freezeTake,
   segmentAction,
