@@ -7,7 +7,6 @@ import { createRecapDecision } from './practice/recap-decision';
 import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { createLibraryLoader } from './practice/library-loader';
-import { CONTOUR_H, CONTOUR_W } from './practice/exercise-contour';
 import type { GaugeDefinition, PracticeState, PracticeUI } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, updateProvenance } from './practice/goal-bands';
 import type { PracticeSurface, TakeRun } from './practice/surface';
@@ -16,19 +15,18 @@ import { finishSession, loadPracticeRecords } from './practice/take-finish';
 import { freezeTake, start } from './practice/take-start';
 import { clearSessionPanel, confirmPracticeDownload, persistExposure, segmentAction, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
-import { rebuildGauges, setGauges, syncGaugePicker } from './practice/gauge-panel';
+import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gauge-panel';
+import { buildBar, buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
+import { buildAsideHandles, buildGoalChoice, buildHero, buildTraceSection } from './practice/cockpit';
 import { createTakeFigures } from './practice/take-figures';
 import { watchSavedAnalysis } from './practice/saved-analysis';
 import { prefs as P } from './prefs';
-import { el, svgEl } from './shared/dom-helpers';
+import { el } from './shared/dom-helpers';
 import { pageOutline } from './page-outline';
 import { authErrorMessage } from './shared/auth-fetch';
 import { phoneLayout } from './phone-layout';
-import { icon } from './components/icons';
-import { shell } from './shell';
-import { GAUGE_CHOICES } from './practice/layout-choices';
 import { createGaugeDefs } from './practice/gauge-defs';
-import { advanceStage, applyActiveStage, effectiveStageKind, enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, stepStage, switchToFreePractice, updateExerciseInfo } from './practice/session-ladder';
+import { advanceStage, applyActiveStage, effectiveStageKind, updateExerciseInfo } from './practice/session-ladder';
 
 const view = document.getElementById("practice-view")!;
 
@@ -95,7 +93,7 @@ const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, 
 const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands(state).target });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeSegmentMachine,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus });
-const { applyFeedbackMode, feedbackControl } = fading;
+const { applyFeedbackMode } = fading;
 const library = createLibraryLoader({ state, ui,
   confirmDownload: verb => confirmPracticeDownload(ui, verb), updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
 const { loadExercises, reloadExercisesAfterTake } = library;
@@ -132,158 +130,9 @@ function placeForLayout() {
 
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
-  // One button starts and stops a take, so it never moves; its text (and
-  // with it the accessible name) says what a click does now (syncTransport).
-  // When the server acknowledges quickly, the second click of a double
-  // click on Start lands on Stop, so Stop ignores a click whose detail
-  // (the click count) says it ended a double click.
-  ui.transportLabel = el("span", { text: "Start" });
-  ui.transportBtn = el("button", {
-    class: "btn-amber rounded-lg px-4 h-9 text-sm flex items-center justify-center gap-2",
-    attrs: { type: "button" },
-    on: { click: function (e) {
-      if (!state.running) start(surface);
-      else if ((e as MouseEvent).detail < 2) stop(surface);
-    } },
-    children: [icon("mic", 14), ui.transportLabel],
-  });
-  // The tab bar's circle reads Start here and starts a take as this button does.
-  shell.setActionCircle({ label: "Start", name: "Start a take", icon: "mic", onActivate: function () { const b = ui.transportBtn; if (!state.running && !b.disabled && b.getClientRects().length) b.click(); } });
-  ui.status = el("span", { class: "text-xs text-fog2", text: "Ready" });
-  ui.liveDot = el("span", { class: "dot-live idle", attrs: { "aria-hidden": "true" } });
-  ui.exerciseSelect = el("select", { class: "sel", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
-    // The select is disabled from the Start click to the take's end, so a
-    // change event during a take can only be programmatic (an extension,
-    // autofill) — refuse it and resync the control, or it would re-arm the
-    // exercise (and drop the ladder to free) under a live stream.
-    if (state.running || state.starting || state.finishing) {
-      (e.target as HTMLSelectElement).value = state.exercise;
-      return;
-    }
-    state.exercise = (e.target as HTMLSelectElement).value;
-    // A manual pick that diverges from the active rung drops the ladder to
-    // free practice (the rail stays visible; a rung click resumes the plan).
-    // Without this the rail kept claiming the old stage active, and a saved
-    // take recorded that stage's stage_kind/plan_id against an exercise that
-    // was never the stage's. Mid-recap changes skip the switch: the recap's
-    // snapshot is already taken, and the pending advance must still land on
-    // the practiced rung (applyActiveStage re-syncs the select after it).
-    if (state.sessionMachine && !state.lastSummary) {
-      var v = state.sessionMachine.view();
-      if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
-        state.sessionMachine.switchToFree();
-        renderSessionPlan(state, ui);
-      }
-    }
-    updateExerciseInfo(surface);
-    // A manually picked carryover exercise forces blind (and leaving one
-    // restores the saved mode) — the fade must track the pick.
-    applyFeedbackMode();
-  } },
-    children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
-  ui.exerciseTitle = el("h2", { class: "text-xl font-700 leading-snug", text: "Free practice" });
-  ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
-  ui.pitchProvenance = el("span", { text: "from your goal profile" });
-  ui.resProvenance = el("span", { text: "from your goal profile" });
-  ui.timeInTargetText = el("div", { class: "mono text-2xl font-600", text: "—" });
-  ui.inTargetPctText = el("div", { class: "mono text-2xl font-600", text: "—" });
-  // Neutral "—" until loadTarget() resolves: the aside must not assert a
-  // band it hasn't loaded yet (state.target starts null — there is no
-  // fallback band anywhere on this surface).
-  ui.targetText = el("span", { class: "mono text-fog", text: "—" });
-  ui.resTargetText = el("span", { class: "mono text-fog", text: "—" });
-  ui.voicedText = el("span", { class: "mono text-sm font-600", text: "—" });
-  ui.durationText = el("span", { class: "mono", text: "0:00" });
-  // Input level renders as a live meter + clipping caption (prototype);
-  // the strip keeps a humanized text twin ("waiting for input" until a
-  // signal arrives — never raw "-inf dBFS").
-  ui.levelFill = el("i", { style: "width:0%" });
-  ui.levelBar = el("div", { class: "bar live mt-2", children: [ui.levelFill] });
-  ui.clipText = el("div", { class: "text-xs text-fog2 mt-1.5", text: "no clipping" });
-  // Empty while idle — "Ready · waiting for input" would say nothing twice;
-  // handlePacket fills it ("Listening · −13.9 dBFS") once audio flows.
-  ui.levelBarText = el("span", { text: "" });
-  ui.trace = svgEl("path", { fill: "none", stroke: "var(--azure)", "stroke-width": "2", "stroke-linecap": "round", d: "" });
-  ui.gaugeButtons = {};
-  ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
-  GAUGE_CHOICES.forEach(function (choice) {
-    var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
-      on: { click: function () { setGauges(surface, choice.fields); } } });
-    ui.gaugeButtons[choice.key] = btn;
-    ui.gaugePicker.appendChild(btn);
-  });
-  ui.gaugesRow = el("div", { class: "w-full grid grid-cols-1 gap-8 justify-items-center" });
-  // Self-controlled feedback fading (prototype's Feedback segmented control):
-  // Guide shows the gauges, Glance dims them (hover-to-peek, CSS), Blind hides
-  // them for an ear-first take. Persisted as surface_display.practice.
-  ui.feedbackControl = feedbackControl();
-  // Live exercise-contour strip (prototype's glide-contour + on-contour %):
-  // the target contour (neutral fog) with the live observed trace (amber) plotted on
-  // the same exercise-time axis, plus the running on-contour percentage. Shown
-  // only for a drill/phrase exercise that has a contour; driven by
-  // packet.exercise (already streamed, previously ignored here).
-  ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
-  ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--chalk)", text: "—" });
-  ui.contourTarget = svgEl("path", { fill: "none", stroke: "var(--fog-2)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-ink)", cx: "0", cy: "0", visibility: "hidden" });
-  var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
-  contourSvg.appendChild(ui.contourTarget);
-  contourSvg.appendChild(ui.contourTrace);
-  contourSvg.appendChild(ui.contourDot);
-  ui.contourStrip = el("div", { class: "contour-strip rule pt-4 mt-4 w-full", attrs: { "data-block": "exercise_contour" }, style: "display:none", children: [
-    el("div", { class: "flex items-center justify-between mb-2", children: [ui.contourLabel, ui.contourPct] }),
-    contourSvg,
-  ] });
-  // The gauges live inside a zone CSS can dim (glance) or hide (blind); the
-  // reducers/tallies keep running regardless, so stats accumulate in any mode.
-  ui.peekHint = el("p", { class: "peek-hint text-fog2 text-xs text-center mt-3", text: "gauges dimmed — hover to peek, or trust your ear" });
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.contourStrip, ui.peekHint] });
-  // Blind mode replaces the gauges with a calm ear-first card (breathing dot
-  // via the bundle's `breathe` keyframe — inline styled, no innerHTML).
-  ui.blindCard = el("div", { class: "blind-card w-full flex-col items-center justify-center text-center", style: "min-height:20rem;gap:1.1rem", children: [
-    el("span", { attrs: { "aria-hidden": "true" }, style: "width:14px;height:14px;border-radius:999px;background:var(--azure);box-shadow:0 0 22px color-mix(in srgb, var(--azure) 55%, transparent);animation:breathe 2.2s ease-in-out infinite" }),
-    el("div", { children: [
-      el("div", { class: "font-700 text-lg", text: "Just you and your ear." }),
-      el("p", { class: "text-fog text-sm mt-2 max-w-[30ch] mx-auto leading-relaxed", text: "Still listening — you'll get the full read in the recap." }),
-    ] }),
-  ] });
-  // External-focus cue card (prototype): the exercise's coaching cue in
-  // "brighter, like calling across a room" language — never internal-focus
-  // ("raise your larynx"). Stays visible in every feedback mode; hidden for
-  // free practice (no cue). Copy comes from exercise.cue.
-  ui.cueText = el("p", { class: "text-sm leading-relaxed", style: "color:var(--chalk)", text: "" });
-  ui.cueCard = el("div", { class: "cue-card mt-5 rounded-xl px-5 py-4 w-full", attrs: { "data-block": "cue" }, style: "display:none;border:1px solid var(--line);background:color-mix(in srgb, var(--amber-fill) 4%, transparent)", children: [
-    el("p", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider mb-1.5", text: "Focus" }),
-    ui.cueText,
-  ] });
-  // The hero's left bay is a two-state machine: live gauges while idle or
-  // running, the session recap once a take ends. The recap borrows the same
-  // prime space the gauges held, so the whole decision — headline, numbers,
-  // Save / Discard — reads in one viewport with nothing to scroll to.
-  ui.gaugePanel = el("div", { class: "w-full flex flex-col items-center", children: [
-    // Gauge choice is per-surface customization: persisted as the ring
-    // block's fields in preferences.layout.practice (additive, catalog-
-    // validated), so it survives reloads like any layout edit.
-    ui.gaugeControls = el("div", { class: "gauge-controls w-full flex items-center justify-between gap-4 mb-4 flex-wrap", children: [
-      el("p", { class: "kicker", text: "Live gauges" }),
-      el("div", { class: "flex items-center gap-3 flex-wrap", children: [
-        ui.gaugePicker,
-        // The two segmented controls sat unlabeled side by side — nothing
-        // said which one fades the gauges (prototype labels it "Feedback").
-        // Label and control share a wrapper so they wrap onto a line together;
-        // where that line is too narrow (a phone at large text) the control
-        // wraps under its label.
-        el("div", { class: "flex items-center gap-3 flex-wrap", children: [
-          el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "Feedback" }),
-          ui.feedbackControl,
-        ] }),
-      ] }),
-    ] }),
-    ui.gaugeZone,
-    ui.blindCard,
-    ui.cueCard,
-  ] });
+  buildTransportControls(surface);
+  buildAsideHandles(ui);
+  buildGaugePanel(surface);
   ui.recapPanel = buildRecap(ui, decision, () => start(surface));
   // Post-save confirmation that says where the session went (it reads as
   // lost otherwise — the practice log lives on Home, not on this surface).
@@ -293,189 +142,16 @@ function build() {
     el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
   ] });
 
-  // Guided session controls, IN the transport bar (the old full-width card
-  // rail pushed the gauges below the fold on laptop viewports). Free mode
-  // shows the exercise select plus a "Today's session" entry pill; entering
-  // swaps the select for a compact stepper — prev/next through the plan's
-  // stages, progress pips, the active stage's name — in the same slot, so
-  // Start/Stop never move and the bar stays one row. Both stay hidden until
-  // a session_plan resolves (no plan = free practice only, as before).
-  ui.sessionEntryTitle = el("span", { class: "font-600", text: "" });
-  ui.sessionEntryBtn = el("button", {
-    class: "session-entry",
-    attrs: { type: "button" },
-    on: { click: function () { enterGuidedSession(surface); } },
-    children: [
-      el("span", { class: "text-fog2", text: "Today's session" }),
-      ui.sessionEntryTitle,
-    ],
-  });
-  ui.sessionEntryBtn.style.display = "none";
-  ui.stepPrev = el("button", {
-    class: "step-btn",
-    attrs: { type: "button", "aria-label": "Previous stage" },
-    text: "‹",
-    on: { click: function () { stepStage(surface, -1); } },
-  });
-  ui.stepNext = el("button", {
-    class: "step-btn",
-    attrs: { type: "button", "aria-label": "Next stage" },
-    text: "›",
-    on: { click: function () { stepStage(surface, 1); } },
-  });
-  ui.stepPips = el("span", { class: "step-pips", attrs: { "aria-hidden": "true" } });
-  ui.stepLabel = el("span", { class: "text-sm font-600", text: "" });
-  ui.stepMeta = el("span", { class: "text-fog2 text-xs mono", text: "" });
-  ui.freePracticeLink = el("button", {
-    class: "edit-pencil text-xs font-600",
-    attrs: { type: "button" },
-    text: "exit to free practice",
-    on: { click: function () { switchToFreePractice(surface); } },
-  });
-  ui.stepper = el("span", {
-    class: "session-stepper",
-    attrs: { role: "group", "aria-label": "Today's session" },
-    children: [
-      ui.stepPrev,
-      ui.stepPips,
-      el("span", { class: "flex items-baseline gap-2 min-w-0", children: [ui.stepLabel, ui.stepMeta] }),
-      ui.stepNext,
-      ui.freePracticeLink,
-    ],
-  });
-  ui.stepper.style.display = "none";
-  // One wrapper carries the catalog block id whichever face is showing.
-  ui.sessionControls = el("span", {
-    class: "contents",
-    attrs: { "data-block": "session_plan" },
-    children: [ui.sessionEntryBtn, ui.stepper],
-  });
+  buildSessionControls(surface);
 
   var main = el("main", { class: "va-practice max-w-[1180px] mx-auto px-6" });
 
-  // The transport strip (prototype): LIVE PRACTICE kicker · exercise select
-  // on the left; live status + the Start/Stop button on the right. The
-  // sticky bar keeps the button above the fold on every viewport. On phones
-  // the setup controls fold away while a take runs (data-take, web/ui-src/input.css).
-  ui.bar = el("div", { class: "practice-bar sticky top-[var(--shell-top)] z-30 backdrop-blur-md rule", children: [
-    el("div", { class: "max-w-[1180px] mx-auto px-6 py-3 flex items-center gap-4 flex-wrap", children: [
-      el("span", { class: "kicker shrink-0", text: "Live practice" }),
-      ui.practiceSetup = el("div", { class: "practice-setup contents", children: [ui.exerciseSelect, ui.sessionControls] }),
-      ui.practiceTransport = el("div", { class: "practice-transport ml-auto flex items-center gap-3", children: [
-        el("span", { class: "flex items-center gap-2 text-xs text-fog2", children: [
-          ui.liveDot,
-          ui.status,
-          el("span", { class: "hidden sm:inline", children: [ui.levelBarText] }),
-        ] }),
-        ui.transportBtn,
-      ] }),
-      ui.storageNotice = el("p", { class: "text-xs text-fog2 w-full", attrs: { role: "status", hidden: "" } }),
-    ] }),
-  ] });
+  buildBar(ui);
   view.appendChild(ui.bar);
 
-  main.appendChild(el("section", { class: "reveal practice-hero rule pt-5 pb-5", attrs: { "data-block": "ring" }, children: [
-    el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-y-8 lg:gap-x-12", children: [
-      el("div", { class: "flex flex-col items-center justify-center lg:pr-12 lg:border-r", style: "border-color:var(--line)", children: [
-        ui.gaugePanel,
-        ui.recapPanel,
-        ui.savedNote,
-      ] }),
-      el("aside", { class: "practice-aside", children: [
-        // The exercise the user picked, with its instruction copy (the
-        // select in the transport carries only the name) — prototype's
-        // EXERCISE block.
-        el("p", { class: "kicker mb-3", text: "Exercise" }),
-        ui.exerciseTitle,
-        ui.exerciseCopy,
-        // Guided-session context (the plan title, where this stage sits, and
-        // the server's rationale) — the bar's stepper stays compact, so the
-        // narrative lives here beside the exercise it applies to.
-        ui.sessionContext = el("p", {
-          class: "text-xs text-fog2 mt-3 leading-relaxed",
-          style: "display:none",
-          text: "",
-        }),
-        el("div", { class: "rule mt-5 pt-5", children: [
-          el("div", { class: "set-label", text: "Goal band" }),
-          el("p", { class: "font-600 mt-1", children: [ui.targetText] }),
-          el("p", { class: "text-xs text-fog2 mt-1.5", children: [
-            ui.pitchProvenance,
-            document.createTextNode(" · "),
-            el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
-          ] }),
-        ] }),
-        // Symmetrical with pitch: the target band (not a live readout — the
-        // gauges carry live values) plus the same Settings affordance. The
-        // live estimator is not yet comparable to this offline band (#561),
-        // so nothing on this surface scores live resonance against it, and
-        // this is the one place that says so.
-        el("div", { class: "rule mt-5 pt-5", children: [
-          ui.resTargetLabel = el("div", { class: "set-label", text: "Resonance target · formant dispersion" }),
-          el("p", { class: "font-600 mt-1", children: [ui.resTargetText] }),
-          el("p", { class: "text-xs text-fog2 mt-1.5", children: [
-            ui.resProvenance,
-            document.createTextNode(" · "),
-            el("a", { class: "edit-pencil", text: "edit target", attrs: { href: "#settings" } }),
-          ] }),
-          el("p", {
-            class: "text-xs text-fog2 mt-1.5",
-            text: "Live resonance is not yet comparable to the Studio target, so Practice shows it without a band or score.",
-          }),
-        ] }),
-        targetSketch.build(),
-        // Live session stats (prototype's THIS SESSION block): dwell time in
-        // the target band and the share of pitch inside it — derived from the streaming packets.
-        // The labels name the metric (renderSessionStats), so the numbers
-        // follow whichever gauges are active rather than always meaning pitch.
-        // .session-cells lets blind mode veil these live scores (input.css).
-        el("div", { class: "session-cells rule mt-5 pt-5", children: [
-          el("p", { class: "kicker mb-4", text: "This session" }),
-          el("div", { class: "grid grid-cols-2", children: [
-            el("div", { class: "score-cell pr-4", children: [
-              ui.timeInTargetText,
-              ui.timeInTargetLabel = el("div", { class: "kicker mt-1.5", text: "time in pitch band" }),
-            ] }),
-            el("div", { class: "score-cell pl-4", children: [
-              ui.inTargetPctText,
-              ui.inTargetLabel = el("div", { class: "kicker mt-1.5", text: "pitch in the target band" }),
-            ] }),
-          ] }),
-        ] }),
-        el("div", { class: "practice-score grid grid-cols-3 mt-6", children: [
-          scoreCell("duration", ui.durationText),
-          el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "kicker", text: "voiced" }),
-            el("div", { class: "mt-1.5", children: [
-              ui.voicedText,
-              ui.voicedUnit = el("span", { class: "text-xs text-fog2 ml-1", text: "%" }),
-            ] }),
-          ] }),
-          el("div", { class: "score-cell px-4", children: [
-            el("div", { class: "kicker", text: "input" }),
-            ui.levelBar,
-            ui.clipText,
-          ] }),
-        ] }),
-      ] }),
-    ] }),
-  ] }));
+  main.appendChild(buildHero(surface));
 
-  main.appendChild(el("section", { class: "reveal rule pt-4 pb-5", attrs: { "data-block": "trace" }, children: [
-    el("div", { class: "flex items-center justify-between mb-3", children: [
-      el("p", { class: "kicker", text: "Live pitch trace" }),
-      el("span", { class: "text-[.62rem] text-fog2", text: "uncertain pitch gaps · last 8 s" }),
-    ] }),
-    (function () {
-      // Height comes from .practice-trace (a viewport clamp) — with
-      // preserveAspectRatio:none the trace stretches, so short laptop
-      // viewports trade trace height for a no-scroll surface.
-      var s = svgEl("svg", { viewBox: "0 0 600 140", class: "w-full practice-trace", preserveAspectRatio: "none" });
-      s.appendChild(svgEl("line", { x1: "0", y1: "70", x2: "600", y2: "70", stroke: "var(--line)", "stroke-width": "1" }));
-      s.appendChild(ui.trace);
-      return s;
-    })(),
-  ] }));
+  main.appendChild(buildTraceSection(ui));
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.practiceSetup, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
@@ -485,21 +161,9 @@ function build() {
   ui.main = main;
   view.appendChild(main);
 
-  ui.goalChoice = el("section", { class: "max-w-[1180px] mx-auto px-6 pt-8 pb-8", style: "display:none",
-    attrs: { "aria-labelledby": "practice-goal-heading" }, children: [
-      el("h1", { class: "text-[1.7rem] font-700 tracking-tight", text: "Choose your goal",
-        attrs: { id: "practice-goal-heading" } }),
-      ui.goalChoiceButtons = el("div", { class: "flex flex-wrap gap-3 mt-5" }),
-      ui.goalChoiceError = el("p", { class: "text-sm mt-3", attrs: { role: "alert" } }),
-    ] });
+  buildGoalChoice(ui);
   view.appendChild(ui.goalChoice);
-  const segments = el('div', { attrs: { 'aria-label': 'Sequence controls' } });
-  for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {
-    segments.appendChild(el('button', { text: label, attrs: { type: 'button' }, on: { click: () => segmentAction(surface, action) } }));
-  }
-  segments.hidden = true;
-  surface.slots.transportRow.appendChild(segments);
-  run.sequenceControls = segments;
+  buildSequenceControls(surface);
   registry.build(surface.slots, state, { syncTransport: () => syncTransport(surface), reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
@@ -564,13 +228,6 @@ function chooseGoal(profileKey: string) {
       || "Couldn't save your goal — try again.";
     setGoalChoiceDisabled(false);
   });
-}
-
-function scoreCell(label: string, valueNode: HTMLElement) {
-  return el("div", { class: "score-cell px-4", children: [
-    el("div", { class: "kicker", text: label }),
-    el("div", { class: "mt-1.5 text-sm font-600", children: [valueNode] }),
-  ] });
 }
 
 // ── transport ──────────────────────────────────────────────────────────────
