@@ -1,7 +1,7 @@
 /*
- * Practice while a take runs, beyond the gauge itself: Glance's peek button and the honesty line
- * for the reference ranges (PRACTICE.md decisions 4 and 5). Imported by input.css into the same
- * `components` layer.
+ * Practice while a take runs, beyond the gauge itself: Glance's peek button, the honesty line for
+ * the reference ranges, and the landscape layout of a phone held sideways (PRACTICE.md decisions 4,
+ * 5 and 9). Imported by input.css into the same `components` layer.
  */
 @layer components {
   /* "Hold to peek" under the dimmed gauge, while a take runs in Glance. A press on it is a peek,
@@ -40,5 +40,73 @@
   }
   .va-practice[data-take] :is(.va-practice__references, .lg-ramp-label) {
     display: none;
+  }
+
+  /* A phone held sideways while a take runs: the header goes, the gauge takes the full height on
+     the left under a readout strip, and the transport is a 104 px rail on the right with Stop at
+     mid-height. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .va-header[data-state="running"] {
+      display: none;
+    }
+    .va-practice[data-take] .va-practice__body {
+      gap: var(--space-2);
+      padding: var(--space-2) calc(104px + 16px + env(safe-area-inset-right)) var(--space-2) calc(16px + env(safe-area-inset-left));
+    }
+    .va-practice[data-take] :is(.practice-aside, .va-practice__controls, .va-practice__glance) {
+      display: none;
+    }
+    .va-practice[data-take] :is(.va-practice__panel, .va-practice__stage) {
+      gap: var(--space-2);
+    }
+    .va-practice[data-take] .va-practice__gauges {
+      gap: var(--space-4);
+    }
+    .va-practice[data-take] .va-practice__gauges[data-both] {
+      grid-template-columns: 2fr 1fr;
+    }
+    .va-practice[data-take] .va-gauge {
+      gap: var(--space-1);
+    }
+    .va-practice[data-take] .va-gauge__readout {
+      justify-content: flex-start;
+      min-height: 48px;
+    }
+    .va-practice[data-take] .lg-value,
+    .va-practice[data-take] .va-gauge[data-metric="resonance"] .lg-value {
+      font-size: 48px;
+    }
+    /* The plot fills what the readout strip, the foot and the body's padding leave. */
+    .va-practice[data-take] .lg-plot {
+      height: max(8rem, calc(100dvh - 7.5rem));
+    }
+    .va-practice[data-fb="glance"][data-take] .va-practice__peek {
+      margin-top: var(--space-1);
+    }
+    .va-transport[data-running] {
+      position: fixed;
+      inset: 0 0 0 auto;
+      z-index: 40;
+      width: calc(104px + env(safe-area-inset-right));
+      height: auto;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+      justify-items: center;
+      padding: var(--space-3) env(safe-area-inset-right) var(--space-3) 0;
+      border-top: 0;
+      border-left: 1px solid var(--va-line);
+      text-align: center;
+    }
+    .va-transport[data-running] .va-transport__left {
+      align-self: start;
+      align-items: center;
+    }
+    .va-transport[data-running] .va-transport__right {
+      align-self: end;
+      flex-direction: column;
+    }
+    .va-transport[data-running] .va-transport__disc {
+      margin-top: 0;
+    }
   }
 }
