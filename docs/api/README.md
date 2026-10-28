@@ -20,6 +20,11 @@ Every error uses the envelope from `vocal_analyzer.web.errors.ApiError`:
 
 ## Access key
 
+A `POST`, `PUT`, `PATCH` or `DELETE` request under `/api/` whose `Origin` header names another
+origin than its `Host` returns `403 cross_site_request`, whether or not an access key is set. A
+page on another site therefore cannot write to the local server; clients that send no `Origin`
+(the CLI, `curl`, scripts) are not affected.
+
 With `VOCAL_WEB_SECRET` unset (the default), the API has no authentication. With it set:
 
 - `POST`, `PUT`, `PATCH` and `DELETE` requests under `/api/` need the key in the `X-Vocal-Auth`

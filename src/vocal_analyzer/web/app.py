@@ -48,6 +48,7 @@ from vocal_analyzer.web.practice_api import practice_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
 from vocal_analyzer.web.security import (
+    add_same_origin_write_guard,
     add_shared_secret_middleware,
     load_shared_secret,
     log_guard_posture,
@@ -269,6 +270,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     log_guard_posture(secret)
     if secret is not None:
         add_shared_secret_middleware(app, secret)
+    add_same_origin_write_guard(app)
     app.middleware("http")(_add_nosniff)
     app.add_exception_handler(
         StarletteHTTPException,
