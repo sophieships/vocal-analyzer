@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { homeStandingsProblems } from './phone-home.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
@@ -56,12 +57,14 @@ test.describe('phone layout of every route', () => {
         await expect(page.locator('#home-view svg[aria-label$="trend"]')).toBeVisible();
       },
       actions: page => [
+        button(page, 'Customize'),
+        link(page, 'Change'),
+        ['Reference ranges switch', page.getByRole('switch', { name: 'Reference ranges on Home' })],
         link(page, 'Hear your progress'),
-        ['Upload recordings control', page.locator('#home-view [data-block="hero"] label')],
-        link(page, 'Start practice'),
-        link(page, 'Practice this'),
+        ['Upload recordings control', page.locator('#home-view [data-block="recordings"] label.drop')],
         ['first Open in Studio button', page.getByRole('button', { name: 'Open in Studio' }).first()],
       ],
+      problems: homeStandingsProblems,
     },
     {
       name: 'Studio library',

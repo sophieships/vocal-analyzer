@@ -1,3 +1,4 @@
+import { bandStatusText, distanceText, type BandStatus } from './band-status';
 import { authErrorMessage } from './shared/auth-fetch';
 import type { ApplicationOperations } from './application/operations';
 class DeleteError extends Error {
@@ -99,11 +100,124 @@ export function recordingsStatus(count: number, date: Date | string | number) {
   return n + " " + noun + ", updated " + hh + ":" + mm;
 }
 
-// "over 2 weeks" / "over 9 days" / "recently" for the practice-trend clause.
-// Spans under two days read "recently" (no "over 1 days"); weeks only from a
-// true fortnight so a 12-day span isn't overstated as "2 weeks".
-export function trendSpanLabel(days: number) {
-  if (!days || days < 2) return "recently";
-  if (days < 14) return "over " + days + " days";
-  return "over " + Math.round(days / 7) + " weeks";
+
+export type HomeMetric = 'pitch' | 'resonance' | 'expressiveness';
+/**
+ * One metric of the latest recording as Home words it, every number in the unit shown ("Hz",
+ * "cm" or "ST"): the value, the previous recording's value, the band and the band status (its
+ * state classified in the canonical unit, its side and distance in the shown one).
+ */
+export interface MetricRead {
+  metric: HomeMetric;
+  value: number | null;
+  prior: number | null;
+  band: { low: number; high: number } | null;
+  status: BandStatus | null;
+  unit: string;
+}
+export type DeltaKind = 'inside' | 'toward' | 'away' | 'steady' | 'plain';
+
+/** A value with its unit: whole Hz, tenths of a centimetre or semitone ("223 Hz", "4.2 ST"). */
+export function valueText(value: number, unit: string) {
+  return (unit === 'Hz' ? Math.round(value) : value.toFixed(1)) + ' ' + unit;
+}
+
+function outside(value: number, band: { low: number; high: number }) {
+  return value < band.low ? band.low - value : value > band.high ? value - band.high : 0;
+}
+
+/**
+ * The change since the previous recording, as distance to the band: "21 Hz toward your band
+ * since last time", "4 Hz further from your band since last time", "moved inside since last
+ * time", "steady since last time". Without a band it is the raw change in plain words ("11 Hz
+ * higher than last time"). Null without both values.
+ */
+export function deltaWords(read: MetricRead): { kind: DeltaKind; text: string } | null {
+  if (read.value == null || read.prior == null) return null;
+  if (!read.band) {
+    var change = distanceText(Math.abs(read.value - read.prior), read.unit);
+    return { kind: 'plain', text: change
+      ? change + (read.value > read.prior ? ' higher' : ' lower') + ' than last time'
+      : 'steady since last time' };
+  }
+  var now = outside(read.value, read.band), before = outside(read.prior, read.band);
+  if (now === 0 && before > 0) return { kind: 'inside', text: 'moved inside since last time' };
+  var moved = distanceText(Math.abs(before - now), read.unit);
+  if (!moved) return { kind: 'steady', text: 'steady since last time' };
+  return now < before
+    ? { kind: 'toward', text: moved + ' toward your band since last time' }
+    : { kind: 'away', text: moved + ' further from your band since last time' };
+}
+
+function listText(names: string[]) {
+  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+}
+
+/**
+ * Home's headline about the latest recording: the status of every metric that has a band,
+ * none dropped, metrics with the same phrase in one clause. "Your pitch and expressiveness sat
+ * inside your bands; your resonance sat 46 Hz under your band." All inside: "Your pitch,
+ * resonance and expressiveness all sat inside your bands." Tracking only (no band): "Your
+ * pitch was 223 Hz and your resonance 1129 Hz." Null when there is nothing to say.
+ */
+export function headline(reads: MetricRead[]): string | null {
+  var banded = reads.filter(read => read.status);
+  if (!banded.length) {
+    var named = reads.filter(read => read.value != null && read.metric !== 'expressiveness');
+    if (!named.length) return null;
+    return 'Your ' + named.map((read, i) => read.metric + (i ? ' ' : ' was ')
+      + valueText(read.value as number, read.unit)).join(' and your ') + '.';
+  }
+  var groups: Array<{ phrase: string; names: string[] }> = [];
+  banded.forEach(read => {
+    var phrase = bandStatusText(read.status as BandStatus, read.unit);
+    var group = groups.find(g => g.phrase === phrase);
+    if (group) group.names.push(read.metric);
+    else groups.push({ phrase: phrase, names: [read.metric] });
+  });
+  var together = groups.length === 1 && banded.length > 1 ? (banded.length === 2 ? ' both' : ' all') : '';
+  var text = groups.map(g => 'your ' + listText(g.names) + together + ' sat '
+    + (g.names.length > 1 ? g.phrase.replace(/your band$/, 'your bands') : g.phrase)).join('; ');
+  return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+}
+
+/**
+ * The metric furthest outside its band, as a fraction of the nearer edge (the rule the session
+ * plan uses), or null when every banded metric is inside.
+ */
+export function focusMetric(reads: MetricRead[]): HomeMetric | null {
+  var best: HomeMetric | null = null, gap = 0;
+  reads.forEach(read => {
+    if (!read.status || !read.band || !read.status.distance) return;
+    var share = read.status.distance / (read.status.side === 'under' ? read.band.low : read.band.high);
+    if (share > gap) { gap = share; best = read.metric; }
+  });
+  return best;
+}
+
+/** "9 minutes" for stages that sum to 540 s; "1 minute" for 60 s. */
+export function minutesText(stages: Array<{ durationS: number | null }>) {
+  var minutes = Math.max(1, Math.round(stages.reduce((sum, stage) => sum + (stage.durationS || 0), 0) / 60));
+  return minutes + (minutes === 1 ? ' minute' : ' minutes');
+}
+
+/**
+ * What the Next card says: the session plan with its length and the metric it is for. Tracking
+ * only, it offers the plan's phrase stage on its own. Null without a plan to offer.
+ */
+export function nextAction(
+  plan: { title: string; stages: Array<{ stageKind: string; title: string; durationS: number | null }> } | null,
+  reads: MetricRead[],
+): { title: string; caption: string; sentence: string } | null {
+  if (!plan) return null;
+  if (!reads.some(read => read.band)) {
+    var phrase = plan.stages.find(stage => stage.stageKind === 'phrase');
+    return phrase ? { title: phrase.title, caption: minutesText([phrase]) + '.', sentence: 'Read one line aloud.' } : null;
+  }
+  var focus = focusMetric(reads);
+  return {
+    title: plan.title,
+    caption: minutesText(plan.stages) + (focus ? ', for ' + focus : '') + '.',
+    sentence: focus ? 'For ' + focus + ', the one furthest from your band.' : 'Your last recording sat inside every band.',
+  };
 }

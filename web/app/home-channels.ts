@@ -1,9 +1,10 @@
 import * as D from './descriptors';
 import type * as M from './home-math';
 import { bandStatus, type BandStatus } from './band-status';
+import * as SL from './settings-logic';
 import type { Contracts } from './application/contracts';
 
-export interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null; delta: number | null | undefined}
+export interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null}
 export interface Channel {key: string; label: string; unit: string; digits: number; min: number; max: number; target?: string; band?: M.Range}
 
 export function fmt(value: number | null | undefined, digits?: number) {
@@ -39,6 +40,32 @@ export var SIMILARITY_CHANNEL: Channel = {
 export function channelByKey(key: string) {
   if (key === SIMILARITY_CHANNEL.key) return SIMILARITY_CHANNEL;
   return CHANNELS.filter(function (c) { return c.key === key; })[0] || null;
+}
+
+// The server-resolved band (overrides applied) wins; a channel's static
+// band is only the fallback for payloads that predate it being served.
+export function channelBand(channel: Channel, targets: NonNullable<Contracts['SessionList']['targets']>): M.Range | null {
+  if (!channel.target || !targets
+      || !Object.prototype.hasOwnProperty.call(targets, channel.target)) {
+    return channel.band || null;
+  }
+  var configured = targets[channel.target];
+  return configured && configured.low != null && configured.high != null
+    ? [configured.low, configured.high]
+    : null;
+}
+
+// The resonance channel's numbers in the chosen display unit. dispersion Hz
+// passes through unchanged (every other channel always does); vtl_cm is a
+// monotonic-decreasing transform (17500/hz), so the band's endpoints SWAP under
+// the inversion (shared settings-logic.ts resonanceBand).
+export function channelDisplay(channel: Channel, value: number | null | undefined, band: M.Range | null, resonanceUnit: string): ChannelReading {
+  if (channel.key !== "formant_dispersion" || resonanceUnit !== "vtl_cm") {
+    return { value: value, unit: channel.unit, digits: channel.digits, band: band };
+  }
+  var r = SL.resonanceReading(value, "vtl_cm");
+  var b = band ? SL.resonanceBand({ low: band[0], high: band[1] }, "vtl_cm") : null;
+  return { value: r.value, unit: r.unit, digits: r.digits, band: b ? [b.low, b.high] : null };
 }
 
 // The tile caption's band status. The state comes from the raw reading and

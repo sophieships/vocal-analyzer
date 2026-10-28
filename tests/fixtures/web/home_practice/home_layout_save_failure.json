@@ -12,7 +12,7 @@
         }
       ]
     },
-    { "click": "#home-customize-btn" },
+    { "click": "[data-block='hero'] .va-headline__sub button" },
     { "waitMs": 50 },
     { "click": "#home-customize-btn" },
     { "waitMs": 50 }

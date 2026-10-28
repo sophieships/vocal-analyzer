@@ -1,5 +1,4 @@
 import { linkedSessionId } from './home-logic';
-import { bandStatus, bandStatusText } from './band-status';
 import { contextKey } from './practice/take-context';
 import type { Contracts } from './application/contracts';
 import type { SessionSummary } from './application/generated';
@@ -19,12 +18,6 @@ export interface PracticeCluster {
 type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 'at' | 'takes' | 'totalSeconds'> & {
   _pitch: number[]; _pct: number[];
 };
-
-// Fraction [0,1] of a value within [min,max]; 0 for missing/NaN/empty range.
-export function ledFraction(value: number | null | undefined, min: number, max: number) {
-  if (value == null || isNaN(value) || max === min) return 0;
-  return Math.max(0, Math.min(1, (value - min) / (max - min)));
-}
 
 // Padded {lo, hi} domain for the trend chart. Expands to include the target
 // band, and guards the all-equal-values case (where hi-lo === 0) so the
@@ -97,28 +90,6 @@ export function pruneSimilarityTrajectory(payload: Contracts["SimilarityTrajecto
   return Object.assign({}, payload, { points: kept });
 }
 
-// Suggested-focus message from the latest pitch's status against the target
-// band (shared classifier, with the served near margin).
-export function suggestedFocus(
-  f0: number | null | undefined,
-  targets: Contracts["Targets"]["targets"] | null | undefined,
-  margins?: Contracts["Targets"]["near_margins"] | null,
-) {
-  var status = targets ? bandStatus("pitch", f0, targets.pitch, (margins || {}).pitch) : null;
-  if (!status) return { state: "none", message: "Upload a recording to get a focus suggestion." };
-  var message = "Your pitch sits " + bandStatusText(status, "Hz") + ".";
-  if (status.state === "in") message += " Try holding it steady across a longer reading.";
-  else if (status.side === "under") message += " Practice gentle pitch slides into the band with live feedback.";
-  return { state: status.state, message: message };
-}
-
-// Distance from a value to a [low, high] band (0 inside the band).
-function bandDistance(value: number, band: Range) {
-  if (value < band[0]) return band[0] - value;
-  if (value > band[1]) return value - band[1];
-  return 0;
-}
-
 // "36m" under an hour, then hours:minutes ("2:40"); zero-ish input floors
 // at "0m" rather than faking precision.
 export function practicedLabel(seconds: number | null | undefined) {
@@ -126,22 +97,6 @@ export function practicedLabel(seconds: number | null | undefined) {
   var minutes = Math.round(seconds / 60);
   if (minutes < 60) return minutes + "m";
   return Math.floor(minutes / 60) + ":" + String(minutes % 60).padStart(2, "0");
-}
-
-// Goal-direction semantics for a headline delta: "good" when the latest
-// take moved toward (or into) the target band, "bad" when it moved away,
-// "neutral" when there's no band, no meaningful change, or movement within
-// the band. Arrow shape alone can't say this — for a feminization user a
-// pitch *drop* below the band is a regression even though ▼ looks calm.
-export function deltaDirection(delta: number | null | undefined, latest: number | null | undefined, band: Range | null | undefined) {
-  if (delta == null || isNaN(delta) || Math.abs(delta) < 0.05) return "neutral";
-  if (!band || latest == null || isNaN(latest)) return "neutral";
-  var prior = latest - delta;
-  var now = bandDistance(latest, band);
-  var before = bandDistance(prior, band);
-  if (now < before) return "good";
-  if (now > before) return "bad";
-  return "neutral";
 }
 
 // Trend points ({t: ISO timestamp, v}) from the last `days` days. Points
@@ -347,40 +302,8 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
     .sort(function (a, b) { return a.at - b.at; });
 }
 
-// Honest practice-trend read for the hero subline. Returns a claim ONLY when
-// there are at least three practice sessions (clusters) with a median pitch
-// AND their medians have moved a meaningful amount TOWARD the target band —
-// otherwise null (no trend claim on sparse or noisy data). Uses the most
-// recent sessions (clusters come newest-first). The band-distance framing
-// means a drop toward the band from above counts as progress just as a climb
-// from below does; movement away from the band never produces a claim.
-// Deliberately aggregates across exercises — the claim is an overall pitch
-// read ("your practice medians"), not a per-drill one.
-//   { movedHz, rising, spanDays, count } | null
-var TREND_MIN_CLUSTERS = 3;
-var TREND_MIN_HZ = 5; // below this, the movement is noise, not a trend
-var TREND_WINDOW = 6; // only the most recent sessions inform the claim
-export function practiceTrend(clusters: PracticeCluster[], band: Range | null) {
-  if (!band) return null;
-  var pts = (clusters || []).filter(function (c): c is PracticeCluster & { medianPitchHz: number } {
-    return c.medianPitchHz != null && !isNaN(c.medianPitchHz);
-  });
-  if (pts.length < TREND_MIN_CLUSTERS) return null;
-  var window = pts.slice(0, TREND_WINDOW);
-  var newest = window[0];
-  var oldest = window[window.length - 1];
-  var moved = bandDistance(oldest.medianPitchHz, band) - bandDistance(newest.medianPitchHz, band);
-  if (moved < TREND_MIN_HZ) return null;
-  return {
-    movedHz: Math.round(moved),
-    rising: newest.medianPitchHz > oldest.medianPitchHz,
-    spanDays: Math.round((newest.at - oldest.at) / 86400000),
-    count: window.length,
-  };
-}
-
 // Eligibility for Home's "Hear your progress" entry: A/B compare only earns a
-// hero button once there are two analyzed sessions far enough apart that the
+// trend button once there are two analyzed sessions far enough apart that the
 // change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
 // analyzed session (so the button opens the widest arc) — when at least two
 // sessions exist and span ≥ COMPARE_ELIGIBLE_DAYS; null otherwise (the button

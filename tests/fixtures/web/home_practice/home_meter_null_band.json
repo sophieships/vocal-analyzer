@@ -1,5 +1,5 @@
 {
-  "_comment": "The served targets carry an explicit null expressiveness band (no band configured). The Home meter shows no band instead of falling back to its legacy 3-6 ST band.",
+  "_comment": "The served targets carry an explicit null expressiveness band (no band configured). The expressiveness standing draws no band instead of falling back to the channel's 3-6 ST band.",
   "view": "home",
   "fetch": {
     "sessions": {

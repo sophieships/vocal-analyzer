@@ -21,9 +21,10 @@ Covered branches (the issue #318 gaps):
         - the empty early-out: no sessions/records renders the
           "No recordings yet" placeholder and zero rows.
         - practiceRow's `percent_in_target != null` meta branch.
-    home.ts other blocks via D.renderLayout: hero / standing_strip /
-        progress_chart / suggested_focus / recordings / this_month all
-        render as data-block sections.
+    home.ts other blocks via D.renderLayout: hero / progress_chart /
+        suggested_focus / recordings / this_month all render as data-block
+        sections. The headline, standings and Next card have their own
+        tests in test_home_standings_dom.py.
 """
 
 from __future__ import annotations
@@ -43,6 +44,11 @@ pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
 # "Show all" expander takes over. Kept here so a change to the constant
 # fails this test loudly (the whole point of the cap coverage).
 ACTIVITY_CAP = 6
+
+
+def _recordings(dom: str) -> str:
+    """The recordings block onward: the headline names the latest recording too."""
+    return dom[dom.index('data-block="recordings"') :]
 
 
 def _merged_entry_count(scenario: str) -> int:
@@ -132,7 +138,7 @@ def test_home_long_metadata_meta_lines_wrap_in_both_row_types(
     metric spans, which are plain string concatenation and so format
     identically everywhere — the same care test_recordings_format_js.py takes.
     """
-    dom = scenario_dom(rendered_scenarios, "home_long_meta.json")
+    dom = _recordings(scenario_dom(rendered_scenarios, "home_long_meta.json"))
     assert dom.count('class="row-rec') == 2, "expected one recording row + one practice row"
     assert "Open in Studio" in dom, "recording row missing (its meta line is half the contract)"
     assert 'aria-label="Delete Sustained vowel ladder' in dom, (
@@ -189,46 +195,6 @@ def test_home_empty_renders_placeholder_not_rows(rendered_scenarios: dict[str, s
     assert "Show all" not in dom, "expander rendered with no overflow"
 
 
-@pytest.mark.parametrize(
-    ("scenario", "greeting"),
-    [
-        ("home_empty.json", "Welcome."),
-        ("home_vtl_cm.json", "Welcome back."),
-        ("home_hero_trend.json", "Welcome back."),
-        ("home_populated.json", "Welcome back."),
-    ],
-)
-def test_home_greeting_recognizes_recordings_or_practice(
-    rendered_scenarios: dict[str, str], scenario: str, greeting: str,
-) -> None:
-    dom = scenario_dom(rendered_scenarios, scenario)
-    heading = re.search(r"<h1[^>]*>([^<]*)</h1>", dom)
-    assert heading is not None
-    assert heading.group(1) == greeting
-
-
-def _strip_text(dom: str) -> str:
-    """The standing strip's visible text, tags removed and whitespace collapsed."""
-    start = dom.index('data-block="standing_strip"')
-    strip = dom[start : dom.rindex("<", start, dom.index("data-block=", start + 1))]
-    return " ".join(re.sub(r"<[^>]+>", " ", strip).split())
-
-
-def test_home_empty_strip_claims_no_change_and_names_each_target_once(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """With no takes there is no change to report and no distance to a band.
-
-    No cell shows a delta chip ("steady" would claim a measured change), and a
-    cell with a band prints its target once instead of repeating it where the
-    distance to the band would go.
-    """
-    text = _strip_text(scenario_dom(rendered_scenarios, "home_empty.json"))
-    assert "steady" not in text
-    assert "Target 3.0–6.0 ST" in text  # noqa: RUF001
-    assert text.count("Target") == 1, text
-
-
 def test_home_linked_practice_folds_into_one_row_with_open_action(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -242,7 +208,7 @@ def test_home_linked_practice_folds_into_one_row_with_open_action(
     unlinked fixtures never reach (the dedup logic itself is unit-tested in
     test_home_math_js.py).
     """
-    dom = scenario_dom(rendered_scenarios, "home_linked.json")
+    dom = _recordings(scenario_dom(rendered_scenarios, "home_linked.json"))
     assert dom.count('class="row-rec') == 1, "linked take should collapse to a single row"
     assert ">Practice<" in dom, "the surviving row should be the practice row"
     assert "Linked humming" in dom, "practice row's exercise label missing"
@@ -265,7 +231,7 @@ def test_home_capped_renders_only_cap_rows_with_expander(
     so a regression that capped each list independently, or sliced before
     the merge/sort, would still leave 6 rows but the wrong ones.
     """
-    dom = scenario_dom(rendered_scenarios, "home_capped.json")
+    dom = _recordings(scenario_dom(rendered_scenarios, "home_capped.json"))
     total = _merged_entry_count("home_capped.json")
     assert total > ACTIVITY_CAP, "fixture must exceed the cap to test it"
     row_count = dom.count('class="row-rec')
@@ -314,24 +280,6 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
 
 
-def test_home_hero_appends_practice_trend_clause(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The hero subline appends a trend clause when practice trends toward band.
-
-    home_hero_trend.json seeds three practice sessions whose median pitch
-    climbs from below the target band into it. practiceTrend clears its
-    honesty thresholds, so heroSubline appends 'Your practice medians have
-    climbed 15 Hz toward your band over 2 weeks.' (No analyzed take, so the
-    first sentence is the upload prompt.)
-    """
-    dom = scenario_dom(rendered_scenarios, "home_hero_trend.json")
-    assert 'data-block="hero"' in dom, "hero block missing"
-    assert "Your practice medians have" in dom, "trend clause missing"
-    assert "climbed 15 Hz" in dom, "trend movement wrong/missing"
-    assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
-
-
 def test_home_progress_chart_renders_practice_only(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -350,16 +298,6 @@ def test_home_progress_chart_renders_practice_only(
     assert 'fill="var(--azure)"' in dom, "practice-only chart should draw azure points"
     assert ">Analyzed<" not in dom, "single-series chart must not render a legend"
     assert "Across your last 3 practice sessions" in dom, "subtitle should name the plotted series"
-
-
-def test_home_hero_omits_trend_clause_on_sparse_practice(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """No trend claim on sparse data: home_populated has one practice record,
-    so the hero must NOT assert a practice trend (honesty threshold)."""
-    dom = scenario_dom(rendered_scenarios, "home_populated.json")
-    assert 'data-block="hero"' in dom, "hero block missing"
-    assert "practice medians have" not in dom, "a single session must not trigger a trend claim"
 
 
 def test_home_this_month_shows_practiced_days_row(
@@ -423,25 +361,6 @@ def test_home_cluster_delta_decline_stays_neutral(
     assert "var(--rust)" not in dom, "no rust styling anywhere in a declining session row"
 
 
-def test_home_hero_combined_take_and_eased_trend(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The hero renders BOTH sentences, and the trend clause's 'eased' arm.
-
-    home_hero_trend_take.json seeds an analyzed take inside the band plus
-    three practice sessions descending toward the band from above. The
-    subline keeps the take relation AND appends the trend clause, which
-    takes the rising=false arm: 'eased 32 Hz toward your band over 2 weeks'
-    (a drop toward the band is progress, not decline).
-    """
-    dom = scenario_dom(rendered_scenarios, "home_hero_trend_take.json")
-    assert "Your latest take came in at" in dom, "take sentence missing"
-    assert "inside your band" in dom, "take relation missing"
-    assert "Your practice medians have" in dom, "trend clause missing"
-    assert "eased 32 Hz" in dom, "descending-toward-band trend should read 'eased'"
-    assert "toward your band over 2 weeks" in dom, "trend span phrasing wrong/missing"
-
-
 def test_home_progress_chart_overlays_a_practice_series(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -501,106 +420,6 @@ def test_home_progress_chart_renders_optional_self_similarity_series(
     assert "not a gender score" in dom
     assert 'fill="var(--mint)"' not in dom, "similarity must not render a target band"
     assert ">Analyzed<" not in dom, "single similarity series needs no analyzed/practice legend"
-
-
-def test_home_standing_strip_honors_vtl_cm_resonance_unit(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The resonance channel converts to VTL cm and inverts the delta sign.
-
-    home_vtl_cm.json seeds display.resonance_unit = vtl_cm and two sessions
-    whose formant_dispersion RISES 1200 -> 1250 Hz (a +50 Hz session delta).
-    channelDisplay routes the resonance cell through vaSettingsLogic, so the
-    rendered cell must show:
-      (a) the value in cm: 17500/1250 = 14.0 cm;
-      (b) the target band with endpoints SWAPPED so low <= high still holds
-          (Hz 1175-1300 -> cm 13.5-14.9);
-      (c) the RISING Hz delta as a FALLING cm delta — the down badge '▼ 0.6 cm'
-          (a rising raw value showing a down badge only happens under the
-          axis inversion, so this pins the delta-sign flip specifically);
-      (d) an LED meter still fed the RAW Hz value/band — its band segments only
-          exist if the meter got the Hz band 1175-1300 (inside its 950-1350
-          span), never the cm band 13.5-14.9 (outside it).
-    """
-    dom = scenario_dom(rendered_scenarios, "home_vtl_cm.json")
-    assert 'data-block="standing_strip"' in dom, "standing strip block missing"
-
-    # Scope every assertion to the resonance cell: from its label to the next
-    # channel's label (Expressiveness), so a stray "14.0"/"cm"/"seg band" from
-    # another channel can't satisfy the check.
-    start = dom.index("formant disp.")
-    end = dom.index("Expressiveness", start)
-    cell = dom[start:end]
-
-    # (a) value in cm.
-    assert ">14.0<" in cell, "resonance value did not render as 14.0 cm"
-    assert ">cm<" in cell, "resonance cell did not render the cm unit"
-    # (b) target band, endpoints swapped so low <= high. The rendered band text
-    # uses an en dash (U+2013) between the numbers, so the literal must too.
-    assert "13.5–14.9 cm" in cell, "band did not swap+convert to cm (13.5-14.9)"  # noqa: RUF001
-    # (c) rising Hz -> falling cm: the down badge.
-    assert "▼ 0.6 cm" in cell, "a +50 Hz delta did not render as a falling cm delta"
-    assert "▲" not in cell, "the resonance delta must fall (down badge), not rise, under vtl_cm"
-    # (d) the LED meter stays on the raw Hz scale — band segments prove it got
-    # the Hz band (the cm band 13.5-14.9 sits outside the meter's 950-1350 span,
-    # so a converted band would yield zero 'seg band' here).
-    assert "seg band" in cell, "the LED meter lost its band — it was fed cm, not raw Hz"
-
-
-def test_home_waits_for_delayed_vtl_preferences_before_content_paint(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """Preference timeout shows recovery UI without revealing default content.
-
-    The harness fires both the four-second data callback and the ten-second
-    preference diagnostic while preferences remain pending. It fails internally
-    if Home paints content instead of a recoverable gated error. After persisted
-    vtl_cm resolves, this pins the first content DOM to centimetres.
-    """
-    dom = scenario_dom(rendered_scenarios, "home_delayed_vtl_prefs.json")
-    start = dom.index("formant disp.")
-    end = dom.index("Expressiveness", start)
-    cell = dom[start:end]
-    assert ">14.0<" in cell
-    assert ">cm<" in cell
-    assert ">1250<" not in cell
-
-
-def _strip_band_segments(dom: str) -> dict[str, int]:
-    """Count the in-band LED segments of each standing-strip meter, by label."""
-    start = dom.index('data-block="standing_strip"')
-    strip = dom[start : dom.index("data-block=", start + 1)]
-    labels = ["Median pitch", "Resonance · formant disp.", "Expressiveness"]
-    bounds = [strip.index(">" + label + "<") for label in labels] + [len(strip)]
-    return {
-        label: strip[bounds[i] : bounds[i + 1]].count("seg band")
-        for i, label in enumerate(labels)
-    }
-
-
-def test_home_meters_widen_to_show_bands_outside_the_display_span(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A pitch band edited below the meter's 90 Hz floor and an expressiveness
-    band above its 8 ST ceiling both stay visible: each meter widens its scale
-    rather than clipping the band off the edge."""
-    bands = _strip_band_segments(
-        scenario_dom(rendered_scenarios, "home_meter_bands_outside_span.json")
-    )
-    assert bands["Median pitch"] > 0
-    assert bands["Expressiveness"] > 0
-
-
-def test_home_meter_shows_no_band_for_an_explicitly_unset_target(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A served target of null means no band is configured; the expressiveness
-    meter must not fall back to its legacy 3-6 ST band. The other meters keep
-    their served bands."""
-    bands = _strip_band_segments(scenario_dom(rendered_scenarios, "home_meter_null_band.json"))
-    assert bands["Expressiveness"] == 0
-    assert bands["Median pitch"] > 0
-    assert bands["Resonance · formant disp."] > 0
 
 
 def test_home_only_the_newest_overlapping_refresh_paints(
@@ -708,21 +527,20 @@ def test_home_revisit_repaints_after_a_resonance_unit_change(
     """Switching the resonance unit to cm in Settings while away makes the
     returning Home repaint (the harness checks it did) with cm values."""
     dom = scenario_dom(rendered_scenarios, "home_revisit_after_unit_change.json")
-    start = dom.index("formant disp.")
-    cell = dom[start : dom.index("Expressiveness", start)]
-    assert ">14.0<" in cell
-    assert ">cm<" in cell
+    start = dom.index('<div class="va-standing" data-metric="resonance">')
+    cell = dom[start : dom.index('data-metric="expressiveness"', start)]
+    assert '<span class="bs-value">14.0 cm</span>' in cell
 
 
 def test_home_shows_only_a_loading_state_until_preferences_answer(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """Until the preferences read answers, Home shows the outline of its
-    sections as a labelled, busy loading status, and none of its content."""
+    """Until the preferences read answers, Home shows a skeleton of its
+    standings, chart and rows, announced once as loading, and none of its content."""
     dom = scenario_dom(rendered_scenarios, "home_loading.json")
-    assert 'aria-label="Loading your progress"' in dom
-    assert 'role="status"' in dom
-    assert 'aria-busy="true"' in dom
+    assert '<div class="va-skeleton" role="status">' in dom
+    assert '<span class="sr-only">Loading your progress</span>' in dom
+    assert dom.count('class="va-skeleton__standing"') == 3
     assert "data-block=" not in dom
 
 
@@ -956,7 +774,7 @@ def test_uncalibrated_resonance_recap_has_no_band_score(rendered_scenarios):
 
 
 class _PrimaryActions(HTMLParser):
-    """Collect the text of every shown primary (``btn-amber``) button or link."""
+    """Collect the text of every shown primary (``btn-amber``, ``va-btn--primary``) control."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -967,7 +785,8 @@ class _PrimaryActions(HTMLParser):
         attr = dict(attrs)
         style = (attr.get("style") or "").replace(" ", "")
         shown = "hidden" not in attr and "display:none" not in style
-        if tag in ("a", "button") and shown and "btn-amber" in (attr.get("class") or "").split():
+        primary = {"btn-amber", "va-btn--primary"} & set((attr.get("class") or "").split())
+        if tag in ("a", "button") and shown and primary:
             self._open.append((tag, []))
 
     def handle_endtag(self, tag: str) -> None:
@@ -989,7 +808,7 @@ def _primary_actions(dom: str) -> list[str]:
     "scenario", ["home_populated.json", "home_linked.json", "home_capped.json"]
 )
 def test_home_offers_one_primary_action(rendered_scenarios: dict[str, str], scenario: str) -> None:
-    """Home's hero Start practice is its one primary action; recording rows'
+    """The Next card's Start practice is Home's one primary action; recording rows'
     Open in Studio and the practice links beside them are secondary."""
     dom = scenario_dom(rendered_scenarios, scenario)
     assert "Open in Studio" in dom, "the scenario renders a row action"

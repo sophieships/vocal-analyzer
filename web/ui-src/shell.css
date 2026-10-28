@@ -214,8 +214,8 @@
   .va-release-links:empty {
     display: none;
   }
-  /* Home's Customize row, while it waits for Home's title row. */
-  .va-home-actions:has(> .hidden) {
+  /* Home's Done row: Customize itself opens from the headline's subline. */
+  .va-home-actions:has(> .hidden, > [hidden]) {
     display: none;
   }
 }
