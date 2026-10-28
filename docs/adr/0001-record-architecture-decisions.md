@@ -1,6 +1,6 @@
 # 0001. Record architecture decisions as MADRs under `docs/adr/`
 
-Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie. Scenarios: S5, S6.
+Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2); prediction and revisit trigger amended 2026-10-28 (#1038). Deciders: Sophie. Scenarios: S5, S6.
 
 ## Context
 
@@ -9,9 +9,9 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 `<agent notes>` folders. Lane 09's cold-agent benchmark scored 19/20 but spent 183 turns per round of ten
 questions (3 runs, range 168–208). Its slowest question, Q10 (38, 40 and 74 turns), asks which files and
 registration points a new metric family touches; that is an inventory question the `metric-change` skill
-and ADR 0008's table-driven registry answer, not one an ADR answers. The questions that an ADR does
-answer are the "why" questions (Q3 evidence tiers, Q6 delete safety, Q9 benchmark gating), which took
-13–30 turns each.
+and ADR 0008's table-driven registry answer, not one an ADR answers. The questions whose answer rests on a
+recorded choice are Q3 (which live readings the on-contour percentage excludes, ADR 0005) and Q9 (how the
+benchmark smoke check gates a pull request, ADR 0009), which took 9–17 turns each.
 
 ## Decision
 
@@ -65,10 +65,25 @@ as in the 2026-10-22 runs, not the author of the ADRs. Contamination: the ADRs w
 that had read the answer key; they contain no question text or key text (checked by grepping the key's
 "Amendments" phrases against `<agent notes>`).
 
+Amended 2026-10-28 (#1038): the turn rule above is retired. Its two reruns gave medians of 193 (`f0304336`,
+2026-10-25) and 184 (`76d4dfce`, 2026-10-27), both at or above the fail line. Across the nine rounds run so
+far (the baseline and both reruns) one round's total varies with a standard deviation of 20 turns
+(measured), so a three-round median moves by about 13 turns by chance (estimated), while the pass and fail
+lines are 15 turns apart; the baseline's own median of 174 falls between them. Detecting a 6-turn effect
+would take about 170 rounds per arm (estimated). Total turns are recorded with each rerun and are not
+judged. The prediction is now: a rerun at a later main, three rounds with the same harness and the key
+refreshed for code drift, scores 19/20 or better in every round, at least 15 of the 30 sessions open a file
+under `docs/adr/`, and at least 4 of the 6 sessions for Q3 and Q9 open the ADR that records their choice
+(0005, 0009). Measured at `76d4dfce`: 18/20 in each round (the stale store count in
+`web/app/storage/README.md`, fixed in #1134), 7 of 30 sessions opened an ADR, 0 of the 6 for Q3 and Q9, and
+no answer cited one (`<agent notes>`).
+
 ## Revisit trigger
 
-A rerun of lane 09 at or above 183 median turns, or a quarter in which no ADR is written while
-`docs/design/` gains a decision.
+A rerun that misses the amended prediction; when it misses on the ADR counts, the review starts with how
+`AGENTS.md` and the design documents point agents to the ADRs. Or a quarter in which no ADR is written
+while `docs/design/` gains a decision. The original trigger, a rerun at or above 183 median turns, fired on
+2026-10-25 and 2026-10-27; the 2026-10-28 review kept the decision and replaced the measure.
 
 ## Evidence
 
