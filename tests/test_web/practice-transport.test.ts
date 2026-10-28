@@ -49,7 +49,8 @@ test('without a time in the band (Glance, Blind or no band) the transport shows 
 test('Space starts and Esc stops a take, except on a focused control or inside a dialog', () => {
   const calls: string[] = [];
   let active = true;
-  takeKeys({ active: () => active, start: () => calls.push('start'), stop: () => calls.push('stop') });
+  takeKeys({ active: () => active, taking: () => false, start: () => calls.push('start'), stop: () => calls.push('stop'),
+    peek: on => calls.push(on ? 'peek' : 'unpeek') });
   const press = (target: Element, key: string, repeat = false) => {
     const event = new dom.window.KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true });
     target.dispatchEvent(event);
@@ -63,8 +64,9 @@ test('Space starts and Esc stops a take, except on a focused control or inside a
   dialog.append(inDialog);
   doc.body.append(page, control, dialog);
   assert.equal(press(page, ' '), true, 'Space on the page is taken for Start, not scrolling');
+  page.dispatchEvent(new dom.window.KeyboardEvent('keyup', { key: ' ', bubbles: true }));
   press(page, 'Escape');
-  assert.deepEqual(calls, ['start', 'stop']);
+  assert.deepEqual(calls, ['start', 'unpeek', 'stop']);
   calls.length = 0;
   assert.equal(press(control, ' '), false, 'Space keeps pressing the focused button');
   press(page, ' ', true);
@@ -74,4 +76,31 @@ test('Space starts and Esc stops a take, except on a focused control or inside a
   press(page, ' ');
   press(page, 'Escape');
   assert.deepEqual(calls, []);
+});
+
+test('while a take runs, Space held is the peek key and never starts or stops the take', () => {
+  const calls: string[] = [];
+  document.body.replaceChildren();
+  const page = doc.createElement('div');
+  const stop = doc.createElement('button');
+  const peekButton = doc.createElement('button');
+  peekButton.className = 'va-practice__peek';
+  doc.body.append(page, stop, peekButton);
+  takeKeys({ active: () => true, taking: () => true, start: () => calls.push('start'), stop: () => calls.push('stop'),
+    peek: on => calls.push(on ? 'peek' : 'unpeek') });
+  const key = (target: Element, type: string, key: string, repeat = false) => {
+    const event = new dom.window.KeyboardEvent(type, { key, repeat, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  assert.equal(key(page, 'keydown', ' '), true, 'Space on the page peeks instead of scrolling');
+  key(page, 'keydown', ' ', true);
+  key(page, 'keyup', ' ');
+  assert.equal(key(peekButton, 'keydown', ' '), true, 'Space on the peek button peeks');
+  key(peekButton, 'keyup', ' ');
+  assert.deepEqual(calls, ['peek', 'peek', 'unpeek', 'peek', 'unpeek']);
+  calls.length = 0;
+  assert.equal(key(stop, 'keydown', ' '), false, 'Space keeps pressing another focused button');
+  key(page, 'keydown', 'Escape');
+  assert.deepEqual(calls, ['stop']);
 });

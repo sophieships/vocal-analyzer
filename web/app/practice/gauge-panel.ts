@@ -1,10 +1,11 @@
 /*
  * The live gauges' panel (PRACTICE.md, Idle and Running): the exercise picker and the target line
- * above the gauges the ring block shows, the Glance caption and the Blind card, the cue card, and
- * the Feedback, Metric and Mic controls under them.
+ * above the gauges the ring block shows, the Glance caption and its peek, the Blind card, the cue
+ * card, and the Feedback, Metric and Mic controls under them.
  */
 import { prefs as P, type Preferences } from '../prefs';
 import { el, svgEl } from '../shared/dom-helpers';
+import { glancePeek } from './glance-peek';
 import { choiceChip } from './practice-controls';
 import { LISTEN_FOR } from './session-ladder';
 import { targetLine } from './target-line';
@@ -108,7 +109,10 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The gauges live inside a zone CSS can dim (Glance) or hide (Blind); the tallies keep
   // running in every mode.
   ui.glanceCaption = el("p", { class: "va-practice__glance", text: "Trust your ear. The gauge is here when you want it." });
-  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.gaugesRow, ui.glanceCaption, ui.contourStrip] });
+  const peek = glancePeek(ui.main);
+  ui.peekButton = peek.button;
+  ui.gaugeZone = el("div", { class: "gauge-zone w-full", children: [ui.glanceCaption, ui.gaugesRow, ui.peekButton, ui.contourStrip] });
+  peek.hold(ui.gaugeZone);
   // Blind gives the ear something to attend to in place of the gauge (PRACTICE.md decision 13).
   ui.listenForLabel = el("p", { class: "va-blind__label", text: "Listen for" });
   ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });

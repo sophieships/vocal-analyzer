@@ -74,8 +74,10 @@ export interface PracticeUI {
   exercisePicker: HTMLDivElement;
   /** The status line and the sequence controls under the gauge. */
   takeRow: HTMLDivElement;
-  /** Glance's caption under the dimmed gauge. */
+  /** Glance's caption above the dimmed gauge. */
   glanceCaption: HTMLParagraphElement;
+  /** Glance's "Hold to peek" button. */
+  peekButton: HTMLButtonElement;
   listenForLabel: HTMLParagraphElement;
   listenFor: HTMLParagraphElement;
   /** Says that Practice keeps its takes in memory because the browser blocks site storage. */

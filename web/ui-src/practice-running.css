@@ -1,0 +1,35 @@
+/*
+ * Practice while a take runs, beyond the gauge itself: Glance's peek button (PRACTICE.md decision
+ * 5). Imported by input.css into the same `components` layer.
+ */
+@layer components {
+  /* "Hold to peek" under the dimmed gauge, while a take runs in Glance. A press on it is a peek,
+     never a text selection or the long-press menu. */
+  .va-practice__peek {
+    display: none;
+    align-items: center;
+    gap: var(--space-2);
+    width: fit-content;
+    min-height: 44px;
+    margin: var(--space-2) auto 0;
+    padding: 0 var(--space-4) 0 var(--space-3);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    color: var(--text-1);
+    font: 500 0.9375rem / 1.2 var(--va-font-sans);
+    cursor: pointer;
+    touch-action: none;
+  }
+  .va-practice[data-fb="glance"][data-take] .va-practice__peek {
+    display: flex;
+  }
+  .va-practice__peek:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-practice[data-fb="glance"] .gauge-zone {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+}

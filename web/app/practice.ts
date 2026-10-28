@@ -19,6 +19,7 @@ import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gaug
 import { buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
 import { buildHero } from './practice/cockpit';
 import { takeKeys } from './practice/practice-controls';
+import { setPeek } from './practice/glance-peek';
 import { genderPrefs } from './gender-prefs';
 import { createTakeFigures } from './practice/take-figures';
 import { watchSavedAnalysis } from './practice/saved-analysis';
@@ -254,8 +255,9 @@ window.addEventListener("hashchange", function () {
   }
   if (ui.transport) syncTransport(surface); // the Running header belongs to #practice
 });
-// Space starts a take and Esc stops it while #practice shows.
-takeKeys({ active: () => isActive() && !!ui.transport, start: () => start(surface), stop: () => stop(surface) });
+// Space starts a take and Esc stops it while #practice shows; during a take Space peeks in Glance.
+takeKeys({ active: () => isActive() && !!ui.transport, taking: () => state.running || state.starting,
+  start: () => start(surface), stop: () => stop(surface), peek: on => { if (ui.main) setPeek(ui.main, on); } });
 
 // Follow the saved gauge choice (preferences.layout.practice ring fields)
 // wherever it changes — boot load, this surface's picker, or another tab.

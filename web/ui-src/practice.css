@@ -403,19 +403,30 @@
   /* — fadeable feedback modes (Practice): guide / glance / blind — */
   /* Glance dims everything in the gauge zone to 30% except the in-band zone fill and its edge, which
      stay at full strength so in or out reads at a look. The number and the pill are hidden: a glance
-     reads in or out from the zone, never from a figure. Hovering the zone restores the rest, and the
-     tallies keep running. The selector picks
-     the outermost parts that do not hold .lg-zone: the trace, marker, guide, edge numbers, foot and
-     contour strip. filter: opacity() multiplies with the trace and guide opacities. */
+     reads in or out from the zone, never from a figure. A peek (data-peek: a press and hold, or Space
+     held) restores the rest, as hovering with a mouse does, and the tallies keep running. The
+     selector picks the outermost parts that do not hold .lg-zone: the trace, marker, guide, edge
+     numbers, ramp, foot and contour strip. filter: opacity() multiplies with the trace and guide
+     opacities. */
   :is(.gauge-zone, .gauge-zone :has(.lg-zone)) > :not(.lg-zone, :has(.lg-zone)) {
     transition: filter var(--dur-fill) ease;
   }
-  .va-practice[data-fb="glance"] .gauge-zone:not(:hover) > :not(.lg-zone, :has(.lg-zone), .va-practice__glance),
-  .va-practice[data-fb="glance"] .gauge-zone:not(:hover) :has(.lg-zone) > :not(.lg-zone, :has(.lg-zone)) {
+  .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone > :not(.lg-zone, :has(.lg-zone), .va-practice__glance, .va-practice__peek),
+  .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone :has(.lg-zone) > :not(.lg-zone, :has(.lg-zone)) {
     filter: opacity(0.3) saturate(0.4);
   }
-  .va-practice[data-fb="glance"] .gauge-zone:not(:hover) .va-gauge__readout {
+  .va-practice[data-fb="glance"]:not([data-peek]) .gauge-zone .va-gauge__readout {
     visibility: hidden;
+  }
+  /* A touch leaves :hover set after the finger lifts, so only a mouse peeks by hovering. */
+  @media (hover: hover) {
+    .va-practice[data-fb="glance"] .gauge-zone:hover > :not(.lg-zone, :has(.lg-zone), .va-practice__glance, .va-practice__peek),
+    .va-practice[data-fb="glance"] .gauge-zone:hover :has(.lg-zone) > :not(.lg-zone, :has(.lg-zone)) {
+      filter: none;
+    }
+    .va-practice[data-fb="glance"] .gauge-zone:hover .va-gauge__readout {
+      visibility: visible;
+    }
   }
   .va-practice__glance {
     display: none;
