@@ -124,23 +124,19 @@ def write_staged_archive(
     """Write the backup to a new file in ``directory`` and return its path. The caller removes
     it with ``discard_staged_archive`` once it is sent; ``sweep_staging`` removes one a crash
     left behind."""
-    directory.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(
-        prefix=STAGING_PREFIX, suffix=".vab", dir=directory, delete=False
-    ) as handle:
-        path = Path(handle.name)
-        try:
+    path = new_staged_file(directory)
+    try:
+        with path.open("wb") as handle:
             write_archive(rows, artifacts, handle)
-        except BaseException:
-            handle.close()
-            path.unlink(missing_ok=True)
-            raise
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
     return path
 
 
-def new_staged_upload(directory: Path) -> Path:
-    """Create an empty file in ``directory`` for an uploaded backup; ``sweep_staging`` and
-    ``discard_staged_archive`` remove it like an export."""
+def new_staged_file(directory: Path) -> Path:
+    """Create an empty backup file in ``directory``, for an export or an uploaded backup;
+    ``sweep_staging`` and ``discard_staged_archive`` remove it."""
     directory.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(
         prefix=STAGING_PREFIX, suffix=".vab", dir=directory, delete=False

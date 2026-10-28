@@ -38,7 +38,7 @@ from vocal_analyzer.storage.backup_archive import (
     ArchiveError,
     ArtifactSource,
     discard_staged_archive,
-    new_staged_upload,
+    new_staged_file,
     read_archive,
     staging_directory,
     sweep_staging,
@@ -385,7 +385,7 @@ async def restore_backup(
     try:
         staging = staging_directory(analysis_runtime._get_job_store().root)
         await asyncio.to_thread(sweep_staging, staging)
-        path = await asyncio.to_thread(new_staged_upload, staging)
+        path = await asyncio.to_thread(new_staged_file, staging)
         try:
             if await save_bounded_upload(file, path, limit=ARCHIVE_BYTES):
                 raise _api_error(CODE_UPLOAD_TOO_LARGE, "A backup is at most 2 GiB.", 413)
