@@ -12,7 +12,7 @@ from vocal_analyzer.web.ui_catalog import (
 )
 
 STATIC_DIR = Path("src/vocal_analyzer/web/static")
-PRACTICE_TS = Path("web/app/practice.ts")
+PRACTICE_SOURCES = [Path("web/app/practice.ts"), *sorted(Path("web/app/practice").glob("*.ts"))]
 PRACTICE_LAYOUT_TS = Path("web/app/practice/layout-choices.ts")
 
 
@@ -44,10 +44,14 @@ def test_practice_ring_accepts_only_realtime_gauge_fields() -> None:
 
 
 def test_practice_render_blocks_are_in_catalog() -> None:
-    """Every data-block practice.ts renders must be a catalog-known block, so the
-    Customize affordance (PR 9) can never reference a block the catalog lacks."""
-    rendered = set(re.findall(r'"data-block":\s*"(\w+)"', PRACTICE_TS.read_text()))
-    assert rendered, "expected practice.ts to tag its sections with data-block"
+    """Every data-block the Practice surface renders must be a catalog-known block, so
+    the Customize affordance (PR 9) can never reference a block the catalog lacks."""
+    rendered = {
+        block
+        for source in PRACTICE_SOURCES
+        for block in re.findall(r'"data-block":\s*"(\w+)"', source.read_text())
+    }
+    assert rendered, "expected the Practice sources to tag their sections with data-block"
     missing = rendered - _catalog_block_types("practice")
     assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"
 
