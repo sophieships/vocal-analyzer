@@ -2,10 +2,9 @@ import type {ErrorInfo} from './application/contracts';
 import {el} from './shared/dom-helpers';
 
 /*
- * Analysis jobs as rows, shared by Home's Recordings list and the Studio library:
- * the row states (Queued, Analyzing, Couldn't finish, Cancelled), why a job
- * failed, whether trying it again can succeed, the "Try again" control and the
- * list Notice. Each surface lays the pieces out in its own row markup.
+ * Analysis jobs as rows, shared by Home's list and the Studio library (list-rows.ts): the row
+ * states (Queued, Uploading, Analyzing, Couldn't finish, Not analyzed), why a job failed and
+ * whether trying it again can succeed.
  */
 
 export interface JobFailure {text: string; retryable: boolean}
@@ -67,14 +66,14 @@ const STATE_LABELS: Record<JobRowState, string> = {
   uploading: 'Uploading',
   analyzing: 'Analyzing',
   failed: "Couldn't finish",
-  cancelled: 'Cancelled',
+  cancelled: 'Not analyzed',
 };
 
 export function stateLabel(state: JobRowState): string {
   return STATE_LABELS[state];
 }
 
-/** A failed job reads as Cancelled when the person stopped it (browser build only), else as Couldn't finish. */
+/** A failed job reads as Not analyzed when the person stopped it (browser build only), else as Couldn't finish. */
 export function failedState(job: Pick<FailedJob, 'code'>): JobRowState {
   return job.code === 'CANCELLED' ? 'cancelled' : 'failed';
 }
@@ -100,59 +99,4 @@ export function failureDetails(job: FailedJob, classes: {reason: string; hint: s
   const parts = [el('span', {class: classes.reason, text: failureReason(job)})];
   if (job.has_audio === false) parts.push(el('span', {class: classes.hint, text: NO_AUDIO_HINT}));
   return parts;
-}
-
-/** The row's "Try again" control; `name` makes each row's accessible name distinct. */
-export function tryAgainButton(name: string, options: {class: string; busy?: boolean; onClick: () => void}) {
-  const button = el('button', {
-    class: options.class,
-    text: TRY_AGAIN,
-    attrs: {type: 'button', title: TRY_AGAIN + ' ' + name, 'aria-label': TRY_AGAIN + ' ' + name},
-    on: {click: () => { if (!button.disabled) options.onClick(); }},
-  });
-  if (options.busy) button.disabled = true;
-  return button;
-}
-
-export interface NoticeContent {
-  /** Keyed so a surface re-rendering the same Notice leaves its text, and the announcement, alone. */
-  key: string;
-  text: string;
-  actions: Array<{label: string; onClick: () => void}>;
-  onDismiss: () => void;
-}
-
-/**
- * A list Notice: one line of news that no visible row carries, with its actions and
- * a dismiss control. The node is created once and kept across a surface's
- * re-renders. Its text changes only when the Notice does, so the polite status
- * role announces each Notice once.
- */
-export function createListNotice(className: string) {
-  const text = el('p', {class: 'list-notice-text'});
-  const actions = el('div', {class: 'list-notice-actions'});
-  const node = el('div', {class: className + ' list-notice', attrs: {role: 'status', 'data-list-notice': ''}, children: [text, actions]});
-  let shownKey: string | null = null;
-  return {
-    node,
-    show(content: NoticeContent | null) {
-      const key = content ? content.key : null;
-      if (key === shownKey) return;
-      shownKey = key;
-      while (actions.firstChild) actions.removeChild(actions.firstChild);
-      node.classList.toggle('is-shown', !!content);
-      text.textContent = content ? content.text : '';
-      if (!content) return;
-      for (const action of content.actions) {
-        actions.appendChild(el('button', {
-          class: 'list-notice-action', text: action.label, attrs: {type: 'button'}, on: {click: action.onClick},
-        }));
-      }
-      actions.appendChild(el('button', {
-        class: 'list-notice-dismiss', text: '×',
-        attrs: {type: 'button', title: 'Dismiss', 'aria-label': 'Dismiss this notice'},
-        on: {click: content.onDismiss},
-      }));
-    },
-  };
 }

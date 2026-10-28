@@ -1,6 +1,6 @@
-import {notice} from '../components/notice';
-import * as J from '../job-rows';
-import {uploadQueue, batchSummaryText} from '../upload-queue';
+import {notice} from './components/notice';
+import * as J from './job-rows';
+import {uploadQueue, batchSummaryText} from './upload-queue';
 
 /** Scrolls to a failed row and focuses its Try again, or the row when it has none. */
 export function showErrored(host: HTMLElement, jobId: string) {

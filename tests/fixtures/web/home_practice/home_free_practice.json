@@ -1,5 +1,5 @@
 {
-  "_comment": "A practice record saved without an exercise name still gets a readable row label and a labelled delete button.",
+  "_comment": "A practice record saved without an exercise name reads Free practice, on its row and its ⋯.",
   "view": "home",
   "fetch": {
     "practiceRecords": {

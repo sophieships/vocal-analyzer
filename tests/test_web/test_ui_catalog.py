@@ -83,7 +83,7 @@ def test_default_home_layout_validates_against_the_catalog() -> None:
         r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
         layout.group(1),
     )
-    assert len(entries) >= 5, "could not parse the DEFAULT_HOME_LAYOUT entries"
+    assert len(entries) >= 4, "could not parse the DEFAULT_HOME_LAYOUT entries"
     blocks = [
         LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
         for bid, btype, fields in entries

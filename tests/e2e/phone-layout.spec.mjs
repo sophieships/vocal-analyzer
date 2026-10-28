@@ -68,8 +68,9 @@ test.describe('phone layout of every route', () => {
         ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
           [`${name} trend control`, page.locator('#home-view .va-trend').getByRole('button', { name, exact: true })]),
         ['trend compare link', page.locator('#home-view .va-trend__compare')],
-        ['Upload recordings control', page.locator('#home-view [data-block="recordings"] label.drop')],
-        ['first Open in Studio button', page.getByRole('button', { name: 'Open in Studio' }).first()],
+        button(page, 'Add recordings'),
+        ['first recording row', page.locator('#home-view [data-block="recordings"] .va-row__main').first()],
+        ['first row ⋯', page.locator('#home-view [data-block="recordings"] .va-row__end').first()],
       ],
       problems: homeStandingsProblems,
     },

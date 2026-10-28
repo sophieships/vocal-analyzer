@@ -37,8 +37,8 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await other.reload();
 
     const take = await practiceLogRow(other);
-    await expect(take).toContainText(/Free practice\s*Practice/);
-    await expect(take).toContainText(/median \d+ Hz/);
+    await expect(take.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
+    await expect(take.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
 
     await other.evaluate(() => { location.hash = '#studio'; });
     const rows = libraryRows(other);

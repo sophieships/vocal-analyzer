@@ -85,7 +85,10 @@
       "message": "internal rail detail"
     },
     {
-      "click": "button[aria-label='Delete Linked humming']"
+      "click": "[aria-label='More actions for Linked humming']"
+    },
+    {
+      "click": "[role='dialog'] .va-menu-item"
     },
     {
       "undo": "expire"

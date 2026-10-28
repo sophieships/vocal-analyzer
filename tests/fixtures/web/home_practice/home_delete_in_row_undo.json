@@ -1,0 +1,81 @@
+{
+  "_comment": "Undo on the in-row bar puts the row back in its place and focus on the row's ⋯; the refusing DELETE route shows nothing was sent.",
+  "view": "home",
+  "withFocus": true,
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s1",
+          "timestamp": "2026-01-14T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "first.wav",
+          "headlines": {
+            "f0": 180
+          }
+        },
+        {
+          "id": "s2",
+          "timestamp": "2026-01-13T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "gone.wav",
+          "headlines": {
+            "f0": 190
+          }
+        },
+        {
+          "id": "s3",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "last.wav",
+          "headlines": {
+            "f0": 200
+          }
+        }
+      ],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      },
+      "errored": []
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": []
+    }
+  },
+  "routes": [
+    {
+      "method": "DELETE",
+      "url": "/api/v1/sessions/s2$",
+      "status": 500
+    }
+  ],
+  "steps": [
+    {
+      "click": "[aria-label='More actions for gone.wav']"
+    },
+    {
+      "click": "[role='dialog'] .va-menu-item"
+    },
+    {
+      "undo": "click"
+    }
+  ]
+}

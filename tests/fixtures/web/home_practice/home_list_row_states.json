@@ -1,0 +1,191 @@
+{
+  "_comment": "Every List row state at once: an upload still sending, an analysis running with the analyzer's words, one queued behind it, a practice day of four takes, a finished recording, a failed analysis and a cancelled one.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s1",
+          "timestamp": "2026-01-14T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "morning-read.wav",
+          "headlines": {
+            "f0": 180
+          }
+        }
+      ],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      },
+      "errored": [
+        {
+          "id": "e-failed",
+          "label": null,
+          "filename": "kitchen-test.wav",
+          "timestamp": "2026-01-13T10:00:00Z",
+          "error": "The connection to the analyzer dropped.",
+          "code": null,
+          "has_audio": true
+        },
+        {
+          "id": "e-cancelled",
+          "label": null,
+          "filename": "stopped-early.wav",
+          "timestamp": "2026-01-12T10:00:00Z",
+          "error": "Analysis cancelled.",
+          "code": "CANCELLED",
+          "has_audio": true
+        }
+      ]
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": [
+        {
+          "id": "t1",
+          "timestamp": "2026-01-15T09:00:00Z",
+          "duration_seconds": 50,
+          "exercise": "Glide",
+          "percent_in_target": 70,
+          "median_pitch_hz": 180,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "t2",
+          "timestamp": "2026-01-15T09:05:00Z",
+          "duration_seconds": 60,
+          "exercise": "Glide",
+          "percent_in_target": 81,
+          "median_pitch_hz": 190,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "t3",
+          "timestamp": "2026-01-15T09:10:00Z",
+          "duration_seconds": 40,
+          "exercise": "Glide",
+          "percent_in_target": 85,
+          "median_pitch_hz": 200,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        },
+        {
+          "id": "t4",
+          "timestamp": "2026-01-15T09:15:00Z",
+          "duration_seconds": 40,
+          "exercise": "Glide",
+          "percent_in_target": 90,
+          "median_pitch_hz": 210,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "routes": [
+        {
+          "method": "POST",
+          "url": "/api/v1/jobs$",
+          "bodies": [
+            {
+              "job_id": "job-a"
+            },
+            {
+              "job_id": "job-b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "upload": [
+        "running.wav",
+        "waiting.wav"
+      ]
+    },
+    {
+      "sse": "/api/v1/jobs/job-a/events",
+      "event": "progress",
+      "data": {
+        "phase": "formants",
+        "fraction": 0.38,
+        "message": "Measuring resonance",
+        "filename": "running.wav"
+      }
+    },
+    {
+      "routes": [
+        {
+          "method": "POST",
+          "url": "/api/v1/jobs$",
+          "hold": "sending",
+          "body": {
+            "job_id": "job-c"
+          }
+        }
+      ]
+    },
+    {
+      "upload": [
+        "sending.wav"
+      ]
+    }
+  ]
+}

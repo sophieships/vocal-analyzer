@@ -1,5 +1,5 @@
 {
-  "_comment": "Home surface seeded with one analysis session and one saved practice record. Exercises home.js' renderRecordings (the practice + recording rows interleaved by mergedActivity) and every other default Home block (hero, standing_strip, progress_chart, suggested_focus, this_month) rendered via D.renderLayout. The practice record carries percent_in_target so the practiceRow percent_in_target != null meta branch renders ('72% in target'). Drive the harness with: node tests/web_golden/home_render.mjs <this file>.",
+  "_comment": "Home with one analysis session and one saved practice record: every default block renders, and the list shows the take (with its % inside the band) and the recording.",
   "view": "home",
   "fetch": {
     "sessions": {

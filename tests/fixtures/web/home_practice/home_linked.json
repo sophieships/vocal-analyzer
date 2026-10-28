@@ -1,5 +1,5 @@
 {
-  "_comment": "Home surface where a saved practice record links to an analysis session (session_id matches a seeded session). mergedActivity folds the bare session row into the practice row (one take, one row — not two), and renderRecordings' practiceRow takes its sessionId-truthy arm, rendering the 'Open in Studio' action ON the practice row. Pins the DOM-level linked-take branch of practiceRow (home.js) that the unlinked fixtures never reach; the pure dedup logic itself is unit-tested in test_home_math_js.py.",
+  "_comment": "A saved practice take whose analysis session is listed: the take and the session are one row, the practice row, and it opens in Studio.",
   "view": "home",
   "fetch": {
     "sessions": {

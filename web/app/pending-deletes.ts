@@ -8,9 +8,10 @@
 // browser store's delete invariants are untouched (#906).
 //
 // The bar is one element for the whole page; routes are hash routes in one
-// document. Its timer pauses while the bar has focus or the pointer.
-import { applicationMode } from './application/bootstrap';
-import { confirmSheet } from './components/confirm-sheet';
+// document. It floats at the foot of the page, or, for a list that asks for it
+// (`inRow`), stands in the deleted row's place. Its timer pauses while the bar
+// has focus or the pointer. Whether a delete can be sent at all is the row's
+// question (list-rows.ts deletesReachable): an unreachable server disables it.
 import { undoBar } from './components/undo-bar';
 
 const UNDO_DELAY_MS = 8000;
@@ -22,10 +23,14 @@ interface DeferredDelete {
   label: string;
   /**
    * The bar's text for an undoable change that is not a delete, such as a band reset ("Reset
-   * your pitch band; it was 150–255 Hz"). Offline such a change still waits for the bar; a
-   * commit that fails restores it.
+   * your pitch band; it was 150–255 Hz"). A commit that fails restores it.
    */
   undoMessage?: string;
+  /**
+   * Set by a list that draws the bar in the deleted row's place (`inRowBar`). `focusNext` moves
+   * focus to the row after it when the bar closes with focus in it and the delete is sent.
+   */
+  inRow?: { focusNext(): void };
   /** Removes the row from the screen and moves focus. Runs after the bar shows. */
   hide(): void;
   /** Sends the delete. */
@@ -43,9 +48,6 @@ interface PendingDeletesEnv {
   setTimeout(fn: () => void, ms: number): unknown;
   clearTimeout(handle: unknown): void;
   now(): number;
-  /** True when a deferred delete could not be sent, so the delete is confirmed and sent at once. */
-  offline(): boolean;
-  confirm(request: { title: string; body: string; confirmLabel: string }): Promise<boolean>;
 }
 
 const routeOf = (hash: string) => hash.replace(/^#/, '').split('/')[0];
@@ -87,11 +89,13 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     }
   }
 
-  // Hiding the bar must not drop keyboard focus on the page body.
-  function hideBar() {
+  // Hiding the bar must not drop keyboard focus on the page body. An in-row bar's sent delete
+  // moves focus to the next row; its undone delete leaves focus to restore(), on the row.
+  function hideBar(item: DeferredDelete | null, undone: boolean) {
     const hadFocus = bar.root.contains(doc.activeElement);
     bar.hide();
-    if (hadFocus && focusAfterBar && focusAfterBar.isConnected) focusAfterBar.focus();
+    if (hadFocus && item?.inRow) { if (!undone) item.inRow.focusNext(); }
+    else if (hadFocus && focusAfterBar && focusAfterBar.isConnected) focusAfterBar.focus();
     focusAfterBar = null;
   }
 
@@ -108,7 +112,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     const item = pending;
     pending = null;
     if (item) committing.add(item);
-    hideBar();
+    hideBar(item, false);
     return item;
   }
 
@@ -135,31 +139,16 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     stopTimer();
     const item = pending;
     pending = null;
-    hideBar();
+    hideBar(item, true);
     item?.restore();
-  }
-
-  // Offline the bar cannot hold the delete, so the confirm sheet asks first.
-  async function deleteNow(item: DeferredDelete) {
-    const confirmed = await env.confirm({
-      title: 'Delete ' + item.label + '?',
-      body: "You're offline, so this delete can't wait to be undone: " + item.label + ' is deleted for good as soon as you confirm.',
-      confirmLabel: 'Delete now',
-    });
-    if (!confirmed) return;
-    committing.add(item);
-    item.hide();
-    await settle(item, item.commit());
   }
 
   /** One bar at a time: a second delete sends the first. */
   function defer(item: DeferredDelete): void {
-    if (env.offline() && !item.undoMessage) {
-      void deleteNow(item);
-      return;
-    }
     void flush();
     pending = item;
+    bar.root.classList.toggle('va-undo--row', !!item.inRow);
+    if (!item.inRow && bar.root.parentNode !== doc.body) doc.body.appendChild(bar.root);
     bar.show(item.undoMessage ?? 'Deleted ' + item.label);
     item.hide();
     const active = doc.activeElement as HTMLElement | null;
@@ -171,6 +160,11 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
   function isPending(key: string): boolean {
     const holds = (item: DeferredDelete) => item.keys.includes(key);
     return (pending !== null && holds(pending)) || [...committing].some(holds);
+  }
+
+  /** The bar, while it holds `key`'s delete for a list that draws it in the row's place; else null. */
+  function inRowBar(key: string): HTMLElement | null {
+    return pending?.inRow && pending.keys.includes(key) ? bar.root : null;
   }
 
   /** Focuses the first button of the row now at `index`, or Undo when no row is left. */
@@ -192,7 +186,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     route = next;
   });
 
-  return { defer, undo, flush, isPending, focusRowAt };
+  return { defer, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
 }
 
 export type PendingDeletes = ReturnType<typeof createPendingDeletes>;
@@ -204,7 +198,4 @@ export const pendingDeletes: PendingDeletes = createPendingDeletes({
   setTimeout: (fn, ms) => window.setTimeout(fn, ms),
   clearTimeout: handle => window.clearTimeout(handle as number),
   now: () => Date.now(),
-  // The browser build stores locally and works offline; the server build cannot reach its server.
-  offline: () => applicationMode === 'http' && window.navigator.onLine === false,
-  confirm: request => confirmSheet(request),
 });

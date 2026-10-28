@@ -1,0 +1,146 @@
+{
+  "_comment": "Nine recordings, a practice take and an old failed analysis: Home shows the eight newest entries and links to all ten recordings in Studio.",
+  "view": "home",
+  "fetch": {
+    "sessions": {
+      "items": [
+        {
+          "id": "s9",
+          "timestamp": "2026-01-11T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-9.wav",
+          "headlines": {
+            "f0": 179
+          }
+        },
+        {
+          "id": "s8",
+          "timestamp": "2026-01-10T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-8.wav",
+          "headlines": {
+            "f0": 178
+          }
+        },
+        {
+          "id": "s7",
+          "timestamp": "2026-01-09T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-7.wav",
+          "headlines": {
+            "f0": 177
+          }
+        },
+        {
+          "id": "s6",
+          "timestamp": "2026-01-08T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-6.wav",
+          "headlines": {
+            "f0": 176
+          }
+        },
+        {
+          "id": "s5",
+          "timestamp": "2026-01-07T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-5.wav",
+          "headlines": {
+            "f0": 175
+          }
+        },
+        {
+          "id": "s4",
+          "timestamp": "2026-01-06T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-4.wav",
+          "headlines": {
+            "f0": 174
+          }
+        },
+        {
+          "id": "s3",
+          "timestamp": "2026-01-05T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-3.wav",
+          "headlines": {
+            "f0": 173
+          }
+        },
+        {
+          "id": "s2",
+          "timestamp": "2026-01-04T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-2.wav",
+          "headlines": {
+            "f0": 172
+          }
+        },
+        {
+          "id": "s1",
+          "timestamp": "2026-01-03T10:00:00Z",
+          "duration_seconds": 32,
+          "label": "take-1.wav",
+          "headlines": {
+            "f0": 171
+          }
+        }
+      ],
+      "next_cursor": null,
+      "near_margins": {
+        "pitch": 1.0,
+        "resonance": 0.5,
+        "expressiveness": 0.5
+      },
+      "targets": {
+        "pitch": {
+          "low": 165,
+          "high": 255
+        },
+        "resonance": {
+          "low": 1175,
+          "high": 1300
+        },
+        "expressiveness": {
+          "low": 3.0,
+          "high": 6.0
+        }
+      },
+      "errored": [
+        {
+          "id": "e-old",
+          "label": null,
+          "filename": "old-failure.wav",
+          "timestamp": "2025-12-01T10:00:00Z",
+          "error": "The connection to the analyzer dropped.",
+          "code": null,
+          "has_audio": true
+        }
+      ]
+    },
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": [
+        {
+          "id": "p1",
+          "timestamp": "2026-01-07T12:00:00Z",
+          "duration_seconds": 60,
+          "exercise": "Glide",
+          "percent_in_target": 60,
+          "median_pitch_hz": 190,
+          "exercise_id": null,
+          "exercise_adherence": null,
+          "dispersion_estimator": null,
+          "median_dispersion_hz": null,
+          "target_low": null,
+          "target_high": null,
+          "session_id": null,
+          "self_rating": null,
+          "feedback_mode": null,
+          "stage_kind": null,
+          "plan_id": null
+        }
+      ]
+    }
+  }
+}
