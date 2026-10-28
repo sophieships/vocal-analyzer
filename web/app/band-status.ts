@@ -119,9 +119,14 @@ export function distanceText(distance: number, unit: string, approx?: boolean) {
  * adds "about" to the number and leaves the state alone.
  */
 export function bandStatusText(status: BandStatus, unit: string, approx?: boolean) {
-  if (status.state === "in") return "inside your band";
+  if (status.state === "in") return bandSideText(null);
   if (status.state === "edge") return "at the edge of your band";
   var amount = distanceText(status.distance, unit, approx);
   if (status.state === "near") return "near your band, " + (amount || "just") + " " + status.side;
-  return amount ? amount + " " + status.side + " your band" : "just " + status.side + " your band";
+  return (amount || "just") + " " + bandSideText(status.side);
+}
+
+/** Where a value sat against the band, without a distance: "inside your band", "under your band". */
+export function bandSideText(side: BandSide | null) {
+  return side ? side + " your band" : "inside your band";
 }

@@ -43,7 +43,7 @@ CASES = [
     "deep-link-boot",
     "report-hierarchy",
     "close-cancels-pending-load",
-    "phrase-chips",
+    "phrase-cards",
     "upload-follows-job-events",
     "job-failure-status",
     "runtime-download-asks-first",
