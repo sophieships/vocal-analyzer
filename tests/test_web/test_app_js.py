@@ -148,7 +148,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           'player-bar': createElement('player-bar'),
           'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
-          'empty-state': createElement('empty-state'),
           'studio-bays': createElement('studio-bays'),
         }};
         elements['player-bar'].classList.add('hidden');
@@ -193,8 +192,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const playerBar = elements['player-bar'];
         const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
-        const emptyState = elements['empty-state'];
-        function showEmptyState(visible) {{ emptyState.style.display = visible ? '' : 'none'; }}
+        function showLibraryPage() {{}}
         const transportMeta = createElement('transport-meta');
         const playBtn = {{ innerHTML: '' }};
         const statusMessages = [];
@@ -218,7 +216,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
 
         const studioLibrary = {{
-          refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }}, setActive() {{}},
+          refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }},
         }};
         let loadedResultId = null;
         let currentAudioArtifact = null;

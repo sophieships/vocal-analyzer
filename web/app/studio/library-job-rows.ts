@@ -1,111 +1,169 @@
-import {el} from '../shared/dom-helpers';
-import {openActionSheet} from '../components/action-sheet';
-import {iconButton} from '../components/button';
-import * as F from '../recordings-format';
+import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
+import {bandReading} from '../band-status';
+import {openActionSheet} from '../components/action-sheet';
+import {bandScale} from '../components/band-scale';
+import {button, iconButton} from '../components/button';
+import {chip} from '../components/chip';
+import {CHANNEL_DISPLAY} from '../home-channels';
 import * as J from '../job-rows';
+import * as F from '../recordings-format';
+import {el} from '../shared/dom-helpers';
 import {uploadQueue, type UploadEntry} from '../upload-queue';
+import * as L from './studio-library-logic';
 
-// The Studio library's rows for the page's own uploads and retries
-// (upload-queue.ts): running jobs, and failures the loaded list lacks.
+/*
+ * The Studio library's list rows (DESIGN-COMPONENTS.md §5, List row; SYSTEM-STATES.md §2): a
+ * saved recording with its inline pitch scale, the page's own uploads (Queued, Uploading,
+ * Analyzing with Cancel) and failed analyses (Couldn't finish with Try again, Cancelled with
+ * Analyze). Labels, filenames and reasons are user or server text, set with textContent.
+ */
 
-// An analysis this page started that is still uploading, waiting or running:
-// a row with its state, not selectable until it is a saved session.
-export function jobRow(id: string, entry: UploadEntry) {
-  var rowState: J.JobRowState = entry.status === "queued" ? "queued" : "analyzing";
-  return el("div", {
-    class: "lib-row lib-row-job",
-    attrs: { "data-job-id": id, "data-row-state": rowState, role: "listitem" },
-    children: [el("div", {
-      class: "lib-row-main lib-row-errmain min-w-0 flex-1",
-      children: [
-        el("span", { class: "font-600 truncate block", text: entry.filename }),
-        el("span", { class: "lib-row-state block mt-0.5", text: J.stateLabel(rowState), attrs: { "data-job-state": "" } }),
-      ],
-    })],
-  });
+/** What the rows read from the library and the actions they report. studio-library.ts owns it. */
+export interface RowContext {
+  picking: boolean;
+  picks: string[];
+  practice: Record<string, boolean>;
+  targets: NonNullable<Contracts['SessionList']['targets']>;
+  nearMargins: NonNullable<Contracts['SessionList']['near_margins']>;
+  busy: Record<string, boolean>;
+  onSelect?: (id: string) => void;
+  onPick(id: string): void;
+  onDelete?: (id: string, options?: {errored: boolean}) => void;
+  onRetry?: (id: string) => void;
+  onCancel?: (id: string) => void;
 }
 
-// The page's failed uploads and analyses that the loaded errored list does
-// not carry yet, as failed jobs.
+const PITCH = CHANNEL_DISPLAY.f0;
+
+function row(state: string, attrs: Record<string, string>, children: Array<Node | null>) {
+  return el('div', {class: 'va-row', attrs: {...attrs, 'data-row-state': state, role: 'listitem'}, children});
+}
+
+function text(name: string, caption: Node[]) {
+  return [el('span', {class: 'va-row__name', text: name}), el('span', {class: 'va-row__caption', children: caption})];
+}
+
+function moreButton(name: string, caption: string, items: Parameters<typeof openActionSheet>[0]['items']) {
+  const more = iconButton('ellipsis', 'More actions for ' + name);
+  more.classList.add('va-row__end');
+  more.addEventListener('click', () => openActionSheet({title: name, caption, opener: more, items}));
+  return more;
+}
+
+// The median pitch in its status ink over an inline band-scale; the scale's own head is hidden
+// in rows, so the status phrase is read out after the number.
+function pitchValue(value: number | undefined, ctx: RowContext) {
+  if (value == null || !isFinite(value)) return null;
+  const served = ctx.targets.pitch;
+  const band = served ? {low: served.low, high: served.high} : null;
+  const reading = bandReading('pitch', value, band, 'Hz', {marginSt: ctx.nearMargins.pitch});
+  return el('div', {class: 'va-row__value', children: [
+    el('span', {class: 'va-row__num', attrs: {'data-status': reading.state}, text: Math.round(value) + ' Hz'}),
+    reading.text ? el('span', {class: 'sr-only', text: ', ' + reading.text}) : null,
+    bandScale({metric: 'pitch', size: 'inline', label: 'Pitch', value, band, reading, unit: 'Hz', fallback: {min: PITCH.min, max: PITCH.max}}),
+  ]});
+}
+
+export function sessionRow(session: SessionSummary, ctx: RowContext) {
+  const name = F.displayName(session);
+  const caption = L.rowCaption(session, !!ctx.practice[session.id]);
+  const pick = ctx.picks.indexOf(session.id);
+  const main = el('button', {
+    class: 'va-row__main',
+    attrs: ctx.picking ? {type: 'button', 'aria-pressed': String(pick >= 0), 'aria-label': 'Pick ' + name} : {type: 'button'},
+    on: {click: () => { if (ctx.picking) ctx.onPick(session.id); else ctx.onSelect?.(session.id); }},
+    children: [
+      ctx.picking ? el('span', {class: 'va-row__pick', attrs: {'aria-hidden': 'true'}, text: pick >= 0 ? String(pick + 1) : ''}) : null,
+      ...text(name, [document.createTextNode(caption)]),
+    ],
+  });
+  return row('done', {'data-session-id': session.id}, [main, pitchValue(session.headlines?.f0, ctx), moreButton(name, caption, [
+    {label: 'Delete recording', icon: 'trash-2', onSelect: () => ctx.onDelete?.(session.id)},
+  ])]);
+}
+
+function jobState(entry: UploadEntry): J.JobRowState {
+  if (entry.status === 'analyzing') return 'analyzing';
+  return entry.hasJob ? 'queued' : 'uploading';
+}
+
+// An analyzing row's progress bar takes the band-scale slot and moves only with the number.
+function progress(entry: UploadEntry) {
+  const percent = Math.max(0, Math.min(100, Math.round(entry.percent ?? 0)));
+  return el('div', {class: 'va-row__progress', children: [
+    el('span', {class: 'va-row__bar', attrs: {'aria-hidden': 'true'}, children: [el('i', {style: 'width:' + percent + '%'})]}),
+    el('span', {class: 'va-row__pct', text: percent + ' %'}),
+  ]});
+}
+
+/** A file this page is uploading or analyzing: its state, and while analyzing its progress and Cancel. */
+export function jobRow(id: string, entry: UploadEntry, ctx: RowContext) {
+  const state = jobState(entry);
+  const name = entry.filename;
+  const caption: Node[] = state === 'queued' ? [chip({text: J.stateLabel(state)})] : [document.createTextNode(J.stateLabel(state))];
+  const cancel = state === 'analyzing' && ctx.onCancel ? button({
+    label: 'Cancel', kind: 'quiet', dense: true, onPress: () => ctx.onCancel?.(id),
+  }) : null;
+  cancel?.setAttribute('aria-label', 'Cancel analyzing ' + name);
+  cancel?.classList.add('va-row__end');
+  return row(state, {'data-job-id': id}, [
+    el('div', {class: 'va-row__main', children: text(name, caption)}),
+    state === 'analyzing' ? progress(entry) : null,
+    cancel,
+  ]);
+}
+
+/** Updates an upload's row for a progress event, rebuilding it only when its state changes. */
+export function patchJobRow(host: HTMLElement, jobId: string, ctx: RowContext) {
+  const entry = uploadQueue.jobs.get(jobId);
+  const current = [...host.querySelectorAll<HTMLElement>('[data-job-id]')].find(node => node.getAttribute('data-job-id') === jobId);
+  if (!entry || !current) return;
+  if (current.getAttribute('data-row-state') !== jobState(entry)) { current.replaceWith(jobRow(jobId, entry, ctx)); return; }
+  current.querySelector('.va-row__progress')?.replaceWith(progress(entry));
+}
+
+/**
+ * A failed analysis in its row: Couldn't finish with the reason and Try again while it can help,
+ * or Cancelled with Analyze. Delete is in ⋯; a file that never reached the server has no job to
+ * delete, so it offers Dismiss.
+ */
+export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => void) {
+  const name = F.displayName(job);
+  const state = J.failedState(job);
+  const busy = !!ctx.busy[job.id];
+  const cancelled = state === 'cancelled';
+  const caption: Node[] = cancelled ? [document.createTextNode(J.stateLabel(state))] : [
+    chip({text: J.stateLabel(state), kind: 'error'}),
+    ...J.failureDetails(job, {reason: 'va-row__reason', hint: 'va-row__reason'}),
+  ];
+  const retry = !dismiss && J.canTryAgain(job) ? button({
+    label: cancelled ? 'Analyze' : J.TRY_AGAIN, kind: cancelled ? 'quiet' : 'secondary', dense: true, disabled: busy,
+    onPress: () => { if (!ctx.busy[job.id]) ctx.onRetry?.(job.id); },
+  }) : null;
+  retry?.setAttribute('aria-label', (cancelled ? 'Analyze ' : J.TRY_AGAIN + ' ') + name);
+  retry?.classList.add('va-row__retry');
+  const end = dismiss ? button({label: 'Dismiss', kind: 'quiet', dense: true, onPress: dismiss})
+    : moreButton(name, J.stateLabel(state), [{label: 'Delete recording', icon: 'trash-2', onSelect: () => { if (!ctx.busy[job.id]) ctx.onDelete?.(job.id, {errored: true}); }}]);
+  if (dismiss) end.setAttribute('aria-label', 'Dismiss ' + name);
+  end.classList.add('va-row__end');
+  if (busy) end.setAttribute('disabled', '');
+  return row(state, {'data-errored-id': job.id}, [el('div', {class: 'va-row__main', children: text(name, caption)}), retry, end]);
+}
+
+/** The page's failed uploads and analyses that the loaded errored list does not carry yet. */
 export function queueFailures(errored: J.FailedJob[]) {
-  var listed: Record<string, boolean> = {};
-  errored.forEach(function (e) { listed[e.id] = true; });
-  var failed: Array<{job: J.FailedJob; hasJob: boolean}> = [];
-  uploadQueue.jobs.forEach(function (entry, id) {
-    if (entry.status !== "error" || listed[id]) return;
-    failed.push({ job: { id: id, filename: entry.filename, error: entry.message, code: entry.code }, hasJob: entry.hasJob });
+  const listed = new Set(errored.map(e => e.id));
+  const failed: Array<{job: J.FailedJob; hasJob: boolean}> = [];
+  uploadQueue.jobs.forEach((entry, id) => {
+    if (entry.status !== 'error' || listed.has(id)) return;
+    failed.push({job: {id, filename: entry.filename, error: entry.message, code: entry.code}, hasJob: entry.hasJob});
   });
   return failed;
 }
 
 export function runningJobs() {
-  var running: Array<[string, UploadEntry]> = [];
-  uploadQueue.jobs.forEach(function (entry, id) { if (entry.status !== "error") running.push([id, entry]); });
+  const running: Array<[string, UploadEntry]> = [];
+  uploadQueue.jobs.forEach((entry, id) => { if (entry.status !== 'error') running.push([id, entry]); });
   return running;
-}
-
-// A running job's first progress turns Queued into Analyzing; only that
-// row's state text changes, so the rail keeps its scroll and focus.
-export function patchJobState(host: HTMLElement, jobId: string) {
-  var entry = uploadQueue.jobs.get(jobId);
-  var rows = host.querySelectorAll<HTMLElement>(".lib-row-job");
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i].getAttribute("data-job-id") !== jobId || !entry) continue;
-    var rowState: J.JobRowState = entry.status === "queued" ? "queued" : "analyzing";
-    if (rows[i].getAttribute("data-row-state") === rowState) return;
-    rows[i].setAttribute("data-row-state", rowState);
-    var label = rows[i].querySelector("[data-job-state]");
-    if (label) label.textContent = J.stateLabel(rowState);
-    return;
-  }
-}
-
-// The rail's selection state and callbacks a session row reads (studio-library.ts owns them).
-export interface SessionRowState {
-  activeId: string | null;
-  onSelect?: (id: string) => void;
-  onDelete?: (id: string, options?: {errored: boolean}) => void;
-}
-
-// Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
-// comes from the shared recordings-format.ts module — same words as Home's rows.
-
-export function sessionRow(session: SessionSummary, state: SessionRowState) {
-  var meta: string[] = [];
-  var when = F.dateLabel(session.timestamp);
-  if (when) meta.push(when);
-  var dur = F.clock(session.duration_seconds);
-  if (dur) meta.push(dur);
-  var f0 = session.headlines && session.headlines.f0;
-  var median = F.medianHz(f0);
-  if (median) meta.push(median);
-  var name = F.displayName(session);
-  var select = el("button", {
-    class: "lib-row-main min-w-0 flex-1",
-    attrs: { type: "button", "aria-pressed": session.id === state.activeId ? "true" : "false" },
-    on: { click: function () { if (state.onSelect) state.onSelect(session.id); } },
-    children: [
-      el("span", {
-        class: "font-600 truncate block",
-        text: name,
-        attrs: { title: session.filename || "" },
-      }),
-      el("span", { class: "mono text-xs text-fog2 block mt-0.5", text: meta.join(" · ") }),
-    ],
-  });
-  // The row's ⋯ opens its action sheet; it sits beside the select target, since buttons cannot
-  // nest. app.ts owns the deferred delete and the open-pane teardown.
-  var more = iconButton("ellipsis", "More actions for " + name);
-  more.classList.add("lib-row-more");
-  more.addEventListener("click", function () {
-    openActionSheet({ title: name, caption: meta.join(" · "), opener: more, items: [
-      { label: "Delete recording", icon: "trash-2", onSelect: function () { if (state.onDelete) state.onDelete(session.id); } },
-    ] });
-  });
-  return el("div", {
-    class: "lib-row" + (session.id === state.activeId ? " on" : ""),
-    attrs: { "data-session-id": session.id, role: "listitem" },
-    children: [select, more],
-  });
 }

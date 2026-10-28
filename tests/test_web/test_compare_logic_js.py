@@ -113,24 +113,6 @@ assert.strictEqual(overlay.pitch.step, 0.1, 'grid step = duration / bucketCount'
 assert.ok(overlay.pitch.values.includes(100), 'resampling preserves the available pitch');
 assert.strictEqual(C.prepareOverlay({ timeline: {} }), null, 'missing duration -> no overlay');
 
-// ── suggestPair: nearest earlier take by duration ────────────────────────────
-var sessions = [
-  { id: 'newest', timestamp: '2026-07-04T10:00:00Z', duration_seconds: 30 },
-  { id: 'mid-longdur', timestamp: '2026-07-02T10:00:00Z', duration_seconds: 120 },
-  { id: 'mid-neardur', timestamp: '2026-07-01T10:00:00Z', duration_seconds: 31 },
-  { id: 'oldest', timestamp: '2026-06-01T10:00:00Z', duration_seconds: 200 },
-];
-// B defaults to newest; A = the earlier take closest in duration to B (30s).
-assert.deepStrictEqual(C.suggestPair(sessions, null), { aId: 'mid-neardur', bId: 'newest' });
-// B pinned to the open session: A must still be strictly earlier than B.
-assert.deepStrictEqual(C.suggestPair(sessions, 'mid-longdur'),
-  { aId: 'oldest', bId: 'mid-longdur' }, 'earlier take, closest duration to 120s');
-// Fewer than two sessions -> null.
-assert.strictEqual(C.suggestPair([sessions[0]], null), null);
-assert.strictEqual(C.suggestPair([], null), null);
-// Open session is the oldest -> nothing earlier to pair -> null.
-assert.strictEqual(C.suggestPair(sessions, 'oldest'), null, 'no earlier take -> null');
-
 console.log('OK');
 """
 

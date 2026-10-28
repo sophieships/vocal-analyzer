@@ -62,12 +62,11 @@
     </div>
   </div>
 
-  <!-- Dashboard: library rail + main content column -->
+  <!-- Dashboard: the library page and the reading page -->
   <div class="dashboard" id="dashboard" data-studio-page="library">
 
-    <!-- Studio library rail — the master list of saved sessions (rendered by
-         studio/studio-library.ts). -->
-    <aside class="studio-library" id="studio-library" aria-label="Recording library"></aside>
+    <!-- The Studio library at #studio (studio/studio-library.ts); the reading is #studio/<id>. -->
+    <section class="va-library" id="studio-library" aria-labelledby="studio-library-title"></section>
 
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
@@ -147,15 +146,6 @@
             </div>
           </section>
         </div>
-      </div>
-
-      <!-- Default state: the detail pane before a session is picked -->
-      <div class="empty-state" id="empty-state">
-        <h2>Studio</h2>
-        <p>Pick a recording from the library to see its pitch, resonance, and quality mapped on an interactive timeline — or analyze a new one.</p>
-        <button class="btn-amber rounded-xl px-6 py-2.5 cursor-pointer" id="empty-upload-btn">Upload audio file</button>
-        <p style="font-size:0.75rem; color:var(--fog-2);">or drop a file anywhere · WAV / MP3 / AIFF</p>
-        <p id="audio-privacy" style="font-size:0.75rem; color:var(--fog-2);"></p>
       </div>
 
     </main>

@@ -25,14 +25,12 @@ import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {createStudioStatus} from './status-region';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
-import {audioPrivacy} from '../audio-privacy';
 import {startAnalysisWithinCap} from '../application/audio-length';
 import {lengthCapAsk} from '../length-cap-notice';
 import {retryFailedJob, uploadQueue} from '../upload-queue';
 import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
-import {phoneLayout} from '../phone-layout';
 import {pendingDeletes} from '../pending-deletes';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -51,8 +49,6 @@ let homeHandlers: HomeHandlers = {reload() {}};
 
 
 const uploadBtn = element<HTMLButtonElement>('upload-btn');
-const emptyUploadBtn = element<HTMLButtonElement>('empty-upload-btn');
-element<HTMLElement>('audio-privacy').textContent = audioPrivacy();
 const fileInput = element<HTMLInputElement>('file-input');
 fileInput.accept = UPLOAD_ACCEPT;
 fileInput.multiple = true;
@@ -93,7 +89,7 @@ const transportTitle = element<HTMLElement>('transport-title');
 const transportMeta = element<HTMLElement>('transport-meta');
 const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
-const emptyState = element<HTMLElement>('empty-state');
+const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
 // The library page's scroll position when a row or Compare opened `arg`'s report, and the one
 // Back restores.
@@ -170,7 +166,6 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
 
   currentJobId = jobId;
   currentSessionId = options && options.session ? jobId : null;
-  if (studioLibrary) studioLibrary.setActive(currentSessionId);
   eventGeneration += 1;
   lastLoadedStatus = (data.filename || 'Result')
     + (options && options.session ? ' - loaded from history' : ' - loaded');
@@ -253,8 +248,7 @@ function closeSession() {
   currentAudioArtifact = null;
   showLoading(false);
   hideResults();
-  showEmptyState(true, openId);
-  if (studioLibrary) studioLibrary.setActive(null);
+  showLibraryPage(true, openId);
   if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
     window.history.replaceState(null, '', '#studio');
   }
@@ -342,6 +336,11 @@ if (studioLibrary) {
       libraryReturn = {arg: target.slice('studio/'.length), scrollY: window.scrollY};
       window.location.hash = target;
     },
+    onUpload: () => triggerUpload(),
+    // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
+    onCancel: applicationMode === 'browser' ? (jobId) => {
+      application.cancelJob(jobId).catch((error) => setStatus('Failed to cancel the analysis: ' + errorMessage(error), true));
+    } : undefined,
   });
 }
 
@@ -349,7 +348,6 @@ if (studioLibrary) {
 function triggerUpload() { fileInput.click(); }
 
 uploadBtn.addEventListener('click', triggerUpload);
-emptyUploadBtn.addEventListener('click', triggerUpload);
 
 fileInput.addEventListener('change', () => {
   if (fileInput.files?.length) handleFiles(Array.from(fileInput.files));
@@ -392,20 +390,13 @@ async function reportRuntimeAgreed(loadToken: number, askAgain: () => void) {
   return agreed;
 }
 
-/** Shows `node` in the detail pane in place of the empty state, or with null removes the one shown. */
+/** Shows `node` at the top of the reading in place of the report, or with null removes the one shown. */
 function standInForReport(node: HTMLElement | null) {
-  if (reportStandIn) {
-    reportStandIn.remove();
-    emptyState.style.display = '';
-  }
+  reportStandIn?.remove();
   reportStandIn = node;
   if (!node) return;
-  emptyState.style.display = 'none';
-  setStudioPage('library');
-  emptyState.before(node);
-  // At phone width the pane is above the library, often out of view after scrolling the list.
-  // Jump to it rather than letting focus start a smooth scroll that is still running when the
-  // report opens and swallows the reader's first scroll there.
+  setStudioPage('report');
+  dashboardMain.prepend(node);
   node.scrollIntoView({block: 'nearest', behavior: 'instant'});
 }
 
@@ -519,7 +510,7 @@ export async function renderResultPayload(result: AnalysisReport) {
   playerBar.classList.remove('hidden');
   timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
-  showEmptyState(false);
+  showLibraryPage(false);
   if (genderPrefs) await genderPrefs.ready();
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
@@ -781,8 +772,10 @@ let shownRoute: string | null = null;
 let shownArg: string | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
-  // Leaving #studio/<arg> for #studio (Back) closes the report the argument opened.
-  const leavingReport = route === 'studio' && !arg && shownRoute === 'studio' && shownArg !== null;
+  // #studio is the library and never shows a reading on its own (#900): arriving there closes
+  // the reading an argument opened (Back) or one left open when another surface was shown.
+  const leavingReport = route === 'studio' && !arg
+    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
   shownArg = route === 'studio' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup import in
@@ -817,7 +810,7 @@ function applyRoute(route: string, arg: string | null = null) {
       closeSession();
     } else if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
       hideResults();
-      showEmptyState(true);
+      showLibraryPage(true);
     }
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
@@ -880,10 +873,9 @@ async function openCompare(aId: string, bId: string) {
   currentSessionId = null;
   audio.pause();
   hideResults();
-  if (studioLibrary) studioLibrary.setActive(null);
   if (!await reportRuntimeAgreed(loadToken, () => openCompare(aId, bId))) return;
   compareState = { aId, bId };
-  showEmptyState(false);
+  showLibraryPage(false);
   setStatus('Loading compare…');
 
 
@@ -894,7 +886,7 @@ async function openCompare(aId: string, bId: string) {
   } catch (err) {
     if (loadToken !== studioLoadGeneration) return; // superseded
     compareState = null;
-    showEmptyState(true);
+    showLibraryPage(true);
     setStatus('Failed to open compare: ' + errorMessage(err), true);
     return;
   }
@@ -902,7 +894,7 @@ async function openCompare(aId: string, bId: string) {
 
   if (!compare) {
     compareState = null;
-    showEmptyState(true);
+    showLibraryPage(true);
     setStatus('Compare view unavailable.', true);
     return;
   }
@@ -911,7 +903,7 @@ async function openCompare(aId: string, bId: string) {
   const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
   if (failed) {
     for (const artifact of artifacts) artifact?.release();
-    if (loadToken === studioLoadGeneration) {compareState = null; showEmptyState(true); setStatus('Failed to load compare audio: ' + errorMessage(failed.reason), true);}
+    if (loadToken === studioLoadGeneration) {compareState = null; showLibraryPage(true); setStatus('Failed to load compare audio: ' + errorMessage(failed.reason), true);}
     return;
   }
   if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
@@ -926,8 +918,8 @@ async function openCompare(aId: string, bId: string) {
       applyRoute('studio', null); // replaceState fires no hashchange
     },
   });
-  // On phones the library page, and the Compare button with it, is hidden now.
-  if (phoneLayout?.matches && document.activeElement === document.body) {
+  // The library page, and the Compare button with it, is hidden now.
+  if (document.activeElement === document.body) {
     element<HTMLElement>('studio-compare').querySelector('button')?.focus();
   }
   setStatus('Comparing takes.');
@@ -969,23 +961,22 @@ function showLoading(show: boolean) {
   loadingBar.classList.toggle('hidden', !show);
 }
 
-/** Shows or hides the detail pane's empty state; a hidden empty state means a report shows. */
-function showEmptyState(visible: boolean, sessionId: string | null = null) {
-  emptyState.style.display = visible ? '' : 'none';
+/** Shows the library page, or with false the reading page. */
+function showLibraryPage(visible: boolean, sessionId: string | null = null) {
   setStudioPage(visible ? 'library' : 'report', sessionId);
 }
 
 /**
- * Below the sm breakpoint Studio is two pages (#677), and input.css hides the one not shown.
- * Returning to the library restores its scroll position from before the row was opened and
- * focuses `sessionId`'s row.
+ * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>, and
+ * input.css hides the one not shown. Returning to the library restores its scroll position from
+ * before the row was opened and focuses `sessionId`'s row.
  */
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
   if (dashboard.dataset.studioPage === page) return;
   dashboard.dataset.studioPage = page;
   const opened = page === 'report' && libraryReturn?.arg === shownArg ? libraryReturn : null;
   libraryReturn = null;
-  if (!phoneLayout?.matches || !isAnalyzerActive()) {
+  if (!isAnalyzerActive()) {
     returnScrollY = null;
     return;
   }

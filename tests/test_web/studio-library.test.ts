@@ -5,6 +5,7 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createBrowserApplication } from '../../web/app/application/browser';
+import { comparePair, groupByWeek, latestLink, matchesSearch, passesFilter, rowCaption } from '../../web/app/studio/studio-library-logic';
 import { validate } from '../../web/app/application/contracts';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import type { ApplicationOperations } from '../../web/app/application/operations';
@@ -16,13 +17,13 @@ import type { AnalysisProvenance } from '../../web/app/storage/types';
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#studio' });
 Object.assign(globalThis, { window, document: window.document });
-// The application and the rail read the page when they load, so they load after it exists.
+// The application and the library read the page when they load, so they load after it exists.
 const page = async () => ({
   ...await import('../../web/app/application/bootstrap'),
   studioLibrary: (await import('../../web/app/studio/studio-library')).studioLibrary,
 });
 
-const rows = () => [...window.document.querySelectorAll('.lib-row')].map(row => row.getAttribute('data-session-id'));
+const rows = () => [...window.document.querySelectorAll('.va-row')].map(row => row.getAttribute('data-session-id'));
 async function until(condition: () => boolean, what: string) {
   for (let i = 0; i < 200 && !condition(); i += 1) await new Promise(r => setTimeout(r, 10));
   assert.ok(condition(), what);
@@ -83,6 +84,7 @@ test('an older library answer arriving last does not replace a newer one', async
     listSessions: () => new Promise(resolve => {
       answers.push(ids => resolve({ items: ids.map(id => ({ id, filename: `${id}.wav`, timestamp: '2026-10-11T00:00:00Z' })), errored: [], next_cursor: null }));
     }),
+    listPracticeRecords: async () => ({ items: [] }),
   } as unknown as ApplicationOperations);
 
   const older = studioLibrary.refresh();
@@ -94,7 +96,7 @@ test('an older library answer arriving last does not replace a newer one', async
   assert.deepEqual(rows(), ['kept', 'new']);
 });
 
-test('an analysis that fails in another tab joins Needs attention, and other job changes do not reload the library', async t => {
+test('an analysis that fails in another tab shows as a Couldn\'t finish row, and other job changes do not reload the library', async t => {
   const { installApplication, installDevice, studioLibrary } = await page();
   const indexedDB = new IDBFactory();
   const channel = `studio-library-${crypto.randomUUID()}`;
@@ -129,7 +131,99 @@ test('an analysis that fails in another tab joins Needs attention, and other job
   await otherTab.failJob('fails-elsewhere', claim.generation, 'other-tab', { code: 'ANALYSIS_FAILED', message: 'Analysis failed.' });
   const errored = () => window.document.querySelector('[data-errored-id="fails-elsewhere"]');
   await until(() => !!errored(), 'the failed analysis is listed');
-  assert.match(window.document.getElementById('studio-library')!.textContent!, /Needs attention/);
+  assert.equal(errored()!.getAttribute('data-row-state'), 'failed');
+  assert.match(errored()!.textContent!, /Couldn't finish/);
   await settle();
   assert.equal(loads, 2);
+});
+
+// Week headings: local dates, so the tests read the same in every time zone.
+const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
+const headings = (groups: Array<{ name: string; range: string; items: number[] }>) => groups.map(g => [g.name + ' ' + g.range, g.items.length]);
+
+test('weeks start on Monday, and a week across a month boundary names both months', () => {
+  const now = new Date(2026, 10, 4, 9); // Wednesday 4 Nov 2026
+  const times = [at(2026, 11, 2), at(2026, 11, 1), at(2026, 10, 26), at(2026, 10, 25), at(2026, 10, 3), at(2026, 9, 30)];
+  assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
+    ['This week 2–8 Nov', 1],
+    ['Last week 26 Oct–1 Nov', 2],
+    ['Earlier October', 2],
+    ['Earlier September', 1],
+  ]);
+});
+
+test('across a year boundary the weeks cross into the new year and older months carry their year', () => {
+  const now = new Date(2027, 0, 1, 9); // Friday 1 Jan 2027
+  const times = [at(2026, 12, 28), at(2026, 12, 21), at(2026, 12, 20), at(2026, 11, 30), at(2027, 1, 1)];
+  assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
+    ['This week 28 Dec–3 Jan', 2],
+    ['Last week 21–27 Dec', 1],
+    ['Earlier December 2026', 1],
+    ['Earlier November 2026', 1],
+  ]);
+});
+
+test('an upload with no time yet leads This week, newest first after it', () => {
+  const now = new Date(2026, 9, 14, 9); // Wednesday 14 Oct 2026
+  const groups = groupByWeek([at(2026, 10, 12), null, at(2026, 10, 13)], t => t, now);
+  assert.deepEqual(groups.map(g => [g.name + ' ' + g.range, g.items]), [['This week 12–18 Oct', [null, at(2026, 10, 13), at(2026, 10, 12)]]]);
+});
+
+test('the filter splits practice takes from recordings, and All shows both', () => {
+  assert.deepEqual([passesFilter(true, 'all'), passesFilter(false, 'all')], [true, true]);
+  assert.deepEqual([passesFilter(true, 'practice'), passesFilter(false, 'practice')], [true, false]);
+  assert.deepEqual([passesFilter(true, 'recordings'), passesFilter(false, 'recordings')], [false, true]);
+});
+
+test('name search matches labels and filenames in any case, and an empty search matches all', () => {
+  const take = { label: 'Harbour reading', filename: 'phone-memo-0921.aiff' };
+  assert.equal(matchesSearch(take, 'harbour'), true);
+  assert.equal(matchesSearch(take, '  MEMO-09 '), true);
+  assert.equal(matchesSearch(take, 'week'), false);
+  assert.equal(matchesSearch(take, ''), true);
+  assert.equal(matchesSearch({ filename: 'realtime-session.wav' }, 'live'), true);
+});
+
+test('the Latest link opens the newest recording whatever order the list came in', () => {
+  const sessions = [
+    { id: 'older', label: 'Intonation Arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
+    { id: 'newest', label: 'Harbour reading', timestamp: new Date(2026, 9, 15, 12).toISOString() },
+    { id: 'middle', filename: 'reading-week-6.wav', timestamp: new Date(2026, 9, 12, 12).toISOString() },
+  ];
+  const link = latestLink(sessions);
+  assert.equal(link!.href, '#studio/newest');
+  assert.match(link!.text, /^Latest: Harbour reading, 15 Oct/);
+  assert.equal(latestLink([]), null);
+});
+
+test('a row caption is a sentence, and Compare names the two picks older first', () => {
+  const take = { timestamp: new Date(2026, 9, 14, 12).toISOString(), duration_seconds: 65 };
+  assert.match(rowCaption(take, true), /^14 Oct( 2026)?, 1:05, practice take$/);
+  assert.match(rowCaption(take, false), /^14 Oct( 2026)?, 1:05$/);
+  const sessions = [
+    { id: 'a', timestamp: new Date(2026, 9, 15, 12).toISOString() },
+    { id: 'b', timestamp: new Date(2026, 9, 9, 12).toISOString() },
+  ];
+  const pair = comparePair(['a', 'b'], sessions);
+  assert.deepEqual([pair!.aId, pair!.bId], ['b', 'a']);
+  assert.match(pair!.text, /^Compare 9 Oct( 2026)? and 15 Oct( 2026)?$/);
+  assert.equal(comparePair(['a'], sessions), null);
+});
+
+test('an analyzing row shows its percentage and, where the page can stop it, a Cancel that names the file', async () => {
+  const { jobRow } = await import('../../web/app/studio/library-job-rows');
+  const cancelled: string[] = [];
+  const ctx = { picking: false, picks: [], practice: {}, targets: {}, nearMargins: {}, busy: {}, onPick() {} };
+  const entry = { filename: 'harbour.wav', status: 'analyzing' as const, percent: 38, hasJob: true };
+  const row = jobRow('job-7', entry, { ...ctx, onCancel: id => { cancelled.push(id); } });
+  assert.equal(row.querySelector('.va-row__caption')!.textContent, 'Analyzing');
+  assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
+  const cancel = row.querySelector('button')!;
+  assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour.wav');
+  cancel.click();
+  assert.deepEqual(cancelled, ['job-7']);
+  assert.equal(jobRow('job-7', entry, ctx).querySelector('button'), null, 'no Cancel without a way to stop it');
+  const waiting = jobRow('job-8', { filename: 'harbour.wav', status: 'queued', percent: 4, hasJob: true }, ctx);
+  assert.equal(waiting.querySelector('.va-row__caption')!.textContent, 'Queued');
+  assert.equal(waiting.querySelector('.va-row__pct'), null);
 });

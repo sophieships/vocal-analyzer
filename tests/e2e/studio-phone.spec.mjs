@@ -1,9 +1,11 @@
-// Studio on phones is two pages (#677): the library, and the report of #studio/<session-id>.
-// Opening a saved report runs the runtime's report presentation, so these tests use a release
-// whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs), and seed the
-// library by importing a backup in Settings.
+// Studio on phones is two pages (#677, #1082): the library at #studio, and the report of
+// #studio/<session-id>. Opening a saved report runs the runtime's report presentation, so these
+// tests use a release whose fixture runtime has the stand-in Pyodide loader
+// (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's
+// own layout is checked at 375 x 667 and 390 x 844 at 100, 125 and 200 % text.
 import { expect, test } from '@playwright/test';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
+import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';
 
 let server;
@@ -42,7 +44,7 @@ const LIBRARY_SIZE = 24;
 
 const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY_SIZE));
 
-const library = page => page.getByRole('complementary', { name: 'Recording library' });
+const library = page => page.getByRole('region', { name: 'Library' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
 const backButton = page => page.getByRole('button', { name: 'Close this recording — back to the library' });
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -81,7 +83,7 @@ for (const width of [375, 390]) {
     test('a row opens its report page, and Back returns to the library where it was, on the opened row', async ({ page }) => {
       await page.evaluate(() => { location.hash = '#studio'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
-      await expect(page.getByRole('button', { name: 'Upload audio file' })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Add recording' })).toBeInViewport();
       expect(await horizontalOverflow(page)).toBe(0);
 
       for (const back of [() => backButton(page).click(), () => page.goBack()]) {
@@ -113,6 +115,71 @@ for (const width of [375, 390]) {
       await expect(page).toHaveURL(/#studio$/);
       await expect(rowButton(page, 'take-05.wav')).toBeFocused();
       await expect(rowButton(page, 'take-05.wav')).toBeInViewport();
+    });
+  });
+}
+
+// Library controls whose hit area is under 44 x 44 px. A control's hit area is its box, or its
+// ::after when that is larger (the design system's dense buttons, links and segments widen
+// their target with an inset ::after).
+const smallLibraryControls = page => page.evaluate(() => {
+  const problems = [];
+  for (const control of document.querySelectorAll('#studio-library :is(a, button, input)')) {
+    if (!control.checkVisibility({ visibilityProperty: true })) continue;
+    const box = control.getBoundingClientRect();
+    const after = getComputedStyle(control, '::after');
+    const extra = after.content !== 'none' && after.position === 'absolute';
+    const width = Math.max(box.width, extra ? parseFloat(after.width) || 0 : 0);
+    const height = Math.max(box.height, extra ? parseFloat(after.height) || 0 : 0);
+    if (width < 43.5 || height < 43.5) {
+      const name = control.getAttribute('aria-label') || control.textContent.trim() || control.getAttribute('placeholder');
+      problems.push(`${name} is ${Math.round(width)} x ${Math.round(height)} px`);
+    }
+  }
+  return problems;
+});
+
+for (const [width, height] of [[375, 667], [390, 844]]) {
+  test.describe(`the Studio library at ${width} x ${height}`, () => {
+    test.beforeEach(async ({ page }) => {
+      await skipWithoutFileSystem(page, server.url);
+      await page.setViewportSize({ width, height });
+      await seedLibrary(page);
+    });
+
+    test('at 100, 125 and 200 % text it does not scroll sideways, its controls are 44 x 44 px, and the tab bar leaves the last row clear', async ({ page }) => {
+      await page.evaluate(() => { location.hash = '#studio'; });
+      await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
+      await expect(library(page).getByRole('heading', { name: /^Earlier September/ })).toBeVisible();
+      const problems = [];
+      for (const textSize of [100, 125, 200]) {
+        if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+        const overflow = await horizontalOverflow(page);
+        if (overflow) problems.push(`${textSize}% text: the page scrolls ${overflow} px sideways`);
+        for (const problem of await smallLibraryControls(page)) problems.push(`${textSize}% text: ${problem}`);
+        for (const problem of await hiddenUnderTabBar(page)) problems.push(`${textSize}% text: ${problem}`);
+        const lastRow = await page.evaluate(() => {
+          const rows = document.querySelectorAll('#studio-library .va-row');
+          const bar = document.querySelector('body > nav.va-tabbar').getBoundingClientRect();
+          return Math.round(rows[rows.length - 1].getBoundingClientRect().bottom - bar.top);
+        });
+        if (lastRow > 0) problems.push(`${textSize}% text: the tab bar covers the last row by ${lastRow} px`);
+      }
+      expect(problems).toEqual([]);
+    });
+
+    test('search narrows the rows by name, and Clear brings them back', async ({ page }) => {
+      await page.evaluate(() => { location.hash = '#studio'; });
+      await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
+      const search = library(page).getByRole('searchbox', { name: 'Search recordings' });
+      await search.fill('take-0');
+      await expect(library(page).getByRole('listitem')).toHaveCount(9);
+      await search.fill('no such take');
+      await expect(library(page).getByText('No recordings match “no such take”.')).toBeVisible();
+      await library(page).getByRole('button', { name: 'Clear' }).click();
+      await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
+      expect(await horizontalOverflow(page)).toBe(0);
     });
   });
 }

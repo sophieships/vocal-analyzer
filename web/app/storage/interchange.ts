@@ -227,7 +227,7 @@ export async function importArchive(
         await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
       }
       // No analysis runs for a restored job. One that was queued, running or held comes back as an
-      // error, which Studio lists under Needs attention with Retry; take recovery looks for held
+      // error, which Studio's library shows as a Couldn't finish row with Try again; take recovery looks for held
       // jobs only at startup, so a held one would stay hidden until a reload.
       for (const row of acceptedJobs) {
         const job = row.job.status === 'error' ? row.job : { ...row.job, status: 'error' as const, error: NOT_ANALYZED };

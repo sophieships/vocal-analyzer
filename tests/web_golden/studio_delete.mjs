@@ -61,7 +61,7 @@ const {application} = require(resolve(REPO_ROOT, 'web/app/application/bootstrap.
 const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function rows() {
-  return Array.from(window.document.querySelectorAll(".lib-row")).map((r) =>
+  return Array.from(window.document.querySelectorAll(".va-row[data-session-id]")).map((r) =>
     r.getAttribute("data-session-id"),
   );
 }
@@ -160,7 +160,7 @@ async function main() {
   );
   await reconciled;
   // Now the stale ambient response lands, after the fresh one — it belongs to
-  // the ambient caller only and must not repaint the rail.
+  // the ambient caller only and must not repaint the library.
   resolveStale();
   await ambient;
   await drain();
@@ -172,6 +172,7 @@ async function main() {
   const all = Array.from({length:120}, (_, i) => session("page-" + i));
   const cursors = [];
   fetchImpl = async (url) => {
+    if (String(url).includes("practice-records")) return new Response(JSON.stringify({items:[], deleted_ids:[]}), {headers: {"Content-Type": "application/json"}});
     const offset = Number(new URL(url, "http://localhost").searchParams.get("cursor") || 0);
     cursors.push(offset);
     return new Response(JSON.stringify({items:all.slice(offset, offset+50), next_cursor:offset+50<120 ? String(offset+50) : null}), {headers: {"Content-Type": "application/json"}});

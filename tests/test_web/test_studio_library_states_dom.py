@@ -1,0 +1,29 @@
+"""Every state of the Studio library at #studio (#1082), driven through the booted shell by
+``tests/web_golden/studio_library_states.mjs`` with the page clock fixed at 14 Oct 2026."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.test_web.test_studio_app_dom import REPO_ROOT, run_studio_case
+
+HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_library_states.mjs"
+
+CASES = [
+    "loading",
+    "empty",
+    "list-error",
+    "rows-and-weeks",
+    "routing",
+    "search",
+    "filter",
+    "compare-picks",
+    "upload-rows",
+    "failure-out-of-view",
+    "offline-delete",
+]
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_studio_library_state(case: str) -> None:
+    run_studio_case(HARNESS, case)

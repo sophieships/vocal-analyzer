@@ -1,412 +1,374 @@
 import {application, device} from '../application/bootstrap';
+import {audioPrivacy} from '../audio-privacy';
+import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
-import {el} from '../shared/dom-helpers';
-import * as F from '../recordings-format';
-import * as C from './compare-logic';
-import {readViewState, writeViewState} from '../view-storage';
-import * as J from '../job-rows';
-import {uploadQueue} from '../upload-queue';
-import {batchNoticeContent} from './library-batch-notice';
-import {jobRow, patchJobState, queueFailures, runningJobs, sessionRow} from './library-job-rows';
+import {button} from '../components/button';
+import {emptyState} from '../components/empty-state';
+import {icon} from '../components/icons';
+import {notice} from '../components/notice';
+import {searchField} from '../components/search-field';
+import {segmented} from '../components/segmented';
+import {skeleton} from '../components/skeleton';
+import type * as J from '../job-rows';
 import {pendingDeletes} from '../pending-deletes';
-type ErroredSession = J.FailedJob;
-export interface LibraryCallbacks { onSelect?: (id: string) => void; onDelete?: (id: string, options?: {errored: boolean}) => void; onCompare?: (a: string, b: string) => void; onRetry?: (id: string) => void; onRetryBatch?: (jobs: J.FailedJob[]) => void }
-interface LibraryState extends LibraryCallbacks { sessions: SessionSummary[]; errored: ErroredSession[]; busy: Record<string, boolean>; activeId: string | null; loaded: boolean; failed: boolean; collapsed: boolean }
+import * as F from '../recordings-format';
+import {el} from '../shared/dom-helpers';
+import {uploadQueue} from '../upload-queue';
+import {batchNotice, showErrored} from './library-batch-notice';
+import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from './library-job-rows';
+import {parseTimestamp} from './compare-logic';
+import * as L from './studio-library-logic';
+
 /*
- * Studio library rail — the scrollable session list beside the analysis pane.
- *
- * The Studio surface is a master–detail view: this module owns the master
- * (one row per saved session: name, date, duration, median pitch, active
- * highlight) and reports clicks to app.ts, which owns the detail pane.
- * DOM is built with createElement/textContent (security hook). app.ts calls
- * init() once at boot and refresh()/setActive() as sessions change.
+ * The Studio library at #studio (STUDIO.md, Library): full width, title and Add recording, name
+ * search, the All / Recordings / Practice filter, Compare by picking two, the Latest link, and the
+ * rows under week headings with every row state. It reports opening, deleting, retrying,
+ * cancelling and comparing to app.ts, which owns the reading at #studio/<id>.
  */
 
-  var host = document.getElementById("studio-library");
+export interface LibraryCallbacks {
+  onSelect?: (id: string) => void;
+  onDelete?: (id: string, options?: {errored: boolean}) => void;
+  onCompare?: (a: string, b: string) => void;
+  onRetry?: (id: string) => void;
+  onRetryBatch?: (jobs: J.FailedJob[]) => void;
+  onUpload?: () => void;
+  /** Cancels a running analysis; only the browser build can. */
+  onCancel?: (id: string) => void;
+}
+type ErroredSession = J.FailedJob;
+type SessionList = Contracts['SessionList'];
 
-  // Collapse is per-device view state (like the theme), not a server pref.
-  var COLLAPSE_KEY = "va-studio-library-collapsed";
+const host = document.getElementById('studio-library');
 
-  function readCollapsed() {
-    return readViewState(COLLAPSE_KEY) === "1"; // unreadable storage keeps the rail visible
-  }
+const state = {
+  sessions: [] as SessionSummary[],
+  errored: [] as ErroredSession[],
+  practice: {} as Record<string, boolean>,
+  targets: {} as NonNullable<SessionList['targets']>,
+  nearMargins: {} as NonNullable<SessionList['near_margins']>,
+  // Job id -> true while its retry or delete is in flight, so a double press cannot send twice.
+  busy: {} as Record<string, boolean>,
+  loaded: false,
+  failed: false,
+  query: '',
+  filter: 'all' as L.LibraryFilter,
+  picking: false,
+  picks: [] as string[],
+  // A failure from this page whose row was out of view when it failed.
+  offscreen: null as {id: string; name: string} | null,
+  callbacks: {} as LibraryCallbacks,
+};
 
-  var state: LibraryState = {
-    sessions: [],
-    errored: [],
-    // job id -> true while a retry/delete request for that errored row is in
-    // flight; the row's controls disable so a double-click can't double-submit.
-    busy: {},
-    activeId: null,
-    onSelect: undefined,
-    onDelete: undefined,
-    onCompare: undefined,
-    onRetry: undefined,
-    onRetryBatch: undefined,
-    loaded: false,
-    failed: false,
-    collapsed: readCollapsed(),
+// The controls above the list are built once, so typing in the search keeps focus and the
+// filter keeps its pressed segment while the list re-renders below them.
+const search = searchField({label: 'Search recordings', placeholder: 'Search names', onInput(value) { state.query = value; renderList(); }});
+const filter = segmented<L.LibraryFilter>({label: 'Show', value: 'all', onChange(value) { state.filter = value; renderList(); }, options: [
+  {value: 'all', label: 'All'}, {value: 'recordings', label: 'Recordings'}, {value: 'practice', label: 'Practice'},
+]});
+const compare = button({label: 'Compare', kind: 'quiet', onPress: () => setPicking(!state.picking)});
+const add = button({label: 'Add recording', kind: 'primary', dense: true, onPress: () => state.callbacks.onUpload?.()});
+add.prepend(icon('upload'));
+const latest = el('a', {class: 'va-link va-library__latest'});
+const tools = el('div', {class: 'va-library__tools', children: [
+  search.root, el('div', {class: 'va-library__filters', children: [filter, compare]}), latest,
+]});
+const notices = el('div', {class: 'va-library__notices'});
+const pickBar = el('div', {class: 'va-library__pick', attrs: {role: 'status'}});
+const list = el('div', {class: 'va-library__list'});
+let noticeKey = '';
+
+if (host) {
+  host.append(
+    el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Library'}), add]}),
+    tools, notices, pickBar, list,
+  );
+}
+
+function rowContext(): RowContext {
+  const {onSelect, onDelete, onRetry, onCancel} = state.callbacks;
+  return {
+    picking: state.picking, picks: state.picks, practice: state.practice, targets: state.targets,
+    nearMargins: state.nearMargins, busy: state.busy, onSelect, onDelete, onRetry, onCancel, onPick: pick,
   };
+}
 
-  function setCollapsed(next: boolean) {
-    state.collapsed = !!next;
-    writeViewState(COLLAPSE_KEY, state.collapsed ? "1" : "0");
-    render();
+function setPicking(on: boolean) {
+  state.picking = on;
+  state.picks = [];
+  render();
+}
+
+function pick(id: string) {
+  const at = state.picks.indexOf(id);
+  if (at >= 0) state.picks.splice(at, 1);
+  else state.picks = state.picks.concat(id).slice(-2);
+  render();
+  rowOf(id)?.querySelector<HTMLElement>('.va-row__main')?.focus();
+}
+
+function renderPickBar() {
+  pickBar.hidden = !state.picking;
+  if (!state.picking) { pickBar.replaceChildren(); return; }
+  const pair = L.comparePair(state.picks, state.sessions);
+  pickBar.replaceChildren(
+    el('p', {class: 'va-library__pick-text', text: pair ? pair.text : 'Pick two recordings to compare.'}),
+    button({label: 'Compare these', kind: 'secondary', dense: true, disabled: !pair, onPress: () => {
+      if (!pair) return;
+      setPicking(false);
+      state.callbacks.onCompare?.(pair.aId, pair.bId);
+    }}),
+    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: () => setPicking(false)}),
+  );
+}
+
+// Notices only for news no visible row carries: the list failing to load, a failure scrolled
+// out of view, a finished batch. The slot is rebuilt only when that set changes, so each notice
+// is announced once.
+function renderNotices() {
+  if (!host) return;
+  const batch = uploadQueue.finishedBatch();
+  const loadFailed = state.failed && !hasRows();
+  const key = [loadFailed ? 'failed' : '', state.offscreen?.id ?? '', batch ? batch.id : ''].join('|');
+  if (key === noticeKey) return;
+  noticeKey = key;
+  const offscreen = state.offscreen;
+  notices.replaceChildren(...[
+    loadFailed ? notice({kind: 'error', title: "The library didn't load", caption: 'Your recordings are still saved.',
+      actions: [{label: 'Try again', onPress: () => { void refresh(); }}]}) : null,
+    offscreen ? notice({kind: 'error', title: "Couldn't finish " + offscreen.name, actions: [
+      {label: 'Show it', onPress: () => { state.offscreen = null; renderNotices(); showErrored(host, offscreen.id); }},
+      {label: 'Dismiss', kind: 'quiet', onPress: () => { state.offscreen = null; renderNotices(); }},
+    ]}) : null,
+    batchNotice(host, state.callbacks.onRetryBatch),
+  ].filter((node): node is HTMLElement => node !== null));
+}
+
+function hasRows() {
+  return state.sessions.length > 0 || state.errored.length > 0 || uploadQueue.jobs.size > 0;
+}
+
+interface ListItem {
+  at: number | null;
+  practice: boolean;
+  name: {label?: string | null; filename?: string | null};
+  node(): HTMLElement;
+}
+
+// Every row the list can show: the page's running uploads and its failures the server does not
+// list yet (both newest, with no time), then the listed failures and recordings.
+function items(ctx: RowContext): ListItem[] {
+  return [
+    ...runningJobs().map(([id, entry]) => ({at: null, practice: false, name: {filename: entry.filename}, node: () => jobRow(id, entry, ctx)})),
+    ...queueFailures(state.errored).map(failure => ({
+      at: null, practice: false, name: failure.job,
+      node: () => failedRow(failure.job, ctx, failure.hasJob ? undefined : () => uploadQueue.dismiss(failure.job.id)),
+    })),
+    ...state.errored.map(job => ({at: parseTimestamp(job), practice: false, name: job, node: () => failedRow(job, ctx)})),
+    ...state.sessions.map(session => ({
+      at: parseTimestamp(session), practice: !!state.practice[session.id], name: session, node: () => sessionRow(session, ctx),
+    })),
+  ];
+}
+
+function weekSection(group: L.WeekGroup<ListItem>) {
+  return el('section', {class: 'va-week', children: [
+    el('h2', {class: 'va-week__heading', children: [
+      el('span', {text: group.name}), document.createTextNode(' '), el('span', {class: 'va-week__range', text: group.range}),
+    ]}),
+    el('div', {class: 'va-week__rows', attrs: {role: 'list'}, children: group.items.map(item => item.node())}),
+  ]});
+}
+
+// The body under the controls: Skeleton rows while the first load runs, the error notice alone
+// when it failed, the Empty state with the one Upload action, no matches, or the week groups.
+function renderList() {
+  if (!host) return;
+  const any = hasRows();
+  add.hidden = state.loaded && !any;
+  tools.hidden = !any;
+  compare.hidden = state.sessions.length < 2;
+  compare.setAttribute('aria-pressed', String(state.picking));
+  const link = L.latestLink(state.sessions);
+  latest.hidden = !link;
+  if (link) { latest.href = link.href; latest.textContent = link.text; }
+  if (!state.loaded) {
+    list.replaceChildren(...(state.failed ? [] : [skeleton({shapes: ['row', 'row', 'row'], label: 'Loading your recordings'})]));
+    return;
   }
-
-  // A failed analysis: a quiet, distinct row carrying the error message so a
-  // take that errored server-side is visible (it used to vanish everywhere —
-  // Home's inflight map is page-session-only and the done-list excludes it,
-  // #348) instead of a selectable session. The message is server text rendered
-  // via textContent (el's `text`), never raw HTML. The state, reason, hint and
-  // Try again come from job-rows.ts, shared with Home's list.
-  function erroredRow(item: J.FailedJob, options: {dismiss?: () => void} = {}) {
-    var name = F.displayName(item);
-    var when = F.dateLabel(item.timestamp);
-    var busy = !!state.busy[item.id];
-    var main = el("div", {
-      class: "lib-row-main lib-row-errmain min-w-0 flex-1",
-      children: [
-        el("span", {
-          class: "font-600 truncate block",
-          text: name,
-          attrs: { title: item.filename || "" },
-        }),
-        el("span", { class: "lib-row-state block mt-0.5", text: J.stateLabel(J.failedState(item)) }),
-        ...J.failureDetails(item, { reason: "lib-row-errmsg block mt-0.5", hint: "mono text-xs text-fog2 block mt-0.5" }),
-        when
-          ? el("span", { class: "mono text-xs text-fog2 block mt-0.5 truncate", text: when })
-          : null,
-      ],
-    });
-    // Try again reuses the analyze go-signal (error→queued) via app.ts, which
-    // owns the POST + progress subscription; the row is dropped optimistically
-    // on success (removeErrored). While a retry is in flight (setBusy) both
-    // controls disable, so a double-click can't race the first request into a
-    // scary-looking 409 after it already succeeded. A file that never reached
-    // the server has no job to run again or delete, so it offers Dismiss.
-    var retry = !options.dismiss && J.canTryAgain(item) ? J.tryAgainButton(name, {
-      class: "lib-row-retry",
-      busy: busy,
-      onClick: function () { if (!state.busy[item.id] && state.onRetry) state.onRetry(item.id); },
-    }) : null;
-    // Delete reuses the session row's affordance + app.ts's confirm → DELETE →
-    // prune (removeLocal) → refresh path; DELETE /sessions/{id} accepts errored
-    // jobs. On an errored row it stays visible (no select target to hover
-    // against — see .lib-row-errored .lib-row-del in web/ui-src/input.css). The errored flag
-    // lets app.ts pick accurate confirm copy (a failed analysis, not a session).
-    var verb = options.dismiss ? "Dismiss " : "Delete ";
-    var del = el("button", {
-      class: "lib-row-del",
-      text: "×",
-      attrs: { type: "button", title: verb + name, "aria-label": verb + name },
-      on: {
-        click: function () {
-          if (options.dismiss) { options.dismiss(); return; }
-          if (!state.busy[item.id] && state.onDelete) state.onDelete(item.id, { errored: true });
-        },
-      },
-    });
-    if (busy) del.setAttribute("disabled", "");
-    return el("div", {
-      class: "lib-row lib-row-errored",
-      attrs: { "data-errored-id": item.id, "data-row-state": J.failedState(item), role: "listitem" },
-      children: [main, retry, del],
-    });
-  }
-
-  // The failed-analysis group renders below the saved sessions under its own
-  // quiet heading, so errored takes are visible without reordering or diluting
-  // the saved-session list (#348).
-  function renderErrored() {
-    if (!host) return;
-    var fromQueue = queueFailures(state.errored);
-    if (!state.errored.length && !fromQueue.length) return;
-    host.appendChild(el("p", { class: "kicker lib-errored-head", text: "Needs attention" }));
-    var list = el("div", { class: "lib-list", attrs: { role: "list" } });
-    fromQueue.forEach(function (failure) {
-      list.appendChild(erroredRow(failure.job, failure.hasJob ? {} : { dismiss: function () { uploadQueue.dismiss(failure.job.id); } }));
-    });
-    state.errored.forEach(function (item) {
-      list.appendChild(erroredRow(item));
-    });
-    host.appendChild(list);
-  }
-
-  // A finished batch's summary ("2 of 3 analyzed. 1 couldn't finish.") above the
-  // rows. The node survives re-renders, so its status role announces it once.
-  var notice = J.createListNotice("mb-3");
-
-  function render() {
-    if (!host) return;
-    while (host.firstChild) host.removeChild(host.firstChild);
-    host.classList.toggle("collapsed", state.collapsed);
-    if (state.collapsed) {
-      // The whole rail folds to a single re-opener so one analysis can own
-      // the page; the list (and its fetch cache) come straight back.
-      host.appendChild(el("button", {
-        class: "lib-collapse",
-        text: "\u203a",
-        attrs: {
-          type: "button",
-          title: "Show the library",
-          "aria-label": "Show the library",
-          "aria-expanded": "false",
-        },
-        on: { click: function () { setCollapsed(false); } },
-      }));
-      return;
-    }
-    host.appendChild(el("div", {
-      class: "flex items-center justify-between mb-3",
-      children: [
-        el("p", { class: "kicker", text: "Library" }),
-        el("button", {
-          class: "lib-collapse",
-          text: "\u2039",
-          attrs: {
-            type: "button",
-            title: "Hide the library",
-            "aria-label": "Hide the library",
-            "aria-expanded": "true",
-          },
-          on: { click: function () { setCollapsed(true); } },
-        }),
-      ],
+  if (!any) {
+    list.replaceChildren(emptyState({
+      title: 'No recordings yet', body: 'Add a recording to see its pitch, resonance and expressiveness against your bands.',
+      action: {label: 'Upload a recording', onPress: () => state.callbacks.onUpload?.()}, note: audioPrivacy(),
     }));
-    notice.show(batchNoticeContent(host, state.onRetryBatch));
-    host.appendChild(notice.node);
-    var running = runningJobs();
-    if (!state.sessions.length && !state.errored.length && !uploadQueue.jobs.size) {
-      if (state.failed) {
-        // A failed FIRST load is an error, not an empty library — telling a
-        // user with fifty sessions "No recordings yet" buries the failure.
-        host.appendChild(el("p", { class: "text-xs text-fog2", text: "Couldn't load the library." }));
-        host.appendChild(el("button", {
-          class: "btn-ghost rounded-lg px-3 h-8 text-xs mt-2",
-          text: "Retry",
-          attrs: { type: "button" },
-          on: { click: refresh },
-        }));
-        return;
-      }
-      host.appendChild(el("p", {
-        class: "text-xs text-fog2",
-        text: state.loaded
-          ? "No recordings yet — drop an audio file to analyze one."
-          : "Loading…",
-      }));
-      return;
-    }
-    if (state.sessions.length || running.length) {
-      // Compare affordance slot: syncCompareSlot fills it (and re-fills it on
-      // selection changes) without rebuilding the rail — a full re-render here
-      // would collapse the rail's scroll position and drop keyboard focus.
-      host.appendChild(el("div", { class: "lib-compare-slot" }));
-      syncCompareSlot();
-      var list = el("div", { class: "lib-list", attrs: { role: "list" } });
-      // The page's own uploads are the newest takes, so their rows lead.
-      running.forEach(function (job) { list.appendChild(jobRow(job[0], job[1])); });
-      state.sessions.forEach(function (s) { list.appendChild(sessionRow(s, state)); });
-      host.appendChild(list);
-    }
-    // Failed analyses render last, in their own group — a library that is
-    // otherwise empty still surfaces them (they are never "No recordings yet").
-    renderErrored();
+    return;
   }
-
-  // Fill the Compare slot: suggest an A/B pair (B = the open session or the
-  // newest; A = the closest earlier take by duration — compare-logic.ts,
-  // node-tested) and hand it to app.ts, which owns the deep link. The button
-  // only renders when a pair actually exists, so it can't offer a dead end.
-  function syncCompareSlot() {
-    if (!host) return;
-    var slot = host.querySelector(".lib-compare-slot");
-    if (!slot) return; // collapsed / placeholder states carry no slot
-    while (slot.firstChild) slot.removeChild(slot.firstChild);
-    const pair = C.suggestPair(state.sessions, state.activeId);
-    if (!pair || !state.onCompare) return;
-    slot.appendChild(el("button", {
-      class: "btn-ghost rounded-lg px-3 h-8 text-xs mb-3 w-full",
-      text: "Compare A/B",
-      attrs: {
-        type: "button",
-        title: "Hear two takes side by side — the open (or newest) take vs a similar earlier one",
-      },
-      on: { click: function () { state.onCompare?.(pair.aId, pair.bId); } },
-    }));
+  const shown = items(rowContext()).filter(item => L.passesFilter(item.practice, state.filter) && L.matchesSearch(item.name, state.query));
+  if (!shown.length) {
+    const query = state.query.trim();
+    list.replaceChildren(el('div', {class: 'va-library__none', attrs: {role: 'status'}, children: query ? [
+      el('p', {text: 'No recordings match “' + query + '”.'}),
+      button({label: 'Clear', kind: 'quiet', onPress: () => { search.clear(); search.input.focus(); }}),
+    ] : [el('p', {text: state.filter === 'practice' ? 'No practice takes yet.' : 'No recordings outside Practice yet.'})]}));
+    return;
   }
+  list.replaceChildren(...L.groupByWeek(shown, item => item.at, new Date()).map(weekSection));
+}
 
-  // Overlapping refreshes (a save in this tab, a change in another tab, a
-  // return to Studio) can answer out of order, so only the latest call's
-  // answer is applied; an older one could drop a new session or bring back a
-  // deleted row.
-  var refreshes = 0;
+function render() {
+  renderNotices();
+  renderPickBar();
+  renderList();
+}
 
-  function refresh() {
-    var call = ++refreshes;
-    return application.listSessions()
-      .then(async function (data) {
-        while (data.next_cursor) {
-          var page = await application.listSessions(data.next_cursor);
-          data = Object.assign({}, data, { items: data.items.concat(page.items), next_cursor: page.next_cursor });
-        }
-        return data;
-      })
-      .then(function (data) {
-        if (call !== refreshes) return;
-        // Rows behind the undo bar stay hidden until their delete is sent.
-        var shown = function (item: {id: string}) { return !pendingDeletes.isPending("session:" + item.id); };
-        var sessions = ((data && data.items) || []).filter(shown);
-        var errored = ((data.errored || []) as unknown as ErroredSession[]).filter(shown);
-        // Rebuilding the rail resets its scroll position and drops focus from a row, so a
-        // reload that finds the same sessions (a return to Studio, a change elsewhere in the
-        // store) leaves the rows in place.
-        var unchanged = state.loaded && !state.failed
-          && JSON.stringify(sessions) === JSON.stringify(state.sessions)
-          && JSON.stringify(errored) === JSON.stringify(state.errored);
-        state.sessions = sessions;
-        state.errored = errored;
-        state.loaded = true;
-        state.failed = false;
-        if (!unchanged) render();
-      })
-      .catch(function (err) {
-        if (call !== refreshes) return;
-        // Keep whatever the rail already shows — a transient failure must not
-        // blank a loaded library out from under the user. With nothing loaded
-        // yet, render() shows the error + Retry instead of a false empty state.
-        console.warn("Studio library refresh failed; keeping the current list.", err);
-        state.failed = true;
-        render();
-      });
+// Overlapping refreshes (a save in this tab, a change in another tab, a return to Studio) can
+// answer out of order, so only the latest call's answer is applied.
+let refreshes = 0;
+
+async function listAll() {
+  let data = await application.listSessions();
+  while (data.next_cursor) {
+    const page = await application.listSessions(data.next_cursor);
+    data = {...data, items: data.items.concat(page.items), next_cursor: page.next_cursor};
   }
+  return data;
+}
 
-  // Optimistically drop a session the server just confirmed deleted, so its
-  // row leaves the rail immediately — the follow-up refresh() reconciles to the
-  // fetched truth, but a transient failure of THAT refresh must not leave a
-  // confirmed-gone row on screen (the keep-the-cache policy is for ambient
-  // refreshes, not right after a destructive action the server acknowledged).
-  // #347. A no-op if the id wasn't loaded here.
-  function removeLocal(sessionId: string) {
-    if (!sessionId) return;
-    delete state.busy[sessionId];
-    var before = state.sessions.length + state.errored.length;
-    state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
-    // Errored rows delete through this same path (app.ts's shared onDelete), so
-    // prune them here too — a deleted failure must not linger if the reconciling
-    // refresh transiently fails.
-    state.errored = state.errored.filter(function (e) { return e.id !== sessionId; });
-    if (state.sessions.length + state.errored.length !== before) render();
-  }
+// The Practice filter needs the takes Practice saved; without them every row counts as a
+// recording and the rest of the library still loads.
+function practiceIds(): Promise<Record<string, boolean> | null> {
+  return Promise.resolve().then(() => application.listPracticeRecords()).then(data => {
+    const ids: Record<string, boolean> = {};
+    for (const record of data.items || []) if (record.session_id) ids[record.session_id] = true;
+    return ids;
+  }, error => {
+    console.warn('Practice takes did not load; the Practice filter keeps its last list.', error);
+    return null;
+  });
+}
 
-  // Optimistically drop an errored row the user just retried (the job is
-  // re-queued and no longer errored), so it leaves the group immediately; the
-  // reconciling refresh() then agrees. A no-op for unknown ids. True when the
-  // row left (and the rail re-rendered).
-  function removeErrored(jobId: string) {
-    if (!jobId) return false;
-    delete state.busy[jobId];
-    var before = state.errored.length;
-    state.errored = state.errored.filter(function (e) { return e.id !== jobId; });
-    if (state.errored.length === before) return false;
-    render();
-    return true;
-  }
-
-  // Mark an errored row's controls busy (disabled) while its retry/delete
-  // request is outstanding; app.ts clears the flag on failure, and success
-  // paths clear it via removeErrored/removeLocal.
-  function setErroredBusy(jobId: string, busy: boolean) {
-    if (!jobId) return;
-    if (busy) state.busy[jobId] = true;
-    else delete state.busy[jobId];
-    render();
-  }
-
-  function setActive(sessionId: string | null) {
-    if (!host) return;
-    var changed = state.activeId !== (sessionId || null);
-    state.activeId = sessionId || null;
-    var rows = host.querySelectorAll(".lib-row");
-    for (var i = 0; i < rows.length; i++) {
-      var on = rows[i].getAttribute("data-session-id") === state.activeId;
-      rows[i].classList.toggle("on", on);
-      var select = rows[i].querySelector(".lib-row-main");
-      if (select) select.setAttribute("aria-pressed", on ? "true" : "false");
-    }
-    // The Compare affordance's suggested pair is keyed to the active session
-    // (B = the open take), so a selection change re-fills just the Compare
-    // slot. Never a full render() here: rebuilding the rail collapses its
-    // scroll position and drops keyboard focus from the clicked row.
-    if (changed) syncCompareSlot();
-  }
-
-  // Focuses a session's row, for returning to the library from its report.
-  function focusRow(sessionId: string, options?: FocusOptions) {
-    if (!host) return;
-    var rows = host.querySelectorAll<HTMLElement>(".lib-row");
-    for (var i = 0; i < rows.length; i++) {
-      if (rows[i].getAttribute("data-session-id") !== sessionId) continue;
-      rows[i].querySelector<HTMLElement>(".lib-row-main")?.focus(options);
-      return;
-    }
-  }
-
-  function rows() {
-    return host ? host.querySelectorAll<HTMLElement>(".lib-row") : [];
-  }
-
-  function indexOf(sessionId: string) {
-    return Array.prototype.findIndex.call(rows(), function (row: HTMLElement) {
-      return row.getAttribute("data-session-id") === sessionId || row.getAttribute("data-errored-id") === sessionId;
+function refresh() {
+  const call = ++refreshes;
+  return Promise.all([listAll(), practiceIds()]).then(([data, practice]) => {
+    if (call !== refreshes) return;
+    // Rows behind the undo bar stay hidden until their delete is sent.
+    const shown = (item: {id: string}) => !pendingDeletes.isPending('session:' + item.id);
+    const next = {
+      sessions: (data.items || []).filter(shown),
+      errored: ((data.errored || []) as unknown as ErroredSession[]).filter(shown),
+      practice: practice ?? state.practice, targets: data.targets || {}, nearMargins: data.near_margins || {},
+    };
+    // A reload that finds the same list (a return to Studio, a change elsewhere in the store)
+    // leaves the rows, and the focus and scroll in them, in place.
+    const unchanged = state.loaded && !state.failed && JSON.stringify(next) === JSON.stringify({
+      sessions: state.sessions, errored: state.errored, practice: state.practice, targets: state.targets, nearMargins: state.nearMargins,
     });
-  }
+    Object.assign(state, next, {loaded: true, failed: false});
+    state.picks = state.picks.filter(id => state.sessions.some(s => s.id === id));
+    if (!unchanged) render();
+  }, error => {
+    if (call !== refreshes) return;
+    // A loaded list stays on screen; with nothing loaded the error notice shows with Try again.
+    console.warn('Studio library refresh failed; keeping the current list.', error);
+    state.failed = true;
+    render();
+  });
+}
 
-  function labelOf(sessionId: string) {
-    var session = state.sessions.find(function (s) { return s.id === sessionId; });
-    if (session) return F.displayName(session);
-    var failed = state.errored.find(function (e) { return e.id === sessionId; });
-    return failed ? (failed.label || failed.filename || null) : null;
-  }
+// Drops a session or failure the delete just hid, so its row leaves at once; the reconciling
+// refresh agrees. A no-op if the id is not listed here.
+function removeLocal(sessionId: string) {
+  delete state.busy[sessionId];
+  const before = state.sessions.length + state.errored.length;
+  state.sessions = state.sessions.filter(s => s.id !== sessionId);
+  state.errored = state.errored.filter(e => e.id !== sessionId);
+  state.picks = state.picks.filter(id => id !== sessionId);
+  if (state.sessions.length + state.errored.length !== before) render();
+}
 
-  export const studioLibrary = {
-    init: function (callbacks: LibraryCallbacks) {
-      state.onSelect = callbacks && callbacks.onSelect;
-      state.onDelete = callbacks && callbacks.onDelete;
-      state.onCompare = callbacks && callbacks.onCompare;
-      state.onRetry = callbacks && callbacks.onRetry;
-      state.onRetryBatch = callbacks && callbacks.onRetryBatch;
+// Drops a failed row the person just retried; true when it left.
+function removeErrored(jobId: string) {
+  delete state.busy[jobId];
+  const before = state.errored.length;
+  state.errored = state.errored.filter(e => e.id !== jobId);
+  if (state.errored.length === before) return false;
+  render();
+  return true;
+}
+
+function setErroredBusy(jobId: string, busy: boolean) {
+  if (busy) state.busy[jobId] = true;
+  else delete state.busy[jobId];
+  render();
+}
+
+function rows() {
+  return list.querySelectorAll<HTMLElement>('.va-row');
+}
+
+function rowOf(id: string) {
+  return [...rows()].find(row => row.getAttribute('data-session-id') === id || row.getAttribute('data-errored-id') === id) ?? null;
+}
+
+/** Focuses a recording's row, for returning to the library from its reading. */
+function focusRow(sessionId: string, options?: FocusOptions) {
+  rowOf(sessionId)?.querySelector<HTMLElement>('.va-row__main')?.focus(options);
+}
+
+function indexOf(sessionId: string) {
+  const found = rowOf(sessionId);
+  return found ? [...rows()].indexOf(found) : -1;
+}
+
+function labelOf(sessionId: string) {
+  const session = state.sessions.find(s => s.id === sessionId);
+  if (session) return F.displayName(session);
+  const failed = state.errored.find(e => e.id === sessionId);
+  return failed ? (failed.label || failed.filename || null) : null;
+}
+
+// A failure that lands while its row is out of view gets a Notice that leads to it; one in a
+// batch is reported by the batch's summary.
+function noteFailure(id: string, filename: string) {
+  const row = rowOf(id);
+  if (!row || uploadQueue.inBatch(id) || host?.closest('.hidden')) return;
+  const box = row.getBoundingClientRect();
+  if (box.bottom > 0 && box.top < window.innerHeight) return;
+  state.offscreen = {id, name: filename};
+  renderNotices();
+}
+
+export const studioLibrary = {
+  init(callbacks: LibraryCallbacks) {
+    state.callbacks = callbacks || {};
+    render();
+    void refresh();
+    // The page's uploads and retries show as rows here as well as on Home. A job that finishes
+    // or fails reloads the list: it is now a saved recording, or the server lists the failure.
+    uploadQueue.subscribe(event => {
+      if (event.type === 'progress') { patchJobRow(list, event.id, rowContext()); return; }
+      if (event.type === 'retried') { if (!removeErrored(event.id)) render(); return; }
       render();
-      refresh();
-      // The page's uploads and retries show as rows here as well as on Home.
-      // A job that finishes or fails reloads the list: it is now a saved
-      // session, or the server lists the failure itself.
-      uploadQueue.subscribe(function (event) {
-        if (event.type === "progress") { if (host) patchJobState(host, event.id); return; }
-        // A retried job leaves its failed row, loaded or the queue's own, for a Queued one.
-        if (event.type === "retried") { if (!removeErrored(event.id)) render(); return; }
-        render();
-        if (event.type === "done" || event.type === "failed") void refresh();
+      if (event.type === 'failed') noteFailure(event.id, event.filename);
+      if (event.type === 'done' || event.type === 'failed') void refresh();
+    });
+    // In the browser build every tab shares one store, so a recording saved, imported or
+    // deleted, or an analysis failing, in any tab reloads the list.
+    if (device) {
+      device().then(operations => {
+        operations.watchSessions(() => { void refresh(); });
+        operations.watchFailedJobs(() => { void refresh(); });
+      }, () => {
+        // Without storage the list's own load fails and shows its error.
       });
-      // In the browser build every tab shares one store, so a session saved,
-      // imported or deleted, or an analysis failing, in any tab reloads the rail.
-      if (device) {
-        device().then(function (operations) {
-          operations.watchSessions(function () { void refresh(); });
-          operations.watchFailedJobs(function () { void refresh(); });
-        }, function () {
-          // Without storage the rail's own load fails and shows its error.
-        });
-      }
-    },
-    refresh: refresh,
-    removeLocal: removeLocal,
-    removeErrored: removeErrored,
-    setErroredBusy: setErroredBusy,
-    setActive: setActive,
-    focusRow: focusRow,
-    rows: rows,
-    indexOf: indexOf,
-    labelOf: labelOf,
-  };
+    }
+  },
+  refresh,
+  removeLocal,
+  removeErrored,
+  setErroredBusy,
+  focusRow,
+  rows,
+  indexOf,
+  labelOf,
+};

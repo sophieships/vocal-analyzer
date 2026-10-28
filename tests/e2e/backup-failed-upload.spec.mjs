@@ -1,5 +1,5 @@
 // A recording whose analysis failed exists only as a job (web/app/storage/README.md). A backup
-// keeps it with its audio, so it comes back under "Needs attention" after the browser's site
+// keeps it with its audio, so it comes back as a "Couldn't finish" row after the browser's site
 // data is cleared and the backup is imported.
 import { expect, test } from '@playwright/test';
 import { agreeToRuntimeDownload } from './releases.mjs';
@@ -18,8 +18,8 @@ test('a failed upload and its recording survive export, clearing site data and i
   await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'failed-take.wav' });
   // The fixture runtime has no Pyodide, so the analysis fails once the runtime is downloaded.
   await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
-  const library = page.getByRole('complementary', { name: 'Recording library' });
-  await expect(library.getByText('Needs attention')).toBeVisible({ timeout: 60_000 });
+  const library = page.getByRole('region', { name: 'Library' });
+  await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
   await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
 
   await page.evaluate(() => { location.hash = '#settings'; });
@@ -47,6 +47,6 @@ test('a failed upload and its recording survive export, clearing site data and i
   // The silent recording is a 44-byte header and 32,000 bytes of samples.
   expect(await recordingSizes(page)).toEqual([32_044]);
   await page.evaluate(() => { location.hash = '#studio'; });
-  await expect(library.getByText('Needs attention')).toBeVisible();
+  await expect(library.getByText("Couldn't finish")).toBeVisible();
   await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
 });

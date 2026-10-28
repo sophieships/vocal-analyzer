@@ -110,6 +110,7 @@
     "Home: failed to load sessions",
     "Practice records load failed",
     "Home: failed to load similarity trajectory",
-    "Studio library refresh failed"
+    "Studio library refresh failed",
+    "Practice takes did not load"
   ]
 }

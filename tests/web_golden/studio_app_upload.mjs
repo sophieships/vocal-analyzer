@@ -20,17 +20,17 @@ function dropFiles(window, names) {
 }
 
 function jobRowNames(doc) {
-  return [...doc.querySelectorAll("#studio-library .lib-row-job")].map((row) => row.querySelector(".font-600").textContent);
+  return [...doc.querySelectorAll("#studio-library .va-row[data-job-id]")].map((row) => row.querySelector(".va-row__name").textContent);
 }
 
 function libraryNotice(doc) {
-  return doc.querySelector("#studio-library [data-list-notice]");
+  return doc.querySelector("#studio-library .va-library__notices .va-notice");
 }
 
 // Several files dropped on Studio, or chosen in its picker, start one analysis
 // each: every file is a row in the library and no report opens. When the last
-// one finishes, the library sums the batch up and Try again runs the failed
-// file again. One dropped file still opens its report.
+// one finishes, the library sums the batch up in a Notice and its Try again runs
+// the failed file again. One dropped file still opens its report.
 async function uploadSeveralFiles() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path, init) => {
@@ -57,7 +57,7 @@ async function uploadSeveralFiles() {
   sources[0].emit("done", JSON.stringify({ job_id: "a" }));
   sources[1].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed" }));
   await drain();
-  assert.ok(!libraryNotice(doc).classList.contains("is-shown"), "no summary while a file is still analyzing");
+  assert.strictEqual(libraryNotice(doc), null, "no summary while a file is still analyzing");
   sources[2].emit("done", JSON.stringify({ job_id: "c" }));
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/a") + server.count("GET", "/api/v1/jobs/c"), 0,
@@ -65,17 +65,14 @@ async function uploadSeveralFiles() {
   assert.deepStrictEqual(jobRowNames(doc), []);
   assert.ok(erroredRow(doc, "b"), "the failed file is a row");
   const notice = libraryNotice(doc);
-  assert.strictEqual(notice.querySelector(".list-notice-text").textContent, "2 of 3 analyzed. 1 couldn't finish.");
-  const actions = [...notice.querySelectorAll(".list-notice-action")].map((b) => b.textContent);
-  assert.deepStrictEqual(actions, ["Show", "Try again"]);
+  assert.strictEqual(notice.querySelector(".va-notice__title").textContent, "2 of 3 analyzed. 1 couldn't finish.");
+  const actions = [...notice.querySelectorAll(".va-notice__actions button")];
+  assert.deepStrictEqual(actions.map((b) => b.textContent), ["Try again", "Dismiss"]);
 
-  notice.querySelector(".list-notice-action").click();
-  assert.strictEqual(doc.activeElement, erroredRow(doc, "b").querySelector(".lib-row-retry"), "Show focuses the row's Try again");
-
-  [...notice.querySelectorAll(".list-notice-action")].find((b) => b.textContent === "Try again").click();
+  actions[0].click();
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs/b/analyze"), 1, "Try again runs the failed file again");
-  assert.ok(!libraryNotice(doc).classList.contains("is-shown"), "Try again dismisses the summary");
+  assert.strictEqual(libraryNotice(doc), null, "Try again dismisses the summary");
   assert.deepStrictEqual(jobRowNames(doc), ["b.wav"]);
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/b/events");
 
