@@ -5,7 +5,7 @@
 // step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -47,7 +47,7 @@ async function expectTogether(page) {
 
 async function openLongStep(page, size, theme) {
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await page.evaluate(({ size, theme }) => {
     document.documentElement.style.fontSize = `${size / 100 * 16}px`;
     document.documentElement.dataset.theme = theme;

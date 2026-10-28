@@ -5,7 +5,7 @@ import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
+import { assembleRelease, site } from './releases.mjs';
 import { importBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -38,7 +38,6 @@ test('opening Home and Practice requests no runtime file, and Start downloads th
       await expect(link).toHaveAttribute('href', new URL(url, server.url).href);
     }
     await page.evaluate(() => { location.hash = '#practice'; });
-    await chooseGoalIfAsked(page);
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
     // The exercise list has loaded: it has entries beyond free practice.
     await expect.poll(() => page.getByRole('combobox', { name: 'Exercise' }).locator('option').count()).toBeGreaterThan(1);

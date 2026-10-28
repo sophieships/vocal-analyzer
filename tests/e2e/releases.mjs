@@ -52,20 +52,26 @@ export async function openInstalledApplication(page, url) {
   await controlled(page);
 }
 
-// A browser with no goal profile saved asks for one when Practice opens, before it shows the
-// transport and gauges. Picks Feminine reference when asked; returns once either shows.
-export async function chooseGoalIfAsked(page) {
-  const goal = page.getByRole('button', { name: 'Feminine reference', exact: true });
-  const transport = page.getByRole('button', { name: /^(Start|Stop)$/ });
-  await expect(goal.or(transport).first()).toBeVisible();
-  if (await goal.isVisible()) await goal.click();
+// A new browser context skips first run (fixtures.mjs) and so starts on tracking only, with no
+// bands. Chooses Feminine reference in Settings, as a person would, and returns to the page it was
+// called from once the choice has saved.
+export async function chooseFeminineReference(page) {
+  const from = await page.evaluate(() => location.hash);
+  await page.evaluate(() => { location.hash = '#settings'; });
+  const radio = page.getByRole('radio', { name: 'Feminine reference', exact: true });
+  await expect(radio).toBeVisible();
+  if (await radio.getAttribute('aria-checked') !== 'true') {
+    await radio.click();
+    await expect(page.locator('.va-settings-profile .va-settings__section-head [role="status"]')).toHaveText('Saved');
+  }
+  await page.evaluate((hash) => { location.hash = hash; }, from);
 }
 
 // Starting a Practice take is the first action that needs the runtime: it installs the release's
 // runtime package and leases it for the take. Needs a browser with a fake microphone.
 export async function startPracticeTake(page) {
+  await chooseFeminineReference(page);
   await page.evaluate(() => { location.hash = '#practice'; });
-  await chooseGoalIfAsked(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();

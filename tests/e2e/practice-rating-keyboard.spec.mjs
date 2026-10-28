@@ -7,7 +7,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -20,7 +20,7 @@ test.afterAll(async () => { await server?.close(); });
 async function stopATake(page) {
   await skipWithoutFileSystem(page, server.url);
   await page.goto(`${server.url}#practice`);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();

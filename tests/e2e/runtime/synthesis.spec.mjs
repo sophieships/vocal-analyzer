@@ -1,6 +1,6 @@
 // Practice's "Hear the target" sketch, rendered in the worker with klattwerk's wheel from the runtime package.
 import { expect, test } from '../fixtures.mjs';
-import { agreeToRuntimeDownload, chooseGoalIfAsked } from '../releases.mjs';
+import { agreeToRuntimeDownload, chooseFeminineReference } from '../releases.mjs';
 
 test('Practice plays the target sketch once the runtime download is agreed', async ({ context, page }) => {
   // Requests from the page, its workers and the service worker for the runtime's two largest files.
@@ -11,7 +11,7 @@ test('Practice plays the target sketch once the runtime download is agreed', asy
   });
   await page.goto(process.env.E2E_ORIGIN);
   await page.evaluate(() => { location.hash = '#practice'; });
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
 
   const vowels = page.getByRole('group', { name: 'Vowel' });
   // The sketch player sits beside the vowel picker in the "Hear the target" block.

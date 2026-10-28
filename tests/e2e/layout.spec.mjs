@@ -3,14 +3,14 @@
 // disabled ghost buttons, and keyboard access to Home's upload control. phone-layout.spec.mjs
 // covers the phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import { chooseGoalIfAsked } from './releases.mjs';
+import { chooseFeminineReference } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
 async function openPractice(page) {
   await page.goto('/#practice');
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await expect(page.locator('#practice-view main')).toBeVisible();
 }
 
@@ -140,7 +140,7 @@ test('the tab bar circle opens Practice from Home without starting the microphon
   const tabs = page.locator('body > nav.va-tabbar');
   await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
   await expect(page).toHaveURL(/#practice$/);
-  await chooseGoalIfAsked(page);
+  await chooseFeminineReference(page);
   await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
   await expect(tabs.getByRole('button', { name: 'Start a take', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);
