@@ -1,4 +1,4 @@
-// The stub application test_settings_static.py's Settings harness installs, with its
+// The stub application the Settings DOM harness (settings-harness.cjs) installs, with its
 // profiles, preferences and the server's preferences merge, and readers for what the page shows:
 // the head, the save statuses, the profile, the band editors and the other sections' controls.
 const { waitFor } = require('./settings-device-fixture.cjs');
