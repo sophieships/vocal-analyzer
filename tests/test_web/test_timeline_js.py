@@ -29,6 +29,7 @@ global.window = {
   devicePixelRatio: 1, addEventListener: function () {},
 };
 const { TimelineRenderer } = require(require("path").resolve(p));
+const palette = require(process.cwd() + "/web/app/studio/timeline-palette.ts");
 const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
 const originalEffective = genderPrefs.effective;
 
@@ -249,7 +250,7 @@ trOut.setData(
     formant_dispersion: dispRange }
 );
 // Contour vertices by stroke colour (the pitch and resonance colours differ).
-const TLc = TimelineRenderer.TL;
+const TLc = palette.TL;
 const strokeYs = [];
 let stroke = null;
 for (const [name, args] of drawn) {
@@ -327,7 +328,7 @@ genderPrefs.effective = originalEffective;
 
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
-const hexToRgba = TimelineRenderer.hexToRgba;
+const hexToRgba = palette.hexToRgba;
 assert.strictEqual(hexToRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)');
 assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
 assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
@@ -336,7 +337,7 @@ assert.strictEqual(hexToRgba(null, 1), null);
 
 // parseRgb: getComputedStyle normalizes any colour to rgb()/rgba(); this parses
 // that back to components (comma or space/slash form). Non-rgb strings -> null.
-const parseRgb = TimelineRenderer.parseRgb;
+const parseRgb = palette.parseRgb;
 assert.deepStrictEqual(parseRgb('rgb(63, 216, 164)'), { r: 63, g: 216, b: 164, a: 1 });
 assert.deepStrictEqual(parseRgb('rgba(10, 20, 30, 0.5)'), { r: 10, g: 20, b: 30, a: 0.5 });
 assert.deepStrictEqual(
@@ -349,20 +350,20 @@ assert.strictEqual(parseRgb(''), null);
 // resolveTokenRgba: hex fast path composes the alpha; empty is null; a non-hex
 // token with no DOM to normalize against is null (the getComputedStyle wiring
 // only runs in a browser — here document is still undefined).
-const resolveTokenRgba = TimelineRenderer.resolveTokenRgba;
+const resolveTokenRgba = palette.resolveTokenRgba;
 assert.strictEqual(resolveTokenRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)', 'hex fast path');
 assert.strictEqual(resolveTokenRgba('', 0.4), null, 'empty -> null');
 assert.strictEqual(resolveTokenRgba('oklch(0.7 0.1 200)', 0.4), null, 'no DOM -> null');
 
 // refreshPalette: resolves solid entries from the live tokens; a derived
 // translucent entry whose token is unreadable keeps its dark fallback.
-const TL = TimelineRenderer.TL;
+const TL = palette.TL;
 const fallbackBand = TL.band;
 global.document = { documentElement: {} };
 global.window.getComputedStyle = () => ({
   getPropertyValue: (name) => ({ '--ink': '#f4f1ea', '--azure': '#3c73bd' }[name] || ''),
 });
-TimelineRenderer.refreshPalette();
+palette.refreshPalette();
 assert.strictEqual(TL.bg, '#f4f1ea', 'solid token resolved from the theme');
 assert.strictEqual(TL.wave, 'rgba(60,115,189,0.3)', 'derived token resolved with alpha');
 assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');

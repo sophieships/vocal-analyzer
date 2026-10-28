@@ -4,13 +4,13 @@ import {el} from '../shared/dom-helpers';
 import {genderPrefs as G} from '../gender-prefs';
 import {clockText} from './scrub-logic';
 import {laneBounds, niceTicks} from './timeline-math';
-import {TimelineRenderer as TR} from './timeline';
+import {TL, refreshPalette} from './timeline-palette';
 import type {Band, CompareModel} from './types';
 import {strokeBandLaneEdges} from '../components/band-lane';
 type TakeKey = 'a' | 'b';
 type OverlaySeries = ReturnType<typeof C.sampleOverlay>;
 type OverlayGrid = NonNullable<OverlaySeries>['pitch'];
-type OverlayPalette = typeof TR.TL;
+type OverlayPalette = typeof TL;
 interface CompareState {
   model: CompareModel; audios: Record<TakeKey, HTMLAudioElement>; activeKey: TakeKey;
   overlay?: CompareOverlay; playBtn?: HTMLButtonElement; timeEl?: HTMLElement; fillEl?: HTMLElement;
@@ -194,9 +194,8 @@ interface CompareState {
     this.canvas.style.height = this.height + "px";
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    if (TR && typeof TR.refreshPalette === "function") TR.refreshPalette();
-    var palette = TR && TR.TL;
-    if (!palette) return;
+    refreshPalette();
+    var palette = TL;
     this.ctx.fillStyle = palette.bg;
     this.ctx.fillRect(0, 0, width, this.height);
 

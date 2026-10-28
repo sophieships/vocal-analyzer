@@ -1,11 +1,11 @@
-"""The design tokens timeline.ts refreshPalette reads exist in both themes."""
+"""The design tokens timeline-palette.ts refreshPalette reads exist in both themes."""
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
 
-TIMELINE_JS = Path("web/app/studio/timeline.ts")
+PALETTE_JS = Path("web/app/studio/timeline-palette.ts")
 
 
 def test_timeline_palette_tokens_exist_in_both_themes() -> None:
@@ -20,12 +20,10 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
     kept — the valuable drift check is "the token exists in both themes", not
     "it is hex" — and warns loudly (console.warn) at runtime if a token still
     fails to resolve."""
-    timeline = TIMELINE_JS.read_text()
+    palette = PALETTE_JS.read_text()
     tokens_css = (Path("src/vocal_analyzer/web/static") / "tokens.css").read_text()
 
-    refresh = timeline[
-        timeline.index("function refreshPalette") : timeline.index("// Pure axis-label layout")
-    ]
+    refresh = palette[palette.index("function refreshPalette") :]
     names = set(re.findall(r'"(--[a-z0-9-]+)"', refresh))
     assert names, "refreshPalette no longer names any tokens — update this test"
 
@@ -39,6 +37,6 @@ def test_timeline_palette_tokens_exist_in_both_themes() -> None:
         for block, label in ((dark_block, "dark"), (light_block, "light")):
             declarations = re.findall(re.escape(name) + r":\s*([^;]+);", block)
             assert declarations and declarations[0].strip(), (
-                f"{name} (used by timeline.ts refreshPalette) is missing from the "
+                f"{name} (used by refreshPalette) is missing from the "
                 f"{label} theme tokens"
             )

@@ -40,8 +40,13 @@ const dom = new JSDOM(
 );
 const { window } = dom;
 window.requestAnimationFrame = (cb) => { cb(0); return 0; };
+// Every canvas call and style assignment, in order, so a test can read what was painted.
+const canvasCalls = [];
 window.HTMLCanvasElement.prototype.getContext = function () {
-  return new Proxy({}, { get() { return () => undefined; } });
+  return new Proxy({}, {
+    get: (_t, name) => (...args) => { canvasCalls.push([name, args]); },
+    set: (_t, name, value) => { canvasCalls.push(["=" + name, [value]]); return true; },
+  });
 };
 window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
   return { width: 720, height: 252, left: 0, right: 720, top: 0, bottom: 252 };
@@ -55,7 +60,6 @@ window.HTMLMediaElement.prototype.load = function () {};
 
 Object.assign(globalThis, {window, document: window.document, getComputedStyle: window.getComputedStyle.bind(window)});
 const {compare: Compare} = require(resolve(REPO_ROOT, 'web/app/studio/compare.ts'));
-const {TimelineRenderer} = require(resolve(REPO_ROOT, 'web/app/studio/timeline.ts'));
 assert.ok(Compare && typeof Compare.render === "function", "compare module attached");
 
 function metrics(pitchClass, resClass) {
@@ -141,19 +145,18 @@ const overlayCanvas = section.querySelector("#cmp-overlay-canvas");
 assert.ok(overlayButton && overlayPanel && overlayCanvas, "overlay control, panel, and canvas render");
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "false", "overlay starts collapsed");
 assert.strictEqual(overlayPanel.hidden, true, "collapsed panel is hidden");
-let paletteCalls = 0;
-const originalPalette = TimelineRenderer.refreshPalette;
-TimelineRenderer.refreshPalette = function (...args) { paletteCalls += 1; return originalPalette(...args); };
+const paints = () => canvasCalls.filter(([name]) => name === "setTransform").length;
 overlayButton.click();
 assert.strictEqual(overlayButton.getAttribute("aria-expanded"), "true", "toggle expands overlay");
 assert.strictEqual(overlayButton.hasAttribute("aria-pressed"), false,
   "disclosure button carries aria-expanded only (no doubled toggle semantics)");
 assert.strictEqual(overlayPanel.hidden, false, "expanded panel is visible");
-assert.ok(paletteCalls >= 1, "canvas refreshes the live timeline palette");
+const paintsOnOpen = paints();
+assert.ok(paintsOnOpen >= 1, "opening the overlay paints the canvas");
 assert.ok(/Pitch target: 165–255 Hz/.test(overlayPanel.textContent), "current pitch target is labeled");
 assert.ok(/Resonance target: 1175–1600 Hz/.test(overlayPanel.textContent), "current resonance target is labeled");
 window.dispatchEvent(new window.Event("va-theme-change"));
-assert.ok(paletteCalls >= 2, "theme change repaints through refreshed palette");
+assert.ok(paints() > paintsOnOpen, "a theme change repaints the canvas");
 overlayButton.click();
 assert.strictEqual(overlayPanel.hidden, true, "second toggle collapses overlay");
 

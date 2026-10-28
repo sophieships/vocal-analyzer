@@ -293,6 +293,7 @@ global.document = {
 
 const { theme } = require(process.cwd() + '/web/app/theme.ts');
 const { TimelineRenderer } = require(process.cwd() + '/web/app/studio/timeline.ts');
+const { TL } = require(process.cwd() + '/web/app/studio/timeline-palette.ts');
 const noop = () => {};
 const renderer = new TimelineRenderer({
   getContext: () => new Proxy({}, { get: () => noop }),
@@ -305,9 +306,9 @@ renderer.data = {};
 renderer.render = () => { renders += 1; };
 
 theme.set('light');
-assert.strictEqual(TimelineRenderer.TL.bg, TOKENS.light, 'light toggle re-resolves the palette');
+assert.strictEqual(TL.bg, TOKENS.light, 'light toggle re-resolves the palette');
 theme.set('dark');
-assert.strictEqual(TimelineRenderer.TL.bg, TOKENS.dark, 'dark toggle re-resolves the palette');
+assert.strictEqual(TL.bg, TOKENS.dark, 'dark toggle re-resolves the palette');
 assert.strictEqual(renders, 2, 'each toggle repaints the loaded timeline');
 console.log('OK');
 """
