@@ -156,4 +156,13 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The contour strip under the gauges draws the target in a neutral and the trace in the exercise metric's hue, and reads "on contour N%" while the take runs.
   - The resonance snapshot's Snapshot, Pin matching take, Pin another take (exploration) and Clear are Secondary Dense buttons.
   - In the aside's target block, Use my recordings and Retry are Quiet buttons.
+- Shipped with the guided session header (#1084, item 8):
+  - The session header sits above the exercise picker: the Stepper, then a title and a caption. Between takes they read "Today's session" and "1 of 4 done", and "All 4 stages done" with no stage current once every stage is done. While a take runs they read "1 of 4: Warmup — straw hum" and "Warmup, 0:48 of 2:00", the take's clock from its first voiced frame against the stage's length.
+  - On a phone the header moves into the Running header while a take runs, in place of the exercise label and the Feedback chip. On a desktop it stays in the page; the canvas's desktop Running header waits for a header slot on desktop.
+  - The whole header is one button that opens the session sheet: the plan's title, "Today's session, 4 stages, about 9 minutes", the stages (each with its kind and length; a done stage has a neutral check and reads "Saved", the current one reads "Now"), Feedback and "Switch to free practice". Choosing a stage makes it the active one; the sheet's stages replace the old previous and next arrows.
+  - The sheet's Feedback is the one mode Practice remembers for every exercise (#1084); a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.
+  - While a take runs or its recap waits for Save or Discard, the sheet's stages and "Switch to free practice" are disabled, and the sheet says they open again once the take is saved or discarded.
+  - Only Save advances; Discard keeps the stage. The session-complete screen that lists each stage as saved or discarded is not built yet.
+  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Bright & steady", then "Today's session: Bright & steady, 1 of 4 done" once a stage is saved.
+  - The Stepper's segments follow the library's Stepper on every surface, first run included: done in ink, current in text.3, upcoming in surface.2.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.

@@ -75,6 +75,8 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
 | Recap (Practice) | `.va-recap` (`aria-label="Take recap"`) | | `__take` (the take's line), `__intro`, `__rate`, `__error`, `__numbers` (in the page only after the rating or Skip), `__ear`, `__ear-text`, `__standing`, `__stats`, `__deltas` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
+| SessionHeader (Practice) | `.va-session-header` in the guided session's block `.va-practice__session`, and in the phone's Running header while a take runs: a Stepper over one button that opens the SessionSheet | | `__steps`, `__open` (`aria-haspopup="dialog"`), `__text`, `__title`, `__caption` |
+| SessionSheet (Practice) | `.va-session-sheet`, a Sheet: the stages, Feedback (a Segmented, or the locked "Blind for this stage" Chip, `role="note"`) and "Switch to free practice" (a Secondary Button) | | `__stages` (an `ol`; the current stage's item has `aria-current="step"`), `__stage` (a button), `__marker` (`data-done`), `__name`, `__state`, `__feedback`, `__label` |
 | SectionHeader | `.va-section-header` | | `__text`, `__title` (the title and its ExplainControl, when it has one), `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
 | Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
@@ -87,7 +89,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | StatCell | `.va-stat` | | `__label`, `__value` (`.va-num`), `__caption` |
 | StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
-| Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
+| Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`; steps before the current one are done unless the caller says which are) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment` (done in ink, current in text.3, upcoming in surface.2), `__label` |
 | StepResults (Practice recap) | `.va-step-results`, in the recap's numbers | | `__step` (one per scored step), `__name` (only when the take has more than one step), `__line` (median offset, spread of the middle half, share within tolerance, scored voicing; or "No voiced frames were scored") |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
