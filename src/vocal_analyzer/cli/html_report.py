@@ -25,6 +25,7 @@ from vocal_analyzer.summaries.metric_registry import (
     MetricCategory,
     MetricDisplay,
     build_metric_displays,
+    metrics_by_category,
 )
 from vocal_analyzer.visualizations.vowel_charts import (
     VOWEL_DOT_COLORS,
@@ -605,9 +606,7 @@ def _html_gauges(metrics: list[MetricDisplay]) -> str:
         "formant_dispersion": FORMANT_DISPERSION_RANGES,
     }
     gauge_cards = []
-    for metric in metrics:
-        if metric.category is not MetricCategory.PRIMARY:
-            continue
+    for metric in metrics_by_category(metrics, MetricCategory.PRIMARY):
         if not metric.classification or metric.value is None:
             continue
         if metric.key in targets:
@@ -645,9 +644,7 @@ def _html_coherence(metrics: list[MetricDisplay]) -> str:
 
 def _html_spectrum(metrics: list[MetricDisplay]) -> str:
     rows = []
-    for metric in metrics:
-        if metric.category is not MetricCategory.PRIMARY:
-            continue
+    for metric in metrics_by_category(metrics, MetricCategory.PRIMARY):
         if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
@@ -693,9 +690,7 @@ def _html_spectrum(metrics: list[MetricDisplay]) -> str:
 
 def _html_radar(metrics: list[MetricDisplay]) -> str:
     radar_metrics = []
-    for metric in metrics:
-        if metric.category is not MetricCategory.PRIMARY:
-            continue
+    for metric in metrics_by_category(metrics, MetricCategory.PRIMARY):
         if not metric.classification or metric.value is None:
             continue
         for rng in ALL_RANGES:
