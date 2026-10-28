@@ -63,8 +63,10 @@
   }
 
   /* — Field: a number input with its unit inside — */
+  /* One column as wide as the field, so a number input's intrinsic width cannot widen it. */
   .va-field {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1-5);
   }
   .va-field__label {
