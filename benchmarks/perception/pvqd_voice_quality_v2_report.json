@@ -1,6 +1,38 @@
 {
   "artifact": {
     "evidence_status": "externally_validated",
+    "experimental_method_versions": {
+      "corrected_h1_h2_db": [
+        "3"
+      ],
+      "formants.formant_dispersion_hz": [
+        "3"
+      ],
+      "formants.per_vowel.aggregate.f1_median": [
+        "6"
+      ],
+      "formants.per_vowel.aggregate.f2_median": [
+        "6"
+      ],
+      "formants.per_vowel.aggregate.f3_median": [
+        "6"
+      ],
+      "formants.per_vowel.evidence.mean_stability": [
+        "4"
+      ],
+      "formants.per_vowel.evidence.segment_count": [
+        "4"
+      ],
+      "formants.per_vowel.evidence.vowel_class_count": [
+        "4"
+      ],
+      "formants.vtl_cm": [
+        "3"
+      ],
+      "h1_a3_db": [
+        "3"
+      ]
+    },
     "feature_schema_version": "perception-feature-vector-v2",
     "file_count": 296,
     "method_versions": {
@@ -275,7 +307,7 @@
     },
     "model_name": "pvqd-voice-quality",
     "model_version": "pvqd-perception-v2",
-    "schema_version": "pvqd-voice-quality-artifact-v1",
+    "schema_version": "pvqd-voice-quality-artifact-v2",
     "target_mae": {
       "cape_v_breathiness": 11.940589337255041,
       "cape_v_roughness": 8.71082292673404,
@@ -639,6 +671,38 @@
     }
   },
   "evidence_status": "externally_validated",
+  "experimental_method_versions": {
+    "corrected_h1_h2_db": [
+      "3"
+    ],
+    "formants.formant_dispersion_hz": [
+      "3"
+    ],
+    "formants.per_vowel.aggregate.f1_median": [
+      "6"
+    ],
+    "formants.per_vowel.aggregate.f2_median": [
+      "6"
+    ],
+    "formants.per_vowel.aggregate.f3_median": [
+      "6"
+    ],
+    "formants.per_vowel.evidence.mean_stability": [
+      "4"
+    ],
+    "formants.per_vowel.evidence.segment_count": [
+      "4"
+    ],
+    "formants.per_vowel.evidence.vowel_class_count": [
+      "4"
+    ],
+    "formants.vtl_cm": [
+      "3"
+    ],
+    "h1_a3_db": [
+      "3"
+    ]
+  },
   "feature_schema_version": "perception-feature-vector-v2",
   "file_count": 296,
   "gates": {
@@ -973,7 +1037,7 @@
   },
   "model_name": "pvqd-voice-quality",
   "model_version": "pvqd-perception-v2",
-  "schema_version": "pvqd-voice-quality-perception-v2",
+  "schema_version": "pvqd-voice-quality-perception-v3",
   "target_names": [
     "cape_v_severity",
     "cape_v_roughness",

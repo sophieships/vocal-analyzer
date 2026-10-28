@@ -103,11 +103,12 @@ whole-recording method 5 so comparisons that read the nested aggregate can
 identify the estimator change.
 
 The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
-and per-vowel methods. Its existing compatibility check marks predictions
-unavailable with `incompatible_model` after an expanded-order search. This
-omits its four CAPE-V predictions (severity, roughness, breathiness and strain)
-until a model is validated for the new input methods. Ordinary corridor
-analyses retain their prior model compatibility.
+and per-vowel methods and lists the expanded-order versions as
+`experimental_method_versions` (#1128). After an expanded-order search its four
+CAPE-V predictions (severity, roughness, breathiness and strain) carry the
+experimental evidence status, because no rated recording was measured with the
+expanded search (`docs/validation.md`). Ordinary corridor analyses retain their
+prior model compatibility.
 
 ## Stored provenance
 
