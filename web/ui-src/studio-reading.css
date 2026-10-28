@@ -74,16 +74,19 @@
     }
   }
   /* Phone (#900 item 7, STUDIO.md "Phone reading"): the name is in the header, so the title row
-     shows the date as a caption. The date, the headline and the provenance stand 8 px apart, and
-     the hero rows, the Reference ranges switch and the quality notes 16 px. A hero scale draws
-     the Standing geometry in its 48 px track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge
+     shows the date as a caption, straight under the header. The date, the headline, the
+     provenance and the three hero rows stand 8 px apart, so all three scales end above the docked
+     player; the Reference ranges switch and the quality notes stand 16 px. A hero scale draws the
+     Standing geometry in its 48 px track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge
      numbers; the reference words are in the honesty line, not under the scale. */
   @media (max-width: 639px) {
     .va-reading {
       gap: var(--space-2);
-      padding-top: var(--space-2);
+      padding-top: 0;
     }
-    .va-reading__heroes,
+    .va-reading__heroes {
+      gap: var(--space-2);
+    }
     .va-reading__references,
     .va-reading__quality {
       margin-top: var(--space-2);
