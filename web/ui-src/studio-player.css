@@ -204,6 +204,10 @@
     color: var(--text-2);
     font: var(--text-caption);
   }
+  /* The note quotes a transcript word, which can be longer than the card is wide. */
+  .va-phrase__note {
+    overflow-wrap: anywhere;
+  }
   .va-phrase__share {
     color: var(--text-2);
     font: var(--text-caption);
@@ -234,8 +238,10 @@
     padding: var(--space-6) 0;
     color: var(--text-1);
   }
+  /* A word with no break opportunity, longer than the column, wraps inside the column. */
   .va-transcript__text {
     max-width: 65ch;
+    overflow-wrap: anywhere;
     color: var(--text-2);
     font: var(--text-body);
   }
