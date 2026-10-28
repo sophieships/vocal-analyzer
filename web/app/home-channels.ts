@@ -1,6 +1,8 @@
 import * as D from './descriptors';
 import type * as M from './home-math';
-import { bandStatus, type BandStatus } from './band-status';
+import { bandReading, bandStatus, bandStatusText, type BandStatus } from './band-status';
+import type { BandReading, Range } from './components/status-pill';
+import type { HomeMetric, MetricRead } from './home-logic';
 import * as SL from './settings-logic';
 import type { Contracts } from './application/contracts';
 
@@ -68,11 +70,40 @@ export function channelDisplay(channel: Channel, value: number | null | undefine
 // from the values the tile shows, because vocal-tract length in cm runs
 // opposite to Hz (a reading over the Hz band is under the cm band). null when
 // there is no reading or no band to measure against.
-export function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>): BandStatus | null {
+export function channelStatus(channel: Channel, rawValue: number | null | undefined, rawBand: M.Range | null, d: ChannelReading, margins: NonNullable<Contracts['SessionList']['near_margins']>, tolerance?: number | null): BandStatus | null {
   if (!channel.target || !rawBand || !d.band) return null;
-  var status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target]);
+  var status = bandStatus(channel.target, rawValue, { low: rawBand[0], high: rawBand[1] }, margins[channel.target], tolerance);
   if (!status || status.state === "in") return status;
   var shown = bandStatus(channel.target, d.value, { low: d.band[0], high: d.band[1] });
   if (!shown || shown.side === null) return status;
   return { state: status.state, side: shown.side, distance: shown.distance };
+}
+
+/** One headline metric read for a band-scale and the headline: the band and reading in the canonical unit, the read in the unit shown. */
+export interface ChannelRead { read: MetricRead; band: Range | null; reading: BandReading }
+
+/**
+ * Reads the headline metric `key` (f0, formant_dispersion or pitch_expressiveness) against its
+ * band. Home's standings and Studio's hero scales word it the same way; `tolerance` adds the
+ * band-edge state and `approx` (low confidence) puts "about" before the distance.
+ */
+export function channelRead(
+  key: string, raw: number | null, prior: number | null, targets: NonNullable<Contracts['SessionList']['targets']>,
+  margins: NonNullable<Contracts['SessionList']['near_margins']>, resonanceUnit: string,
+  opts: { tolerance?: number | null; approx?: boolean } = {},
+): ChannelRead {
+  var channel = CHANNEL_DISPLAY[key];
+  var metric = channel.target as HomeMetric;
+  var rawBand = channelBand(channel, targets);
+  var shown = channelDisplay(channel, raw, rawBand, resonanceUnit);
+  var status = channelStatus(channel, raw, rawBand, shown, margins, opts.tolerance);
+  var band = rawBand ? { low: rawBand[0], high: rawBand[1] } : null;
+  var reading = bandReading(metric, raw, band, channel.unit, { marginSt: margins[metric], tolerance: opts.tolerance, approx: opts.approx });
+  if (status) reading.text = bandStatusText(status, shown.unit, opts.approx);
+  var read: MetricRead = {
+    metric: metric, unit: shown.unit, status: status, value: shown.value ?? null,
+    prior: prior == null ? null : channelDisplay(channel, prior, rawBand, resonanceUnit).value ?? null,
+    band: shown.band ? { low: shown.band[0], high: shown.band[1] } : null,
+  };
+  return { read: read, band: band, reading: reading };
 }
