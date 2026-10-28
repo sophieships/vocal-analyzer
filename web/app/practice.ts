@@ -16,11 +16,12 @@ import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, reset
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, takeLoadFailed, updateProvenance } from './practice/goal-bands';
 import type { PracticeSurface } from './practice/surface';
-import { announceReadout, liveOpts, makeGauge, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
+import { announceReadout, liveOpts, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
+import { rebuildGauges, setGauges, syncGaugePicker } from './practice/gauge-panel';
 import { createTakeFigures } from './practice/take-figures';
 import { startupStatus, watchSavedAnalysis } from './practice/saved-analysis';
 import * as SP from './session-plan-logic';
-import { prefs as P, type Preferences } from './prefs';
+import { prefs as P } from './prefs';
 import { el, errorMessage, recordingDownloadButton, setClass, setText, svgEl } from './shared/dom-helpers';
 import { confirmRuntimeDownload } from './runtime-consent';
 import { pageOutline } from './page-outline';
@@ -34,7 +35,7 @@ import { stopIcon } from './practice/icons';
 import { takeActivity } from './take-activity';
 import type { PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
-import { GAUGE_CHOICES, practiceLayoutBlocks } from './practice/layout-choices';
+import { GAUGE_CHOICES } from './practice/layout-choices';
 import { createGaugeDefs, RES_MAX, RES_MIN } from './practice/gauge-defs';
 
 const view = document.getElementById("practice-view")!;
@@ -114,7 +115,6 @@ const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFad
   endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
 const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
   confirmDownload: confirmPracticeDownload, updateExerciseInfo, applyActiveStage });
-const surface: PracticeSurface = { state, ui, targetSketch, setStatus };
 
 async function freezeTake() {
   const generation = ++takeGeneration;
@@ -193,70 +193,7 @@ var GAUGE_DEFS = createGaugeDefs({
   state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay, dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
-
-// ── gauges ──────────────────────────────────────────────────────────────────
-function rebuildGauges() {
-  if (!ui.gaugesRow) return;
-  state.gauges = state.gaugeFields
-    .filter(function (f) { return GAUGE_DEFS[f]; })
-    .map(function (f) { return makeGauge(GAUGE_DEFS[f], state); });
-  while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
-  ui.gaugesRow.className = "w-full grid gap-8 justify-items-center "
-    + (state.gauges.length > 1 ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1");
-  state.gauges.forEach(function (g) {
-    ui.gaugesRow.appendChild(g.root);
-    g.updateBand();
-    g.renderIdle(state.running ? "Listening" : "Ready");
-  });
-  syncGaugePicker();
-}
-
-function syncGaugePicker() {
-  if (!ui.gaugeButtons) return;
-  GAUGE_CHOICES.forEach(function (choice) {
-    var btn = ui.gaugeButtons[choice.key];
-    var on = choice.fields.join(",") === state.gaugeFields.join(",");
-    btn.classList.toggle("on", on);
-    btn.setAttribute("aria-pressed", on ? "true" : "false");
-  });
-}
-
-// Persist the gauge choice as the ring block's fields in the practice
-// layout (catalog-validated server side). Optimistic: the prefs store
-// notifies subscribers immediately and reverts on failure.
-function setGauges(fields: string[]) {
-  if (fields.join(",") === state.gaugeFields.join(",")) return;
-  var prefs = P && P.get ? P.get() : null;
-  var blocks = practiceLayoutBlocks(prefs);
-  var hasRing = blocks.some(function (b) { return b.type === "ring"; });
-  if (!hasRing) blocks.push({ id: "ring", type: "ring" });
-  blocks = blocks.map(function (b) {
-    return b.type === "ring" ? { id: b.id, type: b.type, fields: fields.slice() } : b;
-  });
-  if (P && P.patch) {
-    var optimistic: Preferences | null = null;
-    if (prefs) {
-      optimistic = structuredClone(prefs);
-      optimistic.layout = optimistic.layout || {};
-      optimistic.layout.practice = blocks;
-    } else {
-      // The prefs GET hasn't resolved yet, so there is nothing to clone for
-      // an optimistic store update — apply the click locally so it lands,
-      // and still PATCH so it persists (the server response reconciles the
-      // store; the old prefs-loaded-only branch silently dropped the click
-      // and the late GET stomped the gauges back).
-      state.gaugeFields = fields.slice();
-      rebuildGauges();
-    }
-    P.patch({ layout: { practice: blocks } }, optimistic).catch(function (err) {
-      console.warn("Practice gauge choice failed to save", err);
-      setStatus("Couldn't save the gauge choice.");
-    });
-    return; // the subscription applies (and on failure reverts) the change
-  }
-  state.gaugeFields = fields.slice();
-  rebuildGauges();
-}
+const surface: PracticeSurface = { state, ui, gaugeDefs: GAUGE_DEFS, targetSketch, setStatus };
 
 // The active stage's kind, or null in free practice. This is what a saved
 // record carries as stage_kind — machine-only, so a free-practice take
@@ -382,7 +319,7 @@ function build() {
   ui.gaugePicker = el("div", { class: "seg", attrs: { role: "group", "aria-label": "Live gauges" } });
   GAUGE_CHOICES.forEach(function (choice) {
     var btn = el("button", { text: choice.label, attrs: { type: "button", "aria-pressed": "false" },
-      on: { click: function () { setGauges(choice.fields); } } });
+      on: { click: function () { setGauges(surface, choice.fields); } } });
     ui.gaugeButtons[choice.key] = btn;
     ui.gaugePicker.appendChild(btn);
   });
@@ -677,7 +614,7 @@ function build() {
   registry.build(slots, state, { syncTransport, reloadExercises: reloadExercisesAfterTake, applyFeedbackMode });
   placeForLayout();
   if (phoneLayout) phoneLayout.addEventListener("change", placeForLayout);
-  rebuildGauges();
+  rebuildGauges(surface);
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
 
@@ -1667,11 +1604,11 @@ if (P && P.subscribe) {
     }
     var fields = L.gaugeFields(prefs && prefs.layout ? prefs.layout.practice : null);
     if (fields.join(",") === state.gaugeFields.join(",")) {
-      syncGaugePicker();
+      syncGaugePicker(state, ui);
       return;
     }
     state.gaugeFields = fields;
-    rebuildGauges();
+    rebuildGauges(surface);
   });
 }
 if (isActive()) activate();
