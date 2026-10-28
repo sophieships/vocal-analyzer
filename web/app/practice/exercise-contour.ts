@@ -54,11 +54,13 @@ export function resetExerciseContour(state: PracticeState, ui: PracticeUI, exerc
   ui.contourTarget.setAttribute("d", band
     ? L.bandPath(band, range.min, range.max, CONTOUR_W, CONTOUR_H)
     : L.contourPath(exercise.targets, exercise.duration_s, range.min, range.max, CONTOUR_W, CONTOUR_H));
-  ui.contourTarget.setAttribute("fill", band ? "color-mix(in srgb, var(--fog-2) 20%, transparent)" : "none");
+  // The band fills like the live gauge's contour ribbon: a neutral, never a metric hue.
+  ui.contourTarget.setAttribute("fill", band ? "color-mix(in srgb, var(--text-1) 9%, transparent)" : "none");
   // The line's wide stroke would reach past the band's edges, which are the scored edges.
   ui.contourTarget.setAttribute("stroke-opacity", band ? "0" : "1");
   ui.contourTrace.setAttribute("d", "");
   ui.contourDot.setAttribute("visibility", "hidden");
+  ui.contourStrip.setAttribute("data-metric", exercise.metric === "formant_dispersion_hz" ? "resonance" : "pitch");
   ui.contourLabel.textContent = exercise.title + (band ? " target band" : " contour");
   ui.contourPct.textContent = band ? "" : "—";
   ui.contourStrip.style.display = exerciseHasContour(exercise) ? "" : "none";

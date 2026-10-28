@@ -93,16 +93,16 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ] });
   // Live exercise-contour strip: the target contour (neutral) with the observed trace on the
   // same exercise-time axis, and the running on-contour percentage. Shown only for an exercise
-  // that has a contour; driven by packet.exercise.
-  ui.contourLabel = el("span", { class: "text-fog2 text-[.62rem] font-700 uppercase tracking-wider", text: "" });
-  ui.contourPct = el("span", { class: "mono text-sm font-700", style: "color:var(--chalk)", text: "—" });
-  ui.contourTarget = svgEl("path", { fill: "none", stroke: "var(--fog-2)", "stroke-width": "6", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourTrace = svgEl("path", { fill: "none", stroke: "var(--amber-ink)", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", d: "" });
-  ui.contourDot = svgEl("circle", { r: "4", fill: "var(--amber-ink)", cx: "0", cy: "0", visibility: "hidden" });
-  var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "w-full", preserveAspectRatio: "none", style: "height:64px" });
+  // that has a contour; driven by packet.exercise. The trace takes the exercise metric's hue.
+  ui.contourLabel = el("span", { class: "va-contour-strip__label", text: "" });
+  ui.contourPct = el("span", { class: "va-contour-strip__value", text: "—" });
+  ui.contourTarget = svgEl("path", { class: "va-contour-strip__target", fill: "none", d: "" });
+  ui.contourTrace = svgEl("path", { class: "va-contour-strip__trace", d: "" });
+  ui.contourDot = svgEl("circle", { class: "va-contour-strip__dot", r: "4", cx: "0", cy: "0", visibility: "hidden" });
+  var contourSvg = svgEl("svg", { viewBox: "0 0 " + CONTOUR_W + " " + CONTOUR_H, class: "va-contour-strip__plot", preserveAspectRatio: "none", "aria-hidden": "true" });
   contourSvg.append(ui.contourTarget, ui.contourTrace, ui.contourDot);
-  ui.contourStrip = el("div", { class: "contour-strip rule pt-4 mt-4 w-full", attrs: { "data-block": "exercise_contour" }, style: "display:none", children: [
-    el("div", { class: "flex items-center justify-between mb-2", children: [ui.contourLabel, ui.contourPct] }),
+  ui.contourStrip = el("div", { class: "va-contour-strip", attrs: { "data-block": "exercise_contour", "data-metric": "pitch" }, style: "display:none", children: [
+    el("div", { class: "va-contour-strip__head", children: [ui.contourLabel, ui.contourPct] }),
     contourSvg,
   ] });
   // The gauges live inside a zone CSS can dim (Glance) or hide (Blind); the tallies keep
