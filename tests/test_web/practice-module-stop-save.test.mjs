@@ -65,8 +65,7 @@ test('the rating reveal keeps a stopped module\'s fields null in the take log', 
   await c.activate();
   await c.start();
   await c.stop('held-reveal');
-  await c.click(c.hooks.ui.ratingDots[2]);
-  await c.click(c.hooks.ui.showResultsBtn);
+  await c.click(c.hooks.ui.ratingRadios[2]);
   const held = await storedTake(c.window, c.hooks.state.take.record_id);
 
   assert.equal(held.practice.self_rating, 3);
@@ -83,8 +82,7 @@ test('a module that stops after the rating keeps the rating in the take log and 
   await c.activate();
   await c.start();
   await c.stop('held-rated');
-  await c.click(c.hooks.ui.ratingDots[2]);
-  await c.click(c.hooks.ui.showResultsBtn);
+  await c.click(c.hooks.ui.ratingRadios[2]);
   records.resolve({ items: [] });
   await drain();
   const held = await storedTake(c.window, c.hooks.state.take.record_id);
@@ -124,7 +122,7 @@ test('a stopped module that named fields the host sets on the record leaves them
   await c.start();
   await c.stop('held-host-keys');
   const recordId = c.hooks.state.take.record_id;
-  await c.click(c.hooks.ui.ratingDots[2]);
+  await c.click(c.hooks.ui.ratingRadios[2]);
   await c.click(c.hooks.ui.saveBtn);
 
   assert.equal(c.creates.length, 1);
@@ -148,8 +146,7 @@ test('a module that stops while the rating is written keeps the rating in the ta
   await c.activate();
   await c.start();
   await c.stop('held-rating-write');
-  await c.click(c.hooks.ui.ratingDots[2]);
-  c.hooks.ui.showResultsBtn.click();
+  c.hooks.ui.ratingRadios[2].click();
   records.resolve({ items: [] });
   await drain();
   const held = await storedTake(c.window, c.hooks.state.take.record_id);
@@ -178,7 +175,7 @@ for (const action of ['Save', 'Discard']) {
     c.M.TakeLog.prototype.update = async function (...args) {
       try { return await update.apply(this, args); } catch (error) { await drain(); throw error; }
     };
-    await c.click(action === 'Save' ? c.hooks.ui.saveBtn : c.hooks.ui.discardBtn);
+    await (action === 'Save' ? c.click(c.hooks.ui.saveBtn) : c.discard());
     await drain();
 
     assert.equal(c.hooks.ui.status.textContent, action === 'Save' ? 'Saved to your practice log.' : 'Stopped.');

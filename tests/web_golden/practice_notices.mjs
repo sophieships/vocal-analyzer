@@ -18,7 +18,7 @@ export function notices(ctx) {
 }
 
 // The recap and interruption action bar: each button as [label, kind].
-export const actionBar = (ctx) => [...ctx.window.document.querySelectorAll(".va-action-bar button")].map(buttonKind);
+export const actionBar = (ctx) => [...ctx.window.document.querySelectorAll(".va-action-bar:not(.va-action-bar--recap) button")].map(buttonKind);
 
 // The transport circle's label: Start, Stop, or Try again after a problem.
 export const circle = (ctx) => text(ctx.ui.transport.root.querySelector(".va-transport__label"));

@@ -37,15 +37,13 @@ import {
   gauges,
   lastRecord,
   guidedBodies,
-  synthesisCapabilities,
-  sketchResult,
-  playing,
-  sketchView,
   warnLogs,
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
 import { GAUGE_CASES } from "./practice_flow_gauge_cases.mjs";
 import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
+import { HEAR_TARGET_CASES } from "./practice_flow_hear_target_cases.mjs";
+import { RUNNING_CASES } from "./practice_flow_running_cases.mjs";
 import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
@@ -56,6 +54,8 @@ const CASES = {
   ...EXERCISE_CASES,
   ...GAUGE_CASES,
   ...GOAL_CASES,
+  ...HEAR_TARGET_CASES,
+  ...RUNNING_CASES,
   ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
   ...VOICING_CASES,
@@ -183,7 +183,7 @@ const CASES = {
     // 5 s of voice in a 30 s take.
     await ctx.takeToRecap({ jobId: "job-1", seconds: 30 });
     const silent = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200, 200], { input: { clipping_fraction: 0.06 } });
     ctx.clock.now += 5_000;
@@ -191,7 +191,7 @@ const CASES = {
     ctx.client.cb.onStopped("job-2");
     await drain();
     const clipped = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await ctx.takeToRecap({ jobId: "job-3", seconds: 5 });
     const fine = snapshot(ctx);
     return { silent, clipped, fine };
@@ -399,7 +399,7 @@ const CASES = {
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
     const recap = snapshot(ctx);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     return { midTake, afterSinging, recap, afterDiscard: snapshot(ctx) };
   },
 
@@ -508,36 +508,22 @@ const CASES = {
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
     const afterSave = label();
-    // An empty take (no voiced audio) dismissed with Discard keeps the rung.
+    // An empty take (no voiced audio) is discarded on its own and keeps the rung.
     await ctx.startTake();
     ctx.clock.now += 3_000;
     await ctx.click(ctx.ui.transportBtn);
     ctx.client.cb.onStopped("job-2");
     await drain();
     const emptySaveShown = shown(ctx.ui.saveBtn);
-    await ctx.click(ctx.ui.discardBtn);
     const afterEmptyDiscard = label();
     // Discarding a real take keeps the rung, so the user can do it again.
     await ctx.takeToRecap({ jobId: "job-3", seconds: 10, f0s: [200, 200, 200, 200, 200] });
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     const afterRealDiscard = label();
-    // Try again on a mostly silent take keeps the rung and starts a new take.
-    await ctx.takeToRecap({ jobId: "job-6", seconds: 30, f0s: [200, 200, 200, 200, 200] });
-    const clientsBeforeRetry = ctx.clients.length;
-    await ctx.click(ctx.ui.tryAgainBtn);
-    await drain();
-    const afterTryAgain = {
-      label: label(), newTake: ctx.clients.length === clientsBeforeRetry + 1,
-      deleted: ctx.callsOf("deleteSession").map((call) => call[0]),
-    };
-    ctx.client.cb.onStarted({});
-    await ctx.sing([200, 200, 200, 200, 200]);
-    ctx.clock.now += 10_000;
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-7");
-    await drain();
+    // The next saved take moves on from the rung the discards kept.
+    await ctx.takeToRecap({ jobId: "job-7", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
-    const afterSaveAfterRetry = label();
+    const afterSaveAfterDiscards = label();
     // Finish the remaining rungs.
     await ctx.takeToRecap({ jobId: "job-4", seconds: 10, f0s: [200, 200, 200, 200, 200] });
     await ctx.click(ctx.ui.saveBtn);
@@ -549,7 +535,7 @@ const CASES = {
       running, recapLocked, labelAfterLockedClick, labelAfterRecapPick, afterSave,
       record: { stage_kind: record.stage_kind, plan_id: record.plan_id,
         exercise_id: record.exercise_id, self_rating: record.self_rating },
-      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterTryAgain, afterSaveAfterRetry,
+      emptySaveShown, afterEmptyDiscard, afterRealDiscard, afterSaveAfterDiscards,
       completeContext: context, completeEntryTitle: text(ctx.ui.sessionEntryTitle),
     };
   },
@@ -563,169 +549,6 @@ const CASES = {
     ctx.client.cb.onPacket(voiced(230, { frame: { reasons: ["live_preview", "pitch_ambiguous"] } }));
     await drain();
     return { before, afterAmbiguous: gauges(ctx)[0].numeral };
-  },
-
-  async hear_the_target_renders_each_vowel_and_locks_during_a_take() {
-    const released = [];
-    let renders = 0;
-    const ctx = await boot({ ops: {
-      getCapabilities: synthesisCapabilities,
-      synthesizeSketch: () => {
-        renders += 1;
-        return Promise.resolve(sketchResult(`blob:sketch-${renders}`, released));
-      },
-    } });
-    const idle = sketchView(ctx);
-    await ctx.click(ctx.ui.sketchButtons.i);
-    const ee = sketchView(ctx);
-    // A reference already playing when Start is pressed stops.
-    playing(ctx.ui.sketchAudio);
-    await ctx.click(ctx.ui.transportBtn);
-    const starting = { ...sketchView(ctx), paused: ctx.ui.sketchAudio.paused };
-    ctx.client.cb.onStarted({});
-    await drain();
-    const running = sketchView(ctx);
-    await ctx.click(ctx.ui.transportBtn);
-    const finishing = sketchView(ctx);
-    ctx.client.cb.onStopped("job-1");
-    await drain();
-    return {
-      idle, ee, starting, running, finishing, recap: sketchView(ctx),
-      released, requests: ctx.callsOf("synthesizeSketch"),
-    };
-  },
-
-  // The browser build: the sketch renders on opening Practice only when the runtime is
-  // installed; otherwise, or after the runtime was removed, a vowel press asks first.
-  async hear_the_target_asks_before_the_browser_runtime_downloads() {
-    const run = async (installed) => {
-      let renders = 0;
-      const device = { runtimeInstalled: async () => installed.now, runtimeDownloadSize: async () => (installed.now ? 0 : 22_400_000) };
-      const ctx = await boot({
-        application: async (M) => { M.installDevice(device); return M.application; },
-        ops: {
-          getCapabilities: synthesisCapabilities,
-          synthesizeSketch: () => { renders += 1; return Promise.resolve(sketchResult(`blob:sketch-${renders}`, [])); },
-        },
-      });
-      await drain();
-      const notice = () => ctx.window.document.querySelector('[aria-label="Analysis runtime download"]');
-      const view = () => ({ ...sketchView(ctx), notice: notice() !== null, requests: ctx.callsOf("synthesizeSketch").length });
-      return { ctx, notice, view };
-    };
-
-    const fresh = await run({ now: false });
-    const freshOpened = fresh.view();
-    await fresh.ctx.click(fresh.ctx.ui.sketchButtons.i);
-    const freshAsked = fresh.view();
-    await fresh.ctx.click([...fresh.notice().querySelectorAll("button")].find((b) => b.textContent === "Download and hear the target"));
-    await drain();
-    const freshAgreed = fresh.view();
-
-    const installed = { now: true };
-    const kept = await run(installed);
-    const installedOpened = kept.view();
-    installed.now = false; // Settings removed the runtime.
-    await kept.ctx.click(kept.ctx.ui.sketchButtons.u);
-    const afterRemoval = kept.view();
-
-    // Opened without the runtime, installed from Settings, then back to Practice.
-    const later = { now: false };
-    const returning = await run(later);
-    const beforeInstall = returning.view();
-    later.now = true;
-    await returning.ctx.navigate("home");
-    await returning.ctx.navigate("practice");
-    await drain();
-    const installedFromSettings = returning.view();
-    return { freshOpened, freshAsked, freshAgreed, installedOpened, afterRemoval, beforeInstall, installedFromSettings };
-  },
-
-  async hear_the_target_drops_a_render_pending_at_start() {
-    const pending = [];
-    const released = [];
-    const ctx = await boot({ ops: {
-      getCapabilities: synthesisCapabilities,
-      synthesizeSketch: () => {
-        const reply = deferred();
-        pending.push(reply);
-        return reply.promise;
-      },
-    } });
-    await ctx.click(ctx.ui.transportBtn);
-    pending[0].resolve(sketchResult("blob:stale", released));
-    await drain();
-    const duringTake = { src: ctx.ui.sketchAudio.getAttribute("src"), released: [...released] };
-    ctx.client.cb.onStarted({});
-    await drain();
-    await ctx.click(ctx.ui.transportBtn);
-    ctx.client.cb.onStopped("job-1");
-    await drain();
-    const requestsAfterTake = pending.length;
-    pending[1].resolve(sketchResult("blob:fresh", released));
-    await drain();
-    return { duringTake, requestsAfterTake, afterTake: ctx.ui.sketchAudio.getAttribute("src") };
-  },
-
-  async hear_the_target_without_synthesis_or_a_band() {
-    const plain = await boot();
-    const withoutSynthesis = { shown: shown(plain.ui.sketchBlock), requests: plain.callsOf("synthesizeSketch").length };
-
-    const sessions = defaultBootBodies().sessions;
-    const bandless = await boot({
-      bodies: { sessions: { ...sessions, targets: { pitch: sessions.targets.pitch } } },
-      ops: { getCapabilities: synthesisCapabilities, synthesizeSketch: () => new Promise(() => {}) },
-    });
-    const missingBand = { shown: shown(bandless.ui.sketchBlock), requests: bandless.callsOf("synthesizeSketch").length };
-    await bandless.click(bandless.ui.transportBtn);
-    const missingBandDuringTake = shown(bandless.ui.sketchBlock);
-
-    // The server answers synthesis_unavailable when the renderer is missing
-    // although the capability said otherwise; the block goes away.
-    const reply = deferred();
-    const refused = await boot({
-      ops: { getCapabilities: synthesisCapabilities, synthesizeSketch: () => reply.promise },
-    });
-    const beforeRefusal = shown(refused.ui.sketchBlock);
-    reply.reject(new refused.M.ApplicationError("synthesis_unavailable", "klattwerk is unavailable", 503));
-    await drain();
-    const afterRefusal = shown(refused.ui.sketchBlock);
-    // /config still lists the renderer on the next visit; the refusal holds.
-    await refused.navigate("home");
-    await refused.navigate("practice");
-    await drain();
-    return {
-      withoutSynthesis, missingBand, missingBandDuringTake, beforeRefusal, afterRefusal,
-      afterRevisit: { shown: shown(refused.ui.sketchBlock), requests: refused.callsOf("synthesizeSketch").length },
-      refusalWarnings: warnLogs(refused),
-    };
-  },
-
-  async hear_the_target_reports_a_failed_render_once() {
-    const released = [];
-    let renders = 0;
-    const ctx = await boot({ ops: {
-      getCapabilities: synthesisCapabilities,
-      // "ah" renders; every later request fails.
-      synthesizeSketch: () => {
-        renders += 1;
-        return renders === 1
-          ? Promise.resolve(sketchResult("blob:ah", released))
-          : Promise.reject(new Error("render failed"));
-      },
-    } });
-    await drain();
-    playing(ctx.ui.sketchAudio);
-    await ctx.click(ctx.ui.sketchButtons.i);
-    await drain();
-    const afterFailure = {
-      renders, note: text(ctx.ui.sketchNote), playerShown: shown(ctx.ui.sketchAudio),
-      src: ctx.ui.sketchAudio.getAttribute("src"), paused: ctx.ui.sketchAudio.paused, released: [...released],
-    };
-    // Picking a vowel asks again.
-    await ctx.click(ctx.ui.sketchButtons.i);
-    await drain();
-    return { afterFailure, rendersAfterPick: renders };
   },
 
   async unchanged_live_repaint_writes_nothing() {

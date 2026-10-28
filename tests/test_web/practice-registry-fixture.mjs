@@ -110,6 +110,11 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   return {
     window, M, hooks, clients, creates, deletes, submits, bodies, clock, phone, click, warnings, errors, saves,
     analysis: () => analysis,
+    // Discard the recap's take: Discard, then the Confirm sheet's Discard the take.
+    async discard() {
+      await click(hooks.ui.discardBtn);
+      await click(confirmButton(window, 'Discard the take'));
+    },
     expectModuleError(id) { expectedModuleErrors.push(id); },
     async activate() { M.practice.activate(); await drain(); },
     chooseMetric: label => chooseOption(window, hooks.ui.metricChip, label, click),
@@ -163,4 +168,11 @@ export function alertsAdded(c) {
   const observer = new c.window.MutationObserver(record);
   observer.observe(c.window.document, { childList: true, subtree: true });
   return () => { record(observer.takeRecords()); return texts; };
+}
+
+/** The open Confirm sheet's button named `label`. */
+export function confirmButton(window, label) {
+  const button = [...window.document.querySelectorAll('.va-confirm button')].find(node => node.textContent === label);
+  if (!button) throw new Error(`no "${label}" in an open Confirm sheet`);
+  return button;
 }

@@ -9,7 +9,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - The body is one of: a progress bar (only when there is a number), a short list (grouped warnings, what works offline) or a player (a recovered take).
   - At most two actions, the recovering one first.
   - Desktop puts the actions in the end column. A phone always puts them under the text, left-aligned.
-- **UndoBar** whenever the person's own things are removed: recordings, takes, recaps, recovered takes, references, stray files, layouts. It acts at once, and the bar takes the removed thing's place for 8 s. Deletion is deferred until the bar ends, which is what makes undo possible even for audio that was never saved.
+- **UndoBar** whenever the person's own things are removed: recordings, takes, recovered takes, references, stray files, layouts. It acts at once, and the bar takes the removed thing's place for 8 s. Deletion is deferred until the bar ends, which is what makes undo possible even for audio that was never saved.
   - One bar at a time: a second removal commits the first.
   - The timer pauses while the bar has focus or hover.
   - Leaving the screen commits the deletion.
@@ -46,7 +46,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - If the download fails: "The download stopped at 18 of 42 MB", Try again.
 - **Take recovery:**
   - A warning notice at the top of Practice. Its body is the take: play, a waveform, the duration and a download icon. Actions: Save and analyze / Discard.
-  - Discard acts at once with undo, the same as Practice's recap discard. No question first.
+  - Discard acts at once with undo. No question first.
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
   - Home shows a pointer notice with Review it.
 - **Microphone:**
@@ -58,8 +58,8 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Offline (browser build):** "You're offline" appears once, listing what still works (Practice, analyzing, Home, Studio, Settings, backups) and what waits (updates, Read more links). After "Got it", an "Offline" chip stays in the header and reopens the notice. With no runtime downloaded yet, uploads queue as "waits for a connection".
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**
-  - Undo for: delete recording, delete practice take, discard recap, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
-  - ConfirmSheet for: remove the current runtime, and restore a backup (followed by an undo, SETTINGS.md).
+  - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
+  - ConfirmSheet for: remove the current runtime, restore a backup (followed by an undo, SETTINGS.md), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; PRACTICE.md decision 11). The take's audio exists nowhere else, so it asks first.
   - Delete lives in an always-visible ⋯ menu: an action sheet on phones, an anchored popover on desktop.
 - **Empty states** sit where the content will be.
   - Home first visit (Home's copy): "Start with one short recording", with Record a reading / Upload a recording, and the bands drawn with no dot plus "Change profile".
@@ -97,7 +97,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - *Does every error say what happened and what to do, without apologising?* No apologies anywhere, but two errors failed:
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
-- *Is undo available wherever something is deleted?* Not for a never-saved recovered take, which asked first. Practice already uses undo for the same kind of unsaved audio (recap discard), so the recovered take now uses undo too. Layout reset is per page with undo. The only remaining confirm is removing the runtime — not the person's data.
+- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). Layout reset is per page with undo. The other confirms are removing the runtime and restoring a backup.
 - *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behaviour now joins Practice's decision to the shell.
 
 ## 8. Open items

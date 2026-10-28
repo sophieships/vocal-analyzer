@@ -35,7 +35,7 @@ async function contourTakeThenResonanceTarget(exerciseId) {
   });
   await drain();
   const contourStats = await stopAndReadStats(ctx, "job-1");
-  await ctx.click(ctx.ui.discardBtn);
+  await ctx.discard();
   await ctx.pick("resonance-target");
   await ctx.startTake();
   [1100, 1110, 1090].forEach((hz) => {
@@ -87,7 +87,7 @@ export const EXERCISE_CASES = {
     await ctx.click(ctx.ui.skipRatingBtn);
     const headline = text(ctx.ui.summaryHeadline);
     const stats = recapNumbers(ctx.ui);
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await take("job-2");
     return { headlineBeforeRating, headline, stats, nextHeadline: text(ctx.ui.summaryHeadline) };
   },
@@ -110,7 +110,7 @@ export const EXERCISE_CASES = {
     });
     await drain();
     const stairStats = await stopAndReadStats(ctx, "job-1");
-    await ctx.click(ctx.ui.discardBtn);
+    await ctx.discard();
     await drain();
     await ctx.pick("resonance-target");
     await ctx.startTake();

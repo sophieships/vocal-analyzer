@@ -10,13 +10,13 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 2. **Trace and gauge are one object.** Time runs left to right on the pitch axis, and the marker is the right-hand end of the last 8 s. "Now" sits at 86 % of the width in free practice. In contour exercises it sits at 62 %, so the next 3 s of the target path show ahead of the marker. Outside the band, a 3 px connector runs from the marker to the nearest edge.
 3. **The readout sits above the plot, never over it** (a refinement of Session 0). Sizes are 96 px on phone and 128 px on desktop, with tabular figures. The live state is a **pill**: 38 px tall, 21 px / 600, status fill behind status ink ("inside your band", "near your band, 8 Hz under", "46 Hz under your band", from the shared status-phrase function in DESIGN.md §4), with a 160 ms background cross-fade. The compact variant (Both, landscape) is 30 px tall. Flicker rules:
    - The marker and the trace move at the packet rate.
-   - The number re-renders only on a move of 2 Hz or more, or every 200 ms.
+   - The number re-renders at most every 200 ms, and only on a move of 2 Hz or more (in the canonical unit, so resonance in cm follows its Hz value), so it changes no more than five times a second.
    - The pill and the zone fill change only after a state has held for 150 ms.
    - While unvoiced, the marker turns hollow and the number and pill dim to 40 %. The number never drops to 0.
-4. **Band and reference ranges.** The band owns the full width. Reference ranges draw only when gender coding is on and also turned on for Practice (Practice's default is off). They appear as an 8 px ramp at the left edge, with words only before a take. One honesty line appears on Idle.
+4. **Band and reference ranges.** The band owns the full width. Reference ranges draw only while Practice's gender coding is on (Practice follows the Gender coding default until it is set on its own, SETTINGS.md), and only on the pitch gauge. They appear as an 8 px ramp at the left edge, with words only before a take. One honesty line appears on Idle under the gauge while the ramp draws: "Reference ranges — an overlay you turned on, not a verdict." (DESIGN-VOICE.md).
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
 6. **No countdown; voice starts the clock.** Start arms the take ("Ready when you are"). The first voiced frame starts the clock and the exercise contour. Audio from Start onwards is kept.
-7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop, which has no tab bar, the transport holds the circle and stays at the foot of the window, sticky under the gauge. Space starts and Esc stops; Space is the peek key in Glance. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
+7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop, which has no tab bar, the transport holds the circle and stays at the foot of the window, sticky under the gauge. Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
 8. **Time in band while running is a growing duration** ("0:58 inside your band"), never a percentage. It shows in Guide only. In Glance and Blind the transport says "Recording" in that slot. The share in band waits for the recap.
 9. **Landscape phone.** The gauge takes the full height on the left, the readout sits in a top strip, and the transport is a vertical rail on the right with Stop at mid-height. The window is 12 s, and the header is hidden while running.
 10. **Live resonance.** It has no band (#662), no status colour, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, and says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
@@ -26,7 +26,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
     - The rating prompt says "Go with your first impression after listening."
     - Once rated, the numbers sit beside the ear's own history: "You heard your last three glides as 3, 3 and 4."
     - The chosen rating is shown raised (surface.2, 2 px text.1 ring), not filled ink.
-    - Discard acts at once with an 8 s undo.
+    - Discard of a take that was never saved or downloaded asks first, in the Confirm sheet: "Keep it" keeps the take and "Discard the take" deletes it.
 12. **Guided sessions.** The header becomes a stepper with five static segments: done in ink, current in text.3, upcoming in surface.2. Nothing fills with time while you speak; the time is the text "0:48 of 2:00". Tapping the stepper opens the session sheet, which has a per-stage feedback mode and "Switch to free practice". Carryover forces Blind and shows a locked "Blind for this stage" chip. Saving or discarding a take advances. Session complete lists each stage as saved or discarded, with no scores. Done markers are neutral (surface.2 circle with a text.1 check), never filled ink.
 13. **Blind gives, it doesn't withhold.** It opens with "Just you and your ear." and "Listen the way a friend would hear you. Easy and unhurried is enough." Below that is a "Listen for" card ("Where the sound sits, and whether it feels easy"), or the exercise's line or prompt. There is no second level bar; the transport's input level and "Recording" are enough. Carryover reads "This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."
 
@@ -88,7 +88,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 - **Recap:**
   - Listen and rate
   - Numbers shown
-  - Discarded with undo
+  - Discard, asking first
   - Saved, with the link to Home
   - No voiced audio
 - **Interruptions:**
@@ -124,7 +124,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The exercise picker stays above the recap; the gauge panel gives the recap its place.
   - The phone transport stays docked from Start until the recap resolves. The recap's action bar takes its place with the recap work.
   - The Mic picker names the microphone once the browser shares device names, after the first take's permission.
-  - Peek is hover only for now (decision 5); press-and-hold and Space come with landscape.
   - The status pill shipped as `.va-status-pill`; the canvas's `.pr-status` is not a class in the app (README.md).
 - Shipped with the microphone and interruptions (#1084, part 2):
   - Start asks through the permission explainer only while the browser has not decided; a site that may already use the microphone starts at once. Not now leaves Practice at Idle.
@@ -133,5 +132,16 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
   - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
   - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
+- Shipped with the recap (#1084, part 3):
+  - Stop opens Listen back first: the header names the exercise and the take's length ("Free practice take, 1:24"), then Play, the take's Waveform, and the Rating. Discard and Save and analyze are both secondary until the numbers show.
+  - A click, Space or Enter rates at once and shows the numbers; the arrow keys move the choice without rating until Enter, Space or Tab out of the group. Skip to the numbers shows them with no rating. Until either, none of the take's numbers is in the page.
+  - With the numbers, the Rating gives way to the ear line ("Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4.") with Change, or "You skipped the rating." with Rate it. The line names the takes "takes" for every exercise.
+  - The numbers are the Standing, the line naming the band they were scored on, and Stat cells for time in the band, the contour (contour exercises), resonance ("live estimate, no band", rounded to 10 Hz) and voiced time. The comparisons count only earlier takes with a compatible context; the first take after an anchor step says "New target: 185.3 Hz (was 180.0 Hz)."
+  - Try again is gone from the recap; the circle starts the next take.
+  - The recovery notice still has no player; Review the take opens the recap, where Play is.
+- Shipped with the running extras (#1084, part 4):
+  - The number's rate (decision 3) is set in the live gauge for both metrics. The feed still smooths pitch over 150 ms, so the number of a moving voice changes about three times a second.
+  - Peek: a "Hold to peek" button (eye icon, 44 px tall) sits under the dimmed gauge while a take runs in Glance. Pressing and holding the button or the gauge peeks until the press ends; hovering peeks only with a mouse, because a touch leaves hover set after the finger lifts. Holding Space peeks, including on the focused peek button; Space on any other focused control keeps its own meaning.
+  - Landscape (decision 9) applies to a landscape screen at most 500 px tall while a take runs. The readout strip's number is 48 px, the plot fills the height the strip and foot leave, and the transport rail is 104 px wide. The Feedback and Metric controls, the aside and Glance's caption are hidden; the peek button stays. Both gauges keep two thirds and one third.
+  - The ramp's words sit at the right of the plot, so they never meet the band's edge numbers on the left.
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
-- The ear-history line needs the per-take rating stored with each saved take (it already is in the current recap flow) and a lookup of the last three takes of the same exercise.

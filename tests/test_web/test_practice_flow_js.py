@@ -129,10 +129,10 @@ def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
 # ── stopping and the recap ─────────────────────────────────────────────────
 
 
-def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
-    """A mostly silent take and a clipped take each get a one-sentence reason
-    and Try again as the primary action, with Save still offered; a good take
-    gets neither."""
+def test_a_poor_take_says_why_and_no_recap_action_is_primary_before_the_rating(flow) -> None:
+    """A mostly silent take and a clipped take each get a one-sentence reason,
+    with Save still offered; a good take gets none. Before the rating, Save and
+    Discard are both Secondary."""
     case = flow["poor_take_recaps"]
     silent, clipped, fine = case["silent"], case["clipped"], case["fine"]
     assert silent["takeQualityNote"] == "Most of this take was silence."
@@ -140,11 +140,10 @@ def test_a_poor_take_says_why_and_offers_try_again(flow) -> None:
         "The microphone clipped often in this take; move it back or lower the gain."
     )
     for poor in (silent, clipped):
-        assert poor["primaryAction"] == ["Try again"]
+        assert poor["primaryAction"] == []
         assert poor["saveShown"] is True
     assert fine["takeQualityNote"] is None
-    assert fine["tryAgainShown"] is False
-    assert fine["primaryAction"] == ["Save and analyze"]
+    assert fine["primaryAction"] == []
 
 
 def test_the_voicing_onset_frame_never_reaches_the_take(flow) -> None:
@@ -192,7 +191,7 @@ def test_leaving_mid_take_stops_it_and_the_recap_waits(flow) -> None:
     assert case["stops"] == 1
     after = case["after"]
     assert after["recapShown"] is True
-    assert after["headline"].startswith("0:12 practiced")
+    assert after["headline"] == "Free practice take, 0:12"
     assert after["saveShown"] is True
 
 
@@ -320,9 +319,6 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["emptySaveShown"] is False
     assert case["afterEmptyDiscard"] == "2/4 · Resonance Target"
     assert case["afterRealDiscard"] == "2/4 · Resonance Target"
-    assert case["afterTryAgain"]["label"] == "2/4 · Resonance Target"
-    assert case["afterTryAgain"]["newTake"] is True
-    assert case["afterTryAgain"]["deleted"][-1] == "job-6"
-    assert case["afterSaveAfterRetry"] == "3/4 · Phrase — read a line"
+    assert case["afterSaveAfterDiscards"] == "3/4 · Phrase — read a line"
     assert case["completeContext"].startswith("Session complete — every stage is done.")
     assert case["completeEntryTitle"] == "Bright & steady · complete ✓"

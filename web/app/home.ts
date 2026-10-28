@@ -880,7 +880,7 @@ function editBlock(block: D.Block) {
   var pinned = block.type === "hero";
   var children = [pinned ? null : el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
   return el("div", {
-    class: "edit-block relative", attrs: { "data-block-id": block.id },
+    class: "relative", attrs: { "data-block-id": block.id },
     on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
     children: children,
   });
