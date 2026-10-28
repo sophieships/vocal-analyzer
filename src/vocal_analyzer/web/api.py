@@ -17,6 +17,7 @@ from vocal_analyzer.exercises.targets import MAX_PITCH_TARGET_HZ, MIN_PITCH_TARG
 from vocal_analyzer.models.profiles import (
     BUILTIN_PROFILES,
     UNCHOSEN_PROFILE_KEY,
+    VoiceGoalProfile,
 )
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import analysis_settings_payload
@@ -159,7 +160,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
     )
 
 
-def _config_view_response(config: UserConfig) -> AppConfigView:
+def config_view_response(config: UserConfig) -> AppConfigView:
     """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
@@ -193,7 +194,7 @@ async def get_config() -> AppConfigView:
     both the user's saved default and the full set of supported sizes, so
     the dropdown stays in sync with whatever the CLI just wrote.
     """
-    return _config_view_response(load_config())
+    return config_view_response(load_config())
 
 
 @router.put("/config", response_model=AppConfigView)
@@ -219,7 +220,7 @@ async def update_config(update: ConfigUpdate) -> AppConfigView:
                 status=422,
             ),
         ) from exc
-    return _config_view_response(config)
+    return config_view_response(config)
 
 
 @router.get("/preferences")
@@ -268,8 +269,10 @@ async def update_preferences(
             }
             # A new pitch anchor is rejected outside the range target derivation reads.
             pitch = target_overrides.get("pitch")
-            if pitch is not None and pitch.anchor is not None and not (
-                MIN_PITCH_TARGET_HZ <= pitch.anchor <= MAX_PITCH_TARGET_HZ
+            if (
+                pitch is not None
+                and pitch.anchor is not None
+                and not (MIN_PITCH_TARGET_HZ <= pitch.anchor <= MAX_PITCH_TARGET_HZ)
             ):
                 raise ValueError("target_overrides.pitch.anchor must be within 60-700 Hz.")
 
@@ -393,23 +396,26 @@ async def get_profiles() -> ProfilesView:
     underlying band data (already exposed via the per-result ``ranges``
     payload) — what differs is which band each profile targets.
     """
-    profiles = []
-    for profile in BUILTIN_PROFILES.values():
-        target_bands: dict[str, TargetBandView | None] = {}
-        for metric in profile.target_labels:
-            band = presentation.target_band(profile, metric)
-            target_bands[metric] = (
-                None if band is None else TargetBandView(low=band["low"], high=band["high"])
-            )
-        profiles.append(
-            ProfileView(
-                key=profile.key,
-                display_name=profile.display_name,
-                description=profile.description,
-                target_labels=dict(profile.target_labels),
-                classify_metrics=tuple(sorted(profile.classify_metrics)),
-                target_bands=target_bands,
-                target_directions=dict(profile.target_directions),
-            )
+    return ProfilesView(
+        profiles=tuple(profile_view(profile) for profile in BUILTIN_PROFILES.values()),
+        default_profile=UNCHOSEN_PROFILE_KEY,
+    )
+
+
+def profile_view(profile: VoiceGoalProfile) -> ProfileView:
+    """One built-in profile as ``/profiles`` lists it."""
+    target_bands: dict[str, TargetBandView | None] = {}
+    for metric in profile.target_labels:
+        band = presentation.target_band(profile, metric)
+        target_bands[metric] = (
+            None if band is None else TargetBandView(low=band["low"], high=band["high"])
         )
-    return ProfilesView(profiles=tuple(profiles), default_profile=UNCHOSEN_PROFILE_KEY)
+    return ProfileView(
+        key=profile.key,
+        display_name=profile.display_name,
+        description=profile.description,
+        target_labels=dict(profile.target_labels),
+        classify_metrics=tuple(sorted(profile.classify_metrics)),
+        target_bands=target_bands,
+        target_directions=dict(profile.target_directions),
+    )

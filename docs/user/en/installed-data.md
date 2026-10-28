@@ -24,7 +24,11 @@ When speaker similarity is installed, each session also stores a speaker embeddi
 
 ## Back up and move
 
-There is no export button or backup file in the installed app. To keep a copy, or to move to another computer, copy the data and config folders while the server is stopped. Named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
+With the server running, open `http://127.0.0.1:8642/api/v1/backup` in your browser (use your own port if you changed it). It downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`, the same kind of file the browser version's **Export backup** makes. It holds every saved session with its recording and result, every recording whose analysis failed, was cancelled or hadn't finished, your preferences (bands, layouts and display settings), your goal, gender coding and analysis defaults, your speaker references and the sessions' speaker embeddings, and your practice records. It doesn't hold the Whisper model choice, the access key or downloaded models. The browser version imports the file with **Import backup**. A backup can be up to 2 GiB, and each recording in it up to 128 MiB.
+
+The file contains recordings of your voice, so treat it as private. The server writes it into `backup-staging` in the data folder first, so the data folder's disk needs room for a second copy of your recordings; the copy is removed when the download ends or stops. One backup runs at a time; a second request while one runs gets an error asking you to try again.
+
+To copy everything instead, including `config.toml`, copy the data and config folders while the server is stopped. Named volumes are managed by Docker; to keep them as ordinary folders, map `/data`, `/config` and `/cache` to host folders in a `compose.override.yml` and make them writable by user ID 10001.
 
 ## What deletes data
 

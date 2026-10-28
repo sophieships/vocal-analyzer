@@ -19,7 +19,7 @@ from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.realtime.resonance import LIVE_RESONANCE_ESTIMATOR
 from vocal_analyzer.summaries.metric_registry import build_evidence_status_catalog
 from vocal_analyzer.summaries.presentation import NEAR_MARGINS_ST
-from vocal_analyzer.web.api import _config_view_response, get_profiles
+from vocal_analyzer.web.api import config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.preferences import Preferences
@@ -36,7 +36,7 @@ def _exercises(profile: ExerciseTargetProfile, goal: VoiceGoalProfile) -> Exerci
 
 
 def browser_catalog() -> dict:
-    config = _config_view_response(UserConfig()).model_dump(mode="json")
+    config = config_view_response(UserConfig()).model_dump(mode="json")
     config["capabilities"] = {
         family: {capability: False for capability in members}
         for family, members in config["capabilities"].items()

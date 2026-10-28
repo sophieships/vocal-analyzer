@@ -346,7 +346,7 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 #: Keys a job's ``input`` carries beside its analysis settings: the practice
 #: record a take belongs to, and for a rerun the original session and its input
 #: hash, which a retried rerun keeps (ADR 0004).
-_JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sha256"})
+JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sha256"})
 
 
 @jobs_router.post("/jobs/{job_id}/analyze")
@@ -384,7 +384,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
 
     try:
         settings = AnalysisSettings(
-            **{key: value for key, value in job.input.items() if key not in _JOB_CONTEXT_KEYS}
+            **{key: value for key, value in job.input.items() if key not in JOB_CONTEXT_KEYS}
         )
         plan = analysis_runtime._plan_analysis(settings)
         if "rerun_of" in job.input:
