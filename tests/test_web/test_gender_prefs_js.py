@@ -105,27 +105,18 @@ assert.strictEqual(resolve(undefined, true), true, 'missing override inherits');
     { surface_display: { practice: { gender_coding: 'inherit' } } },
     'inherit reset names only gender_coding');
 
-  // setGlobal(): updates config AND resets every surface override to inherit.
+  // setGlobal(): updates config; a page set on its own keeps its setting.
+  const patchesBefore = calls.filter((c) => c.operation === 'patchPreferences').length;
+  await G.setSurface('studio', 'on');
   await G.setGlobal(false);
   assert.strictEqual(G.globalDefault(), false, 'global flipped');
-  assert.strictEqual(G.effective('studio'), false, 'studio override cleared -> inherits off');
+  assert.strictEqual(G.effective('practice'), false, 'practice inherits the new default');
+  assert.strictEqual(G.overrideMode('studio'), 'on', 'studio keeps its own setting');
+  assert.strictEqual(G.effective('studio'), true, 'studio still shows gender coding');
   const putCall = calls.find((c) => c.operation === 'updateConfig');
   assert.deepStrictEqual(putCall.update, { show_classification: false });
-  const lastPatch = calls.filter((c) => c.operation === 'patchPreferences').pop();
-  assert.deepStrictEqual(lastPatch.update,
-    {
-      surface_display: {
-        studio: { gender_coding: 'inherit' },
-        practice: { gender_coding: 'inherit' },
-        home: { gender_coding: 'inherit' },
-      },
-    },
-    'global change resets gender coding per field on every surface');
-  // The Settings flip must not cost Practice its saved feedback mode.
-  const afterGlobal = prefs.get();
-  assert.strictEqual(
-    afterGlobal.surface_display.practice.feedback_mode, 'blind',
-    'feedback_mode survives the global gender reset');
+  const patchesAfter = calls.filter((c) => c.operation === 'patchPreferences').length;
+  assert.strictEqual(patchesAfter, patchesBefore + 1, 'only the studio switch wrote preferences');
 
   // subscribe(): fires on prefs changes.
   let pings = 0;

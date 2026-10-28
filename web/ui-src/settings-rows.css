@@ -1,7 +1,7 @@
 /*
  * Settings (web/app/settings.ts, settings-profile.ts and settings-row.ts): the page head, the
  * profile and bands section, More settings (the desktop index, the sections and their rows, a
- * label with its help text beside the row's controls), the label and help classes Practice and
+ * label with its help text beside the row's controls), the Display section and the previews, the label and help classes Practice and
  * Home still use, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
  */
 @layer components {
@@ -34,6 +34,47 @@
     display: grid;
     gap: var(--space-2);
     padding-block: var(--space-2) var(--space-4);
+  }
+  /* Profile and bands beside "How it reads on Home" (desktop); the preview is dropped on a phone. */
+  .va-settings-profile__columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: var(--space-6);
+    align-items: start;
+  }
+  .va-settings-profile__columns:has(> .va-settings-profile__home:empty) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .va-settings-home,
+  .va-settings-display,
+  .va-settings-preview,
+  .va-settings-display__head {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .va-settings-home .va-standings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Display: the gender-coding preview, the page rows and their "Follow the setting above". */
+  .va-settings-preview {
+    padding: var(--space-4);
+    border-radius: var(--radius-control);
+    background: var(--surface-2);
+  }
+  .va-settings-preview__words {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  .va-settings-display__head {
+    gap: var(--space-1);
+    padding-top: var(--space-2);
+  }
+  .va-settings-display__follow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--space-3);
   }
   .set-label {
     font-weight: 600;
@@ -205,6 +246,12 @@
     }
     .va-settings__sections > .va-settings-profile {
       padding-bottom: 0;
+    }
+    .va-settings-profile__columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .va-settings-profile__home {
+      display: none;
     }
   }
 }

@@ -18,6 +18,7 @@ import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
 import { patchPreferences, saveChange } from './settings-save';
+import { codingPreview, homePreview, type PreviewInput } from './settings-previews';
 
 type Overrides = NonNullable<Preferences['target_overrides']>;
 type Override = Overrides[string];
@@ -30,19 +31,26 @@ export interface ProfileInputs {
   overrides: Overrides;
   /** Gender coding, from show_classification. */
   coding: boolean;
+  /** Home's own gender coding, which "How it reads on Home" draws with. */
+  homeCoding: boolean;
   resonanceUnit: string;
 }
 
 const state = {
-  inputs: { profiles: [], profileKey: '', chosen: false, overrides: {}, coding: false, resonanceUnit: 'dispersion_hz' } as ProfileInputs,
+  inputs: { profiles: [], profileKey: '', chosen: false, overrides: {}, coding: false, homeCoding: false, resonanceUnit: 'dispersion_hz' } as ProfileInputs,
+  /** The recordings, newest first, without any waiting on an undo bar to be deleted. */
+  sessions: [] as Contracts['SessionList']['items'],
   /** The last recording's headline values by catalog key, or null without one. */
   last: null as Record<string, number | null | undefined> | null,
-  margins: {} as Record<string, number | null | undefined>,
+  margins: {} as NonNullable<Contracts['SessionList']['near_margins']>,
 };
 const profileStatus = saveStatus();
 const bandStatuses = new Map<string, SaveStatus>(METRICS.map(metric => [metric.key, saveStatus()]));
 const profileHost = el('div', { class: 'va-settings-profile__choices' });
 const bandsHost = el('div', { class: 'va-settings-profile__bands' });
+const homeHost = el('div', { class: 'va-settings-profile__home' });
+/** Where Display shows the gender-coding preview; drawn with the bands so it follows their edits. */
+export const codingPreviewHost = el('div');
 
 export function buildProfileSection(): HTMLElement {
   return el('section', { class: 'va-settings-profile', attrs: { 'aria-labelledby': 'settings-profile-title' }, children: [
@@ -54,7 +62,7 @@ export function buildProfileSection(): HTMLElement {
       profileHost,
       el('p', { class: 'va-caption', text: 'A reference profile describes voices listeners tend to hear that way, not you.' }),
     ] }),
-    bandsHost,
+    el('div', { class: 'va-settings-profile__columns', children: [bandsHost, homeHost] }),
   ] });
 }
 
@@ -64,17 +72,19 @@ export function loadProfileSection(inputs: ProfileInputs): Promise<void> {
   renderProfiles();
   renderBands();
   return application.listSessions().then((payload) => {
-    const latest = (payload.items || []).find(item => !pendingDeletes.isPending('session:' + item.id));
+    state.sessions = (payload.items || []).filter(item => !pendingDeletes.isPending('session:' + item.id));
+    const latest = state.sessions[0];
     state.last = latest && latest.headlines ? latest.headlines : null;
     state.margins = payload.near_margins || {};
   }, (error: unknown) => {
     console.warn('Settings: the last recording could not be read; the band editors show no dot.', error);
+    state.sessions = [];
     state.last = null;
   }).then(renderBands);
 }
 
-/** Redraws the bands after gender coding or the resonance unit changed. */
-export function setProfileDisplay(display: { coding: boolean; resonanceUnit: string }) {
+/** Redraws the bands and previews after gender coding or the resonance unit changed. */
+export function setProfileDisplay(display: { coding: boolean; homeCoding: boolean; resonanceUnit: string }) {
   Object.assign(state.inputs, display);
   renderBands();
 }
@@ -143,6 +153,17 @@ function renderBands() {
   const metrics = METRICS.filter(metric => bands[metric.key]);
   bandsHost.replaceChildren(...(metrics.length ? metrics.map(editorFor) : trackingOnly()));
   if (focused) bandsHost.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
+  renderPreviews(metrics.length > 0);
+}
+
+// Tracking only draws its three rails in place of the editors, which is already how Home reads.
+function renderPreviews(banded: boolean) {
+  const input: PreviewInput = {
+    sessions: state.sessions, nearMargins: state.margins, resonanceUnit: state.inputs.resonanceUnit, profiles: state.inputs.profiles,
+    bands: { pitch: banded ? bandOf('pitch') : null, resonance: banded ? bandOf('resonance') : null, expressiveness: banded ? bandOf('expressiveness') : null },
+  };
+  homeHost.replaceChildren(...(banded ? [homePreview(input, state.inputs.homeCoding)] : []));
+  codingPreviewHost.replaceChildren(codingPreview(input, state.inputs.coding));
 }
 
 function lastValue(metric: BandMetric) {

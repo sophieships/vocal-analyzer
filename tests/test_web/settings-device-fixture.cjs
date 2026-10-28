@@ -142,14 +142,10 @@ async function driveDevice(window, scenario, device, log) {
   out.afterImport = {
     preferenceReads: log.preferenceReads - readsBeforeImport,
     sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
-    shownResonanceUnit: doc
-      .querySelector('button.on[data-value="vtl_cm"], button.on[data-value="dispersion_hz"]')
-      .getAttribute('data-value'),
-    shownTimelineZoom: doc
-      .querySelector('button.on[data-value="full"], button.on[data-value="phrase"]')
-      .getAttribute('data-value'),
+    shownResonanceUnit: doc.querySelector('.va-seg[aria-label="Resonance unit"] [aria-pressed="true"]').textContent,
+    shownTimelineZoom: doc.querySelector('.va-seg[aria-label="Timeline opens at"] [aria-pressed="true"]').textContent,
     sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
-    genderSwitch: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
+    genderSwitch: doc.querySelector('.va-settings-display [role="switch"]').getAttribute('aria-checked'),
   };
 
   button(entry(RUNTIME_ID), 'Remove package').click();
