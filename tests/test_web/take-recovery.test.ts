@@ -3,7 +3,7 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
 import { openTakeLog } from '../../web/app/storage/takes';
-import { createTakeRecovery } from '../../web/app/worker/take-recovery';
+import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { practiceRecord } from '../../web/app/application/take-records';
 import { deletePracticeChain } from '../../web/app/home-logic';
 import { memoryLocks } from './web-locks-fixture';
