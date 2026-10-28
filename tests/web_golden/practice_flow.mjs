@@ -48,6 +48,7 @@ import {
   warnLogs,
 } from "./practice_flow_fixture.mjs";
 import { EXERCISE_CASES } from "./practice_flow_exercise_cases.mjs";
+import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
 
@@ -55,6 +56,7 @@ exitOnUnhandledRejection();
 
 const CASES = {
   ...EXERCISE_CASES,
+  ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
   ...VOICING_CASES,
   async start_request_for_picked_exercise() {
@@ -1107,18 +1109,6 @@ const CASES = {
     await ctx.click(ctx.ui.sketchButtons.i);
     await drain();
     return { afterFailure, rendersAfterPick: renders };
-  },
-
-  async new_take_starts_every_counter_fresh() {
-    const ctx = await boot();
-    await ctx.takeToRecap();
-    const recap = snapshot(ctx);
-    const recapTrace = ctx.ui.trace.getAttribute("d");
-    await ctx.click(ctx.ui.saveBtn);
-    const afterSave = snapshot(ctx);
-    await ctx.startTake();
-    const newTake = snapshot(ctx);
-    return { recap, recapTrace, afterSave, newTake, newTakeTrace: ctx.ui.trace.getAttribute("d") };
   },
 
   async unchanged_live_repaint_writes_nothing() {

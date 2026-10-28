@@ -64,6 +64,7 @@ export interface PracticeUI {
   targetText: HTMLSpanElement;
   resTargetText: HTMLSpanElement;
   voicedText: HTMLSpanElement;
+  voicedUnit: HTMLSpanElement;
   durationText: HTMLSpanElement;
   levelFill: HTMLElement;
   levelBar: HTMLDivElement;

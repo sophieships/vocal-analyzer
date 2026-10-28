@@ -50,7 +50,7 @@ const prompt = el('div', { class: 'chain-prompt w-full', attrs: { hidden: '', 'd
   el('div', { class: 'flex flex-wrap items-baseline justify-center gap-x-3', children: [counter, liveValue] }), text] });
 
 function renderLive() {
-  const value = resonance && state.running ? state.live?.dispView.value ?? null : null;
+  const value = resonance && state.running && !state.finishing ? state.live?.dispView.value ?? null : null;
   const off = !resonance || !state.gaugeFields.includes('formant_dispersion');
   if (liveValue.hidden !== off) liveValue.hidden = off; // runs on every live repaint
   if (resonance) setText(liveValue, 'resonance ' + (value === null ? '—' : resonance.format.numeral(value)) + ' ' + resonance.format.unit());

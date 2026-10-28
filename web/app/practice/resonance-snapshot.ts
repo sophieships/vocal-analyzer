@@ -104,6 +104,10 @@ registerPracticeModule({
   },
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),
-  onTransportSync: () => sync(),
+  onTransportSync: () => {
+    // Stop empties the announcement until the take is rated or skipped (U1-03).
+    if (state.finishing) announcer.textContent = '';
+    sync();
+  },
   onReset: () => sync(),
 });

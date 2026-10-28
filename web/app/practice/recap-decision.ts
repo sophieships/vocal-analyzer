@@ -27,6 +27,8 @@ export interface RecapDecisionHost {
   setStatus(msg: string): void;
   clearSessionPanel(): void;
   showGauges(): void;
+  /** Shows the take's figures beside the recap, which Stop emptied. */
+  showTakeNumbers(): void;
   advanceStage(): void;
   loadPracticeRecords(): void;
   watchSavedAnalysis(jobId: string): void;
@@ -168,13 +170,12 @@ export function createRecapDecision(host: RecapDecisionHost) {
     if (ui.skipRatingBtn) ui.skipRatingBtn.disabled = false;
   }
 
-  // The take's numbers: the recap's numbers block and the side panel's scores, duration, voiced
-  // share and pitch trace. Veiled, they are blurred and inert, so assistive technology cannot
-  // read them either.
+  // The recap's numbers block is blurred and inert until the reveal draws into it; the side
+  // panel's figures, which Stop emptied, come back with it.
   function veilTakeNumbers(veiled: boolean) {
-    const nodes = [...ui.main.querySelectorAll('.session-cells, .practice-score, section[data-block="trace"]')];
-    if (ui.numbersBlock) nodes.push(ui.numbersBlock);
-    nodes.forEach(node => { node.classList.toggle("blurred", veiled); node.toggleAttribute("inert", veiled); });
+    ui.numbersBlock?.classList.toggle("blurred", veiled);
+    ui.numbersBlock?.toggleAttribute("inert", veiled);
+    if (!veiled) host.showTakeNumbers();
   }
 
   function lockRecapDecision(locked: boolean) {
