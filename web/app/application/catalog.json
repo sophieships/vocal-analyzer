@@ -157,7 +157,7 @@
             "accepts_fields": true,
             "addable": false,
             "allowed_fields": [],
-            "label": "Progress over time",
+            "label": "Trend",
             "singleton": true,
             "type": "progress_chart"
           },

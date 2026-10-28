@@ -98,10 +98,9 @@ registerPracticeModule({
     sync();
   },
   onRecordsLoaded(list) { records = list; sync(); },
-  onTakeStart(ctx) {
-    if (ctx && reference.source === 'saved' && sameTask(reference.task, task())) ctx.snapshot_source_record_id = reference.recordId;
-    sync();
-  },
+  // A pin of the task the take starts on names the take's reference; the take context freezes it.
+  takeContext: () => ({ snapshot_source_record_id: reference.source === 'saved' && sameTask(reference.task, task()) ? reference.recordId : null }),
+  onTakeStart: () => sync(),
   onRenderLive: () => sync(),
   onExerciseChange: () => sync(),
   onTransportSync: () => {

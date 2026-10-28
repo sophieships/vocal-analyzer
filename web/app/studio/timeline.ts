@@ -4,6 +4,7 @@ import { genderPrefs } from '../gender-prefs';
 import { resonanceUnit } from '../prefs';
 import * as SL from '../settings-logic';
 import * as M from './timeline-math';
+import { strokeBandLaneEdges } from '../components/band-lane';
 import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
 export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
 type Lane = {y: number; h: number; label: string};
@@ -49,7 +50,7 @@ export const TL = {
   takeA: "#F2B33D",
   takeB: "#5AA0E6",
   band: "rgba(63,216,164,0.10)",
-  bandEdge: "rgba(63,216,164,0.40)",
+  bandEdge: "#948f9c", // --text-3 (dark)
   bandText: "#4FE0AE", // keep in sync with --mint-ink (dark)
   wave: "rgba(90,160,230,0.30)",
   wordBg: "rgba(242,179,61,0.08)",
@@ -152,6 +153,7 @@ export function refreshPalette() {
     takeA: "--amber-ink",
     takeB: "--azure",
     bandText: "--mint-ink",
+    bandEdge: "--text-3",
     wordText: "--fog",
   };
   (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
@@ -161,7 +163,6 @@ export function refreshPalette() {
   var translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
     grid: ["--fog-2", 0.18],
     band: ["--mint", 0.1],
-    bandEdge: ["--mint", 0.4],
     wave: ["--azure", 0.3],
     wordBg: ["--amber-fill", 0.08],
     wordBorder: ["--amber-fill", 0.2],
@@ -469,21 +470,14 @@ export class TimelineRenderer {
     var hspan = hi - lo;
     var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
-    // Shaded band (the user's target when available) + onset edge.
+    // Shaded band (the user's target when available) with its two edges.
     var yTop = 0, yBot = 0;
     if (band) {
       yTop = scaleY(band.high);
       yBot = scaleY(band.low);
       ctx.fillStyle = TL.band;
       ctx.fillRect(x0, yTop, w - x0, yBot - yTop);
-      ctx.strokeStyle = TL.bandEdge;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 4]);
-      ctx.beginPath();
-      ctx.moveTo(x0, yBot);
-      ctx.lineTo(w, yBot);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      strokeBandLaneEdges(ctx, x0, w, yTop, yBot, TL.bandEdge);
     }
 
     // Hz axis: gridlines + labels only where they fit — in the left margin

@@ -119,7 +119,7 @@
       "release": "stale"
     },
     {
-      "click": "button[title='Only the last 30 days']"
+      "click": "[aria-label='Range'] .va-seg__btn:nth-child(1)"
     }
   ]
 }

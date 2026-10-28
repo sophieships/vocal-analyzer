@@ -19,20 +19,6 @@ type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 
   _pitch: number[]; _pct: number[];
 };
 
-// Padded {lo, hi} domain for the trend chart. Expands to include the target
-// band, and guards the all-equal-values case (where hi-lo === 0) so the
-// y-scale never divides by zero and emits NaN/Infinity coordinates.
-export function trendDomain(values: number[], band: Range | null | undefined) {
-  var lo = Math.min.apply(null, values);
-  var hi = Math.max.apply(null, values);
-  if (band) {
-    lo = Math.min(lo, band[0]);
-    hi = Math.max(hi, band[1]);
-  }
-  var pad = (hi - lo) * 0.15 || 10;
-  return { lo: lo - pad, hi: hi + pad };
-}
-
 // Validate and chronologically sort the public trajectory payload. Legacy
 // servers, sessions without private sidecars, and malformed additive points
 // all degrade to an empty/short series instead of breaking the Home chart.
@@ -302,14 +288,14 @@ export function practiceSeries(clusters: PracticeCluster[], field: string) {
     .sort(function (a, b) { return a.at - b.at; });
 }
 
-// Eligibility for Home's "Hear your progress" entry: A/B compare only earns a
+// Eligibility for the trend's compare link ("Hear 1 Sep against 14 Oct"): A/B compare only earns a
 // trend button once there are two analyzed sessions far enough apart that the
 // change is likely audible. Returns { aId, bId } — the EARLIEST and LATEST
 // analyzed session (so the button opens the widest arc) — when at least two
 // sessions exist and span ≥ COMPARE_ELIGIBLE_DAYS; null otherwise (the button
 // stays hidden). Sessions with an unparseable timestamp are ignored. Pure.
 var COMPARE_ELIGIBLE_DAYS = 14;
-export function compareEligible(sessions: SessionSummary[]) {
+export function compareEligible(sessions: Array<Pick<SessionSummary, 'id' | 'timestamp'>>) {
   var pts = (sessions || [])
     .filter(function (s) { return s && s.id != null; })
     .map(function (s) { return { id: s.id, at: Date.parse(s.timestamp) }; })

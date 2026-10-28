@@ -38,7 +38,7 @@ Export a backup regularly, and keep it somewhere other than this browser. The fi
 2. Copy the `.vab` file to the new device.
 3. On the new device, open the app at the same web address, go to Settings → **Storage and backup** and choose **Import backup**, then pick the file.
 
-Import adds the recordings that aren't already on the device. It never replaces data saved there, and it skips recordings you deleted on that device. Preferences, settings and practice records from the backup are added only where the device has none. A backup can be up to 2 GiB.
+Import adds the recordings that aren't already on the device. It never replaces data saved there, and it skips recordings you deleted on that device. Preferences, settings and practice records from the backup are added only where the device has none. A backup can be up to 2 GiB. A backup from the installed app imports the same way.
 
 ## Delete
 

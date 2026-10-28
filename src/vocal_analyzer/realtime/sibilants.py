@@ -43,10 +43,6 @@ class StreamingSibilantAccumulator:
     def frame_count(self) -> int:
         return len(self._frame_windows)
 
-    @property
-    def candidate_count(self) -> int:
-        return len(self._candidate_frames)
-
     def add_decision(
         self,
         *,
@@ -69,14 +65,6 @@ class StreamingSibilantAccumulator:
             self._candidate_frames.append(candidate)
         self._frame_windows.append((start_time_s, end_time_s))
         self._trim_expired(end_time_s)
-
-    def add_candidate(self, candidate: SibilantCandidateFrame) -> None:
-        """Add a candidate frame using its embedded timing."""
-        self.add_decision(
-            start_time_s=candidate.start_time,
-            end_time_s=candidate.end_time,
-            candidate=candidate,
-        )
 
     def add_samples(
         self,

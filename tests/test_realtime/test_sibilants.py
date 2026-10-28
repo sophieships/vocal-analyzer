@@ -42,7 +42,12 @@ def _accumulator_with_segments(segment_count: int) -> StreamingSibilantAccumulat
     start = 0.0
     for _ in range(segment_count):
         for _ in range(6):
-            accumulator.add_candidate(_candidate(start))
+            candidate = _candidate(start)
+            accumulator.add_decision(
+                start_time_s=candidate.start_time,
+                end_time_s=candidate.end_time,
+                candidate=candidate,
+            )
             start = round(start + HOP_DURATION_S, 6)
         start = round(start + 0.05, 6)  # break the segment with a wide gap
     return accumulator

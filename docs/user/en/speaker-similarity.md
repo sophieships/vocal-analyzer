@@ -18,7 +18,7 @@ Speaker similarity is part of the installed app. The browser version doesn't inc
 
 Studio doesn't show a speaker-similarity cell.
 
-On Home, once two or more recordings have been analysed with the speaker model, the progress chart offers a **Similarity** toggle. It plots **Voice similarity** for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The chart's caption ends **higher means more alike · not a gender score**.
+On Home, once two or more recordings have been analysed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
 
 You can also compare one analysis with a recording you choose. In the installed app, enroll that recording under Settings → **Analysis defaults** → **Speaker references**, then name it when you analyse from the command line. A reference keeps only the model's description of the voice, not the recording.
 
