@@ -12,8 +12,11 @@ test('a saved report is presented under the current bands after a target overrid
   await analyze(page, SPEECH_WAV);
 
   await openSettings(page);
-  // The high edge first, so the band stays valid between the two edits.
   const resonance = page.locator('.va-band-editor[data-metric="resonance"]');
+  // Settings draws the editors again once the saved sessions load, with the last recording's
+  // sentence; an edit typed before then lands in the field that redraw replaces.
+  await expect(resonance.locator('.va-band-editor__last')).toBeVisible();
+  // The high edge first, so the band stays valid between the two edits.
   await resonance.getByRole('spinbutton', { name: 'Resonance band, high edge' }).fill('1500');
   await resonance.getByRole('spinbutton', { name: 'Resonance band, high edge' }).press('Tab');
   await expect(resonance.getByRole('status')).toHaveText('Saved');
