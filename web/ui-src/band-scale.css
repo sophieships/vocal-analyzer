@@ -356,6 +356,11 @@
   .lg-spread,
   .lg-ref,
   .lg-ref-spread,
+  .lg-guide {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
   /* A moving contour's path: its tolerance ribbon in a neutral fill, sage while the voice is on
      it, and the prescribed line dashed through it. Never a metric hue (#909). */
   .lg-ribbon {
@@ -370,11 +375,6 @@
     stroke: var(--text-3);
     stroke-width: 1.5;
     stroke-dasharray: 4 4;
-  }
-  .lg-guide {
-    position: absolute;
-    left: 0;
-    right: 0;
   }
   .lg-zone {
     background: var(--surface-2);

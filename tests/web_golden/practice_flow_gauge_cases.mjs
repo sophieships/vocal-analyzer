@@ -13,17 +13,21 @@ export const GAUGE_CASES = {
     const ctx = await boot();
     const initial = gauges(ctx).map((g) => g.title);
     const initialChip = ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label");
+    const targetLineShown = () => !ctx.ui.targetLine.root.hidden;
+    const initialTargetLine = targetLineShown();
     await ctx.chooseMetric("Resonance");
     const resonance = {
       gauges: gauges(ctx).map((g) => g.title),
       chip: ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label"),
       sheetOpen: ctx.window.document.querySelector(".va-sheet") !== null,
+      targetLine: targetLineShown(),
     };
     await ctx.chooseMetric("Both");
     return {
-      initial, initialChip, resonance,
+      initial, initialChip, initialTargetLine, resonance,
       bothSplit: ctx.ui.gaugesRow.hasAttribute("data-both"),
       both: gauges(ctx).map((g) => g.title),
+      bothTargetLine: targetLineShown(),
       patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
     };
   },

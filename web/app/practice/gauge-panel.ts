@@ -22,6 +22,8 @@ export function rebuildGauges(surface: PracticeSurface) {
     .map(function (f) { return makeGauge(gaugeDefs[f], state); });
   while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
   ui.gaugesRow.toggleAttribute("data-both", state.gauges.length > 1);
+  // The target line states the pitch band; resonance has no band, so it shows with a pitch gauge.
+  ui.targetLine.root.hidden = state.gaugeFields.indexOf("f0") < 0;
   state.gauges.forEach(function (g) {
     ui.gaugesRow.appendChild(g.root);
     g.updateBand();
@@ -126,6 +128,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
   ui.gaugePanel = el("div", { class: "va-practice__panel", children: [
-    ui.exercisePicker, ui.targetLine.root, ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
+    ui.targetLine.root, ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
   ] });
 }

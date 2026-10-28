@@ -25,6 +25,13 @@
     gap: var(--space-5, 1.25rem);
     min-width: 0;
   }
+  /* Phones keep the gauge on the first screen under the picker and the target line. */
+  @media (max-width: 639px) {
+    .va-practice__panel,
+    .va-practice__stage {
+      gap: var(--space-3, 0.75rem);
+    }
+  }
   /* The exercise picker: the title is the face, the native select covers it to take the click. */
   .va-exercise-picker {
     display: flex;
@@ -63,9 +70,13 @@
   .va-exercise-picker[data-guided] .va-exercise-picker__main > svg {
     display: none;
   }
-  .va-target-line {
+  .va-target-line:not([hidden]) {
     display: flex;
-    align-items: flex-start;
+    flex-direction: column;
+  }
+  .va-target-line__head {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 1rem;
   }
@@ -76,6 +87,7 @@
   .va-target-line__value {
     color: var(--metric-pitch-ink, var(--chalk));
     font-size: 1.75rem;
+    line-height: 1.2;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -86,10 +98,11 @@
     color: var(--fog);
     font-size: 0.85rem;
   }
+  /* Edit is pressed over 44 px; the extra height is drawn outside the line's box. */
   .va-target-line__caption .va-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
+    display: inline-block;
+    padding-block: max(0px, (44px - 1lh) / 2);
+    margin-block: min(0px, (1lh - 44px) / 2);
   }
   .va-practice__controls {
     display: flex;
@@ -132,10 +145,10 @@
     }
   }
   /* The transport (components/transport.ts): docked in the tab bar's place on phones from Start
-     until the recap resolves, under the stage on wider screens. */
+     until the recap resolves, at the foot of the window on wider screens. */
   .va-transport {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3);
     max-width: 1180px;
@@ -149,12 +162,17 @@
       inset: auto 0 0;
       z-index: 40;
       height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
-      padding-bottom: env(safe-area-inset-bottom);
+      padding: 0 16px env(safe-area-inset-bottom);
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
     .va-transport:not([data-docked]) {
       display: none;
+    }
+    /* The views and the release links after them share one stacking level (base.css); the docked
+       transport's view rises above it so the links never paint over the transport. */
+    #practice-view:has(.va-transport[data-docked]) {
+      z-index: 11;
     }
   }
   .va-transport__left {
@@ -191,7 +209,17 @@
     color: var(--accent-on);
     box-shadow: var(--shadow-fab);
   }
+  /* Wider screens have no tab bar: the transport stays in view at the foot of the window. */
   @media (min-width: 640px) {
+    .va-transport {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      max-width: none;
+      padding-inline: max(16px, calc((100% - 1180px) / 2 + 24px));
+      background: var(--surface-1);
+      border-top: 1px solid var(--va-line);
+    }
     .va-transport__disc {
       margin-top: 0;
     }

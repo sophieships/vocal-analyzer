@@ -1,6 +1,6 @@
 /*
- * The practice cockpit's body: the stage (the gauge panel or the recap, the status and sequence
- * row, the saved note) beside the aside's exercise copy, session context and target sketch.
+ * The practice cockpit's body: the stage (the exercise picker, which stays through the recap,
+ * then the gauge panel or the recap, the status and sequence row, the saved note) beside the aside's exercise copy, session context and target sketch.
  */
 import { el } from '../shared/dom-helpers';
 import { FREE_PRACTICE_COPY } from './session-ladder';
@@ -24,7 +24,7 @@ export function buildHero(surface: PracticeSurface) {
   const { ui } = surface;
   ui.takeRow = el("div", { class: "va-practice__take", children: [ui.status] });
   return el("section", { class: "va-practice__body", attrs: { "data-block": "ring" }, children: [
-    el("div", { class: "va-practice__stage", children: [ui.gaugePanel, ui.takeRow, ui.recapPanel, ui.savedNote] }),
+    el("div", { class: "va-practice__stage", children: [ui.exercisePicker, ui.gaugePanel, ui.takeRow, ui.recapPanel, ui.savedNote] }),
     buildAside(surface),
   ] });
 }

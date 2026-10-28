@@ -296,6 +296,10 @@
     .va-header[data-state="back"] .va-header__actions:not([hidden]) {
       display: flex;
     }
+    /* Running: the slot's feedback chip is the header's one control (PRACTICE.md decision 7). */
+    .va-header[data-state="running"] .va-header__right .va-btn--icon {
+      display: none;
+    }
     .va-header[data-state="running"] .va-header__slot:not([hidden]) {
       display: flex;
       flex: 1;

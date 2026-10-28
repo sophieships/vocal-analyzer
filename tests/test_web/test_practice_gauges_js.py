@@ -22,6 +22,10 @@ def test_the_metric_chip_chooses_the_gauges_and_persists_the_choice(flow) -> Non
     assert case["resonance"]["sheetOpen"] is False
     assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
     assert case["bothSplit"] is True
+    # The target line states the pitch band, so it shows while a pitch gauge does.
+    assert case["initialTargetLine"] is True
+    assert case["resonance"]["targetLine"] is False
+    assert case["bothTargetLine"] is True
     rings = [
         [b for b in patch["layout"]["practice"] if b["type"] == "ring"] for patch in case["patches"]
     ]

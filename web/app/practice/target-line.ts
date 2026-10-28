@@ -47,15 +47,15 @@ export function targetLine() {
     key: pitch.catalogKey, name: pitch.name, hue: 'pitch', explanation: pitch.explanation, evidence,
     readMore: (docsLinks as Record<string, string>)[pitch.catalogKey] ?? null,
   }, opener) });
+  // The label shares its row with Explain, so the band has the line's full width and stays on
+  // one line at large text sizes.
   const root = el('div', { class: 'va-target-line', children: [
-    el('div', { class: 'va-target-line__text', children: [
-      label, value,
-      el('p', { class: 'va-target-line__caption', children: [
-        source,
-        el('a', { class: 'va-link', text: 'Edit', attrs: { href: '#settings', 'aria-label': 'Edit your pitch band' } }),
-      ] }),
+    el('div', { class: 'va-target-line__head', children: [label, explain] }),
+    value,
+    el('p', { class: 'va-target-line__caption', children: [
+      source,
+      el('a', { class: 'va-link', text: 'Edit', attrs: { href: '#settings', 'aria-label': 'Edit your pitch band' } }),
     ] }),
-    explain,
   ] });
   return {
     root, value, source,
