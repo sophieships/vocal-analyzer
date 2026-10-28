@@ -29,7 +29,7 @@ from tests.test_web.practice_flow_harness import run_harness
 from vocal_analyzer import pipeline
 from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, uploads
+from vocal_analyzer.web import analysis_runtime, job_maintenance, uploads
 from vocal_analyzer.web.app import create_app
 
 _NODE_REASON = "node is required for the frontend JS tests"
@@ -67,8 +67,8 @@ def client(tmp_path, monkeypatch):
     # Disable the request-triggered sweep throttle so every route call runs the
     # watchdog deterministically (production floors it at 30s; tests that seed a
     # stale job and hit a route rely on the sweep firing immediately).
-    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 0.0)
-    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
+    monkeypatch.setattr(job_maintenance, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr(job_maintenance, "_last_watchdog_sweep_monotonic", None)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
     # reads the developer's real files — toggling gender coding in the app

@@ -22,6 +22,7 @@ from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSche
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import (
     analysis_runtime,
+    job_maintenance,
     job_records,
     jobs_api,
     results_view,
@@ -65,7 +66,7 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
 
 def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
     """Synchronous body of ``list_sessions`` (runs off the event loop)."""
-    analysis_runtime._expire_jobs()
+    job_maintenance.expire_jobs()
     limit = max(1, min(limit, 200))
     store = analysis_runtime._get_job_store()
     try:
