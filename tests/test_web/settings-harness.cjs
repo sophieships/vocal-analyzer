@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
 const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } =
   require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
-const { prefsDoc, stubApplication, driveReferences, shownDisplay, snapshotSettings } =
+const { prefsDoc, stubApplication, driveReferences, snapshotSettings, switchNamed } =
   require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
 
@@ -39,9 +39,14 @@ async function runStep(window, step, faults) {
       .find((node) => node.querySelector('.va-radio__label').textContent === step.radio);
     radio.click();
   } else if (step.segment) {
-    doc.querySelector(`button[data-value="${step.segment}"]`).click();
+    Array.from(doc.querySelectorAll(`.va-seg[aria-label="${step.of}"] button`))
+      .find((node) => node.textContent === step.segment).click();
   } else if (step.gender) {
-    doc.querySelector('[role="switch"]').click();
+    switchNamed(doc, 'Gender coding').click();
+  } else if (step.page) {
+    switchNamed(doc, step.page).click();
+  } else if (step.headerToggle) {
+    window.fixture.theme.toggle();
   } else if (step.key) {
     const node = control(doc, step.on);
     const init = { key: step.key, shiftKey: !!step.shift, bubbles: true };
@@ -156,7 +161,6 @@ async function render(scenario) {
     configUpdates,
     surfaceDisplay: localPrefs.surface_display,
     storedPreferences: localPrefs,
-    display: doc.querySelector('button.on[data-value]') ? shownDisplay(doc) : null,
     value: select.value,
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
@@ -175,6 +179,7 @@ async function render(scenario) {
     export {PackageInUseError}
       from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
+    export {theme} from ${JSON.stringify(path.join(root, 'web/app/theme.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};
   ` }, 'fixture')).toString();

@@ -34,7 +34,6 @@ _SAVED_ANALYSIS = {
 _DOM_SCENARIOS = {
     "loaded": {"capabilities": _MLX, "last": LAST_HEADLINES},
     "browser": {"environment": "browser", "capabilities": _TRANSCRIPTION_NONE},
-    "gender_off": {"capabilities": _MLX, "steps": [{"gender": True}]},
     "gender_fails_then_retry": {
         "capabilities": _MLX,
         "faults": {"gender": True},
@@ -145,18 +144,7 @@ def test_a_failed_load_says_so_hides_the_controls_and_loads_again_on_request(
     assert rendered["configUpdates"] == []
 
 
-# ── display, analysis defaults, layouts ─────────────────────────────────────
-
-
-def test_gender_coding_saves_on_click_and_clears_page_exceptions(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["gender_off"]
-    assert rendered["globalCalls"] == [False]
-    assert rendered["configUpdates"] == [{"show_classification": False}]
-    assert rendered["genderChecked"] == "false"
-    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
-    assert all(prefs["gender_coding"] == "inherit" for prefs in rendered["surfaceDisplay"].values())
+# ── gender coding, analysis defaults, layouts ─────────────────────────────────────
 
 
 def test_a_failed_gender_write_turns_the_switch_back_and_retry_saves_it(

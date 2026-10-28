@@ -14,7 +14,7 @@ export const GOAL_CASES = {
     const profiles = [
       ["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"],
       ["androgynous_reference", "Androgynous reference"], ["custom_tracking_only", "Tracking only (no target)"],
-    ].map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} }));
+    ].map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_labels: {}, target_directions: {} }));
     const updates = deferred();
     const ctx = await boot({
       bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
@@ -51,7 +51,7 @@ export const GOAL_CASES = {
     const ctx = await boot({
       bodies: { config: { ...defaultBootBodies().config, goal_profile_chosen: false } },
       ops: {
-        getProfiles: () => Promise.resolve({ profiles: [{ key: "feminine_reference", display_name: "Feminine reference", target_bands: {}, target_directions: {} }], default_profile: "feminine_reference" }),
+        getProfiles: () => Promise.resolve({ profiles: [{ key: "feminine_reference", display_name: "Feminine reference", target_bands: {}, target_labels: {}, target_directions: {} }], default_profile: "feminine_reference" }),
         updateConfig: () => Promise.reject(new Error("HTTP 500")),
       },
     });
@@ -96,7 +96,7 @@ export const GOAL_CASES = {
       ops: {
         getProfiles: () => Promise.resolve({
           profiles: [["feminine_reference", "Feminine reference"], ["masculine_reference", "Masculine reference"]]
-            .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_directions: {} })),
+            .map(([key, display_name]) => ({ key, display_name, target_bands: {}, target_labels: {}, target_directions: {} })),
           default_profile: "feminine_reference",
         }),
         updateConfig: (update) => {

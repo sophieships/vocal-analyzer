@@ -100,11 +100,11 @@ _DOM_SCENARIOS = {
         "goal_profile_chosen": False,
         "steps": [{"snap": "unchosen"}, {"radio": "Feminine reference"}],
     },
-    "unit_cm": {"capabilities": _MLX, "steps": [{"segment": "vtl_cm"}]},
+    "unit_cm": {"capabilities": _MLX, "steps": [{"segment": "cm", "of": "Resonance unit"}]},
     "unit_fails": {
         "capabilities": _MLX,
         "faults": {"prefs": True},
-        "steps": [{"segment": "vtl_cm"}],
+        "steps": [{"segment": "cm", "of": "Resonance unit"}],
     },
     # Another tab saved a VTL unit and an expressiveness band after this page read the preferences.
     "preferences_conflict": {
@@ -113,7 +113,7 @@ _DOM_SCENARIOS = {
             "display": {"resonance_unit": "vtl_cm"},
             "target_overrides": {"expressiveness": {"low": 2, "high": 7}},
         },
-        "steps": [{"segment": "full"}],
+        "steps": [{"segment": "Full recording", "of": "Timeline opens at"}],
     },
 }
 
@@ -350,7 +350,7 @@ def test_the_resonance_band_reads_in_centimetres_once_that_unit_is_saved(
 
 def test_a_unit_that_fails_to_save_goes_back(settings_page: dict[str, dict]) -> None:
     rendered = settings_page["unit_fails"]
-    assert rendered["display"]["resonance_unit"] == "dispersion_hz"
+    assert rendered["display"]["resonance_unit"] == "Hz"
     assert rendered["saves"]["Resonance unit"] == failed_status("Resonance still shows in Hz.")
     assert rendered["editors"]["resonance"]["handles"] == ["1175 Hz", "1300 Hz"]
 
@@ -367,4 +367,4 @@ def test_a_change_refused_after_another_tab_saved_is_sent_again_on_the_newer_pre
     stored = rendered["storedPreferences"]
     assert stored["display"] == {"resonance_unit": "vtl_cm", "default_timeline_zoom": "full"}
     assert stored["target_overrides"] == {"expressiveness": {"low": 2, "high": 7}}
-    assert rendered["saves"]["Default timeline zoom"] == SAVED_STATUS
+    assert rendered["saves"]["Timeline opens at"] == SAVED_STATUS
