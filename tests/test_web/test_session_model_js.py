@@ -25,7 +25,7 @@ def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
     logic = "const compareLogic = require('./web/app/studio/compare-logic.ts');"
     script = f"""
       globalThis.window = globalThis;
-      const recFormat = {{dateLabel: () => 'today'}};
+      const recFormat = {{dateLabel: () => 'today', displayName: () => 'take.wav'}};
       const {{sessionHeadlines}} = require('./web/app/application/headlines.ts');
       window.apiClient = {{getSessionAudio: id => '/audio/' + id}};
       {helpers}
@@ -36,8 +36,8 @@ def test_compare_reads_resolved_method_versions_from_saved_report() -> None:
       const current = sessionModel('new', {{result: {{analysis: {{}}, method_versions: {{
         f0: '1', formant_dispersion: '2', pitch_expressiveness: '1'
       }}}}}});
-      console.log(JSON.stringify(compareLogic.COMPARE_FIELDS.map(
-        field => compareLogic.methodChanged(old, current, field.key)
+      console.log(JSON.stringify(['f0', 'formant_dispersion', 'pitch_expressiveness'].map(
+        key => compareLogic.methodChanged(old, current, key)
       )));
     """
     completed = subprocess.run(

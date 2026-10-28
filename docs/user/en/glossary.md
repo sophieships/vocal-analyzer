@@ -11,7 +11,7 @@ Each measurement below shows the same text as its **i** button in Studio's **Eve
 ## Terms
 
 - **[Base profile](/docs/goal#choose-a-base-profile)**: the setting that picks your target bands, one of the three reference profiles or **Tracking only (no target)**.
-- **[Compare · A / B](/docs/progress#compare-a-b)**: two takes side by side, with the difference B minus A for **Median pitch**, **Resonance · formant dispersion** and **Expressiveness**.
+- **[Compare](/docs/progress#compare)**: two takes on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
 - **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
 - **[Evidence dots](/docs/first-result#evidence-dots)**: the coloured dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
 - **[Exercise adherence](/docs/practice#the-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
@@ -21,7 +21,7 @@ Each measurement below shows the same text as its **i** button in Studio's **Eve
 - **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them, or hide them so you practise by ear.
 - **[Hz](/docs/pitch)**: hertz, cycles per second, the unit for pitch, formants and formant dispersion.
 - **[LTAS](/docs/spectral#what-you-see)**: the long-term average spectrum, the spectrum of the whole recording averaged together, pauses included.
-- **[Method changed](/docs/progress#compare-a-b)**: shown in a comparison when the two takes were measured with different versions of a method, so their difference is not meaningful.
+- **[Method changed](/docs/progress#compare)**: shown in a comparison when the two takes were measured with different versions of a method, so their difference is not meaningful.
 - **[Not measured](/docs/first-result#not-measured)**: the list of measurements the app can't produce for a take, each with its reason.
 - **[Reading](/docs/first-result#the-reading)**: the top of a Studio report: one sentence about each measurement that has a band, and a scale each for pitch, resonance and expressiveness.
 - **[Recording quality](/docs/first-result#recording-quality)**: a note under Studio's **Reference ranges** switch that names a problem with the recording itself, such as noise or clipping.

@@ -40,9 +40,6 @@
   </div>
   <div id="home-view" class="hidden"></div>
 
-  <!-- Loading bar -->
-  <div class="loading-bar hidden" id="loading-bar"></div>
-
   <!-- Drop zone overlay -->
   <div class="drop-overlay" id="drop-overlay">
     Drop audio file here
@@ -51,19 +48,12 @@
   <!-- ═══ Studio view (#studio) ═══ -->
   <div id="analyzer-view" class="hidden">
 
-  <!-- Status of uploads, analyses and loads (studio/status-region.ts). It sits above the
-       dashboard so it is on screen at phone width, where the dashboard stacks. -->
-  <div class="studio-status" id="studio-status" hidden>
-    <p class="studio-status-text" id="status-text" role="status" aria-live="polite"></p>
-    <div class="studio-status-actions">
-      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="status-retry-btn" hidden>Try again</button>
-      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="cancel-analysis-btn" hidden>Cancel analysis</button>
-      <button type="button" class="btn-ghost rounded-lg px-3 h-8 text-xs" id="status-dismiss-btn" hidden>Dismiss</button>
-    </div>
-  </div>
-
   <!-- Dashboard: the library page and the reading page -->
   <div class="dashboard" id="dashboard" data-studio-page="library">
+
+    <!-- Notices about the app, the job this page follows and the open reading (studio/studio-notices.ts):
+         above the library, and at the top of the reading's column beside the rail. -->
+    <div class="va-studio-notices" id="studio-notices"></div>
 
     <!-- The Studio library at #studio (studio/studio-library.ts); the reading is #studio/<id>. -->
     <section class="va-library" id="studio-library" aria-labelledby="studio-library-title"></section>

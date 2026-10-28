@@ -10,7 +10,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { errorMessage } from '../shared/dom-helpers';
-import { jobProgressText } from '../studio/status-region';
+import { jobProgressText } from '../studio/studio-notices';
 import type { TakeWriter } from '../application/take-log';
 import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';

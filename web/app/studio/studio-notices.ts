@@ -1,0 +1,180 @@
+import {ApplicationError, type Contracts, type ErrorInfo} from '../application/contracts';
+import type {DeviceOperations} from '../application/device';
+import {emptyState} from '../components/empty-state';
+import {notice} from '../components/notice';
+import {skeleton} from '../components/skeleton';
+import {failedState, jobFailure, stateLabel, TRY_AGAIN} from '../job-rows';
+import {showRuntimeDownload} from '../runtime-download';
+import {el, errorMessage} from '../shared/dom-helpers';
+
+/**
+ * The Studio's notices and reading states (SYSTEM-STATES.md §2, STUDIO.md States): one notice per
+ * subject at the top of the content column, errors first. The job this page follows (an upload,
+ * a retry, a re-analysis) is one notice updated in place from saving to analyzing, and it becomes
+ * "Couldn't finish <name>" when the job fails. Job phases and error codes are mapped to sentences
+ * here, so neither reaches the screen.
+ */
+
+const PROGRESS: Record<string, string> = {
+  queued: 'Waiting for the analyzer to start…',
+  loading: 'Starting the analysis engine…',
+  transcribing: 'Transcribing the recording…',
+  analyzing: 'Analyzing the recording…',
+};
+
+export function jobProgressText(progress: Pick<Contracts['JobProgress'], 'phase'>): string {
+  return PROGRESS[progress.phase] ?? PROGRESS.analyzing;
+}
+
+/**
+ * What a notice is about: the app or library, the job this page follows, the open reading, or the
+ * analyzer's download while no job is followed.
+ */
+type Subject = 'app' | 'job' | 'reading' | 'download';
+const RANK: Record<string, number> = {error: 0, offline: 0, progress: 1, warning: 2};
+const COUNTS = ['', 'One', 'Two', 'Three', 'Four', 'Five'];
+
+interface JobActions {
+  retry(jobId: string, name: string): void;
+  remove(jobId: string, name: string): void;
+  cancel(): void;
+}
+
+/** Moves focus to `target` when the focused control left the screen with what it belonged to. */
+function focusIfLost(target: HTMLElement | null) {
+  const active = document.activeElement;
+  if (!target || (active && active !== document.body && active.isConnected && !active.closest('[hidden], .hidden'))) return;
+  target.focus();
+}
+
+/** A notice's or Empty state's primary action, or its title made focusable when it has none. */
+function focusTarget(node: HTMLElement) {
+  const action = node.querySelector<HTMLElement>('.va-notice__actions button, .va-empty button');
+  if (action) return action;
+  const title = node.querySelector<HTMLElement>('.va-notice__title, .va-empty__title');
+  title?.setAttribute('tabindex', '-1');
+  return title;
+}
+
+export function studioNotices(slot: HTMLElement, actions: JobActions) {
+  const shown = new Map<Subject, HTMLElement>();
+  // The followed job's notice while it runs, with its caption, and the runtime download line.
+  let job: {node: HTMLElement; name: string; caption: string; cancel: HTMLButtonElement | null} | null = null;
+  let download = '';
+
+  function put(subject: Subject, node: HTMLElement | null, focus = false) {
+    shown.get(subject)?.remove();
+    if (subject === 'job' && job?.node !== node) job = null;
+    shown.delete(subject);
+    if (node) shown.set(subject, node);
+    // Errors first, then progress, then warnings, newest first within each kind.
+    const rank = (n: HTMLElement) => RANK[[...n.classList].find(c => c.startsWith('va-notice--'))?.slice(11) ?? ''] ?? 3;
+    [...shown.values()].reverse().sort((a, b) => rank(a) - rank(b)).forEach((n, i) => {
+      if (slot.children[i] !== n) slot.insertBefore(n, slot.children[i] ?? null);
+    });
+    if (node && focus) focusIfLost(focusTarget(node));
+  }
+
+  // The download reads in the followed job's caption, or as its own notice when no job is followed.
+  function showCaption() {
+    const caption = job?.node.querySelector('.va-notice__caption');
+    if (caption && job) caption.textContent = download || job.caption;
+    const own = shown.get('download');
+    if (job || !download) { if (own) put('download', null); }
+    else if (own) own.querySelector('.va-notice__caption')!.textContent = download;
+    else put('download', notice({kind: 'progress', title: 'Downloading the analyzer', caption: download}));
+  }
+
+  /** An error about the app or library, with Dismiss; it stays until dismissed or replaced. */
+  function problem(title: string, caption: string) {
+    const node = notice({kind: 'error', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('app', null)}]});
+    put('app', node, true);
+  }
+
+  return {
+    problem,
+    /** A note about the person's files (one that was skipped), with Dismiss. */
+    warn(title: string, caption: string) {
+      put('app', notice({kind: 'warning', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('app', null)}]}));
+    },
+    /** Follows a job: "Analyzing take.wav" (or `verb`), its step as the caption, and Cancel where this page can stop it. */
+    follow(name: string, caption: string, options: {verb?: string; cancellable: boolean}) {
+      const node = notice({kind: 'progress', title: (options.verb ?? 'Analyzing') + ' ' + name, caption,
+        actions: options.cancellable ? [{label: 'Cancel', kind: 'quiet', onPress: actions.cancel}] : []});
+      put('job', node);
+      job = {node, name, caption, cancel: node.querySelector('.va-notice__actions button')};
+      showCaption();
+    },
+    /** The followed job's step: a phase, or a sentence such as "Connection interrupted. Reconnecting…". */
+    step(progress: Pick<Contracts['JobProgress'], 'phase'> | string) {
+      if (!job) return;
+      job.caption = typeof progress === 'string' ? progress : jobProgressText(progress);
+      showCaption();
+    },
+    setCancelBusy(busy: boolean) { if (job?.cancel) job.cancel.disabled = busy; },
+    /** The followed job finished, or the page stopped following it. */
+    done() { if (job) put('job', null); },
+    /**
+     * The followed job failed: "Couldn't finish <name>" with the reason, Try again where retrying
+     * can succeed, and Delete. A job the person cancelled is a warning.
+     */
+    failed(jobId: string, error: Pick<ErrorInfo, 'code'> | undefined) {
+      const name = job?.name ?? 'the recording';
+      const failure = jobFailure(error);
+      const cancelled = failedState({code: error?.code}) === 'cancelled';
+      put('job', notice({
+        kind: cancelled ? 'warning' : 'error', title: (cancelled ? 'Stopped analyzing' : stateLabel('failed')) + ' ' + name,
+        caption: failure.text, actions: [
+          ...(failure.retryable ? [{label: TRY_AGAIN, onPress: () => { put('job', null); actions.retry(jobId, name); }}] : []),
+          {label: 'Delete', onPress: () => { put('job', null); actions.remove(jobId, name); }},
+        ],
+      }), true);
+    },
+    /**
+     * The open reading did not load. A recording that is not there is an Empty state, returned to
+     * stand in for the reading; offline and other failures are notices with Try again.
+     */
+    unopened(error: unknown, name: string, retry: () => void, library: () => void): HTMLElement | null {
+      if (error instanceof ApplicationError && error.status === 404) {
+        put('reading', null);
+        const node = emptyState({title: 'This recording isn\'t in your library', body: 'Its link names a recording that isn\'t saved here.',
+          action: {label: 'Library', onPress: library}});
+        queueMicrotask(() => focusIfLost(focusTarget(node)));
+        return node;
+      }
+      const again = [{label: TRY_AGAIN, onPress: () => { put('reading', null); retry(); }}];
+      put('reading', navigator.onLine === false
+        ? notice({kind: 'offline', title: 'You\'re offline', caption: name + ' opens when the connection is back.', actions: again})
+        : notice({kind: 'error', title: 'Couldn\'t open ' + name, caption: errorMessage(error), actions: again}), true);
+      return null;
+    },
+    /** Parts of the open reading that did not draw, as one warning with a line per part. */
+    missingParts(lines: string[]) {
+      put('reading', lines.length ? notice({kind: 'warning',
+        title: lines.length === 1 ? 'Part of this reading is missing' : (COUNTS[lines.length] ?? lines.length) + ' parts of this reading are missing',
+        body: el('ul', {children: lines.map(line => el('li', {text: line}))})}) : null);
+    },
+    /** Clears the open reading's notice when another reading opens or the reading closes. */
+    clearReading() { put('reading', null); },
+    /** Shows the analysis runtime download in the followed job's caption. */
+    followRuntimeDownload(operations: Pick<DeviceOperations, 'watchRuntimeDownload'>) {
+      return showRuntimeDownload(operations, {
+        get textContent() { return download; },
+        set textContent(value: string) { download = value ?? ''; showCaption(); },
+      });
+    },
+  };
+}
+
+/** The reading while it loads: the static skeleton of its top. */
+export function readingSkeleton(name: string) {
+  return skeleton({shapes: ['standing', 'standing', 'standing', 'chart'], label: 'Loading ' + name});
+}
+
+/** The reading after "Not now": it opens once the analyzer is downloaded. */
+export function readingDeclined(askAgain: () => void) {
+  const node = notice({kind: 'warning', title: 'This reading opens with the analyzer',
+    caption: 'The analyzer downloads once, then stays in this browser.', actions: [{label: 'Download and open', onPress: askAgain}]});
+  queueMicrotask(() => focusIfLost(focusTarget(node)));
+  return node;
+}

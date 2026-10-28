@@ -1,6 +1,7 @@
 import { el } from '../shared/dom-helpers';
 
-export type LegendSample = 'line' | 'dashed' | 'lane';
+/** An older take's line or dot is the same sample at --chart-older-take-alpha (Compare). */
+export type LegendSample = 'line' | 'dashed' | 'lane' | 'older' | 'dot' | 'older-dot';
 
 // Chart/Legend: a sample of each series drawn beside its words, in the chart's metric hue (set
 // `data-metric` on the legend). Show it only when a chart draws two series.

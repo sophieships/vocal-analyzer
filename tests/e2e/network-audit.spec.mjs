@@ -34,7 +34,7 @@ test('upload, a Practice take, backup export and reload request only static file
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
     // kept as a "Couldn't finish" row.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
-    await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
+    await agreeToRuntimeDownload(page, 'analyze', page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
     const library = page.getByRole('region', { name: 'Library' });
     await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 
