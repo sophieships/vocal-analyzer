@@ -1,8 +1,9 @@
 /*
  * Home's headline, standings, provenance and Next card (docs/design/redesign/HOME.md), built by
- * web/app/home/ and web/app/components/delta.ts. Desktop: three 336 px standings with a 56 px gap
- * and a 360 × 204 Next card. Phone: compact standings (the number beside a 40 px scale, the status
- * in the head row) and a 64 px Next row.
+ * web/app/home/ and web/app/components/delta.ts. Desktop: three 336 px standings with a 56 px gap,
+ * a delta under each, and a 360 × 204 Next card. Phone: 16 px gutters, compact standings (the
+ * status in the head row, the number beside the scale in a 40 px row), the deltas as one "Since
+ * last time" line under them, and a 64 px Next row.
  */
 @layer components {
   .va-headline {
@@ -233,16 +234,27 @@
     .va-home-list__takes {
       padding-left: var(--space-3);
     }
+    main.va-home,
+    #home-toolbar,
+    #home-runtime-notice,
+    div.va-home-actions {
+      padding-inline: var(--gutter);
+    }
     .va-headline {
       gap: var(--space-3);
-      padding-top: var(--space-5);
+      padding: var(--space-4) 0 0;
+    }
+    /* 2 px under the headline, as the Figma frame sets it; the 40 px row centres its text. */
+    .va-headline__title + .va-headline__sub {
+      margin-top: calc(var(--space-0-5) - var(--space-3));
     }
     .va-standings {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-3-5);
     }
+    /* The scale's band numbers sit under the rail inside the number's 40 px row. */
     .va-standing .va-band-scale {
-      --bs-h: 40px;
+      --bs-h: 22px;
       grid-template-columns: auto minmax(0, 1fr);
       align-items: center;
       column-gap: var(--space-4);
@@ -289,7 +301,7 @@
       gap: 0 var(--space-3);
       max-width: none;
       min-height: 64px;
-      margin: var(--space-3) 0;
+      margin: var(--space-3-5) 0 var(--space-3);
       padding: var(--space-2) var(--space-4);
     }
     .va-next__head {
