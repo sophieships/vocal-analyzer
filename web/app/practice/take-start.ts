@@ -56,9 +56,9 @@ export async function freezeTake(surface: PracticeSurface) {
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
 // After the download Practice is Ready again and the microphone waits for the next
-// Start (SYSTEM-STATES.md §4); the download also builds the exercise list a refusal
-// on opening Practice left empty. Then the microphone: the first use explains it
-// before the browser asks.
+// Start (SYSTEM-STATES.md §4); the download also builds an exercise list that needs
+// the runtime, which stays empty until then. Then the microphone: the first use
+// explains it before the browser asks.
 export function start(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (state.running || state.starting || !realtimeClient || registry.transportLocked(state)) return;
