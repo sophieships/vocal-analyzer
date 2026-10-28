@@ -1,6 +1,6 @@
 // The phone shell's checks for phone-layout.spec.mjs: the header and tab bar controls each
 // route is checked with, and the shell's own placement rules. `window.e2eName`, which names an
-// element in a problem, is installed by phone-layout.spec.mjs.
+// element in a problem, is installed by defineElementNames in phone-page.mjs.
 import { expect } from '@playwright/test';
 
 // The phone shell in a header state: at rest, the header (wordmark and theme toggle) and the tab
