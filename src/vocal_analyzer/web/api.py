@@ -160,7 +160,7 @@ def _get_exercises_sync() -> ExerciseLibraryView:
     )
 
 
-def _config_view_response(config: UserConfig) -> AppConfigView:
+def config_view_response(config: UserConfig) -> AppConfigView:
     """Render the persisted user config + legal values as the /config payload."""
     view = AppConfigView(
         whisper_model=config.whisper_model,
@@ -194,7 +194,7 @@ async def get_config() -> AppConfigView:
     both the user's saved default and the full set of supported sizes, so
     the dropdown stays in sync with whatever the CLI just wrote.
     """
-    return _config_view_response(load_config())
+    return config_view_response(load_config())
 
 
 @router.put("/config", response_model=AppConfigView)
@@ -220,7 +220,7 @@ async def update_config(update: ConfigUpdate) -> AppConfigView:
                 status=422,
             ),
         ) from exc
-    return _config_view_response(config)
+    return config_view_response(config)
 
 
 @router.get("/preferences")

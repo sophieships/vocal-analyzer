@@ -44,7 +44,7 @@ from vocal_analyzer.storage.jobs import Job, JobReadError, JobStatus, JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime
-from vocal_analyzer.web.api import _config_view_response, profile_view
+from vocal_analyzer.web.api import config_view_response, profile_view
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
 from vocal_analyzer.web.dto.practice import PracticeRecordView
 from vocal_analyzer.web.errors import (
@@ -55,7 +55,7 @@ from vocal_analyzer.web.errors import (
     ApiError,
     RaisedApiError,
 )
-from vocal_analyzer.web.jobs_api import _JOB_CONTEXT_KEYS
+from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
 
@@ -96,7 +96,7 @@ def _job_row(
     job: Job, recording: tuple[str, str], config: dict[str, Any], preferences: dict[str, object]
 ) -> dict[str, Any]:
     """An unfinished analysis as the browser keeps it: the job and what a retry analyzes with."""
-    settings = {k: v for k, v in job.input.items() if k not in _JOB_CONTEXT_KEYS}
+    settings = {k: v for k, v in job.input.items() if k not in JOB_CONTEXT_KEYS}
     record_id = job.input.get("record_id")
     profile = profile_view(get_profile(settings.get("goal_profile") or config["goal_profile"]))
     hashes = {k: job.input[k] for k in ("input_sha256", "rerun_of") if k in job.input}
@@ -129,7 +129,7 @@ def _job_row(
 
 
 def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSource]]:
-    config = _config_view_response(load_config()).model_dump(mode="json")
+    config = config_view_response(load_config()).model_dump(mode="json")
     preferences = load_preferences().to_dict()
     artifacts: list[ArtifactSource] = []
 
