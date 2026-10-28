@@ -34,18 +34,18 @@
   }
 
   /* — Take player: the filled Play circle, the Waveform and the times — */
-  .va-player-slot[hidden],
-  .va-player[hidden],
-  .va-player-slot [hidden] {
+  .va-take-player-slot[hidden],
+  .va-take-player[hidden],
+  .va-take-player-slot [hidden] {
     display: none;
   }
-  .va-player {
+  .va-take-player {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
     gap: var(--space-4);
     align-items: center;
   }
-  .va-player__play {
+  .va-take-player__play {
     display: grid;
     place-items: center;
     width: 64px;
@@ -56,11 +56,11 @@
     color: var(--accent-on);
     cursor: pointer;
   }
-  .va-player__play:focus-visible {
+  .va-take-player__play:focus-visible {
     outline: 2px solid var(--accent-ink);
     outline-offset: 3px;
   }
-  .va-player__body {
+  .va-take-player__body {
     display: grid;
     gap: var(--space-1);
     min-width: 0;
@@ -76,7 +76,7 @@
   .va-waveform__bar[data-played] {
     fill: var(--text-1);
   }
-  .va-player__times {
+  .va-take-player__times {
     display: flex;
     justify-content: space-between;
     color: var(--text-2);

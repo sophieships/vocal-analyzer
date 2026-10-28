@@ -9,15 +9,15 @@ import { waveform } from './waveform';
 export function takePlayer(props: { clock(seconds: number): string }) {
   const { clock } = props;
   const audio = el('audio', { attrs: { preload: 'none' } });
-  const play = el('button', { class: 'va-player__play', attrs: { type: 'button', 'aria-label': 'Play the take' }, children: [icon('play', 24)] });
-  const elapsed = el('span', { class: 'va-player__time va-num', text: '0:00' });
-  const total = el('span', { class: 'va-player__time va-num', text: '0:00' });
-  const wave = el('div', { class: 'va-player__wave' });
+  const play = el('button', { class: 'va-take-player__play', attrs: { type: 'button', 'aria-label': 'Play the take' }, children: [icon('play', 24)] });
+  const elapsed = el('span', { class: 'va-take-player__time va-num', text: '0:00' });
+  const total = el('span', { class: 'va-take-player__time va-num', text: '0:00' });
+  const wave = el('div', { class: 'va-take-player__wave' });
   let bars = waveform([]);
   const gone = el('p', { class: 'va-caption', text: "The take's audio is no longer available to play back.", attrs: { hidden: '' } });
-  const body = el('div', { class: 'va-player__body', children: [wave, el('div', { class: 'va-player__times', children: [elapsed, total] })] });
-  const player = el('div', { class: 'va-player', children: [play, body, audio] });
-  const root = el('div', { class: 'va-player-slot', children: [player, gone] });
+  const body = el('div', { class: 'va-take-player__body', children: [wave, el('div', { class: 'va-take-player__times', children: [elapsed, total] })] });
+  const player = el('div', { class: 'va-take-player', children: [play, body, audio] });
+  const root = el('div', { class: 'va-take-player-slot', children: [player, gone] });
 
   const showPlaying = (playing: boolean) => {
     play.replaceChildren(icon(playing ? 'pause' : 'play', 24));

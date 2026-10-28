@@ -86,7 +86,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Stepper | `.va-stepper` (an `ol`; the current step has `aria-current="step"`) | | `__step` (`data-state`: `done`, `current`, `upcoming`), `__segment`, `__label` |
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | Switch | `.va-switch` (`role="switch"`) | | `__status` (or the caller's SaveStatus, which takes its place in Settings); row `.va-switch-row`, label `.va-switch-row__label` |
-| TakePlayer (Practice recap) | `.va-player-slot` around `.va-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
+| TakePlayer (Practice recap) | `.va-take-player-slot` around `.va-take-player` | | `__play` (the filled circle), `__body`, `__wave` (a Waveform), `__times`, `__time` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Timeline (Studio reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl and Zoom (a Segmented), then the canvas lanes | | `#timeline-canvas` |

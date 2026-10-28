@@ -65,7 +65,7 @@ function beforeRating(ctx) {
   return {
     recap: snapshot(ctx),
     intro: [text(ui.recapIntro.querySelector("h2")), text(ui.recapIntro.querySelector("p"))],
-    playLabel: ui.recapPlayer.root.querySelector(".va-player__play").getAttribute("aria-label"),
+    playLabel: ui.recapPlayer.root.querySelector(".va-take-player__play").getAttribute("aria-label"),
     audioCalls: ctx.callsOf("jobAudio"),
     audioSrc: ui.recapPlayer.audio.getAttribute("src"),
     waveformBars: ui.recapPlayer.root.querySelectorAll(".va-waveform__bar").length,

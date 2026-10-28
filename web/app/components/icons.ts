@@ -27,8 +27,6 @@ const ICONS = {
   'trash-2': ['M3 6h18', 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6', 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2', 'M10 11v6', 'M14 11v6'],
   'triangle-alert': ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
   square: [{ rect: { x: 3, y: 3, width: 18, height: 18, rx: 2 } }],
-  play: ['M6 3 20 12 6 21Z'],
-  pause: [{ rect: { x: 14, y: 4, width: 4, height: 16, rx: 1 } }, { rect: { x: 6, y: 4, width: 4, height: 16, rx: 1 } }],
   'circle-help': [{ circle: { cx: 12, cy: 12, r: 10 } }, 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3', 'M12 17h.01'],
   play: ['M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z'],
   pause: [{ rect: { x: 14, y: 4, width: 4, height: 16, rx: 1 } }, { rect: { x: 6, y: 4, width: 4, height: 16, rx: 1 } }],
