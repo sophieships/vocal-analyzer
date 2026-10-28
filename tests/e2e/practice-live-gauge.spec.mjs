@@ -1,9 +1,9 @@
 // The Practice live gauge (#933) on a 390 x 844 phone, in light and dark, at 100 and 200% text:
 // the step text and the gauge's readout share the screen without clipping or overlap, Glance dims
-// the gauge to 30%, and Blind swaps it for the Blind card while the step text stays on screen. The
-// fixture's microphone is silent, so the readout shows its pill alone, idle and running: the
-// number waits for a voice. The running take uses the release's fixture runtime and a fake
-// microphone.
+// the gauge to 30% until it is hovered, and Blind swaps it for the Blind card while the step text
+// stays on screen. The fixture's microphone is silent, so the readout shows its pill alone, idle
+// and running: the number waits for a voice. The running take uses the release's fixture runtime
+// and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseChipOption, chooseFeminineReference, site } from './releases.mjs';
@@ -73,7 +73,7 @@ for (const size of [100, 200]) {
   }
 }
 
-test('Glance dims the trace and marker to 30% but not the in-band zone, and Blind shows the Blind card with the step text kept', async ({ page, browserName }) => {
+test('Glance dims the trace and marker to 30% but not the in-band zone until hovered, and Blind shows the Blind card with the step text kept', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   await openChainStep(page, 100, 'light');
   const zone = page.locator('#practice-view .gauge-zone');
@@ -84,6 +84,14 @@ test('Glance dims the trace and marker to 30% but not the in-band zone, and Blin
   expect(await filter('.lg-zone')).toBe('none');
   expect(await filter('.lg-plot')).toBe('none');
   expect(await zone.evaluate(node => getComputedStyle(node).opacity)).toBe('1');
+  // Hovering the gauge peeks: the trace and the readout come back while the pointer stays.
+  const readout = zone.locator('.va-gauge__readout');
+  await expect(readout).toBeHidden();
+  await zone.locator('.lg-plot').hover();
+  await expect.poll(() => filter('.lg-trace')).toBe('none');
+  await expect(readout).toBeVisible();
+  await page.mouse.move(0, 0);
+  await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
   await expect(zone).toBeHidden();
   await expect(page.locator('#practice-view .va-blind')).toBeVisible();
