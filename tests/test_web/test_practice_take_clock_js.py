@@ -32,6 +32,8 @@ def test_only_guide_counts_the_time_inside_the_band(flow) -> None:
     """Each mode scores the same two in-band seconds; only Guide shows them."""
     case = flow["time_in_band_shows_only_in_guide"]
     assert case["guide"]["inBand"] == "0:02 inside your band"
+    # Audio that arrives ahead of the clock never reads more time in the band than the clock.
+    assert case["guide"]["beforeTheClock"] == "0:00 inside your band"
     assert case["glance"]["inBand"] is None
     assert case["blind"]["inBand"] is None
     for mode, label in (("guide", "Guide"), ("glance", "Glance"), ("blind", "Blind")):

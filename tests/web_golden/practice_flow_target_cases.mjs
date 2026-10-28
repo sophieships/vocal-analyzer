@@ -36,6 +36,9 @@ export const TARGET_CASES = {
       await ctx.startTake();
       ctx.client.cb.onPacket(voiced(f0, { frame: { duration_s: 0.02 } }));
       await ctx.sing([f0, f0], { frame: { duration_s: 0.5 } });
+      // The second of audio has also passed on the clock, which caps the time in the band.
+      ctx.clock.now += 1000;
+      ctx.hooks.renderLive();
       results.push({ dwell: ctx.state.inTargetS, scored: ctx.state.pitchScoredS, inBand: snapshot(ctx).inBand });
       closeWindow(ctx.window);
     }

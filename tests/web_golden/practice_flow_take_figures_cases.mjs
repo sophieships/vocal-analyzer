@@ -38,10 +38,14 @@ export const TAKE_FIGURES_CASES = {
       await ctx.click(ctx.ui.feedbackButtons[mode]);
       await ctx.startTake();
       await ctx.sing([200, 200, 200]);
+      // The packets arrive together, so their two in-band seconds come before the clock moves.
+      ctx.hooks.renderLive();
+      const beforeTheClock = snapshot(ctx).inBand;
       ctx.clock.now += 3000;
       ctx.hooks.renderLive();
       const view = snapshot(ctx);
       results[mode] = {
+        beforeTheClock,
         fb: ctx.ui.main.getAttribute("data-fb"),
         time: view.transportTime,
         inBand: view.inBand,

@@ -159,12 +159,15 @@ export function renderLive(surface: PracticeSurface) {
   const live = state.live;
   if (!live || !state.running || surface.figures.held()) return;
   // The clock is a session fact, not a voicing fact: it ticks through silence once the voice has
-  // started. The time inside the band shows only in Guide, and only against a pitch band.
+  // started. The time inside the band shows only in Guide, and only against a pitch band. A packet
+  // carries audio from before it arrived, so the band's count can run ahead of the clock; it
+  // never reads more than the clock.
   var nowMs = Date.now();
   var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
+  var elapsedS = state.voiceStartMs ? (nowMs - state.voiceStartMs) / 1000 : 0;
   ui.transport.render({
-    elapsedS: state.voiceStartMs ? (nowMs - state.voiceStartMs) / 1000 : 0,
-    inBandS: guide && state.voiceStartMs ? state.inTargetS : null,
+    elapsedS: elapsedS,
+    inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
     level: live.level,
   });
   state.gauges.forEach(function (g) {
