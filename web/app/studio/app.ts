@@ -31,7 +31,8 @@ import {confirmRuntimeDownload} from '../runtime-consent';
 import {startAnalysisWithinCap} from '../application/audio-length';
 import {lengthCapAsk} from '../length-cap-notice';
 import {retryFailedJob, uploadQueue} from '../upload-queue';
-import {isUploadableAudio, UPLOAD_ACCEPT} from '../application/upload-formats';
+import {isUploadableAudio} from '../application/upload-formats';
+import {bindFileIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
@@ -51,10 +52,6 @@ let homeHandlers: HomeHandlers = {reload() {}};
  */
 
 
-const uploadBtn = element<HTMLButtonElement>('upload-btn');
-const fileInput = element<HTMLInputElement>('file-input');
-fileInput.accept = UPLOAD_ACCEPT;
-fileInput.multiple = true;
 const noticeSlot = element<HTMLElement>('studio-notices');
 const askAboutLength = lengthCapAsk(node => noticeSlot.prepend(node));
 const notices = studioNotices(noticeSlot, {
@@ -75,7 +72,6 @@ if (device) {
     // Surfaces that use the application report a storage or release failure themselves.
     error => console.warn('Runtime download status unavailable', error));
 }
-const dropOverlay = element<HTMLElement>('drop-overlay');
 const playerHost = element<HTMLElement>('studio-player');
 const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
@@ -330,27 +326,9 @@ if (studioLibrary) {
 }
 
 
-function triggerUpload() { fileInput.click(); }
-
-uploadBtn.addEventListener('click', triggerUpload);
-
-fileInput.addEventListener('change', () => {
-  if (fileInput.files?.length) handleFiles(Array.from(fileInput.files));
-  fileInput.value = '';
-});
-
-document.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  dropOverlay.classList.add('active');
-});
-document.addEventListener('dragleave', (e) => {
-  if (e.relatedTarget === null) dropOverlay.classList.remove('active');
-});
-document.addEventListener('drop', (e) => {
-  e.preventDefault();
-  dropOverlay.classList.remove('active');
-  if (e.dataTransfer?.files.length) handleFiles(Array.from(e.dataTransfer.files));
-});
+const triggerUpload = bindFileIntake({
+  button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay'), onFiles: handleFiles,
+}).open;
 
 // The first analysis on a device downloads the analysis runtime, so an upload,
 // a re-run or a retry asks first. False when the user declined or the check failed.
