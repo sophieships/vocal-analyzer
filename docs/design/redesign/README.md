@@ -47,8 +47,8 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Button | `.va-btn` | `--primary`, `--secondary`, `--quiet`, `--icon`, `--dense`; `--circle` *planned* | |
 | Chip | `.va-chip` (neutral when unmodified, as the header's Offline chip) | `--in`, `--near`, `--out`, `--error`, `--pitch`, `--resonance`, `--expressiveness` | `__dot` |
 | ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
-| Delta | `.va-delta`, *planned* | `--toward`, `--away`, `--steady` | |
-| EmptyState | `.va-empty`, *planned* | | |
+| Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
+| EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
@@ -62,11 +62,11 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Segmented | `.va-seg`, *planned* | | `__btn` (`aria-pressed`) |
 | Select | `.va-select`, *planned* | | |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body` |
-| Skeleton | `.va-skeleton`, *planned* | | |
-| Standing | `.va-standing` (`data-metric`), *planned* | | `__head`, `__label`, `__delta` |
-| StandingsRow | `.va-standings`, *planned* | `--stack` (phone) | |
+| Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
+| Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
+| StandingsRow | `.va-standings` | | |
 | Status pill (Practice) | `.va-status-pill` (`data-status`: `in`, `near`, `out`) | | |
-| Switch | `.va-switch`, *planned* | | `__knob`; label `.va-switch-label` |
+| Switch | `.va-switch` (`role="switch"`) | | `__status`; row `.va-switch-row`, label `.va-switch-row__label` |
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | UndoBar | `.va-undo` | | `__text`, `__life` |
 
