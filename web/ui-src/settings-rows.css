@@ -1,7 +1,8 @@
 /*
  * Settings (web/app/settings.ts, settings-profile.ts and settings-row.ts): the page head, the
- * profile and bands section, and the rows of the other sections, a label with its help text
- * beside the row's controls, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
+ * profile and bands section, More settings (the desktop index, the sections and their rows, a
+ * label with its help text beside the row's controls), the label and help classes Practice and
+ * Home still use, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
  */
 @layer components {
   .va-settings {
@@ -34,14 +35,6 @@
     gap: var(--space-2);
     padding-block: var(--space-2) var(--space-4);
   }
-  .set-row {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1.5rem;
-    padding: 1.2rem 0;
-    border-top: 1px solid var(--line);
-  }
   .set-label {
     font-weight: 600;
   }
@@ -52,28 +45,131 @@
     max-width: 34rem;
     line-height: 1.45;
   }
-  .num {
-    appearance: none;
-    width: 5.4rem;
-    background: var(--raise);
-    border: 1px solid var(--line-2);
-    color: var(--chalk);
-    font-family: var(--font-mono);
+  /* — More settings: the sections, the desktop index and the Help and Benchmarks rows — */
+  .va-settings__layout {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+  .va-settings__index {
+    position: sticky;
+    top: var(--space-6);
+  }
+  .va-settings__index ul {
+    display: grid;
+    gap: var(--space-1);
+  }
+  .va-settings__index-link,
+  .va-settings__index .va-summary__toggle {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: var(--target-min);
+    padding: 0 var(--space-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: none;
+    color: var(--text-2);
+    font: var(--text-label);
+    text-align: left;
+  }
+  .va-settings__index .va-section {
+    color: inherit;
+    font: inherit;
+  }
+  .va-settings__index .va-summary__line,
+  .va-settings__index .va-summary__toggle > .va-icon {
+    display: none;
+  }
+  .va-settings__index-link[aria-current] {
+    background: var(--surface-1);
+    color: var(--text-1);
+    text-decoration: underline;
+    text-underline-offset: var(--underline-offset);
+  }
+  .va-settings__index-link:hover,
+  .va-settings__index .va-summary__toggle:hover {
+    color: var(--text-1);
+  }
+  .va-settings__sections {
+    display: grid;
+    gap: var(--space-10);
+  }
+  .va-settings__more {
+    display: none;
+  }
+  .va-summary {
+    display: grid;
+    gap: var(--space-3);
+    scroll-margin-top: var(--space-6);
+  }
+  .va-summary__body,
+  .va-settings__group {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-summary__body[hidden],
+  .va-settings__group[hidden] {
+    display: none;
+  }
+  .va-settings__links {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .va-setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-6);
+    padding-block: var(--space-4);
+    border-top: 1px solid var(--va-line);
+  }
+  .va-setting--stacked {
+    display: grid;
+    justify-content: stretch;
+    gap: var(--space-2);
+  }
+  .va-setting__text {
+    display: grid;
+    flex: 1 1 18rem;
+    gap: var(--space-1);
+    max-width: 34rem;
+  }
+  .va-setting__label {
+    color: var(--text-1);
+    font: var(--text-label);
     font-weight: 600;
-    font-size: 0.95rem;
-    border-radius: 0.5rem;
-    padding: 0.42rem 0.6rem;
-    text-align: right;
   }
-  .num:focus {
-    outline: none;
-    border-color: var(--amber-fill);
+  .va-setting__control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
-  .to {
-    color: var(--fog-2);
-    font-family: var(--font-mono);
-    font-size: 0.85rem;
+  .va-setting--stacked .va-setting__control > .va-field {
+    flex: 0 1 22rem;
   }
+  .va-setting__stack {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    max-width: 22rem;
+  }
+  .va-setting__links {
+    display: flex;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+    font: var(--text-caption);
+  }
+  .va-setting__links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    text-decoration: underline;
+  }
+
   /* The word is small; its box is the 44 px hit target (#934). */
   .reset-link {
     display: inline-flex;
@@ -94,14 +190,21 @@
     .va-settings {
       padding-inline: var(--space-4);
     }
-  }
-  @media (max-width: 760px) {
-    .set-row {
-      flex-direction: column;
-      align-items: stretch;
+    .va-settings__layout {
+      display: block;
     }
-    .set-row > .flex {
-      flex-wrap: wrap;
+    .va-settings__index {
+      display: none;
+    }
+    .va-settings__sections {
+      gap: var(--space-3);
+    }
+    .va-settings__more {
+      display: block;
+      margin-top: var(--space-7);
+    }
+    .va-settings__sections > .va-settings-profile {
+      padding-bottom: 0;
     }
   }
 }

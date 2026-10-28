@@ -37,7 +37,7 @@ const prefsDoc = {
 async function driveReferences(window, log) {
   const doc = window.document;
   const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
-    .map((row) => row.querySelector('.set-label').textContent);
+    .map((row) => row.querySelector('.va-setting__label').textContent);
   const status = () => doc.getElementById('reference-status').textContent;
   const out = { listed: names(), listedStatus: status() };
   doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
@@ -70,6 +70,16 @@ function mergePreferences(stored, patch) {
   }
 }
 
+// The control named `name` by its aria-label (a band handle) or its <label> (a Select, a Field);
+// `byLabel` looks at the <label> first, for a field that shares its name with a band handle.
+function labelled(doc, name, byLabel = false) {
+  const label = Array.from(doc.querySelectorAll('label')).find((item) => item.textContent === name);
+  const node = doc.querySelector(`[aria-label="${name}"]`);
+  if (label && (byLabel || !node)) return doc.getElementById(label.getAttribute('for'));
+  if (!node) throw new Error(`no control named ${name}`);
+  return node;
+}
+
 const shownChoice = (doc, a, b) => doc
   .querySelector(`button.on[data-value="${a}"], button.on[data-value="${b}"]`)
   .getAttribute('data-value');
@@ -87,7 +97,7 @@ function saveStatuses(doc) {
     const editor = node.closest('.va-band-editor');
     const owner = editor ? editor.getAttribute('data-metric')
       : node.closest('.va-settings-profile') ? 'profile'
-      : node.closest('.set-row').querySelector('.set-label').textContent;
+      : node.closest('.va-setting').querySelector('.va-setting__label, .va-field__label').textContent;
     const effect = node.querySelector('.va-save__effect');
     out[owner] = {
       state: node.getAttribute('data-state') || 'idle',
@@ -122,7 +132,8 @@ function bandEditors(doc) {
 function snapshotSettings(doc) {
   const radios = Array.from(doc.querySelectorAll('.va-settings-profile [role="radio"]'));
   const bands = doc.querySelector('.va-settings-profile__bands');
-  const pitchError = doc.querySelector('[aria-label="Pitch floor"]').closest('.set-row').querySelector('div.text-xs');
+  const pitchError = Array.from(labelled(doc, 'Pitch floor').closest('.va-setting').querySelectorAll('.va-field__message'))
+    .find((message) => !message.hidden) || null;
   const undo = doc.querySelector('.va-undo');
   return {
     head: {
@@ -145,10 +156,17 @@ function snapshotSettings(doc) {
     },
     undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
     analysis: Object.fromEntries(['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
-      .map((label) => [label, doc.querySelector(`[aria-label="${label}"]`).value])),
+      .map((label) => [label, labelled(doc, label).value])),
     pitchError: textOf(pitchError),
-    backendWarning: textOf(doc.querySelector('[data-native-settings] p.set-help')),
+    backendWarning: textOf(labelled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
     genderChecked: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
+    sections: Array.from(doc.querySelectorAll('.va-summary')).filter((node) => !node.hidden).map((node) => {
+      const toggle = node.querySelector('.va-summary__toggle');
+      return { title: node.querySelector('.va-section').textContent, heading: toggle ? 'row' : 'plain',
+        expanded: toggle ? toggle.getAttribute('aria-expanded') : null, bodyHidden: node.querySelector('.va-summary__body').hidden };
+    }),
+    summaries: Object.fromEntries(Array.from(doc.querySelectorAll('.va-summary__line'))
+      .map((line) => [line.parentElement.querySelector('.va-section').textContent, line.textContent])),
     saveButtons: Array.from(doc.querySelectorAll('button'))
       .filter((b) => /Save changes|Use this profile|Reset to defaults/.test(b.textContent)).length,
   };
@@ -228,4 +246,4 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
   };
 }
 
-module.exports = { profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };
+module.exports = { labelled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };

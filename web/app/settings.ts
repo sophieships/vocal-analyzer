@@ -3,18 +3,24 @@ import { el } from './shared/dom-helpers';
 import { prefs, type Preferences } from './prefs';
 import { genderPrefs } from './gender-prefs';
 import { application } from './application/bootstrap';
-import { loadAuthStatus, onAuthKeyChange } from './settings-access-key';
+import { accessKeyRow, loadAuthStatus } from './settings-access-key';
 import { buildReferencesSection, refreshReferences } from './settings-references';
-import { buildDeviceSections, loadDevice } from './settings-device';
+import { buildDeviceSections, deviceState, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
-import { buildMoreSection } from './settings-more';
 import { buildSeg, optionLabel, populateOptions, settingRow, syncSeg, type Segment } from './settings-row';
-import { populateBackendOptions } from './settings-whisper-backend';
+import { populateBackendOptions, showBackendWarning, transcriptionGroup } from './settings-whisper-backend';
 import type { Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
 import { buildProfileSection, loadProfileSection, setProfileDisplay } from './settings-profile';
 import { patchPreferences, saveChange } from './settings-save';
+import * as S from './settings-summaries';
+import { pageOutline } from './page-outline';
+import { settingsLayout, type SettingsLayout } from './settings-index';
+import { button } from './components/button';
 import { chip } from './components/chip';
+import { numberField } from './components/field';
+import { select } from './components/select';
+import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
 
@@ -28,14 +34,15 @@ interface SettingsControls {
   backendWarning: HTMLParagraphElement;
   pitchFloorInput: HTMLInputElement;
   pitchCeilingInput: HTMLInputElement;
-  pitchError: HTMLDivElement;
   formantModeSelect: HTMLSelectElement;
   sibilantMethodSelect: HTMLSelectElement;
   authKeyInput: HTMLInputElement;
-  authStatus: HTMLDivElement;
+  authStatus: HTMLParagraphElement;
   buildChip: HTMLElement;
+  outline: HTMLDivElement;
   loadNotice: HTMLDivElement;
   body: HTMLDivElement;
+  layout: SettingsLayout;
 }
 interface DisplayChoices {
   resonance_unit: 'dispersion_hz' | 'vtl_cm';
@@ -52,6 +59,8 @@ interface SettingsState {
   capabilities: Contracts['AppConfig']['capabilities'] | null;
   analysis: AnalysisDefaults;
   display: DisplayChoices;
+  /** Whether the server asks for an access key; null until /auth answers. */
+  authRequired: boolean | null;
 }
 
 var PROFILE_FALLBACK = "custom_tracking_only";
@@ -75,8 +84,11 @@ var state: SettingsState = {
   capabilities: null,
   analysis: analysisDefaults({}),
   display: { resonance_unit: "dispersion_hz", default_timeline_zoom: "phrase" },
+  authRequired: null,
 };
 let ui = {} as SettingsControls;
+// The More settings sections by key, each opened from its Summary row on a phone.
+const rows: Record<string, SummaryRow> = {};
 // The save status beside each control (SETTINGS.md "Save model").
 const status = {
   gender: saveStatus(), unit: saveStatus(), zoom: saveStatus(), whisperModel: saveStatus(),
@@ -109,6 +121,21 @@ function saveAnalysis<K extends keyof AnalysisDefaults>(saving: SaveStatus, key:
 }
 
 // ── build (static skeleton; data fills in via load) ─────────────────────────
+// A Select for an analysis default, saved on change.
+function analysisSelect<K extends 'formant_mode' | 'sibilant_method'>(label: string, key: K, options: {value: AnalysisDefaults[K]; label: string}[], saving: SaveStatus) {
+  return select({ label, options, value: state.analysis[key], onChange: (value) => saveAnalysis(saving, key, value, optionLabel(options)) });
+}
+
+function pitchField(label: string, key: 'pitch_floor' | 'pitch_ceiling') {
+  return numberField({ label, unit: "Hz", value: state.analysis[key], step: 1,
+    validate: (value) => {
+      const range = { ...typedPitchRange(), [key]: value };
+      const error = L.pitchRangeError(range.pitch_floor, range.pitch_ceiling);
+      return error && error + " Not saved: still " + state.analysis.pitch_floor + "–" + state.analysis.pitch_ceiling + " Hz.";
+    },
+    onSave: (value) => savePitchRange({ ...typedPitchRange(), [key]: value }) });
+}
+
 function build() {
   while (view.firstChild) view.removeChild(view.firstChild);
 
@@ -133,36 +160,34 @@ function build() {
       z => patchPreferences({ display: { default_timeline_zoom: z } }),
       z => "The timeline still opens at " + (z === "full" ? "the full recording" : "a phrase") + ".");
   });
-  ui.whisperModelSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper model" },
-    on: { change: function () {
-      void saveSetting(status.whisperModel, () => state.whisperModel, m => { state.whisperModel = m; }, this.value,
+  const transcription = transcriptionGroup({
+    model: status.whisperModel.root, onModel: (model) => {
+      void saveSetting(status.whisperModel, () => state.whisperModel, m => { state.whisperModel = m; }, model,
         m => application.updateConfig({ whisper_model: m }), m => "Still " + m + ".");
-    } } });
-  ui.whisperBackendSelect = el("select", { class: "sel", attrs: { "aria-label": "Whisper backend" },
-    on: { change: function () {
-      void saveSetting(status.whisperBackend, () => state.whisperBackend, b => { state.whisperBackend = b; }, this.value,
+    },
+    backend: status.whisperBackend.root, onBackend: (backend) => {
+      void saveSetting(status.whisperBackend, () => state.whisperBackend, b => { state.whisperBackend = b; }, backend,
         b => application.updateConfig({ whisper_backend: b }), b => "Still " + L.whisperOptionLabel(b) + ".");
-    } } });
-  ui.backendWarning = el("p", { class: "set-help", attrs: { hidden: true } });
-
-  ui.pitchFloorInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch floor" },
-    on: { change: onPitchEdit } });
-  ui.pitchCeilingInput = el("input", { class: "num", attrs: { inputmode: "decimal", "aria-label": "Pitch ceiling" },
-    on: { change: onPitchEdit } });
-  ui.pitchError = el("div", { class: "text-xs mt-1", style: "color:var(--rust)", attrs: { hidden: true } });
-  ui.formantModeSelect = el("select", { class: "sel", attrs: { "aria-label": "Formant mode" },
-    on: { change: function () {
-      saveAnalysis(status.formantMode, "formant_mode", this.value as AnalysisDefaults['formant_mode'], optionLabel(FORMANT_MODES));
-    } } });
-  populateOptions(ui.formantModeSelect, FORMANT_MODES.map(function (m) { return m.value; }), optionLabel(FORMANT_MODES));
-  ui.sibilantMethodSelect = el("select", { class: "sel", attrs: { "aria-label": "Sibilant analysis" },
-    on: { change: function () {
-      saveAnalysis(status.sibilant, "sibilant_method", this.value as AnalysisDefaults['sibilant_method'], optionLabel(SIBILANT_METHODS));
-    } } });
+    },
+  });
+  ui.whisperModelSelect = transcription.model;
+  ui.whisperBackendSelect = transcription.backend;
+  ui.backendWarning = transcription.warning;
+  const floor = pitchField("Pitch floor", "pitch_floor");
+  const ceiling = pitchField("Pitch ceiling", "pitch_ceiling");
+  ui.pitchFloorInput = floor.querySelector("input")!;
+  ui.pitchCeilingInput = ceiling.querySelector("input")!;
+  const formantMode = analysisSelect("Formant mode", "formant_mode", FORMANT_MODES, status.formantMode);
+  const sibilant = analysisSelect("Sibilant analysis", "sibilant_method", SIBILANT_METHODS, status.sibilant);
+  ui.formantModeSelect = formantMode.control;
+  ui.sibilantMethodSelect = sibilant.control;
 
   // Hidden until the first load has filled in the targets, the environment's sections and the
   // packages, so the page lays out once and a control does not move while it is being pressed.
+  // The outline stands in for it meanwhile.
   var main = el("main", { class: "va-settings", attrs: { hidden: true } });
+  ui.outline = pageOutline("Loading Settings", [{ height: 120 }, { height: 320 }, { height: 72 }, { height: 72 }]);
+  ui.outline.classList.add("va-settings");
 
   main.appendChild(el("header", { class: "va-settings__head", children: [
     el("div", { class: "va-settings__title", children: [
@@ -173,117 +198,102 @@ function build() {
   ] }));
   ui.loadNotice = main.appendChild(el("div", {}));
   ui.body = main.appendChild(el("div", { attrs: { hidden: true } }));
-  const body = ui.body;
 
-  body.appendChild(buildProfileSection());
-
-  // Display
-  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("p", { class: "kicker mb-2", text: "Display" }),
-    settingRow("Gender coding",
-      "Show the masculine / androgynous / feminine reference bands and position colouring. "
-      + "Turn off to see raw values and your own target band only. Applies everywhere "
-      + "immediately and clears any per-page gender-coding toggles.", ui.gender, status.gender.root),
-    settingRow("Resonance unit",
-      "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
-      + "default, centimetres when that's more intuitive.", ui.unitSeg, status.unit.root),
-    settingRow("Default timeline zoom",
-      "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg, status.zoom.root),
-  ] }));
-
-  // Analysis defaults
-  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("p", { class: "kicker mb-2", text: "Analysis defaults" }),
-    el("p", { class: "set-help mb-2", text:
-      "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
-      + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
-    el("div", { class: "set-row", children: [
-      el("div", { class: "min-w-0", children: [
-        el("div", { class: "set-label", text: "Pitch range" }),
-        el("div", { class: "set-help", text:
-          "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
-          + "raise the ceiling if your highest pitch is cut off." }),
-        ui.pitchError,
-      ] }),
-      el("div", { class: "flex items-center flex-wrap gap-2.5 shrink-0", children: [
-        ui.pitchFloorInput, el("span", { class: "to", text: "–" }), ui.pitchCeilingInput,
-        el("span", { class: "to", text: "Hz" }), status.pitchRange.root,
-      ] }),
-    ] }),
-    settingRow("Formant mode",
-      "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
-      + "sessions. Both adds a set for each vowel.", ui.formantModeSelect, status.formantMode.root),
-    settingRow("Sibilant analysis",
-      "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
-      + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
-      ui.sibilantMethodSelect, status.sibilant.root),
-  ] }));
-
-  // Transcription
-  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Transcription" }),
-    settingRow("Whisper backend",
-      "Auto chooses the fastest available backend on this machine: MLX on native Apple Silicon when installed, faster-whisper elsewhere.",
-      ui.whisperBackendSelect, status.whisperBackend.root),
-    ui.backendWarning,
-    settingRow("Whisper model",
-      "Small is the default quality/speed balance for word timestamps. Smaller models are faster; larger models are heavier.",
-      ui.whisperModelSelect, status.whisperModel.root),
-  ] }));
-
-  buildReferencesSection(body);
-
-  // Remote access — the shared-secret access key for a tailscale-served
-  // server. Client-local (stored per device in localStorage via auth-fetch).
-  ui.authKeyInput = el("input", { class: "sel", attrs: {
-    type: "password", autocomplete: "off", autocapitalize: "none",
-    spellcheck: "false", placeholder: "Paste your access key",
-    "aria-label": "Remote access key" },
-    on: { change: function (e) { onAuthKeyChange(ui.authStatus, this.value); } } });
-  ui.authStatus = el("div", { class: "set-help", text: "" });
-  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", attrs: { "data-native-settings": "", hidden: true }, children: [
-    el("p", { class: "kicker mb-2", text: "Remote access" }),
-    settingRow("Access key",
-      "Only needed when this server is exposed to your tailnet with a shared "
-      + "secret (VOCAL_WEB_SECRET). Paste the same key here so uploads, saves, "
-      + "and deletes are allowed from this device. Stored on this device only; "
-      + "leave blank on a localhost server.",
-      el("div", { class: "flex flex-col items-stretch gap-1 shrink-0", style: "min-width:16rem",
-        children: [ui.authKeyInput, ui.authStatus] })),
-  ] }));
+  const accessKey = accessKeyRow(refreshSummaries);
+  ui.authKeyInput = accessKey.input;
+  ui.authStatus = accessKey.status;
 
   // An import can add preferences and settings. Reading them again applies them on every
   // surface and redraws this page from them.
-  buildDeviceSections(body, function () {
+  const device = buildDeviceSections(function () {
     return Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(load);
-  });
-  buildReminderSection(body);
+  }, refreshSummaries);
 
-  // Layout
-  body.appendChild(el("section", { class: "reveal rule pt-7 pb-8", children: [
-    el("p", { class: "kicker mb-2", text: "Layout" }),
-    settingRow("Per-surface panel layout",
-      "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
-      el("button", { class: "btn-ghost rounded-lg px-4 h-11 text-sm shrink-0", text: "Reset all layouts", attrs: { type: "button" }, on: { click: resetLayouts } }),
-      status.layouts.root),
-  ] }));
+  const section = (id: string, title: string, content: Node[], build?: 'native' | 'browser') => {
+    const row = summaryRow({ id: "settings-" + id, title, content });
+    if (build) row.root.setAttribute("data-" + build + "-settings", "");
+    rows[id] = row;
+    return row;
+  };
+  const sections = [
+    section("display", "Display", [
+      settingRow("Gender coding",
+        "Show the masculine / androgynous / feminine reference bands and position colouring. "
+        + "Turn off to see raw values and your own target band only. Applies everywhere "
+        + "immediately and clears any per-page gender-coding toggles.", ui.gender, status.gender.root),
+      settingRow("Resonance unit",
+        "How resonance reads across the app. Both are the same measurement; dispersion in hertz is the "
+        + "default, centimetres when that's more intuitive.", ui.unitSeg, status.unit.root),
+      settingRow("Default timeline zoom",
+        "Where the Studio timeline opens. Phrase keeps contours legible on long recordings.", ui.zoomSeg, status.zoom.root),
+    ]),
+    section("analysis", "Analysis defaults", [
+      el("p", { class: "va-caption", text:
+        "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
+        + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
+      settingRow("Pitch range",
+        "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
+        + "raise the ceiling if your highest pitch is cut off.",
+        el("div", { class: "va-band-fields", children: [
+          floor, el("span", { class: "va-band-fields__to", text: "to" }), ceiling,
+        ] }), status.pitchRange.root),
+      settingRow(null,
+        "Whole recording measures F1–F3 across every voiced frame, which keeps results comparable with older "
+        + "sessions. Both adds a set for each vowel.", formantMode.root, status.formantMode.root),
+      settingRow(null,
+        "Energy heuristic finds /s/ and /z/ by their high-frequency energy. Word-gated looks only inside "
+        + "transcribed words and needs transcription. Off skips it, which suits noisy or compressed recordings.",
+        sibilant.root, status.sibilant.root),
+      transcription.root,
+      buildReferencesSection(),
+    ]),
+    section("storage", "Storage and backup", device.storage, "browser"),
+    section("runtime", "Analysis runtime", device.runtime, "browser"),
+    section("remote", "Remote access", [accessKey.root], "native"),
+    section("layout", "Layout and setup", [
+      buildReminderSection(),
+      settingRow("Per-surface panel layout",
+        "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
+        button({ label: "Reset all layouts", kind: "secondary", dense: true, onPress: resetLayouts }), status.layouts.root),
+    ]),
+  ];
 
-  buildMoreSection(body);
+  const profile = buildProfileSection();
+  profile.id = "settings-profile";
+  ui.layout = settingsLayout(profile, sections);
+  ui.body.appendChild(ui.layout.root);
+  window.addEventListener("online", refreshSummaries);
+  window.addEventListener("offline", refreshSummaries);
 
-  view.appendChild(main);
+  view.append(ui.outline, main);
   state.built = true;
 }
 
+function refreshSummaries() {
+  if (!state.built) return;
+  const pages = { home: genderPrefs.overrideMode("home"), studio: genderPrefs.overrideMode("studio"), practice: genderPrefs.overrideMode("practice") };
+  const online = navigator.onLine;
+  const shown = deviceState();
+  const labels = { formant_mode: optionLabel(FORMANT_MODES)(state.analysis.formant_mode), sibilant_method: optionLabel(SIBILANT_METHODS)(state.analysis.sibilant_method) };
+  rows.display.setSummary(S.displaySummary(state.showClassification, pages, state.display.resonance_unit));
+  rows.analysis.setSummary(S.analysisSummary(state.analysis, analysisDefaults({}), key => labels[key]));
+  rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
+  rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
+  rows.remote.setSummary(S.remoteSummary(!!ui.authKeyInput.value.trim(), state.authRequired));
+  rows.layout.setSummary(S.layoutSummary(prefs.get()?.layout ?? undefined));
+  ui.layout.showOnline(online);
+}
+
 // ── interactions ────────────────────────────────────────────────────────────
-// A pitch range saves when both numbers are valid; otherwise the field says why and what is still in effect.
-function onPitchEdit() {
-  var floor = parseFloat(ui.pitchFloorInput.value), ceiling = parseFloat(ui.pitchCeilingInput.value);
-  var error = L.pitchRangeError(floor, ceiling);
-  ui.pitchError.textContent = error ? error + " Not saved: still " + state.analysis.pitch_floor + "–" + state.analysis.pitch_ceiling + " Hz." : "";
-  ui.pitchError.hidden = error === null;
-  if (error) return;
+// The pitch range as typed, for the field being validated or saved to pair with the other one.
+function typedPitchRange() {
+  return { pitch_floor: parseFloat(ui.pitchFloorInput.value), pitch_ceiling: parseFloat(ui.pitchCeilingInput.value) };
+}
+
+// Saves a range both fields accept; a field that does not says why under it (pitchField).
+function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
   var range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
-  void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, { pitch_floor: floor, pitch_ceiling: ceiling },
+  void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, next,
     r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
 }
 
@@ -302,6 +312,7 @@ function resetLayouts() {
   status.layouts.saving();
   prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
     status.layouts.saved();
+    refreshSummaries();
   }).catch(function (err) {
     console.warn("Layout reset failed", err);
     status.layouts.failed("Your layouts are unchanged.", resetLayouts);
@@ -320,16 +331,8 @@ function syncControls() {
   syncNumber(ui.pitchCeilingInput, state.analysis.pitch_ceiling);
   if (ui.formantModeSelect.value !== state.analysis.formant_mode) ui.formantModeSelect.value = state.analysis.formant_mode;
   if (ui.sibilantMethodSelect.value !== state.analysis.sibilant_method) ui.sibilantMethodSelect.value = state.analysis.sibilant_method;
-  // The saved Whisper backend is annotated and warned about, never rewritten. When even "auto"
-  // is unavailable (backendAvailability fails open, so every known backend is reported
-  // missing), nothing on this machine can transcribe, which the warning says instead.
-  var unavailable = state.environment === "http" && !L.backendAvailability(state.capabilities, state.whisperBackend).available;
-  ui.backendWarning.hidden = !unavailable;
-  ui.backendWarning.textContent = !unavailable ? ""
-    : !L.backendAvailability(state.capabilities, "auto").available
-      ? "No Whisper backend is installed on this machine — transcription is unavailable."
-      : "Your saved Whisper backend (" + L.whisperOptionLabel(state.whisperBackend)
-        + ") isn't installed on this machine — install it or pick another.";
+  refreshSummaries();
+  showBackendWarning(ui.backendWarning, state.environment === "http", state.capabilities, state.whisperBackend);
 }
 
 // Leaves an entry the user is still correcting (such as an empty field) as typed.
@@ -399,7 +402,9 @@ function load() {
       state.whisperBackend);
     syncControls();
     showLoadFailure(false);
-    if (state.environment === "http") loadAuthStatus(ui.authKeyInput, ui.authStatus);
+    if (state.environment === "http") {
+      loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
+    }
     return Promise.all([deviceLoaded, loadProfileSection({
       profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
       overrides: pr.target_overrides || {}, coding: state.showClassification, resonanceUnit: state.display.resonance_unit,
@@ -414,7 +419,7 @@ function activate() {
   if (state.built) { load(); return; }
   build();
   const main = view.querySelector("main")!;
-  load().then(function () { main.hidden = false; });
+  load().then(function () { ui.outline.remove(); main.hidden = false; });
 }
 function isActive() { return (window.location.hash || "").replace(/^#/, "") === "settings"; }
 window.addEventListener("hashchange", function () { if (isActive()) activate(); });

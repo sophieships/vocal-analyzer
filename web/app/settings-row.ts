@@ -3,14 +3,17 @@ import { el } from './shared/dom-helpers';
 /** A segmented control: one button per option, the chosen one marked "on" by syncSeg. */
 export type Segment = HTMLDivElement & {_buttons: HTMLButtonElement[]};
 
-/** A Settings row: a label and help text beside the row's control and its save status. */
-export function settingRow(label: string, help: string, control: HTMLElement, status?: HTMLElement) {
-  return el("div", { class: "set-row", children: [
-    el("div", { class: "min-w-0", children: [
-      el("div", { class: "set-label", text: label }),
-      el("div", { class: "set-help", text: help }),
-    ] }),
-    status ? el("div", { class: "flex items-center flex-wrap gap-2 shrink-0", children: [control, status] }) : control,
+/**
+ * A Settings row: a label and help text beside the row's control and its save status. A control
+ * that carries its own label (a Select, a Field) passes a null label and stacks over its help.
+ */
+export function settingRow(label: string | null, help: string, control: HTMLElement, status?: HTMLElement) {
+  const helpText = el("p", { class: "va-caption", text: help });
+  const controls = el("div", { class: "va-setting__control", children: [control, status || null] });
+  if (!label) return el("div", { class: "va-setting va-setting--stacked", children: [controls, helpText] });
+  return el("div", { class: "va-setting", children: [
+    el("div", { class: "va-setting__text", children: [el("div", { class: "va-setting__label", text: label }), helpText] }),
+    controls,
   ] });
 }
 

@@ -6,7 +6,7 @@ import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { homeStandingsProblems } from './phone-home.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
-import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
+import { importBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the tests below needs a fake microphone.
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
@@ -170,6 +170,7 @@ test.describe('phone layout of every route', () => {
       textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#settings`);
+        await openSettingsSection(page, 'Storage and backup');
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
         // The imported backup chose no goal, so the band editors appear once a profile is picked.
         await page.getByRole('radio', { name: 'Feminine reference' }).click();
