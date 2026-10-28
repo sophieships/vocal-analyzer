@@ -354,4 +354,4 @@ def test_browser_report_loads_without_a_transcription_warning(tmp_path: Path, si
         }
     )
 
-    assert result["statusMessages"] == []
+    assert result["notices"] == [["missingParts", []]]

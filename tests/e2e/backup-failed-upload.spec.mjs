@@ -17,7 +17,7 @@ test('a failed upload and its recording survive export, clearing site data and i
   await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
   await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'failed-take.wav' });
   // The fixture runtime has no Pyodide, so the analysis fails once the runtime is downloaded.
-  await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
+  await agreeToRuntimeDownload(page, 'analyze', page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
   const library = page.getByRole('region', { name: 'Library' });
   await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
   await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();

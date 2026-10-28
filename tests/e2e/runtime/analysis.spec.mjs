@@ -1,6 +1,6 @@
 // Upload, report, saved session, playback and deletion with the real acoustic runtime.
 import { expect, test } from '@playwright/test';
-import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, recordPlayback, recordingFiles, reportStatus } from './studio.mjs';
+import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, recordPlayback, recordingFiles, reportNotices } from './studio.mjs';
 
 test('an uploaded WAV is analyzed and saved; after a reload its report opens and its recording plays, and deleting it removes the session and its recording file', async ({ context, page }) => {
   await recordPlayback(context);
@@ -8,7 +8,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   const median = await analyze(page, SPEECH_WAV);
   expectSpeechMedian(median);
   // The browser version has no transcription, and its reports carry no warning about it.
-  await expect(await reportStatus(page)).toHaveText('Analysis finished.');
+  await expect(await reportNotices(page)).toHaveCount(0);
   // Analysis saves the session; there is no separate save step.
   await page.reload();
   await page.evaluate(() => { location.hash = '#studio'; });
@@ -19,7 +19,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   const open = rows.first().getByRole('button', { name: /^cmu-slt-a0001\.wav / });
   await open.click();
   await expect(open).toHaveAttribute('aria-pressed', 'true');
-  await expect(await reportStatus(page)).toHaveText('cmu-slt-a0001.wav - loaded from history');
+  await expect(await reportNotices(page)).toHaveCount(0);
   expect(await medianPitch(page)).toBe(median);
   await expectPlayback(page);
 

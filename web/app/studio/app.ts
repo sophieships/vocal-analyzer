@@ -16,7 +16,6 @@ import {player} from '../components/player';
 import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
-import {reportDeclined} from './report-declined';
 import {sessionModel} from './session-model';
 import {prefs} from '../prefs';
 import {genderPrefs} from '../gender-prefs';
@@ -26,7 +25,7 @@ import {registerPackageWorker} from '../packages/register';
 import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
-import {createStudioStatus} from './status-region';
+import {jobProgressText, readingDeclined, readingSkeleton, studioNotices} from './studio-notices';
 import {ROUTES, parseRoute} from './routes';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {startAnalysisWithinCap} from '../application/audio-length';
@@ -56,27 +55,23 @@ const uploadBtn = element<HTMLButtonElement>('upload-btn');
 const fileInput = element<HTMLInputElement>('file-input');
 fileInput.accept = UPLOAD_ACCEPT;
 fileInput.multiple = true;
-const loadingBar = element<HTMLElement>('loading-bar');
-const studioStatusRegion = element<HTMLElement>('studio-status');
-const askAboutLength = lengthCapAsk(node => studioStatusRegion.after(node));
-const studioStatus = createStudioStatus({
-  region: studioStatusRegion,
-  text: element<HTMLElement>('status-text'),
-  retry: element<HTMLButtonElement>('status-retry-btn'),
-  cancel: element<HTMLButtonElement>('cancel-analysis-btn'),
-  dismiss: element<HTMLButtonElement>('status-dismiss-btn'),
-}, {
-  retry: jobId => { void retryErroredJob(jobId); },
+const noticeSlot = element<HTMLElement>('studio-notices');
+const askAboutLength = lengthCapAsk(node => noticeSlot.prepend(node));
+const notices = studioNotices(noticeSlot, {
+  retry: (jobId, name) => { void retryErroredJob(jobId, name); },
+  remove: (jobId, name) => deleteSession(jobId, {errored: true, name}),
   async cancel() {
     if (!currentJobId) return;
-    studioStatus.setCancelBusy(true);
+    notices.setCancelBusy(true);
     try {await application.cancelJob(currentJobId);}
-    catch (error) {setStatus(errorMessage(error), true);}
-    finally {studioStatus.setCancelBusy(false);}
+    catch (error) {notices.problem('Couldn\'t cancel the analysis', errorMessage(error));}
+    finally {notices.setCancelBusy(false);}
   },
 });
+// The browser build runs the analysis in this page, so it can stop one; the server build cannot.
+const cancellable = applicationMode === 'browser';
 if (device) {
-  void device().then(operations => { studioStatus.followRuntimeDownload(operations); },
+  void device().then(operations => { notices.followRuntimeDownload(operations); },
     // Surfaces that use the application report a storage or release failure themselves.
     error => console.warn('Runtime download status unavailable', error));
 }
@@ -97,13 +92,14 @@ const transport = player({
       transport.setPlaying(playing);
     }, err => {
       transport.setPlaying(false);
-      setStatus('Playback failed: ' + errorMessage(err), true);
+      notices.problem('Couldn\'t play the recording', errorMessage(err));
     });
   },
   onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
   onSeek: seekTo,
   onReanalyze: reanalyzeOpen,
   onMore(opener) { openRecordingMenu(opener, false); },
+  ids: true,
 });
 playerHost.appendChild(transport.root);
 let currentAudioArtifact: AudioArtifact | null = null;
@@ -126,7 +122,8 @@ let loadedResultId: string | null = null;
 let reportStandIn: HTMLElement | null = null;
 let eventGeneration = 0;
 
-let lastLoadedStatus = '';
+// The open recording's name, for the notices about it.
+let shownName = 'the recording';
 // Set when the library opened the reading on a phone: the header's Back takes the focus after the render.
 let focusBackAfterRender = false;
 
@@ -135,33 +132,34 @@ async function loadSession(sessionId: string) {
 }
 
 async function loadJob(jobId: string, options?: {session?: boolean}) {
-  const loadToken = (studioLoadGeneration || 0) + 1;
+  const loadToken = studioLoadGeneration + 1;
   studioLoadGeneration = loadToken;
   if (options && options.session && !await reportRuntimeAgreed(loadToken, () => loadSession(jobId))) return;
   let data;
+  const name = studioLibrary.labelOf(jobId) || 'this recording';
+  const unopened = (err: unknown) => standInForReport(notices.unopened(err, name, () => loadSession(jobId), closeSession));
+  if (mainContent.classList.contains('hidden')) standInForReport(readingSkeleton(name));
   try {
-    setStatus(options && options.session ? 'Loading session...' : 'Loading result...');
     data = options && options.session
       ? await application.getSession(jobId)
       : await application.getJob(jobId);
   } catch (err) {
-    setStatus('Failed to load result: ' + errorMessage(err), true);
+    if (loadToken === studioLoadGeneration) unopened(err);
     return;
   }
   if (loadToken !== studioLoadGeneration) return; // superseded
 
   const result = data.result;
   if (!result) {
-    setStatus('Analysis is not complete yet.', true);
+    unopened(new Error('Its analysis hasn\'t finished.'));
     return;
   }
 
+  standInForReport(null);
   currentJobId = jobId;
   currentSessionId = options && options.session ? jobId : null;
   eventGeneration += 1;
-  lastLoadedStatus = (data.filename || 'Result')
-    + (options && options.session ? ' - loaded from history' : ' - loaded');
-  setStatus(lastLoadedStatus);
+  notices.done();
   showRecording(data);
   await renderResultPayload(result);
   void sketchPanel.show(result, jobId);
@@ -194,7 +192,7 @@ async function loadJob(jobId: string, options?: {session?: boolean}) {
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
-    setStatus('Failed to load audio: ' + errorMessage(err), true);
+    notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
 }
 
@@ -203,11 +201,13 @@ function reanalyzeOpen() {
   if (sourceId) void rerunSession(sourceId);
 }
 
-async function rerunSession(sessionId: string) {
+// `then` replaces opening the finished result (Compare opens the pair again).
+async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
   if (!await runtimeAgreed('re-run')) return;
-  setStatus('Re-running analysis...');
-  showLoading(true);
-  hideResults();
+  const name = studioLibrary.labelOf(sessionId) || shownName;
+  // The reading, or the compare, stays on screen and playable while it is analyzed again.
+  notices.follow(name, jobProgressText({phase: 'queued'}), {verb: 'Re-analyzing', cancellable});
+  transport.setReanalyze(false);
   eventGeneration += 1;
 
   try {
@@ -215,24 +215,26 @@ async function rerunSession(sessionId: string) {
 
     currentJobId = data.job_id;
     currentSessionId = null;
-    subscribeToJob(data.job_id, { generation: eventGeneration });
+    subscribeToJob(data.job_id, { generation: eventGeneration }, then);
   } catch (err) {
-    setStatus('Re-run failed: ' + errorMessage(err), true);
-    showLoading(false);
+    notices.done();
+    notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
+    transport.setReanalyze(true);
   }
 }
 
 function closeSession() {
   const openId = currentSessionId;
   shownArg = null;
-  studioLoadGeneration = (studioLoadGeneration || 0) + 1;
+  studioLoadGeneration = studioLoadGeneration + 1;
   eventGeneration += 1;
   currentJobId = null;
   currentSessionId = null;
   audio.pause();
   currentAudioArtifact?.release();
   currentAudioArtifact = null;
-  showLoading(false);
+  notices.done();
+  notices.clearReading();
   hideResults();
   showLibraryPage(true, openId);
   if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
@@ -243,9 +245,9 @@ function closeSession() {
 // The delete is deferred behind the undo bar (pending-deletes.ts): the row
 // leaves the rail at once, the open reading closes, and the delete is sent
 // when the bar expires. Undo brings the row back and reopens the reading.
-function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
+function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: string}) {
   const wasOpen = currentSessionId === sessionId;
-  const label = studioLibrary.labelOf(sessionId) || (opts && opts.errored ? 'failed analysis' : 'recording');
+  const label = studioLibrary.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');
   pendingDeletes.defer({
     keys: ['session:' + sessionId],
     label,
@@ -269,35 +271,36 @@ function deleteSession(sessionId: string, opts?: {errored?: boolean}) {
     committed() { studioLibrary.refresh(); },
     failed(err) {
       console.warn('Session delete failed:', err);
-      setStatus('Failed to delete session: ' + errorMessage(err), true);
+      notices.problem('Couldn\'t delete ' + label, errorMessage(err));
     },
   });
 }
 
 // Try again on a failed job, through the retry path Home shares (upload-queue.ts).
-async function retryErroredJob(jobId: string) {
+async function retryErroredJob(jobId: string, known = 'the recording') {
   let outcome;
+  const name = studioLibrary.labelOf(jobId) || known;
   try {
     outcome = await retryFailedJob(jobId, () => runtimeAgreed('retry'), () => {
       studioLibrary.setErroredBusy(jobId, true);
-      setStatus('Retrying analysis...');
+      notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable});
     });
   } catch (error) {
-    setStatus('Failed to retry analysis: ' + errorMessage(error), true);
+    notices.done();
+    notices.problem('Couldn\'t try ' + name + ' again', errorMessage(error));
     studioLibrary.setErroredBusy(jobId, false);
     return;
   }
   if (outcome === 'busy' || outcome === 'declined') return;
   studioLibrary.removeErrored(jobId);
   if (outcome === 'done') {
+    notices.done();
     void studioLibrary.refresh();
-    setStatus('Analysis already completed.');
     return;
   }
   eventGeneration += 1;
   currentJobId = jobId;
   currentSessionId = null;
-  showLoading(true);
   subscribeToJob(jobId, { generation: eventGeneration });
 }
 
@@ -311,7 +314,7 @@ if (studioLibrary) {
     onRetry: (jobId) => retryErroredJob(jobId),
     onRetryBatch: (jobs) => {
       uploadQueue.tryAgain(jobs, () => runtimeAgreed('retry')).catch((error) => {
-        setStatus('Failed to retry analysis: ' + errorMessage(error), true);
+        notices.problem('Couldn\'t try again', errorMessage(error));
       });
     },
     onCompare: (aId, bId) => {
@@ -320,9 +323,8 @@ if (studioLibrary) {
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
-    // The browser build runs the analysis in this page, so it can stop one; the server build cannot.
-    onCancel: applicationMode === 'browser' ? (jobId) => {
-      application.cancelJob(jobId).catch((error) => setStatus('Failed to cancel the analysis: ' + errorMessage(error), true));
+    onCancel: cancellable ? (jobId) => {
+      application.cancelJob(jobId).catch((error) => notices.problem('Couldn\'t cancel the analysis', errorMessage(error)));
     } : undefined,
   });
 }
@@ -352,11 +354,11 @@ document.addEventListener('drop', (e) => {
 
 // The first analysis on a device downloads the analysis runtime, so an upload,
 // a re-run or a retry asks first. False when the user declined or the check failed.
-async function runtimeAgreed(verb: string, place = (notice: HTMLElement) => { studioStatusRegion.after(notice); }, surface = 'studio') {
+async function runtimeAgreed(verb: string, place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }, surface = 'studio') {
   try {
     return await confirmRuntimeDownload(surface, place, verb);
   } catch (err) {
-    setStatus('The analysis runtime could not be checked: ' + errorMessage(err), true);
+    notices.problem('Couldn\'t check the analyzer', errorMessage(err));
     return false;
   }
 }
@@ -369,7 +371,7 @@ async function runtimeAgreed(verb: string, place = (notice: HTMLElement) => { st
 async function reportRuntimeAgreed(loadToken: number, askAgain: () => void) {
   const agreed = await runtimeAgreed('open', standInForReport, 'report');
   if (loadToken !== studioLoadGeneration) return false;
-  standInForReport(agreed ? null : reportDeclined(askAgain));
+  standInForReport(agreed ? null : readingDeclined(askAgain));
   return agreed;
 }
 
@@ -380,7 +382,7 @@ function standInForReport(node: HTMLElement | null) {
   if (!node) return;
   setStudioPage('report');
   dashboardMain.prepend(node);
-  node.scrollIntoView({block: 'nearest', behavior: 'instant'});
+  node.scrollIntoView?.({block: 'nearest', behavior: 'instant'}); // jsdom has none
 }
 
 // One audio file opens its report when it finishes. Two or more go through the upload
@@ -392,14 +394,14 @@ function handleFiles(files: File[]) {
   const skipped = files.length - uploadable.length;
   if (shownRoute !== 'analyze') navigate('analyze');
   if (skipped) {
-    setStatus(`${skipped} of ${files.length} files skipped: unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.`, true);
+    notices.warn(`${skipped} of ${files.length} files skipped`, 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.');
   }
   void uploadQueue.upload(uploadable, () => runtimeAgreed('analyze'));
 }
 
 async function handleFile(file: File) {
   if (!isUploadableAudio(file)) {
-    setStatus('Unsupported format. Use WAV, MP3, AIFF, M4A or FLAC.', true);
+    notices.warn((file?.name || 'This file') + ' can\'t be analyzed', 'Use WAV, MP3, AIFF, M4A or FLAC.');
     return;
   }
 
@@ -411,24 +413,22 @@ async function handleFile(file: File) {
   closeSession();
   navigate('studio');
 
-  setStatus('Saving the recording…');
-  showLoading(true);
+  notices.follow(file.name, 'Saving the recording…', {cancellable: false});
   hideResults();
   eventGeneration += 1;
 
   try {
     const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), askAboutLength);
     if (!data) {
-      setStatus('Upload cancelled.');
-      showLoading(false);
+      notices.done();
       return;
     }
     currentJobId = data.job_id;
-    setStatus('Recording saved. Waiting for the analyzer to start…');
+    notices.follow(file.name, jobProgressText({phase: 'queued'}), {cancellable});
     subscribeToJob(data.job_id, { generation: eventGeneration });
   } catch (err) {
-    setStatus('Upload failed: ' + errorMessage(err), true);
-    showLoading(false);
+    notices.done();
+    notices.problem('Couldn\'t save ' + file.name, errorMessage(err));
   }
 }
 
@@ -439,11 +439,10 @@ function isEventCurrent(jobId: string, eventState: {generation: number}) {
 
 function stopJobEvents() {
   currentJobId = null;
-  showLoading(false);
+  transport.setReanalyze(loadedResultId !== null);
 }
 
-function subscribeToJob(jobId: string, eventState: {generation: number}) {
-  studioStatus.setCancellable(applicationMode === 'browser');
+function subscribeToJob(jobId: string, eventState: {generation: number}, then: (jobId: string) => unknown = loadResults) {
   if (!isEventCurrent(jobId, eventState)) return;
   const handlers: JobHandlers = {
     onProgress(data) {
@@ -451,27 +450,27 @@ function subscribeToJob(jobId: string, eventState: {generation: number}) {
         watcher?.close();
         return;
       }
-      studioStatus.jobProgress(data);
+      notices.step(data);
     },
     onDone: async () => {
       watcher?.close();
-      if (studioLibrary) studioLibrary.refresh();
+      studioLibrary.refresh();
       homeHandlers.reload();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
-      setStatus('Analysis finished.');
-      await loadResults(jobId);
+      notices.done();
+      await then(jobId);
     },
     onError(info) {
       if (info.transient) {
-        if (isEventCurrent(jobId, eventState)) setStatus('Connection interrupted. Reconnecting...');
+        if (isEventCurrent(jobId, eventState)) notices.step('Connection interrupted. Reconnecting…');
         return;
       }
       watcher?.close();
-      if (studioLibrary) studioLibrary.refresh();
+      studioLibrary.refresh();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
-      studioStatus.jobFailed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
+      notices.failed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
     },
   };
   const watcher = jobEvents.watchJob(jobId, handlers);
@@ -497,7 +496,7 @@ export async function renderResultPayload(result: AnalysisReport) {
   if (genderPrefs) await genderPrefs.ready();
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
-  const renderWarnings = [];
+  const renderWarnings: string[] = [];
 
   let timelineRendered = false;
   try {
@@ -533,25 +532,24 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   try {
-    if (phraseCards) phraseCards.render(result);
+    phraseCards.render(result);
   } catch (err) {
-    if (phraseCards) phraseCards.clear();
+    phraseCards.clear();
     renderWarnings.push('Phrase cards unavailable: ' + errorMessage(err));
   }
 
   syncTime();
 
   if (result.transcript_status && result.transcript_status.message) {
-    renderWarnings.push(result.transcript_status.message);
+    renderWarnings.push(String(result.transcript_status.message));
   }
-  if (renderWarnings.length) {
-    setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
-  }
+  notices.missingParts(renderWarnings);
 }
 
 /** Names the loaded recording in the transport and the reading. */
 function showRecording(data: Parameters<typeof recordingOf>[0]) {
   const recording = recordingOf(data);
+  shownName = recording.name;
   transport.setRecording(recording);
   studio.setRecording(recording);
 }
@@ -563,7 +561,7 @@ async function loadResults(jobId: string) {
     if (!data.result) throw new Error('Analysis is not complete yet.');
   } catch (err) {
     transport.setPlaying(false);
-    setStatus('Failed to fetch analysis results: ' + errorMessage(err), true);
+    notices.problem('Couldn\'t open the result', errorMessage(err));
     return;
   }
 
@@ -585,7 +583,7 @@ async function loadResults(jobId: string) {
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
-    setStatus('Failed to load audio: ' + errorMessage(err), true);
+    notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
 }
 
@@ -649,7 +647,7 @@ function applyRoute(route: string, arg: string | null = null) {
     homeCustomizeBtn.classList.toggle('hidden', route !== 'home');
   }
   if (route === 'studio' && arg) {
-    const cmp = compareLogic && compareLogic.parseCompareArg(arg);
+    const cmp = compareLogic.parseCompareArg(arg);
     if (cmp) {
       openCompare(cmp.aId, cmp.bId);
     } else {
@@ -657,8 +655,7 @@ function applyRoute(route: string, arg: string | null = null) {
       if (arg !== currentSessionId) {
         loadSession(arg);
       } else {
-        studioLoadGeneration = (studioLoadGeneration || 0) + 1;
-        if (lastLoadedStatus) setStatus(lastLoadedStatus);
+        studioLoadGeneration = studioLoadGeneration + 1;
       }
     }
   } else {
@@ -709,7 +706,7 @@ function exitCompare() {
   const wasActive = !!compareState
     || !!(compare && compare.isActive());
   if (wasActive) {
-    studioLoadGeneration = (studioLoadGeneration || 0) + 1;
+    studioLoadGeneration = studioLoadGeneration + 1;
   }
   compareState = null;
   if (compare) compare.clear();
@@ -724,7 +721,7 @@ async function openCompare(aId: string, bId: string) {
     return;
   }
   exitCompare();
-  const loadToken = (studioLoadGeneration || 0) + 1;
+  const loadToken = studioLoadGeneration + 1;
   studioLoadGeneration = loadToken;
   currentJobId = null;
   currentSessionId = null;
@@ -732,9 +729,7 @@ async function openCompare(aId: string, bId: string) {
   hideResults();
   if (!await reportRuntimeAgreed(loadToken, () => openCompare(aId, bId))) return;
   compareState = { aId, bId };
-  showLibraryPage(false);
-  setStatus('Loading compare…');
-
+  standInForReport(readingSkeleton('the comparison'));
 
   let a;
   let b;
@@ -743,53 +738,46 @@ async function openCompare(aId: string, bId: string) {
   } catch (err) {
     if (loadToken !== studioLoadGeneration) return; // superseded
     compareState = null;
+    hideResults();
     showLibraryPage(true);
-    setStatus('Failed to open compare: ' + errorMessage(err), true);
+    notices.problem('Couldn\'t open the comparison', errorMessage(err));
     return;
   }
   if (loadToken !== studioLoadGeneration) return; // superseded
-
-  if (!compare) {
-    compareState = null;
-    showLibraryPage(true);
-    setStatus('Compare view unavailable.', true);
-    return;
-  }
   const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
   const failed = resolved.find(result => result.status === 'rejected');
   const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
   if (failed) {
     for (const artifact of artifacts) artifact?.release();
-    if (loadToken === studioLoadGeneration) {compareState = null; showLibraryPage(true); setStatus('Failed to load compare audio: ' + errorMessage(failed.reason), true);}
+    if (loadToken === studioLoadGeneration) {compareState = null; hideResults(); showLibraryPage(true); notices.problem('Couldn\'t load the audio', errorMessage(failed.reason));}
     return;
   }
   if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
   compareArtifacts = artifacts.filter((artifact): artifact is AudioArtifact => artifact !== null);
+  standInForReport(null);
   const targets = b.result.targets || a.result.targets;
   compare.render({
     a: sessionModel(aId, a, artifacts[0]),
     b: sessionModel(bId, b, artifacts[1]),
-    targets,
+    targets, margins: b.result.near_margins || a.result.near_margins,
     onClose: () => {
       window.history.replaceState(null, '', '#studio');
       applyRoute('studio', null); // replaceState fires no hashchange
+      studioLibrary.focusCompare();
     },
+    onReanalyze: id => void rerunSession(id, jobId => {
+      if (compare.isActive()) window.location.hash = compareLogic.compareArg(jobId, id === aId ? bId : aId);
+    }),
   });
-  // The library page, and the Compare button with it, is hidden now.
-  if (document.activeElement === document.body) {
-    element<HTMLElement>('studio-compare').querySelector('button')?.focus();
-  }
-  setStatus('Comparing takes.');
 }
 
 export const app = {
   getRealtimeConfig,
   openSession,
-  setStatus,
   setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
-studio.setHandlers({status: setStatus, header: shell.setBack, back: closeSession, upload: triggerUpload,
+studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,
   remove() { if (currentSessionId) deleteSession(currentSessionId); },
   reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
 sketchPanel.setHandlers({
@@ -797,7 +785,7 @@ sketchPanel.setHandlers({
     audio.pause();
     transport.setPlaying(false);
   },
-  onStatus: setStatus,
+  onStatus: notices.problem,
 });
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
@@ -810,15 +798,6 @@ function isAnalyzerActive() {
 
 bindTransportKeys(isAnalyzerActive, transport.toggle, audio);
 
-
-function setStatus(msg: string, isError = false) {
-  studioStatus.show(msg, {error: isError});
-}
-
-function showLoading(show: boolean) {
-  if (!show) studioStatus.setCancellable(false);
-  loadingBar.classList.toggle('hidden', !show);
-}
 
 /** Shows the library page, or with false the reading page. */
 function showLibraryPage(visible: boolean, sessionId: string | null = null) {
@@ -855,9 +834,9 @@ function hideResults() {
   loadedResultId = null;
   standInForReport(null);
   transport.setReanalyze(false);
-  if (studio) studio.clear();
+  studio.clear();
   sketchPanel.clear();
-  if (phraseCards) phraseCards.clear();
+  phraseCards.clear();
   transcript.clear();
 }
 

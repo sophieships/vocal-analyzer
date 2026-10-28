@@ -81,9 +81,9 @@ test('a saved report on a device without the runtime opens only after the user a
 
     // Not now leaves the page saying so, with a way to ask again, and Back returns to the library.
     await notice.getByRole('button', { name: 'Not now' }).click();
-    const declined = page.getByRole('region', { name: 'Report not opened' });
-    await expect(declined).toContainText('needs the analysis runtime');
-    await expect(declined.getByRole('button', { name: 'Ask again' })).toBeVisible();
+    const declined = page.locator('#dashboard-main .va-notice').filter({ hasText: 'This reading opens with the analyzer' });
+    await expect(declined).toContainText('The analyzer downloads once, then stays in this browser.');
+    await expect(declined.getByRole('button', { name: 'Download and open' })).toBeFocused();
     await expect(notice).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Player' })).toBeHidden();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
@@ -93,14 +93,14 @@ test('a saved report on a device without the runtime opens only after the user a
     await row('take-2.wav').click();
     await expect(declined).toHaveCount(0);
     await notice.getByRole('button', { name: 'Download and open' }).click();
-    await expect(page.locator('#status-text')).toHaveText('take-2.wav - loaded from history');
+    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2.wav');
     await expect(page.locator('#transport-title')).toHaveText('take-2.wav');
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
 
     // Installed, the runtime opens a report after a reload without asking.
     await page.reload();
     await page.evaluate(() => { location.hash = '#studio/take-1'; });
-    await expect(page.locator('#status-text')).toHaveText('take-1.wav - loaded from history');
+    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1.wav');
     await expect(notice).toHaveCount(0);
   } finally {
     await server.close();

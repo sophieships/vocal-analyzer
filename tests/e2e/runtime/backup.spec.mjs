@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { fakeMicrophone } from '../browsers.mjs';
 import { agreeToRuntimeDownload } from '../releases.mjs';
-import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, practiceLogRow, recordPlayback, reportStatus, savePracticeTake } from './studio.mjs';
+import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, practiceLogRow, recordPlayback, reportNotices, savePracticeTake } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
 
@@ -44,8 +44,8 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await expect(rows).toHaveCount(2);
     await rows.filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
     // The new profile has no runtime, and showing the report needs it.
-    await agreeToRuntimeDownload(other, 'open', other.locator('#status-text').filter({ hasText: 'loaded from history' }));
-    await expect(await reportStatus(other)).toHaveText('cmu-slt-a0001.wav - loaded from history');
+    await agreeToRuntimeDownload(other, 'open', other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001.wav' }));
+    await expect(await reportNotices(other)).toHaveCount(0);
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.
     await expect(other.locator('#studio-top .va-band-scale[data-metric="resonance"] .bs-value')).toHaveText(/^\d+\.\d cm$/);

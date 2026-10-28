@@ -10,7 +10,7 @@ import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { erroredJob } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, drain, erroredRow, libRow, openSessions, operationError, rowAction, runCase, setHash,
-  deleteRow, statusIsError, statusText, undoBar,
+  deleteRow, notices, undoBar,
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -100,11 +100,9 @@ async function deleteFailureRestoresRow() {
   await expireUndo();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1);
   assert.ok(libRow(doc, "s1"), "the row comes back");
-  assert.ok(statusIsError(doc), "the failure is shown as an error");
-  assert.strictEqual(
-    statusText(doc),
-    "Failed to delete session: Vocal Analyzer was updated in another tab. Reload this page to continue.",
-  );
+  assert.deepStrictEqual(notices(doc), [["error", "Couldn't delete s1.wav",
+    "Vocal Analyzer was updated in another tab. Reload this page to continue.", ["Dismiss"]]],
+    "the failure is an error notice naming the recording");
 }
 
 // An errored row deletes through the same deferred path.

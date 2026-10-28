@@ -28,7 +28,7 @@ export const libraryRows = page => page.getByRole('region', { name: 'Library' })
 export async function upload(page, file) {
   await page.evaluate(() => { location.hash = '#studio'; });
   await page.locator('#file-input').setInputFiles(file);
-  await agreeToRuntimeDownload(page, 'analyze', page.locator('#status-text').filter({ hasText: /recording|analy/i }));
+  await agreeToRuntimeDownload(page, 'analyze', page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
 }
 
 // Uploads `file` in Studio, waits for the report and returns its median pitch in Hz. The first
@@ -68,11 +68,11 @@ export async function recordPlayback(context) {
   });
 }
 
-// The Studio status line once the open report has finished rendering; rendering enables Re-analyze
-// and then writes any warnings to the status line.
-export async function reportStatus(page) {
+// The Studio's notices once the open report has finished rendering; rendering enables Re-analyze
+// and then shows a notice for any part that did not draw.
+export async function reportNotices(page) {
   await expect(page.locator('#reanalyze-btn')).toBeEnabled();
-  return page.locator('#status-text');
+  return page.locator('#studio-notices .va-notice');
 }
 
 export const openSettings = page => page.evaluate(() => { location.hash = '#settings'; });

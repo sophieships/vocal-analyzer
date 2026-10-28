@@ -2,7 +2,7 @@
 // bands after a target override changes. The installed half is
 // tests/test_web/test_saved_report_profile_api.py.
 import { expect, test } from '@playwright/test';
-import { SPEECH_WAV, analyze, libraryRows, openSettings, reportStatus } from './studio.mjs';
+import { SPEECH_WAV, analyze, libraryRows, openSettings, reportNotices } from './studio.mjs';
 
 test('a saved report is presented under the current bands after a target override', async ({ page }) => {
   await page.goto(process.env.E2E_ORIGIN);
@@ -22,7 +22,7 @@ test('a saved report is presented under the current bands after a target overrid
 
   await page.evaluate(() => { location.hash = '#studio'; });
   await libraryRows(page).filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
-  await expect(await reportStatus(page)).toHaveText('cmu-slt-a0001.wav - loaded from history');
+  await expect(await reportNotices(page)).toHaveCount(0);
   const top = page.locator('#studio-top');
   const line = top.locator('[data-block="report-profile"]');
   await expect(line).toHaveText('Bands from your feminine reference profile. Edit bands');

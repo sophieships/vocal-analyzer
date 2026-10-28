@@ -65,7 +65,7 @@ async function expectReportPage(page, name) {
   await expect(header(page).getByRole('button', { name: 'Add recording' })).toBeVisible();
   await expect(header(page).getByRole('button', { name: `More for ${name}` })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close this recording — back to the library' })).toHaveCount(0);
-  await expect(page.locator('#status-text')).toHaveText(`${name} - loaded from history`);
+  await expect(page.locator('#studio-top .va-reading__title')).toContainText(name);
   expect(await horizontalOverflow(page)).toBe(0);
   const strip = page.getByRole('region', { name: 'Player' });
   await expect(strip.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
