@@ -2,11 +2,13 @@
 // bands after a target override changes. The installed half is
 // tests/test_web/test_saved_report_profile_api.py.
 import { expect, test } from '../fixtures.mjs';
+import { chooseFeminineReference } from '../releases.mjs';
 import { SPEECH_WAV, analyze, libraryRows, openSettings, reportStatus } from './studio.mjs';
 
 test('a saved report is presented under the current bands after a target override', async ({ page }) => {
   await page.goto(process.env.E2E_ORIGIN);
-  // Analysed under the default feminine reference profile: resonance band 1175-1300 Hz.
+  // Analysed under the feminine reference profile: resonance band 1175-1300 Hz.
+  await chooseFeminineReference(page);
   await analyze(page, SPEECH_WAV);
 
   await openSettings(page);
