@@ -217,8 +217,8 @@ test.describe('the phone folds', () => {
   // honesty line.
   for (const [name, viewport, references, overrun] of [
     ['at 100 % with reference ranges off', INSTALLED, false, ''],
-    ['at 100 % with reference ranges on', INSTALLED, true, 'HOME100ON'],
-    ['at 125 % zoom with reference ranges off', INSTALLED_125, false, 'HOME125'],
+    ['at 100 % with reference ranges on', INSTALLED, true, "The Next row's Start button ends 28 px under the tab bar"],
+    ['at 125 % zoom with reference ranges off', INSTALLED_125, false, "The Next row's Start button ends 191 px under the tab bar and standing 3 31 px"],
   ]) {
     test(`Home installed ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
       if (overrun) test.fail(true, overrun);
