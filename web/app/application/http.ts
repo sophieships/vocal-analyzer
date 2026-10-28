@@ -198,7 +198,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     },
     listSessions: (cursor) =>
       json('/sessions?limit=50' + (cursor ? '&cursor=' + segment(cursor) : ''), 'SessionList'),
-    getSession: (id, options) => json('/sessions/' + segment(id) + (options?.profile ? '?profile=' + options.profile : ''), 'Session'),
+    getSession: id => json('/sessions/' + segment(id), 'Session'),
     async deleteSession(id) {
       try {
         // keepalive: a delete flushed as the page is hidden or closed must still reach the server.

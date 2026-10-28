@@ -23,7 +23,6 @@ from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal, localcontext
 from math import inf, isfinite
 from types import MappingProxyType
-from typing import Any
 
 from vocal_analyzer.models.ranges import (
     EXPRESSIVENESS_RANGES,
@@ -308,40 +307,6 @@ def resolve_effective_profile(
         base,
         target_bands=targets,
         classify_metrics=base.classify_metrics if show_classification else frozenset(),
-    )
-
-
-def profile_from_snapshot(snapshot: Mapping[str, Any]) -> VoiceGoalProfile | None:
-    """Rebuild the effective profile a report's provenance recorded (ADR 0004).
-
-    The snapshot's bands already carry the overrides in force at analysis time.
-    Returns None for a profile key that is no longer built in.
-    """
-    base = BUILTIN_PROFILES.get(snapshot.get("key", ""))
-    if base is None:
-        return None
-    bands = {
-        metric: Range(
-            label=base.target_bands[metric].label if metric in base.target_bands else "custom",
-            low=float(band["low"]),
-            high=float(band["high"]),
-        )
-        for metric, band in snapshot["target_bands"].items()
-    }
-    return replace(
-        base, target_bands=bands, target_directions=dict(snapshot["target_directions"])
-    )
-
-
-def same_targets(a: VoiceGoalProfile, b: VoiceGoalProfile) -> bool:
-    """Whether two profiles have the same key, target bands and directions."""
-    def bands(profile: VoiceGoalProfile) -> dict[str, tuple[float, float]]:
-        return {metric: (band.low, band.high) for metric, band in profile.target_bands.items()}
-
-    return (
-        a.key == b.key
-        and bands(a) == bands(b)
-        and dict(a.target_directions) == dict(b.target_directions)
     )
 
 

@@ -10,10 +10,7 @@ const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/pack
 const { window } = new JSDOM('<body><div><p id="meta"></p></div></body>');
 Object.assign(globalThis, { document: window.document });
 
-const ANALYSED = {
-  key: 'feminine_reference', display_name: 'Feminine reference', basis: 'analysis' as const,
-  matches_current: false, current_key: 'androgynous_reference', current_display_name: 'Androgynous reference',
-};
+const ANDROGYNOUS = { key: 'androgynous_reference', display_name: 'Androgynous reference' };
 
 function anchor() {
   const meta = window.document.getElementById('meta')!;
@@ -21,22 +18,9 @@ function anchor() {
   return meta;
 }
 
-test('a saved report names the profile it was analysed with and offers the current one', () => {
+test('a saved report names the current profile its bands come from', () => {
   const meta = anchor();
-  let represented = 0;
-  showReportProfile(meta, ANALYSED, () => { represented += 1; });
-
-  const line = meta.parentElement!.querySelector('[data-block="report-profile"]')!;
-  assert.equal(line.textContent, 'Bands from Feminine reference, the profile this take was analysed with. Your current bands, from Androgynous reference, differ. Re-present with current profile');
-  line.querySelector('button')!.dispatchEvent(new window.Event('click'));
-  assert.equal(represented, 1);
-});
-
-test('a report shown against the current profile names it and offers nothing', () => {
-  const meta = anchor();
-  showReportProfile(meta, {
-    ...ANALYSED, key: 'androgynous_reference', display_name: 'Androgynous reference', basis: 'current', matches_current: true,
-  }, () => assert.fail('No re-present control is shown.'));
+  showReportProfile(meta, ANDROGYNOUS);
 
   const line = meta.parentElement!.querySelector('[data-block="report-profile"]')!;
   assert.equal(line.textContent, 'Bands from Androgynous reference, your current profile.');
@@ -45,21 +29,20 @@ test('a report shown against the current profile names it and offers nothing', (
 
 test('rendering again replaces the line, and a report without a presented profile removes it', () => {
   const meta = anchor();
-  showReportProfile(meta, ANALYSED, null);
-  showReportProfile(meta, ANALYSED, null);
+  showReportProfile(meta, ANDROGYNOUS);
+  showReportProfile(meta, ANDROGYNOUS);
   assert.equal(meta.parentElement!.querySelectorAll('[data-block="report-profile"]').length, 1);
-  assert.equal(meta.parentElement!.querySelector('button'), null);
 
-  showReportProfile(meta, undefined, null);
+  showReportProfile(meta, undefined);
   assert.equal(meta.parentElement!.querySelector('[data-block="report-profile"]'), null);
 });
 
 test('a browser session read hands the runtime the stored report with the goal and bands current at read time', async () => {
   const { context } = await setup();
-  const presentations: Array<{ basis: string; goal: string; pitch: unknown }> = [];
+  const presentations: Array<{ goal: string; pitch: unknown }> = [];
   const app = createBrowserApplication({ ...context, runtime: { ...context.runtime,
     async presentReport(value, presentation) {
-      presentations.push({ basis: presentation.basis, goal: presentation.config.goal_profile, pitch: presentation.preferences.target_overrides?.pitch });
+      presentations.push({ goal: presentation.config.goal_profile, pitch: presentation.preferences.target_overrides?.pitch });
       return value;
     } } });
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', { type: 'audio/wav' }), {});
@@ -68,11 +51,7 @@ test('a browser session read hands the runtime the stored report with the goal a
   await app.patchPreferences({ target_overrides: { pitch: { low: 150, high: 170 } } });
 
   await app.getSession(accepted.job_id);
-  await app.getSession(accepted.job_id, { profile: 'current' });
 
-  assert.deepEqual(presentations, [
-    { basis: 'analysis', goal: 'androgynous_reference', pitch: { low: 150, high: 170 } },
-    { basis: 'current', goal: 'androgynous_reference', pitch: { low: 150, high: 170 } },
-  ]);
+  assert.deepEqual(presentations, [{ goal: 'androgynous_reference', pitch: { low: 150, high: 170 } }]);
   app.dispose(); context.store.close();
 });

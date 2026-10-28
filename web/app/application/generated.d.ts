@@ -1412,7 +1412,6 @@ export type WorkerRequest =
       version: 1;
     }
   | {
-      basis?: "analysis" | "current";
       config: AppConfigView;
       generation: number;
       jobId: string;
@@ -1522,12 +1521,8 @@ export interface AnalysisReport {
     [k: string]: number;
   };
   presented_profile?: {
-    basis: "analysis" | "current";
-    current_display_name: string;
-    current_key: string;
     display_name: string;
     key: string;
-    matches_current: boolean;
   };
   provenance?: ReportProvenance;
   ranges?: {

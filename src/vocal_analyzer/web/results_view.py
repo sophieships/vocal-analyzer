@@ -45,16 +45,9 @@ def _current_effective_profile(*, show_classification: bool | None = None) -> Vo
 
 
 def _result_with_live_metrics(
-    stored: dict[str, Any] | None,
-    session_id: str,
-    *,
-    basis: presentation.ProfileBasis = "analysis",
+    stored: dict[str, Any] | None, session_id: str
 ) -> dict[str, Any] | None:
-    """Re-derive stored metric displays through the profile the basis selects.
-
-    ``analysis`` presents the report against the profile snapshot stored with it,
-    ``current`` against the current goal profile (ADR 0007, point 4).
-    """
+    """Re-derive stored metric displays through the current goal profile and bands (ADR 0010)."""
     if not isinstance(stored, dict):
         return stored
     analysis_payload = stored.get("analysis")
@@ -62,15 +55,10 @@ def _result_with_live_metrics(
         return stored
     try:
         result = AnalysisResult.from_dict(analysis_payload)
-        effective_profile, presented = presentation.saved_report_profile(
-            stored,
-            basis=basis,
-            current_key=load_config().goal_profile,
-            overrides=_preference_overrides(),
-        )
+        effective_profile = _current_effective_profile(show_classification=True)
         refreshed = dict(stored)
         refreshed.update(presentation.present_metrics(result, effective_profile))
-        refreshed["presented_profile"] = presented
+        refreshed["presented_profile"] = presentation.presented_profile(effective_profile)
     except Exception:
         # Deliberate stale fallback: the display degrades to the frozen
         # at-analysis-time payload rather than a 500. ERROR, not warning — a

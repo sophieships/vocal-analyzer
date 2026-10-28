@@ -219,10 +219,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {items: sessions.map(row => row.summary), next_cursor: null,
       errored: jobs.filter(job => job.status === 'error').map(job => ({id: job.id, label: job.label ?? null, filename: job.filename ?? null, timestamp: job.timestamp ?? job.created_at ?? '', error: job.error?.message ?? 'Analysis failed.', code: job.error?.code ?? null, has_audio: true})), ...targets};
     },
-    async getSession(id, options) {
+    async getSession(id) {
       const ctx = await contextForUse();
       const session = await ctx.store.getSession(id);
-      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value, basis: options?.profile ?? 'analysis'})};
+      return {...session, result: await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },

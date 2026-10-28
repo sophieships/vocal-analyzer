@@ -1,4 +1,4 @@
-"""The browser worker presents a saved report against its analysis profile (ADR 0007, point 4)."""
+"""The browser worker presents a saved report under the current goal profile (ADR 0010)."""
 
 from __future__ import annotations
 
@@ -16,7 +16,17 @@ RUNTIME = {
     "application_sha256": "c" * 64,
 }
 NO_OVERRIDES: dict = {"target_overrides": {}}
-PITCH_OVERRIDE_220_280 = {"target_overrides": {"pitch": {"low": 220, "high": 280}}}
+PITCH_OVERRIDE_150_170 = {"target_overrides": {"pitch": {"low": 150, "high": 170}}}
+FEMININE_SNAPSHOT = {
+    "key": "feminine_reference",
+    "overrides": {},
+    "target_bands": {
+        "expressiveness": {"high": 6.0, "low": 3.0},
+        "pitch": {"high": 255, "low": 165},
+        "resonance": {"high": 1300, "low": 1175},
+    },
+    "target_directions": {"expressiveness": "center", "pitch": "up", "resonance": "up"},
+}
 
 
 def _config(goal_profile: str) -> dict:
@@ -56,91 +66,50 @@ def feminine_report(browser_entry, tmp_path, sine_200hz) -> dict:
     return json.loads(response)["report"]
 
 
-def _present(browser_entry, report: dict, goal_profile: str, preferences: dict, **basis) -> dict:
-    request = {
-        "report": report,
-        "config": _config(goal_profile),
-        "preferences": preferences,
-        **basis,
-    }
+def _present(browser_entry, report: dict, goal_profile: str, preferences: dict) -> dict:
+    request = {"report": report, "config": _config(goal_profile), "preferences": preferences}
     return json.loads(browser_entry.present_json(json.dumps(request)))["report"]
 
 
-def test_a_saved_report_keeps_the_profile_it_was_analysed_with(browser_entry, feminine_report):
-    report = _present(browser_entry, feminine_report, "androgynous_reference", NO_OVERRIDES)
-
-    assert report["targets"] == {
-        "pitch": {"low": 165.0, "high": 255.0},
-        "resonance": {"low": 1175.0, "high": 1300.0},
-        "expressiveness": {"low": 3.0, "high": 6.0},
-    }
-    assert report["presented_profile"] == {
-        "key": "feminine_reference",
-        "display_name": "Feminine reference",
-        "basis": "analysis",
-        "matches_current": False,
-        "current_key": "androgynous_reference",
-        "current_display_name": "Androgynous reference",
-    }
+def _f0_state(report: dict) -> str:
+    return next(m for m in report["metrics"] if m["key"] == "f0")["extras"]["target_state"]
 
 
-def test_the_current_basis_re_presents_against_the_current_profile(browser_entry, feminine_report):
+def test_a_saved_report_presents_the_current_profile_and_bands(browser_entry, feminine_report):
     report = _present(
-        browser_entry, feminine_report, "androgynous_reference", NO_OVERRIDES, basis="current"
+        browser_entry, feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170
     )
 
-    assert report["targets"]["pitch"] == {"low": 145.0, "high": 175.0}
-    assert report["targets"]["resonance"] == {"low": 1100.0, "high": 1175.0}
+    # The 200 Hz sine is inside the feminine pitch band (165-255 Hz) it was
+    # analysed under and above the current 150-170 Hz override.
+    assert _f0_state(feminine_report) == "in"
+    assert report["targets"] == {
+        "pitch": {"low": 150.0, "high": 170.0},
+        "resonance": {"low": 1100.0, "high": 1175.0},
+        "expressiveness": {"low": 3.0, "high": 6.0},
+    }
+    assert report["target_directions"] == {
+        "pitch": "center", "resonance": "center", "expressiveness": "center",
+    }
+    assert _f0_state(report) == "above"
     assert report["presented_profile"] == {
         "key": "androgynous_reference",
         "display_name": "Androgynous reference",
-        "basis": "current",
-        "matches_current": True,
-        "current_key": "androgynous_reference",
-        "current_display_name": "Androgynous reference",
     }
 
 
-def test_a_profile_snapshot_keeps_its_analysis_time_bands(browser_entry, feminine_report):
-    snapshot = feminine_report["provenance"]["profile"]
-    bands = {**snapshot["target_bands"], "pitch": {"low": 180.0, "high": 240.0}}
-    provenance = {**feminine_report["provenance"], "profile": {**snapshot, "target_bands": bands}}
-    stored = {**feminine_report, "provenance": provenance}
-
-    report = _present(browser_entry, stored, "feminine_reference", PITCH_OVERRIDE_220_280)
-    current = _present(
-        browser_entry, stored, "feminine_reference", PITCH_OVERRIDE_220_280, basis="current"
+def test_the_report_keeps_its_analysis_time_profile_snapshot(browser_entry, feminine_report):
+    report = _present(
+        browser_entry, feminine_report, "androgynous_reference", PITCH_OVERRIDE_150_170
     )
 
-    assert report["targets"]["pitch"] == {"low": 180.0, "high": 240.0}
-    assert report["presented_profile"]["matches_current"] is False
-    assert current["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
+    assert report["provenance"]["profile"] == FEMININE_SNAPSHOT
 
 
-def test_a_report_without_a_block_takes_its_analysed_profile_with_current_overrides(
-    browser_entry, feminine_report
-):
+def test_a_report_without_a_block_presents_the_current_profile(browser_entry, feminine_report):
     stored = {key: value for key, value in feminine_report.items() if key != "provenance"}
 
-    report = _present(browser_entry, stored, "androgynous_reference", PITCH_OVERRIDE_220_280)
+    report = _present(browser_entry, stored, "androgynous_reference", NO_OVERRIDES)
 
-    assert report["targets"]["pitch"] == {"low": 220.0, "high": 280.0}
-    assert report["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
-    assert report["presented_profile"]["key"] == "feminine_reference"
-    assert report["presented_profile"]["matches_current"] is False
-
-
-def test_another_goal_with_an_override_leaves_the_stored_bands_until_re_presented(
-    browser_entry, feminine_report
-):
-    preferences = {"target_overrides": {"pitch": {"low": 150, "high": 170}}}
-
-    stored = _present(browser_entry, feminine_report, "androgynous_reference", preferences)
-    current = _present(
-        browser_entry, feminine_report, "androgynous_reference", preferences, basis="current"
-    )
-
-    assert stored["targets"]["pitch"] == {"low": 165.0, "high": 255.0}
-    assert stored["targets"]["resonance"] == {"low": 1175.0, "high": 1300.0}
-    assert current["targets"]["pitch"] == {"low": 150.0, "high": 170.0}
-    assert current["targets"]["resonance"] == {"low": 1100.0, "high": 1175.0}
+    assert report["targets"]["pitch"] == {"low": 145.0, "high": 175.0}
+    assert report["presented_profile"]["key"] == "androgynous_reference"
