@@ -13,9 +13,9 @@ import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fad
 import { recapNumbers } from './practice/recap-numbers';
 import { createLibraryLoader } from './practice/library-loader';
 import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
-import type { Exercise, Gauge, GaugeDefinition, GaugeOptions, PracticeState, PracticeUI, Recap } from './practice/types';
-import { gaugeNumeralText, gaugeUnitLabel, resBandText } from './practice/resonance-unit';
-import { makeGauge, TRACE_LEN } from './practice/live-gauges';
+import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap } from './practice/types';
+import { resBandText } from './practice/resonance-unit';
+import { announceReadout, liveOpts, makeGauge, rollingOpts, TRACE_LEN, updateBands } from './practice/live-gauges';
 import { createTakeFigures } from './practice/take-figures';
 import { bandReading } from './band-status';
 import * as SP from './session-plan-logic';
@@ -35,9 +35,9 @@ import { icon } from './components/icons';
 import { shell } from './shell';
 import { stopIcon } from './practice/icons';
 import { takeActivity } from './take-activity';
-import type { LayoutBlock, PracticeRecordCreate2 } from './application/generated';
+import type { PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
-import { DEFAULT_PRACTICE_LAYOUT, GAUGE_CHOICES } from './practice/layout-choices';
+import { GAUGE_CHOICES, practiceLayoutBlocks } from './practice/layout-choices';
 import { createGaugeDefs, RES_MAX, RES_MIN } from './practice/gauge-defs';
 
 const view = document.getElementById("practice-view")!;
@@ -137,7 +137,7 @@ async function freezeTake() {
   if (generation !== takeGeneration) return;
   state.take = context;
   applyFeedbackMode();
-  updateBands();
+  updateBands(state);
   renderTargetAside();
 }
 
@@ -237,13 +237,6 @@ var dispersionDisplay = L.createRollingEstimate({ maxAgeMs: 3000, minSamples: 5 
 // more often than signal. Reset with the other reducers per take.
 var voicingGate = L.createVoicingGate(2);
 
-// Minimum wall-clock gap between spoken ring readouts (the polite live
-// region). The visible numeral is paced to ~7 Hz and held across short gaps
-// (createFeedbackDisplay, a3cb137); a screen reader wants a far calmer
-// cadence, so an announcement fires at most once per hold window (600 ms) and
-// only when the reading actually changed.
-var READOUT_MIN_GAP_MS = 600;
-
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
 var GAUGE_DEFS = createGaugeDefs({
   state, takeBands, pitchReading, pitchDisplay, dispersionDisplay,
@@ -280,56 +273,6 @@ function applyResonanceUnit() {
 }
 
 // ── gauges ──────────────────────────────────────────────────────────────────
-// Adapt a createFeedbackDisplay view (a per-frame "gesture" reducer) to the
-// gauge render contract: the indicator tracks the live per-frame position
-// (`raw`) while the numeral/state stay paced.
-function liveOpts(view: L.FeedbackView, centerView: L.RollingView): GaugeOptions {
-  return {
-    phase: view.phase,
-    marker: view.raw,
-    numeral: view.value,
-    state: view.state,
-    ghost: centerView && centerView.value != null ? centerView.value : null,
-  };
-}
-
-// Adapt a createRollingEstimate view (a "posture" reducer) to the gauge
-// render contract: the marker sits at the settled median, the band shows the
-// p25..p75 spread, and the pill reads "Stabilizing…" until enough voiced
-// samples have accrued. There is never a verdict (see dispersionDisplay).
-function rollingOpts(view: L.RollingView): GaugeOptions {
-  if (view.phase === "idle") return { phase: "idle" };
-  return {
-    phase: view.phase,
-    marker: view.value,
-    numeral: view.value,
-    state: null,
-    band: view.lo != null && view.hi != null ? { lo: view.lo, hi: view.hi } : null,
-    label: view.stable ? null : "Stabilizing…",
-  };
-}
-
-// Mirror the gauge's held numeral + status phrase into its polite live region, but
-// only a genuinely new reading and no more than once per hold window — the
-// paced view (`o`) already changes at ~7 Hz, yet a screen reader should hear a
-// calm summary, not every refresh. The string shaping is pure
-// (practice-logic.ts gaugeReadout); this half owns the DOM write + the cadence throttle.
-function announceReadout(g: Gauge, o: GaugeOptions, nowMs: number) {
-  if (!g.live) return;
-  // Share the visible numeral+unit so the spoken line can't drift from what the
-  // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
-  var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
-  var verdict = o.label || g.def.reading(o.numeral ?? null).text;
-  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, state.running);
-  // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
-  // this half owns the DOM write. State advances only when it announces.
-  var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
-  if (!next.announce) return;
-  g._lastReadout = next.text;
-  g._lastReadoutMs = next.atMs;
-  g.live.textContent = next.text;
-}
-
 function rebuildGauges() {
   if (!ui.gaugesRow) return;
   state.gauges = state.gaugeFields
@@ -344,10 +287,6 @@ function rebuildGauges() {
     g.renderIdle(state.running ? "Listening" : "Ready");
   });
   syncGaugePicker();
-}
-
-function updateBands() {
-  state.gauges.forEach(function (g) { g.updateBand(); });
 }
 
 function syncGaugePicker() {
@@ -423,16 +362,6 @@ function effectiveStageKind() {
 // stream, and one mid-recap made Save mark the never-practiced rung done.
 function railLocked() {
   return state.running || state.starting || state.finishing || !!state.lastSummary;
-}
-
-function practiceLayoutBlocks(prefs: Preferences | null) {
-  var saved = prefs && prefs.layout && prefs.layout.practice;
-  var blocks = saved && saved.length ? saved : DEFAULT_PRACTICE_LAYOUT;
-  return blocks.map(function (b) {
-    var out: LayoutBlock = { id: b.id, type: b.type };
-    if (b.fields && b.fields.length) out.fields = b.fields.slice();
-    return out;
-  });
 }
 
 // Phones show the guided-session controls on a row under Start/Stop and the
@@ -1162,7 +1091,7 @@ function clearSessionPanel() {
   if (sequenceControls) sequenceControls.hidden = true;
   state.feedbackMode = savedFeedbackMode(P.get());
   applyFeedbackMode();
-  updateBands();
+  updateBands(state);
   renderTargetAside();
   renderTrace(null);
   ui.voicedText.textContent = "—";
@@ -1396,7 +1325,7 @@ function resetTransport(msg: string) {
     state.take = null;
     state.feedbackMode = savedFeedbackMode(P.get());
     applyFeedbackMode();
-    updateBands();
+    updateBands(state);
     renderTargetAside();
   }
   ui.exerciseSelect.disabled = false;
@@ -1539,7 +1468,7 @@ function renderLive() {
   state.gauges.forEach(function (g) {
     var o = g.def.key === "f0" ? liveOpts(live.pitchView, live.centerView) : rollingOpts(live.dispView);
     g.render(o);
-    announceReadout(g, o, nowMs);
+    announceReadout(state, g, o, nowMs);
   });
   renderSessionStats();
   // Contour paint from the per-packet tally (ingestExerciseScore); a no-op
@@ -1906,7 +1835,7 @@ function loadTarget() {
     // this refresh updates the PROFILE state above but the display keeps
     // narrating the frozen pair the samples are scored against.
     renderTargetAside();
-    updateBands();
+    updateBands(state);
     targetSketch.render();
   }).catch(function (err) {
     // Every verdict on this surface — gauge pills, trace colour, the saved
@@ -1969,7 +1898,7 @@ function activate() {
     // Revisit: targets are cached, so reveal immediately, then refresh each
     // visit in case a band was edited in Settings.
     showLoader(false);
-    updateBands();
+    updateBands(state);
     loadTarget();
     loadExercises();
     loadProfileName();
@@ -1988,7 +1917,7 @@ function activate() {
   function reveal() {
     if (revealed) return;
     revealed = true;
-    updateBands(); // draw the real band arc on the prefs-resolved gauges
+    updateBands(state); // draw the real band arc on the prefs-resolved gauges
     updateProvenance();
     state.ready = true;
     if (isActive()) showLoader(false);
