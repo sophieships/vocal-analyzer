@@ -53,8 +53,13 @@ test.describe('phone layout of every route', () => {
       name: 'Home',
       textSizes: [100, 125, 200],
       async open(page) {
+        // A fresh profile tracks only, with no bands; the feminine reference profile gives the
+        // standings their bands and the provenance caption its Change link.
+        await page.goto(`${server.url}#practice`);
+        await chooseGoalIfAsked(page);
         await page.goto(`${server.url}#home`);
         await expect(page.locator('#home-view svg[aria-label$="trend"]')).toBeVisible();
+        await expect(page.locator('#home-view .va-provenance a[href="#settings"]')).toBeVisible();
       },
       actions: page => [
         button(page, 'Customize'),
