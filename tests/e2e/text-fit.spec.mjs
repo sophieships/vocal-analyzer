@@ -1,6 +1,7 @@
 // Text fits its box on every route at a phone and two desktop widths (#1182), which depends on the
 // compiled stylesheet that jsdom cannot apply. In each state:
-// - no word breaks across lines when it fits on one line of its block;
+// - no word breaks across lines when it fits on one line of its column;
+// - no segmented option wraps its label when the label fits on one line of its column;
 // - the page does not scroll sideways;
 // - no button or segment cuts off its label.
 // The library holds three recordings; the third has a transcript whose word "Author" is a
@@ -85,6 +86,18 @@ const textFitProblems = page => page.evaluate(() => {
       if (width <= contentWidth(block) + 1) {
         problems.push(`${name(parent)} breaks "${match[0]}" over ${lines.size} lines in ${Math.round(contentWidth(block))} px`);
       }
+    }
+  }
+
+  // A segment's label wraps only when the whole label does not fit on one line of the column.
+  for (const option of document.body.querySelectorAll('.va-seg__btn')) {
+    if (!visible(option) || !option.firstChild) continue;
+    range.selectNodeContents(option);
+    const rects = [...range.getClientRects()].filter(rect => rect.width > 0);
+    const lines = new Set(rects.map(rect => Math.round(rect.top)));
+    const column = contentWidth(blockOf(option.firstChild));
+    if (lines.size > 1 && rects.reduce((sum, rect) => sum + rect.width, 0) <= column) {
+      problems.push(`${name(option)} wraps its label over ${lines.size} lines in a ${Math.round(column)} px column`);
     }
   }
   return problems;
