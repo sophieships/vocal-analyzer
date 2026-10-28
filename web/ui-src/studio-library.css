@@ -9,6 +9,7 @@
   .va-library {
     container: library / inline-size;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     max-width: var(--content-max);
     margin: 0 auto;
@@ -33,6 +34,7 @@
   }
   .va-library__tools {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
   .va-library__filters {
@@ -97,6 +99,7 @@
   /* — Week heading: the name, and the dates at the end — */
   .va-week {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     margin-top: var(--space-4);
   }
@@ -114,6 +117,7 @@
   }
   .va-week__rows {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
 

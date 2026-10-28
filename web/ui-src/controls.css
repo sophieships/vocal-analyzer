@@ -113,8 +113,11 @@
   }
 
   /* — Segmented: the chosen segment is raised, never coloured — */
+  /* At large text the buttons wrap onto more rows, and a long label wraps in its button. */
   .va-seg {
     display: inline-flex;
+    flex-wrap: wrap;
+    max-width: 100%;
     min-height: var(--control-h);
     padding: var(--space-0-75);
     border-radius: var(--radius-control);
@@ -127,6 +130,7 @@
     border-radius: var(--radius-segment);
     color: var(--text-2);
     font: 500 0.9375rem / 1.2 var(--va-font-sans);
+    overflow-wrap: anywhere;
   }
   .va-seg__btn::after {
     content: "";

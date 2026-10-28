@@ -36,14 +36,17 @@ function syncHeaderState(route: string) {
   document.documentElement.dataset.header = scrolled && !back && !running ? 'scrolled' : 'rest';
 }
 
-// Scrolled: the page's heading has gone under the header. A view that draws its heading again
-// detaches the observed one, which the observer reports; it then follows the new heading.
+// Scrolled: the page's heading has gone under the header. A heading with no box (Studio's library
+// heading while the reading shows) has not; hiding it crosses no threshold, so the scroll handler
+// below checks for it. A view that draws its heading again detaches the observed one, which the
+// observer reports; it then follows the new heading.
 let observed: Element | null = null;
 const headingObserver = typeof IntersectionObserver === 'function'
   ? new IntersectionObserver((entries) => {
     const entry = entries[entries.length - 1];
     if (!entry.target.isConnected) { followHeading(parseRoute().route); return; }
-    scrolled = !entry.isIntersecting && entry.boundingClientRect.top < entry.rootBounds!.top;
+    const box = entry.boundingClientRect;
+    scrolled = !entry.isIntersecting && box.height > 0 && box.top < entry.rootBounds!.top;
     syncHeaderState(parseRoute().route);
   }, { rootMargin: '-56px 0px 0px 0px' })
   : null;
@@ -76,7 +79,10 @@ function syncConnection() {
 
 window.addEventListener('hashchange', applyRoute);
 // A view that drew no heading yet when its route opened is followed once the page scrolls.
-window.addEventListener('scroll', () => { if (!observed?.isConnected) followHeading(parseRoute().route); }, { passive: true });
+window.addEventListener('scroll', () => {
+  if (!observed?.isConnected) { followHeading(parseRoute().route); return; }
+  if (scrolled && observed.getBoundingClientRect().height === 0) { scrolled = false; syncHeaderState(parseRoute().route); }
+}, { passive: true });
 window.addEventListener('va-theme-change', syncTheme);
 window.addEventListener('online', syncConnection);
 window.addEventListener('offline', syncConnection);

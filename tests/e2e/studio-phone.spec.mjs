@@ -50,9 +50,9 @@ const backButton = page => page.getByRole('button', { name: 'Close this recordin
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 // The report page: no library, the report and Back on screen, the player bar docked under the
-// header and the status region while the report scrolls, and no sideways scrolling. Studio has
-// no h1 for the header to collapse past, so the phone header stays at Rest, 56 px, while the
-// report scrolls.
+// header and the status region while the report scrolls, and no sideways scrolling. The report
+// page has no h1 on screen for the header to collapse past (the library's is hidden), so the
+// phone header stays at Rest, 56 px, while the report scrolls.
 async function expectReportPage(page, name) {
   await expect(page.locator('#transport-title')).toHaveText(name);
   await expect(library(page)).toBeHidden();
@@ -88,7 +88,9 @@ for (const width of [375, 390]) {
 
       for (const back of [() => backButton(page).click(), () => page.goBack()]) {
         const row = rowButton(page, 'take-18.wav');
-        await row.scrollIntoViewIfNeeded();
+        // Centred, so the click needs no further scroll: one under the tab bar would make
+        // Playwright scroll again before it presses.
+        await row.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
         const libraryScroll = await page.evaluate(() => window.scrollY);
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
@@ -150,7 +152,7 @@ for (const [width, height] of [[375, 667], [390, 844]]) {
     test('at 100, 125 and 200 % text it does not scroll sideways, its controls are 44 x 44 px, and the tab bar leaves the last row clear', async ({ page }) => {
       await page.evaluate(() => { location.hash = '#studio'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
-      await expect(library(page).getByRole('heading', { name: /^Earlier September/ })).toBeVisible();
+      await expect(library(page).getByRole('heading', { name: /^Earlier / }).first()).toBeVisible();
       const problems = [];
       for (const textSize of [100, 125, 200]) {
         if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
