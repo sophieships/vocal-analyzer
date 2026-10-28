@@ -1,7 +1,7 @@
 // The Settings practice reminder downloads a calendar event in the browser's own
 // time zone. Runs against the assembled browser release (see README.md).
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN, timezoneId: 'America/New_York' });
 

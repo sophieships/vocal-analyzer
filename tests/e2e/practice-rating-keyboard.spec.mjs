@@ -5,7 +5,7 @@
 // locks the rating, the dots look locked (#997), in both themes and in forced colours, and the
 // chosen rating stays readable. The take runs on the fixture runtime's stand-in Pyodide loader
 // (release-fixture.mjs) and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';

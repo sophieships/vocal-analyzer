@@ -1,5 +1,5 @@
 // Practice's "Hear the target" sketch, rendered in the worker with klattwerk's wheel from the runtime package.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { agreeToRuntimeDownload, chooseGoalIfAsked } from '../releases.mjs';
 
 test('Practice plays the target sketch once the runtime download is agreed', async ({ context, page }) => {

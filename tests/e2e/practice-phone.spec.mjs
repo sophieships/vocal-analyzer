@@ -2,7 +2,7 @@
 // runs, one button starts and stops the take, and the exercise picker folds away while it runs.
 // The running take uses a release whose fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs) and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';

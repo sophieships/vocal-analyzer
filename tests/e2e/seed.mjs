@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 
 // The report of spikes/fixtures/cmu-slt-a0001.wav without its waveform samples.
 export const SPEECH_REPORT = JSON.parse(readFileSync(resolve(import.meta.dirname, '../fixtures/web/speech_report.json'), 'utf8'));

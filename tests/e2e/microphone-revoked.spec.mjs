@@ -1,7 +1,7 @@
 // Practice when the microphone permission is revoked during a take (#582 row 6). The take runs
 // on a release whose fixture runtime has the stand-in Pyodide loader (release-fixture.mjs) and a
 // fake microphone, so WebKit skips it.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
 

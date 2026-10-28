@@ -1,6 +1,6 @@
 // The analysis runtime is the package the release offers in Settings: it installs there, an
 // analysis uses it, and removing it deletes its files from the browser's storage.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { applicationCaches } from '../releases.mjs';
 import { SPEECH_WAV, analyze, expectSpeechMedian, libraryRows, openSettings, runtimePackage } from './studio.mjs';
 

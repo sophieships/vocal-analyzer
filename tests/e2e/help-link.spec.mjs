@@ -1,7 +1,7 @@
 // Settings opens the user guide from the Help row (phone) or the index (desktop). The release carries
 // the browser help pages that global-setup builds as the Pages release does, so the guide that
 // opens is the real one with its docs layout.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { assembleRelease, site } from './releases.mjs';
 
 let server;

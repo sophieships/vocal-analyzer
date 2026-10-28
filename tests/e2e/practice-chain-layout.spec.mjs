@@ -3,7 +3,7 @@
 // together, nothing clips or overlaps, focus shows, and the step is one live region. At 200% the
 // gauge falls below the fold under the practice bar and a long step, so the compact value is the
 // step row's copy of the gauge's value. The running take uses the release's fixture runtime and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
 

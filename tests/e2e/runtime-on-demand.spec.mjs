@@ -1,7 +1,7 @@
 // A new device downloads the analysis runtime only for an action that needs it: Home and Practice
 // show their targets and exercises from the release's catalog, and starting a take or opening a
 // saved report downloads it once the user agrees to the download.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone } from './browsers.mjs';

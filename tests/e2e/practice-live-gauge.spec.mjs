@@ -3,7 +3,7 @@
 // without clipping or overlap, the gauge's info control is reached by keyboard and shows its tip,
 // Glance dims the gauge to 30%, and Blind swaps it for the Blind card while the step text stays
 // on screen. The running take uses the release's fixture runtime and a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, site } from './releases.mjs';
 

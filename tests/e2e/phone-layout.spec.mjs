@@ -1,7 +1,7 @@
 // The phone layout of every route, which depends on the compiled stylesheet that jsdom cannot
 // apply. Runs against the assembled browser release (see README.md); layout.spec.mjs holds the
 // other layout tests.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 import { homeStandingsProblems } from './phone-home.mjs';

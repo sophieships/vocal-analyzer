@@ -2,7 +2,7 @@
 // Practice blind-mode veil, the sticky header and its phone states, the tab bar's circle,
 // disabled ghost buttons, and keyboard access to Home's upload control. phone-layout.spec.mjs
 // covers the phone layout of every route. Runs against the assembled browser release (see README.md).
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { chooseGoalIfAsked } from './releases.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 

@@ -1,7 +1,7 @@
 // Settings fills the "Storage use" row once it has read the store. That row sits above the
 // Backup row, so the Backup buttons have to be where they are before it fills in, or a tap
 // aimed at "Export backup" lands on something else.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
 
 const USAGE = /^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/;

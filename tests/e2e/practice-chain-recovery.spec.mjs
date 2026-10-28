@@ -1,7 +1,7 @@
 // A vowel-chain take recovered after a reload saves the vowel, chain and step it started on, even
 // when the chain selection changed before Save (#925). The release's fixture runtime has the
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
 
