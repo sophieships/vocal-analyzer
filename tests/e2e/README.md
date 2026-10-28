@@ -123,6 +123,20 @@ checks run in files served by the release.
 
 `installed-app.mjs` starts the installed app from the checkout (`npm run build`, then `uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders). `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
 
+`adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
+the first-use offer, a step proposed and discarded, the step saved with its context and the next
+take scored against it, a hold, the step context through a backup's export and import, Keep today's
+target with the recap's comparisons, and a Pitch Stair whose steps are too close to score. Every
+control is reached with Tab and pressed with a key. `adaptive-target-installed.spec.mjs` runs it
+against the installed app and `runtime/adaptive-target.spec.mjs` against the browser release, each
+on a 390 px phone at 200% text and at desktop width, in Chromium only. The microphone is
+`toneMicrophone` in `browsers.mjs`, a sawtooth whose pitch the page's `window.e2eTone` sets
+([Hz, seconds] repeating), so the analysis is real and the cents figures are read with a margin.
+The installed app restores its own export after Use my recordings has removed the saved anchor;
+the browser release imports its export into a new profile, because a browser import keeps the
+preferences the device already has. `tests/test_web/practice-target-golden.test.mjs` runs the same
+loop with exact frames in jsdom and compares DOM goldens; `make web-golden-update` rewrites them.
+
 `backup-failed-upload.spec.mjs` uploads a recording that fails to analyze, because the fixture
 runtime has no Pyodide, exports a backup, deletes the application's IndexedDB database and
 recording files, imports the backup, and checks that the recording file and its "Couldn't finish"
