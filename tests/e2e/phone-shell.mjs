@@ -6,7 +6,7 @@ import { expect } from '@playwright/test';
 // The phone shell in a header state: at rest, the header (wordmark and theme toggle) and the tab
 // bar; on a Studio reading, Back to the library in the wordmark's place; while a Practice take
 // runs, the header's feedback chip alone, with the transport in the tab bar's place; in the recap,
-// the header at rest with the transport still docked.
+// the header at rest with the recap's action bar in the tab bar's place.
 const shellHeader = page => page.locator('body > header.va-header');
 export const shell = (page, state = 'rest') => {
   const header = shellHeader(page);
@@ -45,16 +45,18 @@ export const shellControlProblems = page => page.evaluate(() => {
   return problems;
 });
 
-// Scrolled to the end, the lowest content of the page ends above the tab bar, or above Practice's
-// transport where it takes the tab bar's place.
+// Scrolled to the end, the lowest content of the page ends above the tab bar, or above what takes
+// the tab bar's place: Practice's transport, or the recap's action bar.
 export const hiddenUnderTabBar = page => page.evaluate(() => {
   window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-  const bar = (document.querySelector('body > nav.va-tabbar:not([hidden])') ?? document.querySelector('.va-transport[data-docked]')).getBoundingClientRect();
-  const content = [...document.body.querySelectorAll('*')].filter(node => !node.closest('body > header, body > nav.va-tabbar, .va-transport')
+  const bar = [...document.querySelectorAll('body > nav.va-tabbar:not([hidden]), .va-action-bar, .va-transport[data-docked]')]
+    .find(node => node.checkVisibility({ visibilityProperty: true })).getBoundingClientRect();
+  const content = [...document.body.querySelectorAll('*')].filter(node => !node.closest('body > header, body > nav.va-tabbar, .va-transport, .va-action-bar')
     && !['fixed', 'sticky'].includes(getComputedStyle(node).position)
     && node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().height > 0);
-  const bottom = Math.max(...content.map(node => node.getBoundingClientRect().bottom));
-  return bottom > bar.top + 1 ? [`the page's last content ends at ${Math.round(bottom)} px, under the tab bar at ${Math.round(bar.top)} px`] : [];
+  const lowest = content.reduce((low, node) => (node.getBoundingClientRect().bottom > low.getBoundingClientRect().bottom ? node : low));
+  const bottom = lowest.getBoundingClientRect().bottom;
+  return bottom > bar.top + 1 ? [`the page's last content (${window.e2eName(lowest)}) ends at ${Math.round(bottom)} px, under the tab bar at ${Math.round(bar.top)} px`] : [];
 });
 
 // Back at the top of the page, where the header is in `state` again: at rest, Back on a reading, or

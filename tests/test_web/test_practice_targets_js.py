@@ -134,7 +134,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     case = flow["take_keeps_its_bands_until_resolved"]
     assert case["midTake"]["targetText"] == "165\u2013255 Hz"
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
-    assert "100%pitch in the target band" in case["recap"]["stats"]
+    assert "Time in your band 100 % of voiced time" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]

@@ -24,6 +24,12 @@ export function button(props: ButtonProps): HTMLButtonElement {
   return node;
 }
 
+// Changes a Button's kind in place, as when Save becomes the primary action.
+export function setButtonKind(node: HTMLButtonElement, kind: ButtonKind) {
+  node.classList.remove('va-btn--primary', 'va-btn--secondary', 'va-btn--quiet');
+  node.classList.add('va-btn--' + kind);
+}
+
 // Button, kind Icon: a 44 px square with an icon and an aria-label. A link when it navigates.
 export function iconButton(name: IconName, label: string, href?: string): HTMLButtonElement | HTMLAnchorElement {
   const attrs: Record<string, string> = { 'aria-label': label };

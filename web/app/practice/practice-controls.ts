@@ -59,18 +59,34 @@ export function runningHeader(feedback: ReturnType<typeof choiceChip>) {
   };
 }
 
+const CONTROLS = 'button, a, input, select, textarea, [contenteditable="true"], [role="button"]';
+
 /**
- * Space starts a take and Esc stops it (PRACTICE.md decision 8). Space leaves a focused control
- * its own meaning, and neither key acts inside an open sheet or dialog, where Esc closes it.
+ * Space starts a take and Esc stops it (PRACTICE.md decision 7). While a take runs, Space is the
+ * peek key instead: held, it peeks (Glance shows the whole gauge while it is held; Guide and Blind
+ * ignore it), so it never stops or restarts the take. Space leaves a focused control its own
+ * meaning, except the peek button, and neither key acts inside an open sheet or dialog, where Esc
+ * closes it.
  */
-export function takeKeys(host: { active(): boolean; start(): void; stop(): void }) {
+export function takeKeys(host: { active(): boolean; taking(): boolean; start(): void; stop(): void; peek(on: boolean): void }) {
   document.addEventListener('keydown', event => {
-    if (event.defaultPrevented || event.repeat || !host.active()) return;
+    if (event.defaultPrevented || !host.active()) return;
     const target = event.target instanceof Element ? event.target : null;
     if (target?.closest('[role="dialog"], dialog')) return;
-    if (event.key === 'Escape') { host.stop(); return; }
-    if (event.key !== ' ' || target?.closest('button, a, input, select, textarea, [contenteditable="true"], [role="button"]')) return;
+    if (event.key === 'Escape') { if (!event.repeat) host.stop(); return; }
+    if (event.key !== ' ') return;
+    const control = target?.closest(CONTROLS);
+    if (host.taking()) {
+      if (control && !control.matches('.va-practice__peek')) return;
+      event.preventDefault();
+      host.peek(true);
+      return;
+    }
+    if (event.repeat || control) return;
     event.preventDefault();
     host.start();
+  });
+  document.addEventListener('keyup', event => {
+    if (event.key === ' ') host.peek(false);
   });
 }

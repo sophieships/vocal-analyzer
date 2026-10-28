@@ -32,7 +32,7 @@ test('Discard and Keep write nothing; Keep moves focus to the line that replaced
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await reveal(c);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   assert.deepEqual(c.patches, []);
   await qualifyingTake(c, 'take-2');
   await reveal(c);
@@ -86,7 +86,7 @@ for (const decision of ['discardBtn', 'saveBtn']) for (const refreshFails of [fa
     await c.click(button(c, 'Use my recordings'));
     assert.deepEqual(c.patches, [{ target_overrides: { pitch: { low: 200, high: 260 } } }]);
     assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
-    await c.click(c.hooks.ui[decision]);
+    await (decision === 'discardBtn' ? c.discard() : c.click(c.hooks.ui.saveBtn));
     await drain();
     assert.equal(c.patches.length, 1, 'no anchor write after the reset');
     if (refreshFails) await c.click(button(c, 'Retry'));
@@ -173,7 +173,7 @@ test('accepting the offer writes the starting target at once, whatever happens t
   assert.equal(c.patches[0].target_overrides.pitch.anchor, 120);
   assert.equal(JSON.parse(c.patches[0].target_overrides.pitch.step_context).initial_anchor_hz, 120);
   assert.match(numbers(c), /Next take: target 120 Hz/);
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   await drain();
   assert.equal(c.patches.length, 1);
   assert.match(aside(c), /Saved practice anchor \(120 Hz\)/);
@@ -245,10 +245,10 @@ test('before the rating, recaps that differ only in outcome offer the same actio
   const c = await setup(t);
   const actions = () => [...c.hooks.ui.main.querySelectorAll('button')].filter(node => !node.hidden && node.style.display !== 'none'
     && !node.closest('[inert]')).map(node => node.textContent);
-  // The recap's markup with each class list sorted: veiling toggles `blurred`, which moves it in the list.
+  // The recap's markup with each class list sorted.
   const recap = () => {
     const copy = c.hooks.ui.main.querySelector('[data-block="summary"]').cloneNode(true);
-    for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.className = [...node.classList].sort().join(' ');
+    for (const node of [copy, ...copy.querySelectorAll('[class]')]) node.setAttribute('class', [...node.classList].sort().join(' '));
     return copy.outerHTML;
   };
   // A centred take, 80% within tolerance, that steps the target; then a bimodal take with none within.
@@ -257,7 +257,7 @@ test('before the rating, recaps that differ only in outcome offer the same actio
   assert.doesNotMatch(stepping.dom, /\d%|cents|185\.3/);
   await reveal(c);
   const steppingShown = recap();
-  await c.click(c.hooks.ui.discardBtn);
+  await c.discard();
   await c.start();
   sing(c, [200, -300, false], [200, 300, false]);
   await c.stop('take-2');
@@ -281,12 +281,26 @@ test('the recap compares percent in target with comparable takes only', async t 
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-1');
   await reveal(c);
-  assert.equal(c.hooks.ui.recapDelta.textContent, 'Up 20 points from your recent 60% average.');
-  await c.click(c.hooks.ui.discardBtn);
+  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, '20 points more time in your band than your recent 60 %');
+  await c.discard();
   await c.start();
   c.hooks.state.practiceRecords = [other];
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-2');
   await reveal(c);
-  assert.equal(c.hooks.ui.recapDelta.textContent, 'No earlier take with the same setup yet — this one starts the comparison.');
+  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'No earlier take with the same setup yet. This one starts the comparison.');
+});
+
+test('the first take after the anchor moved names the new target and the old one (#954)', async t => {
+  const c = await setup(t, { anchor: 185.3, source: 'saved', pitch: { anchor: 185.3 } });
+  await c.start();
+  const ctx = structuredClone(c.hooks.state.take);
+  const title = c.hooks.state.takeDefinition.title;
+  assert.equal(ctx.target.anchor_hz, 185.3);
+  c.hooks.state.practiceRecords = [{ id: 'r1', timestamp: '2026-10-20T10:00:00Z', exercise: title, exercise_id: 'chant',
+    duration_seconds: 8, percent_in_target: 70, exercise_adherence: 100, context: { ...ctx, target: { ...ctx.target, anchor_hz: 180 } } }];
+  sing(c, [320, 0, true], [80, 200, false]);
+  await c.stop('take-1');
+  await reveal(c);
+  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.');
 });

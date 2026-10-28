@@ -4,9 +4,10 @@ import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
-import type { BandReading } from '../components/status-pill';
+import type { BandReading, Range } from '../components/status-pill';
 import type { transport } from '../components/transport';
 import type { ActionCircleConfig } from '../components/action-circle';
+import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { targetLine } from './target-line';
 
@@ -48,7 +49,9 @@ export interface PracticeState {
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
   heldJobId: string | null; startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
-  voiceStartMs: number; stoppedAtMs: number; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
+  voiceStartMs: number; stoppedAtMs: number;
+  /** The take's input level (0–1) per frame, for the recap's Waveform. */
+  levels: number[]; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];
   plan: SP.Plan | null; sessionMachine: ReturnType<typeof SP.createSessionMachine> | null; feedbackMode: string;
   contour: {active: boolean; id: string | null; duration: number; min: number; max: number; within: number; scored: number; points: Array<L.Point | null>; lastDot: L.Point | null; reason: string | null; band?: boolean;
@@ -56,6 +59,8 @@ export interface PracticeState {
     nowS?: number; onPath?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; lastSummary?: Recap | null;
+  /** The reference profiles' pitch ranges, low to high, once loaded: the live gauge's ramp. */
+  pitchReferences: Array<Range & { label: string }> | null;
 }
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
@@ -74,8 +79,12 @@ export interface PracticeUI {
   exercisePicker: HTMLDivElement;
   /** The status line and the sequence controls under the gauge. */
   takeRow: HTMLDivElement;
-  /** Glance's caption under the dimmed gauge. */
+  /** Glance's caption above the dimmed gauge. */
   glanceCaption: HTMLParagraphElement;
+  /** Glance's "Hold to peek" button. */
+  peekButton: HTMLButtonElement;
+  /** The honesty line under the gauge on Idle while the reference ranges draw. */
+  referenceNote: HTMLParagraphElement;
   listenForLabel: HTMLParagraphElement;
   listenFor: HTMLParagraphElement;
   /** Says that Practice keeps its takes in memory because the browser blocks site storage. */
@@ -114,30 +123,29 @@ export interface PracticeUI {
   sketchButtons: Record<string, HTMLButtonElement>;
   sketchAudio: HTMLAudioElement;
   sketchNote: HTMLParagraphElement;
+  /** The recap's first line: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
-  recapAudio: HTMLAudioElement;
-  recapAudioGone: HTMLParagraphElement;
-  recapPlayer: HTMLDivElement;
+  recapIntro: HTMLDivElement;
+  recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;
   summaryStats: HTMLDivElement;
-  recapDelta: HTMLParagraphElement;
+  recapDelta: HTMLDivElement;
   takeQualityNote: HTMLParagraphElement;
   numbersBlock: HTMLDivElement;
   saveBtn: HTMLButtonElement;
   discardBtn: HTMLButtonElement;
-  tryAgainBtn: HTMLButtonElement;
-  summaryActions: HTMLDivElement;
+  summaryActions: HTMLElement;
   saveHint: HTMLParagraphElement;
   saveError: HTMLParagraphElement;
   loader: HTMLDivElement;
-  recapPanel: HTMLDivElement;
+  recapPanel: HTMLElement;
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
   main: HTMLElement;
   feedbackButtons: Record<string, HTMLButtonElement>;
-  ratingDots: HTMLInputElement[];
-  showResultsBtn: HTMLButtonElement;
+  ratingRadios: HTMLInputElement[];
+  /** "Skip to the numbers". */
   skipRatingBtn: HTMLButtonElement;
 }

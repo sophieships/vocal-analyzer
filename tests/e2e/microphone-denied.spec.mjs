@@ -27,6 +27,6 @@ test('Start shows the steps to allow it, records nothing and offers Try again', 
   await expect(page.getByRole('link', { name: 'Upload a recording instead' })).toHaveAttribute('href', '#studio');
   await expect(page.getByRole('button', { name: 'Try again', exact: true }).first()).toBeEnabled();
   await expect(page.getByText('Listening…')).toBeHidden();
-  await expect(page.getByText('Take recap')).toBeHidden();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeHidden();
   expect(await loggedTakeSeconds(page)).toBe(0);
 });

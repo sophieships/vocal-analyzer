@@ -70,9 +70,11 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   // A take shorter than one second of audio is not kept.
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
   await stop.click();
-  await expect(page.getByText('Take recap')).toBeVisible();
-  await expect(transportButtons(page)).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
+  // The recap's action bar takes the transport's place.
+  await expect(transportButtons(page)).toHaveCount(0);
+  const actions = page.getByRole('group', { name: 'The finished take' });
+  await expect(actions.getByRole('button')).toHaveText(['Discard', 'Save and analyze']);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
 });
 
