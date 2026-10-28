@@ -24,9 +24,9 @@ _KNOWN = {
 def _source_tilt_db(f0: float) -> float:
     """klattwerk TL for a render at this F0 (#750).
 
-    ``match_tilt`` on 84 benchmark recordings (sustained-vowel, ptdb_tug, public-seed)
-    gave 0 dB for all 44 with median F0 below 150 Hz and a 0-8.8 dB interquartile range
-    for the 40 above it. 6 dB is the anchor suite's tilt.
+    Fitting tilt to the measured LTAS slope of 84 benchmark recordings (sustained-vowel,
+    ptdb_tug, public-seed) gave 0 dB for all 44 with median F0 below 150 Hz and a
+    0-8.8 dB interquartile range for the 40 above it. 6 dB is the anchor suite's tilt.
     """
     return 6.0 if f0 >= 150 else 0.0
 
