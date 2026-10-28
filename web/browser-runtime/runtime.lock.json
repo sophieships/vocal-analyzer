@@ -136,7 +136,7 @@
   },
   "build": {
     "requirements": "build-requirements.txt",
-    "requirements_sha256": "d103b08be3c0421c64f076cf760ab521a1f0163ca75b5fbe1c430ab1381fe8ce",
+    "requirements_sha256": "98c96dc41b9af359b0b7851ab4821cbad19e2022e60452b0cfb0dceea118c2d0",
     "source_date_epoch": 1748476800,
     "cflags": "-O2 -fno-fast-math -ffp-contract=off",
     "cxxflags": "-O2 -fno-fast-math -ffp-contract=off",
