@@ -1,5 +1,5 @@
 /*
- * The app shell (DESIGN-COMPONENTS.md §6, SYSTEM-STATES.md §5): Header/Desktop, Header/Phone,
+ * The app shell (DESIGN-SHELL.md §6, SYSTEM-STATES.md §5): Header/Desktop, Header/Phone,
  * the phone Tab bar with its Action circle, and the parts they share (Brand/Mark, icon
  * button, chip). Built by web/app/shell.ts from web/app/components/. The shell sets its own
  * type in --va-font-sans; the surfaces keep theirs until they ship.
@@ -214,13 +214,14 @@
   .va-release-links:empty {
     display: none;
   }
-  /* Home's Done row: Customize itself opens from the headline's subline. */
-  .va-home-actions:has(> .hidden, > [hidden]) {
-    display: none;
-  }
 }
 
 @layer utilities {
+  /* Home's Done row: Customize itself opens from the headline's subline. Hidden, the row takes
+     no room on any page; it sits in this layer to win over the row's own `flex` utility. */
+  .va-home-actions:has(> .hidden, > [hidden]) {
+    display: none;
+  }
   @media (max-width: 1023.98px) {
     .va-header__inner,
     .va-release-links {

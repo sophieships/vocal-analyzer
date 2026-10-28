@@ -4,7 +4,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 
 | File | What it specifies |
 |---|---|
-| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components, app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
+| [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
 | [HOME.md](HOME.md) | Home (Session 1) |
 | [STUDIO.md](STUDIO.md) | Studio library, reading and compare (Session 2) |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3) |

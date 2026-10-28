@@ -167,6 +167,22 @@ test('the timer stops while the pointer is over the bar and runs out its time af
   assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
 });
 
+// A bar that hides under the pointer or with focus in it gets no mouseleave or focusout, in
+// Firefox or after a tap on a phone, so the next delete would otherwise open held.
+test('Undo pressed with the pointer over the bar leaves the next delete its 8 s', async () => {
+  const { dom, clock, pending, bar } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events));
+  bar().dispatchEvent(new dom.window.MouseEvent('mouseenter'));
+  const undo = bar().querySelector('button') as HTMLButtonElement;
+  undo.focus();
+  undo.click();
+  pending.defer(item('s2', events));
+  assert.equal(bar().hasAttribute('data-held'), false);
+  await clock.advance(8000);
+  assert.deepEqual(events, ['hide s1', 'restore s1', 'hide s2', 'commit s2', 'committed s2']);
+});
+
 test('the timer stops while focus is in the bar', async () => {
   const { doc, clock, pending, bar } = await page();
   const events: string[] = [];

@@ -112,9 +112,4 @@
     color: var(--text-3);
     font-variant-numeric: var(--font-numeric);
   }
-  @media (max-width: 639px) {
-    #analyzer-view .dashboard {
-      padding: 0 var(--gutter);
-    }
-  }
 }

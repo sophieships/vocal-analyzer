@@ -2,7 +2,7 @@
 // 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deltaWords, focusMetric, headline, minutesText, nextAction, type MetricRead } from '../../web/app/home-logic';
+import { deltaWords, focusMetric, headline, minutesText, nextAction, sinceLastTime, type MetricRead } from '../../web/app/home-logic';
 
 const PITCH = { low: 165, high: 255 };
 const RESONANCE = { low: 1175, high: 1300 };
@@ -37,6 +37,49 @@ test('without a band the delta is the plain change, and without two values there
   assert.deepEqual(deltaWords(read('resonance', 1129, 1129.4, null, null)), { kind: 'plain', text: 'steady since last time' });
   assert.equal(deltaWords(read('pitch', 223, null, PITCH, inside)), null);
   assert.equal(deltaWords(read('pitch', null, 212, PITCH, null)), null);
+});
+
+test("a phone's one line names the metrics with the same change together, a change first", () => {
+  // Resonance 46 -> 25 Hz under; pitch and expressiveness inside both times.
+  assert.deepEqual(sinceLastTime([
+    read('pitch', 230, 180, PITCH, inside),
+    read('resonance', 1150, 1129, RESONANCE, near(25, 'under')),
+    read('expressiveness', 4.2, 4.0, EXPRESSIVENESS, inside),
+  ]), [
+    { kind: 'toward', text: 'resonance 21 Hz toward your band' },
+    { kind: 'steady', text: 'pitch and expressiveness steady' },
+  ]);
+  // Pitch 42 -> 21 Hz under and resonance 46 -> 25 Hz under; expressiveness 0.2 -> 0.5 ST under.
+  assert.deepEqual(sinceLastTime([
+    read('pitch', 144, 123, PITCH, under(21)),
+    read('resonance', 1150, 1129, RESONANCE, near(25, 'under')),
+    read('expressiveness', 2.5, 2.8, EXPRESSIVENESS, near(0.5, 'under')),
+  ]), [
+    { kind: 'toward', text: 'pitch and resonance 21 Hz toward your band' },
+    { kind: 'away', text: 'expressiveness 0.3 ST further from your band' },
+  ]);
+  // Expressiveness without a band is steady beside a banded steady pitch.
+  assert.deepEqual(sinceLastTime([
+    read('pitch', 230, 180, PITCH, inside),
+    read('resonance', 1180, 1150, RESONANCE, inside),
+    read('expressiveness', 4.2, 4.21, null, null),
+  ]), [
+    { kind: 'inside', text: 'resonance moved inside' },
+    { kind: 'steady', text: 'pitch and expressiveness steady' },
+  ]);
+});
+
+test("tracking only, the phone's line is the raw changes, and without a previous recording it is empty", () => {
+  assert.deepEqual(sinceLastTime([
+    read('pitch', 223, 212, null, null),
+    read('resonance', 1129, 1129.4, null, null),
+    read('expressiveness', 4.2, 3.7, null, null),
+  ]), [
+    { kind: 'plain', text: 'pitch 11 Hz higher' },
+    { kind: 'plain', text: 'expressiveness 0.5 ST higher' },
+    { kind: 'plain', text: 'resonance steady' },
+  ]);
+  assert.deepEqual(sinceLastTime([read('pitch', 223, null, PITCH, inside), read('resonance', 1129, null, RESONANCE, under(46))]), []);
 });
 
 test('the headline names every banded metric and groups those with the same phrase', () => {

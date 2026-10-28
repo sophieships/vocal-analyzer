@@ -16,7 +16,7 @@ import { genderPrefs } from '../gender-prefs';
 import * as HL from '../home-logic';
 import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
-import { standings, type StandingsInput } from './standings';
+import { deltaLine, standings, type StandingsInput } from './standings';
 
 /** The goal profile's name and the reference ranges the band-scales may draw under the rail. */
 export interface ProfileInfo { name: string | null; references: Record<string, Array<Range & { label: string }>> }
@@ -104,6 +104,7 @@ export function headlineBlock(input: HeadlineInput): HTMLElement {
       customizeButton(input),
     ] }),
     el('div', { class: 'va-standings', children: items.map(item => item.node) }),
+    deltaLine(reads),
     input.sessions.length === 1 ? el('p', { class: 'va-caption', text: 'Direction shows after your next recording.' }) : null,
     el('div', { class: 'va-provenance', children: [
       banded ? el('p', { class: 'va-caption', children: [

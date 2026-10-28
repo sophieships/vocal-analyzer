@@ -18,7 +18,9 @@ rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assem
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
-loader that answers only the Python that live capture and opening a saved report run.
+loader that answers only the Python that live capture and opening a saved report run; with
+`exercises` as well, it answers the exercise library with the catalog's, so Home shows its Next
+row once the runtime is installed.
 
 `offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
@@ -56,7 +58,7 @@ that needs to take the site offline starts its own `startPreview` server and clo
 the port gives it a separate origin. Playwright's `context.setOffline` does not stop the
 service worker's own requests in Chromium.
 
-`layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
+`layout.spec.mjs`, `shell-layout.spec.mjs` and `phone-layout.spec.mjs` check layout that depends on the compiled
 stylesheet, which the jsdom harnesses cannot apply. `redesign-tokens.spec.mjs` checks the computed
 value of every redesign token in both themes, and that the shipped hairline keeps its colour.
 Their tests that need the application to start skip in engines where
@@ -64,6 +66,13 @@ Their tests that need the application to start skip in engines where
 layout tests and the Home chart test seed saved sessions by importing a backup in Settings whose
 report is `tests/fixtures/web/speech_report.json`, the analysis of
 `spikes/fixtures/cmu-slt-a0001.wav` without its waveform samples.
+
+The phone fold tests in `layout.spec.mjs` (#1085) open Home and a Studio reading in the
+CSS viewports #1085 measured on a 390 x 844 iPhone in the iOS Simulator, as the installed app
+and as a Safari tab, at 100% and at 125% page zoom, which divides the viewport by 1.25 (the
+constants at the top of the spec). They compare `getBoundingClientRect()` edges of the content
+and of the tab bar or the docked player (`phone-fold.mjs`). A case that overruns on the current
+layout is marked `test.fail()` with its measured overrun.
 
 The phone layout tests (`phone-layout.spec.mjs`) open Home, the Studio library, a Studio report, Practice idle, running
 and at its recap, and Settings at 375 and 390 px in the light and dark themes, and Home and
