@@ -1,6 +1,6 @@
 // Routing through the real service worker (web/app/packages/service-worker.ts) in the assembled
 // release, served with Cloudflare Pages semantics by web/deploy/preview.mjs.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';

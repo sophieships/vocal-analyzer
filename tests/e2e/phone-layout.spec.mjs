@@ -1,9 +1,9 @@
 // The phone layout of every route, which depends on the compiled stylesheet that jsdom cannot
 // apply. Runs against the assembled browser release (see README.md); layout.spec.mjs holds the
 // other layout tests.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseGoalIfAsked, loggedTakeSeconds, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site } from './releases.mjs';
 import { homeStandingsProblems } from './phone-home.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { importBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -39,7 +39,7 @@ test.describe('phone layout of every route', () => {
 
   async function openPracticeTake(page) {
     await page.goto(`${server.url}#practice`);
-    await chooseGoalIfAsked(page);
+    await chooseFeminineReference(page);
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
@@ -56,7 +56,7 @@ test.describe('phone layout of every route', () => {
         // A fresh profile tracks only, with no bands; the feminine reference profile gives the
         // standings their bands and the provenance caption its Change link.
         await page.goto(`${server.url}#practice`);
-        await chooseGoalIfAsked(page);
+        await chooseFeminineReference(page);
         await page.goto(`${server.url}#home`);
         await expect(page.locator('#home-view .va-trend-chart')).toBeVisible();
         await expect(page.locator('#home-view .va-provenance a[href="#settings"]')).toBeVisible();
@@ -115,7 +115,7 @@ test.describe('phone layout of every route', () => {
       textSizes: [100, 125, 200],
       async open(page) {
         await page.goto(`${server.url}#practice`);
-        await chooseGoalIfAsked(page);
+        await chooseFeminineReference(page);
         await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
       },
       actions: page => [

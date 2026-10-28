@@ -5,7 +5,7 @@
 // query other than the service worker's version, and the server must answer each with a file of
 // the release or a redirect within it, so a refused cross-origin attempt, reported to the server,
 // fails the audit too.
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.mjs';
 import { readFile } from 'node:fs/promises';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';

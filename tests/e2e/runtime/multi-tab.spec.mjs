@@ -1,7 +1,7 @@
 // Two tabs of the application share one store and one runtime package. While one tab analyzes
 // with the runtime, the other cannot remove it (packages/README.md); the saved session is then
 // listed in both tabs without a reload.
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures.mjs';
 import { packageUnused } from '../releases.mjs';
 import { SPEECH_WAV, analyze, libraryRows, openSettings, repeatedSpeech, runtimePackage, upload } from './studio.mjs';
 

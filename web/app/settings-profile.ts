@@ -9,15 +9,17 @@ import { evidence, docs_links as docsLinks } from './application/catalog.json';
 import { effectiveBand } from './application/targets';
 import { bandReading } from './band-status';
 import { bandEditor } from './components/band-editor';
+import { button } from './components/button';
 import { bandScale } from './components/band-scale';
 import { openExplainSheet } from './components/explain-sheet';
 import { radioGroup } from './components/radio-option';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import type { Range } from './components/status-pill';
+import { openFirstRun } from './first-run';
 import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
-import { patchPreferences, saveChange } from './settings-save';
+import { patchPreferences, saveChange, saveGoalProfile } from './settings-save';
 import { codingPreview, homePreview, type PreviewInput } from './settings-previews';
 
 type Overrides = NonNullable<Preferences['target_overrides']>;
@@ -57,6 +59,7 @@ export function buildProfileSection(): HTMLElement {
     el('div', { class: 'va-settings__section-head', children: [
       el('h2', { class: 'va-section', text: 'Your profile and bands', attrs: { id: 'settings-profile-title' } }),
       profileStatus.root,
+      button({ label: 'Run first-time setup again', kind: 'quiet', dense: true, onPress: () => { void openFirstRun(true); } }),
     ] }),
     el('div', { class: 'va-card va-settings-profile__card', children: [
       profileHost,
@@ -127,11 +130,7 @@ function renderProfiles() {
   const hadFocus = profileHost.contains(document.activeElement);
   profileHost.replaceChildren(radioGroup({
     label: 'Profile', rows: true, value: state.inputs.chosen ? state.inputs.profileKey : '', onChange: chooseProfile,
-    options: state.inputs.profiles.map((profile) => {
-      const pitch = profile.target_bands.pitch;
-      return { value: profile.key, label: profile.display_name,
-        caption: pitch ? `Pitch band ${pitch.low}–${pitch.high} Hz to start.` : 'No bands, just your numbers over time.' };
-    }),
+    options: state.inputs.profiles.map(L.profileOption),
   }));
   if (hadFocus) profileHost.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
@@ -140,7 +139,7 @@ function chooseProfile(key: string) {
   const previous = { profileKey: state.inputs.profileKey, chosen: state.inputs.chosen };
   void saveChange(profileStatus, {
     apply() { Object.assign(state.inputs, { profileKey: key, chosen: true }); renderProfiles(); renderBands(); },
-    save: () => application.updateConfig({ goal_profile: key }),
+    save: () => saveGoalProfile(key),
     revert() { Object.assign(state.inputs, previous); renderProfiles(); renderBands(); },
     inEffect: () => previous.chosen ? 'Your profile is still ' + (profileByKey(previous.profileKey)?.display_name || previous.profileKey) + '.'
       : 'You have not picked a profile yet.',

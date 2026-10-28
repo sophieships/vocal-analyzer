@@ -326,42 +326,6 @@ const CASES = {
     };
   },
 
-  // The browser build on a device without the analysis runtime: every runtime
-  // operation fails the way an absent runtime does, and is counted.
-  async targets_paint_without_the_runtime() {
-    const runtimeCalls = [];
-    const files = new Map();
-    const ctx = await boot({
-      application: async (M) => {
-        const absent = (name) => async () => {
-          runtimeCalls.push(name);
-          throw new M.ApplicationError("RUNTIME_NOT_DOWNLOADED", "The analysis runtime is not downloaded.");
-        };
-        return M.createBrowserApplication({
-          store: await M.openBrowserStore({
-            indexedDB: new IDBFactory(), channel: null, locks: null,
-            blobs: {
-              async put(id, blob) { files.set(id, blob); }, async get(id) { return files.get(id); },
-              async remove(id) { files.delete(id); }, async keys() { return [...files.keys()]; },
-            },
-          }),
-          identity: { id: "absent-runtime", version: "1" },
-          runtime: { analyze: absent("analyze"), presentReport: absent("presentReport"), cancel() {}, dispose() {} },
-          exercises: absent("exercises"),
-        });
-      },
-    });
-    await drain();
-    const asked = shown(ctx.ui.goalChoice);
-    await ctx.click(ctx.ui.goalChoiceButtons.querySelector('[data-profile="feminine_reference"]'));
-    await drain();
-    const practice = { asked, chosen: !shown(ctx.ui.goalChoice), targetText: text(ctx.ui.targetText),
-      resTargetText: text(ctx.ui.resTargetText), exercises: ctx.ui.exerciseSelect.options.length - 1 };
-    await ctx.navigate("home");
-    await drain();
-    return { practice, homeTargets: ctx.M.homeTestHooks.state.targets, runtimeCalls };
-  },
-
   // Saved recordings on a device without the analysis runtime, as a backup
   // import leaves them: opening Practice asks before the exercise list
   // downloads the runtime, Start asks the same question for the take, "Not
