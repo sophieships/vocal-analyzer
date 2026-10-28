@@ -19,6 +19,7 @@ earlier one is a new ADR; the earlier file keeps its number and its status becom
 | [0004](0004-provenance-stamp.md) | Every stored report carries an explicit provenance block, written by the services layer, read by both runtimes | accepted | S1, S2, S4 |
 | [0005](0005-python-owns-acoustic-rules.md) | Python owns every acoustic rule; TypeScript receives generated constants and parity fixtures | accepted | S4, S6, S1 |
 | [0006](0006-fitness-functions-in-ci.md) | Layering and ratchet contracts run in CI through repo-gates | accepted | S6, S11, S5 |
-| [0007](0007-runtime-parity.md) | The installed app and the browser version share one analysis entry, one presentation and one parity gate | accepted | S4, S1, S2 |
+| [0007](0007-runtime-parity.md) | The installed app and the browser version share one analysis entry, one presentation and one parity gate | accepted; point 4 superseded by 0010 | S4, S1, S2 |
 | [0008](0008-hotspot-decomposition.md) | Decompose the four hotspots in a fixed order, each behind an existing gate | accepted | S6, S11, S5, S9 |
 | [0009](0009-benchmarks-outside-the-product.md) | The benchmark harness enters the product through one adapter and never imports the shells | accepted | S11, S5, S1 |
+| [0010](0010-saved-reports-use-current-bands.md) | A saved report is presented under the current goal profile and bands, like every other surface | accepted | S4, S2, S1 |

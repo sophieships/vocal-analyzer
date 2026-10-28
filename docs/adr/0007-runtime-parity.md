@@ -1,6 +1,6 @@
 # 0007. The installed app and the browser version share one analysis entry, one presentation and one parity gate
 
-Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (#1007, #1008). Scenarios: S4, S1, S2.
+Status: accepted; point 4 superseded by 0010. Accepted 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (#1007, #1008). Scenarios: S4, S1, S2.
 
 ## Context
 
@@ -32,6 +32,7 @@ installed result lacks the input hash and runtime identity (ADR 0004).
    it in `present_json` from the resolved profile snapshot in `provenance.profile` (bands, directions,
    overrides; ADR 0004), since a key alone re-resolves against current overrides in both shells today
    (`results_view.py:31–35`, `browser_entry.py:32–37`).
+   Superseded by [ADR 0010](0010-saved-reports-use-current-bands.md): a saved report uses the current bands.
 5. #1008 recommendation: a failed speaker-vector save completes the job without the vector, records the
    failure in the job's `message`/`error_code`, and the vector is recomputed on the next enrollment-based
    request. Both runtimes do this.
