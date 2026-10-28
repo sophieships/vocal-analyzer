@@ -148,9 +148,10 @@
     font: var(--text-label);
   }
   @media (forced-colors: active) {
+    /* Forcing drops the inset ring; a Highlight border marks the choice and leaves the outline
+       to the focus ring. */
     .va-rating__option:has(:checked) {
-      outline: 2px solid Highlight;
-      outline-offset: -4px;
+      border: 3px solid Highlight;
     }
   }
 
@@ -215,14 +216,29 @@
     gap: var(--space-3);
   }
   @media (max-width: 639px) {
+    /* Discard and Save share the row while Save's label fits, and wrap at large text (#968). */
     .va-action-bar--recap {
-      display: grid;
+      display: flex;
+    }
+    .va-action-bar--recap > :first-child {
+      flex: 1 1 auto;
+    }
+    .va-action-bar--recap > :last-child {
+      flex: 2 1 auto;
     }
     #practice-view:has(.va-practice[data-recap]) .va-transport {
       display: none;
     }
-    .va-practice[data-recap] .va-recap {
-      padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+}
+
+/* In the utilities layer, beside the shell's room for the tab bar (shell.css), which it replaces:
+   room at the page's end for the recap's action bar, which grows with the text and wraps at
+   200 %. */
+@layer utilities {
+  @media (max-width: 639px) {
+    body:has(.va-practice[data-recap]) {
+      padding-bottom: calc(max(var(--tabbar-h), 4.5rem) + env(safe-area-inset-bottom));
     }
   }
 }
