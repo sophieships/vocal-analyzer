@@ -24,7 +24,7 @@ Covered branches (the issue #318 gaps):
     home.ts other blocks via D.renderLayout: hero / progress_chart /
         suggested_focus / recordings / this_month all render as data-block
         sections. The headline, standings and Next card have their own
-        tests in test_home_standings_dom.py.
+        tests in test_home_standings_dom.py, and the trend in test_home_trend_dom.py.
 """
 
 from __future__ import annotations
@@ -280,26 +280,6 @@ def test_home_clustered_session_collapses_takes_into_one_row(
     assert 'aria-expanded="false"' in dom, "cluster starts collapsed"
 
 
-def test_home_progress_chart_renders_practice_only(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """With zero analyzed sessions, the chart still plots practice sessions.
-
-    home_hero_trend.json has NO analyzed sessions and three practice
-    clusters — the practice-heavy, upload-light shape the practice series
-    exists for. The chart renders the practice series alone (dashed azure
-    line), draws no analyzed line, shows no legend (a single-series chart
-    needs no key — assert via the legend's Analyzed entry, which only ever
-    renders in the legend), and the subtitle names the practice sessions.
-    """
-    dom = scenario_dom(rendered_scenarios, "home_hero_trend.json")
-    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
-    assert 'stroke-dasharray="2 4"' in dom, "practice-only chart should draw the practice line"
-    assert 'fill="var(--azure)"' in dom, "practice-only chart should draw azure points"
-    assert ">Analyzed<" not in dom, "single-series chart must not render a legend"
-    assert "Across your last 3 practice sessions" in dom, "subtitle should name the plotted series"
-
-
 def test_home_this_month_shows_practiced_days_row(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -359,67 +339,6 @@ def test_home_cluster_delta_decline_stays_neutral(
     # The dip stays neutral: fog text, not the rust/failure treatment.
     assert "delta-down" not in dom, "declining delta must not use the rust delta-down class"
     assert "var(--rust)" not in dom, "no rust styling anywhere in a declining session row"
-
-
-def test_home_progress_chart_overlays_a_practice_series(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """progress_chart draws a second, azure practice series with a legend.
-
-    home_progress_practice.json seeds two analyzed sessions (so the chart
-    renders) plus practice records. buildTrendChart overlays the per-cluster
-    practice medians as a dashed azure line and labels both series in a
-    legend. Pins the two-series path (a regression that dropped the practice
-    overlay would still render the analyzed line, so assert the overlay's
-    distinctive marks: the dashed practice stroke and the legend labels).
-    """
-    dom = scenario_dom(rendered_scenarios, "home_progress_practice.json")
-    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
-    # The practice series is a dashed azure line — its dasharray is distinctive.
-    assert 'stroke-dasharray="2 4"' in dom, "practice series line did not render"
-    assert 'fill="var(--azure)"' in dom, "practice series points did not render in azure"
-    # The legend labels both series.
-    assert ">Analyzed<" in dom, "chart legend missing the Analyzed entry"
-    assert ">Practice<" in dom, "chart legend missing the Practice entry"
-
-
-def test_home_resonance_trend_plots_no_live_practice_series(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """On the Resonance channel the chart plots only the analyzed sessions:
-    practice takes carry a live median dispersion inside the resonance band,
-    but live dispersion is not comparable to the analyzed series or its band,
-    so no practice line, points or legend render and the subtitle counts only
-    the analyzed recordings."""
-    dom = scenario_dom(rendered_scenarios, "home_progress_resonance.json")
-    assert 'data-block="progress_chart"' in dom, "progress chart block missing"
-    assert re.search(r'aria-pressed="true"[^>]*title="Plot resonance', dom), (
-        "chart is not on the Resonance channel"
-    )
-    assert 'stroke-dasharray="2 4"' not in dom, "a practice line was drawn"
-    assert 'fill="var(--azure)"' not in dom, "practice points were drawn"
-    assert ">Practice<" not in dom, "the legend names a practice series"
-    assert "Across your last 2 analyzed recordings \u00b7 shaded band" in dom
-
-
-def test_home_progress_chart_renders_optional_self_similarity_series(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """The optional similarity toggle is descriptive and self-referential.
-
-    The scenario clicks the toggle after boot, so the chart must switch away
-    from pitch, render the validated cosine series, omit target-band shading,
-    and state plainly that likeness is not a gender score.
-    """
-    dom = scenario_dom(rendered_scenarios, "home_similarity.json")
-    assert 'title="Plot similarity to your own saved voice"' in dom
-    assert "Voice similarity over time" in dom
-    assert 'aria-label="Voice similarity trend"' in dom
-    assert "similarity to your earliest compatible saved voice (“baseline.wav”)" in dom
-    assert "higher means more alike" in dom
-    assert "not a gender score" in dom
-    assert 'fill="var(--mint)"' not in dom, "similarity must not render a target band"
-    assert ">Analyzed<" not in dom, "single similarity series needs no analyzed/practice legend"
 
 
 def test_home_only_the_newest_overlapping_refresh_paints(
@@ -501,17 +420,6 @@ def test_home_practice_row_without_exercise_reads_free_practice(
     assert 'aria-label="Delete Free practice"' in dom
 
 
-def test_home_hero_offers_hear_your_progress_for_a_distant_pair(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """Two analyzed sessions far enough apart earn a hero link to Studio's
-    compare of the earliest and latest take; a single session gets none."""
-    dom = scenario_dom(rendered_scenarios, "home_hear_progress.json")
-    assert "Hear your progress" in dom
-    assert 'href="#studio/early/vs/late"' in dom
-    assert "Hear your progress" not in scenario_dom(rendered_scenarios, "home_linked.json")
-
-
 def test_home_revisit_with_unchanged_data_keeps_the_painted_content(
     rendered_scenarios: dict[str, str],
 ) -> None:
@@ -541,6 +449,7 @@ def test_home_shows_only_a_loading_state_until_preferences_answer(
     assert '<div class="va-skeleton" role="status">' in dom
     assert '<span class="sr-only">Loading your progress</span>' in dom
     assert dom.count('class="va-skeleton__standing"') == 3
+    assert dom.count('class="va-skeleton__chart"') == 1
     assert "data-block=" not in dom
 
 
@@ -736,25 +645,6 @@ def test_home_inflight_progress_patches_the_row_in_place(
     # The failed upload keeps its error card (patch refused, full render owns it).
     assert "broken-take.wav" in dom
     assert "should never paint" not in dom, "an error row must never take a progress patch"
-
-
-def _analyzed_trend_path(dom: str) -> str:
-    """Return the d attribute of the analyzed-takes trend line."""
-    paths = re.findall(r'<path[^>]*d="([^"]+)"[^>]*stroke="var\(--amber-ink\)"', dom)
-    assert len(paths) == 1, f"expected one analyzed trend path, found {len(paths)}"
-    return paths[0]
-
-
-def test_trend_disconnects_only_the_metric_whose_method_changed(rendered_scenarios):
-    """Takes analysed before and after a resonance method bump: the Resonance
-    trend breaks into two labelled segments, the Pitch trend stays one line."""
-    pitch = scenario_dom(rendered_scenarios, "home_method_change.json")
-    resonance = scenario_dom(rendered_scenarios, "home_method_change_resonance.json")
-    assert _analyzed_trend_path(pitch).count("M") == 1
-    assert "measurement corrected" not in pitch
-    assert _analyzed_trend_path(resonance).count("M") == 2
-    assert "Resonance measurement corrected" in resonance
-    assert re.search(r'<svg[^>]*aria-label="[^"]*line is not joined across it', resonance)
 
 
 def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):
