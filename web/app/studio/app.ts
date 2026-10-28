@@ -562,9 +562,8 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   updateTimeDisplay();
-  const sessionId = currentSessionId;
   const headline = document.getElementById('studio-top')?.querySelector<HTMLElement>('.studio-verdict-copy > p');
-  if (headline) showReportProfile(headline, result.presented_profile, sessionId ? () => { void representSession(sessionId); } : null);
+  if (headline) showReportProfile(headline, result.presented_profile);
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(result.transcript_status.message);
@@ -584,16 +583,6 @@ export async function renderResultPayload(result: AnalysisReport) {
 
   if (renderWarnings.length) {
     setStatus('Results loaded with warnings. ' + renderWarnings.join(' '), true);
-  }
-}
-
-/** Shows the open session against the current goal profile without re-analysing it (ADR 0007, point 4). */
-async function representSession(sessionId: string) {
-  try {
-    const data = await application.getSession(sessionId, {profile: 'current'});
-    if (sessionId === currentSessionId && data.result) await renderResultPayload(data.result);
-  } catch (err) {
-    setStatus('Failed to re-present the report: ' + errorMessage(err), true);
   }
 }
 

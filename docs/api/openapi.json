@@ -4264,7 +4264,7 @@
         "summary": "Delete Session"
       },
       "get": {
-        "description": "Return one completed analyze job through the session view.\n\n``profile=current`` re-presents the report against the current goal profile\ninstead of the one it was analysed with.",
+        "description": "Return one completed analyze job through the session view.",
         "operationId": "get_session_api_v1_sessions__session_id__get",
         "parameters": [
           {
@@ -4273,20 +4273,6 @@
             "required": true,
             "schema": {
               "title": "Session Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "profile",
-            "required": false,
-            "schema": {
-              "default": "analysis",
-              "enum": [
-                "analysis",
-                "current"
-              ],
-              "title": "Profile",
               "type": "string"
             }
           }

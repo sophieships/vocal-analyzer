@@ -60,7 +60,7 @@ def test_get_session_summary_failure_keeps_the_rebuilt_metrics(
     monkeypatch.setattr(presentation, "generate_summary", _boom)
 
     with caplog.at_level(logging.WARNING, logger=results_view.logger.name):
-        served = client.get(f"/api/v1/sessions/{session_id}?profile=current").json()["result"]
+        served = client.get(f"/api/v1/sessions/{session_id}").json()["result"]
 
     # Metrics still rebuilt through the live override — not the stale payload.
     f0 = next(m for m in served["metrics"] if m["key"] == "f0")

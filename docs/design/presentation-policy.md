@@ -22,10 +22,9 @@ Compare, and practice consume this same policy. Web JSON retains reference
 classification for client-side per-surface coding preferences; prose honors the
 global display setting. CLI output honors that setting throughout.
 
-A saved report is presented under the profile snapshot stored with it
-(`provenance.profile`, ADR 0004) until the person asks to re-present it under the
-current profile; `summaries.presentation.saved_report_profile` makes that choice for
-both runtimes (ADR 0007, point 4).
+A saved report is presented under the current goal profile and band overrides, like
+every other surface, in both runtimes; the profile snapshot stored with it
+(`provenance.profile`, ADR 0004) stays in the record (ADR 0010).
 
 At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
 is `in` while reference classification remains `masculine` (when coding is on).

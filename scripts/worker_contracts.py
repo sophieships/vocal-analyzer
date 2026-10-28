@@ -64,17 +64,13 @@ def worker_definitions(
                 },
                 ("speakerEmbedding", "referenceEmbedding", "speakerUnavailableReason"),
             ),
-            # `basis` picks the profile a saved report is presented against;
-            # without it, the profile the report was analysed with.
             message(
                 "present",
                 {
                     "report": report_ref,
                     "config": {"$ref": "#/$defs/AppConfig"},
                     "preferences": {"$ref": "#/$defs/Preferences"},
-                    "basis": {"enum": ["analysis", "current"]},
                 },
-                ("basis",),
             ),
             message(
                 "exercises",

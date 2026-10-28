@@ -47,7 +47,7 @@ How the two settings combine:
 
 ## Your older recordings
 
-Changing your goal or your bands never re-measures a recording. An older report opens against the profile and bands it was analyzed with, including bands you had edited at the time, and the line under its headline names that profile. When your current profile or bands are different, that line says so and offers **Re-present with current profile**, which shows the same measurements against your current profile and bands. It does not re-measure the recording or change the saved report, and opening the report again goes back to the profile it was analyzed with. A report saved before reports kept their profile opens against the profile it was analyzed with and your current bands. Press **Re-analyze** to measure the recording again under your current settings.
+Changing your goal or your bands never re-measures a recording. An older report shows its measurements against your current profile and bands, as Home, Compare and Practice do, and the line under its headline names your current profile. Change your goal or your bands and the report shows the new ones the next time it is drawn. The saved report still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
 
 ## Resonance in Hz or cm
 

@@ -2,7 +2,6 @@ import { ApplicationError, validateSettings } from '../application/contracts';
 import type { AnalysisReport, AnalysisSettings, Contracts } from '../application/contracts';
 import { isCurrentEvent, parseWorkerEvent, parseWorkerRequest, WORKER_PROTOCOL_VERSION } from '../application/worker-protocol';
 import type { WorkerRequest } from '../application/worker-protocol';
-import type { ProfileBasis } from '../application/operations';
 import type { AnalysisProvenance } from '../storage/types';
 
 type AnalyzeRequest = Extract<WorkerRequest, { type: 'analyze' }>;
@@ -36,7 +35,7 @@ export interface AnalysisTask {
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
-type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport; basis: ProfileBasis };
+type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport };
 type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
 /** `report` is the saved session's report, which a take sketch maps. */
 type SynthesisTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { sketch: Contracts['SketchRequest']; report?: AnalysisReport };
@@ -79,7 +78,7 @@ export class BrowserAnalysisRuntime {
 
   constructor(private readonly options: RuntimeOptions) {}
 
-  presentReport(report: AnalysisReport, context: Pick<AnalysisTask, 'config' | 'preferences'> & { basis: ProfileBasis }): Promise<AnalysisReport> {
+  presentReport(report: AnalysisReport, context: Pick<AnalysisTask, 'config' | 'preferences'>): Promise<AnalysisReport> {
     if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
@@ -285,7 +284,7 @@ export class BrowserAnalysisRuntime {
         ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'synthesize', sketch: pending.task.sketch,
           ...(pending.task.report ? { report: pending.task.report } : {}) }
         : 'report' in pending.task
-          ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report, basis: pending.task.basis }
+          ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
           : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,
         manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
