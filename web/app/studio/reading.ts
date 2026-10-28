@@ -22,7 +22,7 @@ import { evidence } from '../application/catalog.json';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
 import { rowCaption } from './studio-library-logic';
-import { metricValue } from './transport-meta';
+import { metricValue } from './metric-value';
 import { parseRoute } from './routes';
 import * as L from './studio-logic';
 import type { Metric, Ranges, StudioReport } from './types';
@@ -35,6 +35,9 @@ export interface ReadingHandlers {
   back(): void;
   upload(): void;
   remove(): void;
+  reanalyze(): void;
+  /** Whether Re-analyze can run: it needs the recording's audio. */
+  canReanalyze(): boolean;
 }
 export interface ReadingInput {
   result: StudioReport;
@@ -61,6 +64,7 @@ export function recordingOf(data: {
 
 let handlers: ReadingHandlers | null = null;
 let backConfig: HeaderBack | null = null;
+let shown: Recording | null = null;
 
 function onReading() {
   const route = parseRoute();
@@ -148,14 +152,25 @@ function titleRow(recording: Recording | null) {
   ] });
 }
 
+/**
+ * The open recording's More menu. The phone header's adds Re-analyze while it can run, since the
+ * phone's player strip has no Re-analyze button; the desktop Transport card shows that button.
+ */
+export function openRecordingMenu(opener: HTMLElement, withReanalyze: boolean) {
+  const items: Parameters<typeof openActionSheet>[0]['items'] = [
+    { label: 'Delete recording', icon: 'trash-2', onSelect: () => handlers?.remove() }];
+  if (withReanalyze && handlers?.canReanalyze()) {
+    items.unshift({ label: 'Re-analyze', icon: 'rotate-ccw', onSelect: () => handlers?.reanalyze() });
+  }
+  openActionSheet({ title: shown?.name || 'Recording', caption: shown?.caption, opener, items });
+}
+
 function setBack(recording: Recording | null) {
+  shown = recording;
   const name = recording?.name || 'Recording';
   backConfig = handlers ? { label: 'Library', title: name, onBack: handlers.back, actions: [
     withPress(iconButton('upload', 'Add recording'), () => handlers?.upload()),
-    withPress(iconButton('ellipsis', 'More for ' + name), opener => openActionSheet({
-      title: name, caption: recording?.caption, opener,
-      items: [{ label: 'Delete recording', icon: 'trash-2', onSelect: () => handlers?.remove() }],
-    })),
+    withPress(iconButton('ellipsis', 'More for ' + name), opener => openRecordingMenu(opener, true)),
   ] } : null;
   syncHeader();
 }

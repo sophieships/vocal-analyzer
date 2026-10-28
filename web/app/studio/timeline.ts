@@ -5,9 +5,12 @@ import { resonanceUnit } from '../prefs';
 import * as SL from '../settings-logic';
 import * as M from './timeline-math';
 import { strokeBandLaneEdges } from '../components/band-lane';
+import { STROKE, TL, refreshPalette } from './timeline-palette';
 import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
 export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
 type Lane = {y: number; h: number; label: string};
+// The canvas text face: the design system's sans (--va-font-sans).
+const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispCm: Grid; wave: Envelope}>>;
 /**
  * Canvas timeline — the legible redesign.
@@ -15,10 +18,11 @@ type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispC
  * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
  * RESONANCE (F1-F3 spacing in Hz, or the vocal-tract length it implies in cm
  * when Settings' resonance unit is cm). Each lane has a real axis in the
- * left margin and a shaded band — the user's resolved target band when the
- * payload carries one, else the feminine reference band. A thin waveform sits
- * on top and word labels at the bottom; an amber playhead (triangle marker +
- * line) tracks playback and the canvas is click-to-seek.
+ * left margin; the pitch lane shades the person's band as a band lane
+ * (components/band-lane.ts) whatever the gender coding. A thin waveform sits
+ * on top and the words at the bottom, the current word on the accent at 22 %;
+ * a --text-1 playhead (triangle marker + line) tracks playback and the canvas
+ * is click-to-seek. Colours come from timeline-palette.ts.
  *
  * Default zoom is Phrase — a window that follows the playhead so a 5-minute
  * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
@@ -35,176 +39,6 @@ type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispC
  * differs from whole-recording F1-F4 OLS and has no population or target bands.
  */
 
-// Theme palette. The values below are the dark-theme fallbacks (canvas can't
-// read `var()` directly); refreshPalette() re-resolves every entry from the
-// live design tokens so the canvas follows data-theme like the rest of the
-// page instead of staying pinned dark inside the light theme.
-export const TL = {
-  bg: "#0E1014",
-  grid: "rgba(125,134,153,0.18)",
-  axisText: "#7D8699", // keep in sync with --fog-2 (dark) in tokens.css
-  laneLabel: "#9AA1B1",
-  cursor: "#F2B33D", // amber playhead (prototype) — red read as an error state
-  pitch: "#F2B33D",
-  disp: "#3FD8A4", // mint — the on-target colour, not the waveform's azure
-  takeA: "#F2B33D",
-  takeB: "#5AA0E6",
-  band: "rgba(63,216,164,0.10)",
-  bandEdge: "#948f9c", // --text-3 (dark)
-  bandText: "#4FE0AE", // keep in sync with --mint-ink (dark)
-  wave: "rgba(90,160,230,0.30)",
-  wordBg: "rgba(242,179,61,0.08)",
-  wordBorder: "rgba(242,179,61,0.20)",
-  wordText: "#9AA1B1",
-};
-
-// "#rgb"/"#rrggbb" -> "rgba(r,g,b,a)"; null for anything else. A fast path for
-// resolveTokenRgba (the common case — the committed tokens are plain hex); any
-// other format falls through to the getComputedStyle normalization below.
-export function hexToRgba(hex: string | null, alpha: number) {
-  var m = String(hex || "").trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (!m) return null;
-  var h = m[1];
-  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-  var n = parseInt(h, 16);
-  return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + alpha + ")";
-}
-
-// Parse a computed CSS colour string ("rgb(r, g, b)" / "rgba(r, g, b, a)", also
-// the space/slash form "rgb(r g b / a)") into {r, g, b, a}; null when it isn't
-// an rgb()/rgba() string. getComputedStyle normalizes every colour format
-// (named, oklch(), color-mix()) to one of these, so this is all the parsing
-// resolveTokenRgba needs. Pure: node-tested.
-export function parseRgb(str: string | null) {
-  var m = String(str || "").trim().match(/^rgba?\(([^)]+)\)$/i);
-  if (!m) return null;
-  var parts = m[1].replace(/\//g, " ").split(/[\s,]+/).filter(Boolean);
-  if (parts.length < 3) return null;
-  var r = parseFloat(parts[0]), g = parseFloat(parts[1]), b = parseFloat(parts[2]);
-  if (isNaN(r) || isNaN(g) || isNaN(b)) return null;
-  var a = parts.length >= 4 ? parseFloat(parts[3]) : 1;
-  if (isNaN(a)) a = 1;
-  return { r: Math.round(r), g: Math.round(g), b: Math.round(b), a: a };
-}
-
-// A colour no real design token ever resolves to. We prime the probe with it
-// before assigning the token value: a real browser silently REJECTS an invalid
-// `style.color = value` assignment (leaving the probe's inherited/prior colour),
-// so getComputedStyle would then hand back a valid rgb() of the WRONG colour and
-// we'd paint it. If the sentinel survives the assignment, the browser rejected
-// the value — the token is unresolvable, not "inherited-and-fine".
-var TOKEN_PROBE_SENTINEL = "rgb(1, 2, 3)";
-
-// Resolve a token value (any CSS colour) to "rgba(r,g,b,a)" at the given alpha,
-// composing any alpha the token itself carries. The hex fast path covers the
-// committed tokens; anything else (oklch(), color-mix(), a named colour) is
-// normalized to rgb()/rgba() by getComputedStyle on a throwaway element. Null
-// when the value is empty or unresolvable — the caller warns and keeps the
-// fallback instead of silently painting the dark palette into a light theme.
-export function resolveTokenRgba(value: string | null, alpha: number) {
-  if (value == null || value === "") return null;
-  var fast = hexToRgba(value, alpha);
-  if (fast) return fast;
-  if (typeof document === "undefined" || typeof document.createElement !== "function") return null;
-  var host = document.body || document.documentElement;
-  if (!host || typeof host.appendChild !== "function") return null;
-  var probe = document.createElement("span");
-  probe.style.color = TOKEN_PROBE_SENTINEL; // detect a rejected assignment (below)
-  probe.style.color = value;
-  host.appendChild(probe);
-  var computed = (window.getComputedStyle(probe).color || "");
-  host.removeChild(probe);
-  var c = parseRgb(computed);
-  if (!c) return null;
-  // The assignment was rejected — the probe still carries the sentinel, so
-  // `value` never took. Treat as unresolvable (the caller warns + keeps the
-  // fallback) rather than painting the sentinel or an inherited colour.
-  if (c.r === 1 && c.g === 2 && c.b === 3) return null;
-  // A paint colour that resolves to fully transparent (e.g. the token computes
-  // to `transparent` / rgba(0,0,0,0)) is a bug, not a success — an invisible
-  // lane band/edge. Treat it as unresolvable too so the visible fallback holds.
-  if (c.a === 0) return null;
-  return "rgba(" + c.r + "," + c.g + "," + c.b + "," + alpha * c.a + ")";
-}
-
-// One warn per broken token name across the process. refreshPalette re-runs on
-// every theme toggle AND every prefs-driven repaint (Settings changes), so a
-// persistently unresolvable token would otherwise re-warn on each — dedupe it
-// to a single breadcrumb.
-var warnedTokens = (typeof Set === "function") ? new Set() : null;
-
-// Re-resolve the canvas palette from the live tokens (tokens.css). Solid
-// entries map 1:1 to a custom property; translucent ones derive from a token
-// plus a fixed alpha. Any unreadable token keeps its current value.
-export function refreshPalette() {
-  if (typeof document === "undefined" || typeof window.getComputedStyle !== "function") return;
-  var cs = window.getComputedStyle(document.documentElement);
-  function token(name: string) {
-    var v = (cs.getPropertyValue(name) || "").trim();
-    return v || null;
-  }
-  var solid: Partial<Record<keyof typeof TL, string>> = {
-    bg: "--ink",
-    axisText: "--fog-2",
-    laneLabel: "--fog",
-    cursor: "--amber-fill",
-    pitch: "--amber-ink",
-    disp: "--mint",
-    takeA: "--amber-ink",
-    takeB: "--azure",
-    bandText: "--mint-ink",
-    bandEdge: "--text-3",
-    wordText: "--fog",
-  };
-  (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
-    var v = token(solid[key]!);
-    if (v) TL[key] = v;
-  });
-  var translucent: Partial<Record<keyof typeof TL, [string, number]>> = {
-    grid: ["--fog-2", 0.18],
-    band: ["--mint", 0.1],
-    wave: ["--azure", 0.3],
-    wordBg: ["--amber-fill", 0.08],
-    wordBorder: ["--amber-fill", 0.2],
-  };
-  (Object.keys(translucent) as Array<keyof typeof TL>).forEach(function (key) {
-    var tokenName = translucent[key]![0];
-    var raw = token(tokenName);
-    var v = resolveTokenRgba(raw, translucent[key]![1]);
-    if (v) {
-      TL[key] = v;
-    } else if (raw && !(warnedTokens && warnedTokens.has(tokenName))) {
-      // A token that IS present but doesn't resolve (an unparseable colour, or
-      // one that computes to fully transparent) used to silently keep the dark
-      // fallback, stranding a mixed-theme canvas with no signal — leave a
-      // breadcrumb instead (the fallback still holds, so the canvas draws), once
-      // per token so a Settings-driven refresh storm doesn't spam it. An ABSENT
-      // token (empty value — e.g. no stylesheet in a test context) stays silent;
-      // the drift test guards a genuinely dropped token, so a warn here would
-      // just be noise.
-      if (warnedTokens) warnedTokens.add(tokenName);
-      console.warn(
-        "timeline palette: token " + tokenName + ' ("' + raw + '") did not '
-        + "resolve to a colour; keeping the fallback " + TL[key]
-      );
-    }
-  });
-}
-
-// Pure axis-label layout: place tick labels in priority order (first wins),
-// hiding any later label whose y-position lands within `minGap` px of an
-// already-placed one. Stops the 9px Hz labels stacking on top of each other
-// when band boundaries sit close together (UX review V1).
-export function layoutAxisLabels(values: number[], scaleY: (value: number) => number, minGap: number) {
-  var placedYs: number[] = [];
-  return (values || []).map(function (v) {
-    var y = scaleY(v);
-    var collides = placedYs.some(function (py) { return Math.abs(py - y) < minGap; });
-    if (!collides) placedYs.push(y);
-    return { value: v, y: y, show: !collides };
-  });
-}
-
 // The dispersion reference range as vocal-tract lengths. The range only sets
 // the resonance lane's scale, so each band converts through the shared helper.
 function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
@@ -218,12 +52,6 @@ function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
 }
 
 export class TimelineRenderer {
-  static layoutAxisLabels = layoutAxisLabels;
-  static refreshPalette = refreshPalette;
-  static hexToRgba = hexToRgba;
-  static parseRgb = parseRgb;
-  static resolveTokenRgba = resolveTokenRgba;
-  static TL = TL;
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   data: TimelineData | null;
@@ -264,10 +92,10 @@ export class TimelineRenderer {
     this.PHRASE_SECONDS = 12;
 
     this.tracks = {
-      waveform: { y: 4, h: 40, label: "WAVEFORM" },
-      pitch: { y: 56, h: 92, label: "PITCH · Hz" },
-      disp: { y: 164, h: 92, label: "RESONANCE · F1–F3 spacing (Hz)" },
-      words: { y: 268, h: 28, label: "WORDS" },
+      waveform: { y: 4, h: 40, label: "Waveform" },
+      pitch: { y: 56, h: 92, label: "Pitch · Hz" },
+      disp: { y: 164, h: 92, label: "Resonance · F1–F3 spacing (Hz)" },
+      words: { y: 268, h: 28, label: "Words" },
     };
     this.totalHeight = 304;
     // Left gutter for Hz tick labels (prototype): the axis reads in the
@@ -449,12 +277,10 @@ export class TimelineRenderer {
     };
   }
 
-  // Which band a lane shades, and how the band annotation names it. The
-  // user's resolved target band wins when present (the legend says "Target",
-  // so the shading must follow Settings overrides and non-feminine profiles);
-  // no target means no shading. Pure: node-tested.
+  // Which band a lane shades, and how the band annotation names it: the
+  // person's resolved band (Settings overrides and every profile move it),
+  // with gender coding on or off; no band means no shading. Pure: node-tested.
   _laneBand(_range: ReferenceRange | null | undefined, targetBand: TargetBandView | null | undefined) {
-    if (!this._codingOn()) return null;
     if (targetBand && targetBand.low != null && targetBand.high != null) {
       return { low: targetBand.low, high: targetBand.high, name: "target" };
     }
@@ -470,7 +296,7 @@ export class TimelineRenderer {
     var hspan = hi - lo;
     var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
 
-    // Shaded band (the user's target when available) with its two edges.
+    // The person's band as a band lane: the --band-lane fill and its two edges.
     var yTop = 0, yBot = 0;
     if (band) {
       yTop = scaleY(band.high);
@@ -491,8 +317,8 @@ export class TimelineRenderer {
     // Pure: timeline-math.axisTicks.
     var plan = M.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
     var ticks = plan.ticks;
-    var labels = layoutAxisLabels(plan.labelOrder, scaleY, 11);
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    var labels = M.layoutAxisLabels(plan.labelOrder, scaleY, 11);
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
     ctx.textAlign = "right";
@@ -534,7 +360,7 @@ export class TimelineRenderer {
     ctx.rect(x0, lane.y, w - x0, lane.h);
     ctx.clip();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 2.2;
+    ctx.lineWidth = STROKE.line;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
     ctx.beginPath();
@@ -583,25 +409,29 @@ export class TimelineRenderer {
     ctx.restore();
   }
 
+  // Each word in a --surface-2 box; the word under the playhead sits on
+  // --accent-fill at 22 % over the background, its text in --text-1.
   _drawWords(ctx: CanvasRenderingContext2D, w: number) {
     var t = this.tracks.words;
     var words = this.data?.word_segments || [];
     if (!words.length) return;
-    ctx.font = "10px 'Martian Mono', Menlo, monospace";
+    ctx.font = "12px " + FONT;
     ctx.textBaseline = "middle";
     for (var i = 0; i < words.length; i++) {
       var seg = words[i];
       if (seg.end < this.viewStart || seg.start > this.viewEnd) continue;
+      var current = this.cursorTime >= seg.start && this.cursorTime <= seg.end;
       var x1 = Math.max(this.plotX0, this._timeToX(seg.start));
       var x2 = Math.min(w, this._timeToX(seg.end));
       var segW = x2 - x1;
-      ctx.fillStyle = TL.wordBg;
+      ctx.fillStyle = current ? TL.bg : TL.wordBg;
       ctx.fillRect(x1, t.y, segW, t.h);
-      ctx.strokeStyle = TL.wordBorder;
-      ctx.lineWidth = 0.5;
-      ctx.strokeRect(x1, t.y, segW, t.h);
+      if (current) {
+        ctx.fillStyle = TL.wordCurrent;
+        ctx.fillRect(x1, t.y, segW, t.h);
+      }
       if (segW > 16) {
-        ctx.fillStyle = TL.wordText;
+        ctx.fillStyle = current ? TL.wordCurrentText : TL.wordText;
         var tw = ctx.measureText(seg.text).width;
         if (tw < segW - 4) ctx.fillText(seg.text, x1 + (segW - tw) / 2, t.y + t.h / 2);
       }
@@ -609,7 +439,7 @@ export class TimelineRenderer {
   }
 
   _drawLaneLabels(ctx: CanvasRenderingContext2D) {
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.laneLabel;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
@@ -622,29 +452,28 @@ export class TimelineRenderer {
     ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
   }
 
+  // The playhead: a --chart-playhead line in --text-1 under a 12 px triangle.
   _drawCursor(ctx: CanvasRenderingContext2D) {
     if (this.cursorTime < this.viewStart || this.cursorTime > this.viewEnd) return;
     var x = this._timeToX(this.cursorTime);
     ctx.strokeStyle = TL.cursor;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = STROKE.playhead;
     ctx.setLineDash([]);
     ctx.beginPath();
     ctx.moveTo(x, 8);
     ctx.lineTo(x, this.totalHeight);
     ctx.stroke();
-    // Top triangle marker (prototype): the playhead reads as a marker, not a
-    // stray gridline.
     ctx.fillStyle = TL.cursor;
     ctx.beginPath();
-    ctx.moveTo(x - 5, 0);
-    ctx.lineTo(x + 5, 0);
+    ctx.moveTo(x - 6, 0);
+    ctx.lineTo(x + 6, 0);
     ctx.lineTo(x, 8);
     ctx.closePath();
     ctx.fill();
   }
 
   _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
-    ctx.font = "9px 'Martian Mono', Menlo, monospace";
+    ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "bottom";
     ctx.textAlign = "left";

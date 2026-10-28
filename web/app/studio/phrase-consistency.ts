@@ -1,4 +1,6 @@
 import type { AnalysisReport } from '../application/contracts';
+import { bandSideText } from '../band-status';
+import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import * as P from './phrase-consistency-logic';
 var CARD_ID = "phrase-consistency-card";
@@ -10,32 +12,33 @@ export function clear() {
   if (node && node.parentNode) node.parentNode.removeChild(node);
 }
 
-function pct(fraction: number) { return Math.round(fraction * 100) + "%"; }
-
-// One phrase chip. Phrases inside the target band read azure and calm; a phrase that drifted
-// out carries an amber excursion clause naming the word (when known).
-function chip(read: P.PhraseRead) {
-  var drifted = !!read.dip;
-  var children = [
-    el("span", { class: "pc-chip-idx", text: "Phrase " + (read.index + 1) }),
-    el("span", { class: "pc-chip-pct mono", text: pct(read.pctInBand) + " in the target band" }),
-  ];
-  var title = "Phrase " + (read.index + 1) + " · " + pct(read.pctInBand) + " of voiced time in your pitch band";
-  if (read.dip) {
-    var where = read.dip.word ? " at “" + read.dip.word + "”" : "";
-    children.push(el("span", { class: "pc-chip-dip", text: "dipped " + read.dip.state + " band" + where }));
-    title += " · dipped " + read.dip.state + " the band" + (read.dip.word ? " at " + read.dip.word : "");
-  }
-  return el("span", {
-    class: "pc-chip" + (drifted ? " drifted" : ""),
-    attrs: { title: title },
-    children: children,
-  });
+// "Stayed inside your band." or, for the furthest excursion, "Dipped under your band at "still"."
+// ("Rose over …" above it), at the time instead without the words. The band words are the shared
+// status phrases (band-status.ts).
+function note(read: P.PhraseRead) {
+  if (!read.dip) return "Stayed " + bandSideText(null) + ".";
+  var where = read.dip.word ? '"' + read.dip.word + '"' : clock(read.dip.time);
+  return (read.dip.side === "under" ? "Dipped " : "Rose ") + bandSideText(read.dip.side) + " at " + where + ".";
 }
 
-// Render (or clear) the chips from an analysis result. Reads the pitch contour
-// + target band from the timeline/targets, and the aligned words from the
-// timeline's word segments (falling back to the transcript's segments).
+// Phrase card: "Phrase 1, 0:00–0:05", "95 % inside", a bar filled to that share, and the note.
+function card(read: P.PhraseRead) {
+  var pct = Math.round(read.pctInBand * 100);
+  var fill = el("span", { class: "va-phrase__fill" });
+  fill.style.width = pct + "%";
+  return el("li", { class: "va-phrase", children: [
+    el("p", { class: "va-phrase__title", text: "Phrase " + (read.index + 1) + ", " + clock(read.start) + "–" + clock(read.end) }),
+    el("p", { class: "va-phrase__share", children: [
+      el("span", { class: "va-phrase__pct", text: pct + " %" }), el("span", { text: " inside" })] }),
+    el("span", { class: "va-phrase__bar", attrs: { "aria-hidden": "true" }, children: [fill] }),
+    el("p", { class: "va-phrase__note", text: note(read) }),
+  ] });
+}
+
+// Render (or clear) the phrase cards from an analysis result, just before the transcript: each
+// phrase's share of voiced time inside the pitch band. Reads the pitch contour and band from the
+// timeline and targets, and the aligned words from the timeline's word segments (falling back to
+// the transcript's segments).
 export function render(result: AnalysisReport | null) {
   clear();
   if (!result) return;
@@ -47,30 +50,16 @@ export function render(result: AnalysisReport | null) {
   var reads = P.phraseConsistency(timeline?.pitch_contour || [], band, words);
   if (!reads.length) return; // no band, or no voiced phrases -> nothing to show
 
-  var chips = el("div", { class: "pc-chips flex flex-wrap gap-2" });
-  reads.forEach(function (read) { chips.appendChild(chip(read)); });
-
-  var haveWords = !!(words && words.length);
-  var note = haveWords
-    ? "Share of each phrase's voiced time inside your pitch band — amber marks where a phrase drifted out."
-    : "Share of each phrase's voiced time inside your pitch band. Add a transcript to name where a phrase drifted.";
-
-  var card = el("section", {
-    class: "reveal rule pt-6 pb-4",
-    attrs: { id: CARD_ID, "data-block": "phrase_consistency", "aria-label": "Phrase consistency" },
-    children: [
-      el("p", { class: "kicker mb-3", text: "Phrase consistency" }),
-      chips,
-      el("p", { class: "text-[.62rem] text-fog2 mt-3", text: note }),
-    ],
+  var section = el("section", {
+    class: "va-phrases",
+    attrs: { id: CARD_ID, "data-block": "phrase_consistency", "aria-label": "Phrases inside your pitch band" },
+    children: [el("ul", { class: "va-phrases__list", children: reads.map(card) })],
   });
-
   var transcriptCard = document.getElementById("transcript-card");
   if (transcriptCard && transcriptCard.parentNode) {
-    transcriptCard.parentNode.insertBefore(card, transcriptCard);
+    transcriptCard.parentNode.insertBefore(section, transcriptCard);
   } else {
     var main = document.getElementById("dashboard-main");
-    if (main) main.appendChild(card);
+    if (main) main.appendChild(section);
   }
 }
-

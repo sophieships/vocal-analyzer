@@ -1,4 +1,4 @@
-"""jsdom coverage for timeline.ts' design-token colour resolution (#352).
+"""jsdom coverage for timeline-palette.ts' design-token colour resolution (#352).
 
 The pure hex/parse helpers are node-tested in test_timeline_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised
@@ -57,7 +57,7 @@ def _require_dom_runtime() -> None:
 _HARNESS = r"""
 const { JSDOM } = require('jsdom');
 const { pathToFileURL } = require('url');
-const [timelinePath] = process.argv.slice(2);
+const [palettePath] = process.argv.slice(2);
 
 (async () => {
 const { bundleModule } = await import(
@@ -75,11 +75,11 @@ const warns = [];
 window.console.warn = (...a) => warns.push(a.map(String).join(' '));
 
 const script = window.document.createElement('script');
-script.textContent = (await bundleModule(timelinePath, 'chartModule')).toString();
+script.textContent = (await bundleModule(palettePath, 'paletteModule')).toString();
 window.document.body.appendChild(script);
 
-const TR = window.chartModule.TimelineRenderer;
-const resolve = TR.resolveTokenRgba;
+const palette = window.paletteModule;
+const resolve = palette.resolveTokenRgba;
 
 const out = {};
 // A named colour resolves through getComputedStyle to the requested alpha.
@@ -95,15 +95,15 @@ out.invalidRejected = resolve('not-a-real-colour', 0.4);
 // The hex fast path never touches the DOM.
 out.hexFast = resolve('#3FD8A4', 0.4);
 
-// refreshPalette warn split + dedupe: --azure is PRESENT but computes to
+// refreshPalette warn split + dedupe: --band-lane is PRESENT but computes to
 // transparent (unresolvable) so it warns; every other token is ABSENT (no
 // stylesheet) so it stays silent. A second refresh must NOT re-warn.
-window.document.documentElement.style.setProperty('--azure', 'transparent');
-const waveFallback = TR.TL.wave;
-TR.refreshPalette();
-TR.refreshPalette();
+window.document.documentElement.style.setProperty('--band-lane', 'transparent');
+const bandFallback = palette.TL.band;
+palette.refreshPalette();
+palette.refreshPalette();
 out.warns = warns.slice();
-out.waveFallbackHeld = TR.TL.wave === waveFallback;
+out.bandFallbackHeld = palette.TL.band === bandFallback;
 
 console.log(JSON.stringify(out));
 })().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });
@@ -117,7 +117,7 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     env = dict(os.environ)
     env["NODE_PATH"] = str(WEB_GOLDEN_NODE_MODULES)
     result = subprocess.run(
-        ["node", str(harness), "web/app/studio/timeline.ts"],
+        ["node", str(harness), "web/app/studio/timeline-palette.ts"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,
@@ -143,7 +143,7 @@ def test_resolve_token_rgba_runtime_path(tmp_path: Path) -> None:
     # The present-but-transparent token warns exactly once across two refreshes
     # (dedupe), naming the token and its value; the absent tokens stay silent.
     assert len(out["warns"]) == 1, f"expected one deduped warn, got {out['warns']}"
-    assert "--azure" in out["warns"][0]
+    assert "--band-lane" in out["warns"][0]
     assert "transparent" in out["warns"][0]
     # The unresolvable token kept the visible dark fallback (never painted invisible).
-    assert out["waveFallbackHeld"] is True
+    assert out["bandFallbackHeld"] is True

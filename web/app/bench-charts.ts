@@ -1,7 +1,7 @@
 import type { Chart, ChartDataset, TooltipItem } from 'chart.js';
 import { loadChart } from './chart-runtime';
 import type { BenchmarkRecord, BenchmarkComparison } from './benchmark-data';
-import { resolveTokenRgba } from './studio/timeline';
+import { resolveTokenRgba } from './studio/timeline-palette';
 
 export const BenchCharts = (function () {
   'use strict';

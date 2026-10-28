@@ -1,6 +1,6 @@
 import type {CompareSide} from './types';
 import * as recFormat from '../recordings-format';
-import {metricValue} from './transport-meta';
+import {metricValue} from './metric-value';
 import {sessionHeadlines} from '../application/headlines';
 import type {Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
