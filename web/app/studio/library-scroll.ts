@@ -12,12 +12,12 @@ const GIVE_UP_MS = 3000;
 let stopActive: (() => void) | null = null;
 
 /** Stops a restore still waiting for the library to grow. */
-export function stopScrollRestore() {
+function stopScrollRestore() {
   stopActive?.();
 }
 
 /** Scrolls the window to `top`, and again as `content` grows until it gets there. */
-export function restoreScroll(top: number, content: HTMLElement) {
+function restoreScroll(top: number, content: HTMLElement) {
   stopScrollRestore();
   // The page changes under the reader, so the scroll jumps: a smooth scroll (from a page-wide
   // scroll-behavior) would still run when the new page shows and take the reader's first scroll.

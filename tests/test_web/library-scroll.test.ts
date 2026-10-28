@@ -3,7 +3,7 @@
 // way a browser does while the library is still short.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { forgetLibraryScroll, leaveLibrary, restoreScroll, showLibrary, showReading, stopScrollRestore } from '../../web/app/studio/library-scroll';
+import { forgetLibraryScroll, leaveLibrary, showLibrary, showReading } from '../../web/app/studio/library-scroll';
 
 const listeners = new Map<string, Set<() => void>>();
 let observers: Array<{ grow(): void; disconnected: boolean }> = [];
@@ -40,10 +40,19 @@ function reset(height: number) {
   listeners.clear();
 }
 const grow = (height: number) => { page.height = height; observers.forEach(o => o.grow()); };
+// A row at `top` opens its reading; Back then finds the library `height` tall.
+function backFrom(top: number, height: number) {
+  page.height = Math.max(page.height, top);
+  page.scrollY = top;
+  leaveLibrary('seed-18');
+  showReading('seed-18');
+  page.height = height;
+  showLibrary(content);
+}
 
 test('a library still short when Back returns reaches the old position as its rows arrive', () => {
   reset(885);
-  restoreScroll(1171, content);
+  backFrom(1171, 885);
   assert.equal(page.scrollY, 885);
   grow(1000);
   assert.equal(page.scrollY, 1000);
@@ -57,14 +66,14 @@ test('a library still short when Back returns reaches the old position as its ro
 
 test('a library already laid out is restored at once and nothing keeps watching it', () => {
   reset(2400);
-  restoreScroll(1171, content);
+  backFrom(1171, 2400);
   assert.equal(page.scrollY, 1171);
   assert.equal(observers.length, 0);
 });
 
 test('the reader scrolling first, or the reading opening again, stops the restore', () => {
   reset(885);
-  restoreScroll(1171, content);
+  backFrom(1171, 885);
   listeners.get('wheel')!.forEach(fn => fn());
   page.scrollY = 300;
   grow(2400);
@@ -72,16 +81,15 @@ test('the reader scrolling first, or the reading opening again, stops the restor
   assert.equal(listeners.get('wheel')!.size, 0);
 
   reset(885);
-  restoreScroll(1171, content);
-  stopScrollRestore();
-  page.scrollY = 0;
+  backFrom(1171, 885);
+  showReading('seed-05');
   grow(2400);
   assert.equal(page.scrollY, 0);
 });
 
 test('a library that never grows enough stops being watched after the time limit', () => {
   reset(885);
-  restoreScroll(1171, content);
+  backFrom(1171, 885);
   timers.forEach(fn => fn());
   page.scrollY = 0;
   grow(2400);
