@@ -1,5 +1,5 @@
 /*
- * The app shell (DESIGN-COMPONENTS.md §6, SYSTEM-STATES.md §5): Header/Desktop, Header/Phone,
+ * The app shell (DESIGN-SHELL.md §6, SYSTEM-STATES.md §5): Header/Desktop, Header/Phone,
  * the phone Tab bar with its Action circle, and the parts they share (Brand/Mark, icon
  * button, chip). Built by web/app/shell.ts from web/app/components/. The shell sets its own
  * type in --va-font-sans; the surfaces keep theirs until they ship.
