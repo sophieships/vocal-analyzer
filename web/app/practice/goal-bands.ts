@@ -52,7 +52,8 @@ export function renderTargetAside(state: PracticeState, ui: PracticeUI) {
 }
 
 // The reference ranges the pitch gauge draws as its ramp: only while Practice's gender coding is
-// on (its default is off), and only once the reference profiles have loaded.
+// on (it follows the Gender coding setting unless Practice sets its own), and only once the
+// reference profiles have loaded.
 export function pitchRamp(state: PracticeState) {
   return genderPrefs.effective("practice") === true && state.pitchReferences?.length ? state.pitchReferences : null;
 }
