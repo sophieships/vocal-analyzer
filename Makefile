@@ -356,8 +356,9 @@ web-golden-install: ## Install jsdom for DOM-level analyzer golden tests
 	npm ci --prefix tests/web_golden
 
 .PHONY: web-golden-update
-web-golden-update: ## Regenerate the analyzer DOM golden (review the diff!)
+web-golden-update: $(NODE_DEPS) $(GOLDEN_DEPS) ## Regenerate the analyzer and adaptive-target DOM goldens (review the diff!)
 	UPDATE_GOLDEN=1 uv run pytest tests/test_web/test_dom_golden.py
+	UPDATE_GOLDEN=1 node_modules/.bin/tsx --test tests/test_web/practice-target-golden.test.mjs
 
 .PHONY: hooks
 hooks: ## Enable repo git hooks for this clone
