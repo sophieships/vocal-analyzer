@@ -1,6 +1,6 @@
 // The stub application test_settings_static.py's Settings harness installs, with its
-// profiles, preferences and the server's preferences merge, and readers for the rendered
-// display choices, band inputs and references section.
+// profiles, preferences and the server's preferences merge, and readers for what the page shows:
+// the head, the save statuses, the profile, the band editors and the other sections' controls.
 const { waitFor } = require('./settings-device-fixture.cjs');
 
 const profilesDoc = {
@@ -20,6 +20,10 @@ const profilesDoc = {
       resonance: { low: 990, high: 1100 },
       expressiveness: { low: 3, high: 6 },
     },
+  }, {
+    key: 'custom_tracking_only',
+    display_name: 'Tracking only',
+    target_bands: {},
   }],
   default_profile: 'feminine_reference',
 };
@@ -73,22 +77,95 @@ const shownDisplay = (doc) => ({
   resonance_unit: shownChoice(doc, 'vtl_cm', 'dispersion_hz'),
   default_timeline_zoom: shownChoice(doc, 'full', 'phrase'),
 });
-const bandInputs = (doc) => Object.fromEntries(Array.from(doc.querySelectorAll('input.num'))
-  .map((input) => [input.getAttribute('aria-label'), input.value]));
+
+const textOf = (node) => (node && !node.hidden ? node.textContent : null);
+
+// Each save status by what it sits beside: a band editor's metric, "profile", or the row's label.
+function saveStatuses(doc) {
+  const out = {};
+  for (const node of doc.querySelectorAll('.va-save')) {
+    const editor = node.closest('.va-band-editor');
+    const owner = editor ? editor.getAttribute('data-metric')
+      : node.closest('.va-settings-profile') ? 'profile'
+      : node.closest('.set-row').querySelector('.set-label').textContent;
+    const effect = node.querySelector('.va-save__effect');
+    out[owner] = {
+      state: node.getAttribute('data-state') || 'idle',
+      text: Array.from(node.children).filter((child) => child !== effect && child.getAttribute('aria-hidden') !== 'true')
+        .map((child) => child.textContent).filter(Boolean).join(' · '),
+      inEffect: effect ? effect.textContent : null,
+    };
+  }
+  return out;
+}
+
+function bandEditors(doc) {
+  const out = {};
+  for (const editor of doc.querySelectorAll('.va-band-editor')) {
+    const reset = editor.querySelector('[data-focus$="-reset"]');
+    out[editor.getAttribute('data-metric')] = {
+      name: editor.querySelector('h3').textContent,
+      handles: Array.from(editor.querySelectorAll('[role="slider"]'), (h) => h.getAttribute('aria-valuetext')),
+      fields: Array.from(editor.querySelectorAll('input'), (input) => input.value),
+      fieldError: textOf(Array.from(editor.querySelectorAll('.va-field__message')).find((m) => !m.hidden) || null),
+      caption: editor.querySelector('.va-caption').textContent,
+      last: textOf(editor.querySelector('.va-band-editor__last')),
+      note: textOf(editor.querySelector('.va-band-editor__note')),
+      profileOutline: !!editor.querySelector('.va-band-editor__ref'),
+      reset: reset ? reset.textContent : null,
+    };
+  }
+  return out;
+}
+
+// What Settings shows, read the way the person sees it.
+function snapshotSettings(doc) {
+  const radios = Array.from(doc.querySelectorAll('.va-settings-profile [role="radio"]'));
+  const bands = doc.querySelector('.va-settings-profile__bands');
+  const pitchError = doc.querySelector('[aria-label="Pitch floor"]').closest('.set-row').querySelector('div.text-xs');
+  const undo = doc.querySelector('.va-undo');
+  return {
+    head: {
+      title: textOf(doc.querySelector('h1')),
+      sentence: textOf(doc.querySelector('.va-settings__head p')),
+      build: textOf(doc.querySelector('.va-settings__title .va-chip')),
+    },
+    loadNotice: doc.querySelector('.va-notice') ? doc.querySelector('.va-notice').textContent : null,
+    bodyHidden: doc.querySelector('.va-settings > div[hidden]') !== null,
+    saves: saveStatuses(doc),
+    profile: {
+      options: radios.map((r) => r.querySelector('.va-radio__label').textContent),
+      checked: radios.filter((r) => r.getAttribute('aria-checked') === 'true')
+        .map((r) => r.querySelector('.va-radio__label').textContent),
+    },
+    editors: bandEditors(doc),
+    trackingOnly: doc.querySelector('.va-band-editor') ? null : {
+      body: textOf(bands.querySelector('p.va-body')),
+      rails: Array.from(bands.querySelectorAll('.va-band-scale'), (scale) => scale.textContent),
+    },
+    undoBar: undo && !undo.hidden ? undo.querySelector('.va-undo__text').textContent : null,
+    analysis: Object.fromEntries(['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
+      .map((label) => [label, doc.querySelector(`[aria-label="${label}"]`).value])),
+    pitchError: textOf(pitchError),
+    backendWarning: textOf(doc.querySelector('[data-native-settings] p.set-help')),
+    genderChecked: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
+    saveButtons: Array.from(doc.querySelectorAll('button'))
+      .filter((b) => /Save changes|Use this profile|Reset to defaults/.test(b.textContent)).length,
+  };
+}
 
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
-function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates }) {
-  let configReads = 0;
+// `faults` names the writes that fail right now (config, gender, prefs); a step can change it.
+function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
+  let capabilityReads = 0;
   let references = (scenario.references || []).map((name) => ({ name }));
   return {
-    getConfig: async () => {
-      configReads++;
-      if (configReads === 1) return configDoc;
-      if (scenario.reconcile === 'fail') throw new Error('config read failed');
-      if (scenario.reconcile === 'server_off') return {...configDoc, show_classification: false};
-      return configDoc;
-    },
+    getConfig: async () => configDoc,
+    listSessions: async () => ({
+      items: scenario.last ? [{ id: 'last', headlines: scenario.last }] : [],
+      near_margins: { pitch: 1.0, resonance: 0.5, expressiveness: 0.5 },
+    }),
     updateConfig: async (update) => {
       configUpdates.push(update);
       // The browser application refuses the native Whisper fields.
@@ -96,7 +173,7 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       if (scenario.environment === 'browser' && whisper) {
         throw new Error('Native transcription settings is unavailable in this browser.');
       }
-      if (scenario.fail_gender_write && 'show_classification' in update) {
+      if (faults.config || (faults.gender && 'show_classification' in update)) {
         throw new Error('config write failed');
       }
       if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
@@ -104,7 +181,8 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
     },
     getProfiles: async () => profilesDoc,
     getCapabilities: async () => {
-      if (scenario.fail_capabilities) throw new Error('capabilities failed');
+      capabilityReads++;
+      if (scenario.fail_first_capabilities && capabilityReads === 1) throw new Error('capabilities failed');
       return {environment: scenario.environment || 'http'};
     },
     getPreferences: async () => {
@@ -116,7 +194,7 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
     },
     patchPreferences: async (body) => {
       deviceLog.preferencePatches.push(body);
-      if (scenario.fail_prefs_patch && 'target_overrides' in body) {
+      if (faults.prefs && !('surface_display' in body)) {
         throw new Error('prefs patch rejected');
       }
       // Another tab saved after this page read the preferences, so this write is refused.
@@ -145,4 +223,4 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
   };
 }
 
-module.exports = { profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, bandInputs };
+module.exports = { profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };

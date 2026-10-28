@@ -1,18 +1,70 @@
-// Bundles settings.ts, the application bootstrap and gender-prefs.ts into a
-// jsdom window with a stubbed application, activates the Settings surface, drains the async
-// load(), and reports the whisper-backend <select> state (per-option disabled +
-// text, the select's value, and the status line) for each named scenario.
+// Bundles settings.ts, the application bootstrap and gender-prefs.ts into a jsdom window with a
+// stubbed application, activates the Settings surface and drains its load, then runs each named
+// scenario's steps (a select or field change, a click, an arrow key on a band handle) and reports
+// what the page showed after the steps it names and at the end.
 const { JSDOM } = require('jsdom');
 const [settingsPath] = process.argv.slice(2);
 const scenarios = JSON.parse(process.env.SCENARIOS_JSON);
 const path = require('path');
 const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
-const { settle, fakeDevice, driveDevice, importBeforeStoreOpens } =
+const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } =
   require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
-const { prefsDoc, stubApplication, driveReferences, shownDisplay, bandInputs } =
+const { prefsDoc, stubApplication, driveReferences, shownDisplay, snapshotSettings } =
   require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
+
+// The control a step names by aria-label (a select, a band handle) or, for a field, by the text
+// of its <label>.
+function control(doc, name) {
+  const node = doc.querySelector(`[aria-label="${name}"]`);
+  if (!node) throw new Error(`no control named ${name}`);
+  return node;
+}
+function field(doc, name) {
+  const label = Array.from(doc.querySelectorAll('label')).find((node) => node.textContent === name);
+  if (!label) throw new Error(`no field named ${name}`);
+  return doc.getElementById(label.getAttribute('for'));
+}
+
+function buttonNamed(doc, text) {
+  const found = Array.from(doc.querySelectorAll('button, [role="radio"]'))
+    .find((node) => node.textContent === text && !node.closest('[hidden]'));
+  if (!found) throw new Error(`no button named ${text}`);
+  return found;
+}
+
+async function runStep(window, step, faults) {
+  const doc = window.document;
+  if (step.change || step.field) {
+    const node = step.field ? field(doc, step.field) : control(doc, step.change);
+    node.value = step.value;
+    node.dispatchEvent(new window.Event('change', { bubbles: true }));
+  } else if (step.press) {
+    buttonNamed(doc, step.press).click();
+  } else if (step.radio) {
+    const radio = Array.from(doc.querySelectorAll('[role="radio"]'))
+      .find((node) => node.querySelector('.va-radio__label').textContent === step.radio);
+    radio.click();
+  } else if (step.segment) {
+    doc.querySelector(`button[data-value="${step.segment}"]`).click();
+  } else if (step.gender) {
+    doc.querySelector('[role="switch"]').click();
+  } else if (step.key) {
+    const node = control(doc, step.on);
+    const init = { key: step.key, shiftKey: !!step.shift, bubbles: true };
+    node.dispatchEvent(new window.KeyboardEvent('keydown', init));
+    node.dispatchEvent(new window.KeyboardEvent('keyup', init));
+  } else if (step.route) {
+    const changed = new Promise((r) => window.addEventListener('hashchange', r, { once: true }));
+    window.location.hash = step.route;
+    await changed;
+  } else if (step.faults) {
+    Object.assign(faults, step.faults);
+  }
+  if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));
+  await settle(8);
+}
 
 async function render(scenario) {
   const dom = new JSDOM(
@@ -21,21 +73,22 @@ async function render(scenario) {
   );
   const { window } = dom;
   const configDoc = {
-    goal_profile: 'feminine_reference',
+    goal_profile: scenario.goal_profile || 'feminine_reference',
     goal_profile_chosen: scenario.goal_profile_chosen !== false,
-    show_classification: true,
+    show_classification: scenario.show_classification !== false,
     whisper_model: 'small',
-    whisper_backend: scenario.whisper_backend,
+    whisper_backend: scenario.whisper_backend || 'auto',
     supported_models: ['small'],
     supported_backends: ['auto', 'faster-whisper', 'mlx'],
-    capabilities: scenario.capabilities,
+    capabilities: scenario.capabilities === undefined ? null : scenario.capabilities,
     ...(scenario.analysis_settings ? { analysis_settings: scenario.analysis_settings } : {}),
   };
   const localPrefs = JSON.parse(JSON.stringify(prefsDoc));
   if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
-  localPrefs.surface_display = {studio: {gender_coding: 'off'}};
+  if (scenario.resonance_unit) localPrefs.display.resonance_unit = scenario.resonance_unit;
+  localPrefs.surface_display = { studio: { gender_coding: 'off' } };
   const globalCalls = [];
-  let notifications = 0;
+  const faults = { ...(scenario.faults || {}) };
   window.structuredClone = structuredClone;
   window.eval(bundle);
   const configUpdates = [];
@@ -44,10 +97,9 @@ async function render(scenario) {
     preferencePatches: [], referenceCalls: [],
   };
   window.fixture.installApplication(
-    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates }));
+    stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }));
   const setGlobal = window.fixture.genderPrefs.setGlobal;
   window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
-  window.fixture.genderPrefs.subscribe(() => { notifications++; });
   let device = null;
   let openStore = null;
   if (scenario.device) {
@@ -63,127 +115,43 @@ async function render(scenario) {
       window.fixture.installDevice(device);
     }
   }
-  window.fixture.settings.activate();
-  for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  const select = window.document.querySelector('select[aria-label="Whisper backend"]');
-  if (!select) throw new Error('whisper backend <select> not found');
-  // Optional post-load interaction: pick a different backend through the real
-  // change handler (the remediation flow the warning copy points the user at).
-  if (scenario.select_backend) {
-    select.value = scenario.select_backend;
-    select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    for (let i = 0; i < 4; i++) await new Promise((r) => setImmediate(r));
-  }
   const doc = window.document;
-  const analysisControl = (label) => doc.querySelector(`[aria-label="${label}"]`);
-  const initialPitchFloor = analysisControl('Pitch floor').value;
-  for (const [label, value] of Object.entries(scenario.edit_analysis || {})) {
-    analysisControl(label).value = value;
-    analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
-    await settle(4);
-  }
-  const genderSwitch = window.document.querySelector('[role="switch"]');
-  if (scenario.toggle_gender) {
-    genderSwitch.click();
-    for (let i = 0; i < 12; i++) await new Promise((r) => setImmediate(r));
-  }
-  const statusEl = window.document.querySelector('p.text-xs.text-fog2');
-  const saveBtn = Array.from(window.document.querySelectorAll('button'))
-    .find((b) => b.textContent === 'Save changes');
-  if (!saveBtn) throw new Error('Save changes button not found');
-  if (scenario.confirm_profile) {
-    Array.from(doc.querySelectorAll('button'))
-      .find(b => b.textContent === 'Use this profile').click();
-  }
-  if (scenario.reset) {
-    Array.from(window.document.querySelectorAll('button'))
-      .find(b => b.textContent === 'Reset to defaults').click();
-    for (let i = 0; i < 8; i++) await new Promise(r => setImmediate(r));
-  }
-  if (scenario.edit_preferences) {
-    doc.querySelector('button[data-value="full"]').click();
-    const pitchLow = doc.querySelector('input[aria-label="Speaking pitch (median F0) low"]');
-    pitchLow.value = '150';
-    pitchLow.dispatchEvent(new window.Event('change', { bubbles: true }));
-    await settle(4);
-  }
-  if (scenario.edit_display) {
-    doc.querySelector(`button[data-value="${scenario.edit_display}"]`).click();
-    await settle(4);
-  }
-  let confirmDuringSave = null;
-  if (scenario.save || scenario.reset) {
-    saveBtn.click();
-    // Edits made while the save's first request is still pending.
-    for (const [label, value] of Object.entries(scenario.edit_during_save || {})) {
-      analysisControl(label).value = value;
-      analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
-    }
-    if (scenario.confirm_during_save) {
-      const confirm = Array.from(doc.querySelectorAll('button'))
-        .find(b => b.textContent === 'Use this profile');
-      confirmDuringSave = {disabled: confirm.disabled};
-      confirm.click();
-    }
-    for (let i = 0; i < 16; i++) await new Promise(r => setImmediate(r));
-  }
-  let afterFirstSave = null;
-  if (scenario.save_again) {
-    afterFirstSave = {
-      status: statusEl.textContent,
-      saveDisabled: saveBtn.disabled,
-      configUpdates: configUpdates.slice(),
-      display: shownDisplay(doc),
-      bandInputs: bandInputs(doc),
-    };
-    for (const [label, value] of Object.entries(scenario.edit_before_save_again || {})) {
-      analysisControl(label).value = value;
-      analysisControl(label).dispatchEvent(new window.Event('change', { bubbles: true }));
-      await settle(4);
-    }
-    saveBtn.click();
-    await settle(16);
+  window.location.hash = 'settings';
+  await waitFor(() => doc.querySelector('.va-settings:not([hidden])'));
+  await settle(16);
+  const snaps = {};
+  for (const step of scenario.steps || []) {
+    await runStep(window, step, faults);
+    if (step.snap) snaps[step.snap] = snapshotSettings(doc);
   }
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)
     : await driveDevice(window, scenario, device, deviceLog);
   const referenceResult = scenario.drive_references
     ? await driveReferences(window, deviceLog) : null;
-  const pitchError = analysisControl('Pitch floor').closest('.set-row')
-    .querySelector('div.text-xs');
+  const select = doc.querySelector('select[aria-label="Whisper backend"]');
   return {
-    initialPitchFloor,
-    confirmDuringSave,
+    ...snapshotSettings(doc),
+    snaps,
     goalProfile: configDoc.goal_profile,
     goalProfileChosen: configDoc.goal_profile_chosen,
-    analysis: Object.fromEntries(
-      ['Pitch floor', 'Pitch ceiling', 'Formant mode', 'Sibilant analysis']
-        .map((label) => [label, analysisControl(label).value])),
-    pitchError: pitchError.hidden ? null : pitchError.textContent,
-    sibilantOptions: Array.from(analysisControl('Sibilant analysis').options).map((o) => o.value),
+    sibilantOptions: Array.from(control(doc, 'Sibilant analysis').options).map((o) => o.value),
     device: deviceResult,
     references: referenceResult,
     deviceLog,
-    browserSectionsHidden: Array.from(window.document.querySelectorAll("[data-browser-settings]"))
-      .every(node => node.hidden),
-    helpLinks: Array.from(window.document.querySelectorAll('a'))
-      .filter(node => node.textContent === 'Open the user guide' && !node.closest('[hidden]'))
-      .map(node => node.getAttribute('href')),
-    nativeSectionsHidden: Array.from(window.document.querySelectorAll("[data-native-settings]"))
-      .every(node => node.hidden),
+    browserSectionsHidden: Array.from(doc.querySelectorAll('[data-browser-settings]'))
+      .every((node) => node.hidden),
+    nativeSectionsHidden: Array.from(doc.querySelectorAll('[data-native-settings]'))
+      .every((node) => node.hidden),
+    helpLinks: Array.from(doc.querySelectorAll('a'))
+      .filter((node) => node.textContent === 'Open the user guide' && !node.closest('[hidden]'))
+      .map((node) => node.getAttribute('href')),
     globalCalls,
     configUpdates,
-    genderChecked: genderSwitch.getAttribute('aria-checked'),
-    notifications,
     surfaceDisplay: localPrefs.surface_display,
     storedPreferences: localPrefs,
-    afterFirstSave,
+    display: doc.querySelector('button.on[data-value]') ? shownDisplay(doc) : null,
     value: select.value,
-    status: statusEl ? statusEl.textContent : null,
-    saveDisabled: saveBtn.disabled,
-    bandLabels: Array.from(window.document.querySelectorAll('.set-label'))
-      .map((node) => node.textContent),
-    bandInputs: bandInputs(window.document),
     options: Array.from(select.options).map((o) => ({
       value: o.value, disabled: o.disabled, selected: o.selected, text: o.textContent,
     })),
@@ -191,10 +159,10 @@ async function render(scenario) {
 }
 
 (async () => {
-  const {pathToFileURL} = require('url');
+  const { pathToFileURL } = require('url');
   const moduleEntry = path.join(root, 'tests/web_golden/module-entry.mjs');
-  const {bundleModule} = await import(pathToFileURL(moduleEntry).href);
-  bundle = (await bundleModule({contents: `
+  const { bundleModule } = await import(pathToFileURL(moduleEntry).href);
+  bundle = (await bundleModule({ contents: `
     export {settings} from ${JSON.stringify(settingsPath)};
     export {installApplication, installDevice} from ${JSON.stringify(bootstrapPath)};
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
@@ -203,8 +171,10 @@ async function render(scenario) {
     export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};
-  `}, 'fixture')).toString();
+  ` }, 'fixture')).toString();
   const out = {};
-  for (const name of Object.keys(scenarios)) out[name] = await render(scenarios[name]);
+  for (const name of Object.keys(scenarios)) {
+    out[name] = await render(scenarios[name]).catch((e) => { throw new Error(`scenario ${name}: ${e.stack}`); });
+  }
   process.stdout.write(JSON.stringify(out));
 })().catch((e) => { process.stderr.write((e && e.stack) || String(e)); process.exit(1); });

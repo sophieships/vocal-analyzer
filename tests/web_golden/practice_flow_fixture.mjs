@@ -386,16 +386,12 @@ export async function goalView(ctx) {
   return { cue, plan: text(ctx.ui.sessionContext) };
 }
 
-// Open Settings, pick `profile` as the base profile and save.
-export async function saveGoalInSettings(ctx, profile) {
+// Open Settings and choose the profile named `label`, which saves it.
+export async function saveGoalInSettings(ctx, label) {
   await ctx.navigate("settings");
-  const doc = ctx.window.document;
-  const select = doc.querySelector('select[aria-label="Base profile"]');
-  select.value = profile;
-  select.dispatchEvent(new ctx.window.Event("change", { bubbles: true }));
-  await drain();
-  const save = [...doc.querySelectorAll("button")].find((b) => b.textContent === "Save changes");
-  await ctx.click(save);
+  const radio = [...ctx.window.document.querySelectorAll('[role="radio"]')]
+    .find((node) => node.querySelector(".va-radio__label").textContent === label);
+  await ctx.click(radio);
 }
 
 // The installed app with the optional synthesizer.

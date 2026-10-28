@@ -135,10 +135,6 @@ async function driveDevice(window, scenario, device, log) {
   const input = doc.querySelector('input[type=file][accept=".vab"]');
   const backup = new window.File(['vab'], 'old-phone.vab');
   Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
-  if (scenario.device.edit_before_import) {
-    doc.querySelector('button[data-value="full"]').click();
-    await settle();
-  }
   const readsBeforeImport = log.preferenceReads;
   input.dispatchEvent(new window.Event('change', { bubbles: true }));
   await settle(24);
@@ -155,12 +151,6 @@ async function driveDevice(window, scenario, device, log) {
     sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
     genderSwitch: doc.querySelector('[role="switch"]').getAttribute('aria-checked'),
   };
-  const saveButton = Array.from(doc.querySelectorAll('button'))
-    .find((b) => b.textContent === 'Save changes');
-  const patchesBeforeSave = log.preferencePatches.length;
-  saveButton.click();
-  await settle();
-  out.afterImport.patchesFromSave = log.preferencePatches.slice(patchesBeforeSave);
 
   button(entry(RUNTIME_ID), 'Remove package').click();
   await settle();

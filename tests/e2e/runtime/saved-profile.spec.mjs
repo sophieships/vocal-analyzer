@@ -11,12 +11,14 @@ test('a saved report keeps its analysis-time bands after a target override until
 
   await openSettings(page);
   // The high edge first, so the band stays valid between the two edits.
-  await page.getByLabel('Resonance — formant dispersion high').fill('1500');
-  await page.getByLabel('Resonance — formant dispersion high').press('Tab');
-  await page.getByLabel('Resonance — formant dispersion low').fill('1300');
-  await page.getByLabel('Resonance — formant dispersion low').press('Tab');
-  await page.getByRole('button', { name: 'Save changes' }).click();
-  await expect(page.getByText('No unsaved changes.')).toBeVisible();
+  const resonance = page.locator('.va-band-editor[data-metric="resonance"]');
+  await resonance.getByRole('spinbutton', { name: 'Resonance band, high edge' }).fill('1500');
+  await resonance.getByRole('spinbutton', { name: 'Resonance band, high edge' }).press('Tab');
+  await expect(resonance.getByRole('status')).toHaveText('Saved');
+  await resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' }).fill('1300');
+  await resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' }).press('Tab');
+  await expect(resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' })).toHaveValue('1300');
+  await expect(resonance.getByRole('status')).toHaveText('Saved');
 
   await page.evaluate(() => { location.hash = '#studio'; });
   await libraryRows(page).filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();

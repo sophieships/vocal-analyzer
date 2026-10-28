@@ -163,11 +163,11 @@ test.describe('phone layout of every route', () => {
         await expect(page.getByRole('button', { name: 'Export backup' })).toBeVisible();
       },
       actions: page => [
-        ['Base profile picker', page.getByRole('combobox', { name: 'Base profile' })],
+        ['Feminine reference profile', page.getByRole('radio', { name: 'Feminine reference' })],
+        ['Pitch band low handle', page.getByRole('slider', { name: 'Pitch band, low edge' })],
+        ['Pitch band high field', page.getByRole('spinbutton', { name: 'Pitch band, high edge' })],
         button(page, 'Export backup'),
         button(page, 'Import backup'),
-        button(page, 'Reset to defaults'),
-        button(page, 'Save changes'),
       ],
     },
   ];

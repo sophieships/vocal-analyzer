@@ -6,38 +6,27 @@ export interface Band { low: number; high: number }
 export interface OptionalBand { low?: number | null; high?: number | null }
 export interface Domain { min: number; max: number; unit: string; step: number }
 
-// Sanity clamp bounds per editable metric. Profiles carry no hard domain (only
-// reference bands), so these are generous physical guards against a fat-fingered
-// entry — NOT the reference band itself. The reference bands sit well inside
-// these (pitch ~90-255, dispersion ~990-1300 Hz; models/ranges.py), so the
-// bounds only reject clearly-implausible values. Keys match the target_overrides
-// / effective-profile metric keys ("pitch", "resonance").
+// The values a saved band may hold per editable metric. Profiles carry no hard domain (only
+// reference bands), so these are generous physical guards against a fat-fingered entry, not the
+// reference band itself; the reference bands sit well inside them (models/ranges.py). Keys
+// match the target_overrides / effective-profile metric keys. `step` is one arrow-key step.
 export const DOMAINS: Record<string, Domain> = {
   pitch: { min: 60, max: 400, unit: "Hz", step: 1 },
   resonance: { min: 700, max: 1800, unit: "Hz", step: 5 },
-  // Pitch SD in semitones. The default expressiveness target is 3-6 ST, so
-  // the guard only rejects clearly-implausible entries.
+  // Pitch SD in semitones. The default expressiveness band is 3-6 ST.
   expressiveness: { min: 0.5, max: 12, unit: "ST", step: 0.1 },
 };
 
 function isNum(v: unknown): v is number { return typeof v === "number" && isFinite(v); }
 
-export function clamp<T>(value: T, min: number, max: number): T | number {
-  if (!isNum(value)) return value;
-  return Math.min(max, Math.max(min, value));
-}
-
-export function clampBand(metricKey: string, low: number, high: number): Band {
+// Why an edited band cannot be saved, or null: both edges must be numbers inside the metric's
+// domain, low below high.
+export function bandError(metricKey: string, low: unknown, high: unknown) {
+  if (!isNum(low) || !isNum(high)) return "Enter two numbers.";
+  if (!(low < high)) return "Low must be below high.";
   var d = DOMAINS[metricKey];
-  if (!d) return { low: low, high: high };
-  return { low: clamp(low, d.min, d.max), high: clamp(high, d.min, d.max) };
-}
-
-// Validate an edited band: both finite numbers, low < high.
-export function validateBand(low: unknown, high: unknown) {
-  if (!isNum(low) || !isNum(high)) return { ok: false, error: "Enter two numbers." };
-  if (!(low < high)) return { ok: false, error: "Low must be below high." };
-  return { ok: true, error: null };
+  if (d && (low < d.min || high > d.max)) return "Keep the band between " + d.min + " and " + d.max + " " + d.unit + ".";
+  return null;
 }
 
 // A note for a valid band narrower than one semitone, or null. Readings vary
@@ -98,6 +87,12 @@ export function vtlCm(dispersionHz: unknown) {
   return roundLikePython2(VTL_SPEED_OF_SOUND_CM_S / (2 * dispersionHz));
 }
 
+// The formant dispersion (Hz) a vocal-tract length (cm) implies, unrounded: the inverse of
+// vtlCm, for a band edited in centimetres. NaN when the input is not a positive number.
+export function dispersionHz(lengthCm: number) {
+  return isNum(lengthCm) && lengthCm > 0 ? VTL_SPEED_OF_SOUND_CM_S / (2 * lengthCm) : Number.NaN;
+}
+
 // The display label for a resonance unit. dispersion_hz is the canonical
 // default (the source-of-truth metric); vtl_cm is a derived display unit.
 export function resonanceUnitLabel(unit?: string) {
@@ -132,14 +127,6 @@ export function resonanceBand(band: OptionalBand | null | undefined, unit?: stri
     return { low: low, high: high };
   }
   return { low: band.low, high: band.high };
-}
-
-// The Settings help line under a dispersion band: the band as vocal-tract
-// lengths, endpoints swapped (a higher dispersion is a shorter tract), one
-// decimal like every other cm readout. Null when the band can't convert.
-export function vtlBandHint(band: OptionalBand | null | undefined) {
-  var cm = resonanceBand(band, "vtl_cm");
-  return cm ? "≈ " + cm.low.toFixed(1) + "–" + cm.high.toFixed(1) + " cm vocal tract" : null;
 }
 
 export function bandsEqual(a: OptionalBand | null | undefined, b: OptionalBand | null | undefined) {
@@ -242,18 +229,4 @@ export function backendAvailability(capabilities: unknown, backendValue: unknown
     ? keyAvailable("faster_whisper") || keyAvailable("mlx")
     : keyAvailable(key);
   return { available: available, annotation: available ? null : BACKEND_MISSING_ANNOTATION };
-}
-
-// The status after a save that stopped partway. `unsaved` names what the form
-// still holds that the stores do not, so Save is enabled exactly when it is non-empty.
-export function partialSaveMessage(dirty: boolean, anySaved: boolean, unsaved: string[], genderFailed: boolean) {
-  if (!dirty) {
-    // Everything Save could send is stored: a failed gender write repeated the
-    // saved value, and only the gender switch can write it again.
-    return genderFailed
-      ? "Saved your settings, but couldn't apply gender coding — use the switch to try again."
-      : "Saved your settings, but couldn't read the preferences another tab saved — reload the page to see them.";
-  }
-  if (!anySaved || unsaved.length === 0) return "Couldn't save — try again.";
-  return "Saved the rest, but not your " + unsaved.join(" or ") + " — try Save again.";
 }

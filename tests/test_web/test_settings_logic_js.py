@@ -1,6 +1,6 @@
 """Node-driven unit tests for settings-logic.ts (the Settings surface math).
 
-Covers band validation/clamping, the dispersion<->VTL conversion, and the
+Covers band validation, the dispersion<->VTL conversion, and the
 target_overrides diff — without a DOM. Skips without node.
 """
 
@@ -19,12 +19,15 @@ const [p] = process.argv.slice(2);
 global.window = undefined;
 const L = require(require("path").resolve(p));
 
-// validateBand
-assert.deepStrictEqual(L.validateBand(145, 175), { ok: true, error: null });
-assert.strictEqual(L.validateBand(175, 175).ok, false, 'low == high is invalid');
-assert.strictEqual(L.validateBand(180, 175).ok, false, 'low > high is invalid');
-assert.strictEqual(L.validateBand(NaN, 175).ok, false, 'NaN is invalid');
-assert.strictEqual(L.validateBand(null, 175).ok, false, 'null is invalid');
+// bandError: two numbers inside the metric's domain, low below high
+assert.strictEqual(L.bandError('pitch', 145, 175), null);
+assert.strictEqual(L.bandError('pitch', 175, 175), 'Low must be below high.');
+assert.strictEqual(L.bandError('pitch', 180, 175), 'Low must be below high.');
+assert.strictEqual(L.bandError('pitch', NaN, 175), 'Enter two numbers.');
+assert.strictEqual(L.bandError('pitch', null, 175), 'Enter two numbers.');
+assert.strictEqual(L.bandError('pitch', 50, 175), 'Keep the band between 60 and 400 Hz.');
+assert.strictEqual(L.bandError('resonance', 1175, 1900), 'Keep the band between 700 and 1800 Hz.');
+assert.strictEqual(L.bandError('expressiveness', 0.5, 12), null, 'the domain edges are allowed');
 
 // narrowBandNote: a valid band under one semitone gets a note; saving stays allowed.
 // 12 * log2(165 / 160) = 0.53 ST; 12 * log2(165 / 155) = 1.08 ST.
@@ -45,19 +48,15 @@ assert.strictEqual(L.pitchRangeError(300, 250), 'The pitch ceiling must be above
 assert.strictEqual(L.pitchRangeError(300, 300), 'The pitch ceiling must be above the floor.');
 assert.strictEqual(L.pitchRangeError(NaN, 600), 'Enter a pitch floor and a pitch ceiling.');
 
-// clamp / clampBand to the metric sanity domain
-assert.strictEqual(L.clamp(50, 60, 400), 60, 'below min clamps up');
-assert.strictEqual(L.clamp(500, 60, 400), 400, 'above max clamps down');
-assert.deepStrictEqual(L.clampBand('pitch', 40, 999), { low: 60, high: 400 }, 'pitch dom');
-assert.deepStrictEqual(L.clampBand('resonance', 100, 5000), { low: 700, high: 1800 }, 'res dom');
-assert.deepStrictEqual(L.clampBand('zzz', 1, 2), { low: 1, high: 2 }, 'unknown passthrough');
-
 // vtlCm: VTL = 17500 / dispersion_hz
 assert.strictEqual(L.vtlCm(1750), 10, '1750 Hz -> 10 cm');
 assert.strictEqual(L.vtlCm(1250), 14, '1250 Hz -> 14 cm');
 assert.strictEqual(L.vtlCm(0), null, 'zero -> null');
 assert.strictEqual(L.vtlCm(-5), null, 'negative -> null');
 assert.strictEqual(L.vtlCm(NaN), null, 'NaN -> null');
+// dispersionHz, its inverse: 17500 / 14 = 1250
+assert.strictEqual(L.dispersionHz(14), 1250, '14 cm -> 1250 Hz');
+assert.ok(Number.isNaN(L.dispersionHz(0)), 'zero -> NaN');
 
 // resonanceUnitLabel: canonical dispersion Hz vs derived VTL cm.
 assert.strictEqual(L.resonanceUnitLabel('dispersion_hz'), 'Hz');
@@ -95,12 +94,6 @@ assert.strictEqual(
   L.resonanceBand({ low: 1000, high: null }, 'vtl_cm'), null, 'incomplete band -> null'
 );
 assert.strictEqual(L.resonanceBand(null, 'vtl_cm'), null, 'no band -> null');
-// vtlBandHint: the Settings help line, one decimal. 17500/1300 = 13.4615 ->
-// 13.46 -> "13.5"; 17500/1175 = 14.8936 -> 14.89 -> "14.9".
-assert.strictEqual(
-  L.vtlBandHint({ low: 1175, high: 1300 }), '≈ 13.5\u201314.9 cm vocal tract', 'feminine band hint'
-);
-assert.strictEqual(L.vtlBandHint({ low: 0, high: 1300 }), null, 'unconvertible band -> no hint');
 // Honesty: a band whose endpoint passes the isNum check but can't convert (a
 // non-positive dispersion -> vtlCm null) is rejected WHOLE, never rendered as a
 // half-null "12.5/null" cm band. Both a zero and a negative low are covered.
@@ -171,10 +164,9 @@ assert.deepStrictEqual(
   'returning to the profile band keeps the anchor'
 );
 
-// expressiveness domain: ST clamp guard + one-decimal-friendly step
-assert.deepStrictEqual(L.clampBand('expressiveness', 0.1, 20), { low: 0.5, high: 12 });
-assert.deepStrictEqual(L.clampBand('expressiveness', 2.5, 5), { low: 2.5, high: 5 });
-assert.strictEqual(L.DOMAINS.expressiveness.unit, 'ST');
+// expressiveness domain, in semitones
+assert.strictEqual(L.bandError('expressiveness', 0.1, 20), 'Keep the band between 0.5 and 12 ST.');
+assert.strictEqual(L.bandError('expressiveness', 2.5, 5), null);
 
 // backendAvailability: gate whisper-backend options on the /config capabilities.
 const capsBoth = { transcription: { faster_whisper: true, mlx: true } };

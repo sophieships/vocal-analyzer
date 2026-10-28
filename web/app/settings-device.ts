@@ -24,10 +24,10 @@ interface DeviceControls {
 let deviceUi = {} as DeviceControls;
 let deviceOps: DeviceOperations | null = null;
 
-// Called after an import; resolves to whether the import replaced unsaved edits in the form.
-let onImported: () => Promise<boolean> = async () => false;
+// Called after an import, to read the imported preferences and settings again.
+let onImported: () => Promise<unknown> = async () => undefined;
 
-export function buildDeviceSections(main: HTMLElement, afterImport: () => Promise<boolean>) {
+export function buildDeviceSections(main: HTMLElement, afterImport: () => Promise<unknown>) {
   onImported = afterImport;
   const button = (text: string, onClick: () => void) => el("button", {
     class: "btn-ghost rounded-lg px-4 h-9 text-sm shrink-0", text, attrs: { type: "button" }, on: { click: onClick } });
@@ -139,9 +139,7 @@ function importBackup(file: File) {
     const summary = DL.importSummary(result);
     deviceUi.backupStatus.textContent = summary;
     refreshUsage();
-    onImported().then(function (replacedEdits) {
-      if (replacedEdits) deviceUi.backupStatus.textContent = summary + " " + DL.importReplacedEditsText();
-    }, function (err) {
+    onImported().catch(function (err) {
       deviceUi.backupStatus.textContent = summary + " " + DL.importPreferencesUnreadText(errorMessage(err));
     });
   }, function (err) {
