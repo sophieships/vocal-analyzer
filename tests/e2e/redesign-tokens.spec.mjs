@@ -42,7 +42,7 @@ const COLOURS = [
   ['--band-lane', [255, 255, 255, 0.09], [27, 26, 33, 0.07]],
   ['--scrim', [8, 8, 12, 0.55], [27, 26, 33, 0.35]],
   ['--gauge-bed', [0, 0, 0, 0], [255, 255, 255, 1]],
-  ['--gauge-zone-edge', [0, 0, 0, 0], [38, 106, 75, 1]],
+  ['--gauge-zone-edge', [143, 208, 171, 1], [38, 106, 75, 1]],
   ['--gauge-marker-ring', [20, 19, 25, 1], [255, 255, 255, 1]],
 ];
 
@@ -139,7 +139,7 @@ async function openWithTheme(page, theme) {
 }
 
 for (const [theme, side] of [['dark', 1], ['light', 2]]) {
-  test(`the ${theme} theme computes every redesign colour and shadow token`, async ({ page }) => {
+  test(`the ${theme} theme computes every redesign colour, shadow and opacity token`, async ({ page }) => {
     await openWithTheme(page, theme);
     for (const row of COLOURS) {
       expectNumbersClose(rgba((await computed(page, row[0], 'color')).value), row[side], `${theme} ${row[0]}`);
@@ -147,6 +147,7 @@ for (const [theme, side] of [['dark', 1], ['light', 2]]) {
     for (const row of SHADOWS) {
       expectNumbersClose(numbers((await computed(page, row[0], 'box-shadow')).value), row[side], `${theme} ${row[0]}`);
     }
+    expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(theme === 'dark' ? 0.8 : 1, 2);
   });
 
   test(`the ${theme} theme keeps the shipped hairline and Tailwind's small radius`, async ({ page }) => {
@@ -172,7 +173,6 @@ test('layout, chart and motion tokens compute to their values', async ({ page })
   }
   expect(Number((await computed(page, '--chart-older-take-alpha', 'opacity')).value)).toBeCloseTo(0.45, 2);
   expect(Number((await computed(page, '--bs-live-guide-alpha', 'opacity')).value)).toBeCloseTo(0.35, 2);
-  expect(Number((await computed(page, '--bs-live-trace-alpha', 'opacity')).value)).toBeCloseTo(0.8, 2);
   expect(numbers((await computed(page, '--chart-dash', 'stroke-dasharray')).value)).toEqual([5, 5]);
   expect((await computed(page, '--dur-fill', 'transition-duration')).value).toBe('0.16s');
   expect((await computed(page, '--dur-sheet', 'transition-duration')).value).toBe('0.22s');
