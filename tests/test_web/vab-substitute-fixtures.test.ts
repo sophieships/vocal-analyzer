@@ -26,3 +26,11 @@ test('a version 2 backup restores its session, its unsaved recording and practic
   assert.equal(target.blobs.files.size, 2);
   target.store.close();
 });
+
+test('a version 3 backup, with its report in the manifest, restores its session and recording', async () => {
+  const target = await setup();
+  assert.deepEqual(await target.store.importArchive(fixture('browser-backup-substitute-v3-main-0a7b0280.vab')), { imported: 1, skipped: 0 });
+  assert.equal((await target.store.getSession('browser1')).result.analysis.pitch?.median, 200);
+  assert.equal(await (await target.store.sessionAudio('browser1')).text(), 'recording');
+  target.store.close();
+});
