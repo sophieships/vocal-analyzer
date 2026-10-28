@@ -2,7 +2,6 @@ import { application } from './application/bootstrap';
 import type { ApplicationOperations } from './application/operations';
 import { patchSurfaceDisplays, prefs, type PrefsStore } from './prefs';
 
-const SURFACES = ['studio', 'practice', 'home'];
 export type GenderMode = 'inherit' | 'on' | 'off';
 
 export function resolve(overrideMode: string | null | undefined, globalOn: boolean | null | undefined) {
@@ -67,12 +66,11 @@ export function createResolver(options: {
   function setSurface(surface: string, mode: GenderMode) {
     return patchSurfaceDisplays(store, { [surface]: { gender_coding: mode } });
   }
+  /** Sets the default. A page set on its own keeps its setting until it follows the default again. */
   async function setGlobal(on: boolean) {
     await operations.updateConfig({ show_classification: on });
     globalOn = on;
     notify();
-    const clears = Object.fromEntries(SURFACES.map((surface) => [surface, { gender_coding: 'inherit' as const }]));
-    return patchSurfaceDisplays(store, clears).catch(() => null);
   }
   return {
     resolve, ready, reloadGlobal, subscribe, overrideMode, setSurface, setGlobal,
