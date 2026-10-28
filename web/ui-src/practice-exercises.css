@@ -6,10 +6,6 @@
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
-  .snapshot-controls .btn-ghost:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
   /* The vowel chain controls in the aside. */
   .va-vowel-chains {
     display: grid;
@@ -72,5 +68,32 @@
     .va-practice:not([data-fb="glance"]):not([data-fb="blind"]) .va-chain-prompt__live:not([hidden]) {
       display: block;
     }
+  }
+
+  /* The resonance snapshot under the resonance gauge: neutral, with no verdict colour. */
+  .va-snapshot {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    margin-top: var(--space-3);
+    text-align: center;
+  }
+  .va-snapshot__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2);
+  }
+  .va-snapshot__caption {
+    min-height: 20px;
+    color: var(--text-2);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-snapshot__reason,
+  .va-snapshot__note {
+    color: var(--text-2);
+    font: var(--text-label);
   }
 }

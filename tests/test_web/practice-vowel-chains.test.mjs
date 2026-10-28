@@ -105,8 +105,8 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, dispersion_estimator: 'lpc_v0' }),
     take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
   ]);
-  const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);
-  const caption = () => doc.querySelector('.snapshot-caption').textContent;
+  const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
+  const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
   // The reference on the resonance gauge's value axis: its line, its label and the live spread.
   const ref = () => ({ line: !doc.querySelector('.lg-ref').hidden, variant: doc.querySelector('.lg-ref').getAttribute('data-variant'),
     label: doc.querySelector('.lg-ref-label').textContent, spread: !doc.querySelector('.lg-ref-spread').hidden });
@@ -124,7 +124,7 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     label: `900 Hz · exploration, audio unavailable · oo, step 1 · read by ${catalog.live_resonance_estimator}` });
   await c.click(button('More complex'));
   assert.equal(control('Pin matching take').disabled, true);
-  assert.equal(doc.querySelector('.snapshot-controls p:nth-of-type(2)').textContent, 'Pin needs a saved take of ee, step 2.');
+  assert.equal(doc.querySelector('.va-snapshot__reason').textContent, 'Pin needs a saved take of ee, step 2.');
   await c.click(control('Clear'));
   assert.equal(caption(), '');
   assert.equal(ref().line, false);
@@ -136,7 +136,7 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
       exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel, chain_index: 1, chain_step: 1 });
     const { c, doc, pick } = await setup(t, [take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'), take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo')]);
     await pick('ee');
-    if (pin) await c.click([...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === pin));
+    if (pin) await c.click([...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === pin));
     await c.start();
     assert.equal(c.clients.at(-1).storedAtStart.context.snapshot_source_record_id, expected);
   });
@@ -144,8 +144,8 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
 
 test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
   const { c, doc, pick } = await setup(t);
-  const control = name => [...doc.querySelectorAll('.snapshot-controls button')].find(node => node.textContent === name);
-  const caption = () => doc.querySelector('.snapshot-caption').textContent;
+  const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
+  const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
   const sing = async values => {
     for (const [i, hz] of values.entries()) {
       c.clock.now += 100;
@@ -171,5 +171,5 @@ test('a live snapshot keeps naming its vowel after the vowel changes; the next o
   await sing([900, 920, 910, 905, 915, 910]);
   await c.click(control('Snapshot'));
   assert.equal(caption(), 'Live snapshot reference · oo, step 1 · pitch near 180 Hz · 910 Hz');
-  assert.equal(doc.querySelectorAll('.snapshot-caption').length, 1);
+  assert.equal(doc.querySelectorAll('.va-snapshot__caption').length, 1);
 });
