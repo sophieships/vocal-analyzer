@@ -66,7 +66,7 @@ class SurfaceCatalog:
 # implement; surface PRs extend them as blocks are built.
 _HOME_BLOCKS = (
     BlockType("hero", "Headline and standings"),
-    BlockType("progress_chart", "Progress over time", accepts_fields=True),
+    BlockType("progress_chart", "Trend", accepts_fields=True),
     BlockType("suggested_focus", "What to do next"),
     BlockType("recordings", "Recordings library"),
     # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
