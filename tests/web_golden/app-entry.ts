@@ -10,5 +10,4 @@ export {ApplicationError} from '../../web/app/application/contracts';
 export {prefs} from '../../web/app/prefs';
 export {realtimeClient} from '../../web/app/realtime-client';
 export {studioLibrary} from '../../web/app/studio/studio-library';
-export {takeActivity} from '../../web/app/take-activity';
 export {shell} from '../../web/app/shell';

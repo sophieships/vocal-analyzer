@@ -4,7 +4,6 @@ import {bindTransportKeys} from './transport-keys';
 import {TimelineRenderer} from './timeline';
 import {renderTimelineHead} from './timeline-head';
 import {studio} from './studio';
-import {sketchPanel} from './sketch-panel';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import type {CompareSide} from './types';
@@ -85,7 +84,6 @@ const transport = player({
   keyTime: seekTimeFromKey,
   onToggle() {
     audio.toggle().then(playing => {
-      if (playing) sketchPanel.pause();
       transport.setPlaying(playing);
     }, err => {
       transport.setPlaying(false);
@@ -150,7 +148,6 @@ async function loadSession(sessionId: string) {
   eventGeneration += 1;
   notices.done();
   await renderResultPayload(result);
-  void sketchPanel.show(result, sessionId);
   loadedResultId = sessionId;
   transport.setReanalyze(true);
 
@@ -517,7 +514,6 @@ async function loadResults(jobId: string) {
 
   showRecording(data);
   await renderResultPayload(data.result);
-  void sketchPanel.show(data.result, jobId);
   loadedResultId = jobId;
   transport.setReanalyze(true);
 
@@ -736,13 +732,6 @@ export const app = {
 studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,
   remove() { if (currentSessionId) deleteSession(currentSessionId); },
   reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
-sketchPanel.setHandlers({
-  onPlay() {
-    audio.pause();
-    transport.setPlaying(false);
-  },
-  onStatus: notices.problem,
-});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
 });
@@ -791,7 +780,6 @@ function hideResults() {
   reportStandIn.show(null);
   transport.setReanalyze(false);
   studio.clear();
-  sketchPanel.clear();
   phraseCards.clear();
   transcript.clear();
 }

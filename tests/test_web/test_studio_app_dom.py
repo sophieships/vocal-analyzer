@@ -45,9 +45,6 @@ CASES = [
     "close-cancels-pending-load",
     "phrase-cards",
     "live-socket-origin",
-    # "Hear it" sketches
-    "hear-it",
-    "hear-it-side-unavailable",
 ]
 
 
