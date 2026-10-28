@@ -12,7 +12,7 @@ import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { recapNumbers } from './practice/recap-numbers';
 import { createLibraryLoader } from './practice/library-loader';
-import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour, resetExerciseContour } from './practice/exercise-contour';
+import { CONTOUR_H, CONTOUR_W, ingestExerciseScore, renderExerciseContour } from './practice/exercise-contour';
 import type { Exercise, Gauge, GaugeDefinition, PracticeState, PracticeUI, Recap } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands, takeLoadFailed, updateProvenance } from './practice/goal-bands';
 import type { PracticeSurface } from './practice/surface';
@@ -36,7 +36,8 @@ import { takeActivity } from './take-activity';
 import type { PracticeRecordCreate2 } from './application/generated';
 import { heldRecapLock, holdLock } from './shared/web-locks';
 import { GAUGE_CHOICES } from './practice/layout-choices';
-import { createGaugeDefs, RES_MAX, RES_MIN } from './practice/gauge-defs';
+import { createGaugeDefs } from './practice/gauge-defs';
+import { activeStageKind, advanceStage, applyActiveStage, effectiveStageKind, enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, setupExerciseContour, stepStage, switchToFreePractice, updateExerciseInfo } from './practice/session-ladder';
 
 const view = document.getElementById("practice-view")!;
 
@@ -108,13 +109,14 @@ let recapAudioArtifact: AudioArtifact | null = null;
 let recapLock: Promise<(() => Promise<void>) | null> | null = null;
 const targetSketch = createTargetSketch({ state, ui, confirmDownload: confirmPracticeDownload });
 const decision = createRecapDecision({ state, ui, writer: () => takeWriter, releaseWriter: () => { takeWriter = null; }, practice: () => takePractice,
-  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage, loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
+  setStatus, clearSessionPanel, showGauges, showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords, watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui, pitchBand: () => takeBands(state).target });
 const { renderSessionStats, renderTrace, idleGauges } = figures;
-const { forcedFeedback, applyFeedbackMode, feedbackControl } = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
-  endingFeedback: () => endingFeedback, stageKind: effectiveStageKind, persistExposure, setStatus });
+const fading = createFeedbackFading({ state, ui, machine: () => takeSegmentMachine,
+  endingFeedback: () => endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure, setStatus });
+const { forcedFeedback, applyFeedbackMode, feedbackControl } = fading;
 const { loadExercises, reloadExercisesAfterTake, reloadDeferred } = createLibraryLoader({ state, ui,
-  confirmDownload: confirmPracticeDownload, updateExerciseInfo, applyActiveStage });
+  confirmDownload: confirmPracticeDownload, updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
 
 async function freezeTake() {
   const generation = ++takeGeneration;
@@ -122,7 +124,7 @@ async function freezeTake() {
   state.takeDefinition = exercise;
   state.takeResonanceTarget = structuredClone(state.resonanceTarget);
   state.takeTargetLoadFailed = state.targetLoadFailed;
-  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind()), cursors: state.segmentCursors }, state.sequenceId);
+  const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)), cursors: state.segmentCursors }, state.sequenceId);
   takeSegmentMachine = selected.machine;
   selected.machine?.startTake();
   if (sequenceControls) sequenceControls.hidden = !selected.machine;
@@ -193,35 +195,7 @@ var GAUGE_DEFS = createGaugeDefs({
   state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay, dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
-const surface: PracticeSurface = { state, ui, gaugeDefs: GAUGE_DEFS, targetSketch, setStatus };
-
-// The active stage's kind, or null in free practice. This is what a saved
-// record carries as stage_kind — machine-only, so a free-practice take
-// honestly records no stage.
-function activeStageKind() {
-  if (!state.sessionMachine) return null;
-  var v = state.sessionMachine.view();
-  return v.activeStage ? v.activeStage.stageKind : null;
-}
-
-// The stage kind that drives feedback forcing: the guided rung's kind, or —
-// in free practice — the picked exercise's OWN stage_kind. Ear-first is part
-// of what a carryover exercise IS, so picking one manually (or landing in
-// free mode with one selected) still forces blind; the recorded stage_kind
-// above stays machine-only.
-function effectiveStageKind() {
-  var kind = activeStageKind();
-  if (kind) return kind;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  return exercise && exercise.stage_kind ? exercise.stage_kind : null;
-}
-
-// The ladder is read-only while the transport is busy or a recap decision is
-// pending: a rung click mid-take would re-arm the exercise under a live
-// stream, and one mid-recap made Save mark the never-practiced rung done.
-function railLocked() {
-  return state.running || state.starting || state.finishing || !!state.lastSummary;
-}
+const surface: PracticeSurface = { state, ui, gaugeDefs: GAUGE_DEFS, targetSketch, figures, fading, setStatus };
 
 // Phones show the guided-session controls on a row under Start/Stop and the
 // gauge and feedback pickers under the gauges. Both move in the DOM, not by
@@ -283,10 +257,10 @@ function build() {
       var v = state.sessionMachine.view();
       if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
         state.sessionMachine.switchToFree();
-        renderSessionPlan();
+        renderSessionPlan(state, ui);
       }
     }
-    updateExerciseInfo();
+    updateExerciseInfo(surface);
     // A manually picked carryover exercise forces blind (and leaving one
     // restores the saved mode) — the fade must track the pick.
     applyFeedbackMode();
@@ -415,7 +389,7 @@ function build() {
   ui.sessionEntryBtn = el("button", {
     class: "session-entry",
     attrs: { type: "button" },
-    on: { click: enterGuidedSession },
+    on: { click: function () { enterGuidedSession(surface); } },
     children: [
       el("span", { class: "text-fog2", text: "Today's session" }),
       ui.sessionEntryTitle,
@@ -426,13 +400,13 @@ function build() {
     class: "step-btn",
     attrs: { type: "button", "aria-label": "Previous stage" },
     text: "‹",
-    on: { click: function () { stepStage(-1); } },
+    on: { click: function () { stepStage(surface, -1); } },
   });
   ui.stepNext = el("button", {
     class: "step-btn",
     attrs: { type: "button", "aria-label": "Next stage" },
     text: "›",
-    on: { click: function () { stepStage(1); } },
+    on: { click: function () { stepStage(surface, 1); } },
   });
   ui.stepPips = el("span", { class: "step-pips", attrs: { "aria-hidden": "true" } });
   ui.stepLabel = el("span", { class: "text-sm font-600", text: "" });
@@ -441,7 +415,7 @@ function build() {
     class: "edit-pencil text-xs font-600",
     attrs: { type: "button" },
     text: "exit to free practice",
-    on: { click: switchToFreePractice },
+    on: { click: function () { switchToFreePractice(surface); } },
   });
   ui.stepper = el("span", {
     class: "session-stepper",
@@ -618,10 +592,6 @@ function build() {
   applyFeedbackMode(); // seed data-fb from the default before prefs resolve
 }
 
-// Free practice HAS scoring (the target-band tallies run on every take) — what
-// it lacks is a script and an exercise contour to chase.
-var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
-
 function loadProfileName() {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
@@ -681,164 +651,6 @@ function chooseGoal(profileKey: string) {
   });
 }
 
-// Keep the rail's exercise block in step with the transport select.
-function updateExerciseInfo() {
-  if (!ui.exerciseTitle) return;
-  var exercise = (state.running || state.starting || state.finishing) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
-  ui.exerciseCopy.textContent = exercise
-    ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
-    : FREE_PRACTICE_COPY;
-  // External-focus cue card: shown when the exercise carries a cue, hidden
-  // for free practice (or an exercise without one).
-  if (ui.cueCard) {
-    var cue = exercise && exercise.cue;
-    ui.cueText.textContent = cue || "";
-    ui.cueCard.style.display = cue ? "" : "none";
-  }
-  registry.call('onExerciseChange', exercise, state);
-  setupExerciseContour(); // (re)draw or hide the live contour for this exercise
-}
-
-// ── guided session ladder ────────────────────────────────────────────────
-// A short stage-kind + duration caption for a rail rung ("warmup · 2 min").
-function stageMeta(stage: SP.Stage) {
-  var parts = [];
-  if (stage.stageKind) parts.push(stage.stageKind);
-  if (stage.durationS != null) parts.push(Math.round(stage.durationS / 60) + " min");
-  if (stage.stageKind === "carryover") parts.push("no gauges");
-  return parts.join(" · ");
-}
-
-var SESSION_COMPLETE_COPY =
-  "Session complete — every stage is done. Nice work. Revisit a stage with the arrows, "
-  + "or exit to free practice.";
-
-// Render the guided controls from the machine's view. Free mode: the
-// exercise select plus the entry pill (with the plan title and progress).
-// Guided mode: the select swaps out for the stepper — prev/next, pips,
-// "m/n · stage" — and the sidebar carries the plan's narrative. While the
-// controls are locked (a take is running/starting or a recap decision
-// pends) everything renders disabled — the guards below would no-op anyway,
-// but a silently dead control reads as broken.
-function renderSessionPlan() {
-  if (!ui.stepper || !state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  var locked = railLocked();
-  var doneCount = v.stages.filter(function (s) { return s.status === "done"; }).length;
-  ui.exerciseSelect.style.display = v.free ? "" : "none";
-  ui.sessionEntryBtn.style.display = v.free ? "" : "none";
-  ui.stepper.style.display = v.free ? "none" : "";
-  if (v.free) {
-    ui.sessionEntryBtn.disabled = locked;
-    var progress = doneCount >= v.stages.length
-      ? " · complete ✓"
-      : (doneCount > 0 ? " · " + doneCount + "/" + v.stages.length + " done" : "");
-    ui.sessionEntryTitle.textContent = (v.title || "") + progress;
-    ui.sessionContext.style.display = "none";
-    return;
-  }
-  var stage = v.activeStage;
-  ui.stepLabel.textContent = stage
-    ? (v.activeIndex + 1) + "/" + v.stages.length + " · " + stage.title
-    : "";
-  ui.stepMeta.textContent = stage ? stageMeta(stage) : "";
-  ui.stepPrev.disabled = locked || v.activeIndex <= 0;
-  ui.stepNext.disabled = locked || v.activeIndex >= v.stages.length - 1;
-  ui.freePracticeLink.disabled = locked;
-  while (ui.stepPips.firstChild) ui.stepPips.removeChild(ui.stepPips.firstChild);
-  v.stages.forEach(function (s) {
-    ui.stepPips.appendChild(el("span", { class: "step-pip step-pip-" + s.status }));
-  });
-  // The plan's story (title, this stage's place, the server's rationale, and
-  // — once every rung is done — the terminal state, which used to be silent)
-  // reads in the sidebar next to the exercise copy.
-  ui.sessionContext.style.display = "";
-  ui.sessionContext.textContent = v.complete
-    ? SESSION_COMPLETE_COPY
-    : (v.title ? v.title + " — " : "") + (v.rationale || "");
-}
-
-// Point the exercise selection at the active stage's exercise (guided
-// default) and keep the transport select + rail labels in step. In free mode
-// the select is left alone (the rail/feedback still re-render).
-function applyActiveStage() {
-  if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  if (v.activeStage && state.exercisesById[v.activeStage.exerciseId]) {
-    state.exercise = v.activeStage.exerciseId;
-    if (ui.exerciseSelect) ui.exerciseSelect.value = state.exercise;
-    updateExerciseInfo();
-    renderSessionStats();
-  } else if (v.activeStage) {
-    // The plan referenced an exercise the library didn't deliver — a server
-    // regression that would otherwise present as a silently dead rung.
-    console.warn("Practice plan stage references unknown exercise", v.activeStage.exerciseId);
-  }
-  renderSessionPlan();
-  applyFeedbackMode(); // a carryover rung forces blind; other rungs restore the saved mode
-}
-
-// Stepper arrows: move to the adjacent stage (select also clears the
-// free-practice escape, though the arrows only render in guided mode).
-function stepStage(delta: number) {
-  if (!state.sessionMachine || railLocked()) return;
-  var v = state.sessionMachine.view();
-  var next = v.activeIndex + delta;
-  if (next < 0 || next >= v.stages.length) return;
-  state.sessionMachine.select(next);
-  applyActiveStage();
-}
-
-// Enter (or re-enter) the guided session from the transport pill: the
-// machine picks up at the first stage that still needs a take.
-function enterGuidedSession() {
-  if (!state.sessionMachine || railLocked()) return;
-  state.sessionMachine.resume();
-  applyActiveStage();
-}
-
-// The transport's "switch to free practice" escape hatch: drop guided
-// sequencing and fall back to today's free-practice behaviour exactly.
-function switchToFreePractice() {
-  if (!state.sessionMachine || railLocked()) return;
-  state.sessionMachine.switchToFree();
-  state.exercise = "";
-  if (ui.exerciseSelect) ui.exerciseSelect.value = "";
-  updateExerciseInfo();
-  renderSessionStats();
-  renderSessionPlan();
-  applyFeedbackMode(); // leaving a carryover rung restores the saved mode
-}
-
-// Advance the ladder after a take is saved (plan progress is per-visit;
-// nothing is persisted server-side). Moves to the next rung.
-function advanceStage() {
-  if (!state.sessionMachine) return;
-  var v = state.sessionMachine.view();
-  if (v.free || !v.activeStage) return;
-  state.sessionMachine.advance();
-  applyActiveStage();
-}
-
-// ── live exercise contour ────────────────────────────────────────────────
-// The [min,max] display range for an exercise's metric (matches the gauges).
-function contourMetricRange(exercise: Exercise | null) {
-  return exercise && exercise.metric === "formant_dispersion_hz"
-    ? { min: RES_MIN, max: RES_MAX }
-    : L.pitchRange(L.exerciseBand(exercise) || takeBands(state).target);
-}
-
-// Re-arm the live contour for the current selection and tell the registered
-// modules, whether the strip shows or not.
-function setupExerciseContour() {
-  if (!ui.contourStrip) return;
-  var exercise = state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
-  var range = contourMetricRange(exercise);
-  resetExerciseContour(state, ui, exercise, range);
-  registry.call('onContourSetup', exercise, range, { width: CONTOUR_W, height: CONTOUR_H }, state);
-}
-
 function scoreCell(label: string, valueNode: HTMLElement) {
   return el("div", { class: "score-cell px-4", children: [
     el("div", { class: "kicker", text: label }),
@@ -850,7 +662,7 @@ function showRecap() {
   ui.gaugePanel.style.display = "none";
   ui.savedNote.style.display = "none";
   ui.recapPanel.style.display = "";
-  renderSessionPlan(); // the rail locks while the recap decision pends
+  renderSessionPlan(state, ui); // the rail locks while the recap decision pends
   syncTransport();
 }
 
@@ -858,7 +670,7 @@ function showGauges() {
   ui.recapPanel.style.display = "none";
   ui.gaugePanel.style.display = "";
   syncTransport();
-  renderSessionPlan(); // re-render the rail with the current lock state
+  renderSessionPlan(state, ui); // re-render the rail with the current lock state
 }
 
 // The transport button reads Stop while a take runs and Start otherwise.
@@ -1082,7 +894,7 @@ function startTake() {
       settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => client.interrupt(error));
     if (state.client !== client || state.cancelStartup) { cancelStart(); return; }
     takeWriter = writer;
-    setupExerciseContour();
+    setupExerciseContour(state, ui);
     registry.call('onTakeStart', state.take, state);
     showGauges();
     return app.getRealtimeConfig();
@@ -1178,7 +990,7 @@ function resetTransport(msg: string) {
   // recap; the rail must unlock again. Recap paths re-lock via showRecap.
   if (!state.lastSummary) registry.call('onReset', state);
   syncTransport();
-  renderSessionPlan();
+  renderSessionPlan(state, ui);
   setStatus(msg || "Ready");
 }
 
@@ -1324,7 +1136,7 @@ var scheduleLiveRender = L.createFrameScheduler<void>(
 
 // ── post-Stop summary ────────────────────────────────────────────────────
 async function finishSession(notice = "Stopped.") {
-  endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(), forcedFeedback()) || "guide";
+  endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), forcedFeedback()) || "guide";
   state.finishing = true;
   state.running = state.starting = false;
   figures.hold();
@@ -1359,7 +1171,7 @@ async function finishSession(notice = "Stopped.") {
   // Snapshot the guided-session context the take was practiced under, so Save
   // records what was actually done even though resetTransport re-enables the
   // controls (and a stage advance may move on) before Save is clicked.
-  var stageKind = activeStageKind();
+  var stageKind = activeStageKind(state);
   state.lastSummary = {
     duration: durationS,
     summary: summary,
