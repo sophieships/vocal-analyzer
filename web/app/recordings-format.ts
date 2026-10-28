@@ -26,6 +26,11 @@ export function displayName(session: { label?: string | null; filename?: string 
   return raw === "realtime-session.wav" ? "Live session" : raw;
 }
 
+/** What tells two takes apart, older first: their dates, or their names when both fall on one day. */
+export function pairLabels(older: {date: string | null; name: string}, newer: {date: string | null; name: string}) {
+  return older.date && newer.date && older.date !== newer.date ? [older.date, newer.date] : [older.name, newer.name];
+}
+
 // "median 189 Hz" — one rounding rule (Math.round) everywhere; toFixed(0)
 // on another surface could disagree by 1 Hz on the same recording.
 export function medianHz(f0: number | null | undefined) {

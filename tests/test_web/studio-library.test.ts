@@ -208,6 +208,12 @@ test('a row caption is a sentence, and Compare names the two picks older first',
   assert.deepEqual([pair!.aId, pair!.bId], ['b', 'a']);
   assert.match(pair!.text, /^Compare 9 Oct( 2026)? and 15 Oct( 2026)?$/);
   assert.equal(comparePair(['a'], sessions), null);
+  // Two takes on one day are told apart by name, older first.
+  const sameDay = [
+    { id: 'a', filename: 'evening.wav', timestamp: new Date(2026, 9, 15, 19).toISOString() },
+    { id: 'b', filename: 'morning.wav', timestamp: new Date(2026, 9, 15, 8).toISOString() },
+  ];
+  assert.equal(comparePair(['a', 'b'], sameDay)!.text, 'Compare morning.wav and evening.wav');
 });
 
 test('an analyzing row shows its percentage and, where the page can stop it, a Cancel that names the file', async () => {

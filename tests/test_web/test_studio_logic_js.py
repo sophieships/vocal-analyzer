@@ -31,24 +31,6 @@ function metrics(pitchClass, resClass) {
   ];
 }
 
-// verdictText branch matrix (gender-off + masc/andro/fem, both/one classified)
-assert.strictEqual(
-  L.verdictText(metrics('feminine', 'masculine'), false),
-  'Tracking your voice — gender coding is off.'
-);
-var GENDER_OFF = 'Tracking your voice — gender coding is off.';
-[
-  [['feminine', 'feminine'], 'Feminine-leaning pitch, feminine-leaning resonance.'],
-  [['masculine', 'androgynous'], 'Masculine-leaning pitch, androgynous resonance.'],
-  [['androgynous', 'masculine'], 'Androgynous pitch, masculine-leaning resonance.'],
-  [['feminine', ''], 'Feminine-leaning pitch.'],
-  [['', 'masculine'], 'Masculine-leaning resonance.'],
-  [['', ''], GENDER_OFF],
-].forEach(function (c) {
-  assert.strictEqual(L.verdictText(metrics(c[0][0], c[0][1])), c[1], JSON.stringify(c[0]));
-});
-assert.strictEqual(L.verdictText([]), GENDER_OFF, 'no metrics => gender off');
-
 assert.strictEqual(L.genderCodingOn(metrics('feminine', '')), true, 'one class => on');
 assert.strictEqual(L.genderCodingOn(metrics('', '')), false, 'no class => off');
 
@@ -77,13 +59,9 @@ var T = {
   resonance: { low: 1175, high: 1600 },
   expressiveness: { low: 3, high: 6 },
 };
-[
-  [150, 'masculine', 'Masculine-leaning pitch.'],
-  [170, 'feminine', 'Feminine-leaning pitch.'],
-].forEach(function ([value, classification, verdict]) {
+[[150, 'masculine'], [170, 'feminine']].forEach(function ([value, classification]) {
   var metric = { key: 'f0', value, classification };
   assert.deepStrictEqual(L.cellStatus(metric, T), { caption: 'inside your band' });
-  assert.strictEqual(L.verdictText([metric]), verdict);
 });
 // sub-half-Hz miss: never the self-contradictory "0 Hz under your band"
 assert.deepStrictEqual(

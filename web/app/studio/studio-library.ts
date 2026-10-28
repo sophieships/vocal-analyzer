@@ -84,6 +84,7 @@ if (host) {
     el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Library'}), add]}),
     tools, notices, pickBar, list,
   );
+  host.addEventListener('keydown', event => { if (event.key === 'Escape' && state.picking) cancelPicking(); });
 }
 
 function rowContext(): RowContext {
@@ -100,6 +101,12 @@ function setPicking(on: boolean) {
   render();
 }
 
+/** Leaves picking from Cancel or Escape, back to the Compare that started it. */
+function cancelPicking() {
+  setPicking(false);
+  compare.focus();
+}
+
 function pick(id: string) {
   const at = state.picks.indexOf(id);
   if (at >= 0) state.picks.splice(at, 1);
@@ -113,13 +120,14 @@ function renderPickBar() {
   if (!state.picking) { pickBar.replaceChildren(); return; }
   const pair = L.comparePair(state.picks, state.sessions);
   pickBar.replaceChildren(
-    el('p', {class: 'va-library__pick-text', text: pair ? pair.text : 'Pick two recordings to compare.'}),
+    el('p', {class: 'va-library__pick-text', text: pair ? pair.text
+      : state.picks.length ? '1 of 2 picked. Pick one more.' : 'Pick two recordings to compare.'}),
     button({label: 'Compare these', kind: 'secondary', dense: true, disabled: !pair, onPress: () => {
       if (!pair) return;
       setPicking(false);
       state.callbacks.onCompare?.(pair.aId, pair.bId);
     }}),
-    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: () => setPicking(false)}),
+    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: cancelPicking}),
   );
 }
 
@@ -382,6 +390,8 @@ export const studioLibrary = {
   removeErrored,
   setErroredBusy,
   focusRow,
+  /** Focuses Compare, for leaving the compare view. */
+  focusCompare() { compare.focus(); },
   markOpen,
   rows,
   indexOf,

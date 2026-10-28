@@ -9,7 +9,7 @@ export function sessionModel(id: string, payload: Contracts["Session"], artifact
   const result = payload.result;
   return {
     id,
-    title: (payload && (payload.filename || payload.label)) || 'Recording',
+    title: recFormat.displayName(payload) || 'Recording',
     dateLabel: recFormat.dateLabel(payload && payload.timestamp),
     method_versions: result.method_versions,
     durationSeconds: metricValue(result, 'duration_seconds'),

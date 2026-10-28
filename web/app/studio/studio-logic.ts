@@ -132,25 +132,6 @@ export function isLead(m: Metric) {
     return m.is_family_default || FALLBACK_DEFAULT[familyOf(m)] === m.key;
   }
 
-export function lean(c: string | null | undefined) {
-    if (c === "masculine") return "masculine-leaning";
-    if (c === "feminine") return "feminine-leaning";
-    if (c === "androgynous") return "androgynous";
-    return null;
-  }
-export function cap(s: string) { return s.charAt(0).toUpperCase() + s.slice(1); }
-
-export function verdictText(metrics: Metric[] | undefined, codingOn?: boolean | null) {
-    if (codingOn === false) return "Tracking your voice — gender coding is off.";
-    var pc = byKey(metrics, "f0")?.classification;
-    var rc = byKey(metrics, "formant_dispersion")?.classification;
-    var parts = [];
-    if (lean(pc)) parts.push(lean(pc) + " pitch");
-    if (lean(rc)) parts.push(lean(rc) + " resonance");
-    if (!parts.length) return "Tracking your voice — gender coding is off.";
-    return cap(parts.join(", ")) + ".";
-  }
-
   // Split a metric into {value, unit} for big-value/small-unit rendering.
   // Simple Hz values round to integers (the decimals carry no perceptual
   // meaning at display size); compound values (distributions, ranges) and
