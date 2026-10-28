@@ -31,6 +31,7 @@
 @import "./band-scale.css";
 @import "./home.css";
 @import "./studio-library.css";
+@import "./editability.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -666,127 +667,6 @@
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-  /* — editability affordances (gender pill, edit pencil, customize mode) — */
-  .mini-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: 0.6rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--fog-2);
-    border: 1px solid var(--line-2);
-    border-radius: 999px;
-    padding: 0.2rem 0.55rem;
-    cursor: pointer;
-    transition:
-      color 0.2s,
-      border-color 0.2s;
-    text-decoration: none;
-  }
-  .mini-toggle:hover {
-    color: var(--chalk);
-    border-color: var(--fog-2);
-  }
-  .mini-toggle .dotx {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--mint);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--mint) 55%, transparent);
-  }
-  .mini-toggle.off .dotx {
-    background: var(--fog-2);
-    box-shadow: none;
-  }
-  .edit-pencil {
-    color: var(--fog-2);
-    cursor: pointer;
-    transition: color 0.2s;
-    text-decoration: none;
-  }
-  .edit-pencil:hover {
-    color: var(--amber-ink);
-  }
-  .blk-tools {
-    position: absolute;
-    top: 0.45rem;
-    right: 0;
-    display: none;
-    align-items: center;
-    gap: 0.35rem;
-    z-index: 6;
-  }
-  .blk-tools .th {
-    cursor: grab;
-    color: var(--fog-2);
-    border: 1px solid var(--line-2);
-    border-radius: 0.4rem;
-    padding: 0.02rem 0.32rem;
-    font-size: 0.85rem;
-    line-height: 1.2;
-    background: var(--raise);
-  }
-  .blk-tools .hx {
-    cursor: pointer;
-    color: var(--fog-2);
-    border: 1px solid var(--line-2);
-    border-radius: 0.4rem;
-    width: 1.45rem;
-    height: 1.45rem;
-    display: grid;
-    place-items: center;
-    font-size: 0.9rem;
-    background: var(--raise);
-  }
-  .blk-tools .hx:hover {
-    color: var(--rust);
-    border-color: var(--rust);
-  }
-  body.editing [data-block] {
-    outline: 1px dashed var(--line-2);
-    outline-offset: 8px;
-    border-radius: 3px;
-  }
-  body.editing .blk-tools {
-    display: flex;
-  }
-  body.editing .cell,
-  body.editing .score-cell {
-    position: relative;
-  }
-  .add-block {
-    display: none;
-    margin: 0.6rem 0 1.4rem;
-    width: 100%;
-    border: 1.5px dashed var(--line-2);
-    border-radius: 0.75rem;
-    padding: 0.75rem;
-    color: var(--fog-2);
-    font-weight: 700;
-    font-size: 0.78rem;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    background: var(--raise);
-    transition:
-      border-color 0.2s,
-      color 0.2s;
-  }
-  .add-block:hover {
-    border-color: var(--amber-fill);
-    color: var(--amber-ink);
-  }
-  body.editing .add-block {
-    display: block;
-  }
-  #editHint {
-    display: none;
-  }
-  body.editing #editHint {
-    display: flex;
-  }
-
   /* — entrance animation (disabled under reduced-motion for a11y) — */
   .reveal {
     opacity: 0;
