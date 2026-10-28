@@ -77,6 +77,9 @@ test('the first-use offer is the measured median, only from a usable take', () =
   assert.equal(offeredAnchor(180, take(frames([99, -701.955]), 0)), null);
   assert.equal(offeredAnchor(180, take(frames([150, -701.955]), 0, 20, false)), null);
   assert.equal(offeredAnchor(180, take(frames([150, -2000]), 0)), null);
+  // An accepted 120 Hz under 165–255 Hz: the next centred take steps 50 cents, 120 × 2^(50/1200) = 123.5163 Hz.
+  const next = nextAnchor(120, 120, GOAL, 95, take(frames([150, 0]), 150));
+  assert.deepEqual([next.action, next.nextHz.toFixed(4)], ['up', '123.5163']);
 });
 
 test('a saved step context applies only to the goal it was saved for', () => {

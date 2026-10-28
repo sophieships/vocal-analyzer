@@ -124,16 +124,23 @@ function outcomeNodes(outcome: Outcome): Node[] {
     case 'changed': line.textContent = 'Your goal band or anchor changed during this take, so the next target is not moved'; break;
     case 'accepted': line.textContent = 'Next take: target ' + hz(outcome.hz); break;
     case 'offer':
-      line.textContent = 'Your voice centred near ' + hz(outcome.hz) + '. Practise from there?';
-      line.append(button('Use ' + hz(outcome.hz), () => {
+      line.textContent = 'Your pitch sat near ' + hz(outcome.hz) + ' in this take.';
+      line.append(button('Use ' + hz(outcome.hz) + ' as my starting target', () => {
         replace({ kind: 'accepted', hz: outcome.hz });
         void write(outcome.hz, { initial_anchor_hz: outcome.hz, goal_fingerprint: recap!.ctx.target.goal_fingerprint,
           goal_low_hz: recap!.ctx.target.goal_low_hz!, goal_high_hz: recap!.ctx.target.goal_high_hz!, goal_direction: recap!.ctx.target.goal_direction });
-      }), button('Keep ' + hz(outcome.from), () => replace({ kind: 'none', hz: outcome.from })));
+      }), button('Keep the default ' + hz(outcome.from), () => replace({ kind: 'none', hz: outcome.from })));
       break;
     case 'none': return [el('span')];
   }
   return [line];
+}
+
+/** Turns a pending step or offer into the changed state, in place when the recap shows it. */
+function markChanged() {
+  if (!recap || (recap.outcome.kind !== 'step' && recap.outcome.kind !== 'offer')) return;
+  recap.outcome = { kind: 'changed', hz: recap.ctx.target.anchor_hz ?? 0 };
+  if (recap.shown) recap.box.lastElementChild!.replaceWith(...outcomeNodes(recap.outcome));
 }
 
 function renderRecap() {
@@ -213,14 +220,16 @@ registerPracticeModule({
     let band = JSON.stringify([pitchOverride(P.get())?.low, pitchOverride(P.get())?.high]);
     P.subscribe(prefs => {
       const next = JSON.stringify([pitchOverride(prefs)?.low, pitchOverride(prefs)?.high]);
-      if (next !== band && recap?.outcome.kind === 'step') {
-        recap.outcome = { kind: 'changed', hz: recap.outcome.from };
-        if (recap.shown) recap.box.lastElementChild!.replaceWith(...outcomeNodes(recap.outcome));
-      }
+      if (next !== band && recap?.outcome.kind === 'step') markChanged();
       band = next;
     });
   },
-  onLibraryLoaded() { settle(); renderAside(); },
+  onLibraryLoaded() {
+    settle();
+    renderAside();
+    // A list deferred through the take (a recording deleted in another tab) can land after Stop.
+    if (recap && contextChanged(recap.ctx)) markChanged();
+  },
   onExerciseChange: renderAside,
   onTransportSync: renderAside,
   transportLocked: () => saving || !!awaiting,
@@ -242,6 +251,9 @@ registerPracticeModule({
   },
   onTakeEnd() {
     if (!evidence) return;
+    // A fresh list after the take shows whether its anchor still holds, e.g. after its source
+    // recordings were deleted in another tab; onLibraryLoaded then cancels the pending step.
+    void host.reloadExercises(true);
     const durationS = ((state.stoppedAtMs || Date.now()) - state.startMs) / 1000;
     evidence.qualityFine = L.takeQuality({ durationS, voicedS: state.voicedS,
       clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0 }).kind === 'fine';
