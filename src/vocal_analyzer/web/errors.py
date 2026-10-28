@@ -168,7 +168,6 @@ CODE_PRACTICE_RECORD_CONFLICT = "practice_record_conflict"
 CODE_PRACTICE_RECORD_DELETED = "practice_record_deleted"
 CODE_ARCHIVE_INVALID = "archive_invalid"
 CODE_BACKUP_BUSY = "backup_busy"
-CODE_ARCHIVE_VERSION_UNSUPPORTED = "archive_version_unsupported"
 CODE_ARCHIVE_DUPLICATE = "archive_duplicate"
 CODE_RESTORE_UNDO_UNAVAILABLE = "restore_undo_unavailable"
 # Remote-exposure hardening (opt-in shared secret; see web.security).
