@@ -91,6 +91,8 @@ export function createRecapDecision(host: RecapDecisionHost) {
   // The teardown after it is the page's own work: a throw there is a page bug, left uncaught.
   async function discardSummary(pressed: HTMLButtonElement = ui.discardBtn, confirm = true): Promise<'discarded' | 'kept' | 'failed'> {
     if (deciding || !state.lastSummary) return 'failed';
+    // A failure from an earlier try goes first, so a repeated one is announced again.
+    ui.saveError.style.display = "none";
     if (confirm) {
       // While the sheet is open, and in the turn between its answer and the lock, no other
       // decision starts.
@@ -105,7 +107,6 @@ export function createRecapDecision(host: RecapDecisionHost) {
     }
     const heldJobId = state.lastSummary.heldJobId;
     lockRecapDecision(true);
-    ui.saveError.style.display = "none";
     const failure = await (async () => {
       const writer = host.writer();
       if (!writer) return;
