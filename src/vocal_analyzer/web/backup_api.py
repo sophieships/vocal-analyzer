@@ -48,6 +48,7 @@ from vocal_analyzer.storage.enrollments import list_enrollments
 from vocal_analyzer.storage.job_rows import JobStatus
 from vocal_analyzer.storage.jobs import Job, JobReadError, JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
+from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.api import config_view_response, profile_view
@@ -76,7 +77,6 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
-from vocal_analyzer.web.results_view import read_report
 from vocal_analyzer.web.uploads import save_bounded_upload
 
 backup_router = APIRouter()
