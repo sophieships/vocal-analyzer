@@ -1,5 +1,5 @@
 {
-  "_comment": "Home surface with a MIXED activity stream that exceeds ACTIVITY_CAP (6): 4 analysis sessions and 4 saved practice records, interleaved by timestamp. mergedActivity merges + sorts both lists newest-first, then renderRecordings caps the combined stream — so this exercises the cap over the interleaved boundary, not a single homogeneous list (a regression that capped each list independently, or sliced before the merge/sort, would still leave 6 rows but the wrong 6). Timestamps are distinct and ordered so the newest 6 entries survive: the two Jan-01/Jan-02 entries (oldest) are dropped below the fold. The expander reads 'Show all 8 recordings'.",
+  "_comment": "Exactly eight entries, four recordings and four practice takes interleaved by time: Home shows all eight newest first and no See all link.",
   "view": "home",
   "fetch": {
     "sessions": {

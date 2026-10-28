@@ -152,8 +152,8 @@
         "layout": {
           "studio": [
             {
-              "id": "verdict",
-              "type": "verdict"
+              "id": "transcript",
+              "type": "transcript"
             },
             {
               "id": "bay",
@@ -198,7 +198,7 @@
           "cockpit": [
             {
               "id": "x",
-              "type": "verdict"
+              "type": "transcript"
             }
           ]
         }
@@ -244,11 +244,11 @@
           "studio": [
             {
               "id": "a",
-              "type": "verdict"
+              "type": "transcript"
             },
             {
               "id": "b",
-              "type": "verdict"
+              "type": "transcript"
             }
           ]
         }
@@ -400,7 +400,7 @@
           "studio": [
             {
               "id": "",
-              "type": "verdict"
+              "type": "transcript"
             }
           ]
         }

@@ -222,7 +222,8 @@ async function comparePicks() {
 }
 
 // Files dropped on Studio are rows at the top of This week: Uploading until the server takes
-// the file, then Analyzing with a percentage that moves with each progress event.
+// the file, Queued behind the files ahead of it until the analyzer reports, then Analyzing in
+// the analyzer's words with the percentage it reports.
 async function uploadRows() {
   const server = new FakeServer(FOUR);
   let take;
@@ -248,13 +249,17 @@ async function uploadRows() {
   assert.strictEqual(headings(doc)[0], "This week 12–18 Oct");
   take();
   await drain();
-  assert.deepStrictEqual(states(), [["a.wav", "Analyzing", "10 %"], ["b.wav", "Analyzing", "10 %"]]);
-  const bar = jobRow("a").querySelector(".va-row__progress");
+  assert.deepStrictEqual(states(), [["a.wav", "Queued", null], ["b.wav", "QueuedWaits for 1 other", null]]);
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.2, message: "Measuring resonance", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a.wav", "Analyzing", "22 %"]);
-  assert.strictEqual(jobRow("a").querySelector(".va-row__bar > i").getAttribute("style"), "width:22%");
-  assert.ok(!bar.isConnected, "the progress slot is replaced, the row is kept");
+  assert.deepStrictEqual(states()[0], ["a.wav", "Measuring resonance", "20 %"]);
+  const row = jobRow("a");
+  const bar = row.querySelector(".va-row__progress");
+  sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.64, message: "Measuring pitch", filename: "a.wav" }));
+  await drain(2);
+  assert.deepStrictEqual(states()[0], ["a.wav", "Measuring pitch", "64 %"]);
+  assert.strictEqual(jobRow("a").querySelector(".va-row__bar > i").getAttribute("style"), "width:64%");
+  assert.ok(row.isConnected && !bar.isConnected, "the progress slot is replaced, the row is kept");
   assert.strictEqual(jobRow("a").querySelector("button"), null, "the installed build offers no Cancel");
 }
 
@@ -294,19 +299,17 @@ async function failureOutOfView() {
   assert.deepStrictEqual(noticeTitles(doc), [], "Show it closes the notice");
 }
 
-// Offline the undo bar cannot hold a delete, so the Confirm sheet asks first; Keep it keeps
-// the row.
+// Offline the installed build cannot reach its server, so ⋯ shows Delete disabled with the
+// reason, and choosing it sends nothing.
 async function offlineDelete() {
   const server = new FakeServer(FOUR);
   const { window, doc } = await at(server);
   Object.defineProperty(window.navigator, "onLine", { value: false, configurable: true });
-  rowAction(doc, libRow(doc, "s2"), "Delete recording");
-  await drain();
-  const sheet = doc.querySelector('[role="dialog"]');
-  assert.ok(sheet, "the confirm sheet opens");
-  assert.match(sheet.textContent, /You're offline, so this delete can't wait to be undone: reading-week-6\.wav is deleted for good as soon as you confirm\./);
-  const keep = [...sheet.querySelectorAll("button")].find((b) => b.textContent !== "Delete now");
-  keep.click();
+  libRow(doc, "s2").querySelector(".va-row__end").click();
+  const item = doc.querySelector('[role="dialog"] .va-menu-item');
+  assert.strictEqual(item.textContent, "Delete recordingneeds the server");
+  assert.strictEqual(item.disabled, true);
+  item.click();
   await drain();
   assert.ok(libRow(doc, "s2"), "the row stays");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s2"), 0);

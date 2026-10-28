@@ -35,15 +35,19 @@ export async function upload(page, file) {
 // analysis in a browser profile also downloads the runtime.
 export async function analyze(page, file) {
   await upload(page, file);
-  await expect(page.locator('#studio-top')).toContainText(/Median pitch\s*\d+\s*Hz/i, { timeout: 240_000 });
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/, { timeout: 240_000 });
   return medianPitch(page);
 }
 
 // The median pitch that the open report shows, in Hz.
 export async function medianPitch(page) {
-  const top = page.locator('#studio-top');
-  await expect(top).toContainText(/Median pitch\s*\d+\s*Hz/i);
-  return Number(/Median pitch\s*(\d+)\s*Hz/i.exec(await top.innerText())[1]);
+  await expect(pitchValue(page)).toHaveText(/^\d+ Hz$/);
+  return Number(/^(\d+) Hz$/.exec(await pitchValue(page).innerText())[1]);
+}
+
+// The number on the reading's pitch scale: the median pitch.
+function pitchValue(page) {
+  return page.locator('#studio-top .va-band-scale[data-metric="pitch"] .bs-value');
 }
 
 export function expectSpeechMedian(hz) {
@@ -102,9 +106,8 @@ export async function savePracticeTake(page) {
 export async function practiceLogRow(page) {
   await page.evaluate(() => { location.hash = '#home'; });
   const recordings = page.locator('[data-block="recordings"]');
-  await expect(recordings.getByRole('button', { name: 'Delete Free practice' })).toHaveCount(1);
-  // The innermost element holding the take's name and its Delete button is its row.
-  return recordings.locator('div').filter({ hasText: 'Free practice', has: page.getByRole('button', { name: 'Delete Free practice' }) }).last();
+  await expect(recordings.getByRole('button', { name: 'More actions for Free practice' })).toHaveCount(1);
+  return recordings.locator('.va-row', { has: page.getByRole('button', { name: 'More actions for Free practice' }) });
 }
 
 // The names of the recording files in the application's directory of the origin private file

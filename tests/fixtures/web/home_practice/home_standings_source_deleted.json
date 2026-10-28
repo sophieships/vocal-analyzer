@@ -154,7 +154,10 @@
       ]
     },
     {
-      "click": "button[aria-label='Delete reading-week-6.wav']"
+      "click": "[aria-label='More actions for reading-week-6.wav']"
+    },
+    {
+      "click": "[role='dialog'] .va-menu-item"
     },
     {
       "undo": "expire"

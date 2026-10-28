@@ -68,7 +68,7 @@
     padding: 0 var(--gutter-wide);
   }
 
-  /* — Undo bar: one for the page, with a 3 px life line over --undo-window — */
+  /* — Undo bar: one for the page, at its foot or in a row's place, with a 3 px life line over --undo-window — */
   .va-undo {
     position: fixed;
     left: 50%;
@@ -92,6 +92,23 @@
     font-family: var(--va-font-sans);
   }
   .va-undo[hidden] {
+    display: none;
+  }
+  /* In a list it stands in the deleted row's place, the row's size and surface. */
+  .va-undo--row {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    z-index: auto;
+    justify-content: space-between;
+    width: auto;
+    max-width: none;
+    min-height: var(--space-14);
+    transform: none;
+    background: var(--surface-2);
+    box-shadow: none;
+  }
+  .va-undo-slot:has(> .va-undo[hidden]) {
     display: none;
   }
   .va-undo__text {
@@ -210,8 +227,18 @@
   .va-menu-item .va-icon {
     color: var(--text-2);
   }
-  .va-menu-item:hover {
+  .va-menu-item:hover:not(:disabled) {
     background: var(--surface-2);
+  }
+  .va-menu-item:disabled {
+    color: var(--text-3);
+  }
+  .va-menu-item__text {
+    display: grid;
+  }
+  .va-menu-item__note {
+    color: var(--text-2);
+    font: var(--text-caption);
   }
   .va-menu-item:focus-visible {
     outline: none;

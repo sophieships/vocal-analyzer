@@ -3,8 +3,6 @@ import * as M from './home-math';
 import * as HL from './home-logic';
 import * as F from './recordings-format';
 import { CHANNELS } from './home-channels';
-import { monthStatsSection } from './home-month-stats';
-import { actionIcon } from './home-icons';
 import { el, errorMessage } from './shared/dom-helpers';
 import { skeleton } from './components/skeleton';
 import { genderPrefs } from './gender-prefs';
@@ -12,37 +10,34 @@ import { loadHomeExtras, type HomeExtras } from './home/extras';
 import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
 import { nextCard } from './home/next-card';
 import { standings } from './home/standings';
+import { patchJob, recordingsSection } from './home/recordings';
 import { trendSection, type TrendRange } from './home/trend';
 import type { Plan } from './session-plan-logic';
 import { confirmRuntimeDownload } from './runtime-consent';
-import { audioPrivacy } from './audio-privacy';
 import { prefs as P, type Preferences } from './prefs';
 import { authErrorMessage } from './shared/auth-fetch';
-import { application } from './application/bootstrap';
+import { application, applicationMode } from './application/bootstrap';
 import { showLegacyGoalNotice } from './home-goal-notice';
 import { ApplicationError, type Contracts } from './application/contracts';
-import { UPLOAD_ACCEPT } from './application/upload-formats';
 import type { Subscription } from './application/operations';
-import { app } from './studio/app';
 import { studioLibrary } from './studio/studio-library';
 import * as J from './job-rows';
 import { forgetTake } from './practice-take-log';
-import { uploadQueue, batchSummaryText, type UploadEntry } from './upload-queue';
+import { uploadQueue } from './upload-queue';
 import { pendingDeletes } from './pending-deletes';
 type Session = Contracts['SessionList']['items'][number];
-interface ResolvedPractice {sessionId: string | null; analyzing: boolean}
 interface HomeState {
   ready: boolean; loaded: boolean; suppressRender: boolean;
   sessions: Session[]; targets: NonNullable<Contracts['SessionList']['targets']>;
   nearMargins: NonNullable<Contracts['SessionList']['near_margins']>;
   similarityTrajectory: Contracts['SimilarityTrajectory'] | null;
-  inflight: Map<string, UploadEntry>; practiceRecords: M.PracticeRecord[];
+  listFailed: boolean; practiceRecords: M.PracticeRecord[];
   errored: J.FailedJob[]; retryBusy: Record<string, boolean>; retryErrors: Record<string, string>;
   failureSeen: Record<string, "pending" | "offscreen" | "seen">; announce: string | null;
   sessionLoadEpoch: number; refreshEpoch: number; coldLoadEpoch: number;
   prefsError: string | null; resonanceUnit: string; paintedResonanceUnit: string | null;
   practiceWatch: Record<string, string>;
-  deleteError: string | null; showAllActivity: boolean; expandedClusters: Record<string, boolean>;
+  actionError: string | null; undoSlot: {key: string; at: number} | null; expandedClusters: Record<string, boolean>;
   progressView: {field: string | null; range: TrendRange}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
   layoutSaveError: string | null;
@@ -52,13 +47,6 @@ interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: bo
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
 const registry = D.createBlockRegistry<HomeContext>();
 const view = document.getElementById('home-view')!;
-
-// Recording-card language (mm:ss, "Jun 7", "Live session", "median N Hz")
-// comes from the shared recordings-format.ts module so Home and the Studio rail can
-// never disagree about the same session.
-function clock(seconds: number | null | undefined) {
-  return F.clock(seconds) || "—";
-}
 
 // ── block render functions ────────────────────────────────────────────────
 
@@ -72,7 +60,9 @@ function standingsInput(ctx: HomeContext) {
 
 function homeCodingOn() { return genderPrefs.effective("home") === true; }
 
+// With no recording loaded because the list failed, Home is not a first visit: the list says so.
 function renderHeadline(_block: D.Block, ctx: HomeContext) {
+  if (ctx.state.listFailed && !ctx.state.sessions.length) return null;
   return headlineBlock({ ...standingsInput(ctx), profile: ctx.state.profile, codingOn: homeCodingOn(),
     customize: enterEdit });
 }
@@ -102,92 +92,15 @@ function renderTrend(block: D.Block, ctx: HomeContext) {
   });
 }
 
-function statusPill(status: "ready" | J.JobRowState) {
-  var map: Record<string, string> = { ready: "pill-ready", analyzing: "pill-analyzing", queued: "pill-queued", failed: "pill-failed", cancelled: "pill-queued" };
-  return el("span", { class: "pill " + map[status], text: status === "ready" ? "Ready" : J.stateLabel(status) });
-}
+// ── Recordings and practice ─────────────────────────────────────────────────
+// The section is home/recordings.ts; Home keeps its state and its actions. A delete hides its
+// rows at once and the Undo bar stands in their place for 8 s (pending-deletes.ts).
 
-// "Jun 7" (with the year when it differs) — six identical
-// realtime-session.wav rows were indistinguishable without it (review U9).
-var dateLabel = F.dateLabel;
-
-function recordingRow(session: Session) {
-  var hl = session.headlines || {};
-  var meta = [];
-  var when = dateLabel(session.timestamp);
-  if (when) {
-    meta.push(el("span", { class: "mono", text: when }));
-    meta.push(el("span", { text: "·" }));
-  }
-  meta.push(el("span", { class: "mono", text: clock(session.duration_seconds) }));
-  if (hl.f0 != null) {
-    meta.push(el("span", { text: "·" }));
-    meta.push(el("span", { class: "mono text-fog", text: F.medianHz(hl.f0) }));
-  }
-  var open = el("button", {
-    class: "btn-ghost rounded-lg px-3 h-8 grid place-items-center text-xs",
-    text: "Open in Studio",
-    attrs: { type: "button" },
-    on: {
-      click: function () {
-        app.openSession(session.id);
-      },
-    },
-  });
-  var pos = hl.f0 == null ? null : Math.max(4, Math.min(96, ((hl.f0 - 90) / 170) * 100));
-  // The raw name stays in the hover title (displayName folds live-mic
-  // takes to "Live session").
-  var rawName = session.label || session.filename || session.id;
-  var displayName = F.displayName(session);
-  return el("div", {
-    class: "row-rec flex flex-wrap items-center gap-4 py-4",
-    children: [
-      el("span", { class: "tick", style: "background:var(--mint)" }),
-      // At least 8rem wide, so with large text the actions wrap under the
-      // name rather than squeezing it to a few letters.
-      el("div", {
-        class: "min-w-32 flex-1",
-        children: [
-          el("div", { class: "flex flex-wrap items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: displayName, attrs: { title: rawName } }), statusPill("ready")] }),
-          // Wraps like clusterRow's meta line. The `min-w-32 flex-1` box
-          // shrinks, but these spans stop at their min-content width, so
-          // once those widths sum past the box an unwrapped line overflows
-          // it and paints over the `shrink-0` row actions (#475).
-          el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
-        ],
-      }),
-      pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
-        el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
-      ] }),
-      el("div", { class: "shrink-0 max-w-full flex flex-wrap items-center gap-1.5", children: [
-        open,
-        deleteRowButton(displayName, function (button) { deleteSessionRow(session.id, displayName, button); }),
-      ] }),
-    ],
-  });
-}
-
-// Quiet per-row destructive affordance, same pattern as the Studio
-// library: hover/focus-revealed ×, named target, undone from the undo bar.
-function deleteRowButton(label: string, onDelete: (button: HTMLElement) => void) {
-  var button = el("button", {
-    class: "row-del",
-    text: "×",
-    attrs: { type: "button", title: "Delete " + label, "aria-label": "Delete " + label },
-    on: { click: function () { onDelete(button); } },
-  });
-  return button;
-}
-
-function reportDeleteError(message: string, err: unknown) {
+function reportActionError(message: string, err: unknown) {
   console.warn(message, err);
-  state.deleteError = message;
+  state.actionError = message;
   paint();
 }
-
-// Throwable Error carrying the HTTP status — one copy, in home-logic.ts,
-// shared with the extracted practice-delete chain so the auth-refusal
-// semantics (#446) can't drift between the two delete paths.
 
 // The shared auth-refusal message (points at Settings → Remote access), or
 // null for non-auth failures so each catch keeps its own copy.
@@ -195,7 +108,7 @@ function authDeleteMessage(err: unknown) {
   return authErrorMessage(err instanceof ApplicationError ? err.status : undefined);
 }
 
-// Local-state removal for a delete: drop the practice record and/or session
+// Local-state removal for a delete: drop the practice records and/or session
 // from the cached lists so the row leaves the screen immediately, before (and
 // independently of) the reconciling refresh. Without this a transient failure
 // of the post-delete refresh left a gone row lingering with only a
@@ -203,73 +116,86 @@ function authDeleteMessage(err: unknown) {
 // refreshes — this runs ONLY on a destructive action. It calls paint(), not render(): during a
 // refresh() render() does nothing, and the delete's own refresh starts from
 // the already-pruned lists, sees no change and does not repaint either (#623).
-function pruneDeleted(recordId: string | null, sessionId: string | null) {
-  if (recordId != null) {
-    state.practiceRecords = state.practiceRecords.filter(function (r) {
-      return r.id !== recordId;
-    });
-  }
-  if (sessionId != null) {
+function pruneDeleted(recordIds: string[], sessionIds: string[]) {
+  state.practiceRecords = state.practiceRecords.filter(function (r) { return recordIds.indexOf(r.id) === -1; });
+  sessionIds.forEach(function (sessionId) {
     state.sessions = state.sessions.filter(function (s) { return s.id !== sessionId; });
     state.errored = state.errored.filter(function (job) { return job.id !== sessionId; });
-    state.similarityTrajectory = M.pruneSimilarityTrajectory(
-      state.similarityTrajectory,
-      sessionId
-    );
-  }
+    state.similarityTrajectory = M.pruneSimilarityTrajectory(state.similarityTrajectory, sessionId);
+  });
   paint();
 }
 
-function recordingRows() {
-  return getMain().querySelectorAll('[data-block="recordings"] .row-rec');
+// The list's own entries, without the Undo bar's slot or the takes under an open practice day.
+var LIST_ITEMS = '[data-block="recordings"] .va-rows[aria-label="Recordings and practice"] > [role="listitem"]';
+function listRows() {
+  return getMain().querySelectorAll<HTMLElement>(LIST_ITEMS + ":not(.va-undo-slot)");
 }
 
-function rowIndexOf(button: HTMLElement) {
-  return Array.prototype.indexOf.call(recordingRows(), button.closest(".row-rec"));
+// The list position of the entry holding the row whose `attr` is `value`, or -1 when none shows.
+function slotOf(attr: string, value: string) {
+  var node = Array.prototype.find.call(getMain().querySelectorAll("[" + attr + "]"), function (n: Element) {
+    return n.getAttribute(attr) === value;
+  }) as HTMLElement | undefined;
+  var entry = node && node.closest(LIST_ITEMS);
+  return entry ? Array.prototype.indexOf.call(listRows(), entry) : -1;
+}
+
+// What a delete hides, and where its Undo bar stands: in the row's place when the row shows.
+function deferDelete(keys: string[], label: string, at: number, parts: {
+  hide(): void; commit(): Promise<void>; restore(): void; committed(): void; failed(err: unknown): void;
+}) {
+  pendingDeletes.defer({
+    keys: keys, label: label,
+    inRow: at >= 0 ? { focusNext: function () { pendingDeletes.focusRowAt(listRows(), at); } } : undefined,
+    hide: function () {
+      state.undoSlot = { key: keys[0], at: at };
+      parts.hide();
+      pendingDeletes.focusUndo();
+    },
+    commit: parts.commit, restore: parts.restore, committed: parts.committed, failed: parts.failed,
+  });
 }
 
 // Puts deleted rows back after Undo or a failed delete, at their old
 // positions; refresh() then reconciles to the fetched truth.
-function restoreDeleted(record: M.PracticeRecord | null, recordAt: number, session: Session | null, sessionAt: number) {
-  if (record && !state.practiceRecords.some(function (r) { return r.id === record.id; })) {
-    state.practiceRecords.splice(Math.max(recordAt, 0), 0, record);
-  }
-  if (session && !state.sessions.some(function (s) { return s.id === session.id; })) {
-    state.sessions.splice(Math.max(sessionAt, 0), 0, session);
-  }
+function restoreDeleted(records: Array<{item: M.PracticeRecord; at: number}>, sessions: Array<{item: Session; at: number}>) {
+  records.forEach(function (r) {
+    if (!state.practiceRecords.some(function (p) { return p.id === r.item.id; })) state.practiceRecords.splice(Math.max(r.at, 0), 0, r.item);
+  });
+  sessions.forEach(function (s) {
+    if (!state.sessions.some(function (p) { return p.id === s.item.id; })) state.sessions.splice(Math.max(s.at, 0), 0, s.item);
+  });
   paint();
   refreshStudioRail();
   return refresh();
 }
 
-// Focuses the restored row's first control. Its delete button carries the
-// row's name, which is how the row is found after the repaint.
-function focusRestored(label: string) {
-  var rows = recordingRows();
-  for (var i = 0; i < rows.length; i++) {
-    var del = rows[i].querySelector(".row-del");
-    if (del && del.getAttribute("aria-label") === "Delete " + label) {
-      pendingDeletes.focusRowAt(rows, i);
-      return;
+// Focuses the restored row, found by its ⋯, which carries the row's name; again after the
+// reconciling refresh, which can repaint the list.
+function focusRestored(label: string, restored: Promise<unknown>) {
+  function place() {
+    var rows = listRows();
+    for (var i = 0; i < rows.length; i++) {
+      var more = rows[i].querySelector(".va-row__end");
+      if (more && more.getAttribute("aria-label") === "More actions for " + label) { pendingDeletes.focusRowAt(rows, i); return; }
     }
   }
+  place();
+  restored.then(place);
 }
 
-// The delete is deferred behind the undo bar (pending-deletes.ts): the row
-// leaves at once and the delete is sent when the bar expires.
-function deleteSessionRow(sessionId: string, label: string, button: HTMLElement) {
+// A recording, or a failed analysis: Undo brings a failed one back still failed, with Try again.
+function deleteSessionRow(sessionId: string, label: string, inRow: boolean) {
   var sessionAt = state.sessions.findIndex(function (s) { return s.id === sessionId; });
   var session = state.sessions[sessionAt] || null;
   var failedAt = state.errored.findIndex(function (job) { return job.id === sessionId; });
   var failed = state.errored[failedAt] || null;
-  pendingDeletes.defer({
-    keys: ["session:" + sessionId],
-    label: label,
+  var at = inRow ? Math.max(slotOf("data-session-id", sessionId), slotOf("data-errored-id", sessionId)) : -1;
+  deferDelete(["session:" + sessionId], label, at, {
     hide: function () {
-      var at = rowIndexOf(button);
-      pruneDeleted(null, sessionId);
+      pruneDeleted([], [sessionId]);
       studioLibrary.removeLocal(sessionId);
-      pendingDeletes.focusRowAt(recordingRows(), at);
     },
     commit: function () {
       return application.deleteSession(sessionId)
@@ -277,13 +203,12 @@ function deleteSessionRow(sessionId: string, label: string, button: HTMLElement)
     },
     restore: function () {
       if (failed && !state.errored.some(function (job) { return job.id === sessionId; })) state.errored.splice(failedAt, 0, failed);
-      var restored = restoreDeleted(null, -1, session, sessionAt);
-      focusRestored(label);
-      // The reconciling refresh can repaint the list, so focus is placed again after it.
-      restored.then(function () { focusRestored(label); });
+      focusRestored(label, restoreDeleted([], session ? [{ item: session, at: sessionAt }] : []));
     },
     committed: function () {
-      state.deleteError = null;
+      state.actionError = null;
+      // A failure this page followed is gone with its job.
+      if (uploadQueue.jobs.get(sessionId)?.status === "error") uploadQueue.dismiss(sessionId);
       // Coalesced refresh, not a bare loadSessions(): one repaint after the
       // lists settle. The Studio rail lists the same sessions; refreshing it
       // here rides the SAME deduped /sessions request.
@@ -291,10 +216,7 @@ function deleteSessionRow(sessionId: string, label: string, button: HTMLElement)
       refresh();
     },
     failed: function (err) {
-      reportDeleteError(
-        authDeleteMessage(err) || "Couldn't delete the recording — try again.",
-        err
-      );
+      reportActionError(authDeleteMessage(err) || "Couldn't delete the recording — try again.", err);
     },
   });
 }
@@ -303,318 +225,72 @@ function refreshStudioRail() {
   studioLibrary.refresh();
 }
 
-function deletePracticeRow(rec: M.PracticeRecord, sessionId: string | null, button: HTMLElement) {
-  var label = rec.exercise || "Free practice";
-  var recordAt = state.practiceRecords.findIndex(function (r) { return r.id === rec.id; });
-  var sessionAt = sessionId ? state.sessions.findIndex(function (s) { return s.id === sessionId; }) : -1;
-  var session = sessionAt >= 0 ? state.sessions[sessionAt] : null;
-  // Set when the chain deleted the record but not its session.
-  var recordGone = false;
-  pendingDeletes.defer({
-    keys: ["practice:" + rec.id].concat(sessionId ? ["session:" + sessionId] : []),
-    label: label,
-    hide: function () {
-      var at = rowIndexOf(button);
-      pruneDeleted(rec.id, sessionId);
-      if (sessionId) studioLibrary.removeLocal(sessionId);
-      pendingDeletes.focusRowAt(recordingRows(), at);
-    },
-    // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
-    // which-half messaging) lives in home-logic.ts so it can be node-tested.
-    // sessionId is null for an orphaned record (see linkedSessionId), so only
-    // the record is deleted. Chain rejections carry .status and
-    // .recordDeleted, and their .message already routed 401/403 through
-    // auth-fetch.ts authErrorMessage before the generic delete copy.
-    commit: function () {
-      return HL.deletePracticeChain(application, rec, sessionId).then(function () {}, function (err) {
-        recordGone = !!(err && err.recordDeleted === true);
-        throw err;
-      });
-    },
-    restore: function () {
-      // Partial failure: the record IS gone, so only its session comes back,
-      // as its own row with its own delete.
-      var restored = restoreDeleted(recordGone ? null : rec, recordAt, session, sessionAt);
-      if (!recordGone) { focusRestored(label); restored.then(function () { focusRestored(label); }); }
-    },
-    committed: function () {
-      state.deleteError = null;
-      void forgetTake(rec.id);
-      try {
-        refreshStudioRail(); // may have deleted a linked session — same deduped request
-      } catch (err) {
-        // A throw here must not surface a raw internal error string.
-        reportDeleteError("Couldn't delete the practice entry — try again.", err);
-      }
-      refresh();
-    },
-    failed: function (err) {
-      // Only chain rejections carry a user-facing .message; anything else
-      // must not surface a raw internal error string as "couldn't delete" copy.
-      var fromChain = !!err && typeof (err as { recordDeleted?: unknown }).recordDeleted === "boolean";
-      reportDeleteError(
-        fromChain ? (err as Error).message : "Couldn't delete the practice entry — try again.",
-        err
-      );
-    },
+// A practice take, or every take of a practice day, with the analyses they saved.
+function deletePracticeRows(records: M.PracticeRecord[], label: string) {
+  var ids = state.sessions.map(function (s) { return s.id; });
+  var takes = records.map(function (rec) {
+    var sessionId = HL.linkedSessionId(rec.session_id, ids);
+    var sessionAt = sessionId ? state.sessions.findIndex(function (s) { return s.id === sessionId; }) : -1;
+    return {
+      rec: rec, sessionId: sessionId, recordAt: state.practiceRecords.findIndex(function (r) { return r.id === rec.id; }),
+      session: sessionAt >= 0 ? { item: state.sessions[sessionAt], at: sessionAt } : null,
+      // Set when the chain deleted the record but not its session; done when it deleted both.
+      recordGone: false, done: false,
+    };
   });
-}
-
-// A saved practice session, presented inside the same Recordings list as
-// analysis takes (one stream of activity, not two lists). It keeps its
-// practice metadata — exercise label, % in the target band — and the same pitch
-// position strip. When the take saved a full analysis (sessionId), the row
-// carries the same Open in Studio action as a recording; the bare session
-// row is folded away by mergedActivity so one take never shows twice.
-function practiceRow(rec: M.PracticeRecord, sessionId: string | null, analyzing: boolean) {
-  var meta = [];
-  var when = dateLabel(rec.timestamp);
-  if (when) {
-    meta.push(el("span", { class: "mono", text: when }));
-    meta.push(el("span", { text: "·" }));
-  }
-  meta.push(el("span", { class: "mono", text: clock(rec.duration_seconds) }));
-  if (rec.percent_in_target != null) {
-    meta.push(el("span", { text: "·" }));
-    meta.push(el("span", { class: "mono text-fog", text: Math.round(rec.percent_in_target) + "% in the target band" }));
-  }
-  if (rec.median_pitch_hz != null) {
-    meta.push(el("span", { text: "·" }));
-    meta.push(el("span", { class: "mono text-fog", text: F.medianHz(rec.median_pitch_hz) }));
-  }
-  var pos = rec.median_pitch_hz == null
-    ? null
-    : Math.max(4, Math.min(96, ((rec.median_pitch_hz - 90) / 170) * 100));
-  var open = !sessionId ? null : el("button", {
-    class: "btn-ghost rounded-lg px-3 h-8 grid place-items-center text-xs",
-    text: "Open in Studio",
-    attrs: { type: "button" },
-    on: {
-      click: function () {
-        app.openSession(sessionId);
+  var sessionIds = takes.map(function (t) { return t.sessionId; }).filter(function (id): id is string { return !!id; });
+  var at = slotOf("data-practice-id", records[0].id);
+  if (at < 0) at = slotOf("data-cluster", M.clusterPractice(records)[0].key);
+  deferDelete(
+    records.map(function (rec) { return "practice:" + rec.id; }).concat(sessionIds.map(function (id) { return "session:" + id; })),
+    label, at, {
+      hide: function () {
+        pruneDeleted(records.map(function (rec) { return rec.id; }), sessionIds);
+        sessionIds.forEach(function (id) { studioLibrary.removeLocal(id); });
       },
-    },
-  });
-  return el("div", {
-    class: "row-rec flex items-center gap-4 py-4",
-    children: [
-      el("span", { class: "tick", style: "background:var(--azure)" }),
-      el("div", { class: "min-w-0 flex-1", children: [
-        el("div", { class: "flex items-center gap-2.5", children: [
-          el("span", { class: "font-600 truncate", text: rec.exercise || "Free practice" }),
-          el("span", { class: "pill pill-queued", text: "Practice" }),
-          // The linked full analysis is still running — say so instead of
-          // silently omitting the Open button (which read as a bug).
-          analyzing ? statusPill("analyzing") : null,
-        ] }),
-        // Wraps for the same reason as recordingRow's, with one more field
-        // to fit: date, duration, % in the target band and median (#475).
-        el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
-      ] }),
-      pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
-        el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
-      ] }),
-      el("div", { class: "shrink-0 flex items-center gap-1.5", children: [
-        open,
-        deleteRowButton(rec.exercise || "Free practice", function (button) { deletePracticeRow(rec, sessionId, button); }),
-      ] }),
-    ],
-  });
-}
-
-// "Δ vs last time" for a clustered session's median % in the target band. Supportive,
-// never punitive: a rise reads mint, a dip stays neutral fog (no rust / no
-// failure framing), a flat change reads "steady". Omitted entirely when
-// there's no earlier same-exercise session to compare against (delta null).
-function clusterDeltaBadge(delta: number | null) {
-  if (delta == null || isNaN(delta)) return null;
-  var rounded = Math.round(delta);
-  if (rounded === 0) {
-    return el("span", { class: "mono text-fog2", text: "steady vs last time" });
-  }
-  var up = rounded > 0;
-  return el("span", {
-    class: "mono " + (up ? "delta-up" : "text-fog2"),
-    attrs: { title: "Median time in the target band vs your previous " + "session of this exercise" },
-    text: (up ? "▲ " : "▼ ") + Math.abs(rounded) + "% vs last time",
-  });
-}
-
-// A clustered practice session (more than one take of the same exercise on
-// the same day) rendered as ONE legible row — exercise, take count, total
-// time, median % in the target band, and the delta vs the previous same-exercise
-// session — expandable to the individual takes (each keeping its own Open in
-// Studio / delete via practiceRow). This is what turns the wall of dozens of
-// near-identical rows (and the duplicate records seen in the wild) into a
-// scannable list. `resolve(rec)` maps a take to its {sessionId, analyzing}.
-function clusterRow(cluster: M.PracticeCluster, resolve: (record: M.PracticeRecord) => ResolvedPractice, ctx: HomeContext) {
-  var expanded = !!ctx.state.expandedClusters[cluster.key];
-  var label = cluster.exercise || "Free practice";
-  var anyAnalyzing = cluster.takes.some(function (t) { return resolve(t).analyzing; });
-  var meta = [];
-  var when = dateLabel(cluster.takes[0] && cluster.takes[0].timestamp);
-  if (when) {
-    meta.push(el("span", { class: "mono", text: when }));
-    meta.push(el("span", { text: "·" }));
-  }
-  meta.push(el("span", { class: "mono", text: cluster.takeCount + " takes" }));
-  meta.push(el("span", { text: "·" }));
-  meta.push(el("span", { class: "mono", text: clock(cluster.totalSeconds) }));
-  if (cluster.medianPercentInTarget != null) {
-    meta.push(el("span", { text: "·" }));
-    meta.push(el("span", {
-      class: "mono text-fog",
-      text: "median " + Math.round(cluster.medianPercentInTarget) + "% in the target band",
-    }));
-  }
-  var delta = clusterDeltaBadge(cluster.deltaPercentInTarget);
-  if (delta) {
-    meta.push(el("span", { text: "·" }));
-    meta.push(delta);
-  }
-  var pos = cluster.medianPitchHz == null
-    ? null
-    : Math.max(4, Math.min(96, ((cluster.medianPitchHz - 90) / 170) * 100));
-  var toggle = el("button", {
-    class: "grid place-items-center rounded-lg shrink-0",
-    style: "width:2rem;height:2rem;border:1px solid var(--line-2);color:var(--fog);"
-      + "transition:transform .2s" + (expanded ? ";transform:rotate(180deg)" : ""),
-    attrs: {
-      type: "button",
-      "aria-expanded": expanded ? "true" : "false",
-      title: expanded ? "Hide takes" : "Show all " + cluster.takeCount + " takes",
-      "aria-label": (expanded ? "Collapse " : "Expand ") + label + " session takes",
-    },
-    on: { click: function () {
-      ctx.state.expandedClusters[cluster.key] = !expanded;
-      render();
-    } },
-    children: [actionIcon("chevron")],
-  });
-  var collapsed = el("div", {
-    class: "row-rec flex items-center gap-4 py-4",
-    children: [
-      el("span", { class: "tick", style: "background:var(--azure)" }),
-      el("div", { class: "min-w-0 flex-1", children: [
-        el("div", { class: "flex items-center gap-2.5", children: [
-          el("span", { class: "font-600 truncate", text: label }),
-          el("span", { class: "pill pill-queued", text: "Practice" }),
-          anyAnalyzing ? statusPill("analyzing") : null,
-        ] }),
-        el("div", { class: "mt-1 flex items-center gap-3 text-xs text-fog2 flex-wrap", children: meta }),
-      ] }),
-      pos == null ? null : el("div", { class: "hidden sm:block w-28", children: [
-        el("div", { class: "pos", children: [el("b", { style: "left:" + pos.toFixed(1) + "%" })] }),
-      ] }),
-      el("div", { class: "shrink-0 flex items-center gap-1.5", children: [toggle] }),
-    ],
-  });
-  var children = [collapsed];
-  if (expanded) {
-    var takeRows = cluster.takes.map(function (t) {
-      var r = resolve(t);
-      return practiceRow(t, r.sessionId, r.analyzing);
+      // The branchy chain (record-then-linked-session, 404 tolerance, auth-aware
+      // which-half messaging) lives in home-logic.ts so it can be node-tested.
+      // sessionId is null for an orphaned record (see linkedSessionId), so only
+      // the record is deleted. Chain rejections carry .status and
+      // .recordDeleted, and their .message already routed 401/403 through
+      // auth-fetch.ts authErrorMessage before the generic delete copy. Takes go one at a time.
+      commit: function () {
+        return takes.reduce(function (sent: Promise<void>, take) {
+          return sent.then(function () {
+            return HL.deletePracticeChain(application, take.rec, take.sessionId).then(function () { take.done = true; }, function (err) {
+              take.recordGone = !!(err && err.recordDeleted === true);
+              throw err;
+            });
+          });
+        }, Promise.resolve());
+      },
+      // Partial failure: a record that IS gone stays gone, and only its session comes back, as
+      // its own row with its own delete.
+      restore: function () {
+        var left = takes.filter(function (t) { return !t.done; });
+        var restored = restoreDeleted(
+          left.filter(function (t) { return !t.recordGone; }).map(function (t) { return { item: t.rec, at: t.recordAt }; }),
+          left.map(function (t) { return t.session; }).filter(function (s): s is {item: Session; at: number} { return s !== null; }));
+        if (left.some(function (t) { return !t.recordGone; })) focusRestored(records[0].exercise || "Free practice", restored);
+      },
+      committed: function () {
+        state.actionError = null;
+        records.forEach(function (rec) { void forgetTake(rec.id); });
+        try {
+          refreshStudioRail(); // may have deleted a linked session — same deduped request
+        } catch (err) {
+          // A throw here must not surface a raw internal error string.
+          reportActionError("Couldn't delete the practice entry — try again.", err);
+        }
+        refresh();
+      },
+      failed: function (err) {
+        // Only chain rejections carry a user-facing .message; anything else
+        // must not surface a raw internal error string as "couldn't delete" copy.
+        var fromChain = !!err && typeof (err as { recordDeleted?: unknown }).recordDeleted === "boolean";
+        reportActionError(fromChain ? (err as Error).message : "Couldn't delete the practice entry — try again.", err);
+      },
     });
-    children.push(el("div", {
-      class: "pl-4",
-      style: "margin-left:0.875rem;border-left:1px solid var(--line)",
-      children: takeRows,
-    }));
-  }
-  return el("div", { attrs: { "data-cluster": cluster.key }, children: children });
-}
-
-function inflightRow(job: UploadEntry, id: string) {
-  var detail;
-  var failed = job.status === "error";
-  if (failed) {
-    detail = el("span", { class: "text-xs block mt-1", style: "color:var(--rust)", text: state.retryErrors[id] || job.message || "Analysis failed" });
-  } else {
-    // The bar fill + progress label carry data hooks so a progress frame can
-    // patch just this row (patchInflightRow) instead of rebuilding the surface.
-    detail = el("div", {
-      class: "mt-2 flex items-center gap-3",
-      children: [
-        el("div", { class: "bar flex-1 max-w-[260px]", children: [
-          el("i", { style: "width:" + (job.percent || 8) + "%", attrs: { "data-inflight-bar": "" } }),
-        ] }),
-        el("span", { class: "text-xs text-fog2", text: job.progress || "queued", attrs: { "data-inflight-progress": "" } }),
-      ],
-    });
-  }
-  // A failed analysis offers Try again on its stored recording. A file that
-  // never reached the server has no job to run again, so it offers Dismiss.
-  var action = null;
-  if (failed && job.hasJob) {
-    var failure = { id: id, filename: job.filename, code: job.code };
-    action = J.canTryAgain(failure) ? J.tryAgainButton(job.filename, {
-      class: "btn-ghost rounded-lg px-3 h-8 text-xs shrink-0",
-      busy: !!state.retryBusy[id],
-      onClick: function () { tryAgainJobs([failure]); },
-    }) : null;
-  } else if (failed) {
-    action = el("button", {
-      class: "row-del shrink-0",
-      text: "×",
-      attrs: { type: "button", title: "Dismiss " + job.filename, "aria-label": "Dismiss " + job.filename },
-      // paint(), not render(): a dismiss must show at once, even during a reload.
-      on: { click: function () { uploadQueue.dismiss(id); paint(); } },
-    });
-  }
-  var rowState: J.JobRowState = failed ? J.failedState(job) : job.status === "queued" ? "queued" : "analyzing";
-  return el("div", {
-    class: "row-rec flex items-center gap-4 py-4",
-    attrs: { "data-inflight": String(id), "data-row-state": rowState, tabindex: "-1" },
-    children: [
-      el("span", { class: "tick", style: "background:var(--" + (failed ? "rust" : "amber-fill") + ")" }),
-      el("div", {
-        class: "min-w-0 flex-1",
-        children: [
-          el("div", { class: "flex items-center gap-2.5", children: [el("span", { class: "font-600 truncate", text: job.filename }), statusPill(rowState)] }),
-          detail,
-        ],
-      }),
-      action,
-    ],
-  });
-}
-
-// A failed analysis the server keeps (from this visit, an earlier one or
-// another tab), in its place in the list: name, Couldn't finish, the reason,
-// and Try again while the recording is still stored. Delete removes the job
-// and its audio through the same path as a recording.
-function failedRow(job: J.FailedJob) {
-  var name = F.displayName(job);
-  var when = dateLabel(job.timestamp);
-  var rowState = J.failedState(job);
-  var details = J.failureDetails(job, { reason: "block", hint: "block text-fog2 mt-0.5" });
-  if (state.retryErrors[job.id]) details[0].textContent = state.retryErrors[job.id];
-  return el("div", {
-    class: "row-rec flex flex-wrap items-center gap-4 py-4",
-    attrs: { "data-failed-id": job.id, "data-row-state": rowState, tabindex: "-1" },
-    children: [
-      el("span", { class: "tick", style: "background:var(--rust)" }),
-      el("div", {
-        class: "min-w-32 flex-1",
-        children: [
-          el("div", { class: "flex flex-wrap items-center gap-2.5", children: [
-            el("span", { class: "font-600 truncate", text: name, attrs: { title: job.filename || "" } }),
-            statusPill(rowState),
-          ] }),
-          el("div", { class: "mt-1 text-xs", style: "color:var(--rust)", children: details }),
-          when ? el("div", { class: "mt-1 text-xs text-fog2 mono", text: when }) : null,
-        ],
-      }),
-      el("div", { class: "shrink-0 max-w-full flex flex-wrap items-center gap-1.5", children: [
-        J.canTryAgain(job) ? J.tryAgainButton(name, {
-          class: "btn-ghost rounded-lg px-3 h-8 text-xs",
-          busy: !!state.retryBusy[job.id],
-          onClick: function () { tryAgainJobs([job]); },
-        }) : null,
-        deleteRowButton(name, function (button) { deleteSessionRow(job.id, name, button); }),
-      ] }),
-    ],
-  });
 }
 
 // The first analysis on a device downloads the analysis runtime, so an upload
@@ -641,281 +317,76 @@ function tryAgainJobs(failed: J.FailedJob[]) {
   });
 }
 
-// ── list Notice ─────────────────────────────────────────────────────────────
-// One line above the list, for news no visible row carries: a finished batch's
-// summary, or a failure in a row the capped list does not show or that is
-// scrolled out of view. The node survives re-renders (see createListNotice).
-var homeNotice = J.createListNotice("mb-3");
-
-function rowFor(id: string) {
-  var main = view.querySelector("main.va-home");
-  if (!main) return null;
-  var rows = main.querySelectorAll<HTMLElement>("[data-failed-id], [data-inflight]");
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i].getAttribute("data-failed-id") === id || rows[i].getAttribute("data-inflight") === id) return rows[i];
-  }
-  return null;
-}
-
-// Shows every row (lifting the cap), then scrolls to the row and focuses its
-// Try again, or the row itself when it has none.
-function showRow(id: string) {
-  if (!state.showAllActivity) {
-    state.showAllActivity = true;
-    paint();
-  }
-  var row = rowFor(id);
-  if (!row) return;
-  if (typeof row.scrollIntoView === "function") row.scrollIntoView({ block: "center" });
-  var button = row.querySelector<HTMLElement>("button:not([disabled]):not(.row-del)");
-  (button || row).focus();
-}
-
 // Decides whether a failure this visit learned about is on screen. A row the
 // list does not show is off screen at once; a shown row is checked against the
-// viewport where the browser can tell (IntersectionObserver).
+// viewport where the browser can tell (IntersectionObserver). A change repaints the notices.
 var failureObservers: IntersectionObserver[] = [];
 
 function trackFailureVisibility() {
   // Each paint replaces the rows, so the observers of the last paint's rows go.
   failureObservers.forEach(function (observer) { observer.disconnect(); });
   failureObservers = [];
+  var before = offscreenFailure();
   Object.keys(state.failureSeen).forEach(function (id) {
     if (state.failureSeen[id] === "seen") return;
     if (uploadQueue.inBatch(id)) { state.failureSeen[id] = "seen"; return; }
-    var row = rowFor(id);
-    if (!row) { state.failureSeen[id] = "offscreen"; return; }
+    var at = slotOf("data-errored-id", id);
+    if (at < 0) { state.failureSeen[id] = "offscreen"; return; }
     if (typeof IntersectionObserver !== "function") { state.failureSeen[id] = "seen"; return; }
     var observer = new IntersectionObserver(function (entries) {
       var visible = entries.some(function (entry) { return entry.isIntersecting; });
       if (!visible && state.failureSeen[id] === "seen") return;
+      var was = offscreenFailure();
       state.failureSeen[id] = visible ? "seen" : "offscreen";
-      syncNotice();
+      if (offscreenFailure() !== was) paint();
     });
-    observer.observe(row);
+    observer.observe(listRows()[at]);
     failureObservers.push(observer);
   });
+  return offscreenFailure() !== before;
 }
 
-function noticeContent(): J.NoticeContent | null {
-  var batch = uploadQueue.finishedBatch();
-  if (batch) {
-    var actions = [];
-    var firstFailed = batch.failedIds[0];
-    if (firstFailed) actions.push({ label: "Show", onClick: function () { showRow(firstFailed); } });
-    if (batch.retryable.length) {
-      var retryable = batch.retryable;
-      actions.push({ label: J.TRY_AGAIN, onClick: function () { uploadQueue.dismissBatch(); tryAgainJobs(retryable); } });
-    }
-    return { key: "batch-" + batch.id, text: batchSummaryText(batch), actions: actions, onDismiss: function () { uploadQueue.dismissBatch(); } };
-  }
-  var offscreen = Object.keys(state.failureSeen).filter(function (id) { return state.failureSeen[id] === "offscreen"; });
-  if (!offscreen.length) return null;
-  var id = offscreen[offscreen.length - 1];
-  var name = failureName(id);
-  return {
-    key: "failure-" + id,
-    text: name + " couldn't be analyzed.",
-    actions: [{ label: "Show it", onClick: function () { state.failureSeen[id] = "seen"; showRow(id); syncNotice(); } }],
-    onDismiss: function () { state.failureSeen[id] = "seen"; syncNotice(); },
-  };
+// The latest failure this visit learned about whose row is not on screen.
+function offscreenFailure() {
+  var ids = Object.keys(state.failureSeen).filter(function (id) { return state.failureSeen[id] === "offscreen"; });
+  return ids.length ? ids[ids.length - 1] : null;
 }
 
-function failureName(id: string) {
-  var entry = uploadQueue.jobs.get(id);
-  if (entry) return entry.filename;
-  var job = state.errored.filter(function (e) { return e.id === id; })[0];
-  return job ? F.displayName(job) : "A recording";
-}
-
-function syncNotice() {
-  homeNotice.show(noticeContent());
-}
-
-// Uploads still uploading or analyzing; failed ones are rows, not work.
-function runningUploads(inflight: Map<string, UploadEntry>) {
-  var running = 0;
-  inflight.forEach(function (job) { if (job.status !== "error") running += 1; });
-  return running;
-}
-
-// Shared dropzone (prototype parity): circled upload icon, "browse files"
-// as the visible affordance, format caption BELOW the box so the drop
-// target itself stays scannable.
-function dropzone(ctx: HomeContext) {
-  // Visually hidden rather than `hidden`, so the input stays in the tab
-  // order; the label draws the focus ring while the input has keyboard focus.
-  var input = el("input", { class: "sr-only", attrs: { type: "file", accept: UPLOAD_ACCEPT, multiple: "" } });
-  input.addEventListener("change", function () {
-    if (input.files && input.files.length) ctx.upload(input.files);
-    input.value = "";
-  });
-  var circle = el("span", {
-    class: "w-11 h-11 mx-auto mb-3 grid place-items-center rounded-full",
-    style: "background:color-mix(in srgb, var(--amber-fill) 12%, transparent); "
-      + "border:1px solid color-mix(in srgb, var(--amber-fill) 32%, transparent); "
-      + "color:var(--amber-ink)",
-    children: [actionIcon("upload", 20)],
-  });
-  return el("div", { children: [
-    el("label", {
-      class: "drop relative rounded-xl px-5 py-7 text-center cursor-pointer block has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-(--amber-ink)",
-      children: [
-        circle,
-        el("span", { class: "block font-600", text: "Drop recordings to analyze" }),
-        el("span", { class: "block text-xs mt-1 text-fog2", children: [
-          document.createTextNode("or "),
-          el("span", { class: "text-amber", text: "browse files" }),
-          document.createTextNode(" · multiple OK"),
-        ] }),
-        input,
-      ],
-    }),
-    el("p", {
-      class: "text-xs mt-3 leading-relaxed text-fog2",
-      text: "WAV · MP3 · AIFF · M4A · FLAC. Analyzed in the background with your saved defaults — they appear in Recordings as they finish.",
-    }),
-    el("p", { class: "text-xs mt-1 leading-relaxed text-fog2", text: audioPrivacy() }),
-  ] });
-}
-
-// Dozens of saved practice takes must not bury real recordings: the merged
-// stream shows the newest few by default, with an explicit expander.
-var ACTIVITY_CAP = 6;
-
-function renderRecordings(block: D.Block, ctx: HomeContext) {
-  var rows: HTMLElement[] = [];
-  ctx.state.inflight.forEach(function (job, id) { rows.push(inflightRow(job, id)); });
-  var sessions = ctx.state.sessions || [];
-  var records = ctx.state.practiceRecords || [];
-  // Which sessions are claimed by a saved take (folded into the practice row
-  // so one take never shows twice) — the same rule mergedActivity applies.
-  var sessionIds: Record<string, boolean> = {};
-  sessions.forEach(function (s) { sessionIds[s.id] = true; });
-  var claimed: Record<string, boolean> = {};
-  records.forEach(function (r) {
-    if (r.session_id && sessionIds[r.session_id]) claimed[r.session_id] = true;
-  });
-  // A take -> its resolved {sessionId, analyzing}. A session_id that isn't
-  // (yet) a done session is "pending"; the job probe marks it analyzing.
-  function resolve(rec: M.PracticeRecord): ResolvedPractice {
-    var linked = rec.session_id && sessionIds[rec.session_id] ? rec.session_id : null;
-    var pending = rec.session_id && !linked ? rec.session_id : null;
-    return {
-      sessionId: linked,
-      analyzing: !!(pending && ctx.state.practiceWatch[pending] === "analyzing"),
-    };
-  }
-  // Practice-linked analyses still running count as analyzing alongside this
-  // surface's own uploads, so the header number and the rows can't disagree.
-  var pendingAnalyzing = 0;
-  records.forEach(function (r) {
-    var pending = r.session_id && !sessionIds[r.session_id] ? r.session_id : null;
-    if (pending && ctx.state.practiceWatch[pending] === "analyzing") pendingAnalyzing += 1;
-  });
-  // One time-ordered stream: analysis takes and clustered practice sessions
-  // interleave by when they happened. Practice takes group into per-day,
-  // per-exercise sessions (one row per session, expandable to takes); a lone
-  // take renders as a single practice row exactly as before.
-  var items: Array<{kind: "cluster"; at: number; cluster: M.PracticeCluster} | {kind: "session"; at: number; session: Session} | {kind: "failed"; at: number; job: J.FailedJob}> = M.clusterPractice(records).map(function (c) {
-    return { kind: "cluster", at: c.at, cluster: c };
-  });
-  sessions.forEach(function (s) {
-    if (claimed[s.id]) return; // its take carries this session in a cluster
-    items.push({ kind: "session", at: Date.parse(s.timestamp) || 0, session: s });
-  });
-  // Failed analyses keep their place in time. One a practice take links to
-  // stays with that take, and one this page still follows is its in-flight row.
-  var practiceJobs: Record<string, boolean> = {};
-  records.forEach(function (r) { if (r.session_id) practiceJobs[r.session_id] = true; });
-  var failedCount = 0;
-  (ctx.state.errored || []).forEach(function (job) {
-    if (practiceJobs[job.id] || ctx.state.inflight.has(job.id)) return;
-    failedCount += 1;
-    items.push({ kind: "failed", at: Date.parse(job.timestamp || "") || 0, job: job });
-  });
-  items.sort(function (a, b) { return b.at - a.at; });
-  var total = items.length;
-  // Announce the refreshed list to the persistent polite live region: the
-  // running uploads plus every merged activity row (total), not just the
-  // capped slice. Failed analyses are not recordings and are not counted; a
-  // failure that just arrived is named first.
-  updateRecordingsStatus(runningUploads(ctx.state.inflight) + total - failedCount);
-  var capped = !ctx.state.showAllActivity && total > ACTIVITY_CAP;
-  (capped ? items.slice(0, ACTIVITY_CAP) : items).forEach(function (item) {
-    if (item.kind === "session") { rows.push(recordingRow(item.session)); return; }
-    if (item.kind === "failed") { rows.push(failedRow(item.job)); return; }
-    var c = item.cluster;
-    if (c.takeCount === 1) {
-      var r = resolve(c.takes[0]);
-      rows.push(practiceRow(c.takes[0], r.sessionId, r.analyzing));
-    } else {
-      rows.push(clusterRow(c, resolve, ctx));
-    }
-  });
-  var body;
-  if (!rows.length) {
-    body = el("p", { class: "text-fog2 text-sm py-6", text: ctx.state.loaded ? "No recordings yet — upload one below, or save a practice session." : "Loading…" });
-  } else {
-    body = el("div", { children: rows });
-  }
-  var expander = total <= ACTIVITY_CAP ? null : el("button", {
-    class: "mt-5 nav-link",
-    text: capped ? "Show all " + total + " recordings →" : "Show fewer ←",
-    attrs: { type: "button", "aria-expanded": capped ? "false" : "true" },
-    on: { click: function () {
-      state.showAllActivity = !state.showAllActivity;
-      render();
-    } },
-  });
-  var side = el("aside", { class: "lg:pl-8 lg:border-l", style: "border-color:var(--line)", children: [dropzone(ctx)] });
-  return el("section", {
-    class: "reveal rule pt-7 pb-16",
-    attrs: { "data-block": "recordings" },
-    children: [
-      el("div", { class: "grid grid-cols-1 lg:grid-cols-[1fr_320px]", children: [
-        el("div", { class: "lg:pr-9", children: [
-          el("div", { class: "flex items-center justify-between mb-4 flex-wrap gap-3", children: [
-            el("p", { class: "kicker", text: "Recordings" }),
-            el("span", { class: "text-xs text-fog2", text: (runningUploads(ctx.state.inflight) + pendingAnalyzing) + " analyzing" }),
-          ] }),
-          !ctx.state.deleteError ? null : el("p", {
-            class: "text-xs mb-3",
-            style: "color:var(--rust)",
-            text: ctx.state.deleteError,
-          }),
-          homeNotice.node,
-          body,
-          expander,
-        ] }),
-        side,
-      ] }),
-    ],
-  });
-}
-
-function renderUpload(block: D.Block, ctx: HomeContext) {
-  return el("section", {
-    class: "reveal rule pt-7 pb-9",
-    attrs: { "data-block": "upload" },
-    children: [
-      el("p", { class: "kicker mb-4", text: "Add recordings" }),
-      dropzone(ctx),
-    ],
-  });
+function renderRecordings(_block: D.Block, ctx: HomeContext) {
+  var s = ctx.state;
+  var bar = s.undoSlot && pendingDeletes.inRowBar(s.undoSlot.key);
+  return recordingsSection({
+    loaded: s.loaded, failed: s.listFailed, sessions: s.sessions, errored: s.errored, practiceRecords: s.practiceRecords,
+    targets: s.targets, nearMargins: s.nearMargins, practiceWatch: s.practiceWatch, expanded: s.expandedClusters,
+    busy: s.retryBusy, retryErrors: s.retryErrors, offscreen: offscreenFailure(), actionError: s.actionError,
+    undo: bar && s.undoSlot ? { node: bar, at: s.undoSlot.at } : null, now: Date.now(),
+    on: {
+      open: function (id) { window.location.hash = "#studio/" + encodeURIComponent(id); },
+      deleteSession: deleteSessionRow,
+      deletePractice: deletePracticeRows,
+      retry: tryAgainJobs,
+      // paint(), not render(): a dismiss shows at once, even during a reload.
+      dismiss: function (id) { uploadQueue.dismiss(id); paint(); },
+      // Only the browser build can stop an analysis it runs.
+      cancel: applicationMode === "browser" ? function (id) {
+        application.cancelJob(id).catch(function (err) { reportActionError("Couldn't cancel the analysis: " + errorMessage(err), err); });
+      } : undefined,
+      toggle: function (key) { s.expandedClusters[key] = !s.expandedClusters[key]; paint(); },
+      upload: ctx.upload,
+      reload: refresh,
+    },
+  }, updateRecordingsStatus);
 }
 
 registry.registerBlock("hero", renderHeadline);
 registry.registerBlock("progress_chart", renderTrend);
 registry.registerBlock("recordings", renderRecordings);
-registry.registerBlock("upload", renderUpload);
 registry.registerBlock("suggested_focus", renderNext);
 registry.registerBlock("metric_channel", renderMetricChannel);
-registry.registerBlock("this_month", function (_block, ctx) { return monthStatsSection(ctx.state); });
 
 // Block types the catalog keeps so saved layouts stay valid, which Home no longer renders: the
-// headline carries the standings.
-var RETIRED_HOME_BLOCKS = ["standing_strip"];
+// headline carries the standings, and the list carries Add recordings and the month line.
+var RETIRED_HOME_BLOCKS = ["standing_strip", "upload", "this_month"];
 
 // "Headline and standings" (hero) is pinned first. suggested_focus is the Next card, Home's one
 // Practice action, so it stays in the default layout.
@@ -924,7 +395,6 @@ var DEFAULT_HOME_LAYOUT: D.Block[] = [
   { id: "suggested", type: "suggested_focus" },
   { id: "progress", type: "progress_chart", fields: ["f0"] },
   { id: "recordings", type: "recordings" },
-  { id: "month", type: "this_month" },
 ];
 
 // Shown by the loader when the preferences read fails or times out; the
@@ -940,8 +410,8 @@ var state: HomeState = {
   // "—"-filled pass that re-renders a beat later).
   ready: false,
   loaded: false, sessions: [], targets: {}, nearMargins: {}, similarityTrajectory: null,
-  // The page's own uploads and retries (upload-queue.ts), shared with Studio.
-  inflight: uploadQueue.jobs, practiceRecords: [],
+  // The last session-list load failed; the list says so with Try again.
+  listFailed: false, practiceRecords: [],
   // Bumped by every loadSessions() so an older sessions / trajectory request
   // (one from before a delete, say) cannot overwrite the newer lists.
   sessionLoadEpoch: 0,
@@ -964,8 +434,10 @@ var state: HomeState = {
   // analysis is still running" (render an Analyzing pill + count it) from
   // a dangling session_id (deleted/failed → plain row, as before).
   practiceWatch: {},
-  // Last row-delete failure, rendered above the recordings list.
-  deleteError: null,
+  // Last failed delete or cancel, a notice above the list.
+  actionError: null,
+  // The pending delete whose Undo bar stands in the list, and the list position it stands at.
+  undoSlot: null,
   // Failed analyses the server keeps (GET /sessions `errored`), shown as rows.
   errored: [],
   // Job id -> true while its Try again request is in flight, and the reason
@@ -976,10 +448,7 @@ var state: HomeState = {
   failureSeen: {},
   // A failure to name in the next live-region announcement.
   announce: null,
-  // Transient per-visit expansion of the capped activity stream.
-  showAllActivity: false,
-  // Transient per-visit expansion of clustered practice sessions
-  // (cluster key -> true). Reset each visit like showAllActivity.
+  // Transient per-visit expansion of practice days (cluster key -> true).
   expandedClusters: {},
   // The trend's Metric and Range for this visit; field:null means "use the block's saved field".
   progressView: { field: null, range: "all" },
@@ -1200,10 +669,16 @@ function paint() {
   if (state.editing) { renderEditing(main); return; }
   // Hold the loader until the first load settles (state.ready), then content.
   if (!state.ready) { renderLoader(main); return; }
+  // A repaint moves the Undo bar into the new list; focus that was on it stays there.
+  var active = document.activeElement as HTMLElement | null;
+  var onBar = active && active.closest(".va-undo") ? active : null;
+  var held = !!onBar && onBar.closest(".va-undo")!.hasAttribute("data-held");
   registry.renderLayout(main, currentLayout(), ctx());
   if (state.sessions.length) main.appendChild(referencesSwitch(homeCodingOn(), "foot"));
-  trackFailureVisibility();
-  syncNotice();
+  if (onBar && onBar.isConnected && document.activeElement !== onBar) {
+    if (held) onBar.focus(); else pendingDeletes.focusUndo();
+  }
+  if (trackFailureVisibility()) { paint(); return; }
   state.paintedResonanceUnit = state.resonanceUnit;
   // The entrance animation (.reveal rise, LED sweep) belongs to the FIRST
   // content paint only — the stylesheet suppresses it once the view is
@@ -1222,37 +697,9 @@ function homeHasContent() {
   return !!(main && main.children.length && !main.querySelector(":scope > .va-skeleton"));
 }
 
-// Surgically update one in-flight upload row's progress bar + label in place.
-// An SSE progress frame arrives several times/sec per upload and only moves
-// this row's bar and text — a full render() would tear down and rebuild the
-// whole surface (hero, LED meters, the trend SVG, the recordings list) on
-// every tick. Returns false (so the caller falls back to a full render) when
-// the row isn't on screen: the surface hasn't painted yet, it's in Customize
-// mode, another view is up, or the entry has flipped to an error card (which
-// renders no bar and must go through render()). Matches the id by attribute
-// scan rather than a CSS selector so an odd job id can't break the query.
-function patchInflightRow(id: string) {
-  var main = view.querySelector<HTMLElement>("main.va-home");
-  if (!main) return false;
-  var entry = state.inflight.get(id);
-  if (!entry || entry.status === "error") return false;
-  var rows = main.querySelectorAll("[data-inflight]");
-  var row = null;
-  for (var i = 0; i < rows.length; i++) {
-    if (rows[i].getAttribute("data-inflight") === String(id)) { row = rows[i]; break; }
-  }
-  if (!row) return false;
-  var bar = row.querySelector<HTMLElement>("[data-inflight-bar]");
-  var text = row.querySelector("[data-inflight-progress]");
-  if (!bar || !text) return false;
-  bar.style.width = (entry.percent || 8) + "%";
-  text.textContent = entry.progress || "queued";
-  return true;
-}
-
 // A cheap signature of the fetch-derived state refresh() can change, so a warm
 // revisit can skip repainting when the background fetches returned nothing new.
-// Transient view-state (deleteError, showAllActivity, progressView) is excluded
+// Transient view-state (actionError, expandedClusters, progressView) is excluded
 // on purpose — it changes only via user actions that already render(), and
 // activate() forces a repaint when a per-visit reset clears one of them.
 function dataSig() {
@@ -1260,7 +707,8 @@ function dataSig() {
     state.sessions.length,
     (state.sessions[0] || {}).id,
     state.practiceRecords.length,
-    Array.from(state.inflight, function (entry) { return entry[0] + ":" + entry[1].status; }).join(","),
+    Array.from(uploadQueue.jobs, function (entry) { return entry[0] + ":" + entry[1].status; }).join(","),
+    state.listFailed,
     JSON.stringify(state.practiceWatch),
     state.errored.map(function (job) { return job.id; }).join(","),
     (uploadQueue.finishedBatch() || { id: 0 }).id,
@@ -1539,8 +987,11 @@ function loadSessions() {
     state.errored = errored;
     uploadQueue.adoptServerFailures(listed.map(function (job) { return job.id; }));
     state.nearMargins = payload.near_margins || {};
+    state.listFailed = false;
   }).catch(function (err) {
+    // The cached list stays; the list says it didn't load, with Try again.
     console.warn("Home: failed to load sessions", err);
+    if (requestEpoch === state.sessionLoadEpoch) state.listFailed = true;
   }).then(function () {
     if (requestEpoch !== state.sessionLoadEpoch) return;
     state.loaded = true;
@@ -1592,9 +1043,9 @@ function noteFailure(id: string, name: string) {
 uploadQueue.subscribe(function (event) {
   if (event.type === "progress") {
     // Patch only this row; full render() is the fallback when it isn't on
-    // screen (see patchInflightRow). Stops the whole surface rebuilding
-    // several times/sec per upload — the M8 SSE-progress hot path.
-    if (!patchInflightRow(event.id)) render();
+    // screen. Stops the whole surface rebuilding several times/sec per
+    // upload — the M8 SSE-progress hot path.
+    if (!patchJob(getMain(), event.id)) render();
     return;
   }
   if (event.type === "failed") noteFailure(event.id, event.filename);
@@ -1614,10 +1065,9 @@ function activate() {
   // is still showing: the warm path below skips the per-fetch repaint, so a
   // reset that changed the view (but not the fetched data) must force one — or
   // a stale banner / expanded list would survive the revisit.
-  var resetChanged = state.deleteError !== null || state.showAllActivity
+  var resetChanged = state.actionError !== null
     || Object.keys(state.expandedClusters).length > 0;
-  state.deleteError = null; // a stale failure banner shouldn't outlive the visit
-  state.showAllActivity = false; // each visit opens with the capped stream
+  state.actionError = null; // a stale failure banner shouldn't outlive the visit
   state.expandedClusters = {}; // each visit opens with sessions collapsed
   if (state.ready) {
     // Warm revisit: last visit's content is still in the DOM, so leave it on
@@ -1714,11 +1164,9 @@ export const home = {
   reload: refresh,
 };
 
-// Test hook (same pattern as practice.ts' practiceTestHooks): lets the
-// jsdom harness seed in-flight uploads and drive the SSE-progress row patch
-// without a live upload. Not part of the surface's public contract.
+// Test hook (same pattern as practice.ts' practiceTestHooks) for the jsdom harness. Not part of
+// the surface's public contract.
 export const homeTestHooks = {
   state: state,
   render: render,
-  patchInflightRow: patchInflightRow,
 };

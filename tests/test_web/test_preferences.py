@@ -374,7 +374,7 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
             "studio",
             {"id": "bay", "type": "patch_bay", "fields": ["f0", "retired_field"]},
             "f0",
-            {"id": "verdict", "type": "verdict"},
+            {"id": "transcript", "type": "transcript"},
         ),
         (
             "practice",

@@ -139,6 +139,20 @@ test('choosing an action sheet item closes the sheet, returns focus, then runs t
   assert.deepEqual(chosen, ['focus back']);
 });
 
+test('an unavailable action sheet item is disabled, says why, and runs nothing', () => {
+  const chosen: string[] = [];
+  openActionSheet({ title: 'reading-week-3.wav', opener: opener(), items: [
+    { label: 'Delete recording', icon: 'trash-2', unavailable: 'needs the server', onSelect: () => chosen.push('deleted') },
+  ] });
+  const item = dialog()!.querySelector<HTMLButtonElement>('.va-menu-item')!;
+  assert.equal(item.disabled, true);
+  assert.equal(item.textContent, 'Delete recordingneeds the server');
+  assert.equal(item.querySelector('.va-menu-item__note')!.textContent, 'needs the server');
+  item.click();
+  assert.deepEqual(chosen, []);
+  press('Escape');
+});
+
 test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
   const read = (key: string) => {
     openExplainSheet({

@@ -4,18 +4,24 @@
 import { expect } from '@playwright/test';
 
 // The phone shell in a header state: at rest, the header (wordmark and theme toggle) and the tab
-// bar; while a Practice take runs, the header's feedback chip alone, with the transport in the
-// tab bar's place; in the recap, the header at rest with the transport still docked.
+// bar; on a Studio reading, Back to the library in the wordmark's place; while a Practice take
+// runs, the header's feedback chip alone, with the transport in the tab bar's place; in the recap,
+// the header at rest with the transport still docked.
 const shellHeader = page => page.locator('body > header.va-header');
 export const shell = (page, state = 'rest') => {
   const header = shellHeader(page);
   const tabs = page.locator('body > nav.va-tabbar');
   const theme = ['header theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })];
   if (state === 'running') return [['header feedback chip', header.getByRole('button', { name: /^Feedback: / })]];
-  const atRest = [['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })], theme];
-  if (state === 'recap') return atRest;
+  const top = [
+    state === 'back'
+      ? ['header Back', header.getByRole('button', { name: 'Back to Library', exact: true })]
+      : ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
+    theme,
+  ];
+  if (state === 'recap') return top;
   return [
-    ...atRest,
+    ...top,
     ...['Home', 'Studio', 'Settings'].map(name => [`${name} tab`, tabs.getByRole('link', { name, exact: true })]),
     ['action circle', tabs.getByRole('button', { name: /^(Practice|Start)$/ })],
   ];
@@ -51,9 +57,9 @@ export const hiddenUnderTabBar = page => page.evaluate(() => {
   return bottom > bar.top + 1 ? [`the page's last content ends at ${Math.round(bottom)} px, under the tab bar at ${Math.round(bar.top)} px`] : [];
 });
 
-// Back at the top of the page, where the header is at rest again, or still Running while a take
-// runs.
+// Back at the top of the page, where the header is in `state` again: at rest, Back on a reading, or
+// still Running while a take runs. The recap's header is at rest.
 export async function scrollToTop(page, state = 'rest') {
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(shellHeader(page)).toHaveAttribute('data-state', state === 'running' ? 'running' : 'rest');
+  await expect(shellHeader(page)).toHaveAttribute('data-state', state === 'recap' ? 'rest' : state);
 }

@@ -42,7 +42,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | Assessment (Practice) | `.va-assess`, *planned* (kept from the practice drafts) | | |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
-| BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-underlay`, `.bs-ref`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot`, `.bs-edge` (`.bs-edge--low`), `.bs-overflow` |
+| BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-title` (the label and its ExplainControl, when it has one), `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-underlay`, `.bs-ref`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot` (`data-confidence="low"`: hollow), `.bs-edge` (`.bs-edge--low`), `.bs-overflow`; a low-confidence value adds the neutral Chip "Lower confidence" |
 | BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |
 | Blind card (Practice) | `.va-blind` | | `__title`, `__lead`, `__card`, `__label`, `__focus` |
 | Brand mark | `.va-mark` | | |
@@ -54,16 +54,18 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | ConfirmSheet | `.va-confirm`, inside a Sheet | | `__actions`; title and body are the Sheet's `__title` and `__body` |
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
 | EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
+| EverythingMeasured (Studio reading) | `.va-measured` | | `__head`, `__title`, `__families` (a Secondary Dense Button per family); the families it opens are `.va-family` (`data-family`, `data-open`) |
 | ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__title`, `__select` (the native select over the title) |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark`; `.va-nav` with `__link` (current link `.is-current` and `aria-current="page"`) |
-| ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`) | | `__main`, `__name`, `__caption`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
+| ListRow | `.va-row` (`data-row-state`: `done`, `uploading`, `queued`, `analyzing`, `failed`, `cancelled`, `practice`, `practice-day`), in a `.va-rows` list | | `__main`, `__name`, `__caption`, `__status`, `__reason`, `__pick`, `__value`, `__num` (`data-status`), `__progress`, `__bar`, `__pct`, `__retry`, `__end` |
 | LiveGauge | `.va-gauge` (`data-metric`, `data-status`, `data-voiced`, `data-idle` before a take's first reading; `--lg-now` is the now position) | `--light-in` *planned*; Glance and Blind are set by the page (`.va-practice[data-fb]`) | `__readout`, `__foot`; plot parts `.lg-plot`, `.lg-zone` (`data-inside`), `.lg-target` (`data-status`), `.lg-edge`, `.lg-trace`, `.lg-trace-line`, `.lg-guide`, `.lg-marker` (`data-overflow`), `.lg-spread`, `.lg-center`, `.lg-ribbon` (`data-inside`), `.lg-ribbon-centre`, `.lg-overflow`, `.lg-range`, `.lg-window`, `.lg-value`, `.lg-unit` |
 | MicPicker (Practice) | `.va-mic` | | `__name` |
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body`, `__actions` |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
+| Reading (Studio) | `.va-reading` | | `__title` (`__name`, `__sep`, `__when`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title` |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |
 | SectionHeader | `.va-section-header` | | `__text`, `__controls`; title `.va-section` |
 | SearchField | `.va-search` (`role="search"`) | | `__input` |
@@ -81,7 +83,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | TabBar (phone) | `.va-tabbar` | | tabs `.va-tab` (`--practice`, `__label`, `__circle`, `.is-current`) |
 | TargetLine (Practice) | `.va-target-line` | | `__head`, `__label`, `__value`, `__caption`, `__source` |
 | Transport (Practice) | `.va-transport` (`data-docked` while it takes the tab bar's place) | | `__left`, `__time`, `__band`, `__circle`, `__disc`, `__right`, `__level`, `__fill`, `__label` |
-| UndoBar | `.va-undo` | | `__text`, `__life` |
+| UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
 | WeekHeading (Studio library) | `.va-week` | | `__heading`, `__range`, `__rows` |
 
 Shared classes that belong to no single component (all *planned* except `.va-icon`, `.va-page`, `.va-section`, `.va-body`, `.va-caption` and `.va-card`, which shipped with Settings):

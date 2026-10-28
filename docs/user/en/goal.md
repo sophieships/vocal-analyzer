@@ -34,7 +34,7 @@ Each change saves as you make it, and **Saved** shows beside it. If a change doe
 **Gender coding** is a display choice, separate from your goal. It shows or hides the masculine, androgynous and feminine reference bands and the colours that go with them. With it off, you see your values and your own target band only. Turning it off hides labels; it doesn't change or delete any measurement.
 
 - The **Gender coding** switch in Settings, under **Display**, is the default for every page. A preview under it shows your last recording's pitch and resonance with the reference bands and their names while it is on.
-- Under **On each page**, Home, Studio and Practice each have the same switch. A page follows the default until you set it on its own; Home's **Reference ranges** switch and Studio's **Gender coding · on** switch set it too. A page set on its own keeps its setting when you change the default, and offers **Follow the setting above** while it differs.
+- Under **On each page**, Home, Studio and Practice each have the same switch. A page follows the default until you set it on its own; the **Reference ranges** switches on Home and Studio set it too. A page set on its own keeps its setting when you change the default, and offers **Follow the setting above** while it differs.
 - Practice never shows the reference bands yet, whatever its switch says.
 
 How the two settings combine:
@@ -43,15 +43,15 @@ How the two settings combine:
 |---|---|---|
 | A reference profile, gender coding on | Shown | Shown |
 | A reference profile, gender coding off | Shown | Hidden |
-| **Tracking only (no target)** | None | Hidden, whatever the switch says; Studio's switch reads **Gender coding · off** |
+| **Tracking only (no target)** | None | Hidden, whatever the switches say |
 
 ## Your older recordings
 
-Changing your goal or your bands never re-measures a recording. An older report shows its measurements against your current profile and bands, as Home, Compare and Practice do, and the line under its headline names your current profile. Change your goal or your bands and the report shows the new ones the next time it is drawn. The saved report still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
+Changing your goal or your bands never re-measures a recording. An older report shows its measurements against your current profile and bands, as Home, Compare and Practice do, and the line under its headline names your current profile while gender coding is on. Change your goal or your bands and the report shows the new ones the next time it is drawn. The saved report still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
 
 ## Resonance in Hz or cm
 
-**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes Studio's resonance key number and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
+**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes Studio's **Resonance** scale and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
 
 ## Timeline and appearance
 
