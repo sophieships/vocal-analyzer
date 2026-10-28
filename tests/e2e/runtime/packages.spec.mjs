@@ -50,7 +50,7 @@ test('after Remove package, reloading and browsing the library does not download
   await page.evaluate(() => { location.hash = '#home'; });
   await page.reload();
   // Home and the Studio library have listed the saved recording.
-  await expect(page.locator('[data-block="recordings"]').getByRole('button', { name: /^Delete / })).toHaveCount(1);
+  await expect(page.locator('[data-block="recordings"]').getByRole('button', { name: 'More actions for cmu-slt-a0001.wav' })).toHaveCount(1);
   await page.evaluate(() => { location.hash = '#studio'; });
   await expect(libraryRows(page)).toHaveCount(1);
   await openSettings(page);
