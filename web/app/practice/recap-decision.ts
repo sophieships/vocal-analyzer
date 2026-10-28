@@ -11,7 +11,7 @@ import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { errorMessage } from '../shared/dom-helpers';
 import { jobProgressText } from '../studio/status-region';
-import type { TakeWriter } from '../storage/takes';
+import type { TakeWriter } from '../application/take-log';
 import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../worker/take-recovery';
 import { createRecapRating } from './recap-rating';

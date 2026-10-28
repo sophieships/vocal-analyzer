@@ -6,7 +6,7 @@ import type { PracticeRecordCreate2 } from '../application/generated';
 import type { AudioArtifact } from '../application/operations';
 import type * as L from '../practice-logic';
 import type * as SP from '../session-plan-logic';
-import type { TakeWriter } from '../storage/takes';
+import type { TakeWriter } from '../application/take-log';
 import type { createFeedbackFading } from './feedback-fading';
 import type { createLibraryLoader } from './library-loader';
 import type { createMicrophone } from './microphone';

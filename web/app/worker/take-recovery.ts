@@ -3,7 +3,8 @@ import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
 import { practiceRecord, submitPracticeAnalysis } from '../application/take-records';
 import type { ApplicationOperations } from '../application/operations';
-import type { TakeLog, TakeWriter } from '../storage/takes';
+import type { TakeWriter } from '../application/take-log';
+import type { TakeLog } from '../storage/takes';
 import { BYTES_PER_SAMPLE, recordingFile } from '../application/wav';
 import type { BrowserLiveOptions } from './live-capture';
 
