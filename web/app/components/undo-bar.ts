@@ -49,9 +49,14 @@ export function undoBar(props: UndoBarProps) {
       root.replaceChildren(text, undo, el('span', { class: 'va-undo__life', attrs: { 'aria-hidden': 'true' } }));
       root.hidden = false;
     },
+    /** Hides the bar and lets go of its hold: a hidden bar gets no mouseleave or focusout. */
     hide() {
       root.hidden = true;
       text.textContent = '';
+      hovered = false;
+      focused = false;
+      placed = false;
+      report();
     },
   };
 }
