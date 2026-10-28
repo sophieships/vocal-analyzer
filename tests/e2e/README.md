@@ -18,7 +18,9 @@ rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assem
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
-loader that answers only the Python that live capture and opening a saved report run.
+loader that answers only the Python that live capture and opening a saved report run; with
+`exercises` as well, it answers the exercise library with the catalog's, so Home shows its Next
+row once the runtime is installed.
 
 `offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
