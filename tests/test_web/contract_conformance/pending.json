@@ -1,14 +1,1 @@
-{
-  "DELETE /api/v1/sessions/{session_id}": "jobs-sessions",
-  "GET /api/v1/jobs/{job_id}": "jobs-sessions",
-  "GET /api/v1/jobs/{job_id}/audio": "jobs-sessions",
-  "GET /api/v1/jobs/{job_id}/events": "jobs-sessions",
-  "GET /api/v1/sessions": "jobs-sessions",
-  "GET /api/v1/sessions/similarity-trajectory": "jobs-sessions",
-  "GET /api/v1/sessions/{session_id}": "jobs-sessions",
-  "GET /api/v1/sessions/{session_id}/audio": "jobs-sessions",
-  "HEAD /api/v1/sessions/{session_id}/audio": "jobs-sessions",
-  "POST /api/v1/jobs": "jobs-sessions",
-  "POST /api/v1/jobs/{job_id}/analyze": "jobs-sessions",
-  "POST /api/v1/sessions/{session_id}/jobs": "jobs-sessions"
-}
+{}

@@ -5,8 +5,6 @@ import json
 from collections import Counter
 from pathlib import Path
 
-import pytest
-
 from ._harness import operations
 
 PACKAGE = Path(__file__).parent
@@ -32,11 +30,6 @@ def test_registry():
     assert not any(problems.values()), json.dumps(problems, indent=2)
 
 
-@pytest.mark.xfail(strict=True, reason="lanes in flight")
 def test_no_operation_is_pending():
     assert not PENDING, f"{len(PENDING)} operations await lanes"
 
-
-@pytest.mark.parametrize("operation,lane", PENDING.items(), ids=PENDING)
-def test_pending_operation(operation, lane):
-    pytest.skip(f"pending lane {lane}")
