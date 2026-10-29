@@ -46,7 +46,7 @@ def guarded_case(operation, headers):
 
 @pytest.mark.parametrize("operation", WRITES, ids=lambda op: f"{op.method.upper()} {op.path}")
 @pytest.mark.parametrize(("status", "code"), MODES)
-@profile
+@profile(regression_examples=1)
 @given(
     extra=st.dictionaries(
         st.sampled_from(["X-Contract-Probe"]), st.text(alphabet="abc", max_size=8)
