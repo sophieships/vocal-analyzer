@@ -80,6 +80,8 @@ test('Space pressed on the page, with no control focused, starts a take and Esc 
   await page.keyboard.press(' ');
   await expect(transport(page).getByText('Recording', { exact: true })).toBeVisible();
   await expect(transport(page)).toHaveAttribute('data-running');
+  // A take stopped before Practice hears its voice ends as No voice was heard, with no recap.
+  await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   await expect(transport(page)).not.toHaveAttribute('data-running');
