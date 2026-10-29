@@ -77,7 +77,10 @@ def test_form_validity_uses_serialized_fields(media_type, client):
                                 "schema": {
                                     "type": "object",
                                     "required": ["value"],
-                                    "properties": {"value": {"type": "string", "enum": ["60"]}},
+                                    "properties": {
+                                        "value": {"type": "string", "enum": ["60"]},
+                                        "optional": {"type": "number", "minimum": 1, "maximum": 3},
+                                    },
                                 }
                             }
                         },
@@ -127,7 +130,19 @@ def test_form_validity_uses_serialized_fields(media_type, client):
     client.app.router.routes.insert(0, APIRoute("/form", endpoint, methods=["POST"]))
     # Serialization turns the numeric input into the valid declared string.
     check_case(op.Case(body={"value": 60}, media_type=media_type), client)
-    for body in (NOT_SET, None, {}, {"value": 61}):
+    response = check_case(
+        op.Case(body={"value": 60, "optional": ""}, media_type=media_type), client
+    )
+    assert b"optional" in response.request.content
+    for body in (
+        NOT_SET,
+        None,
+        {},
+        {"value": 61},
+        {"value": ""},
+        {"value": 60, "optional": 0},
+        {"value": 60, "optional": 4},
+    ):
         with pytest.raises(PinnedDefectError, match="accepts-invalid"):
             check_case(
                 op.Case(body=body, media_type=media_type),
