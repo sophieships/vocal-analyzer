@@ -23,7 +23,6 @@ from vocal_analyzer.web import analysis_runtime
 
 from ._harness import (
     PinnedDefectError,
-    body_is_invalid,
     cases,
     check_case,
     identifier_choices,
@@ -121,24 +120,7 @@ def _accepted_submission(case, response):
     )
 
 
-FORM_OPERATIONS = [("POST", "/api/v1/jobs"), ("POST", "/api/v1/sessions/{session_id}/jobs")]
-
-
-def _blank_numeric(case, response):
-    if (
-        (case.operation.method.upper(), case.operation.path) not in FORM_OPERATIONS
-        or response.status_code != 200
-        or not isinstance(case.body, dict)
-    ):
-        return False
-    blank = {name for name in ("pitch_floor", "pitch_ceiling") if case.body.get(name) == ""}
-    repaired = case.derive()
-    repaired.body = {name: value for name, value in case.body.items() if name not in blank}
-    return bool(blank) and not body_is_invalid(repaired)
-
-
 KNOWN = [
-    ("accepts-invalid", _blank_numeric),
     ("server-error", _bad_cursor),
     ("undeclared-status", _bad_cursor),
     ("undeclared-status", _error(404, "job_not_found")),
@@ -374,25 +356,4 @@ def test_pin_upload_size_limit(client, world, monkeypatch):
         client,
         file_names={"file": "voice.wav"},
         pin=[("undeclared-status", _error(413, "upload_too_large"))],
-    )
-
-
-@pytest.mark.parametrize("method,path", FORM_OPERATIONS)
-@pytest.mark.parametrize("field", ["pitch_floor", "pitch_ceiling"])
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance accepts-invalid: blank numeric form field accepted; #1200",
-)
-def test_pin_blank_numeric_form(client, world, method, path, field):
-    body = {field: ""}
-    if path == "/api/v1/jobs":
-        body["file"] = "RIFF....WAVE"
-    case = _op(method, path).Case(
-        path_parameters={"session_id": world["session_id"][0]} if "{" in path else {},
-        body=body,
-        media_type="application/x-www-form-urlencoded" if "{" in path else "multipart/form-data",
-    )
-    check_case(
-        case, client, file_names={"file": "voice.wav"}, pin=[("accepts-invalid", _blank_numeric)]
     )
