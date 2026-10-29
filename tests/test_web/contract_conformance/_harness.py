@@ -44,9 +44,15 @@ settings = hypothesis_settings(
 )
 
 
-def profile(test):
-    test = settings(test)
-    return seed(SEED)(test) if PROFILE == "sweep" else test
+def profile(test=None, *, regression_examples=None):
+    def apply(test):
+        selected = settings
+        if PROFILE == "regression" and regression_examples is not None:
+            selected = hypothesis_settings(settings, max_examples=regression_examples)
+        test = selected(test)
+        return seed(SEED)(test) if PROFILE == "sweep" else test
+
+    return apply(test) if test is not None else apply
 
 
 EXECUTED = Counter()
