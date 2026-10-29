@@ -1,6 +1,5 @@
 {
   "DELETE /api/v1/sessions/{session_id}": "jobs-sessions",
-  "GET /api/v1/auth": "auth-health",
   "GET /api/v1/config": "settings",
   "GET /api/v1/exercises": "settings",
   "GET /api/v1/jobs/{job_id}": "jobs-sessions",
@@ -13,9 +12,9 @@
   "GET /api/v1/sessions/{session_id}": "jobs-sessions",
   "GET /api/v1/sessions/{session_id}/audio": "jobs-sessions",
   "GET /api/v1/targets": "settings",
+  "GET /api/v1/ui/catalog": "settings",
   "HEAD /api/v1/sessions/{session_id}/audio": "jobs-sessions",
   "PATCH /api/v1/preferences": "settings",
-  "POST /api/v1/auth/check": "auth-health",
   "POST /api/v1/jobs": "jobs-sessions",
   "POST /api/v1/jobs/{job_id}/analyze": "jobs-sessions",
   "POST /api/v1/sessions/{session_id}/jobs": "jobs-sessions",
