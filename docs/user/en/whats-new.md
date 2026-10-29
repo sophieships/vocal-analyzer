@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## October 2026
 
+- The default formant search recovers F1–F3 on more strongly tilted synthetic vowels.
 - A backup of a library with more than a few dozen recordings no longer fails with **The backup's metadata is larger than 16 MiB.** Backups made from now on use a new format that older versions refuse as made by a newer version; this version still restores older backups.
 - Studio's **Hear it** panel and Practice's **Hear the target** are gone. Both played a synthetic vowel made from numbers, which did not help you hear your own voice or your target.
 - In the browser version, the analyzer download asks once with one sheet everywhere, **Download the analyzer once?**, listing its size, where it is kept and that nothing is uploaded. After **Download and continue** a notice shows the download's progress; Studio then analyzes by itself and Practice waits for **Start** ([Practise](/docs/practice)). A stopped download says how far it got, with **Try again**, and a reading you chose not to open still plays and downloads its recording ([Troubleshooting](/docs/troubleshooting#an-analysis-fails-or-a-report-wont-open)).
