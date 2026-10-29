@@ -10,7 +10,6 @@ OWNS = [
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/docs-links"),
     ("GET", "/api/v1/evidence-status"),
-    ("GET", "/api/v1/ui/catalog"),
 ]
 
 
