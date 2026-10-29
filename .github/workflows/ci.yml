@@ -137,7 +137,7 @@ jobs:
         run: npm ci
 
       - name: Time contract regression package
-        run: time make test-contract
+        run: time make test-contract PYTEST_WORKERS=4
 
       - name: Build and type-check frontend
         run: make web-typecheck web-build

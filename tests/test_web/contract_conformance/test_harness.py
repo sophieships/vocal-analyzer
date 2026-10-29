@@ -188,3 +188,29 @@ def test_audio_file_name_reaches_upload_handler(client):
     assert response.status_code == 200
     job = analysis_runtime._get_job_store().get(response.json()["job_id"])
     assert job.filename == "voice.wav"
+
+
+@pytest.mark.parametrize(
+    "mode,override,expected", [("regression", None, 5), ("regression", 1, 1), ("sweep", 1, 200)]
+)
+def test_profile_example_budget(monkeypatch, mode, override, expected):
+    from hypothesis import given, settings
+    from hypothesis import strategies as st
+
+    from . import _harness as harness
+
+    monkeypatch.setattr(harness, "PROFILE", mode)
+    monkeypatch.setattr(
+        harness, "settings", settings(harness.settings, max_examples=200 if mode == "sweep" else 5)
+    )
+    samples = []
+
+    @given(st.integers())
+    def probe(value):
+        samples.append(value)
+
+    if override is None:
+        harness.profile(probe)()
+    else:
+        harness.profile(regression_examples=override)(probe)()
+    assert len(samples) == expected
