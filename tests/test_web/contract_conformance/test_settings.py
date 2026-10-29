@@ -4,7 +4,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from ._harness import PinnedDefectError, body_is_invalid, cases, check_case, operations, profile
+from ._harness import PinnedDefectError, cases, check_case, operations, profile
 
 OWNS = [
     ("GET", "/api/v1/config"),
@@ -18,27 +18,6 @@ OWNS = [
 ]
 OPS = [op for op in operations() if (op.method.upper(), op.path) in OWNS]
 BODY_OPS = [op for op in OPS if op.body]
-
-
-def preferences_conflict(case, response):
-    return (
-        case.operation.path == "/api/v1/preferences"
-        and case.operation.method == "patch"
-        and response.status_code == 409
-        and response.json().get("code") == "preferences_conflict"
-    )
-
-
-def malformed_json(case, response):
-    return (
-        case.operation.method in {"put", "patch"}
-        and case.operation.path in {"/api/v1/config", "/api/v1/preferences"}
-        and isinstance(case.body, bytes)
-        and body_is_invalid(case)
-        and response.status_code == 400
-        and response.json().get("code") == "http_error"
-        and response.json().get("message") == "There was an error parsing the body"
-    )
 
 
 def scalar_coercion(case, response):
@@ -61,11 +40,7 @@ def scalar_coercion(case, response):
     )
 
 
-KNOWN = [
-    ("undeclared-status", preferences_conflict),
-    ("undeclared-status", malformed_json),
-    ("accepts-invalid", scalar_coercion),
-]
+KNOWN = [("accepts-invalid", scalar_coercion)]
 
 
 @pytest.mark.parametrize("operation", OPS, ids=lambda op: f"{op.method.upper()} {op.path}")
@@ -98,30 +73,6 @@ def test_preferences_conditional_write(client, with_etag):
         client,
     )
     assert response.json()["display"]["resonance_unit"] == "vtl_cm"
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: stale preferences return 409; #1200",
-)
-def test_pin_preferences_conflict(client):
-    operation = next(op for op in OPS if op.method == "patch")
-    initial = check_case(
-        next(op for op in OPS if op.path == operation.path and op.method == "get").Case(), client
-    )
-    check_case(
-        operation.Case(
-            body={"display": {"resonance_unit": "vtl_cm"}},
-            media_type="application/json",
-            headers={"If-Match": initial.headers["ETag"]},
-        ),
-        client,
-    )
-    case = operation.Case(
-        body={}, media_type="application/json", headers={"If-Match": initial.headers["ETag"]}
-    )
-    check_case(case, client, pin=[("undeclared-status", preferences_conflict)])
 
 
 # No settings operation has a path identifier. The six GET operations declare no
@@ -172,20 +123,6 @@ def test_config_boundaries(client, body):
 def test_preferences_boundaries(client, body):
     operation = next(op for op in OPS if op.method == "patch")
     check_case(operation.Case(body=body, media_type="application/json"), client)
-
-
-@pytest.mark.parametrize("operation", BODY_OPS, ids=lambda op: op.method)
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: malformed JSON returns 400; #1200",
-)
-def test_pin_malformed_json(client, operation):
-    check_case(
-        operation.Case(body=b"\x00" * 5, media_type="application/json"),
-        client,
-        pin=[("undeclared-status", malformed_json)],
-    )
 
 
 @pytest.mark.parametrize(

@@ -4,9 +4,9 @@ The HTTP API is mounted under `/api/v1`; legacy `/api/*` paths are not mounted. 
 dashboard builds every API URL in `web/app/application/http.ts`.
 
 The committed route contract is `docs/api/openapi.json`. Regenerate it with `make openapi`; CI
-fails if it drifts from the application. It does not yet list every non-2xx response (upload 413s,
-missing-session 404s, duplicate-reference 409s, neural-unavailable 503s), and it does not cover
-WebSocket routes.
+fails if it drifts from the application. Its 42 operations declare their observed response statuses,
+write access-key and origin errors, audio media types and event streams. Errors use the shared
+`ApiErrorEnvelope` schema. WebSocket routes have a separate contract.
 
 ## Errors
 

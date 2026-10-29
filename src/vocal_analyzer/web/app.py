@@ -289,13 +289,23 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         # Same narrowing rationale as above.
         _api_exception_handler,  # type: ignore[arg-type]
     )
-    app.include_router(router, prefix="/api/v1")
-    app.include_router(jobs_router, prefix="/api/v1")
-    app.include_router(practice_router, prefix="/api/v1")
-    app.include_router(sessions_router, prefix="/api/v1")
-    app.include_router(references_router, prefix="/api/v1")
-    app.include_router(backup_router, prefix="/api/v1")
-    app.include_router(benchmark_router, prefix="/api/v1/benchmarks")
+    app.include_router(router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}})
+    app.include_router(jobs_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}})
+    app.include_router(
+        practice_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
+    )
+    app.include_router(
+        sessions_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
+    )
+    app.include_router(
+        references_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
+    )
+    app.include_router(
+        backup_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
+    )
+    app.include_router(
+        benchmark_router, prefix="/api/v1/benchmarks", responses={500: {"model": ApiErrorEnvelope}}
+    )
     app.include_router(realtime_router, prefix="/api/v1")
 
     def require_frontend_bundle() -> None:

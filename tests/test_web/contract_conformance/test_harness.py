@@ -19,8 +19,8 @@ def operation(method, path):
     [
         (503, True, {"undeclared-status"}),
         (503, False, {"server-error", "undeclared-status"}),
-        (500, True, {"server-error", "undeclared-status"}),
-        (500, False, {"server-error", "undeclared-status"}),
+        (500, True, {"server-error"}),
+        (500, False, {"server-error"}),
     ],
 )
 def test_error_provenance(client, status, deliberate, classes):

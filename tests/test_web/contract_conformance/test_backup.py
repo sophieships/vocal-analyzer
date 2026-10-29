@@ -7,9 +7,8 @@ from schemathesis.generation import GenerationMode
 from schemathesis.generation.meta import ParameterLocation
 
 from tests.test_web.installed_backup_fixture import isolate, seed
-from vocal_analyzer.web import backup_api
 
-from ._harness import PinnedDefectError, cases, check_case, operations, profile
+from ._harness import cases, check_case, operations, profile
 
 OWNS = [
     ("GET", "/api/v1/backup"),
@@ -27,28 +26,6 @@ def installed(client, tmp_path, monkeypatch):
     installed = isolate(monkeypatch, tmp_path / "backup-contract")
     seed(installed)
     return installed
-
-
-def error_is(status, code):
-    return lambda case, response: (
-        response.status_code == status and response.json().get("code") == code
-    )
-
-
-DUPLICATE = [("undeclared-status", error_is(409, "archive_duplicate"))]
-BUSY = [("undeclared-status", error_is(409, "backup_busy"))]
-NO_UNDO = [("undeclared-status", error_is(404, "restore_undo_unavailable"))]
-TOO_LARGE = [("undeclared-status", error_is(413, "upload_too_large"))]
-MALFORMED = [
-    (
-        "undeclared-status",
-        lambda case, response: (
-            response.status_code == 400
-            and response.json().get("code") == "http_error"
-            and response.json().get("message") == "Invalid multipart data."
-        ),
-    )
-]
 
 
 def archive(client):
@@ -73,14 +50,14 @@ def test_export_inside_schema(client, installed, data):
 def test_restore_inside_schema(client, installed, data):
     case = data.draw(cases(RESTORE))
     case.body = {"file": archive(client)}
-    response = check_case(case, client, known=DUPLICATE)
+    response = check_case(case, client)
     assert response.status_code in {200, 409}
 
 
 @profile
 @given(data=st.data())
 def test_restore_outside_body_schema(client, installed, data):
-    check_case(data.draw(cases(RESTORE, invalid_body=True)), client, known=MALFORMED)
+    check_case(data.draw(cases(RESTORE, invalid_body=True)), client)
 
 
 @profile
@@ -92,7 +69,7 @@ def test_restore_outside_query_schema(client, installed, data):
         )
     )
     case.body = {"file": archive(client)}
-    check_case(case, client, known=DUPLICATE)
+    check_case(case, client)
 
 
 @pytest.mark.parametrize("body", [{}, {"wrong_part": "archive"}])
@@ -134,50 +111,6 @@ def test_undo_inside_schema(client, installed, data):
 # Export and undo declare no request inputs or identifiers to generate outside the schema.
 
 
-@pytest.mark.parametrize("operation", [EXPORT, UNDO])
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: busy backup returns 409; #1200",
-)
-def test_pin_backup_busy(client, installed, operation):
-    with backup_api.backup_lock:
-        check_case(operation.Case(), client, pin=BUSY)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: duplicate restore returns 409; #1200",
-)
-def test_pin_duplicate_restore(client, installed):
-    with backup_api.backup_lock:
-        response = check_case(restore_case(b"archive"), client, known=BUSY)
-    assert response.status_code == 409
-    assert response.json()["code"] == "backup_busy"
-    check_case(restore_case(archive(client), query={"duplicates": "refuse"}), client, pin=DUPLICATE)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: absent undo journal returns 404; #1200",
-)
-def test_pin_missing_undo(client, installed):
-    check_case(UNDO.Case(), client, pin=NO_UNDO)
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: oversized backup returns 413; #1200",
-)
-def test_pin_oversized_restore(client, installed, monkeypatch):
-    payload = archive(client)
-    monkeypatch.setattr(backup_api, "ARCHIVE_BYTES", len(payload) - 1)
-    check_case(restore_case(payload), client, pin=TOO_LARGE)
-
-
 def test_restore_into_empty_installation_and_undo(client, installed, monkeypatch, tmp_path):
     payload = archive(client)
     target = isolate(monkeypatch, tmp_path / "empty-installation")
@@ -198,12 +131,3 @@ def test_restore_into_empty_installation_and_undo(client, installed, monkeypatch
         "speaker_references": 1,
     }
     assert target.store.get("session1") is None
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: malformed multipart returns 400; #1200",
-)
-def test_pin_malformed_multipart(client, installed):
-    check_case(RESTORE.Case(body=[], media_type="multipart/form-data"), client, pin=MALFORMED)

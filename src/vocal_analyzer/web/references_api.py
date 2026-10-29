@@ -49,6 +49,7 @@ from vocal_analyzer.web.errors import (
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 
@@ -78,7 +79,19 @@ async def list_references() -> ReferenceList:
     return payload
 
 
-@references_router.post("/references", response_model=ReferenceView, status_code=201)
+@references_router.post(
+    "/references",
+    response_model=ReferenceView,
+    status_code=201,
+    responses={
+        400: {"model": ApiErrorEnvelope},
+        401: {"model": ApiErrorEnvelope},
+        403: {"model": ApiErrorEnvelope},
+        409: {"model": ApiErrorEnvelope},
+        413: {"model": ApiErrorEnvelope},
+        503: {"model": ApiErrorEnvelope},
+    },
+)
 async def create_reference(
     file: UploadFile,
     name: str = Form(...),
@@ -181,7 +194,15 @@ async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> Refer
     return ReferenceView.from_enrollment(enrollment)
 
 
-@references_router.delete("/references/{name}")
+@references_router.delete(
+    "/references/{name}",
+    responses={
+        204: {"description": "Deleted"},
+        401: {"model": ApiErrorEnvelope},
+        403: {"model": ApiErrorEnvelope},
+        404: {"model": ApiErrorEnvelope},
+    },
+)
 async def delete_reference(name: str) -> Response:
     """Delete a speaker reference enrollment."""
     try:
