@@ -24,6 +24,7 @@
   "GET /api/v1/sessions/{session_id}/audio": "jobs-sessions",
   "GET /api/v1/speaker-references": "practice-references",
   "GET /api/v1/targets": "settings",
+  "GET /api/v1/ui/catalog": "settings",
   "HEAD /api/v1/sessions/{session_id}/audio": "jobs-sessions",
   "PATCH /api/v1/preferences": "settings",
   "POST /api/v1/jobs": "jobs-sessions",
