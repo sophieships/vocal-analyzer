@@ -1,4 +1,4 @@
-"""The first four operations exercise the complete golden-contract path."""
+"""Auth and health requests against the committed OpenAPI contract."""
 
 import pytest
 from hypothesis import given
@@ -10,7 +10,8 @@ OWNS = [
     ("GET", "/api/v1/health"),
     ("GET", "/api/v1/docs-links"),
     ("GET", "/api/v1/evidence-status"),
-    ("GET", "/api/v1/ui/catalog"),
+    ("GET", "/api/v1/auth"),
+    ("POST", "/api/v1/auth/check"),
 ]
 
 
@@ -23,3 +24,12 @@ OWNS = [
 @given(data=st.data())
 def test_inside_schema(client, operation, data):
     check_case(data.draw(cases(operation)), client)
+
+
+@pytest.mark.parametrize(
+    "operation", [op for op in operations() if (op.method.upper(), op.path) in OWNS]
+)
+def test_outside_schema(operation):
+    assert not (operation.body or operation.query or operation.headers or operation.cookies)
+    assert not operation.path_parameters
+    pytest.skip("No request body, constrained parameters, or path identifiers in the golden schema")
