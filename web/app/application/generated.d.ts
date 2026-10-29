@@ -185,6 +185,9 @@ export type FullText = string;
 export type ModelName1 = string;
 export type End3 = number;
 export type Start3 = number;
+export type NonSpeechSpans = NonSpeechSpan[];
+export type End4 = number;
+export type Start4 = number;
 export type Text1 = string;
 export type Segments = TranscriptSegment[];
 export type F1Median3 = number | null;
@@ -242,7 +245,7 @@ export type SchemaVersion = "exercise-definition-v2";
 export type ScoringEnabled = boolean;
 export type SeparationPolicy = ("scored" | "unscored-narrow-span" | "band-only") | null;
 export type Description = string;
-export type End4 = "wrap" | "stop" | "finish";
+export type End5 = "wrap" | "stop" | "finish";
 export type Group = string | null;
 export type Id1 = string;
 /**
@@ -257,7 +260,7 @@ export type ShowsSuppliedText = boolean;
 export type Syllables = string[];
 export type Text2 = string | null;
 export type Title = string | null;
-export type Start4 = "first" | "daily";
+export type Start5 = "first" | "daily";
 export type SuppliedGroup = string | null;
 export type Title1 = string;
 export type Sequences = SegmentSequenceView[];
@@ -528,7 +531,7 @@ export type Metric1 = "pitch_hz" | "formant_dispersion_hz";
 export type SchemaVersion4 = "exercise-definition-v2";
 export type ScoringEnabled1 = boolean;
 export type Description2 = string;
-export type End5 = "wrap" | "stop" | "finish";
+export type End6 = "wrap" | "stop" | "finish";
 export type Group1 = string | null;
 export type Id9 = string;
 /**
@@ -543,7 +546,7 @@ export type ShowsSuppliedText1 = boolean;
 export type Syllables1 = string[];
 export type Text3 = string | null;
 export type Title5 = string | null;
-export type Start5 = "first" | "daily";
+export type Start6 = "first" | "daily";
 export type SuppliedGroup1 = string | null;
 export type Title6 = string;
 export type Sequences1 = SegmentSequence[];
@@ -1963,8 +1966,16 @@ export interface TranscriptResult {
   backend_name?: BackendName1;
   full_text: FullText;
   model_name: ModelName1;
+  non_speech_spans?: NonSpeechSpans;
   segments: Segments;
   vowel_formants: VowelFormants;
+}
+/**
+ * A voiced stretch with no transcribed word, such as humming or a chant, in seconds.
+ */
+export interface NonSpeechSpan {
+  end: End3;
+  start: Start3;
 }
 /**
  * A single word or segment from the transcript with timing info.
@@ -1977,8 +1988,8 @@ export interface TranscriptResult {
  * stays narrower so the frontend payload shape is stable.
  */
 export interface TranscriptSegment {
-  end: End3;
-  start: Start3;
+  end: End4;
+  start: Start4;
   text: Text1;
 }
 /**
@@ -2097,11 +2108,11 @@ export interface ExerciseDefinitionView {
 }
 export interface SegmentSequenceView {
   description?: Description;
-  end: End4;
+  end: End5;
   group?: Group;
   id: Id1;
   segments: Segments1;
-  start: Start4;
+  start: Start5;
   supplied_group?: SuppliedGroup;
   title: Title1;
 }
@@ -2494,11 +2505,11 @@ export interface ExerciseDefinition {
 }
 export interface SegmentSequence {
   description?: Description2;
-  end: End5;
+  end: End6;
   group?: Group1;
   id: Id9;
   segments: Segments2;
-  start: Start5;
+  start: Start6;
   supplied_group?: SuppliedGroup1;
   title: Title6;
 }

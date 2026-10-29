@@ -36,6 +36,7 @@ def transcribe_for_analysis(
     job_id: str,
     model: str,
     backend: str,
+    language: str,
     sibilant_method: str,
     begin: Callable[[], bool],
 ) -> tuple[TranscriptResult | None, dict[str, Any]] | None:
@@ -56,6 +57,7 @@ def transcribe_for_analysis(
             audio_path,
             model_name=model,
             backend=backend,
+            language=language,
         )
         return transcript, {
             "state": "available",

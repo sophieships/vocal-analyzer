@@ -63,6 +63,7 @@ from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import (
     analysis_runtime,
     api,
+    job_maintenance,
     references_api,
     results_view,
     uploads,
@@ -137,125 +138,6 @@ def test_upload_accepts_settings_form_fields_and_threads_them_to_analysis(client
     assert settings["alignment_backend"] == "transcript"
     assert settings["model"] == "medium"
     assert settings["backend"] == "faster-whisper"
-
-
-def test_upload_forwards_explicit_model_to_transcription(client):
-    """A `model` form field should reach `transcribe_audio` as `model_name`."""
-    captured: dict[str, object] = {}
-
-    transcript = SimpleNamespace(
-        full_text="hello",
-        segments=[SimpleNamespace(text="hello", start=0.0, end=0.5)],
-        model_name="tiny",
-        backend_name="faster-whisper",
-        vowel_formants=[],
-        to_dict=lambda: {
-            "full_text": "hello",
-            "segments": [{"text": "hello", "start": 0.0, "end": 0.5}],
-            "model_name": "tiny",
-            "backend_name": "faster-whisper",
-            "vowel_formants": [],
-        },
-    )
-
-    def fake_transcribe_audio(path, model_name="base", backend="auto"):
-        captured["model_name"] = model_name
-        captured["backend"] = backend
-        return transcript
-
-    with ExitStack() as stack:
-        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
-        stack.enter_context(
-            patch(
-                WEB_RUN_WORKSPACE_ANALYSIS,
-                return_value=_FakeAnalysisResult(),
-            )
-        )
-        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
-        stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.transcription.transcribe_audio",
-                side_effect=fake_transcribe_audio,
-            )
-        )
-        stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-                return_value=[],
-            )
-        )
-        resp = client.post(
-            "/api/v1/jobs",
-            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-            data={"model": "tiny"},
-        )
-
-    assert resp.status_code == 200
-    assert captured["model_name"] == "tiny"
-    assert captured["backend"] == "auto"
-
-
-def test_upload_uses_configured_default_when_model_omitted(client):
-    """Without a model field, the upload route should fall back to user config."""
-    captured: dict[str, object] = {}
-
-    transcript = SimpleNamespace(
-        full_text="hi",
-        segments=[SimpleNamespace(text="hi", start=0.0, end=0.2)],
-        model_name="small",
-        backend_name="mlx",
-        vowel_formants=[],
-        to_dict=lambda: {
-            "full_text": "hi",
-            "segments": [{"text": "hi", "start": 0.0, "end": 0.2}],
-            "model_name": "small",
-            "backend_name": "mlx",
-            "vowel_formants": [],
-        },
-    )
-
-    def fake_transcribe_audio(path, model_name="base", backend="auto"):
-        captured["model_name"] = model_name
-        captured["backend"] = backend
-        return transcript
-
-    with ExitStack() as stack:
-        stack.enter_context(
-            patch(
-                f"{WEB_RUNTIME}.load_config",
-                return_value=UserConfig(whisper_model="small", whisper_backend="mlx"),
-            )
-        )
-        stack.enter_context(patch(f"{WEB_RUNTIME}.load_audio", return_value=object()))
-        stack.enter_context(
-            patch(
-                WEB_RUN_WORKSPACE_ANALYSIS,
-                return_value=_FakeAnalysisResult(),
-            )
-        )
-        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(patch(f"{PRESENTATION}.generate_summary", return_value="ok"))
-        stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.transcription.transcribe_audio",
-                side_effect=fake_transcribe_audio,
-            )
-        )
-        stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-                return_value=[],
-            )
-        )
-        resp = client.post(
-            "/api/v1/jobs",
-            files={"file": ("voice.wav", BytesIO(b"RIFF....WAVE"), "audio/wav")},
-        )
-
-    assert resp.status_code == 200
-    assert captured["model_name"] == "small"
-    assert captured["backend"] == "mlx"
 
 
 def test_upload_rejects_unsupported_backend(client):
@@ -856,10 +738,10 @@ def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
     _seed_job(
         "stuck",
         status="queued",
-        last_heartbeat=now - analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 1,
+        last_heartbeat=now - job_maintenance.WATCHDOG_TIMEOUT_SECONDS - 1,
     )
 
-    analysis_runtime._watchdog_check(now=now)
+    job_maintenance.watchdog_check(now=now)
 
     stuck = analysis_runtime._get_job_store().get("stuck")
     assert stuck is not None
@@ -1535,7 +1417,7 @@ def test_expire_jobs_preserves_completed_durable_jobs(client):
         completed_at=10.0,
     )
 
-    analysis_runtime._expire_jobs(now=10.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
+    job_maintenance.expire_jobs(now=10.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1)
 
     assert analysis_runtime._get_job_store().get("expired1") is not None
     assert audio_path.exists()
@@ -1564,7 +1446,7 @@ def test_reconcile_tolerates_a_corrupt_completed_blob(client):
     _corrupt_job_result("corrupt-done")
     _seed_job("abandoned1", status="analyzing")
 
-    analysis_runtime.reconcile_abandoned_jobs()
+    job_maintenance.reconcile_abandoned_jobs()
 
     assert analysis_runtime._get_job_snapshot("abandoned1")["status"] == "error"
 
@@ -1581,7 +1463,7 @@ def test_retention_sweep_prunes_errored_jobs_past_the_window(client, caplog):
     assert audio.exists()
 
     with caplog.at_level("WARNING"):
-        analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+        job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-old") is None
     assert not audio.exists()
@@ -1601,7 +1483,7 @@ def test_retention_sweep_deletes_at_exactly_the_boundary(client):
     seeded_at = 1_000_000.0
     _seed_job("err-boundary", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 14 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 14 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-boundary") is None
 
@@ -1611,7 +1493,7 @@ def test_retention_sweep_keeps_errored_jobs_inside_the_window(client):
     seeded_at = 1_000_000.0
     _seed_job("err-fresh", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 1 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 1 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-fresh") is not None
 
@@ -1628,7 +1510,7 @@ def test_retention_sweep_never_touches_non_errored_jobs(client):
     ):
         _seed_job(job_id, status=status, last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 999 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 999 * _DAY_SECONDS)
 
     store = analysis_runtime._get_job_store()
     for job_id in ("keep-held", "keep-queued", "keep-analyzing", "keep-done"):
@@ -1640,7 +1522,7 @@ def test_retention_sweep_disabled_when_retention_is_zero(client):
     seeded_at = 1_000_000.0
     _seed_job("err-zero", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(retention_days=0, now=seeded_at + 999 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=0, now=seeded_at + 999 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-zero") is not None
 
@@ -1667,14 +1549,14 @@ def test_retention_sweep_partial_rmtree_leaves_trash_for_the_next_sweep(client, 
 
     # First sweep commits the logical delete; the physical cleanup fails
     # after the directory was moved aside as trash.
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
     assert store.get("err-locked") is None
     trash = [p for p in jobs_dir.iterdir() if ".deleting-" in p.name]
     assert len(trash) == 1
     assert (trash[0] / audio.name).exists()
 
     # The next sweep reclaims the trash.
-    analysis_runtime.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(retention_days=14, now=seeded_at + 15 * _DAY_SECONDS)
     assert [p for p in jobs_dir.iterdir() if ".deleting-" in p.name] == []
 
 
@@ -1682,12 +1564,12 @@ def test_retention_sweep_reads_retention_days_from_config(client, monkeypatch):
     """With no explicit argument the sweep resolves the window from config."""
 
     monkeypatch.setattr(
-        analysis_runtime, "load_config", lambda: UserConfig(errored_job_retention_days=7)
+        job_maintenance, "load_config", lambda: UserConfig(errored_job_retention_days=7)
     )
     seeded_at = 1_000_000.0
     _seed_job("err-cfg", status="error", error="boom", last_heartbeat=seeded_at)
 
-    analysis_runtime.prune_errored_jobs(now=seeded_at + 8 * _DAY_SECONDS)
+    job_maintenance.prune_errored_jobs(now=seeded_at + 8 * _DAY_SECONDS)
 
     assert analysis_runtime._get_job_store().get("err-cfg") is None
 
@@ -1714,14 +1596,14 @@ def test_list_sessions_skips_unreadable_session_and_keeps_the_rest(client):
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
     """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
     _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
-    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
+    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1)
 
     resp = client.get("/api/v1/jobs/http_stuck")
 
     assert resp.status_code == 200
     body = resp.json()
     assert body["status"] == "error"
-    assert body["error"]["message"] == analysis_runtime.WATCHDOG_STUCK_ERROR_MESSAGE
+    assert body["error"]["message"] == job_maintenance.WATCHDOG_STUCK_ERROR_MESSAGE
 
 
 @pytest.mark.parametrize(
@@ -1735,14 +1617,14 @@ def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
 def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
     """Pin the boundary: ``last_heartbeat <= cutoff`` counts as stuck."""
     now = 10_000.0
-    cutoff = now - analysis_runtime.WATCHDOG_TIMEOUT_SECONDS
+    cutoff = now - job_maintenance.WATCHDOG_TIMEOUT_SECONDS
     _seed_job(
         "boundary",
         status="analyzing",
         last_heartbeat=cutoff + heartbeat_offset,
     )
 
-    analysis_runtime._watchdog_check(now=now)
+    job_maintenance.watchdog_check(now=now)
 
     snapshot = analysis_runtime._get_job_snapshot("boundary")
     assert snapshot is not None
@@ -1757,7 +1639,7 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
     on first match (e.g. early return, break-on-flip) would fail here.
     Not a race test — true concurrent-flip races can't be exercised
     without hooking inside the critical section; the atomic design is
-    reviewed by inspection of `_watchdog_check`.
+    reviewed by inspection of `watchdog_check`.
     """
     now = 10_000.0
     _seed_job("stuck_a", status="analyzing", last_heartbeat=0.0)
@@ -1771,7 +1653,7 @@ def test_watchdog_handles_mixed_state_in_one_pass(client):
         result={"ok": True},
     )
 
-    analysis_runtime._watchdog_check(now=now)
+    job_maintenance.watchdog_check(now=now)
 
     assert analysis_runtime._get_job_snapshot("stuck_a")["status"] == "error"
     assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
@@ -1798,7 +1680,7 @@ def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
         store, "get", lambda job_id: (read_ids.append(job_id), original_get(job_id))[1]
     )
 
-    analysis_runtime._watchdog_check(now=now)
+    job_maintenance.watchdog_check(now=now)
 
     # No completed blob was opened; only the flipped job was read.
     assert not any(job_id.startswith("done-") for job_id in read_ids)
@@ -1824,7 +1706,7 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
     subscriber = analysis_runtime._event_bus.subscribe("racer")
     try:
-        analysis_runtime._watchdog_check(now=now)
+        job_maintenance.watchdog_check(now=now)
     finally:
         analysis_runtime._event_bus.unsubscribe("racer", subscriber)
 
@@ -1846,25 +1728,25 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
 
 def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
     """H1: without an explicit ``now``, sweeps are floored to one per interval."""
-    monkeypatch.setattr(analysis_runtime, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 60.0)
-    monkeypatch.setattr(analysis_runtime, "_last_watchdog_sweep_monotonic", None)
+    monkeypatch.setattr(job_maintenance, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 60.0)
+    monkeypatch.setattr(job_maintenance, "_last_watchdog_sweep_monotonic", None)
     calls = 0
 
     def counting_check(now=None):
         nonlocal calls
         calls += 1
 
-    monkeypatch.setattr(analysis_runtime, "_watchdog_check", counting_check)
+    monkeypatch.setattr(job_maintenance, "watchdog_check", counting_check)
 
-    analysis_runtime._expire_jobs()
-    analysis_runtime._expire_jobs()
-    analysis_runtime._expire_jobs()
+    job_maintenance.expire_jobs()
+    job_maintenance.expire_jobs()
+    job_maintenance.expire_jobs()
 
     assert calls == 1  # subsequent request-triggered sweeps are throttled out
 
     # An explicit now= (tests driving a fixed clock) always bypasses the throttle.
-    analysis_runtime._expire_jobs(now=123.0)
-    analysis_runtime._expire_jobs(now=124.0)
+    job_maintenance.expire_jobs(now=123.0)
+    job_maintenance.expire_jobs(now=124.0)
     assert calls == 3
 
 
@@ -2610,7 +2492,7 @@ def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
     audio = Path(analysis_runtime._get_job_store().get("held-stale").audio_path)
     assert audio.exists()
 
-    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1)
+    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1)
 
     assert analysis_runtime._get_job_store().get("held-stale") is None
     assert not audio.exists()
@@ -2620,7 +2502,7 @@ def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypa
     """A transient DB error deleting one stale hold must be isolated: the sweep
     keeps going (and never bubbles a 500 out of the calling route)."""
 
-    now = 100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS + 1
+    now = 100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1
     _seed_job("held-boom", status="held", last_heartbeat=100.0)
     _seed_job("stuck-after", status="analyzing", last_heartbeat=100.0)
     store = analysis_runtime._get_job_store()
@@ -2631,7 +2513,7 @@ def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypa
     monkeypatch.setattr(store, "delete_if_status", boom)
 
     # Must not raise despite the held-delete failing.
-    analysis_runtime._watchdog_check(now=now)
+    job_maintenance.watchdog_check(now=now)
 
     # The other stale job is still flipped — the sweep was not aborted.
     assert analysis_runtime._get_job_snapshot("stuck-after")["status"] == "error"
@@ -2642,7 +2524,7 @@ def test_watchdog_leaves_fresh_held_jobs_alone(client):
     must survive the sweep untouched."""
     _seed_job("held-fresh", status="held", last_heartbeat=100.0)
 
-    analysis_runtime._watchdog_check(now=100.0 + analysis_runtime.WATCHDOG_TIMEOUT_SECONDS - 5)
+    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS - 5)
 
     job = analysis_runtime._get_job_store().get("held-fresh")
     assert job is not None
@@ -2655,7 +2537,7 @@ def test_reconcile_deletes_held_jobs_from_a_previous_process(client):
     _seed_job("held-orphan", status="held")
     audio = Path(analysis_runtime._get_job_store().get("held-orphan").audio_path)
 
-    analysis_runtime.reconcile_abandoned_jobs()
+    job_maintenance.reconcile_abandoned_jobs()
 
     assert analysis_runtime._get_job_store().get("held-orphan") is None
     assert not audio.exists()

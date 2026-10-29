@@ -24,7 +24,6 @@ from starlette.types import Scope
 from vocal_analyzer import __version__
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
 from vocal_analyzer.web import analysis_runtime
-from vocal_analyzer.web.analysis_runtime import prune_errored_jobs, reconcile_abandoned_jobs
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
 from vocal_analyzer.web.benchmark_api import benchmark_router
@@ -44,6 +43,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.frontend_bundle import BUNDLE_DIR as STATIC_DIR
 from vocal_analyzer.web.frontend_bundle import check_frontend_bundle, source_checkout_root
+from vocal_analyzer.web.job_maintenance import prune_errored_jobs, reconcile_abandoned_jobs
 from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.practice_api import practice_router
 from vocal_analyzer.web.realtime_api import realtime_router

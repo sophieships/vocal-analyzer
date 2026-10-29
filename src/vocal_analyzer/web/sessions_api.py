@@ -20,7 +20,14 @@ from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries import presentation
-from vocal_analyzer.web import analysis_runtime, jobs_api, results_view, similarity_trajectory
+from vocal_analyzer.web import (
+    analysis_runtime,
+    job_maintenance,
+    job_records,
+    jobs_api,
+    results_view,
+    similarity_trajectory,
+)
 from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
@@ -59,7 +66,7 @@ async def list_sessions(limit: int = 50, cursor: str | None = None) -> JSONRespo
 
 def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
     """Synchronous body of ``list_sessions`` (runs off the event loop)."""
-    analysis_runtime._expire_jobs()
+    job_maintenance.expire_jobs()
     limit = max(1, min(limit, 200))
     store = analysis_runtime._get_job_store()
     try:
@@ -198,7 +205,7 @@ async def get_session(session_id: str) -> JSONResponse:
 
 def _get_session_sync(session_id: str) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
-    job = analysis_runtime._load_saved_session(session_id)
+    job = job_records.load_saved_session(session_id)
 
     return JSONResponse(
         {
@@ -224,8 +231,8 @@ def _job_has_audio(job: Job) -> bool:
 
 def _session_audio_response(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
-    job = analysis_runtime._load_saved_session(session_id)
-    audio = analysis_runtime._require_job_audio(job, message="Session audio not found")
+    job = job_records.load_saved_session(session_id)
+    audio = job_records.require_job_audio(job, message="Session audio not found")
     return audio_response(job, audio)
 
 
@@ -258,10 +265,10 @@ async def rerun_session(
             ),
         ) from exc
 
-    session = analysis_runtime._load_saved_session(session_id)
+    session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
-    source_audio = analysis_runtime._require_job_audio(session, message="Session audio not found")
+    source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
     original_filename = session.filename or source_audio.name
@@ -313,7 +320,7 @@ async def rerun_session(
 @sessions_router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
-    session = analysis_runtime._load_job_record(session_id, resource="session")
+    session = job_records.load_job_record(session_id, resource="session")
     # Deletable: a saved session (done + labeled), a held realtime take the
     # user discarded before saving, or an errored analysis. Held and errored
     # are terminal-for-deletion states with no worker writing the job, so the
@@ -324,7 +331,7 @@ async def delete_session(session_id: str) -> Response:
     is_held = session.status == "held"
     is_errored = session.status == "error"
     if session.kind != "analyze" or not (is_session or is_held or is_errored):
-        raise analysis_runtime._session_not_found_error()
+        raise job_records.session_not_found_error()
 
     try:
         analysis_runtime._get_job_store().delete(session.id)

@@ -1,8 +1,10 @@
 import type { TranscriptResult } from '../application/generated';
+import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 /**
  * SyncTranscript: the reading's "Transcript" heading and paragraph. The word being spoken is
  * marked current and the words before it spoken as playback runs; pressing a word plays from it.
+ * A voiced stretch with no words (humming, a chant) reads "No words, 0:30–0:48" in its place.
  */
 
 export class SyncTranscript {
@@ -26,17 +28,32 @@ export class SyncTranscript {
     });
   }
 
-  setData(transcript: TranscriptResult) {
+  /** Render a report's transcript, or clear the card when it has no words and no wordless stretch. */
+  setData(transcript: TranscriptResult | null | undefined) {
+    if (!transcript?.segments?.length && !transcript?.non_speech_spans?.length) {
+      this.clear();
+      return;
+    }
     this._words = [];
     this._activeIndex = -1;
     this._lastSpokenIndex = -1;
     const body = el('p', { class: 'va-transcript__text' });
+    const gaps = [...(transcript.non_speech_spans || [])].sort((a, b) => a.start - b.start);
+    let gap = 0;
+    const appendGapsBefore = (time: number) => {
+      for (; gap < gaps.length && gaps[gap].start < time; gap++) {
+        body.append(el('span', { class: 'va-transcript__gap',
+          text: 'No words, ' + clock(gaps[gap].start) + '–' + clock(gaps[gap].end) }), ' ');
+      }
+    };
     for (const seg of transcript.segments) {
+      appendGapsBefore(seg.start);
       const span = el('span', { class: 'va-transcript__word', text: seg.text,
         attrs: { 'data-start': seg.start, 'data-end': seg.end } });
       body.append(span, ' ');
       this._words.push({ el: span, start: seg.start, end: seg.end });
     }
+    appendGapsBefore(Infinity);
     this._container.replaceChildren(el('h2', { class: 'va-section', text: 'Transcript', attrs: { id: 'transcript-title' } }), body);
     this._container.hidden = false;
   }

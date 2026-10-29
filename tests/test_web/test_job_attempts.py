@@ -10,6 +10,7 @@ import pytest
 
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.web import analysis_runtime as runtime
+from vocal_analyzer.web import job_maintenance
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 
 
@@ -38,7 +39,7 @@ def test_expired_worker_cannot_replace_retry(tmp_path, monkeypatch, late_error, 
     with ThreadPoolExecutor(max_workers=1) as executor:
         old = executor.submit(old_worker)
         assert paused.wait(10)
-        runtime._flip_stale_job_to_error("race", from_status="queued")
+        job_maintenance.flip_stale_job_to_error("race", from_status="queued")
         if restart:
             store = JobStore(tmp_path)
             monkeypatch.setattr(runtime, "_job_store", store)

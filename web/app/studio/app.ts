@@ -468,11 +468,7 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   try {
-    if (result.transcript && result.transcript.segments && result.transcript.segments.length) {
-      transcript.setData(result.transcript);
-    } else {
-      transcript.clear();
-    }
+    transcript.setData(result.transcript);
   } catch (err) {
     transcript.clear();
     renderWarnings.push('Transcript unavailable: ' + errorMessage(err));

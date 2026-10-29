@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass
@@ -35,6 +35,21 @@ class TranscriptSegment:
             start=data["start"],
             end=data["end"],
         )
+
+
+@dataclass
+class NonSpeechSpan:
+    """A voiced stretch with no transcribed word, such as humming or a chant, in seconds."""
+
+    start: float
+    end: float
+
+    def to_dict(self) -> dict:
+        return {"start": self.start, "end": self.end}
+
+    @classmethod
+    def from_dict(cls, data: dict) -> NonSpeechSpan:
+        return cls(start=data["start"], end=data["end"])
 
 
 @dataclass
@@ -76,6 +91,7 @@ class TranscriptResult:
     model_name: str
     vowel_formants: list[VowelFormant]
     backend_name: str | None = None
+    non_speech_spans: list[NonSpeechSpan] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -84,6 +100,7 @@ class TranscriptResult:
             "model_name": self.model_name,
             "backend_name": self.backend_name,
             "vowel_formants": [v.to_dict() for v in self.vowel_formants],
+            "non_speech_spans": [span.to_dict() for span in self.non_speech_spans],
         }
 
     @classmethod
@@ -94,4 +111,7 @@ class TranscriptResult:
             model_name=data["model_name"],
             vowel_formants=[VowelFormant.from_dict(v) for v in data["vowel_formants"]],
             backend_name=data.get("backend_name"),
+            non_speech_spans=[
+                NonSpeechSpan.from_dict(span) for span in data.get("non_speech_spans", [])
+            ],
         )

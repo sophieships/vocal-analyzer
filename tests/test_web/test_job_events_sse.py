@@ -21,7 +21,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 
@@ -32,13 +32,13 @@ EVENTS_URL = "/api/v1/jobs/{job_id}/events"
 def client(tmp_path, monkeypatch):
     """A TestClient with an isolated job store and a fresh event bus.
 
-    ``_expire_jobs`` is neutralised so the stale-job watchdog can never
+    ``expire_jobs`` is neutralised so the stale-job watchdog can never
     flip a freshly-seeded ``analyzing`` job to ``error`` mid-test if the
     timeout is ever tuned down toward test timescales.
     """
     monkeypatch.setattr(analysis_runtime, "_job_store", JobStore(tmp_path / "jobstore"))
     monkeypatch.setattr(analysis_runtime, "_event_bus", JobEventBus())
-    monkeypatch.setattr(analysis_runtime, "_expire_jobs", lambda *a, **k: None)
+    monkeypatch.setattr(job_maintenance, "expire_jobs", lambda *a, **k: None)
     with TestClient(create_app()) as test_client:
         yield test_client
 

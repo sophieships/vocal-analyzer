@@ -53,7 +53,8 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             ],
         ]
     ]
-    assert result["transcriptClearCalls"] == 1
+    # A reading without a transcript hands the view nothing to render; the view hides its card.
+    assert result["transcriptSetDataArgs"] == [None]
 
 
 @pytest.mark.requires_node
@@ -186,7 +187,8 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const transcript = {{
           setDataCalls: 0,
           clearCalls: 0,
-          setData() {{ this.setDataCalls += 1; }},
+          setDataArgs: [],
+          setData(data) {{ this.setDataCalls += 1; this.setDataArgs.push(data ?? null); }},
           clear() {{ this.clearCalls += 1; }},
         }};
         const audio = {{
@@ -247,6 +249,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
             timelineHidden: timelineContainer.classList.contains('hidden'),
             transcriptSetDataCalls: transcript.setDataCalls,
             transcriptClearCalls: transcript.clearCalls,
+            transcriptSetDataArgs: transcript.setDataArgs,
             notices: noticeCalls,
             libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
