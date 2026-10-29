@@ -41,6 +41,7 @@ from vocal_analyzer.web.errors import (
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_READ_FAILED,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -271,8 +272,7 @@ async def head_session_audio(session_id: str) -> Response:
 @sessions_router.post(
     "/sessions/{session_id}/jobs",
     responses={
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
     },
 )
@@ -348,8 +348,7 @@ async def rerun_session(
     "/sessions/{session_id}",
     responses={
         204: {"description": "Deleted"},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
     },
 )

@@ -73,6 +73,7 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_HISTORY_UNREADABLE,
     CODE_RESTORE_UNDO_UNAVAILABLE,
     CODE_UPLOAD_TOO_LARGE,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -389,8 +390,7 @@ def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
     response_model=RestoreSummaryView,
     responses={
         400: {"model": ApiErrorEnvelope},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
         413: {"model": ApiErrorEnvelope},
     },
@@ -439,8 +439,7 @@ def _undo() -> dict[str, Any]:
     "/backup/restore/undo",
     response_model=RestoreUndoView,
     responses={
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
         409: {"model": ApiErrorEnvelope},
     },

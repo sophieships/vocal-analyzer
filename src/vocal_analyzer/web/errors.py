@@ -94,6 +94,12 @@ class ApiErrorEnvelope(BaseModel):
     details: dict[str, Any] | None = None
 
 
+WRITE_GUARD_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ApiErrorEnvelope},
+    403: {"model": ApiErrorEnvelope},
+}
+
+
 @dataclass(frozen=True)
 class ApiError:
     """Structured error payload for API responses.

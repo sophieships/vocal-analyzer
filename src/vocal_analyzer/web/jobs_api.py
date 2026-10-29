@@ -35,6 +35,7 @@ from vocal_analyzer.web.errors import (
     CODE_NO_FILE_PROVIDED,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -106,8 +107,7 @@ def _analysis_settings_form(
 @jobs_router.post(
     "/jobs",
     responses={
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         413: {"model": ApiErrorEnvelope},
     },
 )
@@ -390,8 +390,7 @@ JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sh
                 }
             },
         },
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
         409: {"model": ApiErrorEnvelope},
     },

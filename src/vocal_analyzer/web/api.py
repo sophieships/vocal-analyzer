@@ -37,6 +37,7 @@ from vocal_analyzer.web.errors import (
     CODE_PREFERENCES_CONFLICT,
     CODE_PREFERENCES_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -77,9 +78,7 @@ async def auth_status(request: Request) -> JSONResponse:
     return JSONResponse({"required": secret is not None})
 
 
-@router.post(
-    "/auth/check", responses={401: {"model": ApiErrorEnvelope}, 403: {"model": ApiErrorEnvelope}}
-)
+@router.post("/auth/check", responses=WRITE_GUARD_RESPONSES)
 async def auth_check() -> JSONResponse:
     """Authenticated no-op for verifying a stored access key.
 
@@ -224,8 +223,7 @@ async def get_config() -> AppConfigView:
     response_model=AppConfigView,
     responses={
         400: {"model": ApiErrorEnvelope},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
     },
 )
 async def update_config(update: ConfigUpdate) -> AppConfigView:
@@ -272,8 +270,7 @@ async def get_preferences() -> JSONResponse:
     "/preferences",
     responses={
         400: {"model": ApiErrorEnvelope},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
     },
 )

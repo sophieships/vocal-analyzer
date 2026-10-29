@@ -27,6 +27,7 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -83,8 +84,7 @@ def _list_practice_records_sync() -> PracticeRecordList:
     responses={
         200: {"model": PracticeRecordView, "description": "Previously saved practice record"},
         400: {"model": ApiErrorEnvelope},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
         503: {"model": ApiErrorEnvelope},
     },
@@ -183,8 +183,7 @@ async def create_practice_record(
     "/practice-records/{record_id}",
     status_code=204,
     responses={
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
         503: {"model": ApiErrorEnvelope},
     },

@@ -48,6 +48,7 @@ from vocal_analyzer.web.errors import (
     CODE_REFERENCE_NOT_FOUND,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
     RaisedApiError,
@@ -85,8 +86,7 @@ async def list_references() -> ReferenceList:
     status_code=201,
     responses={
         400: {"model": ApiErrorEnvelope},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
         413: {"model": ApiErrorEnvelope},
         503: {"model": ApiErrorEnvelope},
@@ -198,8 +198,7 @@ async def _enroll_upload(file: UploadFile, audio_path: Path, name: str) -> Refer
     "/references/{name}",
     responses={
         204: {"description": "Deleted"},
-        401: {"model": ApiErrorEnvelope},
-        403: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
         404: {"model": ApiErrorEnvelope},
     },
 )
