@@ -1,5 +1,6 @@
 """Check serialization and the oracle's distinction between failures and known pins."""
 
+import ast
 from datetime import timedelta
 
 import httpx
@@ -16,10 +17,10 @@ def operation(method, path):
 @pytest.mark.parametrize(
     "status,deliberate,classes",
     [
-        (503, True, "undeclared-status"),
-        (503, False, "server-error"),
-        (500, True, "server-error"),
-        (500, False, "server-error"),
+        (503, True, {"undeclared-status"}),
+        (503, False, {"server-error", "undeclared-status"}),
+        (500, True, {"server-error", "undeclared-status"}),
+        (500, False, {"server-error", "undeclared-status"}),
     ],
 )
 def test_error_provenance(client, status, deliberate, classes):
@@ -39,8 +40,9 @@ def test_error_provenance(client, status, deliberate, classes):
 
     client.app.router.routes.insert(0, APIRoute("/api/v1/health", endpoint, methods=["GET"]))
     case = operation("GET", "/api/v1/health").Case()
-    with pytest.raises(AssertionError, match=classes):
-        check_case(case, client)
+    with pytest.raises(PinnedDefectError) as error:
+        check_case(case, client, pin=[(cls, lambda *_: True) for cls in classes])
+    assert {cls for cls, _message in ast.literal_eval(str(error.value))} == classes
 
 
 def test_pins_reject_unrecognized_failure(client):
@@ -60,13 +62,14 @@ def test_pins_reject_unrecognized_failure(client):
 
 
 @pytest.mark.parametrize("media_type", ["multipart/form-data", "application/x-www-form-urlencoded"])
-def test_form_validity_uses_serialized_fields(media_type):
+def test_form_validity_uses_serialized_fields(media_type, client):
     document = {
         "openapi": "3.1.0",
         "info": {"title": "Forms", "version": "1"},
         "paths": {
             "/form": {
                 "post": {
+                    "operationId": "checkForm",
                     "requestBody": {
                         "required": True,
                         "content": {
@@ -115,3 +118,19 @@ def test_form_validity_uses_serialized_fields(media_type):
     response = httpx.Response(200, request=request)
     response.elapsed = timedelta(0)
     assert body_is_invalid(case, response)
+
+    from fastapi.routing import APIRoute
+
+    async def endpoint():
+        return JSONResponse({})
+
+    client.app.router.routes.insert(0, APIRoute("/form", endpoint, methods=["POST"]))
+    # Serialization turns the numeric input into the valid declared string.
+    check_case(op.Case(body={"value": 60}, media_type=media_type), client)
+    for body in ({}, {"value": 61}):
+        with pytest.raises(PinnedDefectError, match="accepts-invalid"):
+            check_case(
+                op.Case(body=body, media_type=media_type),
+                client,
+                pin=[("accepts-invalid", lambda *_: True)],
+            )

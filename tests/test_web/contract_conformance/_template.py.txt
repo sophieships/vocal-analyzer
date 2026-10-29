@@ -2,6 +2,7 @@
 
 import pytest
 from hypothesis import given, strategies as st
+from schemathesis.generation import GenerationMode
 from tests.helpers.web_api import _seed_job
 
 from ._harness import (
@@ -37,10 +38,14 @@ def test_inside_schema(client, operation, ids, data):
 @profile
 @given(data=st.data())
 def test_outside_schema(client, operation, ids, data):
-    if not operation.body:
-        pytest.skip("operation has no request body")
-    case = data.draw(cases(operation, ids, invalid_body=True))
-    check_case(case, client, invalid_body=True)
+    if operation.body:
+        case = data.draw(cases(operation, ids, invalid_body=True))
+    elif operation.query or operation.headers or operation.cookies:
+        case = data.draw(cases(operation, ids, generation_mode=GenerationMode.NEGATIVE))
+    else:
+        # For identifier-only operations, supply invalid path values explicitly.
+        case = operation.Case(path_parameters={"job_id": "invalid\x00identifier"})
+    check_case(case, client)
 
 
 @pytest.mark.parametrize("operation", OPS)

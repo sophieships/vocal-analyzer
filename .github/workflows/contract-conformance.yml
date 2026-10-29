@@ -2,7 +2,7 @@ name: Contract Conformance
 
 on:
   schedule:
-    - cron: "47 8 * * *"
+    - cron: "47 8 * * 4"
   workflow_dispatch:
 
 permissions:

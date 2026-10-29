@@ -86,7 +86,16 @@ def identifier_choices(**existing):
 
 
 @st.composite
-def cases(draw, operation, ids=None, *, missing=False, invalid_body=False, headers=None):
+def cases(
+    draw,
+    operation,
+    ids=None,
+    *,
+    missing=False,
+    invalid_body=False,
+    generation_mode=GenerationMode.POSITIVE,
+    headers=None,
+):
     path_parameters = {}
     for parameter in operation.path_parameters:
         if ids and parameter.name in ids:
@@ -96,7 +105,13 @@ def cases(draw, operation, ids=None, *, missing=False, invalid_body=False, heade
             parameter.name for parameter in operation.path_parameters
         } - path_parameters.keys()
         assert not unmapped, f"Missing real/missing identifier pairs for: {sorted(unmapped)}"
-    positive = draw(operation.as_strategy(path_parameters=path_parameters or None, headers=headers))
+    positive = draw(
+        operation.as_strategy(
+            generation_mode=generation_mode,
+            path_parameters=path_parameters or None,
+            headers=headers,
+        )
+    )
     if not invalid_body:
         return positive
     negative = draw(
@@ -123,7 +138,10 @@ def body_is_invalid(case, response=None):
             return True
         sent = case.derive()
         parts = (
-            _multipart_parts(response.request.content, response.request.headers["content-type"])
+            _multipart_parts(
+                response.request.content,
+                response.request.headers.get("content-type", case.media_type),
+            )
             if case.media_type == "multipart/form-data"
             else []
         )
@@ -246,7 +264,7 @@ class PinnedDefectError(AssertionError):
     """Only this exception is expected by a dedicated strict defect pin."""
 
 
-def check_case(case, client, *, invalid_body=False, known=(), pin=(), prepare=None):
+def check_case(case, client, *, known=(), pin=(), prepare=None):
     if prepare is not None:
         prepare(case, client)
     kwargs = case.as_transport_kwargs(base_url="http://testserver")
@@ -296,7 +314,8 @@ def check_case(case, client, *, invalid_body=False, known=(), pin=(), prepare=No
         if missing:
             failures.append(("header-schema", f"Missing declared response headers: {missing}"))
     if (
-        case.media_type == "application/json"
+        case.media_type
+        in {"application/json", "multipart/form-data", "application/x-www-form-urlencoded"}
         and 200 <= response.status_code < 300
         and body_is_invalid(case, response)
     ):
