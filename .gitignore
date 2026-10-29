@@ -122,3 +122,4 @@ node_modules/
 
 .contract-conformance/
 !tests/test_web/contract_conformance/pending.json
+.hypothesis/
