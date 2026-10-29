@@ -150,7 +150,24 @@ def body_is_invalid(case, response=None):
                 sent.body[name] = part.get_payload(decode=True).decode("latin1")
         wire = Response.from_any(response)
         wire.request.body = response.request.content
-        return not openapi_checks._form_body_is_valid_as_sent(wire, sent, case.media_type)
+        body = case.operation.get_body_for_media_type(case.media_type)
+        optional = set(body.optimized_schema.get("properties", {})) - set(
+            body.optimized_schema.get("required", [])
+        )
+        parse_fields = openapi_checks._sent_form_fields
+
+        def form_fields(response, media_type):
+            fields = parse_fields(response, media_type)
+            assert fields is not None
+            return {
+                name: texts
+                for name, texts in fields.items()
+                if name not in optional or any(text != "" for text in texts)
+            }
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(openapi_checks, "_sent_form_fields", form_fields)
+            return not openapi_checks._form_body_is_valid_as_sent(wire, sent, case.media_type)
     if case.body is NOT_SET:
         return any(body.is_required for body in case.operation.body)
     value = case.body
