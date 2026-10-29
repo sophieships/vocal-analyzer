@@ -13,7 +13,7 @@ from typing import Annotated, Final
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
@@ -28,7 +28,11 @@ from vocal_analyzer.web import (
     results_view,
     similarity_trajectory,
 )
-from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
+from vocal_analyzer.web.audio_policy import (
+    AUDIO_RESPONSE_CONTENT,
+    audio_response,
+    require_audio_suffix,
+)
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.errors import (
@@ -37,7 +41,9 @@ from vocal_analyzer.web.errors import (
     CODE_SESSION_DELETE_FAILED,
     CODE_SESSION_READ_FAILED,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 
@@ -179,6 +185,7 @@ def _errored_items(cursor: str | None, limit: int) -> list[dict]:
 @sessions_router.get(
     "/sessions/similarity-trajectory",
     response_model=SimilarityTrajectoryView,
+    responses={404: {"model": ApiErrorEnvelope}},
 )
 async def get_similarity_trajectory(
     reference: str = "earliest",
@@ -194,7 +201,7 @@ async def get_similarity_trajectory(
     return await asyncio.to_thread(similarity_trajectory.build_similarity_trajectory, reference)
 
 
-@sessions_router.get("/sessions/{session_id}")
+@sessions_router.get("/sessions/{session_id}", responses={404: {"model": ApiErrorEnvelope}})
 async def get_session(session_id: str) -> JSONResponse:
     # Intentionally untyped in #398: result is the dynamic analysis blob.
     """Return one completed analyze job through the session view."""
@@ -236,19 +243,39 @@ def _session_audio_response(session_id: str) -> Response:
     return audio_response(job, audio)
 
 
-@sessions_router.get("/sessions/{session_id}/audio")
+@sessions_router.get(
+    "/sessions/{session_id}/audio",
+    responses={
+        404: {"model": ApiErrorEnvelope},
+        200: {"content": AUDIO_RESPONSE_CONTENT},
+    },
+    response_class=FileResponse,
+)
 async def get_session_audio(session_id: str) -> Response:
     """Serve the persisted audio file for a saved session."""
     return _session_audio_response(session_id)
 
 
-@sessions_router.head("/sessions/{session_id}/audio")
+@sessions_router.head(
+    "/sessions/{session_id}/audio",
+    responses={
+        404: {"model": ApiErrorEnvelope},
+        200: {"content": AUDIO_RESPONSE_CONTENT},
+    },
+    response_class=FileResponse,
+)
 async def head_session_audio(session_id: str) -> Response:
     """Check whether persisted session audio is available for download."""
     return _session_audio_response(session_id)
 
 
-@sessions_router.post("/sessions/{session_id}/jobs")
+@sessions_router.post(
+    "/sessions/{session_id}/jobs",
+    responses={
+        **WRITE_GUARD_RESPONSES,
+        404: {"model": ApiErrorEnvelope},
+    },
+)
 async def rerun_session(
     session_id: str,
     settings: Annotated[AnalysisSettings, Depends(jobs_api._analysis_settings_form)],
@@ -317,7 +344,14 @@ async def rerun_session(
     return JSONResponse({"job_id": job_id})
 
 
-@sessions_router.delete("/sessions/{session_id}")
+@sessions_router.delete(
+    "/sessions/{session_id}",
+    responses={
+        204: {"description": "Deleted"},
+        **WRITE_GUARD_RESPONSES,
+        404: {"model": ApiErrorEnvelope},
+    },
+)
 async def delete_session(session_id: str) -> Response:
     """Remove a saved session job and its persisted artifacts."""
     session = job_records.load_job_record(session_id, resource="session")

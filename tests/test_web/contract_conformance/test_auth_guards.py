@@ -13,7 +13,7 @@ from tests.test_web.installed_backup_fixture import isolate, seed
 from vocal_analyzer.storage.enrollments import load_enrollment
 from vocal_analyzer.web.app import create_app
 
-from ._harness import PinnedDefectError, check_case, operations, profile
+from ._harness import check_case, operations, profile
 
 OWNS = []
 WRITES = [op for op in operations() if op.method.upper() in {"POST", "PUT", "PATCH", "DELETE"}]
@@ -26,13 +26,6 @@ def guarded(client, monkeypatch):
     monkeypatch.setenv("VOCAL_WEB_SECRET", SECRET)
     with TestClient(create_app()) as secured:
         yield secured
-
-
-def refusal(status, code):
-    def matches(case, response):
-        return response.status_code == status and response.json().get("code") == code
-
-    return [("undeclared-status", matches)]
 
 
 def guarded_case(operation, headers):
@@ -58,33 +51,9 @@ def test_write_guards(guarded, operation, status, code, extra):
         headers["X-Vocal-Auth"] = "wrong-access-key"
     elif code == "cross_site_request":
         headers.update({"X-Vocal-Auth": SECRET, "Origin": "https://other.example"})
-    response = check_case(guarded_case(operation, headers), guarded, known=refusal(status, code))
+    response = check_case(guarded_case(operation, headers), guarded)
     assert response.status_code == status
     assert response.json()["code"] == code
-
-
-@pytest.mark.parametrize("operation", WRITES, ids=lambda op: f"{op.method.upper()} {op.path}")
-@pytest.mark.parametrize("status", [401, 403])
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: write guard responses; #1200",
-)
-def test_pin_write_guard_status(guarded, operation, status):
-    if status == 401:
-        check_case(guarded_case(operation, {}), guarded, pin=refusal(401, "auth_required"))
-    else:
-        with pytest.raises(PinnedDefectError):
-            check_case(
-                guarded_case(operation, {"X-Vocal-Auth": "wrong-access-key"}),
-                guarded,
-                pin=refusal(403, "auth_invalid"),
-            )
-        check_case(
-            guarded_case(operation, {"X-Vocal-Auth": SECRET, "Origin": "https://other.example"}),
-            guarded,
-            pin=refusal(403, "cross_site_request"),
-        )
 
 
 @pytest.mark.parametrize("operation", WRITES, ids=lambda op: f"{op.method.upper()} {op.path}")
@@ -135,31 +104,9 @@ def test_correct_access_key(guarded, operation, monkeypatch, tmp_path):
             kwargs.update(body={"file": archive}, media_type="multipart/form-data")
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        # The jobs-sessions lane owns the dedicated pins for these response declarations.
-        known = [
-            (
-                "undeclared-status",
-                lambda case, response: (
-                    case.operation.path == "/api/v1/jobs/{job_id}/analyze"
-                    and response.status_code == 202
-                    and response.json() == {"job_id": kwargs["path_parameters"]["job_id"]}
-                ),
-            ),
-            (
-                "undeclared-status",
-                lambda case, response: (
-                    case.operation.path
-                    in {"/api/v1/sessions/{session_id}", "/api/v1/references/{name}"}
-                    and case.operation.method.upper() == "DELETE"
-                    and response.status_code == 204
-                    and response.content == b""
-                ),
-            ),
-        ]
         response = check_case(
             operation.Case(**kwargs),
             guarded,
-            known=known,
             file_names={"file": "voice.wav"}
             if path in {"/api/v1/jobs", "/api/v1/references"}
             else None,

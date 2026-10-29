@@ -39,20 +39,6 @@ def identifiers(operation):
     return {"run_id": (real, MISSING_ID)}
 
 
-def missing_run(case, response):
-    return (
-        response.status_code == 404
-        and response.json().get("code") == "run_not_found"
-        and (
-            (case.path_parameters or {}).get("run_id") == MISSING_ID
-            or (case.query or {}).get("run_ids") == MISSING_ID
-        )
-    )
-
-
-MISSING = [("undeclared-status", missing_run)]
-
-
 @pytest.mark.parametrize("operation", OPS, ids=lambda op: op.path)
 @profile
 @given(data=st.data())
@@ -102,19 +88,7 @@ def test_identifier_boundaries(client, operation, value):
 @profile
 @given(data=st.data())
 def test_missing_identifier(client, operation, data):
-    check_case(
-        data.draw(cases(operation, identifiers(operation), missing=True)), client, known=MISSING
-    )
-
-
-@pytest.mark.parametrize("operation", PATH_OPS, ids=lambda op: op.path)
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: missing run returns 404; #1200",
-)
-def test_pin_missing_run(client, operation):
-    check_case(operation.Case(path_parameters={"run_id": MISSING_ID}), client, pin=MISSING)
+    check_case(data.draw(cases(operation, identifiers(operation), missing=True)), client)
 
 
 def compare_case(run_id):
@@ -135,20 +109,11 @@ def test_seeded_comparison(client, metric, entry):
     check_case(case, client)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: missing compared run is 404; #1200",
-)
-def test_pin_missing_compared_run(client):
-    check_case(compare_case(MISSING_ID), client, pin=MISSING)
-
-
 def corrupt_run(case, response):
     return response.status_code == 500 and response.json().get("code") == "benchmark_run_corrupt"
 
 
-CORRUPT = [("server-error", corrupt_run), ("undeclared-status", corrupt_run)]
+CORRUPT = [("server-error", corrupt_run)]
 CORRUPT_ARTIFACTS = [
     ("/runs/{run_id}", "metadata.json"),
     ("/runs/{run_id}/results", "results.json"),

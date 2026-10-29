@@ -53,49 +53,15 @@ def _op(method, path):
     return next(op for op in OPS if op.method.upper() == method and op.path == path)
 
 
-def _error(status, code):
-    def matches(case, response):
-        key = (case.operation.method.upper(), case.operation.path)
-        affected = {
-            "job_not_found": [pair for pair in OWNS if "{job_id}" in pair[1]],
-            "session_not_found": [pair for pair in OWNS if "{session_id}" in pair[1]],
-            "job_not_held": [("POST", "/api/v1/jobs/{job_id}/analyze")],
-            "reference_not_found": [("GET", "/api/v1/sessions/similarity-trajectory")],
-            "session_read_failed": [("GET", "/api/v1/sessions")],
-            "upload_too_large": [("POST", "/api/v1/jobs")],
-        }
-        return (
-            key in affected[code]
-            and response.status_code == status
-            and response.headers.get("x-contract-api-error") == code
-        )
-
-    return matches
-
-
-MEDIA_OPERATIONS = [
-    ("GET", "/api/v1/jobs/{job_id}/audio"),
-    ("GET", "/api/v1/jobs/{job_id}/events"),
-    ("GET", "/api/v1/sessions/{session_id}/audio"),
-    ("HEAD", "/api/v1/sessions/{session_id}/audio"),
-]
-
-
-def _media(case, response):
-    key = (case.operation.method.upper(), case.operation.path)
-    expected = "text/event-stream" if key[1].endswith("/events") else "audio/wav"
-    return (
-        key in MEDIA_OPERATIONS
-        and response.status_code == 200
-        and response.headers.get("content-type", "").split(";")[0] == expected
-    )
-
-
 def _bad_cursor(case, response):
     if case.operation.path != "/api/v1/sessions":
         return False
     cursor = response.request.url.params.get("cursor")
-    if not cursor or not _error(500, "session_read_failed")(case, response):
+    if (
+        not cursor
+        or response.status_code != 500
+        or response.headers.get("x-contract-api-error") != "session_read_failed"
+    ):
         return False
     try:
         decode_cursor(cursor)
@@ -104,33 +70,7 @@ def _bad_cursor(case, response):
     return False
 
 
-def _deleted(case, response):
-    return (case.operation.method.upper(), case.operation.path) == (
-        "DELETE",
-        "/api/v1/sessions/{session_id}",
-    ) and response.status_code == 204
-
-
-def _accepted_submission(case, response):
-    return (
-        case.operation.method.upper() == "POST"
-        and case.operation.path == "/api/v1/jobs/{job_id}/analyze"
-        and response.status_code == 202
-        and "job_id" in response.json()
-    )
-
-
-KNOWN = [
-    ("server-error", _bad_cursor),
-    ("undeclared-status", _bad_cursor),
-    ("undeclared-status", _error(404, "job_not_found")),
-    ("undeclared-status", _error(404, "session_not_found")),
-    ("undeclared-status", _error(409, "job_not_held")),
-    ("undeclared-status", _error(404, "reference_not_found")),
-    ("undeclared-status", _accepted_submission),
-    ("undeclared-status", _deleted),
-    ("content-type", _media),
-]
+KNOWN = [("server-error", _bad_cursor)]
 
 
 @pytest.fixture
@@ -192,66 +132,6 @@ def test_missing_identifier(client, world, operation, data):
     check_case(data.draw(cases(operation, world, missing=True)), client, known=KNOWN)
 
 
-@pytest.mark.parametrize("operation", PATH_OPS, ids=lambda op: f"{op.method} {op.path}")
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: missing identifier returns 404; #1200",
-)
-def test_pin_missing_identifier(client, world, operation):
-    case = operation.Case(
-        path_parameters={
-            parameter.name: world[parameter.name][1] for parameter in operation.path_parameters
-        },
-    )
-    if operation.body:
-        case.body, case.media_type = {}, "application/x-www-form-urlencoded"
-    check_case(
-        case,
-        client,
-        pin=[
-            ("undeclared-status", _error(404, "job_not_found")),
-            ("undeclared-status", _error(404, "session_not_found")),
-        ],
-    )
-
-
-@pytest.mark.parametrize("method,path", MEDIA_OPERATIONS)
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance content-type: binary and event responses declare JSON; #1207",
-)
-def test_pin_media_type(client, world, method, path):
-    op = _op(method, path)
-    case = op.Case(path_parameters={p.name: world[p.name][0] for p in op.path_parameters})
-    check_case(case, client, pin=[("content-type", _media)])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: completed job cannot submit again (409); #1200",
-)
-def test_pin_completed_submission(client, world):
-    case = _op("POST", "/api/v1/jobs/{job_id}/analyze").Case(
-        path_parameters={"job_id": world["job_id"][0]},
-    )
-    check_case(case, client, pin=[("undeclared-status", _error(409, "job_not_held"))])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: held job submission returns 202; #1200",
-)
-def test_pin_held_submission(client, world):
-    job_id = uuid4().hex
-    _seed_job(job_id, status="held")
-    case = _op("POST", "/api/v1/jobs/{job_id}/analyze").Case(path_parameters={"job_id": job_id})
-    check_case(case, client, pin=[("undeclared-status", _accepted_submission)])
-
-
 def test_terminal_stream_is_bounded(client, world):
     with client.stream("GET", f"/api/v1/jobs/{world['job_id'][0]}/events", timeout=2) as response:
         lines = iter(response.iter_lines())
@@ -296,37 +176,11 @@ def test_real_session_response(real_session, path):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: successful deletion returns 204; #1200",
-)
-def test_pin_delete_status(client, world):
-    case = _op("DELETE", "/api/v1/sessions/{session_id}").Case(
-        path_parameters={"session_id": world["session_id"][0]},
-    )
-    check_case(case, client, pin=[("undeclared-status", _deleted)])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: absent speaker reference returns 404; #1200",
-)
-def test_pin_missing_trajectory_reference(client, world):
-    case = _op("GET", "/api/v1/sessions/similarity-trajectory").Case(
-        query={"reference": "contract-absent-reference"},
-    )
-    check_case(case, client, pin=[("undeclared-status", _error(404, "reference_not_found"))])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
     reason="contract-conformance server-error: malformed pagination cursor returns500; #1202",
 )
 def test_pin_invalid_cursor(client, world):
     case = _op("GET", "/api/v1/sessions").Case(query={"cursor": "0"})
-    check_case(
-        case, client, pin=[("server-error", _bad_cursor), ("undeclared-status", _bad_cursor)]
-    )
+    check_case(case, client, pin=[("server-error", _bad_cursor)])
 
 
 @pytest.mark.parametrize(
@@ -338,22 +192,3 @@ def test_upload_filename_boundaries(client, world, filename):
         media_type="multipart/form-data",
     )
     check_case(case, client, file_names={"file": filename})
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: oversized upload returns413; #1200",
-)
-def test_pin_upload_size_limit(client, world, monkeypatch):
-    monkeypatch.setattr("vocal_analyzer.web.uploads.UPLOAD_SIZE_LIMIT_BYTES", 4)
-    case = _op("POST", "/api/v1/jobs").Case(
-        body={"file": "12345"},
-        media_type="multipart/form-data",
-    )
-    check_case(
-        case,
-        client,
-        file_names={"file": "voice.wav"},
-        pin=[("undeclared-status", _error(413, "upload_too_large"))],
-    )

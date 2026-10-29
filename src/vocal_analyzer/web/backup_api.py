@@ -73,7 +73,9 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_HISTORY_UNREADABLE,
     CODE_RESTORE_UNDO_UNAVAILABLE,
     CODE_UPLOAD_TOO_LARGE,
+    WRITE_GUARD_RESPONSES,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
@@ -329,7 +331,7 @@ class _StagedFileResponse(StreamingResponse):
 @backup_router.get(
     "/backup",
     response_class=StreamingResponse,
-    responses={200: {"content": {BACKUP_MEDIA_TYPE: {}}}},
+    responses={200: {"content": {BACKUP_MEDIA_TYPE: {}}}, 409: {"model": ApiErrorEnvelope}},
 )
 async def export_backup() -> StreamingResponse:
     """Download every saved session, unfinished analysis, preference and setting as one
@@ -383,7 +385,16 @@ def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
         ) from exc
 
 
-@backup_router.post("/backup/restore", response_model=RestoreSummaryView)
+@backup_router.post(
+    "/backup/restore",
+    response_model=RestoreSummaryView,
+    responses={
+        400: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
+        409: {"model": ApiErrorEnvelope},
+        413: {"model": ApiErrorEnvelope},
+    },
+)
 async def restore_backup(
     file: UploadFile, dry_run: bool = False, duplicates: Literal["skip", "refuse"] = "skip"
 ) -> dict[str, Any]:
@@ -424,7 +435,15 @@ def _undo() -> dict[str, Any]:
         ) from exc
 
 
-@backup_router.post("/backup/restore/undo", response_model=RestoreUndoView)
+@backup_router.post(
+    "/backup/restore/undo",
+    response_model=RestoreUndoView,
+    responses={
+        **WRITE_GUARD_RESPONSES,
+        404: {"model": ApiErrorEnvelope},
+        409: {"model": ApiErrorEnvelope},
+    },
+)
 async def undo_restore() -> dict[str, Any]:
     """Undo the last restore: remove what it added and put preferences and settings back
     as they were. A settings file changed since the restore is kept and named in ``kept``.

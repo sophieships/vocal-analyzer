@@ -32,6 +32,7 @@ from vocal_analyzer.web.errors import (
     CODE_UNKNOWN_METRIC,
     CODE_VALIDATION_FAILED,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 
@@ -207,7 +208,7 @@ def get_perf_history(
     return JSONResponse({"records": records_out, "total": total})
 
 
-@benchmark_router.get("/runs/{run_id}")
+@benchmark_router.get("/runs/{run_id}", responses={404: {"model": ApiErrorEnvelope}})
 def get_run_detail(run_id: str) -> JSONResponse:
     """Return metadata and summary for a single benchmark run."""
     _require_valid_run_id(run_id)
@@ -264,7 +265,7 @@ _KEY_METRICS = [
 ]
 
 
-@benchmark_router.get("/runs/{run_id}/results")
+@benchmark_router.get("/runs/{run_id}/results", responses={404: {"model": ApiErrorEnvelope}})
 def get_run_results(
     run_id: str,
     entry_id: str | None = Query(None),
@@ -409,7 +410,7 @@ def get_run_results(
     return JSONResponse(response)
 
 
-@benchmark_router.get("/compare")
+@benchmark_router.get("/compare", responses={404: {"model": ApiErrorEnvelope}})
 def get_compare(
     metric: str = Query(...),
     run_ids: str = Query(...),
@@ -499,7 +500,7 @@ def get_compare(
     )
 
 
-@benchmark_router.get("/perf/runs/{run_id}")
+@benchmark_router.get("/perf/runs/{run_id}", responses={404: {"model": ApiErrorEnvelope}})
 def get_perf_run_detail(run_id: str) -> JSONResponse:
     """Return full performance benchmark results for a single run."""
     _require_valid_run_id(run_id)

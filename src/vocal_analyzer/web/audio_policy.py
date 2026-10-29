@@ -24,6 +24,11 @@ AUDIO_MEDIA_TYPES = {
     ".m4a": "audio/mp4",
 }
 
+AUDIO_RESPONSE_CONTENT = {
+    media_type: {"schema": {"type": "string", "format": "binary"}}
+    for media_type in {*AUDIO_MEDIA_TYPES.values(), "application/octet-stream"}
+}
+
 
 class AudioFileResponse(FileResponse):
     """Keep audio security headers on Starlette's fresh range-error responses."""

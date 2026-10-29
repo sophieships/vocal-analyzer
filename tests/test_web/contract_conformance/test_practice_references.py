@@ -38,32 +38,6 @@ def op(method, path):
     return OPS[method, path]
 
 
-def api_status(status, code):
-    return lambda _case, response: (
-        response.status_code == status and response.json().get("code") == code
-    )
-
-
-def malformed_json(case, response):
-    return (
-        case.operation.method == "post"
-        and case.operation.path == PRACTICE
-        and response.status_code == 400
-        and response.json().get("code") == "http_error"
-        and response.json().get("message") == "There was an error parsing the body"
-    )
-
-
-def malformed_multipart(case, response):
-    return (
-        case.operation.method == "post"
-        and case.operation.path == REFERENCES
-        and response.status_code == 400
-        and response.json().get("code") == "http_error"
-        and response.json().get("message") == "Invalid multipart data."
-    )
-
-
 def overlong_upload_filename(case, response):
     if (
         case.operation.method != "post"
@@ -99,26 +73,7 @@ def practice_numeric_coercion(case, response):
     return body_is_invalid(case) and not body_is_invalid(corrected)
 
 
-KNOWN = {
-    ("DELETE", PRACTICE + "/{record_id}"): [
-        ("undeclared-status", api_status(404, "practice_record_not_found"))
-    ],
-    ("POST", PRACTICE): [
-        ("undeclared-status", malformed_json),
-        ("accepts-invalid", practice_numeric_coercion),
-        ("undeclared-status", api_status(409, "practice_record_conflict")),
-        ("undeclared-status", api_status(409, "practice_record_deleted")),
-        ("undeclared-status", lambda _c, r: r.status_code == 200 and "id" in r.json()),
-    ],
-    ("POST", REFERENCES): [
-        ("undeclared-status", api_status(503, "neural_unavailable")),
-        ("undeclared-status", malformed_multipart),
-    ],
-    ("DELETE", REFERENCES + "/{name}"): [
-        ("undeclared-status", api_status(404, "reference_not_found")),
-        ("undeclared-status", lambda _c, r: r.status_code == 204 and not r.content),
-    ],
-}
+KNOWN = [("accepts-invalid", practice_numeric_coercion)]
 
 
 @pytest.fixture(autouse=True)
@@ -142,7 +97,7 @@ def test_list_inside_schema(client, path, data):
 @profile
 @given(data=st.data())
 def test_practice_create_inside_schema(client, data):
-    check_case(data.draw(cases(op("POST", PRACTICE))), client, known=KNOWN["POST", PRACTICE])
+    check_case(data.draw(cases(op("POST", PRACTICE))), client, known=KNOWN)
 
 
 @profile
@@ -151,7 +106,7 @@ def test_practice_create_outside_schema(client, data):
     check_case(
         data.draw(cases(op("POST", PRACTICE), invalid_body=True)),
         client,
-        known=KNOWN["POST", PRACTICE],
+        known=KNOWN,
     )
 
 
@@ -162,7 +117,6 @@ def test_reference_create_generated(client, data, invalid):
     check_case(
         data.draw(cases(op("POST", REFERENCES), invalid_body=invalid)),
         client,
-        known=KNOWN["POST", REFERENCES],
         file_names={"file": "voice.wav"},
     )
 
@@ -214,7 +168,7 @@ def test_practice_delete_generated(client, missing, data):
             missing=missing,
         )
     )
-    check_case(case, client, known=KNOWN["DELETE", PRACTICE + "/{record_id}"])
+    check_case(case, client)
 
 
 @pytest.mark.parametrize("missing", [False, True])
@@ -239,7 +193,7 @@ def test_reference_delete_generated(client, enrolled, missing, data):
             op("DELETE", REFERENCES + "/{name}"), identifier_choices(name=enrolled), missing=missing
         )
     )
-    check_case(case, client, known=KNOWN["DELETE", REFERENCES + "/{name}"])
+    check_case(case, client)
 
 
 @pytest.mark.parametrize("name", [".", "..", "bad\\name", "a\x00b", "x" * 65, "x" * 1000])
@@ -263,7 +217,6 @@ def test_practice_identifier_boundaries(client, record_id):
             path_parameters={"record_id": quote(record_id, safe="")}
         ),
         client,
-        known=KNOWN["DELETE", PRACTICE + "/{record_id}"],
     )
 
 
@@ -281,140 +234,6 @@ def test_practice_identifier_boundaries(client, record_id):
 def test_practice_body_boundaries(client, field, value):
     check_case(
         practice_case({"record_id": str(uuid4()), "duration_seconds": 1, field: value}), client
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: 404; #1200",
-)
-def test_pin_practice_delete_missing(client):
-    check_case(
-        op("DELETE", PRACTICE + "/{record_id}").Case(path_parameters={"record_id": str(uuid4())}),
-        client,
-        pin=[("undeclared-status", api_status(404, "practice_record_not_found"))],
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: practice retry returns200; #1200",
-)
-def test_pin_practice_retry(client):
-    body = create_take(client)
-    check_case(
-        practice_case(body),
-        client,
-        pin=[("undeclared-status", lambda _c, r: r.status_code == 200 and "id" in r.json())],
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: conflicting/deleted take returns409; #1200",
-)
-def test_pin_practice_conflict(client):
-    body = create_take(client)
-    conflict = check_case(
-        practice_case({**body, "duration_seconds": 2}),
-        client,
-        known=[("undeclared-status", api_status(409, "practice_record_conflict"))],
-    )
-    assert conflict.status_code == 409
-    assert conflict.json()["code"] == "practice_record_conflict"
-    check_case(
-        op("DELETE", PRACTICE + "/{record_id}").Case(
-            path_parameters={"record_id": body["record_id"]}
-        ),
-        client,
-    )
-    check_case(
-        practice_case(body),
-        client,
-        pin=[("undeclared-status", api_status(409, "practice_record_deleted"))],
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: neural 503; #1200",
-)
-def test_pin_reference_neural_unavailable(client):
-    case = reference_case()
-    check_case(
-        case,
-        client,
-        pin=[("undeclared-status", api_status(503, "neural_unavailable"))],
-        file_names={"file": "voice.wav"},
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: duplicate 409; #1200",
-)
-def test_pin_reference_duplicate(client, enrolled):
-    check_case(
-        reference_case(enrolled),
-        client,
-        pin=[("undeclared-status", api_status(409, "reference_exists"))],
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: reference 404; #1200",
-)
-def test_pin_reference_missing(client):
-    check_case(
-        op("DELETE", REFERENCES + "/{name}").Case(path_parameters={"name": str(uuid4())}),
-        client,
-        pin=[("undeclared-status", api_status(404, "reference_not_found"))],
-    )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: delete 204; #1200",
-)
-def test_pin_reference_delete(client, enrolled):
-    check_case(
-        op("DELETE", REFERENCES + "/{name}").Case(path_parameters={"name": enrolled}),
-        client,
-        pin=[("undeclared-status", lambda _c, r: r.status_code == 204 and not r.content)],
-    )
-
-
-@pytest.mark.parametrize(
-    "method,path",
-    [
-        ("GET", PRACTICE),
-        ("POST", PRACTICE),
-        ("DELETE", PRACTICE + "/{record_id}"),
-    ],
-)
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: history 503; #1200",
-)
-def test_pin_unreadable_practice_history(client, tmp_path, method, path):
-    (tmp_path / "practice_records.json").write_bytes(b"[\xff]")
-    if method == "POST":
-        case = practice_case({"record_id": str(uuid4()), "duration_seconds": 1})
-    else:
-        case = op(method, path).Case(
-            path_parameters={"record_id": str(uuid4())} if method == "DELETE" else {}
-        )
-    check_case(
-        case, client, pin=[("undeclared-status", api_status(503, "practice_history_unreadable"))]
     )
 
 
@@ -453,26 +272,9 @@ def test_seeded_lists(client, enrolled):
         assert response.json()["items" if path == PRACTICE else "references"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: upload 413; #1200",
-)
-def test_pin_reference_upload_limit(client, monkeypatch):
-    monkeypatch.setattr("vocal_analyzer.web.uploads.UPLOAD_SIZE_LIMIT_BYTES", 4)
-    check_case(
-        reference_case(),
-        client,
-        pin=[("undeclared-status", api_status(413, "upload_too_large"))],
-        file_names={"file": "voice.wav"},
-    )
-
-
 @pytest.mark.parametrize("filename", ["bad\x00.wav", "x" * 251 + ".wav"])
 def test_reference_upload_filename_boundaries(client, filename):
-    check_case(
-        reference_case(), client, file_names={"file": filename}, known=KNOWN["POST", REFERENCES]
-    )
+    check_case(reference_case(), client, file_names={"file": filename})
 
 
 @pytest.mark.parametrize(
@@ -485,16 +287,6 @@ def test_practice_required_fields(client, body):
 @pytest.mark.xfail(
     strict=True,
     raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: malformed JSON returns400; #1200",
-)
-def test_pin_practice_malformed_json(client):
-    case = op("POST", PRACTICE).Case(body=b"\x80", media_type="application/json")
-    check_case(case, client, pin=[("undeclared-status", malformed_json)])
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
     reason="contract-conformance server-error: 256-byte upload filename returns500; #1209",
 )
 def test_pin_reference_overlong_upload_filename(client):
@@ -502,18 +294,5 @@ def test_pin_reference_overlong_upload_filename(client):
         reference_case(),
         client,
         file_names={"file": "x" * 252 + ".wav"},
-        pin=[
-            ("server-error", overlong_upload_filename),
-            ("undeclared-status", overlong_upload_filename),
-        ],
+        pin=[("server-error", overlong_upload_filename)],
     )
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=PinnedDefectError,
-    reason="contract-conformance undeclared-status: malformed multipart returns400; #1200",
-)
-def test_pin_reference_malformed_multipart(client):
-    case = op("POST", REFERENCES).Case(body=[], media_type="multipart/form-data")
-    check_case(case, client, pin=[("undeclared-status", malformed_multipart)])

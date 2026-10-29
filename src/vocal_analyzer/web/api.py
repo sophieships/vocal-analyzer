@@ -37,7 +37,9 @@ from vocal_analyzer.web.errors import (
     CODE_PREFERENCES_CONFLICT,
     CODE_PREFERENCES_SAVE_FAILED,
     CODE_PREFERENCES_VALIDATION,
+    WRITE_GUARD_RESPONSES,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
@@ -76,7 +78,7 @@ async def auth_status(request: Request) -> JSONResponse:
     return JSONResponse({"required": secret is not None})
 
 
-@router.post("/auth/check")
+@router.post("/auth/check", responses=WRITE_GUARD_RESPONSES)
 async def auth_check() -> JSONResponse:
     """Authenticated no-op for verifying a stored access key.
 
@@ -216,7 +218,14 @@ async def get_config() -> AppConfigView:
     return config_view_response(load_config())
 
 
-@router.put("/config", response_model=AppConfigView)
+@router.put(
+    "/config",
+    response_model=AppConfigView,
+    responses={
+        400: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
+    },
+)
 async def update_config(update: ConfigUpdate) -> AppConfigView:
     """Persist user defaults shared by the CLI and dashboard."""
     try:
@@ -257,7 +266,14 @@ async def get_preferences() -> JSONResponse:
     return JSONResponse(prefs.to_dict(), headers={"ETag": preferences_etag(prefs)})
 
 
-@router.patch("/preferences")
+@router.patch(
+    "/preferences",
+    responses={
+        400: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
+        409: {"model": ApiErrorEnvelope},
+    },
+)
 async def update_preferences(
     patch: PreferencesPatch,
     if_match: Annotated[str | None, Header()] = None,

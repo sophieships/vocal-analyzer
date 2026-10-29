@@ -27,7 +27,9 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_RECORD_NOT_FOUND,
     CODE_PRACTICE_SAVE_FAILED,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
 )
 from vocal_analyzer.web.practice_records import (
@@ -43,7 +45,11 @@ practice_router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
-@practice_router.get("/practice-records", response_model=PracticeRecordList)
+@practice_router.get(
+    "/practice-records",
+    response_model=PracticeRecordList,
+    responses={503: {"model": ApiErrorEnvelope}},
+)
 async def list_practice_records() -> PracticeRecordList:
     """List lightweight practice records (newest first) for Home's progress, and
     the ids of deleted records. A former practice file that cannot be imported
@@ -71,7 +77,18 @@ def _list_practice_records_sync() -> PracticeRecordList:
     )
 
 
-@practice_router.post("/practice-records", response_model=PracticeRecordView, status_code=201)
+@practice_router.post(
+    "/practice-records",
+    response_model=PracticeRecordView,
+    status_code=201,
+    responses={
+        200: {"model": PracticeRecordView, "description": "Previously saved practice record"},
+        400: {"model": ApiErrorEnvelope},
+        **WRITE_GUARD_RESPONSES,
+        409: {"model": ApiErrorEnvelope},
+        503: {"model": ApiErrorEnvelope},
+    },
+)
 async def create_practice_record(
     record: PracticeRecordCreate, response: Response
 ) -> PracticeRecordView:
@@ -162,7 +179,15 @@ async def create_practice_record(
     return PracticeRecordView.from_domain(saved, analysis)
 
 
-@practice_router.delete("/practice-records/{record_id}", status_code=204)
+@practice_router.delete(
+    "/practice-records/{record_id}",
+    status_code=204,
+    responses={
+        **WRITE_GUARD_RESPONSES,
+        404: {"model": ApiErrorEnvelope},
+        503: {"model": ApiErrorEnvelope},
+    },
+)
 async def delete_practice_record_endpoint(record_id: str) -> Response:
     """Remove one practice record from the log.
 

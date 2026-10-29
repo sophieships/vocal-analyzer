@@ -15,11 +15,15 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
-from starlette.responses import Response
+from starlette.responses import FileResponse, Response
 
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web import analysis_runtime, job_maintenance, job_records, uploads
-from vocal_analyzer.web.audio_policy import audio_response, require_audio_suffix
+from vocal_analyzer.web.audio_policy import (
+    AUDIO_RESPONSE_CONTENT,
+    audio_response,
+    require_audio_suffix,
+)
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.take_context import RecordId
 from vocal_analyzer.web.errors import (
@@ -31,7 +35,9 @@ from vocal_analyzer.web.errors import (
     CODE_NO_FILE_PROVIDED,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
+    WRITE_GUARD_RESPONSES,
     ApiError,
+    ApiErrorEnvelope,
     RaisedApiError,
     format_pydantic_message,
 )
@@ -98,7 +104,13 @@ def _analysis_settings_form(
         ) from exc
 
 
-@jobs_router.post("/jobs")
+@jobs_router.post(
+    "/jobs",
+    responses={
+        **WRITE_GUARD_RESPONSES,
+        413: {"model": ApiErrorEnvelope},
+    },
+)
 async def upload_audio(
     file: UploadFile,
     settings: Annotated[AnalysisSettings, Depends(_analysis_settings_form)],
@@ -200,7 +212,7 @@ async def upload_audio(
     return JSONResponse({"job_id": job_id})
 
 
-@jobs_router.get("/jobs/{job_id}")
+@jobs_router.get("/jobs/{job_id}", responses={404: {"model": ApiErrorEnvelope}})
 async def get_job(job_id: str) -> JSONResponse:
     # Intentionally untyped in #398: completed jobs carry the dynamic analysis
     # result blob under "result", so a static response DTO would be false.
@@ -251,7 +263,14 @@ def _format_sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
 
 
-@jobs_router.get("/jobs/{job_id}/events")
+@jobs_router.get(
+    "/jobs/{job_id}/events",
+    responses={
+        404: {"model": ApiErrorEnvelope},
+        200: {"content": {"text/event-stream": {}}},
+    },
+    response_class=StreamingResponse,
+)
 async def job_events(job_id: str) -> Response:
     # SSE and file responses are transports rather than JSON response models.
     """Stream job progress events to the dashboard via Server-Sent Events."""
@@ -327,7 +346,14 @@ async def job_events(job_id: str) -> Response:
     return StreamingResponse(_iter_events(), media_type="text/event-stream")
 
 
-@jobs_router.get("/jobs/{job_id}/audio")
+@jobs_router.get(
+    "/jobs/{job_id}/audio",
+    responses={
+        404: {"model": ApiErrorEnvelope},
+        200: {"content": AUDIO_RESPONSE_CONTENT},
+    },
+    response_class=FileResponse,
+)
 async def get_audio(job_id: str) -> Response:
     """Serve the uploaded audio file back for playback."""
     job_maintenance.expire_jobs()
@@ -349,7 +375,26 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sha256"})
 
 
-@jobs_router.post("/jobs/{job_id}/analyze")
+@jobs_router.post(
+    "/jobs/{job_id}/analyze",
+    responses={
+        202: {
+            "description": "Analysis submitted",
+            "content": {
+                "application/json": {
+                    "schema": {
+                        "type": "object",
+                        "properties": {"job_id": {"type": "string"}},
+                        "required": ["job_id"],
+                    }
+                }
+            },
+        },
+        **WRITE_GUARD_RESPONSES,
+        404: {"model": ApiErrorEnvelope},
+        409: {"model": ApiErrorEnvelope},
+    },
+)
 async def analyze_held_job(job_id: str) -> JSONResponse:
     """Submit analysis for a held realtime take or retry an errored analysis.
 
