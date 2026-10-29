@@ -1,10 +1,1 @@
-{
-  "GET /api/v1/config": "settings",
-  "GET /api/v1/exercises": "settings",
-  "GET /api/v1/preferences": "settings",
-  "GET /api/v1/profiles": "settings",
-  "GET /api/v1/targets": "settings",
-  "GET /api/v1/ui/catalog": "settings",
-  "PATCH /api/v1/preferences": "settings",
-  "PUT /api/v1/config": "settings"
-}
+{}
