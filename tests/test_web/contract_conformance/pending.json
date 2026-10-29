@@ -2,7 +2,6 @@
   "DELETE /api/v1/practice-records/{record_id}": "practice-references",
   "DELETE /api/v1/references/{name}": "practice-references",
   "GET /api/v1/auth": "auth-health",
-  "GET /api/v1/backup": "backup",
   "GET /api/v1/benchmarks/compare": "benchmarks",
   "GET /api/v1/benchmarks/history": "benchmarks",
   "GET /api/v1/benchmarks/perf/history": "benchmarks",
@@ -20,8 +19,6 @@
   "GET /api/v1/targets": "settings",
   "PATCH /api/v1/preferences": "settings",
   "POST /api/v1/auth/check": "auth-health",
-  "POST /api/v1/backup/restore": "backup",
-  "POST /api/v1/backup/restore/undo": "backup",
   "POST /api/v1/practice-records": "practice-references",
   "POST /api/v1/references": "practice-references",
   "PUT /api/v1/config": "settings"
