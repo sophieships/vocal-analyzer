@@ -7,7 +7,7 @@ import httpx
 import pytest
 from fastapi.responses import JSONResponse
 
-from ._harness import PinnedDefectError, body_is_invalid, check_case, operations
+from ._harness import NOT_SET, PinnedDefectError, body_is_invalid, check_case, operations
 
 
 def operation(method, path):
@@ -127,10 +127,49 @@ def test_form_validity_uses_serialized_fields(media_type, client):
     client.app.router.routes.insert(0, APIRoute("/form", endpoint, methods=["POST"]))
     # Serialization turns the numeric input into the valid declared string.
     check_case(op.Case(body={"value": 60}, media_type=media_type), client)
-    for body in ({}, {"value": 61}):
+    for body in (NOT_SET, None, {}, {"value": 61}):
         with pytest.raises(PinnedDefectError, match="accepts-invalid"):
             check_case(
                 op.Case(body=body, media_type=media_type),
                 client,
                 pin=[("accepts-invalid", lambda *_: True)],
             )
+
+
+@pytest.mark.parametrize("body", [NOT_SET, None, {}], ids=["omitted", "null", "empty-object"])
+def test_optional_form_uses_empty_wire_object(client, body):
+    from contextlib import ExitStack
+
+    from tests.helpers.web_api import _enter_analysis_patches, _FakeAnalysisResult, _seed_job
+
+    session_id = "optional-form-session"
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        _seed_job(session_id, status="done", result=_FakeAnalysisResult().to_dict())
+        case = operation("POST", "/api/v1/sessions/{session_id}/jobs").Case(
+            path_parameters={"session_id": session_id},
+            body=body,
+            media_type="application/x-www-form-urlencoded",
+        )
+        response = check_case(case, client)
+    assert response.status_code == 200
+    assert not response.request.content
+    assert response.json()["job_id"] != session_id
+
+
+def test_audio_file_name_reaches_upload_handler(client):
+    from contextlib import ExitStack
+
+    from tests.helpers.web_api import _enter_analysis_patches
+    from vocal_analyzer.web import analysis_runtime
+
+    case = operation("POST", "/api/v1/jobs").Case(
+        body={"file": b"RIFF....WAVE"},
+        media_type="multipart/form-data",
+    )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        response = check_case(case, client, file_names={"file": "voice.wav"})
+    assert response.status_code == 200
+    job = analysis_runtime._get_job_store().get(response.json()["job_id"])
+    assert job.filename == "voice.wav"

@@ -134,9 +134,8 @@ def body_is_invalid(case, response=None):
         "multipart/form-data",
         "application/x-www-form-urlencoded",
     }:
-        if not isinstance(case.body, dict):
-            return True
         sent = case.derive()
+        sent.body = {}
         parts = (
             _multipart_parts(
                 response.request.content,
@@ -146,12 +145,12 @@ def body_is_invalid(case, response=None):
             else []
         )
         for part in parts:
-            if part.get_filename() is not None:
+            if part.get_filename() is not None or "content-type" in part:
                 name = part.get_param("name", header="content-disposition")
                 sent.body[name] = part.get_payload(decode=True).decode("latin1")
-        return not openapi_checks._form_body_is_valid_as_sent(
-            Response.from_any(response), sent, case.media_type
-        )
+        wire = Response.from_any(response)
+        wire.request.body = response.request.content
+        return not openapi_checks._form_body_is_valid_as_sent(wire, sent, case.media_type)
     if case.body is NOT_SET:
         return any(body.is_required for body in case.operation.body)
     value = case.body
@@ -264,14 +263,21 @@ class PinnedDefectError(AssertionError):
     """Only this exception is expected by a dedicated strict defect pin."""
 
 
-def check_case(case, client, *, known=(), pin=(), prepare=None):
+def check_case(case, client, *, known=(), pin=(), prepare=None, file_names=None):
     if prepare is not None:
         prepare(case, client)
     kwargs = case.as_transport_kwargs(base_url="http://testserver")
     if files := kwargs.get("files"):
         # HTTPX cannot encode integer payloads in Schemathesis's Requests-style file tuples.
         kwargs["files"] = [
-            (name, (filename, str(value) if isinstance(value, int) else value, *details))
+            (
+                name,
+                (
+                    file_names[name] if file_names and name in file_names else filename,
+                    str(value) if isinstance(value, int) else value,
+                    *details,
+                ),
+            )
             for name, (filename, value, *details) in files
         ]
     request = client.build_request(**kwargs)
