@@ -119,3 +119,6 @@ node_modules/
 !web/app/application/schema.json
 
 !web/app/application/catalog.json
+
+.contract-conformance/
+!tests/test_web/contract_conformance/pending.json

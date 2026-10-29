@@ -389,3 +389,11 @@ service-verify: ## Verify the running service rejects unauthenticated writes
 .PHONY: bench-sensitivity
 bench-sensitivity: ## Run registered synthetic sensitivity diagnostics (requires published freeze)
 	uv run python -m benchmarks.sensitivity $(SENSITIVITY_ARGS)
+
+CONTRACT_TEST_PATHS ?= tests/test_web/contract_conformance
+.PHONY: test-contract test-contract-sweep
+test-contract: ## Run the reproducible OpenAPI contract regression package
+	CONTRACT_PROFILE=regression uv run pytest -q -rs $(CONTRACT_TEST_PATHS)
+
+test-contract-sweep: ## Explore the OpenAPI contract (CONTRACT_EXAMPLES defaults to 200)
+	CONTRACT_PROFILE=sweep uv run pytest -q -s -rs $(CONTRACT_TEST_PATHS)

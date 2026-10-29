@@ -136,6 +136,9 @@ jobs:
       - name: Install web build dependencies
         run: npm ci
 
+      - name: Time contract regression package
+        run: time make test-contract
+
       - name: Build and type-check frontend
         run: make web-typecheck web-build
 

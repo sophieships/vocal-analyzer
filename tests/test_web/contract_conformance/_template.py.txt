@@ -1,0 +1,59 @@
+"""Copy to test_<lane>.py, replace the operation and seed with the lane's fixtures."""
+
+import pytest
+from hypothesis import given, strategies as st
+from tests.helpers.web_api import _seed_job
+
+from ._harness import (
+    PinnedDefectError, cases, check_case, identifier_choices, operations, profile,
+)
+
+OWNS = [("POST", "/api/v1/jobs/{job_id}/analyze")]
+OPS = [op for op in operations() if (op.method.upper(), op.path) in OWNS]
+
+
+@pytest.fixture
+def ids(client):
+    job_id = "00000000-0000-0000-0000-000000000001"
+    _seed_job(job_id, status="held")
+    return identifier_choices(job_id=job_id)
+
+
+def missing_job(case, response):
+    return response.status_code == 404 and response.json().get("code") == "job_not_found"
+
+
+KNOWN = [("undeclared-status", missing_job)]
+
+
+@pytest.mark.parametrize("operation", OPS)
+@profile
+@given(data=st.data())
+def test_inside_schema(client, operation, ids, data):
+    check_case(data.draw(cases(operation, ids)), client)
+
+
+@pytest.mark.parametrize("operation", OPS)
+@profile
+@given(data=st.data())
+def test_outside_schema(client, operation, ids, data):
+    if not operation.body:
+        pytest.skip("operation has no request body")
+    case = data.draw(cases(operation, ids, invalid_body=True))
+    check_case(case, client, invalid_body=True)
+
+
+@pytest.mark.parametrize("operation", OPS)
+@profile
+@given(data=st.data())
+def test_missing_identifier(client, operation, ids, data):
+    check_case(data.draw(cases(operation, ids, missing=True)), client, known=KNOWN)
+
+
+@pytest.mark.xfail(
+    strict=True, raises=PinnedDefectError,
+    reason="contract-conformance undeclared-status: missing job returns 404; #1200",
+)
+def test_pin_missing_job(client):
+    case = OPS[0].Case(path_parameters={"job_id": "00000000-0000-0000-0000-000000000000"})
+    check_case(case, client, pin=KNOWN)

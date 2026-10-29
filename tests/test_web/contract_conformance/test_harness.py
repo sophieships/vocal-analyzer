@@ -1,0 +1,117 @@
+"""Check serialization and the oracle's distinction between failures and known pins."""
+
+from datetime import timedelta
+
+import httpx
+import pytest
+from fastapi.responses import JSONResponse
+
+from ._harness import PinnedDefectError, body_is_invalid, check_case, operations
+
+
+def operation(method, path):
+    return next(op for op in operations() if op.method.upper() == method and op.path == path)
+
+
+@pytest.mark.parametrize(
+    "status,deliberate,classes",
+    [
+        (503, True, "undeclared-status"),
+        (503, False, "server-error"),
+        (500, True, "server-error"),
+        (500, False, "server-error"),
+    ],
+)
+def test_error_provenance(client, status, deliberate, classes):
+    from vocal_analyzer.web.errors import ApiError, RaisedApiError
+
+    async def endpoint():
+        if deliberate:
+            raise RaisedApiError(
+                ApiError(code="test_unavailable", message="Unavailable", status=status)
+            )
+        return JSONResponse(
+            {"code": "test_unavailable", "message": "Unavailable", "error": "Unavailable"},
+            status_code=status,
+        )
+
+    from fastapi.routing import APIRoute
+
+    client.app.router.routes.insert(0, APIRoute("/api/v1/health", endpoint, methods=["GET"]))
+    case = operation("GET", "/api/v1/health").Case()
+    with pytest.raises(AssertionError, match=classes):
+        check_case(case, client)
+
+
+def test_pins_reject_unrecognized_failure(client):
+    case = operation("GET", "/api/v1/health").Case()
+    with pytest.MonkeyPatch.context() as patch:
+        original = client.send
+
+        def send(request):
+            response = original(request)
+            response.headers["content-type"] = "text/plain"
+            return response
+
+        patch.setattr(client, "send", send)
+        with pytest.raises(AssertionError, match="Unexpected defects") as error:
+            check_case(case, client, pin=[("undeclared-status", lambda *_: True)])
+        assert not isinstance(error.value, PinnedDefectError)
+
+
+@pytest.mark.parametrize("media_type", ["multipart/form-data", "application/x-www-form-urlencoded"])
+def test_form_validity_uses_serialized_fields(media_type):
+    document = {
+        "openapi": "3.1.0",
+        "info": {"title": "Forms", "version": "1"},
+        "paths": {
+            "/form": {
+                "post": {
+                    "requestBody": {
+                        "required": True,
+                        "content": {
+                            media_type: {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["value"],
+                                    "properties": {"value": {"type": "string", "enum": ["60"]}},
+                                }
+                            }
+                        },
+                    },
+                    "responses": {"200": {"description": "OK"}},
+                }
+            }
+        },
+    }
+    import schemathesis
+
+    op = next(
+        result.ok() for result in schemathesis.openapi.from_dict(document).get_all_operations()
+    )
+    case = op.Case(body={"value": 60}, media_type=media_type)
+    with httpx.Client() as transport:
+        kwargs = case.as_transport_kwargs(base_url="http://testserver")
+        if media_type == "multipart/form-data":
+            kwargs["files"] = [
+                (name, (filename, str(value), *details))
+                for name, (filename, value, *details) in kwargs["files"]
+            ]
+        request = transport.build_request(**kwargs)
+        request.read()
+    response = httpx.Response(200, json={}, request=request)
+    response.elapsed = timedelta(0)
+    assert body_is_invalid(case)
+    assert not body_is_invalid(case, response)
+    case.body = {}
+    request = httpx.Request(
+        "POST",
+        "http://testserver/form",
+        headers={
+            "content-type": media_type,
+        },
+        content=b"",
+    )
+    response = httpx.Response(200, request=request)
+    response.elapsed = timedelta(0)
+    assert body_is_invalid(case, response)
