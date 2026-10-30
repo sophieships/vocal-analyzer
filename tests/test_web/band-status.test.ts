@@ -32,12 +32,12 @@ test('a 145-175 pitch band reads 137 and 185 Hz near, 136 and 186 Hz outside', (
   assert.equal(state('pitch', 186, 145, 175, 1), 'out');
 });
 
-test('a narrow 155-165 pitch band keeps its own near zone on each side', () => {
-  // 155 / 1.059463 = 146.30; 165 * 1.059463 = 174.81.
-  assert.equal(state('pitch', 147, 155, 165, 1), 'near');
-  assert.equal(state('pitch', 146, 155, 165, 1), 'out');
-  assert.equal(state('pitch', 174, 155, 165, 1), 'near');
-  assert.equal(state('pitch', 175, 155, 165, 1), 'out');
+test('a narrow 150-160 pitch band keeps its own near zone on each side', () => {
+  // 150 / 1.059463 = 141.58; 160 * 1.059463 = 169.51.
+  assert.equal(state('pitch', 142, 150, 160, 1), 'near');
+  assert.equal(state('pitch', 141, 150, 160, 1), 'out');
+  assert.equal(state('pitch', 169, 150, 160, 1), 'near');
+  assert.equal(state('pitch', 170, 150, 160, 1), 'out');
 });
 
 test('the near reach is never less than twice the tolerance', () => {

@@ -23,7 +23,6 @@ test('a phone held sideways shows the gauge and readout together beside a transp
   await expect(stop).toBeVisible();
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   await expect(page.locator('body > header.va-header')).toBeHidden();
-  await expect(pitch(page).locator('.lg-window')).toHaveText('last 12 s');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
   // The rail runs the full height at the right edge with Stop at mid-height.
   const rail = await transport(page).boundingBox();

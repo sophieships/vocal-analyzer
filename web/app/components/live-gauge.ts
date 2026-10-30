@@ -36,8 +36,6 @@ export interface LiveFrame {
   spread?: Range | null;
   /** The trace as an SVG path in the plot's 0–100 box, from the host's trace samples. */
   trace: string;
-  /** What the trace covers: "last 8 s", or the elapsed time captured for a contour. */
-  window: string;
   /** A moving contour's tolerance ribbon and dashed centre line in the plot's 0–100 box; inside while the voice is on it. */
   ribbon?: { area: string; centre: string; inside: boolean } | null;
   /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
@@ -49,7 +47,7 @@ export interface LiveGauge {
   setScale(scale: LiveScale): void;
   render(frame: LiveFrame): void;
   /** A silent frame mid-take: the trace moves on, the number and the pill hold, dimmed. */
-  unvoiced(frame: Pick<LiveFrame, 'trace' | 'window'>): void;
+  unvoiced(frame: Pick<LiveFrame, 'trace'>): void;
   idle(label: string): void;
   /** Where "now" sits across the plot, in percent. */
   nowX(): number;
@@ -125,12 +123,9 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   const unitLabel = el('span', { class: 'lg-unit', text: props.unit() });
   const overflow = el('span', { class: 'lg-overflow', attrs: { hidden: '' } });
   const pill = statusPill({ state: 'none', side: null, text: '', near: null });
-  const windowLabel = el('span', { class: 'lg-window' });
-  const range = el('span', { class: 'lg-range' });
   const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none' }, children: [
     el('div', { class: 'va-gauge__readout', children: [value, unitLabel, overflow, pill] }),
     plot,
-    el('div', { class: 'va-gauge__foot', children: [windowLabel, range] }),
   ] });
 
   function drawBand() {
@@ -153,7 +148,6 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       now = next.contour ? 62 : 86;
       root.style.setProperty('--lg-now', now + '%');
       domain = domainFor(next.band, { near: next.near, contour: next.contour, fallback: next.fallback });
-      setText(range, format(domain.min) + ' to ' + format(domain.max));
       setText(unitLabel, props.unit());
       drawBand();
       drawReference(reference, mark, domain, format);
@@ -201,12 +195,10 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       show(center, median !== null);
       if (median !== null) setTop(center, top(median));
       setAttr(trace, 'd', frame.trace);
-      setText(windowLabel, frame.window);
     },
     unvoiced(frame) {
       setAttr(root, 'data-voiced', 'false');
       setAttr(trace, 'd', frame.trace);
-      setText(windowLabel, frame.window);
     },
     idle(label) {
       hold.reset();
@@ -222,7 +214,6 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       setStatusPill(pill, { state: 'none', side: null, text: label, near: null });
       for (const node of [target, spread, marker, guide, center]) show(node, false);
       for (const path of [trace, ribbonArea, ribbonCentre]) setAttr(path, 'd', '');
-      setText(windowLabel, '');
     },
     setReference(next) {
       mark = next;

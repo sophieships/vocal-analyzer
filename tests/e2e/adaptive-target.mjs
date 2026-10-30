@@ -212,11 +212,11 @@ export async function adaptiveTargetRun(page, mode) {
 
   // The next take is scored against 185.3 Hz. Three fifths of it at 185.3 Hz and two at 250 Hz
   // (+519 cents) centre the median but leave 3 in 5 frames within tolerance: the target holds.
-  // Its only earlier take differs only in the anchor.
+  // Its only earlier take has a different anchor, so nothing is comparable yet.
   await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
-  await expect(deltas(page).first()).toHaveText('New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.');
+  await expect(deltas(page).first()).toHaveText('No earlier take with the same setup yet. This one starts the comparison.');
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(2);
   const held = await stored();

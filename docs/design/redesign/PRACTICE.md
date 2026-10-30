@@ -136,7 +136,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Stop opens Listen back first: the header names the exercise and the take's length ("Free practice take, 1:24"), then Play, the take's Waveform, and the Rating. Discard and Save and analyze are both secondary until the numbers show.
   - A click, Space or Enter rates at once and shows the numbers; the arrow keys move the choice without rating until Enter, Space or Tab out of the group. Skip to the numbers shows them with no rating. Until either, none of the take's numbers is in the page.
   - With the numbers, the Rating gives way to the ear line ("Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4.") with Change, or "You skipped the rating." with Rate it. The line names the takes "takes" for every exercise.
-  - The numbers are the Standing, the line naming the band they were scored on, and Stat cells for time in the band, the contour (contour exercises), resonance ("live estimate, no band", rounded to 10 Hz) and voiced time. The comparisons count only earlier takes with a compatible context; the first take after an anchor step says "New target: 185.3 Hz (was 180.0 Hz)."
+  - The numbers are the Standing, the line naming the band they were scored on, and Stat cells for time in the band, the contour (contour exercises), resonance ("live estimate, no band", rounded to 10 Hz) and voiced time. The comparisons count only earlier takes with a compatible context.
   - Try again is gone from the recap; the circle starts the next take.
   - The recovery notice still has no player; Review the take opens the recap, where Play is.
 - Shipped with the running extras (#1084, part 4):
