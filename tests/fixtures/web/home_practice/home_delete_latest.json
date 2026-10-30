@@ -68,7 +68,7 @@
   ],
   "steps": [
     {
-      "click": "[aria-label='More actions for first.wav']"
+      "click": "[aria-label='More actions for first']"
     },
     {
       "click": "[role='dialog'] .va-menu-item"

@@ -329,7 +329,7 @@ async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepe
 
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
   current: loadToken => loadToken === studioLoadGeneration,
-  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.labelOf(sessionId) || 'recording'})});
+  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 
 // One audio file opens its report when it finishes. Two or more go through the upload
 // queue Home uses: each is a row in the library, and the library shows the

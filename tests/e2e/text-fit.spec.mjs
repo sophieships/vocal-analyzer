@@ -129,7 +129,7 @@ test.describe('text fits on every route', () => {
       name: 'Studio report',
       async open(page) {
         await page.goto(`${server.url}#studio/take-3`);
-        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         await page.getByRole('button', { name: 'Show everything' }).click();

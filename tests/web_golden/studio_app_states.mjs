@@ -62,7 +62,7 @@ async function uploadFollowsJobEvents() {
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
   assert.deepStrictEqual(notices(doc), [], "the notice goes once the reading opens");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "take.wav");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "take");
   assert.deepStrictEqual(homeReloads, ["reload"], "a finished analysis reloads Home's lists");
 
   doc.getElementById("reanalyze-btn").click();
@@ -70,7 +70,7 @@ async function uploadFollowsJobEvents() {
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/sessions/up1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400" }]);
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/up2/events");
-  assert.deepStrictEqual(notices(doc), [["progress", "Re-analyzing take.wav", "Waiting for the analyzer to start…", []]],
+  assert.deepStrictEqual(notices(doc), [["progress", "Re-analyzing take", "Waiting for the analyzer to start…", []]],
     "a re-analysis is followed above the reading");
   assert.ok(!hidden(doc.getElementById("main-content")), "the reading stays while it is analyzed again");
   assert.strictEqual(doc.getElementById("reanalyze-btn").disabled, true, "Re-analyze waits for the running one");
@@ -127,7 +127,7 @@ async function readingLoads() {
   await setHash(window, "studio/s1");
   const skeleton = doc.querySelector("#dashboard-main .va-skeleton");
   assert.ok(skeleton, "the skeleton stands in while the reading loads");
-  assert.strictEqual(skeleton.querySelector(".sr-only").textContent, "Loading s1.wav");
+  assert.strictEqual(skeleton.querySelector(".sr-only").textContent, "Loading s1");
   server.release("s1");
   await drain();
   assert.strictEqual(doc.querySelector("#dashboard-main .va-skeleton"), null, "the reading replaces the skeleton");
@@ -162,14 +162,14 @@ async function readingLoadFails() {
   server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1" ? answer() : undefined));
   const { window, doc } = await boot(server);
   await setHash(window, "studio/s1");
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't open s1.wav", "Database is locked", ["Try again"]]]);
+  assert.deepStrictEqual(notices(doc), [["error", "Couldn't open s1", "Database is locked", ["Try again"]]]);
   assert.strictEqual(doc.activeElement.textContent, "Try again", "focus moves to Try again");
 
   answer = () => { throw new window.TypeError("Failed to fetch"); };
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => false });
   doc.activeElement.click();
   await drain();
-  assert.deepStrictEqual(notices(doc), [["offline", "You're offline", "s1.wav opens when the connection is back.", ["Try again"]]]);
+  assert.deepStrictEqual(notices(doc), [["offline", "You're offline", "s1 opens when the connection is back.", ["Try again"]]]);
 
   answer = () => undefined;
   Object.defineProperty(window.navigator, "onLine", { configurable: true, get: () => true });
@@ -193,7 +193,7 @@ async function deleteOpenReading() {
   await drain();
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(libraryPage(doc), "deleting the open recording returns to the library");
-  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1.wav");
+  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1");
   assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the Undo bar stands in its row's place");
   assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
 }
@@ -219,7 +219,7 @@ async function readingWithoutAnalysis() {
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(libraryPage(doc), "deleting it returns to the library");
   assert.strictEqual(doc.querySelector("#dashboard-main .va-empty"), null);
-  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted a1.wav");
+  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted a1");
   assert.deepStrictEqual(libraryOrder(doc), ["s1", "Undo bar"], "the Undo bar stands in its row's place");
 }
 

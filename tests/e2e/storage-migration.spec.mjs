@@ -9,8 +9,8 @@ const PROVENANCE = { settings: {}, config: {}, profile: {}, runtime: { id: 'seed
 // Version-1 session rows have no audioType, which version 2 added. The older session kept its
 // recording in the origin private file system under its audioId.
 const SESSIONS = [
-  { session: { id: 'legacy-1', filename: 'older-take.wav', label: null, timestamp: '2026-08-01T09:00:00.000Z', has_audio: true, result: SPEECH_REPORT }, audioId: 'legacy-recording' },
-  { session: { id: 'legacy-2', filename: 'newer-take.wav', label: null, timestamp: '2026-08-02T09:00:00.000Z', has_audio: false, result: SPEECH_REPORT }, audioId: null },
+  { session: { id: 'legacy-1', filename: 'older-take', label: null, timestamp: '2026-08-01T09:00:00.000Z', has_audio: true, result: SPEECH_REPORT }, audioId: 'legacy-recording' },
+  { session: { id: 'legacy-2', filename: 'newer-take', label: null, timestamp: '2026-08-02T09:00:00.000Z', has_audio: false, result: SPEECH_REPORT }, audioId: null },
 ].map(row => ({ ...row, provenance: PROVENANCE }));
 
 const PREFERENCES = { revision: 3, value: { schema_version: 2, display: { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' } } };
@@ -39,8 +39,8 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
   const rows = page.getByRole('region', { name: 'Library' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('newer-take.wav');
-  await expect(rows.nth(1)).toContainText('older-take.wav');
+  await expect(rows.nth(0)).toContainText('newer-take');
+  await expect(rows.nth(1)).toContainText('older-take');
   await page.evaluate(() => { location.hash = '#home'; });
   // The saved resonance unit: Home reads the newest session's formant dispersion, 1166.5 Hz, as
   // 17500 / 1166.5 = 15.0 cm of vocal tract length.

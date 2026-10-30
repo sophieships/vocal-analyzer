@@ -87,8 +87,8 @@ test.describe('phone layout of every route', () => {
         ['Search field', page.getByRole('searchbox', { name: 'Search recordings' })],
         ...['All', 'Recordings', 'Practice'].map(name => [`${name} filter`, page.locator('#studio-library').getByRole('button', { name, exact: true })]),
         button(page, 'Compare'),
-        ['take-1.wav row', page.getByRole('button', { name: /^take-1\.wav / })],
-        button(page, 'More actions for take-1.wav'),
+        ['take-1 row', page.getByRole('button', { name: /^take-1 / })],
+        button(page, 'More actions for take-1'),
       ],
     },
     {
@@ -98,7 +98,7 @@ test.describe('phone layout of every route', () => {
       shell: 'back',
       async open(page) {
         await page.goto(`${server.url}#studio/take-3`);
-        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
+        const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         // The metric cards and vowel charts sit in families "Everything measured" opens; open them all

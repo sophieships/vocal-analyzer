@@ -3,7 +3,7 @@ written for them as the old default (goal_profile_origin = legacy_default)."""
 
 from __future__ import annotations
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.home_practice_harness import list_rows, scenario_dom
 
 
 def test_home_asks_a_legacy_default_user_to_keep_feminine_or_choose(
@@ -29,7 +29,7 @@ def test_keeping_the_feminine_reference_removes_the_question(
 ) -> None:
     dom = scenario_dom(rendered_scenarios, "home_goal_legacy_default_keep.json")
     assert "home-goal-notice" not in dom
-    assert "take.wav" in dom
+    assert [name for _, name, _ in list_rows(dom)] == ["take"]
 
 
 def test_a_failed_keep_leaves_the_question_and_says_why(

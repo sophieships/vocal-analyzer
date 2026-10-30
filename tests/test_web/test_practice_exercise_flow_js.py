@@ -79,7 +79,7 @@ def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     no On the contour cell, neither a percentage nor the reason text, and
     Save stores no adherence."""
     case = flow["phrase_scored_on_the_band"]
-    assert case["headline"] == "Phrase — read a line take, 0:10"
+    assert case["headline"] == "Phrase, read a line take, 0:10"
     assert case["stats"] == [
         "Median pitch 164 Hz inside your band",
         "This exercise's target, about 162\u2013218 Hz",

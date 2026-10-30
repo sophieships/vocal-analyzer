@@ -44,3 +44,17 @@ F1–F3 are dispersion's inputs and appear as detail. There is no 0–100 resona
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).
+
+## Recording names
+
+Every web surface that names a recording uses one rule, `displayName` in
+`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Studio library
+and Home rows, the reading title, the phone header, the Player, Compare, the row menus, the
+"Latest:" link and the failure notices. A practice take is named after its exercise, "Free practice"
+or "Warmup, straw hum", with a comma between an exercise and its variant; labels stored as
+"Practice — free practice" read the same. An uploaded file is its file name without the audio
+extension ("2026.05.28.read_aloud"); since an upload is labelled with its file name, any
+name loses an audio extension. A saved live-microphone session, whose file is always
+`realtime-session.wav`, is "Live session". The date ("28 Oct", with the year outside this
+year) and the length (m:ss, `recordingWhen`) sit beside the name, never inside it. Stored
+labels are unchanged; this is a display rule.

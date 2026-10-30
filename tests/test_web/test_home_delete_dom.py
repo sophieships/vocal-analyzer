@@ -30,9 +30,9 @@ def test_home_delete_turns_the_row_into_the_undo_bar_in_its_place(
     dom = scenario_dom(rendered_scenarios, "home_delete_in_row.json")
     blocks = surface(dom[dom.index('data-block="recordings"') :])
     assert [(b.kind, b.part("name")) for b in blocks if not b.hidden] == [
-        ("row", "first.wav"),
+        ("row", "first"),
         ("undo", ""),
-        ("row", "last.wav"),
+        ("row", "last"),
     ]
     assert re.search(
         r'<div class="va-undo-slot" role="listitem">\s*<div class="va-undo va-undo--row"', dom
@@ -44,8 +44,8 @@ def test_home_undo_puts_the_row_back_in_its_place_and_focus_on_it(
     rendered_scenarios: dict[str, str],
 ) -> None:
     dom = scenario_dom(rendered_scenarios, "home_delete_in_row_undo.json")
-    assert _names(dom) == ["first.wav", "gone.wav", "last.wav"]
-    assert _focused(dom) == "gone.wav13 Jan, 0:32"
+    assert _names(dom) == ["first", "gone", "last"]
+    assert _focused(dom) == "gone13 Jan, 0:32"
 
 
 def test_home_undo_bar_closing_moves_focus_to_the_next_row(
@@ -54,8 +54,8 @@ def test_home_undo_bar_closing_moves_focus_to_the_next_row(
     """When the 8 s run out the delete is sent (the route answers 204) and focus moves to the row
     now in the deleted row's place."""
     dom = scenario_dom(rendered_scenarios, "home_delete_in_row_expire.json")
-    assert _names(dom) == ["first.wav", "last.wav"]
-    assert _focused(dom) == "last.wav12 Jan, 0:32"
+    assert _names(dom) == ["first", "last"]
+    assert _focused(dom) == "last12 Jan, 0:32"
 
 
 def test_home_confirmed_recording_delete_removes_the_row_despite_failed_refresh(
@@ -64,7 +64,7 @@ def test_home_confirmed_recording_delete_removes_the_row_despite_failed_refresh(
     """A server-confirmed delete drops the row before the reconciling refresh,
     so a refresh that fails cannot leave the deleted row on screen (#347)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_session.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
     assert _notice_titles(dom) == []
 
 
@@ -74,7 +74,7 @@ def test_home_recording_delete_of_an_already_gone_session_succeeds(
     """A 404 on the recording delete means the session is already gone: the
     row leaves and no failure is shown."""
     dom = scenario_dom(rendered_scenarios, "home_delete_session_404.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
     assert _notice_titles(dom) == []
 
 
@@ -84,7 +84,7 @@ def test_home_failed_recording_delete_keeps_the_row_and_shows_the_error(
     """A refused delete leaves the row in place and says so on the page, not
     only in the console."""
     dom = scenario_dom(rendered_scenarios, "home_delete_session_failure.json")
-    assert _names(dom) == ["keep.wav", "gone.wav"]
+    assert _names(dom) == ["keep", "gone"]
     assert _notice_titles(dom) == ["Couldn't delete the recording — try again."]
     assert '<section class="va-notice va-notice--error" role="alert">' in dom
 
@@ -95,7 +95,7 @@ def test_home_recording_delete_hides_the_row_before_it_is_sent(
     """While the undo bar is up the row is gone from the list and the delete
     has not been sent, so the refusing server shows no failure (#906)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_session_pending.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
     assert _notice_titles(dom) == []
 
 
@@ -105,7 +105,7 @@ def test_home_undo_restores_the_deleted_recording(
     """Undo puts the row back without sending the delete, and a reload after
     it still lists the recording (#906)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_session_undo.json")
-    assert _names(dom) == ["keep.wav", "gone.wav"]
+    assert _names(dom) == ["keep", "gone"]
     assert _notice_titles(dom) == []
 
 
@@ -116,7 +116,7 @@ def test_home_delete_during_a_reload_removes_the_row_at_once(
     takes the row off the page straight away; no later repaint is needed
     (#623)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_during_refresh.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
 
 
 def test_home_delete_failure_during_a_reload_shows_the_error(
@@ -125,7 +125,7 @@ def test_home_delete_failure_during_a_reload_shows_the_error(
     """A delete refused while a reload is in flight shows its error on the
     page, and the reload finishing with unchanged lists keeps it there."""
     dom = scenario_dom(rendered_scenarios, "home_delete_failure_during_refresh.json")
-    assert _names(dom) == ["keep.wav", "gone.wav"]
+    assert _names(dom) == ["keep", "gone"]
     assert _notice_titles(dom) == ["Couldn't delete the recording — try again."]
 
 
@@ -136,7 +136,7 @@ def test_home_linked_practice_delete_removes_record_and_session(
     (the harness answers both DELETEs), and neither the practice row nor the
     bare session row remains, even though the reconciling refresh fails."""
     dom = scenario_dom(rendered_scenarios, "home_delete_practice_linked.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
 
 
 def test_home_practice_delete_hides_internal_errors_behind_its_own_copy(
@@ -147,7 +147,7 @@ def test_home_practice_delete_hides_internal_errors_behind_its_own_copy(
     dom = scenario_dom(rendered_scenarios, "home_delete_practice_internal_error.json")
     assert _notice_titles(dom) == ["Couldn't delete the practice entry — try again."]
     assert "internal rail detail" not in dom
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
 
 
 def test_home_partial_practice_delete_resurfaces_the_session_row(
@@ -157,8 +157,8 @@ def test_home_partial_practice_delete_resurfaces_the_session_row(
     practice row leaves, the surviving session comes back as its own
     recording row (with its own delete), and the partial failure is shown."""
     dom = scenario_dom(rendered_scenarios, "home_delete_practice_partial.json")
-    assert _names(dom) == ["keep.wav", "linked-take.wav"]
-    assert 'aria-label="More actions for linked-take.wav"' in dom
+    assert _names(dom) == ["keep", "linked-take"]
+    assert 'aria-label="More actions for linked-take"' in dom
     assert _notice_titles(dom) == [
         "Removed the practice entry, but its full analysis couldn't be deleted — try again from"
         " its own row."
@@ -172,7 +172,7 @@ def test_home_stale_session_load_cannot_restore_a_deleted_row(
     pre-delete list; the deleted row stays gone, including after a later
     click repaints Home."""
     dom = scenario_dom(rendered_scenarios, "home_delete_during_stale_load.json")
-    assert _names(dom) == ["keep.wav"]
+    assert _names(dom) == ["keep"]
 
 
 def test_home_deleting_the_similarity_reference_drops_the_similarity_chart(
@@ -182,7 +182,7 @@ def test_home_deleting_the_similarity_reference_drops_the_similarity_chart(
     removes the series, so the trend stops offering the Similarity metric (the
     unpruned fixture, home_similarity.json, shows it)."""
     dom = scenario_dom(rendered_scenarios, "home_delete_similarity_reference.json")
-    assert _names(dom) == ["latest.wav", "middle.wav"]
+    assert _names(dom) == ["latest", "middle"]
     assert ">Similarity</button>" not in dom
     shown = scenario_dom(rendered_scenarios, "home_similarity.json")
     assert (
@@ -208,9 +208,9 @@ def test_home_undo_restores_the_failed_analysis_still_failed(
     still lists it."""
     dom = scenario_dom(rendered_scenarios, "home_delete_failed_undo.json")
     assert list_rows(dom[dom.index('data-block="recordings"') :]) == [
-        ("failed", "kitchen-test.wav", "Couldn't finish The connection to the analyzer dropped.")
+        ("failed", "kitchen-test", "Couldn't finish The connection to the analyzer dropped.")
     ]
-    assert 'aria-label="Try again kitchen-test.wav"' in dom
+    assert 'aria-label="Try again kitchen-test"' in dom
     assert _notice_titles(dom) == []
 
 
@@ -219,5 +219,5 @@ def test_home_deleting_the_headline_recording_moves_the_headline_to_the_next(
 ) -> None:
     """The headline is about the newest recording left once the one it named is deleted."""
     dom = scenario_dom(rendered_scenarios, "home_delete_latest.json")
-    assert re.findall(r"From [^<]*", dom) == ["From gone.wav on 13 Jan."]
-    assert _names(dom) == ["gone.wav", "last.wav"]
+    assert re.findall(r"From [^<]*", dom) == ["From gone on 13 Jan."]
+    assert _names(dom) == ["gone", "last"]

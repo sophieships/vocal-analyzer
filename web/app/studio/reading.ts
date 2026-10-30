@@ -23,8 +23,8 @@ import { parseRoute } from './routes';
 import * as L from './studio-logic';
 import type { Metric, StudioReport } from './types';
 
-/** The open recording as the library names it: "Harbour reading" and "15 Oct, 0:24". */
-export interface Recording { name: string; caption: string }
+/** The open recording as the library names it: "Harbour reading", "15 Oct" and "0:24", and the caption "15 Oct, 0:24". */
+export interface Recording { name: string; date: string | null; length: string | null; caption: string }
 export interface ReadingHandlers {
   /** The phone header's Back state (shell.setBack), or null to leave it. */
   header(config: HeaderBack | null): void;
@@ -49,8 +49,8 @@ const HUES: Record<string, 'pitch' | 'resonance'> = { Pitch: 'pitch', Resonance:
 export function recordingOf(data: {
   label?: string | null; filename?: string | null; timestamp?: string; duration_seconds?: number | null; result?: AnalysisReport | null;
 }): Recording {
-  const seconds = metricValue(data.result, 'duration_seconds') ?? data.duration_seconds;
-  return { name: F.displayName(data), caption: rowCaption({ timestamp: data.timestamp, duration_seconds: seconds }, false) };
+  const when = { timestamp: data.timestamp, duration_seconds: metricValue(data.result, 'duration_seconds') ?? data.duration_seconds };
+  return { name: F.displayName(data), ...F.recordingWhen(when), caption: rowCaption(when, false) };
 }
 
 let handlers: ReadingHandlers | null = null;
@@ -115,12 +115,16 @@ function qualityNotes(metrics: Metric[]) {
   ] }) : null;
 }
 
+// Name, date and length as three pieces: "Harbour reading · 15 Oct · 0:24". Phones hide the name,
+// which the header carries, and its separator.
 function titleRow(recording: Recording | null) {
   if (!recording) return null;
+  const when = [recording.date && el('span', { class: 'va-reading__date', text: recording.date }),
+    recording.length && el('span', { class: 'va-reading__length', text: recording.length })].filter(Boolean) as HTMLElement[];
   return el('h1', { class: 'va-reading__title', children: [
     el('span', { class: 'va-reading__name', text: recording.name }),
-    recording.caption ? el('span', { class: 'va-reading__sep', text: ' · ' }) : null,
-    recording.caption ? el('span', { class: 'va-reading__when', text: recording.caption }) : null,
+    when.length ? el('span', { class: 'va-reading__sep', text: ' · ' }) : null,
+    when.length ? el('span', { class: 'va-reading__when', children: when.flatMap((piece, i) => (i ? [document.createTextNode(' · '), piece] : [piece])) }) : null,
   ] });
 }
 

@@ -102,7 +102,7 @@ async function rowsAndWeeks() {
     "This week 12–18 Oct", "Last week 5–11 Oct", "Earlier September", "Earlier December 2025",
   ]);
   assert.deepStrictEqual(rowNames(doc), [
-    "Harbour reading", "reading-week-6.wav",
+    "Harbour reading", "reading-week-6",
     "A very long label that names the room, the microphone and the hour of the take", "Live session",
   ]);
   const captions = [...library(doc).querySelectorAll(".va-row__caption")].map(text);
@@ -146,7 +146,7 @@ async function search() {
     await drain(2);
   };
   await type("READING");
-  assert.deepStrictEqual(rowNames(doc), ["Harbour reading", "reading-week-6.wav"]);
+  assert.deepStrictEqual(rowNames(doc), ["Harbour reading", "reading-week-6"]);
   assert.deepStrictEqual(headings(doc), ["This week 12–18 Oct", "Last week 5–11 Oct"], "empty weeks drop out");
   await type("piano");
   assert.strictEqual(text(library(doc).querySelector(".va-library__none p")), "No recordings match “piano”.");
@@ -171,7 +171,7 @@ async function filter() {
   assert.strictEqual(text(libRow(doc, "s2").querySelector(".va-row__caption")), "7 Oct, 1:05, practice take");
   segment("Practice").click();
   await drain(2);
-  assert.deepStrictEqual(rowNames(doc), ["reading-week-6.wav"]);
+  assert.deepStrictEqual(rowNames(doc), ["reading-week-6"]);
   assert.strictEqual(segment("Practice").getAttribute("aria-pressed"), "true");
   segment("Recordings").click();
   await drain(2);
@@ -245,19 +245,19 @@ async function uploadRows() {
   const states = () => [...library(doc).querySelectorAll(".va-row[data-job-id]")].map((r) => [
     text(r.querySelector(".va-row__name")), text(r.querySelector(".va-row__caption")), text(r.querySelector(".va-row__pct")),
   ]);
-  assert.deepStrictEqual(states(), [["a.wav", "Uploading", null], ["b.wav", "Uploading", null]]);
+  assert.deepStrictEqual(states(), [["a", "Uploading", null], ["b", "Uploading", null]]);
   assert.strictEqual(headings(doc)[0], "This week 12–18 Oct");
   take();
   await drain();
-  assert.deepStrictEqual(states(), [["a.wav", "Queued", null], ["b.wav", "QueuedWaits for 1 other", null]]);
+  assert.deepStrictEqual(states(), [["a", "Queued", null], ["b", "QueuedWaits for 1 other", null]]);
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.2, message: "Measuring resonance", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a.wav", "Measuring resonance", "20 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring resonance", "20 %"]);
   const row = jobRow("a");
   const bar = row.querySelector(".va-row__progress");
   sources[0].emit("progress", JSON.stringify({ phase: "analyzing", fraction: 0.64, message: "Measuring pitch", filename: "a.wav" }));
   await drain(2);
-  assert.deepStrictEqual(states()[0], ["a.wav", "Measuring pitch", "64 %"]);
+  assert.deepStrictEqual(states()[0], ["a", "Measuring pitch", "64 %"]);
   assert.strictEqual(jobRow("a").querySelector(".va-row__bar > i").getAttribute("style"), "width:64%");
   assert.ok(row.isConnected && !bar.isConnected, "the progress slot is replaced, the row is kept");
   assert.strictEqual(jobRow("a").querySelector("button"), null, "the installed build offers no Cancel");
@@ -289,7 +289,7 @@ async function failureOutOfView() {
   source("b").emit("error", JSON.stringify({ code: "ANALYSIS_FAILED", message: "The file seems cut short" }));
   await drain();
   // jsdom has no layout, so every row reads as out of view.
-  assert.deepStrictEqual(noticeTitles(doc), ["Couldn't finish b.wav"]);
+  assert.deepStrictEqual(noticeTitles(doc), ["Couldn't finish b"]);
   const failed = library(doc).querySelector('.va-row[data-errored-id="b"]');
   assert.strictEqual(text(failed.querySelector(".va-chip")), "Couldn't finish");
   assert.strictEqual(text(failed.querySelector(".va-row__reason")), "The file seems cut short");

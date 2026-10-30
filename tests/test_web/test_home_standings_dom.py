@@ -67,7 +67,7 @@ def test_headline_names_every_banded_metric_and_its_source(
         "your expressiveness sat inside your band."
     )
     hero = _hero(dom)
-    assert "<p>From reading-week-6.wav on " in hero
+    assert "<p>From reading-week-6 on " in hero
     customize = (
         '<button class="va-btn va-btn--quiet va-btn--dense" type="button">Customize</button>'
     )
@@ -243,8 +243,8 @@ def test_deleting_the_headlines_recording_moves_it_to_the_previous_one(
         "your expressiveness sat near your band, 0.5 ST under."
     )
     hero = _hero(dom)
-    assert "<p>From reading-week-5.wav on " in hero
-    assert "reading-week-6.wav" not in dom
+    assert "<p>From reading-week-5 on " in hero
+    assert "reading-week-6" not in dom
     assert "Direction shows after your next recording." in hero
 
 

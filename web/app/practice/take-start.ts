@@ -7,6 +7,7 @@ import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
 import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { exerciseName } from '../recordings-format';
 import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
@@ -217,7 +218,7 @@ function armTake(surface: PracticeSurface, startup: Startup, freezing: Promise<v
     const log = await practiceTakeLog();
     if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
     startup.writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => startup.client.interrupt(error));
+      settings: { exercise: state.takeDefinition }, label: exerciseName(state.takeDefinition?.title) }, error => startup.client.interrupt(error));
     if (state.client !== startup.client || state.cancelStartup) { cancelStart(surface, startup); return; }
     run.takeWriter = startup.writer;
     setupExerciseContour(state, ui);
@@ -238,10 +239,7 @@ function armTake(surface: PracticeSurface, startup: Startup, freezing: Promise<v
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running
     // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold" as const,
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
+    var finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
     surface.setStatus(startupStatus("Requesting microphone…"));
     return startup.client.start({ config: config, finalize: finalize, take: run.takeWriter!, deviceId: surface.microphone.deviceId() });
   }).catch(function (err) {

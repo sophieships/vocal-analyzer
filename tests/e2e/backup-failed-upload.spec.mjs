@@ -20,7 +20,7 @@ test('a failed upload and its recording survive export, clearing site data and i
   await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
   const library = page.getByRole('region', { name: 'Library' });
   await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
-  await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
 
   await page.evaluate(() => { location.hash = '#settings'; });
   await expect(page.getByText(/^(Using .+|This browser does not report how much storage Vocal Analyzer uses\.)$/)).toBeVisible();
@@ -48,5 +48,5 @@ test('a failed upload and its recording survive export, clearing site data and i
   expect(await recordingSizes(page)).toEqual([32_044]);
   await page.evaluate(() => { location.hash = '#studio'; });
   await expect(library.getByText("Couldn't finish")).toBeVisible();
-  await expect(library.getByRole('button', { name: 'Try again failed-take.wav' })).toBeVisible();
+  await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
 });

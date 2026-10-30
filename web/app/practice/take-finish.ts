@@ -4,7 +4,7 @@
  */
 import { application } from '../application/bootstrap';
 import * as L from '../practice-logic';
-import { clock } from '../recordings-format';
+import { clock, exerciseName } from '../recordings-format';
 import * as SP from '../session-plan-logic';
 import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
@@ -141,7 +141,7 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
 function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
   stageKind: ReturnType<typeof activeStageKind>) {
   const { state, ui } = surface;
-  ui.summaryHeadline.textContent = (recap.exerciseTitle ?? "Free practice") + " take, " + (clock(durationS) ?? "0:00");
+  ui.summaryHeadline.textContent = exerciseName(recap.exerciseTitle) + " take, " + (clock(durationS) ?? "0:00");
   surface.decision.resetRatingGate(recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), durationS, takeBands(state)));
   var quality = L.takeQuality({
     durationS: durationS,
