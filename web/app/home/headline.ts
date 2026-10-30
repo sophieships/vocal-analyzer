@@ -1,23 +1,16 @@
 /*
  * Home's pinned first block, "Headline and standings" (HOME.md): the headline about the latest
- * recording, its source with Customize, the three standings, and the provenance of the bands.
+ * recording, its source, the three standings, and the provenance of the bands.
  * Before the first recording it is the first-visit empty state with "Your bands".
  */
 import { audioPrivacy } from '../audio-privacy';
-import { button } from '../components/button';
 import { emptyState } from '../components/empty-state';
 import * as HL from '../home-logic';
 import * as F from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { deltaLine, standings, type StandingsInput } from './standings';
 
-export interface HeadlineInput extends StandingsInput {
-  customize(): void;
-}
-
-function customizeButton(input: HeadlineInput) {
-  return button({ label: 'Customize', kind: 'quiet', dense: true, onPress: input.customize });
-}
+export type HeadlineInput = StandingsInput;
 
 function settingsLink(text: string) {
   return el('a', { class: 'va-link', attrs: { href: '#settings' }, text });
@@ -36,7 +29,6 @@ function firstVisit(input: HeadlineInput, scales: HTMLElement[], banded: boolean
       ? [document.createTextNode("The range you're working toward for each. "), settingsLink('Change profile')]
       : [document.createTextNode('No bands yet. '), settingsLink('Choose a profile')] }),
     banded ? el('div', { class: 'va-standings', children: scales }) : null,
-    el('div', { class: 'va-headline__sub', children: [customizeButton(input)] }),
   ] });
 }
 
@@ -51,7 +43,6 @@ export function headlineBlock(input: HeadlineInput): HTMLElement {
     el('h1', { class: 'va-headline__title', text: HL.headline(reads) || 'Your latest recording.' }),
     el('div', { class: 'va-headline__sub', children: [
       el('p', { text: 'From ' + F.displayName(latest) + ' on ' + F.dateLabel(latest.timestamp) + '.' }),
-      customizeButton(input),
     ] }),
     el('div', { class: 'va-standings', children: items.map(item => item.node) }),
     deltaLine(reads),

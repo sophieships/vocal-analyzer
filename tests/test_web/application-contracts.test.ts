@@ -187,7 +187,6 @@ test(
     );
     const config = await app.getConfig();
     assert.ok(config.analysis_settings);
-    await app.getCatalog();
     await app.getProfiles();
     await app.getPreferences();
     const accepted = await app.startAnalysis(new File(['RIFF'], 'voice.wav'), { model: 'small' });
@@ -206,7 +205,7 @@ test(
       .filter(Boolean);
     const progress = frames.find((frame) => frame.startsWith('event: snapshot'))!;
     validate('JobProgress', JSON.parse(progress.split('data: ')[1]));
-    assert.ok(calls.length >= 9);
+    assert.ok(calls.length >= 8);
     const socket = {
       readyState: 1,
       onopen: null,

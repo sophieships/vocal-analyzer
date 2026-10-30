@@ -1,8 +1,6 @@
-import * as D from './descriptors';
 import * as M from './home-math';
 import * as HL from './home-logic';
 import * as F from './recordings-format';
-import { CHANNELS } from './home-channels';
 import { el, errorMessage } from './shared/dom-helpers';
 import { skeleton } from './components/skeleton';
 import { loadHomeExtras, type HomeExtras } from './home/extras';
@@ -37,52 +35,39 @@ interface HomeState {
   prefsError: string | null; resonanceUnit: string; paintedResonanceUnit: string | null;
   practiceWatch: Record<string, string>;
   actionError: string | null; undoSlot: {key: string; at: number} | null; expandedClusters: Record<string, boolean>;
-  progressView: {field: string | null; range: TrendRange}; editing: boolean;
-  draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
-  layoutSaveError: string | null;
+  progressView: {field: string; range: TrendRange};
   plan: Plan | null;
 }
-interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: boolean}
-interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
-const registry = D.createBlockRegistry<HomeContext>();
 const view = document.getElementById('home-view')!;
 
-// ── block render functions ────────────────────────────────────────────────
+// ── section render functions ──────────────────────────────────────────────
 
 // The inputs the standings, the headline and the Next card read.
-function standingsInput(ctx: HomeContext) {
+function standingsInput() {
   return {
-    sessions: ctx.state.sessions, targets: ctx.state.targets, nearMargins: ctx.state.nearMargins,
-    resonanceUnit: ctx.state.resonanceUnit,
+    sessions: state.sessions, targets: state.targets, nearMargins: state.nearMargins,
+    resonanceUnit: state.resonanceUnit,
   };
 }
 
 // With no recording loaded because the list failed, Home is not a first visit: the list says so.
-function renderHeadline(_block: D.Block, ctx: HomeContext) {
-  if (ctx.state.listFailed && !ctx.state.sessions.length) return null;
-  return headlineBlock({ ...standingsInput(ctx), customize: enterEdit });
+function renderHeadline() {
+  if (state.listFailed && !state.sessions.length) return null;
+  return headlineBlock(standingsInput());
 }
 
-// "Extra metric" (Customize "Add"): one more standing under the three, for its chosen field.
-function renderMetricChannel(block: D.Block, ctx: HomeContext) {
-  var key = (block.fields && block.fields[0]) || "f0";
-  var index = Math.max(0, CHANNELS.findIndex(function (c) { return c.key === key; }));
-  return el("section", { class: "va-extra-metric", attrs: { "data-block": "metric_channel" },
-    children: [standings(standingsInput(ctx))[index].node] });
-}
-
-function renderNext(_block: D.Block, ctx: HomeContext) {
-  if (!ctx.state.sessions.length) return null;
-  var action = HL.nextAction(ctx.state.plan, standings(standingsInput(ctx)).map(function (s) { return s.read; }));
+function renderNext() {
+  if (!state.sessions.length) return null;
+  var action = HL.nextAction(state.plan, standings(standingsInput()).map(function (s) { return s.read; }));
   return action ? nextCard(action) : null;
 }
 
-// The trend: Metric and Range are a view for this visit on top of the block's saved field (Customize "Opens on").
-function renderTrend(block: D.Block, ctx: HomeContext) {
+// The trend: Metric and Range are a view for this visit; it opens on pitch.
+function renderTrend() {
   return trendSection({
-    sessions: ctx.state.sessions, practiceRecords: ctx.state.practiceRecords, targets: ctx.state.targets,
-    nearMargins: ctx.state.nearMargins, resonanceUnit: ctx.state.resonanceUnit, similarity: ctx.state.similarityTrajectory,
-    field: state.progressView.field || (block.fields && block.fields[0]) || "f0", range: state.progressView.range, now: Date.now(),
+    sessions: state.sessions, practiceRecords: state.practiceRecords, targets: state.targets,
+    nearMargins: state.nearMargins, resonanceUnit: state.resonanceUnit, similarity: state.similarityTrajectory,
+    field: state.progressView.field, range: state.progressView.range, now: Date.now(),
     onField: function (field) { state.progressView.field = field; render(); },
     onRange: function (range) { state.progressView.range = range; render(); },
   });
@@ -348,8 +333,8 @@ function offscreenFailure() {
   return ids.length ? ids[ids.length - 1] : null;
 }
 
-function renderRecordings(_block: D.Block, ctx: HomeContext) {
-  var s = ctx.state;
+function renderRecordings() {
+  var s = state;
   var bar = s.undoSlot && pendingDeletes.inRowBar(s.undoSlot.key);
   return recordingsSection({
     loaded: s.loaded, failed: s.listFailed, sessions: s.sessions, errored: s.errored, practiceRecords: s.practiceRecords,
@@ -368,34 +353,15 @@ function renderRecordings(_block: D.Block, ctx: HomeContext) {
         application.cancelJob(id).catch(function (err) { reportActionError("Couldn't cancel the analysis: " + errorMessage(err), err); });
       } : undefined,
       toggle: function (key) { s.expandedClusters[key] = !s.expandedClusters[key]; paint(); },
-      upload: ctx.upload,
+      upload: uploadFiles,
       reload: refresh,
     },
   }, updateRecordingsStatus);
 }
 
-registry.registerBlock("hero", renderHeadline);
-registry.registerBlock("progress_chart", renderTrend);
-registry.registerBlock("recordings", renderRecordings);
-registry.registerBlock("suggested_focus", renderNext);
-registry.registerBlock("metric_channel", renderMetricChannel);
-
-// Block types the catalog keeps so saved layouts stay valid, which Home no longer renders: the
-// headline carries the standings, and the list carries Add recordings and the month line.
-var RETIRED_HOME_BLOCKS = ["standing_strip", "upload", "this_month"];
-
-// "Headline and standings" (hero) is pinned first. suggested_focus is the Next card, Home's one
-// Practice action, so it stays in the default layout.
-var DEFAULT_HOME_LAYOUT: D.Block[] = [
-  { id: "hero", type: "hero" },
-  { id: "suggested", type: "suggested_focus" },
-  { id: "progress", type: "progress_chart", fields: ["f0"] },
-  { id: "recordings", type: "recordings" },
-];
-
 // Shown by the loader when the preferences read fails or times out; the
 // recovery UI ("Reload and try again") keys off prefsError being set.
-var PREFS_UNAVAILABLE_COPY = "Your saved layout and units could not be loaded. "
+var PREFS_UNAVAILABLE_COPY = "Your saved units could not be loaded. "
   + "Reload to retry without showing incorrect defaults.";
 
 // ── state + rendering ─────────────────────────────────────────────────────
@@ -415,7 +381,7 @@ var state: HomeState = {
   // Older overlapping activations may finish, but cannot release the paint
   // gate or probe against stale state after a newer visit began.
   refreshEpoch: 0,
-  // Cold first paint never guesses saved layout/units. A failed or wedged
+  // Cold first paint never guesses saved units. A failed or wedged
   // preference request keeps content gated and shows a recoverable message.
   prefsError: null,
   coldLoadEpoch: 0,
@@ -446,12 +412,8 @@ var state: HomeState = {
   announce: null,
   // Transient per-visit expansion of practice days (cluster key -> true).
   expandedClusters: {},
-  // The trend's Metric and Range for this visit; field:null means "use the block's saved field".
-  progressView: { field: null, range: "all" },
-  // Customize edit mode (PR 9)
-  editing: false, draftLayout: [], catalog: null,
-  // Last failed layout save, shown in the edit toolbar until the next attempt.
-  layoutSaveError: null,
+  // The trend's Metric and Range for this visit.
+  progressView: { field: "f0", range: "all" },
   // The session plan the Next card offers.
   plan: null,
 };
@@ -465,14 +427,6 @@ function syncHomePrefs(prefsState: Preferences | null) {
   // content paint records it.
   state.resonanceUnit = resolved;
 }
-
-function cloneLayout(blocks: D.Block[] | null) {
-  return (blocks || []).map(function (b) {
-    return { id: b.id, type: b.type, fields: Array.isArray(b.fields) ? b.fields.slice() : [] };
-  });
-}
-
-function ctx() { return { state: state, upload: uploadFiles, editing: state.editing }; }
 
 function loadPractice() {
   return application.listPracticeRecords()
@@ -573,7 +527,7 @@ function getMain() {
 }
 
 // A persistent, visually-hidden polite live region for the Recordings list.
-// It's a sibling of <main> (renderLayout tears down and rebuilds the list's
+// It's a sibling of <main> (paint() tears down and rebuilds the list's
 // rows every refresh), so it survives the rebuild — a live region only
 // announces when its OWN text mutates while it stays in the DOM. The list
 // container itself carries no aria-live: row-by-row re-renders would flood a
@@ -599,28 +553,6 @@ function updateRecordingsStatus(count: number) {
   state.announce = null;
   ensureRecordingsStatus().textContent =
     failure + HL.recordingsStatus(count, new Date());
-}
-
-// The edit-mode toolbar (sibling of <main>, so renderLayout's clear doesn't
-// wipe it). The rail's Customize/Done button enters and saves an edit.
-function ensureToolbar() {
-  var bar = view.querySelector<HTMLElement>("#home-toolbar");
-  if (!bar) {
-    bar = el("div", { attrs: { id: "home-toolbar" } });
-    view.insertBefore(bar, getMain());
-  }
-  return bar;
-}
-
-// The layout to render: the saved Home layout (preferences.layout.home),
-// reconciled against the registry (stale/dup blocks dropped), or the default.
-function currentLayout() {
-  var prefs = P && P.get();
-  var saved = prefs && prefs.layout ? prefs.layout.home : null;
-  // The headline is pinned first whatever the saved order, and retired blocks are left out.
-  var kept = saved && saved.filter(function (b) { return RETIRED_HOME_BLOCKS.indexOf(b.type) === -1; });
-  var blocks = registry.reconcile(kept, DEFAULT_HOME_LAYOUT);
-  return [DEFAULT_HOME_LAYOUT[0]].concat(blocks.filter(function (b) { return b.type !== "hero"; }));
 }
 
 // Until the first load settles, Home shows a skeleton in its sections' shapes; a failed
@@ -661,15 +593,17 @@ function render() {
 
 function paint() {
   var main = getMain();
-  renderToolbar(ensureToolbar());
-  if (state.editing) { renderEditing(main); return; }
   // Hold the loader until the first load settles (state.ready), then content.
   if (!state.ready) { renderLoader(main); return; }
   // A repaint moves the Undo bar into the new list; focus that was on it stays there.
   var active = document.activeElement as HTMLElement | null;
   var onBar = active && active.closest(".va-undo") ? active : null;
   var held = !!onBar && onBar.closest(".va-undo")!.hasAttribute("data-held");
-  registry.renderLayout(main, currentLayout(), ctx());
+  // Home's one layout: headline and standings, what to do next, the trend, recordings and practice.
+  while (main.firstChild) main.removeChild(main.firstChild);
+  [renderHeadline(), renderNext(), renderTrend(), renderRecordings()].forEach(function (node) {
+    if (node) main.appendChild(node);
+  });
   if (onBar && onBar.isConnected && document.activeElement !== onBar) {
     if (held) onBar.focus(); else pendingDeletes.focusUndo();
   }
@@ -731,218 +665,6 @@ function refresh() {
     if (dataSig() !== before) render();
     probePendingAnalyses();
   });
-}
-
-// ── Customize edit mode (descriptor reducers + catalog-validated PATCH) ─────
-// Fallback mirrors ui_catalog.py's home max_blocks (keep in sync) for when the
-// catalog hasn't loaded; the server stays the validation authority on save.
-function homeCap() { return (state.catalog && state.catalog.max_blocks) || 10; }
-
-function blockLabel(type: string) {
-  var types = (state.catalog && state.catalog.block_types) || [];
-  var bt = types.filter(function (t) { return t.type === type; })[0];
-  return (bt && bt.label) || type.replace(/_/g, " ");
-}
-
-function renderToolbar(bar: HTMLElement) {
-  while (bar.firstChild) bar.removeChild(bar.firstChild);
-  syncHomeCustomize();
-  bar.className = state.editing ? "max-w-[1180px] mx-auto px-6 pt-4 flex flex-wrap items-center gap-2" : "hidden";
-  if (!state.editing) return;
-  if (state.layoutSaveError) {
-    bar.appendChild(el("p", { class: "text-xs mr-auto", style: "color:var(--rust)",
-      attrs: { role: "alert" }, text: state.layoutSaveError }));
-  } else {
-    bar.appendChild(el("span", { class: "text-xs text-fog2 mr-auto",
-      text: state.draftLayout.length === 0
-        ? "Home needs at least one panel — add one or Reset for the defaults."
-        : state.draftLayout.length + " / " + homeCap() + " blocks · drag the handle to reorder" }));
-  }
-  bar.appendChild(el("button", { class: "mini-toggle", text: "Reset", attrs: { type: "button" }, on: { click: resetDraft } }));
-  bar.appendChild(el("button", { class: "btn-ghost rounded-lg px-3 h-9 text-xs", text: "Cancel", attrs: { type: "button" }, on: { click: cancelEdit } }));
-}
-
-function syncHomeCustomize() {
-  var btn = document.querySelector<HTMLButtonElement>("#home-customize-btn");
-  var label = document.getElementById("home-customize-label");
-  if (!btn || !label) return;
-  // An empty save would silently restore the defaults (reconcile fallback).
-  // Set before the route check so leaving Home mid-edit re-enables it.
-  btn.disabled = state.editing && state.draftLayout.length === 0;
-  // Customize sits in the headline's subline; this button is Done while Customize is open.
-  btn.hidden = !state.editing;
-  if (!isHomeActive()) return;
-  label.textContent = state.editing ? "Done" : "Customize";
-}
-
-function ensureCatalog() {
-  if (state.catalog) return Promise.resolve(state.catalog);
-  return application.getCatalog()
-    .then(function (data) {
-      var surfaces = (data && data.surfaces) || [];
-      state.catalog = surfaces.filter(function (s) { return s.surface === "home"; })[0] || null;
-      return state.catalog;
-    })
-    .catch(function (err) { console.warn("Customize: catalog load failed", err); return null; });
-}
-
-function enterEdit() {
-  if (state.editing) return; // re-entrancy guard (the catalog fetch is async)
-  ensureCatalog().then(function () {
-    if (!isHomeActive() || state.editing) return; // navigated away while loading
-    state.editing = true;
-    state.layoutSaveError = null;
-    state.draftLayout = currentLayout(); // reconcile already returns clones
-    if (typeof document !== "undefined") document.body.classList.add("editing");
-    render();
-  });
-}
-
-function cancelEdit() {
-  state.editing = false;
-  state.draftLayout = [];
-  state.layoutSaveError = null;
-  if (typeof document !== "undefined") document.body.classList.remove("editing");
-  render();
-}
-
-var homeCustomize = document.getElementById("home-customize-btn");
-if (homeCustomize) {
-  homeCustomize.addEventListener("click", function () {
-    if (!isHomeActive()) return;
-    if (state.editing) saveLayout();
-    else enterEdit();
-  });
-}
-
-function resetDraft() {
-  state.draftLayout = cloneLayout(DEFAULT_HOME_LAYOUT);
-  render();
-}
-
-function saveLayout() {
-  if (!P || !P.patch) { cancelEdit(); return; }
-  // An empty layout would be a legal PATCH but reconcile() treats "no saved
-  // blocks" as "use the default", so saving nothing silently restores the
-  // defaults. Refuse it (Done is also disabled in this state).
-  if (!state.draftLayout.length) return;
-  var layout = state.draftLayout.map(function (b) {
-    var out: D.Block = { id: b.id, type: b.type };
-    if (b.fields && b.fields.length) out.fields = b.fields.slice();
-    return out;
-  });
-  P.patch({ layout: { home: layout } }).then(function () {
-    state.editing = false;
-    state.draftLayout = [];
-    state.layoutSaveError = null;
-    // A freshly saved chart field should win over the transient toggle view.
-    state.progressView.field = null;
-    if (typeof document !== "undefined") document.body.classList.remove("editing");
-    render();
-  }).catch(function (err) {
-    console.warn("Customize: layout save failed", err);
-    state.layoutSaveError = "Couldn't save the layout: " + errorMessage(err);
-    paint();
-  });
-}
-
-// ── edit render: one draggable wrapper per draft block + an add menu ────────
-function renderEditing(main: HTMLElement) {
-  while (main.firstChild) main.removeChild(main.firstChild);
-  state.draftLayout.forEach(function (block) { main.appendChild(editBlock(block)); });
-  addOptions().forEach(function (opt) {
-    main.appendChild(el("button", { class: "add-block", text: "+ Add " + opt.label, attrs: { type: "button" },
-      on: { click: function () { addBlockOption(opt); } } }));
-  });
-  if (state.draftLayout.length >= homeCap()) {
-    main.appendChild(el("p", { class: "text-xs text-fog2 text-center py-2", text: "Block limit reached (" + homeCap() + ")." }));
-  }
-}
-
-function editBlock(block: D.Block) {
-  var renderFn = registry.getRenderer(block.type);
-  var content = (renderFn ? renderFn(block, ctx()) : null) || emptyPlaceholder(block);
-  // The block content is a live preview while editing — make it inert so a
-  // mis-click (e.g. "Open in Studio") can't navigate away and silently drop
-  // the unsaved draft. Only the edit tools (handle / hide / field) stay live.
-  if (content instanceof HTMLElement) content.style.pointerEvents = "none";
-  var handle = el("span", { class: "th", text: "⠿", attrs: { title: "Drag to reorder", draggable: "true", "aria-label": "Reorder " + blockLabel(block.type) },
-    on: { dragstart: function (e) { onDragStart(e, block.id); }, dragend: onDragEnd } });
-  var hideBtn = el("button", { class: "hx", text: "×", attrs: { type: "button", title: "Hide", "aria-label": "Hide " + blockLabel(block.type) },
-    on: { click: function () { hideBlock(block.id); } } });
-  // The headline and standings are pinned first: they neither move nor hide.
-  var pinned = block.type === "hero";
-  var children = [pinned ? null : el("div", { class: "blk-tools", children: [handle, hideBtn] }), fieldSwapper(block), content];
-  return el("div", {
-    class: "relative", attrs: { "data-block-id": block.id },
-    on: { dragover: function (e) { e.preventDefault(); }, drop: function (e) { onDrop(e, block.id); } },
-    children: children,
-  });
-}
-
-function emptyPlaceholder(block: D.Block) {
-  return el("section", { class: "reveal rule pt-7 pb-7", attrs: { "data-block": block.type },
-    children: [el("p", { class: "set-help", text: blockLabel(block.type) + " — appears here once it has data." })] });
-}
-
-// The two single-field blocks (progress_chart, metric_channel) get a field
-// selector — decision #6's "swap which field sits in a slot". The multi-field
-// standing strip keeps its default channels; the rest have no swappable field.
-function fieldSwapper(block: D.Block) {
-  if (block.type !== "progress_chart" && block.type !== "metric_channel") return null;
-  var current = (block.fields && block.fields[0]) || "f0";
-  var sel = el("select", { class: "sel", attrs: { "aria-label": "Field for " + blockLabel(block.type) },
-    on: { change: function (e) { setBlockField(block.id, this.value); } },
-    children: CHANNELS.map(function (c) { return el("option", { text: c.label, attrs: { value: c.key } }); }) });
-  sel.value = current;
-  return el("div", { class: "flex items-center gap-2 pt-3", children: [el("span", { class: "text-xs text-fog2", text: block.type === "progress_chart" ? "Opens on" : "Field" }), sel] });
-}
-
-// metric_channel is the only block addable more than once; every default block
-// is offered once (re-show) when it isn't currently present. The set logic +
-// cap live in the tested descriptors.addableBlocks; here we only attach labels.
-function addOptions() {
-  var offerable = [{ type: "metric_channel", repeatable: true, fields: ["f0"], label: "metric channel" }];
-  DEFAULT_HOME_LAYOUT.forEach(function (b) {
-    if (b.type !== "metric_channel") {
-      offerable.push({ type: b.type, repeatable: false, fields: b.fields ? b.fields.slice() : [], label: blockLabel(b.type) });
-    }
-  });
-  return D.addableBlocks(state.draftLayout, offerable, homeCap());
-}
-
-function addBlockOption(opt: Offerable) {
-  // metric_channel repeats, so it needs a generated id ('mc-1', 'mc-2', …);
-  // every other block reuses its fixed default id (it can only appear once).
-  var id;
-  if (opt.type === "metric_channel") {
-    id = D.nextUniqueId(state.draftLayout, "mc");
-  } else {
-    var def = DEFAULT_HOME_LAYOUT.filter(function (b) { return b.type === opt.type; })[0];
-    id = def ? def.id : opt.type;
-  }
-  state.draftLayout = D.addBlock(state.draftLayout, { id: id, type: opt.type, fields: opt.fields });
-  render();
-}
-
-function hideBlock(id: string) { state.draftLayout = D.hide(state.draftLayout, id); render(); }
-function setBlockField(id: string, field: string) { state.draftLayout = D.setFields(state.draftLayout, id, [field]); render(); }
-
-var dragId: string | null = null;
-function onDragStart(e: DragEvent, id: string) {
-  dragId = id;
-  if (e.dataTransfer) { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); }
-}
-function onDragEnd() { dragId = null; }
-function onDrop(e: DragEvent, targetId: string) {
-  e.preventDefault();
-  var sourceId = dragId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
-  if (!sourceId || sourceId === targetId) return;
-  var toIndex = D.indexOfId(state.draftLayout, targetId);
-  if (toIndex === -1) return;
-  state.draftLayout = D.move(state.draftLayout, sourceId, toIndex);
-  dragId = null;
-  render();
 }
 
 // ── data ──────────────────────────────────────────────────────────────────
@@ -1074,11 +796,10 @@ function activate() {
     refresh();
     return;
   }
-  // First visit: hold the loader until prefs (the saved layout + display
-  // unit) settle, then paint the real content exactly once. Other boot
+  // First visit: hold the loader until prefs (the display unit) settle, then paint the real content exactly once. Other boot
   // requests share a safety timeout. Preferences remain a hard gate: a
   // failed/wedged read shows a recoverable error rather than guessing the
-  // saved unit/layout and flashing different content later.
+  // saved unit and flashing different content later.
   state.prefsError = null; // a fresh activation is a fresh retry, not a dead end
   render(); // loader
   var coldEpoch = ++state.coldLoadEpoch;
@@ -1135,12 +856,10 @@ function isHomeActive() {
 
 window.addEventListener("hashchange", function () {
   if (isHomeActive()) activate();
-  else if (state.editing) cancelEdit(); // leaving Home exits Customize cleanly
 });
 queueMicrotask(() => { if (isHomeActive()) activate(); });
 
-// Re-render when the saved layout (or other prefs) change — e.g. after the
-// user saves a Customize edit or Settings updates targets.
+// Re-render when the preferences change, e.g. after Settings updates targets or the unit.
 function onPrefsChange() {
   syncHomePrefs(P && P.get ? P.get() : null);
   if (isHomeActive()) render();

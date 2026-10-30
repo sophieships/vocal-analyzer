@@ -77,7 +77,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
     || manifest.sessions.length + manifest.jobs.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.artifacts) || manifest.artifacts.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.settings) || manifest.settings.length > ARCHIVE_LIMITS.artifacts) invalid('Backup collection limits exceeded.');
-  validatePreferences(manifest.preferences);
+  manifest.preferences = validatePreferences(manifest.preferences);
   const artifactBlobs = new Map<string, Blob>();
   let offset = 12 + length;
   for (const artifact of manifest.artifacts) {

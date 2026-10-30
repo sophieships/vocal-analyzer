@@ -16,11 +16,8 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
   `hashchange` listener; the Analyze view's content is rendered by
   `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a
   result loads.
-- **Home** is descriptor-driven: `home.ts` registers block render functions
-  on a registry from `descriptors.ts` (`createBlockRegistry`) and renders an
-  ordered layout (`DEFAULT_HOME_LAYOUT`, or the saved
-  `preferences.layout.home`). The Customize edit mode is built from the pure
-  reducers in `descriptors.ts`.
+- **Home** renders one fixed layout: `home.ts` draws the headline and standings,
+  the Next card, the trend, and recordings and practice, in that order.
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters.
 
@@ -97,13 +94,11 @@ component family or surface part (`controls.css`, `practice-recap.css`), under
 
 - **Structure:** `.kicker` (section eyebrow), `.rule` (engraved divider).
 - **Buttons:** `.btn-amber` (primary) and `.btn-ghost`, each with a `:disabled` state,
-  `.icon-btn`, `.mini-toggle`. Each screen has one primary action in
+  `.icon-btn`. Each screen has one primary action in
   `.btn-amber`; every other action is `.btn-ghost`.
 - **Meters / pills:** `.led .seg` (segmented LED meter), `.pill` (status).
 - **Settings controls:** `.set-row`, `.set-label`, `.set-help`, `.num`, `.to`,
   `.switch` (toggle), `.seg` (segmented control), `.sel` (select).
-- **Customize (edit mode):** `body.editing` gates `.blk-tools` (`.th` drag
-  handle, `.hx` hide) and `.add-block`.
 
 A rule that restyles an element whose markup sets the same property with a
 utility (the Practice ring's

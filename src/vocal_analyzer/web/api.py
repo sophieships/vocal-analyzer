@@ -42,7 +42,7 @@ from vocal_analyzer.web.errors import (
     ApiErrorEnvelope,
     RaisedApiError,
 )
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LayoutBlock
 from vocal_analyzer.web.preferences import (
     PreferencesConflictError,
     TargetOverride,
@@ -350,7 +350,7 @@ async def update_preferences(
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
-            unknown = sorted(set(patch.surface_display) - set(LAYOUT_SURFACES))
+            unknown = sorted(set(patch.surface_display) - set(DISPLAY_SURFACES))
             if unknown:
                 raise RaisedApiError(
                     ApiError(
@@ -414,10 +414,9 @@ async def update_preferences(
 
 @router.get("/ui/catalog")
 async def get_ui_catalog() -> JSONResponse:
-    """Enumerate surfaces → legal block types / fields / caps for layout editing.
+    """Enumerate surfaces → legal block types / fields / caps for saved layouts.
 
-    The frontend reads this to drive the "Customize" mode (add/swap/reorder) and
-    never invents ids; every layout PATCH is validated against the same catalog.
+    Every layout PATCH is validated against the same catalog.
     """
     return JSONResponse(build_ui_catalog())
 

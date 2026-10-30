@@ -5653,7 +5653,7 @@
     },
     "/api/v1/ui/catalog": {
       "get": {
-        "description": "Enumerate surfaces \u2192 legal block types / fields / caps for layout editing.\n\nThe frontend reads this to drive the \"Customize\" mode (add/swap/reorder) and\nnever invents ids; every layout PATCH is validated against the same catalog.",
+        "description": "Enumerate surfaces \u2192 legal block types / fields / caps for saved layouts.\n\nEvery layout PATCH is validated against the same catalog.",
         "operationId": "get_ui_catalog_api_v1_ui_catalog_get",
         "responses": {
           "200": {

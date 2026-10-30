@@ -64,25 +64,6 @@ class SurfaceCatalog:
 # Metric-bearing blocks accept any known field by default (empty allowed_fields).
 # These per-surface declarations are the block vocabulary the surface renderers
 # implement; surface PRs extend them as blocks are built.
-_HOME_BLOCKS = (
-    BlockType("hero", "Headline and standings"),
-    BlockType("progress_chart", "Trend", accepts_fields=True),
-    BlockType("suggested_focus", "What to do next"),
-    BlockType("recordings", "Recordings library"),
-    # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
-    # The headline carries the standings now, so Home leaves a saved standing strip out.
-    BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
-    BlockType("upload", "Upload dropzone"),
-    BlockType("this_month", "This month (sessions · days in a row · practiced)"),
-    BlockType(
-        "metric_channel",
-        "Extra metric",
-        addable=True,
-        singleton=False,
-        accepts_fields=True,
-    ),
-)
-
 _STUDIO_BLOCKS = (
     BlockType("transport", "Transport"),
     BlockType("timeline", "Timeline"),
@@ -123,7 +104,6 @@ _PRACTICE_BLOCKS = (
 )
 
 _SURFACES: dict[str, SurfaceCatalog] = {
-    "home": SurfaceCatalog("home", max_blocks=10, block_types=_HOME_BLOCKS),
     "studio": SurfaceCatalog("studio", max_blocks=14, block_types=_STUDIO_BLOCKS),
     "practice": SurfaceCatalog("practice", max_blocks=8, block_types=_PRACTICE_BLOCKS),
 }

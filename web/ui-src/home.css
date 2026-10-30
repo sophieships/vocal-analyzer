@@ -226,9 +226,7 @@
       padding-left: var(--space-3);
     }
     main.va-home,
-    #home-toolbar,
-    #home-runtime-notice,
-    div.va-home-actions {
+    #home-runtime-notice {
       padding-inline: var(--gutter);
     }
     .va-headline {

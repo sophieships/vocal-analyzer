@@ -130,7 +130,7 @@ def test_ui_catalog_endpoint_lists_surfaces(client):
     resp = client.get("/api/v1/ui/catalog")
     assert resp.status_code == 200
     body = resp.json()
-    assert {s["surface"] for s in body["surfaces"]} == {"home", "studio", "practice"}
+    assert {s["surface"] for s in body["surfaces"]} == {"studio", "practice"}
     assert any(f["key"] == "formant_dispersion" for f in body["fields"])
 
 

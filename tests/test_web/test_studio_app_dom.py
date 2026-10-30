@@ -38,7 +38,7 @@ CASES = [
     "compare-route-away",
     "load-generations",
     # Shell wiring in app.ts
-    "routes-and-customize",
+    "routes",
     "back-closes-report",
     "deep-link-boot",
     "report-hierarchy",

@@ -64,7 +64,6 @@ test.describe('phone layout of every route', () => {
         await expect(page.locator('#home-view .va-provenance a[href="#settings"]')).toBeVisible();
       },
       actions: page => [
-        button(page, 'Customize'),
         link(page, 'Change'),
         ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
           [`${name} trend control`, page.locator('#home-view .va-trend').getByRole('button', { name, exact: true })]),

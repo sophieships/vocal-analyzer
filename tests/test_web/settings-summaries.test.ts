@@ -45,7 +45,7 @@ test('remote access says whether a key is saved here and whether the server asks
 
 test('layout names the pages with their own order', () => {
   assert.equal(S.layoutSummary(undefined), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ home: [], studio: [], practice: [] }), 'Every page uses its standard layout.');
+  assert.equal(S.layoutSummary({ studio: [], practice: [] }), 'Every page uses its standard layout.');
   assert.equal(S.layoutSummary({ studio: [{}] }), 'Studio uses your own order.');
-  assert.equal(S.layoutSummary({ home: [{}], practice: [{}] }), 'Home and Practice use your own order.');
+  assert.equal(S.layoutSummary({ studio: [{}], practice: [{}] }), 'Studio and Practice use your own order.');
 });

@@ -44,7 +44,13 @@ export function validatePreferencesPatch(value: unknown): Contracts['Preferences
   if (anchor != null && !(anchor >= low && anchor <= high)) invalid(`target_overrides.pitch.anchor must be within ${low}-${high} Hz.`);
   return patch;
 }
+/** Validated preferences. Ones saved while Home had a layout editor carry `layout.home`, which is dropped. */
 export function validatePreferences(value: unknown): Contracts['Preferences'] {
+  const stored = value as { layout?: Record<string, unknown> } | null;
+  if (stored?.layout && typeof stored.layout === 'object' && 'home' in stored.layout) {
+    const { home: _home, ...layout } = stored.layout;
+    value = { ...stored, layout };
+  }
   const preferences = validate('Preferences', value);
   validateLayouts(preferences.layout);
   validateBands(preferences.target_overrides);
