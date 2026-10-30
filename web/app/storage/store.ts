@@ -13,6 +13,7 @@ import { exportArchive, importArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../shared/web-locks';
+import { deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES } from './session-delete';
 
 export interface StoreOptions {
   name?: string;
@@ -217,14 +218,17 @@ export class BrowserStore implements StoreMembers {
   }
   async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null): Promise<boolean> {
     session = structuredClone(validate('Session', session));
-    const saved = await transaction(this.database, ['jobs', 'sessions', 'session_summaries', 'tombstones'], 'readwrite', async tx => {
+    let source: string | undefined;
+    const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob | undefined = await request(jobs.get(id));
       if (!this.owns(row, generation, owner) || await request(tx.objectStore('tombstones').get(row.sessionId))) return false;
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      const recordId = row.job.input?.record_id;
+      const replaced = await replaceRerunSource(tx, row.provenance.rerun_of, this.now());
+      source = replaced?.session.id;
+      const recordId = row.job.input?.record_id ?? replaced?.recordId;
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
         ...(typeof recordId === 'string' ? { recordId } : {}) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
@@ -234,6 +238,7 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
     if (saved) { this.changed({ kind: 'sessions', id: session.id }); this.changed({ kind: 'jobs', id }); }
+    if (source) { this.changed({ kind: 'sessions', id: source }); await this.collectGarbage(); }
     return saved;
   }
   async failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> {
@@ -311,21 +316,7 @@ export class BrowserStore implements StoreMembers {
     return new Blob([await this.blobs.get(row.audioId)], { type: row.audioType });
   }
   async deleteSession(id: string): Promise<void> {
-    await transaction(this.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'settings'], 'readwrite', async tx => {
-      const sessions = tx.objectStore('sessions');
-      const row: StoredSession | undefined = await request(sessions.get(id));
-      await request(tx.objectStore('tombstones').put({ deletedAt: this.now() }, id));
-      await request(sessions.delete(id));
-      await request(tx.objectStore('session_summaries').delete(id));
-      const settings = tx.objectStore('settings');
-      const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
-      if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));
-      const jobs = tx.objectStore('jobs');
-      const related = (await jobRows(jobs)).filter(job => job.sessionId === id);
-      for (const job of related) await request(jobs.delete(job.job.id));
-      const ids = new Set([row?.audioId, ...related.map(job => job.audioId)].filter((value): value is string => !!value));
-      for (const blobId of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, blobId));
-    });
+    await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', tx => deleteSessionRows(tx, id, this.now()));
     this.changed({ kind: 'sessions', id }); this.changed({ kind: 'jobs' });
     await this.collectGarbage();
   }

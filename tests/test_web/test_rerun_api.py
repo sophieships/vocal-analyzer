@@ -15,6 +15,7 @@ from tests.helpers.web_api import (
     _enter_analysis_patches,
     _FakeAnalysisResult,
     _FakeTimeline,
+    _run_inline_allow_error,
     _seed_job,
     _session_items,
     _upload_with_analysis,
@@ -24,40 +25,90 @@ from vocal_analyzer.web import (
     sessions_api,
 )
 
+RECORD_ID = "5e3a1c2d-0000-4000-8000-000000000001"
 
-def test_rerun_session_creates_new_session(client):
-    """Re-running a session should create a second session from the same audio."""
-    _upload_with_analysis(client)
 
-    sessions_before = _session_items(client)
-    assert len(sessions_before) == 1
-    original_id = sessions_before[0]["id"]
+def _upload_practice_take(client) -> str:
+    """Save a labelled practice take linked to RECORD_ID, return its session id."""
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        resp = client.post(
+            "/api/v1/jobs",
+            files={"file": ("take.wav", b"RIFF....WAVE", "audio/wav")},
+            data={"record_id": RECORD_ID, "label": "Morning siren"},
+        )
+    assert resp.status_code == 200, resp.text
+    return resp.json()["job_id"]
+
+
+def _rerun(client, session_id: str, *, load_audio_side_effect=None) -> str:
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, load_audio_side_effect=load_audio_side_effect)
+        resp = client.post(f"/api/v1/sessions/{session_id}/jobs", data={"pitch_ceiling": "800"})
+    assert resp.status_code == 200, resp.text
+    return resp.json()["job_id"]
+
+
+def test_completed_rerun_replaces_its_source_session(client):
+    original_id = _upload_practice_take(client)
+
+    rerun_id = _rerun(client, original_id)
+
+    assert client.get(f"/api/v1/jobs/{rerun_id}").json()["status"] == "done"
+    sessions = _session_items(client)
+    assert [s["id"] for s in sessions] == [rerun_id]
+    assert sessions[0]["label"] == "Morning siren"
+    assert client.get(f"/api/v1/sessions/{original_id}").status_code == 404
+    store = analysis_runtime._get_job_store()
+    assert store.analyses_by_record() == {RECORD_ID: rerun_id}
+    assert store.deletion_receipt(original_id).exists()
+
+
+def test_failed_rerun_leaves_its_source_session_untouched(client, monkeypatch):
+    original_id = _upload_practice_take(client)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+
+    rerun_id = _rerun(client, original_id, load_audio_side_effect=RuntimeError("decoder crashed"))
+
+    store = analysis_runtime._get_job_store()
+    rerun = store.get(rerun_id)
+    assert rerun is not None and rerun.status == "error"
+    assert "record_id" not in rerun.input
+    assert [s["id"] for s in _session_items(client)] == [original_id]
+    assert store.analyses_by_record() == {RECORD_ID: original_id}
+
+
+def test_retried_rerun_replaces_its_source_once_it_completes(client, monkeypatch):
+    original_id = _upload_practice_take(client)
+    monkeypatch.setattr(analysis_runtime._executor, "submit", _run_inline_allow_error)
+    rerun_id = _rerun(client, original_id, load_audio_side_effect=RuntimeError("decoder crashed"))
 
     with ExitStack() as stack:
         _enter_analysis_patches(stack)
-        stack.enter_context(patch(WEB_EXTRACT_TIMELINE, return_value=_FakeTimeline()))
-        stack.enter_context(
-            patch(
-                "vocal_analyzer.engine.vowel_formants.extract_segment_formants",
-                return_value=[],
-            )
-        )
-        resp = client.post(
-            f"/api/v1/sessions/{original_id}/jobs",
-            data={"pitch_ceiling": "800"},
-        )
+        resp = client.post(f"/api/v1/jobs/{rerun_id}/analyze")
+    assert resp.status_code == 202, resp.text
 
-    assert resp.status_code == 200
-    job_id = resp.json()["job_id"]
+    assert [s["id"] for s in _session_items(client)] == [rerun_id]
+    assert analysis_runtime._get_job_store().analyses_by_record() == {RECORD_ID: rerun_id}
 
-    status_resp = client.get(f"/api/v1/jobs/{job_id}")
-    assert status_resp.json()["status"] == "done"
 
-    sessions_after = _session_items(client)
-    assert len(sessions_after) == 2
-    ids = {s["id"] for s in sessions_after}
-    assert original_id in ids
-    assert len(ids) == 2
+def test_rerun_completes_when_its_source_was_deleted_meanwhile(client, monkeypatch):
+    original_id = _upload_practice_take(client)
+    submitted = []
+    monkeypatch.setattr(
+        analysis_runtime._executor, "submit",
+        lambda *args, **kwargs: submitted.append((args, kwargs)),
+    )
+    rerun_id = _rerun(client, original_id)
+    assert client.delete(f"/api/v1/sessions/{original_id}").status_code == 204
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        args, kwargs = submitted[0]
+        _run_inline_allow_error(*args, **kwargs)
+
+    assert [s["id"] for s in _session_items(client)] == [rerun_id]
+    assert analysis_runtime._get_job_store().analyses_by_record() == {}
 
 
 def test_rerun_session_not_found(client):

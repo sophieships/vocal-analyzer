@@ -314,6 +314,7 @@ async def rerun_session(
                 },
                 audio_path=store.stored_audio_path(rerun_audio),
                 filename=original_filename,
+                label=session.label,
             )
         )
     except Exception as exc:
