@@ -6,7 +6,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 
-test('upload saves original audio and report, reload plays, rerun compares, export and delete persist', async () => {
+test('upload saves original audio and report, reload plays, rerun replaces the original, and delete persists', async () => {
   const {context, options} = await setup();
   const app = createBrowserApplication(context);
   const accepted = await app.startAnalysis(new File(['source'], 'voice.wav', {type: 'audio/wav'}), {});
@@ -24,10 +24,10 @@ test('upload saves original audio and report, reload plays, rerun compares, expo
   const rerun = await reopened.rerunSession(accepted.job_id, {adaptive_pitch: false});
   assert.notEqual(rerun.job_id, accepted.job_id);
   assert.equal(await terminal(reopened, rerun.job_id), 'done');
-  assert.equal((await reopened.listSessions()).items.length, 2);
-  await reopened.deleteSession(accepted.job_id);
-  assert.equal((await reopened.listSessions()).items.length, 1);
+  assert.deepEqual((await reopened.listSessions()).items.map(item => item.id), [rerun.job_id]);
   await assert.rejects(reopened.getSession(accepted.job_id), {code: 'NOT_FOUND'});
+  await reopened.deleteSession(rerun.job_id);
+  assert.equal((await reopened.listSessions()).items.length, 0);
   reopened.dispose(); store.close();
 });
 
