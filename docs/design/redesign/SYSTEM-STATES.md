@@ -74,12 +74,9 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - On Practice the same circle reads Start and starts the take; it is Practice's only Start on a phone, and its accessible name is "Start". While Start is disabled (a take starting, stopping or waiting on its recap), it does nothing.
   - So a take is two taps from anywhere, in the same spot, and the mic never opens from a page that isn't showing the gauge.
   - While running, the circle becomes the 72 px Stop in the transport.
-- **Practice one tap away:** from every page, yes — Studio's reading sub-page and Settings sub-pages keep the tab bar. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), during a recap or interruption (Practice's action bar), or in Customize, which is a modal mode (Home's decision; Cancel or Esc is one tap). First run has no tab bar, and its last step offers Practise live.
+- **Practice one tap away:** from every page, yes — Studio's reading sub-page and Settings sub-pages keep the tab bar. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), or during a recap or interruption (Practice's action bar). First run has no tab bar, and its last step offers Practise live.
 - **Top bar:** at rest it shows the wordmark and the theme toggle. Scrolled, it collapses to 48 px with the page name on `--surface-1` (a surface step, not a rule). While a take runs, it reduces to the exercise and feedback chips. On a sub-page it shows Back: a chevron with the parent's name, the sub-page's title and at most two trailing actions (DESIGN-SHELL.md §6).
-- **Customize** (aligned with Home): the entry is a quiet "Customize" at the end of the headline's subline row ("From reading-week-6.wav on 14 Oct."), and in the same place on the first visit. While Customize is open, Done sits in a row of its own above Home's content.
-  - Phone: Reset top right, Cancel / Done replace the tab bar.
-  - Desktop: nav dimmed, one toolbar card ("Customize Home — 4 of 10 blocks. Changes apply when you press Done.") with Reset / Cancel / Done.
-  - Blocks: "Headline and standings" is pinned first. The others are What to do next, Trend and Recordings and practice, plus "Add extra metric". Each has a handle, Up/Down buttons and Hide, and every move is announced.
+- **Home's layout** is fixed: Home has no Customize mode (HOME.md, decided 29 Oct 2026).
 - **Desktop:** the header is unchanged from Session 0. The Offline chip sits before the theme toggle.
 
 ## 6. Explain sheet: filled examples
