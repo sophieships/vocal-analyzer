@@ -11,7 +11,7 @@
      reads in or out from the zone, never from a figure. A peek (data-peek: a press and hold, or Space
      held) restores the rest, as hovering with a mouse does, and the tallies keep running. The
      selector picks the outermost parts that do not hold .lg-zone: the trace, marker, guide, edge
-     numbers, ramp, foot and contour strip. filter: opacity() multiplies with the trace and guide
+     numbers, foot and contour strip. filter: opacity() multiplies with the trace and guide
      opacities. */
   :is(.gauge-zone, .gauge-zone :has(.lg-zone)) > :not(.lg-zone, :has(.lg-zone)) {
     transition: filter var(--dur-fill) ease;

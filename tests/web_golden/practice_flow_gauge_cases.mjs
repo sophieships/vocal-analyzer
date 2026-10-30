@@ -146,23 +146,16 @@ export const GAUGE_CASES = {
     return { voicedTrace, afterSilence, afterSilenceGauge, resumed, recap: recapNumbers(ctx.ui) };
   },
 
-  // The target line names the goal profile only while Practice's gender coding is on; a custom
-  // band says so in either state.
-  async target_line_follows_coding_and_overrides() {
+  // The target line names no source for the profile's band; a custom band says so.
+  async target_line_follows_overrides() {
     const ctx = await boot();
     const line = () => ({ label: text(ctx.ui.targetLine.root.querySelector(".va-target-line__label")),
       value: text(ctx.ui.targetLine.value), source: text(ctx.ui.targetLine.source) });
-    const codingOn = line();
+    const profile = line();
     const editLinks = Array.from(ctx.ui.targetLine.root.querySelectorAll("a")).map((a) =>
       [a.textContent, a.getAttribute("href")]);
-    await ctx.M.prefs.patch({ surface_display: { practice: { gender_coding: "off" } } });
-    await drain();
-    const codingOff = line();
     await ctx.M.prefs.patch({ target_overrides: { pitch: { low: 170, high: 240 } } });
     await drain();
-    const customOff = line();
-    await ctx.M.prefs.patch({ surface_display: { practice: { gender_coding: "on" } } });
-    await drain();
-    return { codingOn, codingOff, customOff, customOn: line(), editLinks };
+    return { profile, custom: line(), editLinks };
   },
 };

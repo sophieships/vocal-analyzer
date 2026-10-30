@@ -1,21 +1,13 @@
 /*
  * The target line on Practice's Idle (PRACTICE.md, Idle; #1084 item 1): "Pitch, your band", the
- * band, and where it comes from, with Edit (Settings) and the Explain control. The profile is
- * named only while Practice's gender coding is on (gender-prefs.ts, surface "practice"); a custom
- * band says so in both states. The bands themselves never derive from a single reading.
+ * band, and where it comes from, with Edit (Settings) and the Explain control. A custom band says
+ * so. The bands themselves never derive from a single reading.
  */
 import { docs_links as docsLinks, evidence } from '../application/catalog.json';
 import { explainControl } from '../components/explain-control';
 import { openExplainSheet } from '../components/explain-sheet';
 import { el, setText } from '../shared/dom-helpers';
 import { METRICS } from '../settings-metrics';
-
-const PROFILE_LABELS: Record<string, string> = {
-  feminine_reference: "feminine reference",
-  masculine_reference: "masculine reference",
-  androgynous_reference: "androgynous reference",
-  custom_tracking_only: "tracking-only",
-};
 
 export interface TargetLineView {
   /** The goal band, or null when the profile targets no pitch band. */
@@ -25,17 +17,6 @@ export interface TargetLineView {
   loadFailed: boolean;
   /** A band saved in Settings in place of the profile's. */
   custom: boolean;
-  profileKey?: string;
-  /** Practice's gender coding, which decides whether the profile is named. */
-  coding: boolean;
-}
-
-/** Where the band comes from, in the words the line shows; empty when coding is off and the band is the profile's. */
-function provenanceText(view: Pick<TargetLineView, 'custom' | 'profileKey' | 'coding'>) {
-  if (view.custom) return "Your custom band";
-  if (!view.coding) return "";
-  const label = view.profileKey ? PROFILE_LABELS[view.profileKey] : undefined;
-  return "from your " + (label ?? "goal") + " profile";
 }
 
 /** A pitch band as Practice prints it, e.g. "165–255 Hz". */
@@ -73,7 +54,7 @@ export function targetLine() {
       if (!view.loaded && !view.loadFailed) return;
       setText(label, view.band ? 'Pitch, your band' : 'Pitch');
       setText(value, bandValue(view));
-      setText(source, view.band ? provenanceText(view) : '');
+      setText(source, view.band && view.custom ? 'Your custom band' : '');
     },
   };
 }
