@@ -1048,7 +1048,7 @@ uploadQueue.subscribe(function (event) {
     if (!patchJob(getMain(), event.id)) render();
     return;
   }
-  if (event.type === "failed") noteFailure(event.id, event.filename);
+  if (event.type === "failed") noteFailure(event.id, event.name);
   if (event.type === "retried") {
     state.errored = state.errored.filter(function (job) { return job.id !== event.id; });
     delete state.failureSeen[event.id];

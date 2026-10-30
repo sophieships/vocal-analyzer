@@ -5,6 +5,7 @@ import {lengthCapAsk} from './length-cap-notice';
 import {isUploadableAudio} from './application/upload-formats';
 import {errorMessage} from './shared/dom-helpers';
 import {canTryAgain, type FailedJob} from './job-rows';
+import {displayName} from './recordings-format';
 
 /*
  * The analyses this page started: one job per uploaded file, followed to its end.
@@ -33,7 +34,8 @@ export type QueueEvent =
   | {type: 'changed'}
   | {type: 'progress'; id: string}
   | {type: 'done'; id: string}
-  | {type: 'failed'; id: string; filename: string}
+  /** `name` is the recording's display name (recordings-format.ts). */
+  | {type: 'failed'; id: string; name: string}
   | {type: 'retried'; id: string};
 
 interface BatchFile {jobId: string | null; filename: string; outcome: 'running' | 'done' | 'failed'; code?: string}
@@ -151,7 +153,7 @@ function watch(jobId: string, filename: string) {
         : event.error.message || 'Analysis failed';
       jobs.set(jobId, entry);
       settleBatch(jobId, 'failed', jobId, event.error.code);
-      emit({type: 'failed', id: jobId, filename: entry.filename});
+      emit({type: 'failed', id: jobId, name: displayName({filename: entry.filename})});
     }
   });
   subscriptions.set(jobId, subscription);
@@ -179,7 +181,7 @@ function start(list: File[]) {
       entry.message = errorMessage(error);
       jobs.set(tempId, entry);
       settleBatch(tempId, 'failed', null);
-      emit({type: 'failed', id: tempId, filename: file.name});
+      emit({type: 'failed', id: tempId, name: displayName({filename: file.name})});
     });
   }
 }

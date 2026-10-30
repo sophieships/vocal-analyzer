@@ -141,7 +141,7 @@ async function main() {
     "Analysis failed: dispersion crash",
     "the failure reason is shown verbatim",
   );
-  assert.strictEqual(erroredRow("e1").querySelector(".va-row__name").textContent, "e1.wav");
+  assert.strictEqual(erroredRow("e1").querySelector(".va-row__name").textContent, "e1");
   assert.strictEqual(erroredRow("e1").querySelector(".va-row__main").tagName, "DIV", "a failed row does not open");
 
   // Phase 2 — retry: Try again reports the id to app.ts (onRetry) and
@@ -149,7 +149,7 @@ async function main() {
   const retryBtn = erroredRow("e1").querySelector(".va-row__retry");
   assert.ok(retryBtn, "the errored row has a Try again control");
   assert.strictEqual(retryBtn.textContent, "Try again");
-  assert.strictEqual(retryBtn.getAttribute("aria-label"), "Try again e1.wav");
+  assert.strictEqual(retryBtn.getAttribute("aria-label"), "Try again e1");
   retryBtn.dispatchEvent(new window.Event("click"));
   await drain();
   assert.deepStrictEqual(retried, ["e1"], "Retry reports the job id to app.ts");

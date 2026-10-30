@@ -154,7 +154,7 @@
       ]
     },
     {
-      "click": "[aria-label='More actions for reading-week-6.wav']"
+      "click": "[aria-label='More actions for reading-week-6']"
     },
     {
       "click": "[role='dialog'] .va-menu-item"

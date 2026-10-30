@@ -80,7 +80,7 @@ test('a saved report on a device without the runtime opens only after the user a
     await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
     await page.evaluate(() => { location.hash = '#studio'; });
     const row = name => page.getByRole('region', { name: 'Library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
-    await row('take-1.wav').click();
+    await row('take-1').click();
     const notice = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
@@ -96,17 +96,17 @@ test('a saved report on a device without the runtime opens only after the user a
 
     await page.goBack();
     await expect(page).toHaveURL(/#studio$/);
-    await row('take-2.wav').click();
+    await row('take-2').click();
     await expect(declined).toHaveCount(0);
     await notice.getByRole('button', { name: 'Download and continue' }).click();
-    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2.wav');
-    await expect(page.locator('#transport-title')).toHaveText('take-2.wav');
+    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2');
+    await expect(page.locator('#transport-title')).toHaveText('take-2');
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
 
     // Installed, the runtime opens a report after a reload without asking.
     await page.reload();
     await page.evaluate(() => { location.hash = '#studio/take-1'; });
-    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1.wav');
+    await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1');
     await expect(notice).toHaveCount(0);
   } finally {
     await server.close();

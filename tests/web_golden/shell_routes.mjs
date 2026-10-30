@@ -61,7 +61,7 @@ async function setHash(window, hash) {
 async function legacyRouteRedirects() {
   const { window, doc } = await boot("analyze/s1");
   assert.strictEqual(window.location.hash, "#studio/s1");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
   const entries = window.history.length;
   await setHash(window, "analyze");
   assert.strictEqual(window.location.hash, "#studio");

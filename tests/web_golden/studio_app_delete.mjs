@@ -36,7 +36,7 @@ async function deleteOpenSession() {
   const bar = undoBar(doc);
   assert.ok(bar, "the undo bar shows");
   assert.strictEqual(bar.getAttribute("role"), "status", "the bar is announced");
-  assert.strictEqual(bar.querySelector(".va-undo__text").textContent, "Deleted s1.wav");
+  assert.strictEqual(bar.querySelector(".va-undo__text").textContent, "Deleted s1");
   assert.strictEqual(doc.activeElement, bar.querySelector("button"), "focus moves to Undo");
 
   await expireUndo();
@@ -101,7 +101,7 @@ async function deleteFailureRestoresRow() {
   await expireUndo();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1);
   assert.ok(libRow(doc, "s1"), "the row comes back");
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't delete s1.wav",
+  assert.deepStrictEqual(notices(doc), [["error", "Couldn't delete s1",
     "Vocal Analyzer was updated in another tab. Reload this page to continue.", ["Dismiss"]]],
     "the failure is an error notice naming the recording");
 }

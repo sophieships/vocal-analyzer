@@ -271,7 +271,9 @@ const SCENARIOS = {
       subscribe: (fn) => subscribers.push(fn),
     });
     const {studio} = load('studio/studio.ts');
-    studio.setRecording({ name: 'Harbour reading', caption: '15 Oct, 0:24' });
+    studio.setRecording({
+      name: 'Harbour reading', date: '15 Oct', length: '0:24', caption: '15 Oct, 0:24',
+    });
     studio.render(DEMO_TAKE);
 
     const doc = window.document;

@@ -87,7 +87,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
     await page.evaluate(() => { location.hash = '#studio'; });
     await expect(libraryRows(page)).toHaveCount(1);
-    await expect(libraryRows(page)).toContainText('take-1.wav');
+    await expect(libraryRows(page)).toContainText('take-1');
 
     await context.close();
     ({ context, page } = await launch(browserType, browserName, headless, profile, origin, { limited: false }));

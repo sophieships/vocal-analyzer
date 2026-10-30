@@ -99,7 +99,7 @@ for (const width of [375, 390]) {
       expect(await horizontalOverflow(page)).toBe(0);
 
       for (const back of [() => headerBack(page).click(), () => page.goBack()]) {
-        const row = rowButton(page, 'take-18.wav');
+        const row = rowButton(page, 'take-18');
         // Centred, so the click needs no further scroll: one under the tab bar would make
         // Playwright scroll again before it presses.
         await row.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
@@ -110,7 +110,7 @@ for (const width of [375, 390]) {
         await agreeToRuntimeDownload(page, headerBack(page));
         // The opened row is gone with the library, so the focus moves to Back.
         await expect(headerBack(page)).toBeFocused();
-        await expectReportPage(page, 'take-18.wav');
+        await expectReportPage(page, 'take-18');
 
         await back();
         await expect(page).toHaveURL(/#studio$/);
@@ -127,11 +127,11 @@ for (const width of [375, 390]) {
       await page.goto(`${server.url}#studio/seed-05`);
       await page.reload();
       await agreeToRuntimeDownload(page, headerBack(page));
-      await expectReportPage(page, 'take-05.wav');
+      await expectReportPage(page, 'take-05');
       await headerBack(page).click();
       await expect(page).toHaveURL(/#studio$/);
-      await expect(rowButton(page, 'take-05.wav')).toBeFocused();
-      await expect(rowButton(page, 'take-05.wav')).toBeInViewport();
+      await expect(rowButton(page, 'take-05')).toBeFocused();
+      await expect(rowButton(page, 'take-05')).toBeInViewport();
     });
   });
 }

@@ -43,9 +43,9 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await other.evaluate(() => { location.hash = '#studio'; });
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(2);
-    await rows.filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
+    await rows.filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();
     // The new profile has no runtime, and showing the report needs it.
-    await agreeToRuntimeDownload(other, other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001.wav' }));
+    await agreeToRuntimeDownload(other, other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001' }));
     await expect(await reportNotices(other)).toHaveCount(0);
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.
