@@ -1,5 +1,5 @@
 {
-  "_comment": "B-10 (#954): three same-day Chant takes at 150 Hz. The 10:00 and 12:00 takes share the goal context 155-165 Hz and fold into one practice day; the 11:00 take, under 145-175 Hz, is its own observation.",
+  "_comment": "B-10 (#954): three same-day Chant takes at 150 Hz. The 10:00 and 12:00 takes share the goal context 150-170 Hz and fold into one practice day; the 11:00 take, under 145-175 Hz, is its own observation.",
   "view": "home",
   "fetch": {
     "sessions": {
@@ -58,8 +58,8 @@
               "anchor_hz": 150,
               "anchor_source": "saved",
               "anchor_source_record_id": null,
-              "goal_low_hz": 155,
-              "goal_high_hz": 165,
+              "goal_low_hz": 150,
+              "goal_high_hz": 170,
               "goal_direction": null,
               "goal_fingerprint": "a1b2c3d4e5f60718"
             },
@@ -174,8 +174,8 @@
               "anchor_hz": 150,
               "anchor_source": "saved",
               "anchor_source_record_id": null,
-              "goal_low_hz": 155,
-              "goal_high_hz": 165,
+              "goal_low_hz": 150,
+              "goal_high_hz": 170,
               "goal_direction": null,
               "goal_fingerprint": "a1b2c3d4e5f60718"
             },

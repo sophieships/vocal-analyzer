@@ -177,7 +177,7 @@ def test_home_list_keeps_takes_under_different_goals_apart(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """Same-day takes at 150 Hz fold only with takes under the same goal context (B-10, #954): the
-    10:00 and 12:00 takes under 155-165 Hz are one practice day, the 11:00 take under 145-175 Hz
+    10:00 and 12:00 takes under 150-170 Hz are one practice day, the 11:00 take under 145-175 Hz
     its own row. 40 % and 60 % have a median of 50 %; two 40 s takes are 1:20."""
     dom = _list(scenario_dom(rendered_scenarios, "home_clustered_goal_contexts.json"))
     assert list_rows(dom) == [
