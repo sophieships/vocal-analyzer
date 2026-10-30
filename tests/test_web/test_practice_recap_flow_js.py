@@ -41,7 +41,7 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     """The recap replaces the gauges and holds one decision (Start stays
     disabled until Save or Discard). It plays back the held take, asks for the
     rating and keeps every number from the take out of the page: what is left
-    with a unit is the target line and the gauge's band edges and scale."""
+    with a unit is the target line and the gauge's band edges."""
     case = flow["stop_and_recap"]
     recap = case["recap"]
     assert recap["recapShown"] is True
@@ -52,7 +52,7 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     assert recap["stats"] == []
     assert recap["recapDelta"] is None
     assert case["numbersInPage"] is False
-    assert case["numbersInView"] == ["165\u2013255 Hz", "255 Hz", "165 Hz", "75 Hz to 345 Hz"]
+    assert case["numbersInView"] == ["165\u2013255 Hz", "255 Hz", "165 Hz"]
     assert case["intro"] == ["Listen back first", "Hear it before you see anything about it."]
     assert case["playLabel"] == "Play the take"
     assert case["audioCalls"] == [["job-1"]]
