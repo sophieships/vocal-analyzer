@@ -10,15 +10,22 @@ from vocal_analyzer.models.ranges import (
 
 
 def test_pitch_classification_boundary_masculine_androgynous():
-    # 155 Hz is the start of androgynous
-    assert PITCH_RANGES.classify(155.0) == "androgynous"
-    assert PITCH_RANGES.classify(154.9) == "masculine"
+    # 145 Hz is the start of androgynous
+    assert PITCH_RANGES.classify(145.0) == "androgynous"
+    assert PITCH_RANGES.classify(144.9) == "masculine"
 
 
 def test_pitch_classification_boundary_androgynous_feminine():
-    # 165 Hz is the start of feminine
-    assert PITCH_RANGES.classify(165.0) == "feminine"
-    assert PITCH_RANGES.classify(164.9) == "androgynous"
+    # 175 Hz is the start of feminine
+    assert PITCH_RANGES.classify(175.0) == "feminine"
+    assert PITCH_RANGES.classify(174.9) == "androgynous"
+
+
+def test_pitch_overlap_reads_androgynous():
+    # The androgynous range overlaps the masculine and feminine production
+    # ranges; a value inside it reads androgynous, not the outer band.
+    assert PITCH_RANGES.classify(150.0) == "androgynous"
+    assert PITCH_RANGES.classify(170.0) == "androgynous"
 
 
 def test_pitch_classification_below_range():

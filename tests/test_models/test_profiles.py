@@ -130,12 +130,12 @@ def test_pitch_target_state_by_profile(profile, value, expected) -> None:
     assert profile.target_state(PITCH_METRIC, value) == expected
 
 
-def test_androgynous_target_is_wider_than_its_classification_bin() -> None:
-    """150 and 170 Hz are in the androgynous target but classify outside the bin."""
+def test_androgynous_target_matches_its_reference_range() -> None:
+    """150 and 170 Hz are in the androgynous target and classify androgynous."""
     assert ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 150.0) == "in"
-    assert PITCH_RANGES.classify(150.0) == "masculine"
+    assert PITCH_RANGES.classify(150.0) == "androgynous"
     assert ANDROGYNOUS_REFERENCE.target_state(PITCH_METRIC, 170.0) == "in"
-    assert PITCH_RANGES.classify(170.0) == "feminine"
+    assert PITCH_RANGES.classify(170.0) == "androgynous"
 
 
 def test_custom_profile_without_target_bands_has_no_targets() -> None:
@@ -276,6 +276,6 @@ def test_presentation_policy_matrix(key, coding, custom):
                 value
             )
     assert bool(profile.classify_metrics) == (coding and key != "custom_tracking_only")
-    assert profile.metric_targets[PITCH_METRIC].classify(152) == "masculine"
+    assert profile.metric_targets[PITCH_METRIC].classify(152) == "androgynous"
     if custom and band:
         assert profile.target_state(PITCH_METRIC, 152) == "in"
