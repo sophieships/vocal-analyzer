@@ -1,7 +1,7 @@
 /*
  * Tailwind entry for the vocal-analyzer web UI.
  *
- * Built with the Tailwind v4 CLI (`make css`) into the committed bundle
+ * Built with the Tailwind v4 CLI (`npm run build`, `make web-build`) into
  * src/vocal_analyzer/web/static/dist/app.css, which Vite includes in the production bundle.
  *
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
