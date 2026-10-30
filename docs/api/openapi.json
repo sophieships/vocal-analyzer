@@ -2557,16 +2557,6 @@
             "title": "Feedback Mode",
             "type": "string"
           },
-          "gender_coding": {
-            "default": "inherit",
-            "enum": [
-              "inherit",
-              "on",
-              "off"
-            ],
-            "title": "Gender Coding",
-            "type": "string"
-          },
           "tour_seen": {
             "default": false,
             "title": "Tour Seen",
@@ -3245,7 +3235,7 @@
     },
     "/api/v1/backup/restore": {
       "post": {
-        "description": "Restore a ``.vab`` backup from either build. It adds the sessions, unfinished\nanalyses, practice records and speaker references this app does not have, skips the\nones it has, and replaces preferences and the goal, gender-coding and analysis settings.\n``dry_run`` reports the same without changing anything. A backup from a newer version\nis refused with 422 ``archive_version_unsupported``, an invalid one with 422\n``archive_invalid``; either way nothing changes.",
+        "description": "Restore a ``.vab`` backup from either build. It adds the sessions, unfinished\nanalyses, practice records and speaker references this app does not have, skips the\nones it has, and replaces preferences and the goal, show_classification and analysis settings.\n``dry_run`` reports the same without changing anything. A backup from a newer version\nis refused with 422 ``archive_version_unsupported``, an invalid one with 422\n``archive_invalid``; either way nothing changes.",
         "operationId": "restore_backup_api_v1_backup_restore_post",
         "parameters": [
           {

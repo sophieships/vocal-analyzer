@@ -6300,16 +6300,6 @@
           "title": "Feedback Mode",
           "type": "string"
         },
-        "gender_coding": {
-          "default": "inherit",
-          "enum": [
-            "inherit",
-            "on",
-            "off"
-          ],
-          "title": "Gender Coding",
-          "type": "string"
-        },
         "tour_seen": {
           "default": false,
           "title": "Tour Seen",
@@ -6320,7 +6310,7 @@
       "type": "object"
     },
     "SurfaceDisplayPrefs": {
-      "description": "Display overrides scoped to one surface (currently gender coding only).\n\nComplements the global ``DisplayPrefs``: the global object holds app-wide\ndisplay choices, this one holds the per-surface exceptions. ``inherit``\nmeans \"no exception here \u2014 follow the global default\".",
+      "description": "Display state scoped to one surface: Practice's feedback mode, chant level and tour.\n\nComplements the global ``DisplayPrefs``, which holds app-wide display choices.",
       "properties": {
         "chant_level": {
           "default": 1,
@@ -6337,16 +6327,6 @@
             "blind"
           ],
           "title": "Feedback Mode",
-          "type": "string"
-        },
-        "gender_coding": {
-          "default": "inherit",
-          "enum": [
-            "inherit",
-            "on",
-            "off"
-          ],
-          "title": "Gender Coding",
           "type": "string"
         },
         "tour_seen": {

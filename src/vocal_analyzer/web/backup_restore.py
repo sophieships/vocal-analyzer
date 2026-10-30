@@ -3,7 +3,7 @@
 A restore adds what the data folder lacks and never replaces a recording: a session, an
 unfinished analysis, a practice record or a speaker reference whose id or name is already
 here (or a practice record that was deleted here) is skipped. Preferences and the scalar
-settings (goal, gender coding, analysis defaults) are the only things it replaces.
+settings (goal, classification display, analysis defaults) are the only things it replaces.
 
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
