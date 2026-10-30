@@ -55,7 +55,7 @@ To copy everything instead, including `config.toml`, copy the data and config fo
 
 ## What deletes data
 
-- **One session:** the × beside it in Studio's library deletes its result and its audio.
+- **One session:** the × beside it in Studio's library deletes its result and its audio. A session saved by a version older than the library also has a row in `history.json` in the data folder, and the delete removes that row too. Once every row left there belongs to a session in the library, the app renames the file to `history.json.retired`.
 - **A speaker reference:** delete it under Settings → **Analysis defaults** → **Speaker references**. Sessions already analysed against it are kept.
 - **Failed analyses** are deleted with their audio after 14 days. `errored_job_retention_days` changes this, and `0` turns it off ([Command line](/docs/cli#the-config-file)).
 - **A practice record:** the delete control on its row in Home's **Recordings**. Practice records are kept until you delete them.
