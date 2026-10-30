@@ -76,7 +76,7 @@ function inside(percent: number | null | undefined) {
 // A take Practice saved. It opens in Studio once its analysis is saved, and says so while it runs.
 // Inside an open practice day a take is "Take 2", and its caption drops the day the row above names.
 function takeRow(rec: M.PracticeRecord, input: RecordingsInput, sessionIds: Set<string>, take?: number) {
-  const exercise = rec.exercise || 'Free practice';
+  const exercise = F.exerciseName(rec.exercise);
   const name = take ? 'Take ' + take : exercise;
   const linked = rec.session_id && sessionIds.has(rec.session_id) ? rec.session_id : null;
   const analyzing = !linked && !!rec.session_id && input.practiceWatch[rec.session_id] === 'analyzing';
@@ -94,7 +94,7 @@ function takeRow(rec: M.PracticeRecord, input: RecordingsInput, sessionIds: Set<
 
 // A practice day: one row for several takes of one exercise, expanding to the takes.
 function dayRows(cluster: M.PracticeCluster, input: RecordingsInput, sessionIds: Set<string>) {
-  const name = cluster.exercise || 'Free practice';
+  const name = F.exerciseName(cluster.exercise);
   const open = !!input.expanded[cluster.key];
   const caption = practiceCaption(cluster.takes[0]?.timestamp, input.now,
     [cluster.takeCount + ' takes', F.clock(cluster.totalSeconds), inside(cluster.medianPercentInTarget)]);

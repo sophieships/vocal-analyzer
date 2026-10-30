@@ -14,7 +14,7 @@ export async function openFoldReading(page, url, viewport) {
   await importBackup(page, url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await chooseFeminineReference(page);
   await page.evaluate(() => { location.hash = '#studio/take-3'; });
-  const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3.wav' });
+  const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
   await agreeToRuntimeDownload(page, loaded);
   await expect(loaded).toBeVisible();
   await expect(page.locator(HERO_SCALES)).toHaveCount(3);

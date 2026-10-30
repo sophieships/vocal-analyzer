@@ -14,9 +14,9 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await page.evaluate(() => { location.hash = '#studio'; });
   const rows = libraryRows(page);
   await expect(rows).toHaveCount(1);
-  await expect(rows.first()).toContainText('cmu-slt-a0001.wav');
+  await expect(rows.first()).toContainText('cmu-slt-a0001');
   await expect(rows.first()).toContainText(`${median} Hz`);
-  const open = rows.first().getByRole('button', { name: /^cmu-slt-a0001\.wav / });
+  const open = rows.first().getByRole('button', { name: /^cmu-slt-a0001 / });
   await open.click();
   await expect(open).toHaveAttribute('aria-current', 'page');
   await expect(await reportNotices(page)).toHaveCount(0);
@@ -25,10 +25,10 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
 
   expect(await recordingFiles(page)).toHaveLength(1);
   // A delete from the row's ⋯ sheet hides the row behind an 8 s undo bar; Undo brings it back.
-  const undoBar = page.getByRole('status').filter({ hasText: 'Deleted cmu-slt-a0001.wav' });
+  const undoBar = page.getByRole('status').filter({ hasText: 'Deleted cmu-slt-a0001' });
   const deleteRow = async () => {
-    await rows.first().getByRole('button', { name: 'More actions for cmu-slt-a0001.wav' }).click();
-    await page.getByRole('dialog', { name: 'cmu-slt-a0001.wav' }).getByRole('button', { name: 'Delete recording' }).click();
+    await rows.first().getByRole('button', { name: 'More actions for cmu-slt-a0001' }).click();
+    await page.getByRole('dialog', { name: 'cmu-slt-a0001' }).getByRole('button', { name: 'Delete recording' }).click();
   };
   await deleteRow();
   await expect(rows).toHaveCount(0);

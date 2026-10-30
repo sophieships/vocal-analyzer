@@ -395,17 +395,22 @@ function labelOf(sessionId: string) {
   const session = state.sessions.find(s => s.id === sessionId);
   if (session) return F.displayName(session);
   const failed = state.errored.find(e => e.id === sessionId);
-  return failed ? (failed.label || failed.filename || null) : null;
+  return failed ? F.displayName(failed) || null : null;
 }
 
+/** The file a download saves as: the stored file name, which keeps its extension. */
+function fileOf(sessionId: string) {
+  const session = state.sessions.find(s => s.id === sessionId);
+  return session ? session.filename || session.label || null : null;
+}
 // A failure that lands while its row is out of view gets a Notice that leads to it; one in a
 // batch is reported by the batch's summary.
-function noteFailure(id: string, filename: string) {
+function noteFailure(id: string, name: string) {
   const row = rowOf(id);
   if (!row || uploadQueue.inBatch(id) || host?.closest('.hidden')) return;
   const box = row.getBoundingClientRect();
   if (box.bottom > 0 && box.top < window.innerHeight) return;
-  state.offscreen = {id, name: filename};
+  state.offscreen = {id, name};
   renderNotices();
 }
 
@@ -420,7 +425,7 @@ export const studioLibrary = {
       if (event.type === 'progress') { patchJobRow(list, event.id, rowContext()); return; }
       if (event.type === 'retried') { if (!removeErrored(event.id)) render(); return; }
       render();
-      if (event.type === 'failed') noteFailure(event.id, event.filename);
+      if (event.type === 'failed') noteFailure(event.id, event.name);
       if (event.type === 'done' || event.type === 'failed') void refresh();
     });
     // In the browser build every tab shares one store, so a recording saved, imported or
@@ -446,4 +451,5 @@ export const studioLibrary = {
   rows,
   indexOf,
   labelOf,
+  fileOf,
 };
