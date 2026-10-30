@@ -47,7 +47,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 - **Recording appears clipped**: part of the recording hit the maximum level. Read resonance and voice quality with caution.
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
-[Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it.
+[Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it. When the new analysis finishes it replaces the old result and keeps the take's name; if it fails, the take keeps its old result.
 
 ## Timeline
 

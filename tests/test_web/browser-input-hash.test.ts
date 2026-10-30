@@ -71,9 +71,9 @@ test('an over-length upload cut to the cap sends the original file as its input 
   const long = recordingFile([samples.buffer], frames, rate, 'long.wav');
   const accepted = await startAnalysisWithinCap(app, long, {}, async () => true);
   assert.equal(await terminal(app, accepted!.job_id), 'done');
+  const kept = await hash(await context.store.sessionAudio(accepted!.job_id));
   const {job_id: rerun} = await app.rerunSession(accepted!.job_id, {});
   assert.equal(await terminal(app, rerun), 'done');
-  const kept = await hash(await context.store.sessionAudio(accepted!.job_id));
   assert.notEqual(kept, await hash(long));
   assert.deepEqual(sent.map(task => [task.input_sha256, task.stored_sha256]), [[await hash(long), kept], [await hash(long), kept]]);
   app.dispose(); context.store.close();
