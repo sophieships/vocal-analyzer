@@ -106,7 +106,7 @@ async function reportAsksBeforeRuntimeDownload() {
     "the recording still plays and downloads");
   assert.strictEqual(doc.activeElement.textContent, "Download and open", "focus moves from the row that asked to Download and open");
   button(declined(), "Download").click();
-  assert.deepStrictEqual(downloaded, [["/api/v1/sessions/s1/audio", "s1"]]);
+  assert.deepStrictEqual(downloaded, [["/api/v1/sessions/s1/audio", "s1.wav"]]);
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 0, "a declined open fetches nothing");
   assert.ok(doc.getElementById("studio-player").classList.contains("hidden"));
   assert.ok(libRow(doc, "s2"), "the library stays");

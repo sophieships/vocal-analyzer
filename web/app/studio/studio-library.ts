@@ -397,6 +397,12 @@ function labelOf(sessionId: string) {
   const failed = state.errored.find(e => e.id === sessionId);
   return failed ? F.displayName(failed) || null : null;
 }
+
+/** The file a download saves as: the stored file name, which keeps its extension. */
+function fileOf(sessionId: string) {
+  const session = state.sessions.find(s => s.id === sessionId);
+  return session ? session.filename || session.label || null : null;
+}
 // A failure that lands while its row is out of view gets a Notice that leads to it; one in a
 // batch is reported by the batch's summary.
 function noteFailure(id: string, name: string) {
@@ -445,4 +451,5 @@ export const studioLibrary = {
   rows,
   indexOf,
   labelOf,
+  fileOf,
 };
