@@ -234,12 +234,12 @@ def test_practice_guided_session_enters_from_the_entry_button(
     assert 'data-block="session_plan"' in dom, "session block missing"
     states = re.findall(r'class="va-stepper__step" data-state="(\w+)"', dom)
     assert states == ["current", "upcoming", "upcoming", "upcoming"]
-    assert '<span class="va-stepper__label">Warmup — straw hum</span>' in dom
+    assert '<span class="va-stepper__label">Warmup, straw hum</span>' in dom
     assert '<button aria-haspopup="dialog" class="va-session-header__open" type="button">' in dom
     assert '<span class="va-session-header__title">Today\'s session</span>' in dom
     assert '<span class="va-session-header__caption">0 of 4 done</span>' in dom
     assert '<p class="va-caption">Warmup, 2 min</p>' in dom, "the stage's kind and length missing"
-    assert '<h2 class="va-exercise-picker__title">Warmup — straw hum</h2>' in dom, "stage not armed"
+    assert '<h2 class="va-exercise-picker__title">Warmup, straw hum</h2>' in dom, "stage not armed"
     assert "Bright &amp; steady — resonance" in dom, "plan title missing"
     assert "leans brighter" in dom, "plan rationale missing"
 

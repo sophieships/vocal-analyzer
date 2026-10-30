@@ -127,9 +127,9 @@ test('the plan length is the sum of its stages in whole minutes', () => {
 });
 
 const PLAN = { title: 'Bright & steady', stages: [
-  { stageKind: 'warmup', title: 'Warmup — straw hum', durationS: 120 },
+  { stageKind: 'warmup', title: 'Warmup, straw hum', durationS: 120 },
   { stageKind: 'drill', title: 'Brightness', durationS: 180 },
-  { stageKind: 'phrase', title: 'Phrase — read a line', durationS: 120 },
+  { stageKind: 'phrase', title: 'Phrase, read a line', durationS: 120 },
   { stageKind: 'carryover', title: 'Carryover', durationS: 120 },
 ] };
 
@@ -141,7 +141,7 @@ test('Next offers the plan for the focus metric, or the phrase stage when tracki
     title: 'Bright & steady', caption: '9 minutes.', sentence: 'Your last recording sat inside every band.',
   });
   assert.deepEqual(nextAction(PLAN, [read('pitch', 223, null, null, null)]), {
-    title: 'Phrase — read a line', caption: '2 minutes.', sentence: 'Read one line aloud.',
+    title: 'Phrase, read a line', caption: '2 minutes.', sentence: 'Read one line aloud.',
   });
   assert.equal(nextAction(null, [read('pitch', 200, null, PITCH, inside)]), null);
 });

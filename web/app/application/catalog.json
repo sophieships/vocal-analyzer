@@ -608,7 +608,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -1558,7 +1558,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -1585,7 +1585,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -1608,7 +1608,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -1620,13 +1620,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Balanced & steady"
@@ -1657,7 +1657,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -2607,7 +2607,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -2634,7 +2634,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -2657,7 +2657,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -2669,13 +2669,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Balanced & steady"
@@ -2706,7 +2706,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -3656,7 +3656,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -3683,7 +3683,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -3706,7 +3706,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -3718,13 +3718,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Lift & steady"
@@ -3755,7 +3755,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -4705,7 +4705,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -4732,7 +4732,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -4755,7 +4755,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -4767,13 +4767,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Settle & steady"

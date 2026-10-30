@@ -22,7 +22,7 @@ export function dateLabel(timestamp: string | number | Date | null | undefined) 
 
 const PRACTICE_PREFIX = "Practice — ";
 
-/** An exercise as a recording is named after it: "Warmup — straw hum" reads "Warmup, straw hum". */
+/** An exercise as a recording is named after it; takes saved before the exercise titles used a comma carry "Warmup — straw hum", which reads "Warmup, straw hum". */
 export function exerciseName(title: string | null | undefined) {
   var name = (title || "free practice").replace(/ — /g, ", ");
   return name.charAt(0).toUpperCase() + name.slice(1);
