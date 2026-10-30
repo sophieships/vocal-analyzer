@@ -125,7 +125,7 @@ def build_exercise_library(
     return (
         pitch_exercise(
             id="sovte-warmup",
-            title="Warmup — straw hum",
+            title="Warmup, straw hum",
             kind="sovte_warmup",
             stage_kind="warmup",
             duration_s=8.0,
@@ -222,7 +222,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="phrase-read",
-            title="Phrase — read a line",
+            title="Phrase, read a line",
             kind="phrase_read",
             stage_kind="phrase",
             duration_s=9.0,
@@ -238,7 +238,7 @@ def build_exercise_library(
         ),
         pitch_exercise(
             id="carryover-prompt",
-            title="Carryover — say it like you'd say it",
+            title="Carryover, say it like you'd say it",
             kind="carryover_prompt",
             stage_kind="carryover",
             duration_s=8.0,

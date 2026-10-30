@@ -236,7 +236,7 @@ def test_the_rail_describes_the_selected_exercise(flow) -> None:
         "cueShown": False,
     }
     assert case["picked"] == {
-        "title": "Phrase — read a line",
+        "title": "Phrase, read a line",
         "copy": "Read the line, lifting into the last word.",
         "cue": "Read it warmly.",
         "cueShown": True,
@@ -281,10 +281,10 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     assert opened["name"] == "Bright & steady"
     assert opened["paragraphs"] == ["Bright & steady", "Today's session, 4 stages, about 9 minutes"]
     assert opened["rows"] == [
-        ["1", "Warmup — straw hum", "Warmup, 2 min", "Now"],
+        ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
         ["2", "Resonance Target", "Drill, 3 min", ""],
-        ["3", "Phrase — read a line", "Phrase, 2 min", ""],
-        ["4", "Carryover — say it like you'd say it", "Carryover, 2 min, gauges off", ""],
+        ["3", "Phrase, read a line", "Phrase, 2 min", ""],
+        ["4", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
     ]
     assert opened["current"] == ["step", None, None, None]
     assert opened["disabled"] == [False] * 5
@@ -333,14 +333,14 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     case = flow["guided_ladder_take_lifecycle"]
     running = case["running"]
     assert running["header"] == {
-        "line": ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"],
+        "line": ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"],
         "steps": ["current", "upcoming", "upcoming", "upcoming"],
     }
     assert running["slot"] is True
-    assert running["slotLine"] == ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"]
+    assert running["slotLine"] == ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"]
     note = "The stages and free practice open again once this take is saved or discarded."
     assert (running["rows"], running["free"], running["note"]) == (True, True, note)
-    assert running["labelAfterLockedClick"] == "Warmup — straw hum"
+    assert running["labelAfterLockedClick"] == "Warmup, straw hum"
     assert case["recapLocked"] == {
         "rows": True,
         "free": True,
@@ -348,8 +348,8 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
         "saveHintShown": True,
         "header": ["Today's session", "0 of 4 done"],
     }
-    assert case["labelAfterLockedClick"] == "Warmup — straw hum"
-    assert case["labelAfterRecapPick"] == "Warmup — straw hum"
+    assert case["labelAfterLockedClick"] == "Warmup, straw hum"
+    assert case["labelAfterRecapPick"] == "Warmup, straw hum"
     assert case["record"]["stage_kind"] == "warmup"
     assert case["record"]["plan_id"] == "guided-bright"
     assert case["record"]["exercise_id"] == "sovte-warmup"
@@ -361,7 +361,7 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["emptySaveShown"] is False
     assert case["afterEmptyDiscard"] == "Resonance Target"
     assert case["afterRealDiscard"] == "Resonance Target"
-    assert case["afterSaveAfterDiscards"] == "Phrase — read a line"
+    assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
     assert case["completeContext"].startswith("Session complete: every stage is done.")
     assert case["completeHeader"] == {
         "line": ["Today's session", "All 4 stages done"],
