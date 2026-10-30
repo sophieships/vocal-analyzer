@@ -40,12 +40,39 @@ assert.strictEqual(F.dateLabel(new Date(2001, 5, 7, 12)), '7 Jun 2001');
 assert.strictEqual(F.dateLabel('not a date'), null);
 assert.strictEqual(F.dateLabel(null), null);
 
-// displayName: label > filename > id; live-mic takes fold to "Live session".
-assert.strictEqual(F.displayName({ label: 'Morning read' }), 'Morning read');
-assert.strictEqual(F.displayName({ filename: 'take2.wav', id: 'x' }), 'take2.wav');
+// displayName: a practice take reads as its exercise, an upload as its file name without the
+// extension, a saved live-mic take as "Live session"; any other label reads as written.
+const name = (label, filename) => F.displayName({ label, filename });
+const live = 'realtime-session.wav';
+const reading = '2026.05.28.read_aloud.wav';
+assert.strictEqual(name('Morning read', 'take2.wav'), 'Morning read');
+assert.strictEqual(F.displayName({ filename: 'take2.wav', id: 'x' }), 'take2');
+assert.strictEqual(name(reading, reading), '2026.05.28.read_aloud');
+assert.strictEqual(name('Voice memo.M4A', 'Voice memo.M4A'), 'Voice memo');
+assert.strictEqual(name(null, 'notes.txt'), 'notes.txt', 'only an audio extension goes');
+assert.strictEqual(name('gone.wav', null), 'gone', 'a label that is a file name');
 assert.strictEqual(F.displayName({ id: 'abc123' }), 'abc123');
-assert.strictEqual(F.displayName({ filename: 'realtime-session.wav' }), 'Live session');
+assert.strictEqual(name(null, live), 'Live session');
+assert.strictEqual(name(live, live), 'Live session');
+assert.strictEqual(name('Practice — free practice', live), 'Free practice');
+assert.strictEqual(name('Practice — Warmup — straw hum', live), 'Warmup, straw hum');
+assert.strictEqual(name('Warmup, straw hum', live), 'Warmup, straw hum');
 assert.strictEqual(F.displayName(null), '');
+
+
+// exerciseName: what a practice take is named after; no exercise is free practice.
+assert.strictEqual(F.exerciseName('Warmup — straw hum'), 'Warmup, straw hum');
+assert.strictEqual(F.exerciseName('Pitch Glide'), 'Pitch Glide');
+assert.strictEqual(F.exerciseName(null), 'Free practice');
+assert.strictEqual(F.exerciseName(undefined), 'Free practice');
+
+// recordingWhen: the date and the length shown beside the name, never inside it.
+assert.deepStrictEqual(F.recordingWhen({ timestamp: thisYear, duration_seconds: 339.78 }),
+  { date: '7 Jun', length: '5:40' });
+const in2001 = new Date(2001, 5, 7, 12);
+assert.deepStrictEqual(F.recordingWhen({ timestamp: in2001, duration_seconds: 66.8 }),
+  { date: '7 Jun 2001', length: '1:07' });
+assert.deepStrictEqual(F.recordingWhen({}), { date: null, length: null });
 
 // medianHz: one rounding rule (Math.round) for every surface.
 assert.strictEqual(F.medianHz(189.2), 'median 189 Hz');

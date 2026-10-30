@@ -78,7 +78,7 @@ async function retryThenFailAgain() {
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs/e1/analyze"), 1, "a double-click sends one POST");
   assert.strictEqual(erroredRow(doc, "e1"), null, "a successful retry drops the errored row");
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing e1.wav", "Waiting for the analyzer to start…", []]],
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing e1", "Waiting for the analyzer to start…", []]],
     "a successful retry follows the job");
   const source = sources.find((s) => s.url.includes("/jobs/e1/events"));
   assert.ok(source, "the retried job's progress stream is opened");
@@ -157,7 +157,7 @@ async function retryFailures() {
     await drain();
     assert.ok(erroredRow(doc, "e1"), "a refused retry keeps the row");
     assert.ok(!erroredRow(doc, "e1").querySelector(".va-row__retry").disabled, "the row's controls re-enable");
-    assert.deepStrictEqual(notices(doc), [["error", "Couldn't try e1.wav again", reason, ["Dismiss"]]],
+    assert.deepStrictEqual(notices(doc), [["error", "Couldn't try e1 again", reason, ["Dismiss"]]],
       "the refusal is an error notice with the reason");
     erroredRow(doc, "e1").querySelector(".va-row__retry").click();
     await drain();
@@ -198,7 +198,7 @@ async function compareFromLibraryThenDeleteHalf() {
   assert.deepStrictEqual(openSessions(doc), [], "no single session is marked open during compare");
 
   // Both stored reports fall on 1 Jun, so the heading names the takes.
-  assert.strictEqual(doc.querySelector("#studio-compare h1").textContent, "Compare s2.wav and s1.wav");
+  assert.strictEqual(doc.querySelector("#studio-compare h1").textContent, "Compare s2 and s1");
   assert.ok((canvasCalls.lineTo || 0) > 0, "the overlay draws with the view");
   const textsBefore = 0;
   // Pitch-axis ticks (resonance ticks sit above 1000 Hz here): the axis must
@@ -388,7 +388,7 @@ async function reportHierarchy() {
     : undefined));
   const { window, doc } = await boot(server, {}, "studio/s1");
   const top = doc.getElementById("studio-top");
-  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading · 15 Oct, 0:24");
+  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading · 15 Oct · 0:24");
   // 182.4 Hz is inside 165–255 Hz; 1078 Hz is 97 Hz under 1175 Hz, past the 1-semitone margin.
   assert.strictEqual(top.querySelector(".va-reading__headline").textContent,
     "Your pitch sat inside your band; your resonance sat 97 Hz under your band.");
@@ -416,7 +416,7 @@ async function deepLinkBoot() {
   const server = new FakeServer(TWO);
   const { doc } = await boot(server, {}, "studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 }
 
@@ -431,7 +431,7 @@ async function closeCancelsPendingLoad() {
   await drain();
   assert.strictEqual(window.location.hash, "#studio");
   assert.ok(hidden(doc.getElementById("main-content")), "the late session stays hidden");
-  assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1.wav");
+  assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1");
   assert.deepStrictEqual(openSessions(doc), []);
 }
 

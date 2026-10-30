@@ -112,7 +112,7 @@ function jobCaption(id: string, entry: UploadEntry, state: J.JobRowState): Node[
 /** A file this page is uploading or analyzing: its state, and while analyzing its bar and Cancel. */
 export function jobRow(id: string, entry: UploadEntry, ctx: RowContext) {
   const state = jobState(entry);
-  const name = entry.filename;
+  const name = F.displayName({filename: entry.filename});
   const cancel = state === 'analyzing' && ctx.onCancel ? button({
     label: 'Cancel', kind: 'quiet', dense: true, onPress: () => ctx.onCancel?.(id),
   }) : null;

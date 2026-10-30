@@ -29,13 +29,13 @@ def test_home_list_shows_a_row_in_every_state(rendered_scenarios: dict[str, str]
     failed analysis and a cancelled one."""
     dom = _list(scenario_dom(rendered_scenarios, "home_list_row_states.json"))
     assert list_rows(dom) == [
-        ("analyzing", "running.wav", "Measuring resonance"),
-        ("queued", "waiting.wav", "Queued Waits for 1 other"),
-        ("uploading", "sending.wav", "Uploading"),
+        ("analyzing", "running", "Measuring resonance"),
+        ("queued", "waiting", "Queued Waits for 1 other"),
+        ("uploading", "sending", "Uploading"),
         ("practice-day", "Glide", "Practice: today, 4 takes, 3:10, 83 % inside your band"),
-        ("done", "morning-read.wav", "14 Jan, 0:32"),
-        ("failed", "kitchen-test.wav", "Couldn't finish The connection to the analyzer dropped."),
-        ("cancelled", "stopped-early.wav", "Not analyzed"),
+        ("done", "morning-read", "14 Jan, 0:32"),
+        ("failed", "kitchen-test", "Couldn't finish The connection to the analyzer dropped."),
+        ("cancelled", "stopped-early", "Not analyzed"),
     ]
 
 
@@ -49,17 +49,17 @@ def test_home_list_rows_carry_their_own_controls(rendered_scenarios: dict[str, s
     assert running.controls == []
     assert '<i style="width:38%"></i>' in dom
     assert _row(dom, session_id="s1").controls == [
-        "morning-read.wav 14 Jan, 0:32",
-        "More actions for morning-read.wav",
+        "morning-read 14 Jan, 0:32",
+        "More actions for morning-read",
     ]
     assert _row(dom, session_id="s1").part("num") == "180 Hz"
     assert _row(dom, errored_id="e-failed").controls == [
-        "Try again kitchen-test.wav",
-        "More actions for kitchen-test.wav",
+        "Try again kitchen-test",
+        "More actions for kitchen-test",
     ]
     assert _row(dom, errored_id="e-cancelled").controls == [
-        "Analyze stopped-early.wav",
-        "More actions for stopped-early.wav",
+        "Analyze stopped-early",
+        "More actions for stopped-early",
     ]
     assert _row(dom, job_id="job-b").controls == []
 
@@ -85,7 +85,7 @@ def test_home_list_month_line_counts_one_recording_and_one_practice_day(
     assert "This month: 1 recording, and practice on 1 day for 1 minute." in dom
     assert list_rows(dom) == [
         ("practice", "Humming glide", "Practice: 12 Jan, 0:45, 72 % inside your band"),
-        ("done", "morning-read.wav", "10 Jan, 0:32"),
+        ("done", "morning-read", "10 Jan, 0:32"),
     ]
 
 
@@ -100,7 +100,7 @@ def test_home_list_long_names_stay_whole(rendered_scenarios: dict[str, str]) -> 
         ),
         (
             "done",
-            "morning-read-through-warmup-and-sustained-vowels-take-3.wav",
+            "morning-read-through-warmup-and-sustained-vowels-take-3",
             "3 Nov 2025, 62:05",
         ),
     ]
@@ -135,14 +135,14 @@ def test_home_list_shows_the_eight_newest_and_links_to_studio(
     (nine recordings and one failed analysis; practice takes are not Studio's)."""
     dom = _list(scenario_dom(rendered_scenarios, "home_list_see_all.json"))
     assert [name for _, name, _ in list_rows(dom)] == [
-        "take-9.wav",
-        "take-8.wav",
-        "take-7.wav",
-        "take-6.wav",
+        "take-9",
+        "take-8",
+        "take-7",
+        "take-6",
         "Glide",
-        "take-5.wav",
-        "take-4.wav",
-        "take-3.wav",
+        "take-5",
+        "take-4",
+        "take-3",
     ]
     assert '<a class="va-link va-home-list__all" href="#studio">See all 10 in Studio</a>' in dom
 
@@ -150,13 +150,13 @@ def test_home_list_shows_the_eight_newest_and_links_to_studio(
 def test_home_list_of_exactly_eight_has_no_studio_link(rendered_scenarios: dict[str, str]) -> None:
     dom = _list(scenario_dom(rendered_scenarios, "home_capped.json"))
     assert [name for _, name, _ in list_rows(dom)] == [
-        "newest-session.wav",
+        "newest-session",
         "Take 7",
-        "newer-session.wav",
+        "newer-session",
         "Take 5",
-        "mid-session.wav",
+        "mid-session",
         "Take 3",
-        "oldest-session.wav",
+        "oldest-session",
         "Take 1",
     ]
     assert "See all" not in dom
@@ -196,7 +196,7 @@ def test_home_list_practice_day_opens_to_its_takes(rendered_scenarios: dict[str,
         ("practice", "Take 3", "0:40, 85 % inside your band"),
         ("practice", "Take 2", "1:00, 81 % inside your band"),
         ("practice", "Take 1", "0:50, 70 % inside your band"),
-        ("done", "morning-read.wav", "14 Jan, 0:32"),
+        ("done", "morning-read", "14 Jan, 0:32"),
     ]
     assert 'aria-expanded="true"' in dom
     assert '<div aria-label="Glide takes" class="va-rows" role="list">' in dom
@@ -215,7 +215,7 @@ def test_home_only_the_newest_overlapping_refresh_paints(
     """Of two overlapping reloads, the older one finishing first does not repaint Home (the harness
     checks the content node is unchanged); the newer one paints once, with the rows both fetched."""
     dom = _list(scenario_dom(rendered_scenarios, "home_overlapping_refreshes.json"))
-    assert [name for _, name, _ in list_rows(dom)] == ["new.wav", "New humming", "first.wav"]
+    assert [name for _, name, _ in list_rows(dom)] == ["new", "New humming", "first"]
 
 
 def test_home_list_unlinked_take_has_only_its_menu(rendered_scenarios: dict[str, str]) -> None:
@@ -296,7 +296,7 @@ def test_home_upload_progress_updates_its_row_in_place(rendered_scenarios: dict[
     """A progress frame moves the row's bar and words; the rest of Home is not rebuilt (the harness
     checks the content node is unchanged)."""
     dom = _list(scenario_dom(rendered_scenarios, "home_upload_progress.json"))
-    assert list_rows(dom) == [("analyzing", "take.wav", "extracting formants")]
+    assert list_rows(dom) == [("analyzing", "take", "extracting formants")]
     assert _row(dom, job_id="job-up").part("pct") == "30 %"
     assert '<i style="width:30%"></i>' in dom
 
@@ -305,7 +305,7 @@ def test_home_similarity_failure_keeps_the_list(rendered_scenarios: dict[str, st
     """The similarity trajectory is optional; a 500 from it is logged (the harness requires the
     warning) and the list still paints."""
     dom = _list(scenario_dom(rendered_scenarios, "home_similarity_failure.json"))
-    assert list_rows(dom) == [("done", "still-listed.wav", "12 Jan, 0:45")]
+    assert list_rows(dom) == [("done", "still-listed", "12 Jan, 0:45")]
 
 
 def test_home_practice_refresh_failure_keeps_cached_rows(
@@ -343,7 +343,7 @@ def test_home_list_that_failed_to_load_offers_try_again(rendered_scenarios: dict
 def test_home_list_try_again_loads_the_list(rendered_scenarios: dict[str, str]) -> None:
     dom = _list(scenario_dom(rendered_scenarios, "home_list_load_error_retry.json"))
     assert notices(dom) == []
-    assert list_rows(dom) == [("done", "morning-read.wav", "14 Jan, 0:32")]
+    assert list_rows(dom) == [("done", "morning-read", "14 Jan, 0:32")]
 
 
 def test_home_delete_needs_the_server(rendered_scenarios: dict[str, str]) -> None:
@@ -371,8 +371,8 @@ def test_home_list_words_are_the_same_with_gender_coding_on_and_off(
     """The rows name the user's own band, with gender coding off and on."""
     dom = _list(scenario_dom(rendered_scenarios, scenario))
     assert list_rows(dom) == [
-        ("done", "inside-2.wav", "14 Jan, 0:30"),
-        ("done", "inside-1.wav", "7 Jan, 0:30"),
+        ("done", "inside-2", "14 Jan, 0:30"),
+        ("done", "inside-1", "7 Jan, 0:30"),
     ]
     assert dom.count('<span class="sr-only">, inside your band</span>') == 2
     assert "feminine" not in dom

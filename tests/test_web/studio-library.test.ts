@@ -213,7 +213,7 @@ test('a row caption is a sentence, and Compare names the two picks older first',
     { id: 'a', filename: 'evening.wav', timestamp: new Date(2026, 9, 15, 19).toISOString() },
     { id: 'b', filename: 'morning.wav', timestamp: new Date(2026, 9, 15, 8).toISOString() },
   ];
-  assert.equal(comparePair(['a', 'b'], sameDay)!.text, 'Compare morning.wav and evening.wav');
+  assert.equal(comparePair(['a', 'b'], sameDay)!.text, 'Compare morning and evening');
 });
 
 test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its label and, where the page can stop it, a Cancel', async () => {
@@ -226,7 +226,7 @@ test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its 
   assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
   assert.equal(row.querySelector<HTMLElement>('.va-row__bar > i')!.style.width, '38%');
   const cancel = row.querySelector('button')!;
-  assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour.wav');
+  assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour');
   cancel.click();
   assert.deepEqual(cancelled, ['job-7']);
   assert.equal(jobRow('job-7', entry, ctx).querySelector('button'), null, 'no Cancel without a way to stop it');

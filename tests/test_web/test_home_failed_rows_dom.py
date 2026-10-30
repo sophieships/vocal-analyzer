@@ -31,12 +31,12 @@ def test_home_counts_a_failed_upload_as_a_row_not_as_a_recording(
     only the waiting upload."""
     dom = _list(scenario_dom(rendered_scenarios, "home_upload_failed_beside_running.json"))
     assert list_rows(dom) == [
-        ("queued", "good.wav", "Queued"),
-        ("failed", "bad.wav", "Couldn't finish Could not decode audio."),
+        ("queued", "good", "Queued"),
+        ("failed", "bad", "Couldn't finish Could not decode audio."),
     ]
     assert _controls(dom, "data-errored-id", "job-bad") == [
-        "Try again bad.wav",
-        "More actions for bad.wav",
+        "Try again bad",
+        "More actions for bad",
     ]
     assert _status(dom) == "1 recording, updated 04:00"
 
@@ -47,7 +47,7 @@ def test_home_dismissing_a_failed_upload_removes_its_row(
     """An upload that failed before the server stored it has no job to try again; Dismiss
     removes its row."""
     dom = _list(scenario_dom(rendered_scenarios, "home_upload_failed_dismissed.json"))
-    assert list_rows(dom) == [("queued", "good.wav", "Queued")]
+    assert list_rows(dom) == [("queued", "good", "Queued")]
 
 
 def test_home_shows_an_upload_that_failed_during_a_reload(
@@ -57,17 +57,17 @@ def test_home_shows_an_upload_that_failed_during_a_reload(
     the failed row still reaches the screen and the live region names it."""
     dom = _list(scenario_dom(rendered_scenarios, "home_upload_failed_during_refresh.json"))
     assert list_rows(dom) == [
-        ("queued", "good.wav", "Queued"),
-        ("failed", "bad.wav", "Couldn't finish Could not decode audio."),
+        ("queued", "good", "Queued"),
+        ("failed", "bad", "Couldn't finish Could not decode audio."),
     ]
-    assert _status(dom) == "bad.wav couldn't be analyzed. 1 recording, updated 04:00"
+    assert _status(dom) == "bad couldn't be analyzed. 1 recording, updated 04:00"
 
 
 def test_home_dismisses_a_failed_upload_while_a_reload_is_in_flight(
     rendered_scenarios: dict[str, str],
 ) -> None:
     dom = _list(scenario_dom(rendered_scenarios, "home_upload_dismissed_during_refresh.json"))
-    assert list_rows(dom) == [("queued", "good.wav", "Queued")]
+    assert list_rows(dom) == [("queued", "good", "Queued")]
 
 
 def test_home_shows_a_failed_analysis_from_the_server_with_try_again(
@@ -77,14 +77,14 @@ def test_home_shows_a_failed_analysis_from_the_server_with_try_again(
     repeats it, and the live region counts no recording."""
     dom = _list(scenario_dom(rendered_scenarios, "home_failed_from_server.json"))
     assert list_rows(dom) == [
-        ("failed", "kitchen-test.wav", "Couldn't finish The connection to the analyzer dropped.")
+        ("failed", "kitchen-test", "Couldn't finish The connection to the analyzer dropped.")
     ]
     assert _controls(dom, "data-errored-id", "e1") == [
-        "Try again kitchen-test.wav",
-        "More actions for kitchen-test.wav",
+        "Try again kitchen-test",
+        "More actions for kitchen-test",
     ]
     assert re.search(
-        r'<button aria-label="Try again kitchen-test.wav" class="va-btn va-btn--secondary', dom
+        r'<button aria-label="Try again kitchen-test" class="va-btn va-btn--secondary', dom
     )
     assert notices(dom) == []
     assert _status(dom) == "0 recordings, updated 04:00"
@@ -96,7 +96,7 @@ def test_home_try_again_reanalyzes_the_job_and_shows_it_queued(
     """Try again POSTs /jobs/e1/analyze (the scenario route answers it; an unrouted POST fails the
     harness) and the failed row becomes a Queued row followed like an upload."""
     dom = _list(scenario_dom(rendered_scenarios, "home_failed_try_again.json"))
-    assert list_rows(dom) == [("queued", "kitchen-test.wav", "Queued")]
+    assert list_rows(dom) == [("queued", "kitchen-test", "Queued")]
     assert 'data-errored-id="e1"' not in dom
 
 
@@ -110,7 +110,7 @@ def test_home_batch_summary_counts_the_failures_once_all_files_end(
         ("2 of 3 analyzed. 1 couldn't finish.", ["Try again", "Dismiss"])
     ]
     assert '<section class="va-notice va-notice--warning" role="status">' in dom
-    assert list_rows(dom) == [("failed", "c.wav", "Couldn't finish Could not decode audio.")]
+    assert list_rows(dom) == [("failed", "c", "Couldn't finish Could not decode audio.")]
 
 
 def test_home_notice_names_a_failure_whose_row_the_list_does_not_show(
@@ -121,7 +121,7 @@ def test_home_notice_names_a_failure_whose_row_the_list_does_not_show(
     dom = _list(scenario_dom(rendered_scenarios, "home_failure_offscreen.json"))
     assert [(n.part("title"), n.part("caption"), n.controls) for n in notices(dom)] == [
         (
-            "old-take.wav couldn't be analyzed",
+            "old-take couldn't be analyzed",
             "The connection to the analyzer dropped.",
             ["Try again", "Delete"],
         )

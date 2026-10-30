@@ -49,7 +49,7 @@ async function uploadSeveralFiles() {
   dropFiles(window, ["a.wav", "b.wav", "c.wav"]);
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 3);
-  assert.deepStrictEqual(jobRowNames(doc), ["a.wav", "b.wav", "c.wav"]);
+  assert.deepStrictEqual(jobRowNames(doc), ["a", "b", "c"]);
   assert.deepStrictEqual(sources.map((s) => s.url),
     ["/api/v1/jobs/a/events", "/api/v1/jobs/b/events", "/api/v1/jobs/c/events"]);
   assert.strictEqual(window.location.hash, "#studio", "no report opens for a batch");
@@ -73,7 +73,7 @@ async function uploadSeveralFiles() {
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs/b/analyze"), 1, "Try again runs the failed file again");
   assert.strictEqual(libraryNotice(doc), null, "Try again dismisses the summary");
-  assert.deepStrictEqual(jobRowNames(doc), ["b.wav"]);
+  assert.deepStrictEqual(jobRowNames(doc), ["b"]);
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/b/events");
 
   const input = doc.getElementById("file-input");
@@ -81,16 +81,16 @@ async function uploadSeveralFiles() {
   Object.defineProperty(input, "files", { value: picked, configurable: true });
   input.dispatchEvent(new window.Event("change", { bubbles: true }));
   await drain();
-  assert.deepStrictEqual(jobRowNames(doc), ["b.wav", "d.wav", "e.wav"], "picked files are rows too");
+  assert.deepStrictEqual(jobRowNames(doc), ["b", "d", "e"], "picked files are rows too");
 
   dropFiles(window, ["solo.wav"]);
   await drain();
-  assert.deepStrictEqual(jobRowNames(doc), ["b.wav", "d.wav", "e.wav"], "one file is not a library row");
+  assert.deepStrictEqual(jobRowNames(doc), ["b", "d", "e"], "one file is not a library row");
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/solo/events");
   sources.at(-1).emit("done", JSON.stringify({ job_id: "solo" }));
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/solo"), 1, "one file opens its report");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "solo.wav");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "solo");
 }
 
 const CASES = {
