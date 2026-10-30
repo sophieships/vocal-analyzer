@@ -9,11 +9,11 @@ import textwrap
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 from vocal_analyzer.models.ranges import FORMANT_DISPERSION_RANGES, PITCH_RANGES
 
 BENCHMARKS_JS_PATH = Path("web/app/benchmarks.ts")
-BUNDLE_PATH = Path("src/vocal_analyzer/web/static/dist/app.css")
 
 MODULE_SETUP = """
 import vm from 'node:vm';
@@ -85,17 +85,32 @@ def _classification_labels() -> set[str]:
     return labels
 
 
-def _bundle_color_selectors() -> set[str]:
+def _served_stylesheets(client: TestClient) -> str:
+    """The CSS the server delivers for the built page's stylesheet links."""
+    page = client.get("/")
+    assert page.status_code == 200
+    hrefs = re.findall(r'<link rel="stylesheet"[^>]* href="([^"]+)"', page.text)
+    assert hrefs, "the built page links no stylesheet; run make web-build"
+    sheets = []
+    for href in hrefs:
+        sheet = client.get(href)
+        assert sheet.status_code == 200, href
+        assert sheet.headers["content-type"].startswith("text/css"), href
+        sheets.append(sheet.text)
+    return "\n".join(sheets)
+
+
+def _bundle_color_selectors(css: str) -> set[str]:
     """Class selectors of every compiled-bundle rule that sets a text colour."""
     selectors: set[str] = set()
-    for selector_list, body in re.findall(r"([^{}]+)\{([^{}]*)\}", BUNDLE_PATH.read_text()):
+    for selector_list, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
         if re.search(r"(^|;)\s*color\s*:", body):
             selectors.update(part.strip() for part in selector_list.split(","))
     return selectors
 
 
 @pytest.mark.requires_node
-def test_every_runtime_classification_class_is_styled() -> None:
+def test_every_runtime_classification_class_is_styled(client: TestClient) -> None:
     """benchmarks.ts builds 'bench-class-' + label at runtime, which no class
     scan can see. Every class it emits for the runner's labels must have a
     colour rule in the compiled bundle."""
@@ -158,10 +173,11 @@ def test_every_runtime_classification_class_is_styled() -> None:
     assert {f"bench-class-{label}" for label in labels} <= emitted, (
         "the results table stopped rendering a classification cell per label"
     )
-    unstyled = {name for name in emitted if f".{name}" not in _bundle_color_selectors()}
+    styled = _bundle_color_selectors(_served_stylesheets(client))
+    unstyled = {name for name in emitted if f".{name}" not in styled}
     assert not unstyled, (
         f"benchmarks.ts emits {sorted(unstyled)} but the bundle has no colour rule for "
-        "them (web/ui-src/input.css, then 'make css')"
+        "them (web/ui-src/input.css, then 'make web-build')"
     )
 
 

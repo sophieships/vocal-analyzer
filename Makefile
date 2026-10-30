@@ -23,7 +23,7 @@ REVISION = $(shell git rev-parse HEAD 2>/dev/null)
 ## Docker — recommended path
 
 .PHONY: up
-up: css-auto ## Build and start the web UI (detached) at http://localhost:8642
+up: ## Build and start the web UI (detached) at http://localhost:8642
 	VOCAL_EXTRAS=$(EXTRAS) VOCAL_ANALYZER_REVISION=$(REVISION) docker compose up -d --build
 
 .PHONY: down
@@ -85,7 +85,7 @@ tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/user
 tailnet-off: ## Stop exposing the server to the tailnet
 	scripts/tailnet.sh off
 
-## Front-end assets (Vite modules + committed Tailwind CSS)
+## Front-end assets (Vite modules + Tailwind CSS)
 
 # Targets that run the front-end toolchain install it first, and again whenever
 # package-lock.json changes. `npm ci` rewrites node_modules/.package-lock.json.
@@ -108,7 +108,7 @@ web-install: ## Install front-end build dependencies
 	npm ci
 
 .PHONY: web-build
-web-build: $(NODE_DEPS) ## Build the frontend for FastAPI and root-hosted static delivery
+web-build: $(NODE_DEPS) ## Build the frontend (Tailwind CSS, then Vite) for FastAPI and root-hosted static delivery
 	npm run build
 
 .PHONY: web-typecheck
@@ -147,25 +147,6 @@ web-dev: $(NODE_DEPS) ## Run Vite with API/docs proxy to the local server on por
 web-preview: $(NODE_DEPS) ## Preview the static production bundle
 	npm run preview
 
-.PHONY: css
-css: $(NODE_DEPS) ## Rebuild the committed CSS bundle from web/ui-src
-	npm run css
-
-.PHONY: css-check
-css-check: $(NODE_DEPS) ## Verify the committed CSS bundle matches web/ui-src
-	npm run css
-	git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css
-
-.PHONY: css-check-auto
-css-check-auto: ## Verify the committed CSS bundle only if the toolchain is installed (else skip)
-	@if [ -x node_modules/.bin/tailwindcss ]; then \
-		echo "Checking committed CSS bundle (make css-check)…"; \
-		npm run css && git diff --exit-code -- src/vocal_analyzer/web/static/dist/app.css; \
-	else \
-		echo "Skipping CSS check: node_modules absent — assuming the committed bundle is current."; \
-		echo "Run 'make web-install' to check it locally; GitHub CI always runs 'make css-check'."; \
-	fi
-
 .PHONY: css-watch
 css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 	npm run css:watch
@@ -173,15 +154,6 @@ css-watch: $(NODE_DEPS) ## Rebuild the CSS bundle on every change (dev loop)
 .PHONY: fonts
 fonts: $(NODE_DEPS) ## Re-copy self-hosted fonts from node_modules into static/fonts
 	npm run fonts
-
-.PHONY: css-auto
-css-auto: ## Rebuild the CSS bundle only if the toolchain is installed (else use committed bundle)
-	@if [ -x node_modules/.bin/tailwindcss ]; then \
-		echo "Rebuilding CSS bundle (make css)…"; npm run css; \
-	else \
-		echo "Skipping CSS rebuild: node_modules absent — using the committed bundle."; \
-		echo "Run 'make web-install' first if you intend to change the UI."; \
-	fi
 
 .PHONY: test
 test: web-build $(GOLDEN_DEPS) ## Run the test suite in parallel (pytest-xdist)
@@ -271,7 +243,7 @@ verify-benchmark: ## Run repeated verification with timing/inventory telemetry (
 		-- $(MAKE) verify
 
 .PHONY: ci
-ci: lint typecheck fitness web-typecheck web-build web-test check-contracts css-check-auto bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
+ci: lint typecheck fitness web-typecheck web-build web-test check-contracts bench-audit check-openapi test ## Run local equivalent of the GitHub Actions PR checks
 
 .PHONY: test-coverage
 test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
