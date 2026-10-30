@@ -16,7 +16,7 @@ Earlier versions used the feminine reference until you chose. If you had saved r
 
 The profile in Settings is a choice of four:
 
-- **Feminine reference**, **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is wider than the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
+- **Feminine reference**, **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
 - **Tracking only (no target)** (used until you choose) has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
 
 The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
