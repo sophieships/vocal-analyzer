@@ -70,7 +70,7 @@ old rules it stops using. Rename map for the surface PRs:
 | `--amber-ink` / `--amber-fill` | `--accent-ink` / `--accent-fill` (the hue changes from amber to ink) |
 | `--rust` | `--error-ink` |
 | `--mint-ink` / `--mint` | `--status-in-ink` / `--status-in-fill` |
-| `--class-*` | `--ref-1` / `--ref-2` / `--ref-3` (neutral steps plus words, never a hue) |
+| `--class-*` | none: no surface draws the reference ranges |
 | `--line` | `--va-line` |
 
 `--line-2`, `--amber-deep`, `--azure`, `--f1` to `--f3`,

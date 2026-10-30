@@ -51,8 +51,8 @@ needs fixing.
 - Each metric family has one canonical default field, and every surface shows it
   (`docs/design/presentation-policy.md`). Resonance is formant dispersion in Hz;
   vocal-tract length in cm is a display unit, never a 0–100 score.
-- Gender coding is a display preference applied in the browser. Web payloads always
-  carry the classification; the CLI applies `show_classification` to its own output.
+- Web payloads carry the classification and the reference ranges; no web surface draws
+  them until the help sheet does. The CLI applies `show_classification` to its own output.
 - Scalar settings live in `config.toml`; structured web preferences live in
   `preferences.json` behind `/api/v1/preferences`, and layouts are validated against
   the UI catalog.

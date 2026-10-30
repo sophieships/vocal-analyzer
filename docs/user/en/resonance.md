@@ -42,7 +42,7 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 ## Reference bands
 
-With **Reference ranges** on, Studio's resonance scale places your formant dispersion against these bands, in {{ formant_dispersion_unit }}:
+The app's reference bands for formant dispersion, in {{ formant_dispersion_unit }}:
 
 | Band | From | To |
 |---|---|---|

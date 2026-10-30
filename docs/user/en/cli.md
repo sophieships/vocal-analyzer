@@ -34,7 +34,7 @@ Every analysis uses the saved analysis defaults from Settings → **Analysis def
 - `--goal-profile`: the reference bands to show. Without it, the saved goal applies. While no goal is chosen there are no bands, and the command prints one line naming `vocal-analyzer config set goal-profile <profile>`.
 - `--speaker-reference <name>`: compare with an enrolled reference and print the [speaker similarity](/docs/speaker-similarity).
 
-When gender coding is off (`show_classification = false`), the command line leaves the band labels out of its own output.
+When `show_classification` is `false`, the command line leaves the band labels out of its own output.
 
 ## The config file
 
@@ -45,7 +45,7 @@ When gender coding is off (`show_classification = false`), the command line leav
 | `whisper_model` | `small` | `config set whisper-model` or Settings → **Analysis defaults** → **Transcription** |
 | `whisper_backend` | `auto` | `config set whisper-backend` or Settings → **Analysis defaults** → **Transcription** |
 | `goal_profile` | `custom_tracking_only`; the web app's first-time setup asks for a choice while the key is missing | `config set goal-profile`, Settings or the first-time setup |
-| `show_classification` | `true` | `config set show-classification` or Settings → **Gender coding** |
+| `show_classification` | `true` | `config set show-classification` |
 | `errored_job_retention_days` | `14` | `config set errored-job-retention-days` |
 | `pitch_floor`, `pitch_ceiling` | `75`, `600` | Settings → **Analysis defaults** |
 | `formant_mode` | `both` | Settings → **Analysis defaults** |

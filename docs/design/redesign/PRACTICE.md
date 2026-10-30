@@ -13,7 +13,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
    - The number re-renders at most every 200 ms, and only on a move of 2 Hz or more (in the canonical unit, so resonance in cm follows its Hz value), so it changes no more than five times a second.
    - The pill and the zone fill change only after a state has held for 150 ms.
    - While unvoiced, the marker turns hollow and the number and pill dim to 40 %. The number never drops to 0.
-4. **Band and reference ranges.** The band owns the full width. Reference ranges draw only while Practice's gender coding is on (Practice follows the Gender coding default until it is set on its own, SETTINGS.md), and only on the pitch gauge. They appear as an 8 px ramp at the left edge, with words only before a take. One honesty line appears on Idle under the gauge while the ramp draws: "Reference ranges — an overlay you turned on, not a verdict." (DESIGN-VOICE.md).
+4. **Band.** The band owns the full width.
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
 6. **No countdown; voice starts the clock.** Start arms the take ("Ready when you are"). The first voiced frame starts the clock and the exercise contour. Audio from Start onwards is kept.
 7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop, which has no tab bar, the transport holds the circle and stays at the foot of the window, sticky under the gauge. Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
@@ -66,7 +66,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 - **Idle:**
   - Free practice
   - Picker sheet (today's session, free practice, nine exercises)
-  - Pitch + resonance with reference ranges on
+  - Pitch + resonance
 - **Starting:**
   - Permission explainer
   - Armed / ready
@@ -143,7 +143,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The number's rate (decision 3) is set in the live gauge for both metrics. The feed still smooths pitch over 150 ms, so the number of a moving voice changes about three times a second.
   - Peek: a "Hold to peek" button (eye icon, 44 px tall) sits under the dimmed gauge while a take runs in Glance. Pressing and holding the button or the gauge peeks until the press ends; hovering peeks only with a mouse, because a touch leaves hover set after the finger lifts. Holding Space peeks, including on the focused peek button; Space on any other focused control keeps its own meaning.
   - Landscape (decision 9) applies to a landscape screen at most 500 px tall while a take runs. The readout strip's number is 48 px, the plot fills the height the strip and foot leave, and the transport rail is 104 px wide. The Feedback and Metric controls, the aside and Glance's caption are hidden; the peek button stays. Both gauges keep two thirds and one third.
-  - The ramp's words sit at the right of the plot, so they never meet the band's edge numbers on the left.
 - Shipped with the target provenance (#954):
   - For a pitch exercise the aside names the goal band ("Goal band", the take's frozen band during a take and its recap, "Not targeted" on tracking only) above "This exercise's target" and its anchor. The aside starts at the stage's top on desktop and is as tall as its content.
 - Shipped with the target decision (#932):

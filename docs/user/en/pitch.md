@@ -46,7 +46,7 @@ This cell compares two positions: where your median pitch sits across the profil
 
 ## Reference bands
 
-With **Reference ranges** on, Studio's pitch scale places your median pitch against these bands, in {{ pitch_unit }}:
+The app's reference bands for pitch, in {{ pitch_unit }}:
 
 | Band | From | To |
 |---|---|---|
