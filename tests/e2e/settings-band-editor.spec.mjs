@@ -52,7 +52,7 @@ for (const size of [100, 200]) {
 
     await page.reload();
     await expect(page.getByRole('slider', { name: 'Pitch band, low edge' })).toHaveAttribute('aria-valuenow', '176');
-    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText('Custom, from your feminine reference profile.');
+    await expect(editor(page, 'pitch').locator('.va-caption')).toHaveText('Custom, from your reference profile.');
   });
 
   test(`dragging a band handle moves that edge to where it is released at ${size}% text`, async ({ page }) => {
