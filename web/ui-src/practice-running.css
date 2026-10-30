@@ -1,7 +1,6 @@
 /*
- * Practice while a take runs, beyond the gauge itself: Glance's peek button, the honesty line for
- * the reference ranges, and the landscape layout of a phone held sideways (PRACTICE.md decisions 4,
- * 5 and 9). Imported by input.css into the same `components` layer.
+ * Practice while a take runs, beyond the gauge itself: Glance's peek button and the landscape
+ * layout of a phone held sideways (PRACTICE.md decisions 5 and 9). Imported by input.css into the same `components` layer.
  */
 @layer components {
   /* "Hold to peek" under the dimmed gauge, while a take runs in Glance. A press on it is a peek,
@@ -32,14 +31,6 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-  }
-  /* The honesty line, and the ramp's words, show before a take only. */
-  .va-practice__references {
-    color: var(--text-2);
-    font-size: 0.8125rem;
-  }
-  .va-practice[data-take] :is(.va-practice__references, .lg-ramp-label) {
-    display: none;
   }
 
   /* A phone held sideways while a take runs: the header goes, the gauge takes the full height on

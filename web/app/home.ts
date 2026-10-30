@@ -3,9 +3,8 @@ import * as HL from './home-logic';
 import * as F from './recordings-format';
 import { el, errorMessage } from './shared/dom-helpers';
 import { skeleton } from './components/skeleton';
-import { genderPrefs } from './gender-prefs';
 import { loadHomeExtras, type HomeExtras } from './home/extras';
-import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
+import { headlineBlock } from './home/headline';
 import { nextCard } from './home/next-card';
 import { standings } from './home/standings';
 import { patchJob, recordingsSection } from './home/recordings';
@@ -37,7 +36,7 @@ interface HomeState {
   practiceWatch: Record<string, string>;
   actionError: string | null; undoSlot: {key: string; at: number} | null; expandedClusters: Record<string, boolean>;
   progressView: {field: string; range: TrendRange};
-  plan: Plan | null; profile: ProfileInfo | null;
+  plan: Plan | null;
 }
 const view = document.getElementById('home-view')!;
 
@@ -47,16 +46,14 @@ const view = document.getElementById('home-view')!;
 function standingsInput() {
   return {
     sessions: state.sessions, targets: state.targets, nearMargins: state.nearMargins,
-    resonanceUnit: state.resonanceUnit, underlay: homeCodingOn() && state.profile ? state.profile.references : null,
+    resonanceUnit: state.resonanceUnit,
   };
 }
-
-function homeCodingOn() { return genderPrefs.effective("home") === true; }
 
 // With no recording loaded because the list failed, Home is not a first visit: the list says so.
 function renderHeadline() {
   if (state.listFailed && !state.sessions.length) return null;
-  return headlineBlock({ ...standingsInput(), profile: state.profile, codingOn: homeCodingOn() });
+  return headlineBlock(standingsInput());
 }
 
 function renderNext() {
@@ -417,8 +414,8 @@ var state: HomeState = {
   expandedClusters: {},
   // The trend's Metric and Range for this visit.
   progressView: { field: "f0", range: "all" },
-  // The session plan the Next card offers, and the goal profile's name and reference ranges.
-  plan: null, profile: null,
+  // The session plan the Next card offers.
+  plan: null,
 };
 
 function syncHomePrefs(prefsState: Preferences | null) {
@@ -607,7 +604,6 @@ function paint() {
   [renderHeadline(), renderNext(), renderTrend(), renderRecordings()].forEach(function (node) {
     if (node) main.appendChild(node);
   });
-  if (state.sessions.length) main.appendChild(referencesSwitch(homeCodingOn(), "foot"));
   if (onBar && onBar.isConnected && document.activeElement !== onBar) {
     if (held) onBar.focus(); else pendingDeletes.focusUndo();
   }
@@ -648,7 +644,6 @@ function dataSig() {
     JSON.stringify(state.targets),
     JSON.stringify(state.similarityTrajectory),
     JSON.stringify(state.plan),
-    JSON.stringify(state.profile),
   ].join("|");
 }
 
@@ -869,8 +864,7 @@ function onPrefsChange() {
   syncHomePrefs(P && P.get ? P.get() : null);
   if (isHomeActive()) render();
 }
-// Covers the preferences store and the global gender-coding default.
-genderPrefs.subscribe(onPrefsChange);
+P.subscribe(onPrefsChange);
 
 // reload() is the coalesced refresh(): BOTH lists reload together (a
 // practice row's linked/analyzing state derives from sessions AND practice

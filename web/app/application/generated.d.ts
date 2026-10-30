@@ -476,7 +476,6 @@ export type Id6 = string;
 export type Type1 = string;
 export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
-export type GenderCoding = "inherit" | "on" | "off";
 export type TourSeen = boolean;
 export type Anchor = number | null;
 export type High = number | null;
@@ -495,7 +494,6 @@ export type SurfaceDisplay1 = {
 } | null;
 export type ChantLevel1 = number;
 export type FeedbackMode4 = "guide" | "glance" | "blind";
-export type GenderCoding1 = "inherit" | "on" | "off";
 export type TourSeen1 = boolean;
 export type TargetOverrides1 = {
   [k: string]: TargetOverrideDTO | null;
@@ -2375,16 +2373,13 @@ export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
 }
 /**
- * Display overrides scoped to one surface (currently gender coding only).
+ * Display state scoped to one surface: Practice's feedback mode, chant level and tour.
  *
- * Complements the global ``DisplayPrefs``: the global object holds app-wide
- * display choices, this one holds the per-surface exceptions. ``inherit``
- * means "no exception here — follow the global default".
+ * Complements the global ``DisplayPrefs``, which holds app-wide display choices.
  */
 export interface SurfaceDisplayPrefs {
   chant_level?: ChantLevel;
   feedback_mode?: FeedbackMode3;
-  gender_coding?: GenderCoding;
   tour_seen?: TourSeen;
 }
 export interface TargetOverrides {
@@ -2427,7 +2422,6 @@ export interface LayoutBlockDTO {
 export interface SurfaceDisplayDTO {
   chant_level?: ChantLevel1;
   feedback_mode?: FeedbackMode4;
-  gender_coding?: GenderCoding1;
   tour_seen?: TourSeen1;
 }
 export interface TargetOverrideDTO {

@@ -132,16 +132,6 @@ def test_browser_settings_applies_imported_preferences_without_a_page_reload(
     assert after_import["shownResonanceUnit"] == "cm"
 
 
-def test_browser_settings_applies_imported_gender_coding_without_a_page_reload(
-    settings_device: dict[str, dict],
-) -> None:
-    """The backup import turned gender coding off in the stored config. The shared
-    gender-coding resolver, which other surfaces read, and the Settings switch follow it."""
-    after_import = settings_device["browser_device"]["device"]["afterImport"]
-    assert after_import["sharedGenderDefault"] is False
-    assert after_import["genderSwitch"] == "false"
-
-
 def test_browser_settings_lists_packages_with_size_links_and_removal(
     settings_device: dict[str, dict],
 ) -> None:

@@ -23,90 +23,90 @@ from vocal_analyzer.web.preferences_patch import apply_patch, persist_preference
 
 
 def test_surface_display_rejects_unknown_mode() -> None:
-    with pytest.raises(ValueError, match="gender_coding"):
-        SurfaceDisplayPrefs(gender_coding="sometimes")
+    with pytest.raises(ValueError, match="feedback_mode"):
+        SurfaceDisplayPrefs(feedback_mode="sometimes")
 
 
-def test_legacy_surface_display_without_feedback_mode_defaults_to_guide() -> None:
-    """A surface_display written before feedback_mode existed still loads, with
-    the mode defaulting to guide (today's always-on gauges)."""
+def test_stored_surface_display_from_an_older_build_loads() -> None:
+    """A surface_display written by an older build, with a gender_coding key and
+    no feedback_mode, loads with the mode defaulting to guide."""
     prefs = preferences_from_dict(
-        {"surface_display": {"practice": {"gender_coding": "on"}}}
+        {"surface_display": {"practice": {"gender_coding": "on", "chant_level": 3}}}
     )
-    assert prefs.surface_display["practice"].gender_coding == "on"
-    assert prefs.surface_display["practice"].feedback_mode == "guide"
+    assert prefs.surface_display["practice"] == SurfaceDisplayPrefs(
+        feedback_mode="guide", chant_level=3
+    )
+    assert prefs.to_dict()["surface_display"] == {
+        "practice": {"feedback_mode": "guide", "chant_level": 3, "tour_seen": False}
+    }
 
 
 def test_parse_drops_unknown_surface_and_heals_bad_fields_per_field() -> None:
     """An unknown surface is dropped whole; a known surface with one corrupt
-    field keeps its valid fields (per-field tolerance) — a hand-edited
-    feedback_mode must not silently cost the surface's saved gender_coding."""
+    field keeps its valid fields (per-field tolerance)."""
     prefs = preferences_from_dict(
         {
             "surface_display": {
-                "studio": {"gender_coding": "on"},
-                "cockpit": {"gender_coding": "off"},
-                "home": {"gender_coding": "upside-down"},
-                "practice": {"gender_coding": "on", "feedback_mode": "whisper"},
+                "studio": {"chant_level": 2},
+                "cockpit": {"chant_level": 2},
+                "home": {"chant_level": 9},
+                "practice": {"chant_level": 3, "feedback_mode": "whisper"},
             }
         }
     )
     assert dict(prefs.surface_display) == {
-        "studio": SurfaceDisplayPrefs(gender_coding="on"),
+        "studio": SurfaceDisplayPrefs(chant_level=2),
         # The corrupt field healed to its default; the entry survives.
-        "home": SurfaceDisplayPrefs(gender_coding="inherit"),
-        # The corrupt feedback_mode healed; the valid gender_coding survives.
-        "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="guide"),
+        "home": SurfaceDisplayPrefs(chant_level=1),
+        # The corrupt feedback_mode healed; the valid chant_level survives.
+        "practice": SurfaceDisplayPrefs(chant_level=3, feedback_mode="guide"),
     }
 
 
 def test_apply_patch_merges_surface_display_per_surface() -> None:
     current = Preferences(
         surface_display={
-            "studio": SurfaceDisplayPrefs(gender_coding="off"),
-            "home": SurfaceDisplayPrefs(gender_coding="on"),
+            "studio": SurfaceDisplayPrefs(feedback_mode="blind"),
+            "home": SurfaceDisplayPrefs(feedback_mode="glance"),
         }
     )
 
     patched = apply_patch(
         current,
         surface_display={
-            "studio": SurfaceDisplayPrefs(gender_coding="on"),  # replace
-            "home": None,  # clear back to inherit
+            "studio": SurfaceDisplayPrefs(feedback_mode="glance"),  # replace
+            "home": None,  # clear back to defaults
         },
     )
 
-    assert patched.surface_display["studio"].gender_coding == "on"
+    assert patched.surface_display["studio"].feedback_mode == "glance"
     assert "home" not in patched.surface_display
     # Omitting the section leaves it untouched.
     assert apply_patch(current).surface_display == current.surface_display
 
 
 def test_apply_patch_merges_surface_display_per_field() -> None:
-    """A plain-mapping patch sets only the fields it names: a gender-coding
-    patch keeps the stored feedback_mode and vice versa — the clobber the
-    whole-object PATCH used to allow."""
+    """A plain-mapping patch sets only the fields it names: a chant-level
+    patch keeps the stored feedback_mode and vice versa."""
     current = Preferences(
         surface_display={
-            "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="blind"),
+            "practice": SurfaceDisplayPrefs(chant_level=3, feedback_mode="blind"),
         }
     )
 
-    gender_only = apply_patch(
-        current, surface_display={"practice": {"gender_coding": "inherit"}}
-    )
-    assert gender_only.surface_display["practice"].gender_coding == "inherit"
-    assert gender_only.surface_display["practice"].feedback_mode == "blind"
+    level_only = apply_patch(current, surface_display={"practice": {"chant_level": 2}})
+    assert level_only.surface_display["practice"].chant_level == 2
+    assert level_only.surface_display["practice"].feedback_mode == "blind"
 
     mode_only = apply_patch(
         current, surface_display={"practice": {"feedback_mode": "glance"}}
     )
-    assert mode_only.surface_display["practice"].gender_coding == "on"
+    assert mode_only.surface_display["practice"].chant_level == 3
     assert mode_only.surface_display["practice"].feedback_mode == "glance"
 
     # A field patch for a surface with no stored entry starts from defaults.
-    fresh = apply_patch(Preferences(), surface_display={"home": {"gender_coding": "off"}})
-    assert fresh.surface_display["home"].gender_coding == "off"
+    fresh = apply_patch(Preferences(), surface_display={"home": {"tour_seen": True}})
+    assert fresh.surface_display["home"].tour_seen is True
     assert fresh.surface_display["home"].feedback_mode == "guide"
 
     # Unknown field names fail loudly (the API's DTO already blocks them).

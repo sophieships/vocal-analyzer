@@ -116,8 +116,8 @@
 
   /* band-scale geometry (inline, standing, hero, live) */
   --bs-inline-h: 24px; --bs-inline-rail: 4px; --bs-inline-band: 10px; --bs-inline-dot: 12px; --bs-inline-ring: 2px;
-  --bs-standing-h: 48px; --bs-standing-rail: 6px; --bs-standing-band: 16px; --bs-standing-dot: 18px; --bs-standing-ring: 3px; --bs-standing-ref: 5px;
-  --bs-hero-h: 72px; --bs-hero-rail: 8px; --bs-hero-band: 26px; --bs-hero-dot: 30px; --bs-hero-ring: 3px; --bs-hero-ref: 8px;
+  --bs-standing-h: 48px; --bs-standing-rail: 6px; --bs-standing-band: 16px; --bs-standing-dot: 18px; --bs-standing-ring: 3px;
+  --bs-hero-h: 72px; --bs-hero-rail: 8px; --bs-hero-band: 26px; --bs-hero-dot: 30px; --bs-hero-ring: 3px;
   --bs-connector: 2px; --bs-live-dot: 28px; --bs-live-guide-alpha: .35;
 
   /* charts, motion, focus */
@@ -147,7 +147,6 @@
   --metric-pitch-ink: #72c9ec; --metric-pitch-line: #72c9ec; --metric-pitch-fill: rgba(114,201,236,.16);
   --metric-resonance-ink: #e5c062; --metric-resonance-line: #e5c062; --metric-resonance-fill: rgba(229,192,98,.16);
   --metric-expressiveness-ink: #de93c7; --metric-expressiveness-line: #de93c7; --metric-expressiveness-fill: rgba(222,147,199,.16);
-  --ref-1: rgba(255,255,255,.06); --ref-2: rgba(255,255,255,.11); --ref-3: rgba(255,255,255,.17);
   --band-lane: rgba(255,255,255,.09); --scrim: rgba(8,8,12,.55);
   --gauge-bed: transparent; --gauge-zone-edge: var(--status-in-ink); --gauge-marker-ring: var(--surface-0);
   --bs-live-trace-alpha: .8;
@@ -165,7 +164,6 @@
   --metric-pitch-ink: #0a6c90; --metric-pitch-line: #1a83ab; --metric-pitch-fill: rgba(26,131,171,.14);
   --metric-resonance-ink: #785700; --metric-resonance-line: #a47a05; --metric-resonance-fill: rgba(164,122,5,.14);
   --metric-expressiveness-ink: #973c7c; --metric-expressiveness-line: #bb4f9b; --metric-expressiveness-fill: rgba(187,79,155,.14);
-  --ref-1: rgba(27,26,33,.05); --ref-2: rgba(27,26,33,.10); --ref-3: rgba(27,26,33,.16);
   --band-lane: rgba(27,26,33,.07); --scrim: rgba(27,26,33,.35);
   --gauge-bed: #ffffff; --gauge-zone-edge: #266a4b; --gauge-marker-ring: var(--surface-1);
   --bs-live-trace-alpha: 1;

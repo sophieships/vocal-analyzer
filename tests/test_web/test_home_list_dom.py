@@ -364,12 +364,9 @@ def test_home_delete_needs_the_server(rendered_scenarios: dict[str, str]) -> Non
     ]
 
 
-@pytest.mark.parametrize("scenario", ["home_standings_all_inside.json", "home_list_coding_on.json"])
-def test_home_list_words_are_the_same_with_gender_coding_on_and_off(
-    rendered_scenarios: dict[str, str], scenario: str
-) -> None:
-    """The rows name the user's own band, with gender coding off and on."""
-    dom = _list(scenario_dom(rendered_scenarios, scenario))
+def test_home_list_words_name_the_users_own_band(rendered_scenarios: dict[str, str]) -> None:
+    """The rows name the user's own band."""
+    dom = _list(scenario_dom(rendered_scenarios, "home_standings_all_inside.json"))
     assert list_rows(dom) == [
         ("done", "inside-2", "14 Jan, 0:30"),
         ("done", "inside-1", "7 Jan, 0:30"),

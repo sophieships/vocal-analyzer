@@ -1,64 +1,40 @@
-// Settings, Display (SETTINGS.md "Display"): how results look. Gender coding is a default with a
-// preview, and Home, Studio and Practice each follow it or keep their own setting; the resonance
-// unit, where the timeline opens and the appearance follow. Every control saves on commit, with
-// its status beside it. The Switch and Segmented control hold their own state, so the controls are
-// drawn again whenever what they show changes: a save, a failed save, a page's own switch, the
-// header's theme toggle.
+// Settings, Display (SETTINGS.md "Display"): how results look: the resonance unit, where the
+// timeline opens and the appearance. Every control saves on commit, with its status beside it. The
+// Segmented control holds its own state, so the controls are drawn again whenever what they show
+// changes: a save, a failed save, the header's theme toggle.
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
-import { button } from './components/button';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import { segmented } from './components/segmented';
-import { switchControl } from './components/switch';
-import { GENDER_CODING_CAPTION, genderPrefs, resolve, type GenderMode } from './gender-prefs';
 import type { Preferences } from './prefs';
-import { codingPreviewHost, setProfileDisplay } from './settings-profile';
+import { setProfileDisplay } from './settings-profile';
 import { settingRow } from './settings-row';
 import { patchPreferences, saveChange } from './settings-save';
 import { theme, type Appearance } from './theme';
 
 type ResonanceUnit = 'dispersion_hz' | 'vtl_cm';
 type TimelineZoom = 'phrase' | 'full';
-const PAGES = [{ key: 'home', name: 'Home' }, { key: 'studio', name: 'Studio' }, { key: 'practice', name: 'Practice' }];
 
-const state = { coding: true, resonanceUnit: 'dispersion_hz' as ResonanceUnit, timelineZoom: 'phrase' as TimelineZoom };
+const state = { resonanceUnit: 'dispersion_hz' as ResonanceUnit, timelineZoom: 'phrase' as TimelineZoom };
 const status: Record<string, SaveStatus> = Object.fromEntries(
-  ['gender', 'unit', 'zoom', 'appearance', ...PAGES.map(page => page.key)].map(key => [key, saveStatus()]));
-const codingHost = el('div');
-const pagesHost = el('div', { class: 'va-settings-display__pages' });
+  ['unit', 'zoom', 'appearance'].map(key => [key, saveStatus()]));
 const unitHost = el('div', { attrs: { 'data-focus': 'display-unit' } });
 const zoomHost = el('div', { attrs: { 'data-focus': 'display-zoom' } });
 const appearanceHost = el('div', { attrs: { 'data-focus': 'display-appearance' } });
 let onChange = () => {};
 
-const pageMode = (page: string): GenderMode => genderPrefs.overrideMode(page);
-const pageOn = (page: string) => resolve(pageMode(page), state.coding) === true;
-
 /** What Display shows, for the Summary row's sentence and the profile section's bands. */
 export function displayState() {
-  return {
-    coding: state.coding, homeCoding: pageOn('home'), resonanceUnit: state.resonanceUnit,
-    pages: Object.fromEntries(PAGES.map(page => [page.key, pageMode(page.key)])),
-  };
+  return { resonanceUnit: state.resonanceUnit };
 }
 
 /** The section's content; `refresh` runs after anything it shows changes. */
 export function buildDisplaySection(refresh: () => void): Node[] {
   onChange = refresh;
-  genderPrefs.subscribe(changed);
   window.addEventListener('va-theme-change', render);
   render();
   return [
     el('p', { class: 'va-caption', text: 'How results look. None of these change a measurement or your bands.' }),
-    el('div', { class: 'va-card va-settings-display', children: [
-      codingHost,
-      codingPreviewHost,
-      el('div', { class: 'va-settings-display__head', children: [
-        el('h3', { class: 'va-label', text: 'On each page' }),
-        el('p', { class: 'va-caption', text: 'Home and Studio have this switch beside their readings; here you can set all three.' }),
-      ] }),
-      pagesHost,
-    ] }),
     el('div', { class: 'va-card va-settings-display', children: [
       settingRow('Resonance unit', 'Both show the same measurement, where more hertz, or fewer centimetres, sounds brighter.', unitHost, status.unit.root),
       settingRow('Timeline opens at', "How much of a recording Studio's timeline shows first.", zoomHost, status.zoom.root),
@@ -67,9 +43,8 @@ export function buildDisplaySection(refresh: () => void): Node[] {
   ];
 }
 
-/** Shows the saved choices: gender coding from show_classification, the rest from the preferences. */
-export function loadDisplay(coding: boolean, saved: Preferences) {
-  state.coding = coding;
+/** Shows the saved choices from the preferences. */
+export function loadDisplay(saved: Preferences) {
   state.resonanceUnit = saved.display?.resonance_unit === 'vtl_cm' ? 'vtl_cm' : 'dispersion_hz';
   state.timelineZoom = saved.display?.default_timeline_zoom === 'full' ? 'full' : 'phrase';
   render();
@@ -77,8 +52,7 @@ export function loadDisplay(coding: boolean, saved: Preferences) {
 
 function changed() {
   render();
-  const shown = displayState();
-  setProfileDisplay({ coding: shown.coding, homeCoding: shown.homeCoding, resonanceUnit: shown.resonanceUnit });
+  setProfileDisplay(displayState());
   onChange();
 }
 
@@ -88,9 +62,6 @@ function render() {
   const box = active?.closest('[data-focus]');
   const key = box?.getAttribute('data-focus');
   const index = box ? Array.from(box.querySelectorAll('button')).indexOf(active as HTMLButtonElement) : -1;
-  codingHost.replaceChildren(el('div', { attrs: { 'data-focus': 'display-gender' }, children: [settingRow(null, GENDER_CODING_CAPTION,
-    switchControl({ label: 'Gender coding', checked: state.coding, onChange: setCoding, status: status.gender.root }))] }));
-  pagesHost.replaceChildren(...PAGES.map(pageRow));
   unitHost.replaceChildren(segmented<ResonanceUnit>({ label: 'Resonance unit', value: state.resonanceUnit, onChange: setUnit,
     options: [{ value: 'dispersion_hz', label: 'Hz' }, { value: 'vtl_cm', label: 'cm' }] }));
   zoomHost.replaceChildren(segmented<TimelineZoom>({ label: 'Timeline opens at', value: state.timelineZoom, onChange: setZoom,
@@ -98,41 +69,6 @@ function render() {
   appearanceHost.replaceChildren(segmented<Appearance>({ label: 'Appearance', value: theme.appearance(), onChange: setAppearance,
     options: [{ value: 'system', label: 'System' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] }));
   if (key && index >= 0) document.querySelector(`[data-focus="${key}"]`)?.querySelectorAll('button')[index]?.focus();
-}
-
-// A page follows the switch above until it is set on its own; one that differs offers to follow again.
-function pageRow(page: { key: string; name: string }): HTMLElement {
-  const mode = pageMode(page.key);
-  const on = pageOn(page.key);
-  const differs = mode !== 'inherit' && on !== state.coding;
-  return el('div', { class: 'va-setting va-setting--stacked', attrs: { 'data-focus': 'display-' + page.key }, children: [
-    switchControl({ label: page.name, checked: on, status: status[page.key].root, onChange: next => setPage(page, next ? 'on' : 'off') }),
-    el('div', { class: 'va-settings-display__follow', children: [
-      el('p', { class: 'va-caption', text: mode === 'inherit' ? 'Follows the setting above.' : (on ? 'On' : 'Off') + ', set for this page.' }),
-      differs ? button({ label: 'Follow the setting above', kind: 'quiet', dense: true, onPress: () => setPage(page, 'inherit') }) : null,
-    ] }),
-  ] });
-}
-
-function setPage(page: { key: string; name: string }, mode: GenderMode) {
-  const was = pageMode(page.key);
-  // The preferences store shows the change at once and puts it back if it fails; both redraw
-  // through the subscription.
-  return saveChange(status[page.key], {
-    apply() {},
-    save: () => genderPrefs.setSurface(page.key, mode),
-    revert() {},
-    inEffect: () => page.name + (was === 'inherit' ? ' still follows the setting above.' : ' is still ' + was + ' for this page.'),
-  });
-}
-
-function setCoding(on: boolean) {
-  return saveChange(status.gender, {
-    apply() { state.coding = on; changed(); },
-    save: () => genderPrefs.setGlobal(on),
-    revert() { state.coding = !on; changed(); },
-    inEffect: () => 'Gender coding is still ' + (on ? 'off' : 'on') + '.',
-  });
 }
 
 function setUnit(unit: ResonanceUnit) {

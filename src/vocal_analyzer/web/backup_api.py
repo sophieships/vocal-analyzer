@@ -400,7 +400,7 @@ async def restore_backup(
 ) -> dict[str, Any]:
     """Restore a ``.vab`` backup from either build. It adds the sessions, unfinished
     analyses, practice records and speaker references this app does not have, skips the
-    ones it has, and replaces preferences and the goal, gender-coding and analysis settings.
+    ones it has, and replaces preferences and the goal, show_classification and analysis settings.
     ``dry_run`` reports the same without changing anything. A backup from a newer version
     is refused with 422 ``archive_version_unsupported``, an invalid one with 422
     ``archive_invalid``; either way nothing changes."""

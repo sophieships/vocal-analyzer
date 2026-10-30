@@ -1,4 +1,4 @@
-// Bundles settings.ts, the application bootstrap and gender-prefs.ts into a jsdom window with a
+// Bundles settings.ts and the application bootstrap into a jsdom window with a
 // stubbed application, activates the Settings surface and drains its load, then runs each named
 // scenario's steps (a select or field change, a click, an arrow key on a band handle) and reports
 // what the page showed after the steps it names and at the end.
@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(settingsPath), '../..');
 const bootstrapPath = path.join(root, 'web/app/application/bootstrap.ts');
 const { settle, waitFor, fakeDevice, driveDevice, importBeforeStoreOpens } =
   require(path.join(root, 'tests/test_web/settings-device-fixture.cjs'));
-const { prefsDoc, stubApplication, driveReferences, snapshotSettings, switchNamed } =
+const { prefsDoc, stubApplication, driveReferences, snapshotSettings } =
   require(path.join(root, 'tests/test_web/settings-page-fixture.cjs'));
 let bundle;
 
@@ -41,10 +41,6 @@ async function runStep(window, step, faults) {
   } else if (step.segment) {
     Array.from(doc.querySelectorAll(`.va-seg[aria-label="${step.of}"] button`))
       .find((node) => node.textContent === step.segment).click();
-  } else if (step.gender) {
-    switchNamed(doc, 'Gender coding').click();
-  } else if (step.page) {
-    switchNamed(doc, step.page).click();
   } else if (step.headerToggle) {
     window.fixture.theme.toggle();
   } else if (step.key) {
@@ -78,7 +74,6 @@ async function render(scenario) {
   const configDoc = {
     goal_profile: scenario.goal_profile || 'feminine_reference',
     goal_profile_chosen: scenario.goal_profile_chosen !== false,
-    show_classification: scenario.show_classification !== false,
     whisper_model: 'small',
     whisper_backend: scenario.whisper_backend || 'auto',
     supported_models: ['small'],
@@ -90,8 +85,6 @@ async function render(scenario) {
   if (scenario.target_overrides) localPrefs.target_overrides = scenario.target_overrides;
   if (scenario.resonance_unit) localPrefs.display.resonance_unit = scenario.resonance_unit;
   if (scenario.layout) localPrefs.layout = scenario.layout;
-  localPrefs.surface_display = { studio: { gender_coding: 'off' } };
-  const globalCalls = [];
   const faults = { ...(scenario.faults || {}) };
   window.structuredClone = structuredClone;
   // jsdom has no matchMedia, so Settings lays out for a desktop unless a scenario is a phone.
@@ -104,14 +97,11 @@ async function render(scenario) {
   };
   window.fixture.installApplication(
     stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }));
-  const setGlobal = window.fixture.genderPrefs.setGlobal;
-  window.fixture.genderPrefs.setGlobal = (on) => { globalCalls.push(on); return setGlobal(on); };
   let device = null;
   let openStore = null;
   if (scenario.device) {
     device = fakeDevice(window, scenario.device, deviceLog, () => {
       localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
-      configDoc.show_classification = false;
     });
     device.packages.owner = device;
     if (scenario.device.opens_late) {
@@ -156,9 +146,7 @@ async function render(scenario) {
       .filter((item) => !item.hidden).map((item) => item.querySelector('button, .va-section').textContent),
     trailingLinks: Array.from(doc.querySelectorAll('.va-settings__sections > .va-settings__links li'))
       .filter((item) => !item.hidden).map((item) => item.querySelector('.va-section').textContent),
-    globalCalls,
     configUpdates,
-    surfaceDisplay: localPrefs.surface_display,
     storedPreferences: localPrefs,
     value: select.value,
     options: Array.from(select.options).map((o) => ({
@@ -177,7 +165,6 @@ async function render(scenario) {
     export {prefs} from ${JSON.stringify(path.join(root, 'web/app/prefs.ts'))};
     export {PackageInUseError}
       from ${JSON.stringify(path.join(root, 'web/app/packages/installer.ts'))};
-    export {genderPrefs} from ${JSON.stringify(path.join(root, 'web/app/gender-prefs.ts'))};
     export {theme} from ${JSON.stringify(path.join(root, 'web/app/theme.ts'))};
     export {ApplicationError}
       from ${JSON.stringify(path.join(root, 'web/app/application/contracts.ts'))};

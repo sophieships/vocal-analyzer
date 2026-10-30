@@ -377,12 +377,10 @@
     padding-block: var(--space-2);
   }
   .va-first-run__examples,
-  .va-first-run__coding,
   .va-first-run__facts {
     display: grid;
     gap: var(--space-3);
   }
-  .va-first-run__coding,
   .va-first-run__facts {
     padding: var(--space-4);
   }

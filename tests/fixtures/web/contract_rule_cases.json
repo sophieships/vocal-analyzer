@@ -60,11 +60,11 @@
       "valid": false
     },
     {
-      "name": "unknown gender coding",
+      "name": "unknown display field",
       "patch": {
         "surface_display": {
           "studio": {
-            "gender_coding": "sometimes"
+            "volume": "loud"
           }
         }
       },
@@ -75,7 +75,7 @@
       "patch": {
         "surface_display": {
           "cockpit": {
-            "gender_coding": "on"
+            "feedback_mode": "blind"
           }
         }
       },

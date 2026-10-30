@@ -144,8 +144,6 @@ async function driveDevice(window, scenario, device, log) {
     sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
     shownResonanceUnit: doc.querySelector('.va-seg[aria-label="Resonance unit"] [aria-pressed="true"]').textContent,
     shownTimelineZoom: doc.querySelector('.va-seg[aria-label="Timeline opens at"] [aria-pressed="true"]').textContent,
-    sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
-    genderSwitch: doc.querySelector('.va-settings-display [role="switch"]').getAttribute('aria-checked'),
   };
 
   button(entry(RUNTIME_ID), 'Remove package').click();

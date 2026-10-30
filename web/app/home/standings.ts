@@ -7,7 +7,6 @@
  */
 import { bandScale } from '../components/band-scale';
 import { delta } from '../components/delta';
-import type { Range } from '../components/status-pill';
 import { CHANNEL_DISPLAY, channelRead } from '../home-channels';
 import * as HL from '../home-logic';
 import * as SL from '../settings-logic';
@@ -15,14 +14,11 @@ import { el } from '../shared/dom-helpers';
 import type { Contracts } from '../application/contracts';
 
 type Session = Contracts['SessionList']['items'][number];
-type Underlay = Array<Range & { label: string }>;
 export interface StandingsInput {
   sessions: Session[];
   targets: NonNullable<Contracts['SessionList']['targets']>;
   nearMargins: NonNullable<Contracts['SessionList']['near_margins']>;
   resonanceUnit: string;
-  /** Reference ranges per metric, only while Home's reference ranges are on. */
-  underlay: Record<string, Underlay> | null;
 }
 export interface Standing { read: HL.MetricRead; node: HTMLElement }
 
@@ -50,7 +46,6 @@ export function standings(input: StandingsInput): Standing[] {
         metric, size: 'standing', label: channel.label, value: raw, band, reading, unit: channel.unit,
         fallback: { min: channel.min, max: channel.max },
         format: cm ? (hz: number) => HL.valueText(SL.vtlCm(hz) ?? 0, 'cm') : undefined,
-        underlay: input.underlay?.[metric],
       }),
       words ? delta(words) : null,
     ] });

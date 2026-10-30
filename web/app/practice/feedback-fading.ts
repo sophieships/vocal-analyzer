@@ -73,9 +73,7 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   // the shared prefs store (optimistic; the subscription reconciles/reverts).
   // Mirrors setGauges: applies locally first so a click before the prefs GET
   // resolves still lands and still PATCHes. The PATCH names ONLY feedback_mode —
-  // the server merges per field, so this can never clobber a stored
-  // gender_coding (the old whole-object body reset it to "inherit" whenever the
-  // click raced the prefs GET).
+  // the server merges per field, so this can never clobber another stored field.
   function setFeedbackMode(mode: string) {
     if ((mode !== "guide" && mode !== "glance" && mode !== "blind") || mode === state.feedbackMode) return;
     state.feedbackMode = mode;

@@ -88,19 +88,11 @@ test('the tracking-only profile draws the rail and dot and says no band', () => 
   assert.equal(node.querySelector('.bs-connector'), null);
 });
 
-test('the sizes differ in edges and reference words, and expressiveness never has an underlay', () => {
-  const underlay = [{ low: 85, high: 155, label: 'lower' }, { low: 145, high: 175, label: 'middle' }, { low: 165, high: 255, label: 'higher' }];
-  assert.equal(scale({ size: 'inline', underlay }).querySelectorAll('.bs-edge, .bs-ref').length, 0);
-  assert.deepEqual([...scale({ size: 'standing', underlay }).querySelectorAll('.bs-ref')].map(step => step.textContent), ['', '', '']);
-  const hero = scale({ size: 'hero', underlay });
-  assert.deepEqual([...hero.querySelectorAll('.bs-ref')].map(step => step.textContent), ['lower', 'middle', 'higher']);
-  // 85 Hz sits at (85 - 75) / 270 = 3.7 %; the step runs to (155 - 75) / 270 = 29.63 %.
-  const first = hero.querySelector<HTMLElement>('.bs-ref')!;
-  assert.deepEqual([first.style.left, first.style.width], ['3.7%', '25.93%']);
+test('the inline size draws no edge numbers, and expressiveness reads in semitones', () => {
+  assert.equal(scale({ size: 'inline' }).querySelectorAll('.bs-edge').length, 0);
   const band = { low: 3, high: 6 };
   const expressive = bandScale({ metric: 'expressiveness', size: 'hero', label: 'Expressiveness', value: 4.2, band, unit: 'ST',
-    reading: bandReading('expressiveness', 4.2, band, 'ST', { marginSt: 0.5 }), fallback: { min: 0, max: 10 }, underlay });
-  assert.equal(expressive.querySelectorAll('.bs-ref').length, 0);
+    reading: bandReading('expressiveness', 4.2, band, 'ST', { marginSt: 0.5 }), fallback: { min: 0, max: 10 } });
   // 3-6 ST is 3 wide: 0-9 ST (the 0.5 ST margin reaches 2.5-6.5), so 4.2 sits at 4.2 / 9 = 46.67 %.
   assert.deepEqual(read(expressive), { value: '4.2 ST', cue: null, pill: 'inside your band', status: 'in', dot: '46.67%', overflow: null });
 });

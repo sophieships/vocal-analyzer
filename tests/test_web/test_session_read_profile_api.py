@@ -14,11 +14,9 @@ from vocal_analyzer.web import analysis_runtime, results_view
 
 
 def test_get_session_metrics_carry_classification_regardless_of_global_flag(client, feminine_goal):
-    """Classification is a display decision the CLIENT gates per surface
-    (gender-prefs.ts: surface_display override → global default). The web read
-    path therefore always attaches it — a surface pinned "on" needs the data
-    even while the global default is off. Config isolation comes from the
-    client fixture."""
+    """The web read path always attaches classification: show_classification
+    governs the CLI's output, and the web help sheet reads the classification
+    from the payload. Config isolation comes from the client fixture."""
     _upload_with_analysis(client)
     session_id = _session_items(client)[0]["id"]
 
@@ -29,8 +27,7 @@ def test_get_session_metrics_carry_classification_regardless_of_global_flag(clie
 
     after = client.get(f"/api/v1/sessions/{session_id}").json()["result"]["metrics"]
     assert any(m.get("classification") for m in after), (
-        "the payload keeps classification when the global flag is off — "
-        "showing it is the per-surface client decision"
+        "the payload keeps classification when the global flag is off"
     )
 
 

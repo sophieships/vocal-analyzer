@@ -3,7 +3,6 @@
 import { formatBytes } from './packages/device-logic';
 import type { AnalysisDefaults } from './settings-analysis-defaults';
 
-type Mode = 'inherit' | 'on' | 'off';
 const PAGE_NAMES: Record<string, string> = { home: 'Home', studio: 'Studio', practice: 'Practice' };
 
 /** "A, B and C". */
@@ -11,11 +10,9 @@ function list(names: string[]): string {
   return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
 }
 
-/** "Gender coding on, except in Studio. Resonance in Hz." */
-export function displaySummary(coding: boolean, pages: Record<string, Mode>, resonanceUnit: string): string {
-  const differs = Object.keys(pages).filter(page => pages[page] !== 'inherit' && (pages[page] === 'on') !== coding);
-  const except = differs.length ? ', except in ' + list(differs.map(page => PAGE_NAMES[page] || page)) : '';
-  return 'Gender coding ' + (coding ? 'on' : 'off') + except + '. Resonance in ' + (resonanceUnit === 'vtl_cm' ? 'cm' : 'Hz') + '.';
+/** "Resonance in Hz." */
+export function displaySummary(resonanceUnit: string): string {
+  return 'Resonance in ' + (resonanceUnit === 'vtl_cm' ? 'cm' : 'Hz') + '.';
 }
 
 /** "Standard for new recordings." or the values that differ from a fresh install's. */

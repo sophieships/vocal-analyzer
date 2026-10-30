@@ -3,7 +3,7 @@
 // phone-page.mjs.
 
 // Each standing fits the page and its value is not cut off at any text size, and every control in
-// the headline and the Reference ranges switch at the foot is 44 x 44 px to press.
+// the headline is 44 x 44 px to press.
 export const homeStandingsProblems = page => page.evaluate(() => {
   const name = window.e2eName;
   const problems = [];
@@ -16,7 +16,7 @@ export const homeStandingsProblems = page => page.evaluate(() => {
     const value = standing.querySelector('.bs-value');
     if (value.scrollWidth > value.clientWidth + 1) problems.push(`${name(value)} is cut off`);
   }
-  const controls = document.querySelectorAll('#home-view [data-block="hero"] :is(a[href], button), #home-view .va-references--foot button');
+  const controls = document.querySelectorAll('#home-view [data-block="hero"] :is(a[href], button)');
   for (const control of controls) {
     if (!control.checkVisibility()) continue;
     control.scrollIntoView({ block: 'center', behavior: 'instant' });

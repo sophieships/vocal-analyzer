@@ -7,7 +7,7 @@
       "layout": {},
       "display": { "resonance_unit": "dispersion_hz", "default_timeline_zoom": "phrase" },
       "surface_display": {
-        "practice": { "gender_coding": "inherit", "feedback_mode": "guide" }
+        "practice": { "feedback_mode": "guide" }
       }
     },
     "exercises": {

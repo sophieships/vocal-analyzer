@@ -54,11 +54,8 @@ function snapshot(doc, window, server) {
       band: scale.querySelector(".bs-band") !== null,
       fills: scale.querySelector(".bs-band[data-inside]") !== null,
       distanceLine: scale.querySelector(".bs-connector") !== null,
-      referenceRanges: scale.querySelectorAll(".bs-ref").length,
     })),
     exampleCaptions: [...root.querySelectorAll(".va-first-run__examples > p")].map(text),
-    codingSwitch: root.querySelector('[role="switch"]')?.getAttribute("aria-checked") ?? null,
-    codingLabel: text(root.querySelector(".va-switch-row__label")),
     facts: [...root.querySelectorAll(".va-first-run__facts > div")].map((fact) => [text(fact.querySelector("dt")), text(fact.querySelector("dd"))]),
     startChoices: [...root.querySelectorAll(".va-start-choice")].map((choice) => [
       text(choice.querySelector(".va-start-choice__title")), text(choice.querySelector(".va-start-choice__caption")),
@@ -85,8 +82,6 @@ async function runStep(window, step) {
   } else if (step.start) {
     [...doc.querySelectorAll(".va-start-choice")]
       .find((node) => node.querySelector(".va-start-choice__title").textContent === step.start).click();
-  } else if (step.coding) {
-    doc.querySelector('.va-first-run [role="switch"]').click();
   } else if (step.route) {
     window.location.hash = step.route;
   } else if (step.settingsRerun) {
@@ -166,8 +161,6 @@ const SCENARIOS = {
   androgynous_step_2: { steps: [{ radio: "Androgynous reference" }, { press: "Continue" }] },
   tracking_only: { steps: [{ radio: "Tracking only (no target)" }, { press: "Continue", snap: "step2" },
     { press: "Continue" }, { press: "Continue", snap: "step4" }] },
-  coding_on: { config: { show_classification: true }, steps: [...PICK_FEMININE, { press: "Continue" }] },
-  coding_turned_on: { steps: [...PICK_FEMININE, { press: "Continue" }, { coding: true }] },
   practise_live: { hash: "practice", steps: [...TO_STEP_4, { start: "Practise live" }] },
   analyze_a_recording: { steps: [...TO_STEP_4, { start: "Analyze a recording" }] },
   profile_save_fails: { failSaves: true, steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Continue" }] },

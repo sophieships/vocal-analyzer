@@ -1,8 +1,7 @@
-// Running-view cases for practice_flow.mjs (#1084 P4): the rate the live number changes at, peek in
-// Glance by Space and by a press and hold, the reference ramp and the honesty line on Idle.
+// Running-view cases for practice_flow.mjs (#1084 P4): the rate the live number changes at and peek
+// in Glance by Space and by a press and hold.
 // tests/test_web/test_practice_running_js.py asserts on them.
 
-import { defaultBootBodies } from "./boot-fetch.mjs";
 import { boot, drain, text, voiced } from "./practice_flow_fixture.mjs";
 
 const pitchValue = (ctx) => text(ctx.state.gauges[0].root.querySelector(".lg-value"));
@@ -18,28 +17,6 @@ function pointer(ctx, type, target) {
 }
 
 const peeking = (ctx) => ctx.ui.main.hasAttribute("data-peek");
-
-// Practice's own gender coding, set in preferences.
-function codingBodies(mode) {
-  return {
-    preferences: {
-      ...defaultBootBodies().preferences,
-      surface_display: { practice: { gender_coding: mode } },
-    },
-  };
-}
-
-function ramp(ctx) {
-  const gauge = ctx.state.gauges[0].root;
-  const node = gauge.querySelector(".lg-ramp");
-  return {
-    shown: !node.hidden,
-    flagged: gauge.querySelector(".va-gauge").hasAttribute("data-ramp"),
-    steps: [...node.querySelectorAll(".lg-ramp-step")].map((step) => ({
-      label: text(step), top: step.style.top, height: step.style.height,
-    })),
-  };
-}
 
 export const RUNNING_CASES = {
   async readout_number_changes_at_a_readable_rate() {
@@ -107,23 +84,5 @@ export const RUNNING_CASES = {
     pointer(ctx, "pointercancel", plot);
     const cancelled = peeking(ctx);
     return { onButton, released, onGauge, cancelled };
-  },
-
-  async reference_ramp_and_honesty_line_follow_practice_coding() {
-    const on = await boot({ bodies: codingBodies("on") });
-    const onIdle = { ramp: ramp(on), note: on.ui.referenceNote.hidden ? null : text(on.ui.referenceNote) };
-    await on.chooseMetric("Resonance");
-    const resonanceOnly = {
-      ramp: on.state.gauges[0].root.querySelector(".lg-ramp").hidden ? "none" : "drawn",
-      noteHidden: on.ui.referenceNote.hidden,
-    };
-    await on.chooseMetric("Pitch");
-    await on.startTake();
-    const running = { steps: ramp(on).steps.length, words: ramp(on).steps.map((s) => s.label) };
-    const off = await boot({ bodies: codingBodies("off") });
-    return {
-      onIdle, resonanceOnly, running,
-      off: { ramp: ramp(off), noteHidden: off.ui.referenceNote.hidden },
-    };
   },
 };

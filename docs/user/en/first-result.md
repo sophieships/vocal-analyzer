@@ -26,7 +26,7 @@ The report opens with the recording's name and date, then one sentence about eve
 - **Near your band**, with the distance: just outside the band, within one semitone of a pitch or resonance band, or half a semitone of an expressiveness band.
 - A distance on its own, such as **46 Hz under your band**: further outside.
 
-The line under it says where the bands come from, such as **Bands from your feminine reference profile.**, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands. With gender coding off, the line reads **Bands from your reference profile.**
+The line under it, **Bands from your reference profile.**, says where the bands come from, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands.
 
 Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. The **?** button beside each name explains the measurement.
 
@@ -40,7 +40,7 @@ On a phone, the header shows **‹ Library** to go back, the recording's name, *
 
 ### Recording quality
 
-When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the **Reference ranges** switch, one line per problem:
+When the recording itself limits what the numbers can tell you, a **Recording quality** note appears under the scales, one line per problem:
 
 - **Recording appears noisy**: the signal-to-noise ratio is below 30 dB. Pitch is the most reliable number; read resonance with caution; the voice-quality numbers, including HNR, are the most likely to be off.
 - **Sample rate is below 16 kHz**: resonance, **Voice quality H1\*** and the sibilant numbers were not measured.
@@ -48,12 +48,6 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 - **High pitch makes formant tracking less accurate**: your median pitch is above 200 Hz, so read resonance as approximate.
 
 [Record a good sample](/docs/recording) explains how to avoid the first three. A take analyzed by an older version keeps that version's wording and has no high-pitch line; **Re-analyze** in the player bar updates it.
-
-## Reference ranges
-
-With **Reference ranges** on, the pitch and resonance scales are shaded with masculine, androgynous and feminine reference ranges, light to dark, and the caption says so. The ranges summarise published group averages, mostly from English-speaking adults, and have not been tested with listeners, so a dot inside a range does not mean listeners will hear you that way ([Reference bands, not targets](/docs/limits#reference-bands-not-targets)). Expressiveness has no reference ranges.
-
-The switch changes Studio only; the default for every page is **Gender coding** in Settings. With it off, the shading and the caption go and your own bands stay. Under the **Tracking only** profile there are no reference ranges to show. See [Set your goal](/docs/goal#gender-coding).
 
 ## Timeline
 

@@ -18,16 +18,16 @@ overshoot is never near. Studio, Home and Practice share the rule and its wordin
 The resolved VoiceGoalProfile is the presentation policy: metric_targets are
 reference ranges, target_bands and target_directions describe personal goals,
 and classify_metrics controls reference-label display. The registry, prose,
-Compare, and practice consume this same policy. Web JSON retains reference
-classification for client-side per-surface coding preferences; prose honors the
-global display setting. CLI output honors that setting throughout.
+Compare, and practice consume this same policy. Web JSON carries the reference
+classification and the reference ranges, and no web surface draws them; prose and
+CLI output honor the global `show_classification` setting.
 
 A saved report is presented under the current goal profile and band overrides, like
 every other surface, in both runtimes; the profile snapshot stored with it
 (`provenance.profile`, ADR 0004) stays in the record (ADR 0010).
 
 At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
-is `in` while reference classification remains `masculine` (when coding is on).
+is `in` while reference classification remains `masculine`.
 #517's example contradicted its own requirement that target overrides never change
 reference classification; this design follows the requirement, and was agreed in
 #517 before it was implemented.

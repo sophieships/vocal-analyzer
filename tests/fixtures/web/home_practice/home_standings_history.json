@@ -1,5 +1,5 @@
 {
-  "_comment": "Two recordings on the demo profile (165-255 Hz, 1175-1300 Hz, 3.0-6.0 ST) with Home's reference ranges on. Since the previous recording pitch moved toward its band (123 -> 144 Hz: 42 -> 21 Hz under), resonance moved away (1150 -> 1129 Hz: 25 -> 46 Hz under) and expressiveness moved inside (2.5 -> 4.2 ST).",
+  "_comment": "Two recordings on the demo profile (165-255 Hz, 1175-1300 Hz, 3.0-6.0 ST). Since the previous recording pitch moved toward its band (123 -> 144 Hz: 42 -> 21 Hz under), resonance moved away (1150 -> 1129 Hz: 25 -> 46 Hz under) and expressiveness moved inside (2.5 -> 4.2 ST).",
   "view": "home",
   "fetch": {
     "config": {

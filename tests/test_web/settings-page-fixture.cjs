@@ -94,9 +94,6 @@ const shownDisplay = (doc) => ({
   default_timeline_zoom: pressed(doc, 'Timeline opens at'),
   appearance: pressed(doc, 'Appearance'),
 });
-// The switch whose <label> reads `name` ("Gender coding", "Studio").
-const switchNamed = (doc, name) => doc.getElementById(Array.from(doc.querySelectorAll('.va-switch-row__label'))
-  .find((label) => label.textContent === name).getAttribute('for'));
 
 const textOf = (node) => (node && !node.hidden ? node.textContent : null);
 
@@ -107,7 +104,7 @@ function saveStatuses(doc) {
     const editor = node.closest('.va-band-editor');
     const owner = editor ? editor.getAttribute('data-metric')
       : node.closest('.va-settings-profile') ? 'profile'
-      : node.closest('.va-setting').querySelector('.va-setting__label, .va-field__label, .va-switch-row__label').textContent;
+      : node.closest('.va-setting').querySelector('.va-setting__label, .va-field__label').textContent;
     const effect = node.querySelector('.va-save__effect');
     out[owner] = {
       state: node.getAttribute('data-state') || 'idle',
@@ -172,36 +169,7 @@ function snapshotSettings(doc) {
       .map((label) => [label, labelled(doc, label).value])),
     pitchError: textOf(pitchError),
     backendWarning: textOf(labelled(doc, 'Whisper backend').closest('.va-setting').nextElementSibling),
-    genderChecked: switchNamed(doc, 'Gender coding').getAttribute('aria-checked'),
     display: shownDisplay(doc),
-    pages: Object.fromEntries(['Home', 'Studio', 'Practice'].map((name) => {
-      const row = switchNamed(doc, name).closest('.va-setting');
-      const follow = Array.from(row.querySelectorAll('button')).find((b) => b.textContent === 'Follow the setting above');
-      return [name, { checked: switchNamed(doc, name).getAttribute('aria-checked'),
-        caption: row.querySelector('.va-caption').textContent, follow: !!follow }];
-    })),
-    codingPreview: (() => {
-      const preview = doc.querySelector('.va-settings-preview');
-      return !preview ? null : {
-        scales: Array.from(preview.querySelectorAll('.va-band-scale'), (scale) => scale.getAttribute('data-metric')),
-        underlays: preview.querySelectorAll('.bs-underlay').length,
-        words: Array.from(preview.querySelectorAll('.va-settings-preview__words'),
-          (row) => Array.from(row.children, (word) => word.textContent)),
-        captions: Array.from(preview.querySelectorAll(':scope > p.va-caption'), (p) => p.textContent),
-      };
-    })(),
-    homePreview: (() => {
-      const home = doc.querySelector('.va-settings-home');
-      return home ? {
-        caption: home.querySelector('.va-caption').textContent,
-        standings: Array.from(home.querySelectorAll('.va-band-scale'), (scale) => ({
-          metric: scale.getAttribute('data-metric'),
-          value: scale.querySelector('.bs-value').textContent,
-          edges: Array.from(scale.querySelectorAll('.bs-edge'), (edge) => edge.textContent),
-          underlay: !!scale.querySelector('.bs-underlay'),
-        })),
-      } : null;
-    })(),
     sections: Array.from(doc.querySelectorAll('.va-summary')).filter((node) => !node.hidden).map((node) => {
       const toggle = node.querySelector('.va-summary__toggle');
       return { title: node.querySelector('.va-section').textContent, heading: toggle ? 'row' : 'plain',
@@ -216,7 +184,7 @@ function snapshotSettings(doc) {
 
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
-// `faults` names the writes that fail right now (config, gender, prefs, surface) and
+// `faults` names the writes that fail right now (config, prefs) and
 // `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
 function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
   let capabilityReads = 0;
@@ -234,7 +202,7 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       if (scenario.environment === 'browser' && whisper) {
         throw new Error('Native transcription settings is unavailable in this browser.');
       }
-      if (faults.config || (faults.gender && 'show_classification' in update)) {
+      if (faults.config) {
         throw new Error('config write failed');
       }
       if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
@@ -260,11 +228,8 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       if (faults.slow_first_prefs_patch_ms && deviceLog.preferencePatches.length === 1) {
         await new Promise((resolve) => setTimeout(resolve, faults.slow_first_prefs_patch_ms));
       }
-      if (faults.prefs && !('surface_display' in body)) {
+      if (faults.prefs) {
         throw new Error('prefs patch rejected');
-      }
-      if (faults.surface && 'surface_display' in body) {
-        throw new Error('page setting rejected');
       }
       // Another tab saved after this page read the preferences, so this write is refused.
       if (scenario.newer_preferences && deviceLog.preferencePatches.length === 1) {
@@ -292,4 +257,4 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
   };
 }
 
-module.exports = { labelled, switchNamed, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };
+module.exports = { labelled, profilesDoc, prefsDoc, stubApplication, driveReferences, mergePreferences, shownDisplay, snapshotSettings };

@@ -31,8 +31,6 @@ SCENARIOS = [
     "skip_save_fails",
     "androgynous_step_2",
     "tracking_only",
-    "coding_on",
-    "coding_turned_on",
     "practise_live",
     "analyze_a_recording",
     "profile_save_fails",
@@ -124,7 +122,6 @@ def test_step_two_shows_two_recordings_against_the_chosen_band(runs: dict[str, A
         "Inside your band: the band fills in.",
         "15 Hz under your band: a line shows how far. A distance, not a score.",
     ]
-    assert step["codingLabel"] == "Gender coding"
     assert step["footer"] == [
         {"label": "Continue", "disabled": False},
         {"label": "Back", "disabled": False},
@@ -135,25 +132,6 @@ def test_step_two_follows_the_profile_chosen(runs: dict[str, Any]) -> None:
     step = runs["androgynous_step_2"]["end"]
     assert "pitch band of the androgynous reference you chose." in step["lead"][0]
     assert [e["value"] for e in step["examples"]] == ["160 Hz", "130 Hz"]
-
-
-def test_gender_coding_off_draws_no_reference_ranges(runs: dict[str, Any]) -> None:
-    step = runs["walk_through"]["step2"]
-    assert step["codingSwitch"] == "false"
-    assert [e["referenceRanges"] for e in step["examples"]] == [0, 0]
-
-
-def test_gender_coding_on_draws_the_three_reference_ranges(runs: dict[str, Any]) -> None:
-    step = runs["coding_on"]["end"]
-    assert step["codingSwitch"] == "true"
-    assert [e["referenceRanges"] for e in step["examples"]] == [3, 3]
-
-
-def test_turning_gender_coding_on_saves_it_and_redraws(runs: dict[str, Any]) -> None:
-    end = runs["coding_turned_on"]["end"]
-    assert end["configUpdates"] == [{"show_classification": True}]
-    assert end["codingSwitch"] == "true"
-    assert [e["referenceRanges"] for e in end["examples"]] == [3, 3]
 
 
 def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:

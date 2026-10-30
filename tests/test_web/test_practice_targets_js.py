@@ -119,20 +119,17 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     assert failed == {"midTake": "165\u2013255 Hz", "afterReset": "300\u2013400 Hz"}
 
 
-def test_the_target_line_names_the_profile_only_with_gender_coding_on(flow) -> None:
-    case = flow["target_line_follows_coding_and_overrides"]
-    assert case["codingOn"] == {
-        "label": "Pitch, your band",
-        "value": "165\u2013255 Hz",
-        "source": "from your feminine reference profile",
-    }
-    assert case["codingOff"] == {
+def test_the_target_line_says_when_the_band_is_custom(flow) -> None:
+    case = flow["target_line_follows_overrides"]
+    assert case["profile"] == {
         "label": "Pitch, your band",
         "value": "165\u2013255 Hz",
         "source": "",
     }
     # The fake server keeps serving the profile's band; the line names the override's source.
-    custom = {"label": "Pitch, your band", "value": "165\u2013255 Hz", "source": "Your custom band"}
-    assert case["customOff"] == custom
-    assert case["customOn"] == custom
+    assert case["custom"] == {
+        "label": "Pitch, your band",
+        "value": "165\u2013255 Hz",
+        "source": "Your custom band",
+    }
     assert case["editLinks"] == [["Edit", "#settings"]]
