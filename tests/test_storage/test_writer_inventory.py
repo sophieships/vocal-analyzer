@@ -75,7 +75,7 @@ WRITERS_UNDER_DATA_DIR: dict[tuple[str, str, str], tuple[int, str]] = {
         "migrate moves into storage/legacy_history.py",
     ),
     ("cli/migrate_cmd.py", "migrate_storage", "replace"): (
-        3,
+        2,
         "migrate moves into storage/legacy_history.py",
     ),
     ("cli/migrate_cmd.py", "migrate_storage", "shutil.rmtree"): (

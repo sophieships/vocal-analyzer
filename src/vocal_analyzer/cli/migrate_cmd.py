@@ -186,8 +186,8 @@ def migrate_storage(
                 tmp.replace(path)
 
     jobs_indexed = 0
+    root = jobs_root or history_path.parent
     if rebuild_index and not dry_run:
-        root = jobs_root or history_path.parent
         backups = _backup_job_db_files(root)
         created_job_dirs: list[Path] = []
         try:
@@ -325,8 +325,10 @@ def migrate_storage(
             _report_restore_failures(failures, errors)
         elif backups:
             _drop_job_db_backups(backups)
-        if store is not None and not errors and history_path.exists():
-            history_path.replace(history_path.with_suffix(".json.retired"))
+        if store is not None and not errors:
+            store.settle_legacy_history()
+    elif not dry_run and not errors and (root / "jobs.db").exists():
+        JobStore(root).settle_legacy_history()
 
     return MigrationSummary(
         history_upgraded=history_upgraded,

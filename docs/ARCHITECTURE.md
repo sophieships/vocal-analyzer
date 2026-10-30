@@ -237,8 +237,8 @@ and the committed `api/openapi.json`.
 **Stored-blob schema version.** Every `jobs/<id>/job.json` and `result.json` carries
 `schema_version` (currently `"2"`). Any other value raises
 `UnsupportedSchemaVersionError`, returned as `CODE_SCHEMA_UNSUPPORTED` with
-`details.found` and `details.expected`. Legacy `history.json` and
-`sessions/<id>/web_result.json` are read only by `vocal-analyzer migrate`.
+`details.found` and `details.expected`. Only `vocal-analyzer migrate` imports
+legacy `history.json` and `sessions/<id>/web_result.json`.
 
 **Measurement versions and attempts.** `analysis_method_version` versions metric
 definitions separately from the blob schema

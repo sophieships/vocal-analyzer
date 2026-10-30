@@ -11,6 +11,7 @@ Changes that affect what you see or what you can compare, newest first.
 ## October 2026
 
 - Practice's exercise list and **Today's session** name exercises with a comma, as Recordings does: **Warmup, straw hum**, **Phrase, read a line** and **Carryover, say it like you'd say it**.
+- Deleting a session also removes its row from `history.json`, the session list that versions before the library kept in the data folder. Once every row left in that file belongs to a session in the library, the app renames it to `history.json.retired`, when it starts or after a delete.
 - Studio, Home and Practice no longer draw the masculine, androgynous and feminine reference ranges, and the **Gender coding** switch is gone from Settings and from first-time setup, with the **On each page** switches and **How it reads on Home**. The line under your bands reads **Bands from your reference profile.** Your bands and measurements are unchanged, and the reference bands are listed in [Pitch](/docs/pitch#reference-bands) and [Resonance](/docs/resonance#reference-bands).
 - A backup of a library with more than a few dozen recordings no longer fails with **The backup's metadata is larger than 16 MiB.** Backups made from now on use a new format that older versions refuse as made by a newer version; this version still restores older backups.
 - Studio's **Hear it** panel and Practice's **Hear the target** are gone. Both played a synthetic vowel made from numbers, which did not help you hear your own voice or your target.
