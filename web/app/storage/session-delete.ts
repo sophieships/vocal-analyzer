@@ -1,0 +1,36 @@
+import { jobRows, request } from './database';
+import type { Staging, StoredSession } from './types';
+
+/** The object stores a transaction that deletes a session must hold. */
+export const SESSION_DELETE_STORES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'settings'] as const;
+
+/**
+ * Deletes session `id` inside `tx`: tombstones the id, removes the session, its summary, its speaker
+ * embedding and its jobs, and marks their audio as garbage for the next collection. Returns the row.
+ */
+export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedAt: number): Promise<StoredSession | undefined> {
+  const sessions = tx.objectStore('sessions');
+  const row: StoredSession | undefined = await request(sessions.get(id));
+  await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+  await request(sessions.delete(id));
+  await request(tx.objectStore('session_summaries').delete(id));
+  const settings = tx.objectStore('settings');
+  const embeddings: Array<{ session_id: string }> | undefined = await request(settings.get('speaker-embeddings'));
+  if (embeddings) await request(settings.put(embeddings.filter(row => row.session_id !== id), 'speaker-embeddings'));
+  const jobs = tx.objectStore('jobs');
+  const related = (await jobRows(jobs)).filter(job => job.sessionId === id);
+  for (const job of related) await request(jobs.delete(job.job.id));
+  const ids = new Set([row?.audioId, ...related.map(job => job.audioId)].filter((value): value is string => !!value));
+  for (const blobId of ids) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 } satisfies Staging, blobId));
+  return row;
+}
+
+/**
+ * A completed rerun replaces the session it re-analysed (ADR 0004): deletes source `sourceId` inside
+ * `tx` and returns its row, whose practice-record link the rerun's session takes over. A source the
+ * person already deleted is left alone and returns undefined.
+ */
+export async function replaceRerunSource(tx: IDBTransaction, sourceId: string | null | undefined, deletedAt: number): Promise<StoredSession | undefined> {
+  if (!sourceId || !await request(tx.objectStore('sessions').get(sourceId))) return undefined;
+  return deleteSessionRows(tx, sourceId, deletedAt);
+}
