@@ -5650,33 +5650,6 @@
         },
         "summary": "Get Targets"
       }
-    },
-    "/api/v1/ui/catalog": {
-      "get": {
-        "description": "Enumerate surfaces \u2192 legal block types / fields / caps for saved layouts.\n\nEvery layout PATCH is validated against the same catalog.",
-        "operationId": "get_ui_catalog_api_v1_ui_catalog_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorEnvelope"
-                }
-              }
-            },
-            "description": "Internal Server Error"
-          }
-        },
-        "summary": "Get Ui Catalog"
-      }
     }
   }
 }

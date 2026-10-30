@@ -231,7 +231,7 @@ test('unsupported manifest versions and invalid practice metadata fail before st
   for (const change of [
     (manifest: any) => { manifest.version = 999; },
     (manifest: any) => { manifest.preferences.target_overrides = { f0: { low: 300, high: 100 } }; },
-    (manifest: any) => { manifest.preferences.layout = { studio: [{ id: 'bad', type: 'unknown' }] }; },
+    (manifest: any) => { manifest.preferences.layout = { practice: [{ id: 'bad', type: 'unknown' }] }; },
     (manifest: any) => { manifest.preferences.display = { resonance_unit: 'invalid' }; },
     (manifest: any) => { manifest.settings.push({ key: 'practice-record:invalid', value: { id: 'other' } }); },
     (manifest: any) => { manifest.sessions[0].audioId = 'missing'; },

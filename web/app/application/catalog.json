@@ -149,60 +149,6 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "Transport",
-            "singleton": true,
-            "type": "transport"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Timeline",
-            "singleton": true,
-            "type": "timeline"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Transcript",
-            "singleton": true,
-            "type": "transcript"
-          },
-          {
-            "accepts_fields": true,
-            "addable": true,
-            "allowed_fields": [],
-            "label": "Metric patch bay",
-            "singleton": false,
-            "type": "patch_bay"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Vowel space / per-vowel",
-            "singleton": true,
-            "type": "vowel_charts"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Evidence legend",
-            "singleton": true,
-            "type": "evidence_legend"
-          }
-        ],
-        "max_blocks": 14,
-        "surface": "studio"
-      },
-      {
-        "block_types": [
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
             "label": "Exercise selector",
             "singleton": true,
             "type": "exercise_select"

@@ -270,7 +270,7 @@ Swagger UI is at `/api/docs`, ReDoc at `/api/redoc`, the schema at `/api/openapi
 
 | Router | Prefix | Role |
 |--------|--------|------|
-| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `ui/catalog`, `evidence-status`, `docs-links`, `health` |
+| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `evidence-status`, `docs-links`, `health` |
 | `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker plumbing in `web/analysis_runtime.py` |
 | `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
 | `web/references_api.py:references_router` | `/api/v1` | Speaker references |
@@ -285,7 +285,7 @@ the transcript.
 **Stores.** `config.toml` holds scalar settings (`goal_profile`, `show_classification`,
 Whisper); `preferences.json` holds structured preferences (`target_overrides`, per-surface
 `layout`, `display`) behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py` validates
-layouts against GET `/api/v1/ui/catalog`. `web/practice_records.py` is a capped practice
+layouts and feeds `catalog.json`. `web/practice_records.py` is a capped practice
 store. `web/docs_registry.py` maps each metric key to a user-guide page; a test fails if a
 metric has no entry.
 

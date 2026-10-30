@@ -3,13 +3,6 @@
 import { formatBytes } from './packages/device-logic';
 import type { AnalysisDefaults } from './settings-analysis-defaults';
 
-const PAGE_NAMES: Record<string, string> = { home: 'Home', studio: 'Studio', practice: 'Practice' };
-
-/** "A, B and C". */
-function list(names: string[]): string {
-  return names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-}
-
 /** "Resonance in Hz." */
 export function displaySummary(resonanceUnit: string): string {
   return 'Resonance in ' + (resonanceUnit === 'vtl_cm' ? 'cm' : 'Hz') + '.';
@@ -57,9 +50,7 @@ export function remoteSummary(keySaved: boolean, required: boolean | null): stri
   return required ? 'This server needs a key; none is saved on this device.' : 'No access key on this device.';
 }
 
-/** "Home and Practice use your own order." from the saved layouts, where empty is the standard one. */
+/** "Practice uses your own order." when Practice has a saved layout; empty is the standard one. */
 export function layoutSummary(layout: Record<string, unknown[] | undefined> | undefined): string {
-  const own = Object.keys(PAGE_NAMES).filter(page => (layout?.[page]?.length ?? 0) > 0);
-  if (!own.length) return 'Every page uses its standard layout.';
-  return list(own.map(page => PAGE_NAMES[page])) + (own.length === 1 ? ' uses' : ' use') + ' your own order.';
+  return layout?.practice?.length ? 'Practice uses your own order.' : 'Every page uses its standard layout.';
 }
