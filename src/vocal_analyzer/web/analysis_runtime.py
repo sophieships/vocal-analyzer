@@ -40,6 +40,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 from vocal_analyzer.web.report_stage import run_report_stage
+from vocal_analyzer.web.rerun_completion import replace_rerun_source
 from vocal_analyzer.web.session_embedding_sidecar import save_job_session_embedding
 from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 
@@ -51,11 +52,11 @@ _job_store: JobStore | None = None
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
-                       attempt: int | None = None, result: dict[str, Any] | None = None) -> None:
+                       attempt: int | None = None, result: dict[str, Any] | None = None) -> bool:
     fields: dict[str, Any] = {"status": status, "error": error}
     if result is not None:
         fields.update(result=result, progress="Complete")
-    _update_job(job_id, attempt=attempt, **fields)
+    return _update_job(job_id, attempt=attempt, **fields)
 
 
 def _job_to_snapshot(job: Job) -> dict[str, Any]:
@@ -405,7 +406,11 @@ def _run_analysis(
         ):
             return
 
-        _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
+        saved = _mark_job_terminal(
+            job_id, attempt=attempt, status="done", result=web_result_blob
+        )
+        if saved and rerun_of is not None:
+            replace_rerun_source(_get_job_store(), job_id, rerun_of)
 
     except PipelineCancelledError:
         return
