@@ -64,7 +64,6 @@ class SurfaceCatalog:
 # Metric-bearing blocks accept any known field by default (empty allowed_fields).
 # These per-surface declarations are the block vocabulary the surface renderers
 # implement; surface PRs extend them as blocks are built.
-#
 # Listed in render order; these mirror the data-block sections practice.ts emits.
 # The ring is the surface's gauge bay: its fields choose which live gauges
 # render (pitch, resonance-as-dispersion, or both), restricted to the metric
