@@ -172,11 +172,13 @@ def test_save_preferences_interrupted_leaves_previous_file_readable(
 def test_layout_block_fields_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     prefs = Preferences(
-        layout={"studio": (LayoutBlock(id="bay", type="patch_bay", fields=("f0", "vtl_cm")),)}
+        layout={
+            "practice": (LayoutBlock(id="ring", type="ring", fields=("f0", "formant_dispersion")),)
+        }
     )
     save_preferences(prefs, path)
     loaded = load_preferences(path)
-    assert loaded.layout["studio"][0].fields == ("f0", "vtl_cm")
+    assert loaded.layout["practice"][0].fields == ("f0", "formant_dispersion")
 
 
 def test_load_malformed_json_returns_defaults(tmp_path: Path) -> None:
@@ -256,12 +258,13 @@ def test_invalid_target_override_is_dropped_not_fatal() -> None:
     assert prefs.target_overrides["resonance"].high == 1300.0
 
 
-def test_home_and_unknown_layout_surfaces_are_dropped() -> None:
-    """Home has one fixed layout, so a Home layout saved by an older build loads without it."""
+def test_home_studio_and_unknown_layout_surfaces_are_dropped() -> None:
+    """Home and Studio have one fixed layout, so one saved by an older build loads without it."""
     prefs = preferences_from_dict(
         {
             "layout": {
                 "home": [{"id": "x", "type": "hero"}],
+                "studio": [{"id": "transcript", "type": "transcript"}],
                 "bogus": [{"id": "y", "type": "hero"}],
                 "practice": [{"id": "ring", "type": "ring", "fields": ["f0"]}],
             }
@@ -269,6 +272,29 @@ def test_home_and_unknown_layout_surfaces_are_dropped() -> None:
     )
     ring = LayoutBlock(id="ring", type="ring", fields=("f0",))
     assert dict(prefs.layout) == {"practice": (ring,)}
+
+
+def test_a_saved_studio_layout_loads_and_saves_without_it(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "layout": {
+                    "studio": [{"id": "bay", "type": "patch_bay", "fields": ["f0"]}],
+                    "practice": [{"id": "ring", "type": "ring", "fields": ["formant_dispersion"]}],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    save_preferences(load_preferences(path), path)
+
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["layout"] == {
+        "practice": [{"id": "ring", "type": "ring", "fields": ["formant_dispersion"]}]
+    }
 
 
 def test_invalid_display_falls_back_to_defaults() -> None:
@@ -307,16 +333,11 @@ def test_strip_does_not_mutate_the_callers_document() -> None:
 
 
 def test_apply_patch_replaces_layout_per_surface() -> None:
-    base = Preferences(
-        layout={
-            "practice": (LayoutBlock(id="a", type="t"),),
-            "studio": (LayoutBlock(id="b", type="t"),),
-        }
-    )
+    base = Preferences(layout={"practice": (LayoutBlock(id="a", type="t"),)})
     merged = apply_patch(base, layout={"practice": (LayoutBlock(id="c", type="t"),)})
     assert merged.layout["practice"][0].id == "c"
-    # studio untouched
-    assert merged.layout["studio"][0].id == "b"
+    # A patch that names no surface leaves the saved one in place.
+    assert apply_patch(base, layout={}).layout["practice"][0].id == "a"
 
 
 def test_apply_patch_leaves_omitted_sections_untouched() -> None:
@@ -333,12 +354,6 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
 @pytest.mark.parametrize(
     ("surface", "field_block", "valid_field", "sibling"),
     [
-        (
-            "studio",
-            {"id": "bay", "type": "patch_bay", "fields": ["f0", "retired_field"]},
-            "f0",
-            {"id": "transcript", "type": "transcript"},
-        ),
         (
             "practice",
             {"id": "ring", "type": "ring", "fields": ["f0", "retired_field"]},

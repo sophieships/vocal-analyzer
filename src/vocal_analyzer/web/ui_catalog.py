@@ -64,21 +64,7 @@ class SurfaceCatalog:
 # Metric-bearing blocks accept any known field by default (empty allowed_fields).
 # These per-surface declarations are the block vocabulary the surface renderers
 # implement; surface PRs extend them as blocks are built.
-_STUDIO_BLOCKS = (
-    BlockType("transport", "Transport"),
-    BlockType("timeline", "Timeline"),
-    BlockType("transcript", "Transcript"),
-    BlockType(
-        "patch_bay",
-        "Metric patch bay",
-        addable=True,
-        singleton=False,
-        accepts_fields=True,
-    ),
-    BlockType("vowel_charts", "Vowel space / per-vowel"),
-    BlockType("evidence_legend", "Evidence legend"),
-)
-
+#
 # Listed in render order; these mirror the data-block sections practice.ts emits.
 # The ring is the surface's gauge bay: its fields choose which live gauges
 # render (pitch, resonance-as-dispersion, or both), restricted to the metric
@@ -104,7 +90,6 @@ _PRACTICE_BLOCKS = (
 )
 
 _SURFACES: dict[str, SurfaceCatalog] = {
-    "studio": SurfaceCatalog("studio", max_blocks=14, block_types=_STUDIO_BLOCKS),
     "practice": SurfaceCatalog("practice", max_blocks=8, block_types=_PRACTICE_BLOCKS),
 }
 

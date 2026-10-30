@@ -3796,7 +3796,6 @@
           },
           "propertyNames": {
             "enum": [
-              "studio",
               "practice"
             ]
           },

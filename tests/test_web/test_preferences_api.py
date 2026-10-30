@@ -130,7 +130,7 @@ def test_ui_catalog_endpoint_lists_surfaces(client):
     resp = client.get("/api/v1/ui/catalog")
     assert resp.status_code == 200
     body = resp.json()
-    assert {s["surface"] for s in body["surfaces"]} == {"studio", "practice"}
+    assert {s["surface"] for s in body["surfaces"]} == {"practice"}
     assert any(f["key"] == "formant_dispersion" for f in body["fields"])
 
 
@@ -143,15 +143,15 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
         "/api/v1/preferences",
         json={
             "layout": {
-                "studio": [
-                    {"id": "transcript", "type": "transcript"},
-                    {"id": "bay", "type": "patch_bay", "fields": ["formant_dispersion"]},
+                "practice": [
+                    {"id": "summary", "type": "summary"},
+                    {"id": "ring", "type": "ring", "fields": ["formant_dispersion"]},
                 ]
             }
         },
     )
     assert resp.status_code == 200
-    assert resp.json()["layout"]["studio"][1]["type"] == "patch_bay"
+    assert resp.json()["layout"]["practice"][1]["type"] == "ring"
 
 
 def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):

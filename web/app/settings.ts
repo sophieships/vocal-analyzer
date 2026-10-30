@@ -251,7 +251,7 @@ function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
 
 function resetLayouts() {
   status.layouts.saving();
-  prefs.patch({ layout: { studio: [], practice: [] } }).then(function () {
+  prefs.patch({ layout: { practice: [] } }).then(function () {
     status.layouts.saved();
     refreshSummaries();
   }).catch(function (err) {

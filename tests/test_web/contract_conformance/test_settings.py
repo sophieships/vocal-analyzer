@@ -106,10 +106,10 @@ def test_config_boundaries(client, body):
 @pytest.mark.parametrize(
     "body",
     [
-        {"layout": {"studio": [{}]}},
-        {"layout": {"studio": [{"id": "", "type": "transcript"}]}},
-        {"layout": {"studio": [{"id": "x\x00y", "type": "transcript"}]}},
-        {"layout": {"studio": [{"id": "x" * 4096, "type": "transcript"}]}},
+        {"layout": {"practice": [{}]}},
+        {"layout": {"practice": [{"id": "", "type": "summary"}]}},
+        {"layout": {"practice": [{"id": "x\x00y", "type": "summary"}]}},
+        {"layout": {"practice": [{"id": "x" * 4096, "type": "summary"}]}},
         {"target_overrides": {"pitch": {"anchor": 60}}},
         {"target_overrides": {"pitch": {"anchor": 700}}},
         {"target_overrides": {"pitch": {"anchor": 59.99}}},

@@ -199,7 +199,7 @@ def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
 def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
     rendered = settings_page["layouts_reset"]
     assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
-    assert {"layout": {"studio": [], "practice": []}} in rendered["deviceLog"][
+    assert {"layout": {"practice": []}} in rendered["deviceLog"][
         "preferencePatches"
     ]
 

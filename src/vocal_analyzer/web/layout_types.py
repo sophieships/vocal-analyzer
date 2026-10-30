@@ -16,7 +16,7 @@ DISPLAY_SURFACES: tuple[DisplaySurface, ...] = get_args(DisplaySurface)
 
 # Surfaces that may carry a saved layout. The catalog (ui_catalog.py) is the
 # authority on legal block ids per surface; this is only the set of valid keys.
-LayoutSurface = Literal["studio", "practice"]
+LayoutSurface = Literal["practice"]
 LAYOUT_SURFACES: tuple[LayoutSurface, ...] = get_args(LayoutSurface)
 
 

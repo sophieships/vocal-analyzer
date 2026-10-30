@@ -147,26 +147,20 @@
       "valid": false
     },
     {
-      "name": "legal studio layout",
+      "name": "legal practice layout",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
-              "id": "transcript",
-              "type": "transcript"
+              "id": "summary",
+              "type": "summary"
             },
             {
-              "id": "bay",
-              "type": "patch_bay",
+              "id": "ring",
+              "type": "ring",
               "fields": [
+                "f0",
                 "formant_dispersion"
-              ]
-            },
-            {
-              "id": "bay2",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
               ]
             }
           ]
@@ -209,7 +203,7 @@
       "name": "unknown block type",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "x",
               "type": "not_a_real_block"
@@ -223,14 +217,14 @@
       "name": "duplicate block id",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "x",
-              "type": "patch_bay"
+              "type": "cue"
             },
             {
               "id": "x",
-              "type": "patch_bay"
+              "type": "summary"
             }
           ]
         }
@@ -241,14 +235,14 @@
       "name": "singleton twice",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "a",
-              "type": "transcript"
+              "type": "cue"
             },
             {
               "id": "b",
-              "type": "transcript"
+              "type": "cue"
             }
           ]
         }
@@ -259,10 +253,10 @@
       "name": "fields on a block without fields",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "t",
-              "type": "transport",
+              "type": "trace",
               "fields": [
                 "f0"
               ]
@@ -293,10 +287,10 @@
       "name": "unknown metric field",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
-              "id": "bay",
-              "type": "patch_bay",
+              "id": "ring",
+              "type": "ring",
               "fields": [
                 "not_a_metric"
               ]
@@ -310,111 +304,42 @@
       "name": "more blocks than the surface allows",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
-              "id": "bay0",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "exercise_select",
+              "type": "exercise_select"
             },
             {
-              "id": "bay1",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "session_plan",
+              "type": "session_plan"
             },
             {
-              "id": "bay2",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "ring",
+              "type": "ring"
             },
             {
-              "id": "bay3",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "exercise_contour",
+              "type": "exercise_contour"
             },
             {
-              "id": "bay4",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "cue",
+              "type": "cue"
             },
             {
-              "id": "bay5",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "target_band",
+              "type": "target_band"
             },
             {
-              "id": "bay6",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "trace",
+              "type": "trace"
             },
             {
-              "id": "bay7",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "summary",
+              "type": "summary"
             },
             {
-              "id": "bay8",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay9",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay10",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay11",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay12",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay13",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "bay14",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
-              ]
+              "id": "ring2",
+              "type": "ring"
             }
           ]
         }
@@ -425,9 +350,23 @@
       "name": "empty block id",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "",
+              "type": "summary"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "studio layout surface",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "transcript",
               "type": "transcript"
             }
           ]
