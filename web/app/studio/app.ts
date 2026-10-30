@@ -6,7 +6,6 @@ import {renderTimelineHead} from './timeline-head';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
-import type {CompareSide} from './types';
 import * as phraseCards from './phrase-consistency';
 import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
@@ -15,7 +14,6 @@ import {player} from '../components/player';
 import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
-import {analyzed, sessionModel} from './session-model';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
@@ -25,13 +23,10 @@ import {application, applicationMode, device} from '../application/bootstrap';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices';
 import {createReportStandIn} from './report-stand-in';
+import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
-import {confirmRuntimeDownload} from '../runtime-consent';
-import {startAnalysisWithinCap} from '../application/audio-length';
-import {lengthCapAsk} from '../length-cap-notice';
-import {retryFailedJob, uploadQueue} from '../upload-queue';
-import {isUploadableAudio} from '../application/upload-formats';
-import {bindFileIntake} from './file-intake';
+import {retryFailedJob} from '../upload-queue';
+import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
@@ -52,7 +47,6 @@ let homeHandlers: HomeHandlers = {reload() {}};
 
 
 const noticeSlot = element<HTMLElement>('studio-notices');
-const askAboutLength = lengthCapAsk(node => noticeSlot.prepend(node));
 const notices = studioNotices(noticeSlot, {
   retry: (jobId, name) => { void retryErroredJob(jobId, name); },
   remove: (jobId, name) => deleteSession(jobId, {errored: true, name}),
@@ -100,7 +94,7 @@ let currentAudioArtifact: AudioArtifact | null = null;
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     currentAudioArtifact?.release();
-    for (const artifact of compareArtifacts) artifact.release();
+    comparison.releaseAudio();
     if ('dispose' in application && typeof application.dispose === 'function') application.dispose();
   }
 });
@@ -109,8 +103,6 @@ const transcript = new SyncTranscript(element<HTMLElement>('transcript-card'));
 
 let currentJobId: string | null = null;
 let currentSessionId: string | null = null;
-let compareState: {aId: string; bId: string} | null = null;
-let compareArtifacts: AudioArtifact[] = [];
 let loadedResultId: string | null = null;
 let eventGeneration = 0;
 
@@ -237,7 +229,7 @@ function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: stri
     hide() {
       if (wasOpen) closeSession();
       if (compare.involves(sessionId)) {
-        exitCompare();
+        comparison.exit();
         closeSession();
       }
       studioLibrary.removeLocal(sessionId);
@@ -294,11 +286,7 @@ if (studioLibrary) {
     },
     onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
     onRetry: (jobId) => retryErroredJob(jobId),
-    onRetryBatch: (jobs) => {
-      uploadQueue.tryAgain(jobs, () => runtimeAgreed()).catch((error) => {
-        notices.problem('Couldn\'t try again', errorMessage(error));
-      });
-    },
+    onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
       leaveLibrary(target.slice('studio/'.length));
@@ -312,72 +300,29 @@ if (studioLibrary) {
 }
 
 
-const triggerUpload = bindFileIntake({
-  button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay'), onFiles: handleFiles,
-}).open;
+const intake = studioIntake({
+  parts: {button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay')},
+  notices, noticeSlot, cancellable, shownRoute: () => shownRoute, navigate, closeSession,
+  clearReading() { hideResults(); eventGeneration += 1; },
+  follow(jobId) { currentJobId = jobId; subscribeToJob(jobId, {generation: eventGeneration}); },
+});
+const {runtimeAgreed, open: triggerUpload} = intake;
 
-// The first analysis on a device downloads the analysis runtime, so an upload,
-// a re-run or a retry asks first. False when the user declined or the check failed.
-async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }) {
-  try {
-    return await confirmRuntimeDownload(place);
-  } catch (err) {
-    notices.problem('Couldn\'t check the analyzer', errorMessage(err));
-    return false;
-  }
-}
-
+const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
-  current: loadToken => loadToken === studioLoadGeneration,
+  current: isCurrentLoad,
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
-
-// One audio file opens its report when it finishes. Two or more go through the upload
-// queue Home uses: each is a row in the library, and the library shows the
-// batch's summary when the last one finishes. The open report stays open.
-function handleFiles(files: File[]) {
-  const uploadable = files.filter(isUploadableAudio);
-  if (uploadable.length <= 1) { void handleFile(uploadable[0] || files[0]); return; }
-  const skipped = files.length - uploadable.length;
-  if (shownRoute !== 'analyze') navigate('analyze');
-  if (skipped) {
-    notices.warn(`${skipped} of ${files.length} files skipped`, 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.');
-  }
-  void uploadQueue.upload(uploadable, () => runtimeAgreed());
-}
-
-async function handleFile(file: File) {
-  if (!isUploadableAudio(file)) {
-    notices.warn((file?.name || 'This file') + ' can\'t be analyzed', 'Use WAV, MP3, AIFF, M4A or FLAC.');
-    return;
-  }
-
-  // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
-  if (shownRoute !== 'studio') navigate('studio');
-  if (!await runtimeAgreed()) return;
-
-  // An upload replaces the open recording, so the route drops its session first.
-  closeSession();
-  navigate('studio');
-
-  notices.follow(file.name, 'Saving the recording…', {cancellable: false});
-  hideResults();
-  eventGeneration += 1;
-
-  try {
-    const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), askAboutLength);
-    if (!data) {
-      notices.done();
-      return;
-    }
-    currentJobId = data.job_id;
-    notices.follow(file.name, jobProgressText({phase: 'queued'}), {cancellable});
-    subscribeToJob(data.job_id, { generation: eventGeneration });
-  } catch (err) {
-    notices.done();
-    notices.problem('Couldn\'t save ' + file.name, errorMessage(err));
-  }
-}
-
+const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
+  newLoad: () => studioLoadGeneration += 1,
+  leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },
+  showLibrary() { hideResults(); showLibraryPage(true); },
+  close() {
+    window.history.replaceState(null, '', '#studio');
+    applyRoute('studio', null); // replaceState fires no hashchange
+    studioLibrary.focusCompare();
+  },
+  rerun: (sessionId, then) => void rerunSession(sessionId, then),
+});
 
 function isEventCurrent(jobId: string, eventState: {generation: number}) {
   return currentJobId === jobId && eventState.generation === eventGeneration;
@@ -585,9 +530,9 @@ function applyRoute(route: string, arg: string | null = null) {
   if (route === 'studio' && arg) {
     const cmp = compareLogic.parseCompareArg(arg);
     if (cmp) {
-      openCompare(cmp.aId, cmp.bId);
+      void comparison.open(cmp.aId, cmp.bId);
     } else {
-      exitCompare();
+      comparison.exit();
       if (arg !== currentSessionId) {
         loadSession(arg);
       } else {
@@ -595,7 +540,7 @@ function applyRoute(route: string, arg: string | null = null) {
       }
     }
   } else {
-    const toreDown = exitCompare();
+    const toreDown = comparison.exit();
     if (leavingReport) {
       closeSession();
     } else if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
@@ -637,81 +582,6 @@ function openSession(sessionId: string) {
   }
 }
 
-
-function exitCompare() {
-  const wasActive = !!compareState || compare.isActive();
-  if (wasActive) {
-    studioLoadGeneration = studioLoadGeneration + 1;
-  }
-  compareState = null;
-  compare.clear();
-  for (const artifact of compareArtifacts) artifact.release();
-  compareArtifacts = [];
-  return wasActive;
-}
-
-async function openCompare(aId: string, bId: string) {
-  if (compareState && compareState.aId === aId && compareState.bId === bId
-    && compare.isActive()) {
-    return;
-  }
-  exitCompare();
-  const loadToken = studioLoadGeneration + 1;
-  studioLoadGeneration = loadToken;
-  currentJobId = null;
-  currentSessionId = null;
-  audio.pause();
-  hideResults();
-  if (!await reportStandIn.runtimeAgreed(loadToken, () => openCompare(aId, bId))) return;
-  compareState = { aId, bId };
-  reportStandIn.show(readingSkeleton('the comparison'));
-
-  let a;
-  let b;
-  try {
-    [a, b] = await Promise.all([application.getSession(aId), application.getSession(bId)]);
-  } catch (err) {
-    if (loadToken !== studioLoadGeneration) return; // superseded
-    compareState = null;
-    hideResults();
-    showLibraryPage(true);
-    notices.problem('Couldn\'t open the comparison', errorMessage(err));
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) return; // superseded
-  if (!analyzed(a) || !analyzed(b)) {
-    compareState = null;
-    hideResults();
-    showLibraryPage(true);
-    notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
-    return;
-  }
-  const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
-  const failed = resolved.find(result => result.status === 'rejected');
-  const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
-  if (failed) {
-    for (const artifact of artifacts) artifact?.release();
-    if (loadToken === studioLoadGeneration) {compareState = null; hideResults(); showLibraryPage(true); notices.problem('Couldn\'t load the audio', errorMessage(failed.reason));}
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
-  compareArtifacts = artifacts.filter((artifact): artifact is AudioArtifact => artifact !== null);
-  reportStandIn.show(null);
-  const targets = b.result.targets || a.result.targets;
-  compare.render({
-    a: sessionModel(aId, a, artifacts[0]),
-    b: sessionModel(bId, b, artifacts[1]),
-    targets, margins: b.result.near_margins || a.result.near_margins,
-    onClose: () => {
-      window.history.replaceState(null, '', '#studio');
-      applyRoute('studio', null); // replaceState fires no hashchange
-      studioLibrary.focusCompare();
-    },
-    onReanalyze: id => void rerunSession(id, jobId => {
-      if (compare.isActive()) window.location.hash = compareLogic.compareArg(jobId, id === aId ? bId : aId);
-    }),
-  });
-}
 
 export const app = {
   getRealtimeConfig,
