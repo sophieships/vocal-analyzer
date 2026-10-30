@@ -126,14 +126,6 @@ def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, mo
     assert "home" not in resp.json()["surface_display"]
 
 
-def test_ui_catalog_endpoint_lists_surfaces(client):
-    resp = client.get("/api/v1/ui/catalog")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert {s["surface"] for s in body["surfaces"]} == {"practice"}
-    assert any(f["key"] == "formant_dispersion" for f in body["fields"])
-
-
 def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
     monkeypatch.setattr(
         "vocal_analyzer.web.preferences.get_preferences_path",

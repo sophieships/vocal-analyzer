@@ -1,10 +1,10 @@
-"""UI catalog — the contract that makes drag-and-drop layout editing safe.
+"""UI catalog — the legal saved layouts per surface.
 
-``GET /api/v1/ui/catalog`` enumerates, per surface: the legal block types, which
-are user-**addable**, which are **singletons** (at most one), which accept
+The catalog enumerates, per surface: the legal block types, which are
+user-**addable**, which are **singletons** (at most one), which accept
 **fields** and the legal field ids for them, and the per-surface **cap**. The
-frontend never invents ids; the backend validates every layout PATCH against
-this catalog (``validate_layout``), so a draggable UI can never persist garbage.
+browser build reads it from ``catalog.json`` (``scripts/dump_browser_catalog.py``),
+and the backend validates every layout PATCH against it (``validate_layout``).
 
 Block types are derived from a small per-surface declaration here; the legal
 field ids come from the metric registry's family taxonomy, so "what can sit in a
@@ -110,7 +110,7 @@ def get_surface_catalog(surface: str) -> SurfaceCatalog | None:
 
 
 def build_ui_catalog() -> dict[str, object]:
-    """Serialize the full catalog for ``GET /api/v1/ui/catalog``."""
+    """Serialize the full catalog for the browser build's ``catalog.json``."""
     return {
         "fields": catalog_metric_fields(),
         "surfaces": [

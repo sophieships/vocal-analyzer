@@ -14,7 +14,6 @@ OWNS = [
     ("GET", "/api/v1/profiles"),
     ("GET", "/api/v1/targets"),
     ("GET", "/api/v1/exercises"),
-    ("GET", "/api/v1/ui/catalog"),
 ]
 OPS = [op for op in operations() if (op.method.upper(), op.path) in OWNS]
 BODY_OPS = [op for op in OPS if op.body]
