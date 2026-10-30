@@ -331,8 +331,7 @@ export class BrowserStore implements StoreMembers {
   }
   async getPreferences(): Promise<PreferencesSnapshot> {
     const snapshot = await this.read<PreferencesSnapshot>('preferences', 'current') ?? defaults();
-    validatePreferences(snapshot.value);
-    return snapshot;
+    return { ...snapshot, value: validatePreferences(snapshot.value) };
   }
   async patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> {
     validatePreferencesPatch(patch);
@@ -341,8 +340,7 @@ export class BrowserStore implements StoreMembers {
       const prefs = tx.objectStore('preferences');
       const snapshot: PreferencesSnapshot = await request(prefs.get('current')) ?? defaults();
       if (snapshot.revision !== expectedRevision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed in another tab. Reload them before saving.', 409, { revision: snapshot.revision });
-      const value = applyPreferencesPatch(snapshot.value, patch);
-      validatePreferences(value);
+      const value = validatePreferences(applyPreferencesPatch(snapshot.value, patch));
       const next = { revision: snapshot.revision + 1, value };
       await request(prefs.put(next, 'current'));
       return next;

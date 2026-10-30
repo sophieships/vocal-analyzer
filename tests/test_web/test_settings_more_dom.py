@@ -38,7 +38,7 @@ _SCENARIOS = {
             "formant_mode": "whole",
             "sibilant_method": "off",
         },
-        "layout": {"home": [{"type": "trend"}], "practice": [{"type": "log"}]},
+        "layout": {"studio": [{"type": "trend"}], "practice": [{"type": "log"}]},
         "steps": [
             {"snap": "loaded"},
             {"open": "Layout and setup"},
@@ -158,7 +158,7 @@ def test_the_summaries_name_changed_values_and_follow_a_layout_reset(
     assert loaded["Analysis defaults"] == (
         "Pitch range 90\u2013450 Hz. Formant mode Whole recording. Sibilant analysis Off."
     )
-    assert loaded["Layout and setup"] == "Home and Practice use your own order."
+    assert loaded["Layout and setup"] == "Studio and Practice use your own order."
     assert rendered["summaries"]["Layout and setup"] == "Every page uses its standard layout."
 
 

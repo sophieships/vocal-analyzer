@@ -1,6 +1,6 @@
 /*
  * Home's pinned first block, "Headline and standings" (HOME.md): the headline about the latest
- * recording, its source with Customize, the three standings, and the provenance of the bands
+ * recording, its source, the three standings, and the provenance of the bands
  * with the Reference ranges switch. Before the first recording it is the first-visit empty state
  * with "Your bands". Every string that names the profile has a variant for Home's gender coding
  * off, because coding is a display preference applied here in the browser.
@@ -8,7 +8,6 @@
 import { application } from '../application/bootstrap';
 import type { Contracts } from '../application/contracts';
 import { audioPrivacy } from '../audio-privacy';
-import { button } from '../components/button';
 import { emptyState } from '../components/empty-state';
 import type { Range } from '../components/status-pill';
 import { switchControl } from '../components/switch';
@@ -24,7 +23,6 @@ export interface HeadlineInput extends StandingsInput {
   profile: ProfileInfo | null;
   /** Home's effective gender coding: the reference ranges and the profile's name show only when on. */
   codingOn: boolean;
-  customize(): void;
 }
 
 const REFERENCE_METRICS = ['pitch', 'resonance'];
@@ -65,10 +63,6 @@ function profileText(input: HeadlineInput, lead: string) {
   return input.codingOn && input.profile?.name ? lead + ', from your ' + input.profile.name + ' profile.' : lead + '.';
 }
 
-function customizeButton(input: HeadlineInput) {
-  return button({ label: 'Customize', kind: 'quiet', dense: true, onPress: input.customize });
-}
-
 function settingsLink(text: string) {
   return el('a', { class: 'va-link', attrs: { href: '#settings' }, text });
 }
@@ -86,7 +80,6 @@ function firstVisit(input: HeadlineInput, scales: HTMLElement[], banded: boolean
       ? [document.createTextNode(profileText(input, "The range you're working toward for each") + ' '), settingsLink('Change profile')]
       : [document.createTextNode('No bands yet. '), settingsLink('Choose a profile')] }),
     banded ? el('div', { class: 'va-standings', children: scales }) : null,
-    el('div', { class: 'va-headline__sub', children: [customizeButton(input)] }),
   ] });
 }
 
@@ -101,7 +94,6 @@ export function headlineBlock(input: HeadlineInput): HTMLElement {
     el('h1', { class: 'va-headline__title', text: HL.headline(reads) || 'Your latest recording.' }),
     el('div', { class: 'va-headline__sub', children: [
       el('p', { text: 'From ' + F.displayName(latest) + ' on ' + F.dateLabel(latest.timestamp) + '.' }),
-      customizeButton(input),
     ] }),
     el('div', { class: 'va-standings', children: items.map(item => item.node) }),
     deltaLine(reads),

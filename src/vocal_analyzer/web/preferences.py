@@ -32,7 +32,7 @@ from vocal_analyzer.storage.atomic import (
     atomic_write_text,
 )
 from vocal_analyzer.storage.paths import config_dir_override
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES, LayoutBlock
 from vocal_analyzer.web.ui_catalog import sanitize_layout
 
 logger = logging.getLogger(__name__)
@@ -298,7 +298,7 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
         return {}
     parsed: dict[str, SurfaceDisplayPrefs] = {}
     for surface, payload in raw.items():
-        if surface not in LAYOUT_SURFACES or not isinstance(payload, dict):
+        if surface not in DISPLAY_SURFACES or not isinstance(payload, dict):
             logger.warning("Ignoring surface display prefs for unknown surface %r.", surface)
             continue
         # Per-field tolerance: one corrupt field falls back to its own default

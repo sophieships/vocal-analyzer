@@ -37,7 +37,7 @@ from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES
 from vocal_analyzer.web.preferences import (
     CHANT_LEVEL_MAX,
     CHANT_LEVEL_MIN,
@@ -153,9 +153,9 @@ def build_schema() -> dict:
     model("Preferences", Preferences)
     definitions["Preferences"]["properties"]["schema_version"] = {"const": SCHEMA_VERSION}
     definitions["Preferences"]["required"] = ["schema_version"]
-    for section in ("layout", "surface_display"):
+    for section, surfaces in (("layout", LAYOUT_SURFACES), ("surface_display", DISPLAY_SURFACES)):
         definitions["Preferences"]["properties"][section]["propertyNames"] = {
-            "enum": list(LAYOUT_SURFACES)
+            "enum": list(surfaces)
         }
     definitions["SurfaceDisplayPrefs"]["properties"]["chant_level"] |= {
         "minimum": CHANT_LEVEL_MIN,

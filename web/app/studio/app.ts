@@ -557,7 +557,6 @@ function syncTime() {
 
 
 const analyzerView = element<HTMLElement>('analyzer-view');
-const homeCustomizeBtn = element<HTMLButtonElement>('home-customize-btn');
 
 function currentRoute() {
   return parseRoute().route;
@@ -585,9 +584,6 @@ function applyRoute(route: string, arg: string | null = null) {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  if (homeCustomizeBtn) {
-    homeCustomizeBtn.classList.toggle('hidden', route !== 'home');
-  }
   if (route === 'studio' && arg) {
     const cmp = compareLogic.parseCompareArg(arg);
     if (cmp) {

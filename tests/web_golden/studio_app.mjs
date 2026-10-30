@@ -278,16 +278,14 @@ async function loadGenerations() {
 // ── app.ts shell wiring ─────────────────────────────────────────────────────
 
 // #studio alone shows the library default state; a session loads only when
-// the route names one. Customize shows on Home only. Closing a session drops
+// the route names one. Closing a session drops
 // the deep link without adding a history entry.
-async function routesAndCustomize() {
+async function routes() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  const customize = doc.getElementById("home-customize-btn");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1") + server.count("GET", "/api/v1/sessions/s2"), 0,
     "#studio alone loads no session");
   assert.ok(libraryPage(doc), "#studio shows the library page");
-  assert.ok(hidden(customize), "Customize is hidden on Studio");
 
   await setHash(window, "studio/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
@@ -299,11 +297,6 @@ async function routesAndCustomize() {
   assert.strictEqual(window.history.length, entries, "closing adds no history entry");
   assert.ok(hidden(doc.getElementById("main-content")), "closing hides the session");
   assert.ok(libraryPage(doc), "closing shows the library page");
-
-  await setHash(window, "home");
-  assert.ok(hidden(customize), "Done is hidden on Home");
-  await setHash(window, "practice");
-  assert.ok(hidden(customize), "Customize is hidden on Practice");
 }
 
 // A session added on another surface in this tab (a backup import in
@@ -477,7 +470,7 @@ const CASES = {
   "compare-from-library-then-delete-half": compareFromLibraryThenDeleteHalf,
   "compare-route-away": compareRouteAway,
   "load-generations": loadGenerations,
-  "routes-and-customize": routesAndCustomize,
+  "routes": routes,
   "library-keeps-focus-on-same-list": libraryKeepsFocusOnSameList,
   "back-closes-report": backClosesReport,
   "deep-link-boot": deepLinkBoot,

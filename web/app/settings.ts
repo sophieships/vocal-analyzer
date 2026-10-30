@@ -206,7 +206,7 @@ function build() {
     section("layout", "Layout and setup", [
       buildReminderSection(),
       settingRow("Per-surface panel layout",
-        "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
+        "Practice remembers which live gauges it shows. Reset puts it back to the standard gauges.",
         button({ label: "Reset all layouts", kind: "secondary", dense: true, onPress: resetLayouts }), status.layouts.root),
     ]),
   ];
@@ -252,7 +252,7 @@ function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
 
 function resetLayouts() {
   status.layouts.saving();
-  prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
+  prefs.patch({ layout: { studio: [], practice: [] } }).then(function () {
     status.layouts.saved();
     refreshSummaries();
   }).catch(function (err) {

@@ -1,4 +1,3 @@
-import * as D from './descriptors';
 import type * as M from './home-math';
 import { bandReading, bandStatus, bandStatusText, type BandStatus } from './band-status';
 import type { BandReading, Range } from './components/status-pill';
@@ -14,10 +13,8 @@ export function fmt(value: number | null | undefined, digits?: number) {
   return Number(value).toFixed(digits == null ? 0 : digits);
 }
 
-// ── the standing-strip / progress channels (canonical default per family) ──
-// Keys + labels come from the shared headline list (descriptors.ts) —
-// the same set Studio's key numbers and the server's headlines use; only
-// the per-channel display extras (units, scales, digits) live here.
+// ── the standing / progress channels (canonical default per family) ──
+// Units, scales and digits for the headline metrics the server serves.
 export var CHANNEL_DISPLAY: Record<string, Channel> = {
   f0: { key: "f0", label: "Pitch", unit: "Hz", target: "pitch", min: 90, max: 260, digits: 0 },
   formant_dispersion: { key: "formant_dispersion", label: "Resonance", unit: "Hz", target: "resonance", min: 950, max: 1350, digits: 0 },
@@ -30,7 +27,6 @@ export var CHANNEL_DISPLAY: Record<string, Channel> = {
     digits: 1,
   },
 };
-export var CHANNELS = D.HEADLINE_METRICS.map(m => ({...CHANNEL_DISPLAY[m.key], key: m.key, label: m.label}));
 export var SIMILARITY_CHANNEL: Channel = {
   min: 0, max: 1,
   key: "speaker_similarity",

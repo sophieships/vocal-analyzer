@@ -126,7 +126,7 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     prefs = Preferences(
         target_overrides={"pitch": TargetOverride(low=145.0, high=175.0, anchor=160.0)},
-        layout={"home": (LayoutBlock(id="strip", type="standing_strip"),)},
+        layout={"practice": (LayoutBlock(id="ring", type="ring", fields=("f0",)),)},
         display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full"),
     )
 
@@ -135,7 +135,7 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
 
     assert loaded.target_overrides["pitch"].low == 145.0
     assert loaded.target_overrides["pitch"].anchor == 160.0
-    assert loaded.layout["home"][0].id == "strip"
+    assert loaded.layout["practice"][0].id == "ring"
     assert loaded.display.resonance_unit == "vtl_cm"
     assert loaded.display.default_timeline_zoom == "full"
 
@@ -256,55 +256,24 @@ def test_invalid_target_override_is_dropped_not_fatal() -> None:
     assert prefs.target_overrides["resonance"].high == 1300.0
 
 
-def test_unknown_layout_surface_is_dropped() -> None:
+def test_home_and_unknown_layout_surfaces_are_dropped() -> None:
+    """Home has one fixed layout, so a Home layout saved by an older build loads without it."""
     prefs = preferences_from_dict(
         {
             "layout": {
                 "home": [{"id": "x", "type": "hero"}],
                 "bogus": [{"id": "y", "type": "hero"}],
+                "practice": [{"id": "ring", "type": "ring", "fields": ["f0"]}],
             }
         }
     )
-    assert "home" in prefs.layout
-    assert "bogus" not in prefs.layout
+    ring = LayoutBlock(id="ring", type="ring", fields=("f0",))
+    assert dict(prefs.layout) == {"practice": (ring,)}
 
 
 def test_invalid_display_falls_back_to_defaults() -> None:
     prefs = preferences_from_dict({"display": {"resonance_unit": "furlongs"}})
     assert prefs.display == DisplayPrefs()
-
-
-def test_load_strips_retired_recent_practice_block_any_version() -> None:
-    """The recent_practice block type briefly existed (a v2 build appended it
-    to saved Home layouts) before being retired — practice rows render inside
-    the recordings list now. Any document carrying it must shed it on load,
-    regardless of stamped version, or future layout saves would 422 against
-    the catalog."""
-    for version in (1, 2):
-        prefs = preferences_from_dict(
-            {
-                "schema_version": version,
-                "layout": {
-                    "home": [
-                        {"id": "hero", "type": "hero"},
-                        {"id": "practice", "type": "recent_practice"},
-                        {"id": "recordings", "type": "recordings"},
-                    ]
-                },
-            }
-        )
-
-        home_types = [block.type for block in prefs.layout["home"]]
-        assert home_types == ["hero", "recordings"], f"v{version}"
-        assert prefs.schema_version == SCHEMA_VERSION
-
-
-def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
-    """A saved Home holding only the retired block falls back to the default
-    layout (empty parsed layouts are dropped, and reconcile fills defaults)."""
-    prefs = preferences_from_dict({"layout": {"home": [{"id": "p", "type": "recent_practice"}]}})
-
-    assert "home" not in prefs.layout
 
 
 def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
@@ -320,32 +289,32 @@ def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
 
 
 def test_strip_does_not_mutate_the_callers_document() -> None:
-    """preferences_from_dict takes a shallow copy, so the retired-block strip
+    """preferences_from_dict takes a shallow copy, so the unknown-block strip
     must replace the nested layout dict, not write into the caller's."""
     document = {
         "layout": {
-            "home": [
-                {"id": "hero", "type": "hero"},
-                {"id": "practice", "type": "recent_practice"},
+            "practice": [
+                {"id": "ring", "type": "ring"},
+                {"id": "gone", "type": "removed_block_type"},
             ]
         }
     }
 
     preferences_from_dict(document)
 
-    assert [b["type"] for b in document["layout"]["home"]] == ["hero", "recent_practice"]
+    assert [b["type"] for b in document["layout"]["practice"]] == ["ring", "removed_block_type"]
     assert "schema_version" not in document
 
 
 def test_apply_patch_replaces_layout_per_surface() -> None:
     base = Preferences(
         layout={
-            "home": (LayoutBlock(id="a", type="t"),),
+            "practice": (LayoutBlock(id="a", type="t"),),
             "studio": (LayoutBlock(id="b", type="t"),),
         }
     )
-    merged = apply_patch(base, layout={"home": (LayoutBlock(id="c", type="t"),)})
-    assert merged.layout["home"][0].id == "c"
+    merged = apply_patch(base, layout={"practice": (LayoutBlock(id="c", type="t"),)})
+    assert merged.layout["practice"][0].id == "c"
     # studio untouched
     assert merged.layout["studio"][0].id == "b"
 
@@ -364,12 +333,6 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
 @pytest.mark.parametrize(
     ("surface", "field_block", "valid_field", "sibling"),
     [
-        (
-            "home",
-            {"id": "strip", "type": "standing_strip", "fields": ["f0", "retired_field"]},
-            "f0",
-            {"id": "hero", "type": "hero"},
-        ),
         (
             "studio",
             {"id": "bay", "type": "patch_bay", "fields": ["f0", "retired_field"]},
@@ -475,11 +438,11 @@ def test_parse_drops_non_object_layout_block_with_log(caplog) -> None:
         prefs = preferences_from_dict(
             {
                 "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
-                "layout": {"home": [{"id": "ok", "type": "hero"}, "not-an-object", None]},
+                "layout": {"practice": [{"id": "ok", "type": "ring"}, "not-an-object", None]},
             }
         )
     # The valid block survives; the malformed entries are dropped and logged.
-    assert [b.id for b in prefs.layout["home"]] == ["ok"]
+    assert [b.id for b in prefs.layout["practice"]] == ["ok"]
     assert "malformed layout block" in caplog.text.lower()
 
 
@@ -487,7 +450,7 @@ def test_parse_drops_block_with_empty_id_in_valid_surface() -> None:
     prefs = preferences_from_dict(
         {
             "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
-            "layout": {"home": [{"id": "", "type": "hero"}, {"id": "ok", "type": "upload"}]},
+            "layout": {"practice": [{"id": "", "type": "ring"}, {"id": "ok", "type": "cue"}]},
         }
     )
-    assert [b.id for b in prefs.layout["home"]] == ["ok"]
+    assert [b.id for b in prefs.layout["practice"]] == ["ok"]

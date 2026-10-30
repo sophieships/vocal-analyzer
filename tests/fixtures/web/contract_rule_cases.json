@@ -310,80 +310,108 @@
       "name": "more blocks than the surface allows",
       "patch": {
         "layout": {
-          "home": [
+          "studio": [
             {
-              "id": "c0",
-              "type": "metric_channel",
+              "id": "bay0",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c1",
-              "type": "metric_channel",
+              "id": "bay1",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c2",
-              "type": "metric_channel",
+              "id": "bay2",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c3",
-              "type": "metric_channel",
+              "id": "bay3",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c4",
-              "type": "metric_channel",
+              "id": "bay4",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c5",
-              "type": "metric_channel",
+              "id": "bay5",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c6",
-              "type": "metric_channel",
+              "id": "bay6",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c7",
-              "type": "metric_channel",
+              "id": "bay7",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c8",
-              "type": "metric_channel",
+              "id": "bay8",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c9",
-              "type": "metric_channel",
+              "id": "bay9",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]
             },
             {
-              "id": "c10",
-              "type": "metric_channel",
+              "id": "bay10",
+              "type": "patch_bay",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "bay11",
+              "type": "patch_bay",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "bay12",
+              "type": "patch_bay",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "bay13",
+              "type": "patch_bay",
+              "fields": [
+                "f0"
+              ]
+            },
+            {
+              "id": "bay14",
+              "type": "patch_bay",
               "fields": [
                 "f0"
               ]

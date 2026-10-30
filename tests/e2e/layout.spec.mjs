@@ -57,14 +57,21 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
 // Runs in every engine, WebKit included: it needs no application store.
 test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
   await page.goto('/#studio');
-  // With no recording open, Studio's Re-analyze is disabled; Home's Customize, which Studio
-  // hides, is enabled. Both are ghost buttons.
+  // With no recording open, Studio's Re-analyze, a ghost button, is disabled; the enabled ghost
+  // button is placed on the page, styled only by the bundle.
   const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
-  const customize = page.locator('#home-customize-btn');
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.className = 'btn-ghost';
+    button.id = 'ghost-enabled';
+    button.textContent = 'ghost-enabled';
+    document.body.appendChild(button);
+  });
+  const enabled = page.locator('#ghost-enabled');
   await expect(reanalyze).toBeDisabled();
-  await expect(customize).toBeEnabled();
+  await expect(enabled).toBeEnabled();
   const opacity = button => button.evaluate(node => Number(getComputedStyle(node).opacity));
-  expect(await opacity(reanalyze)).toBeLessThan(await opacity(customize));
+  expect(await opacity(reanalyze)).toBeLessThan(await opacity(enabled));
 });
 
 // The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,

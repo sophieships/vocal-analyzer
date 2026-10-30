@@ -61,7 +61,6 @@ export interface ApplicationOperations {
   getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
   compareBenchmarks(metric: string, runIds: string[], entryId?: string): Promise<Contracts['BenchmarkPayload']>;
-  getCatalog(): Promise<Contracts['Catalog']>;
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;
   getCapabilities(): Promise<{
