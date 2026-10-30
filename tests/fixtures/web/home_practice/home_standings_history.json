@@ -78,7 +78,7 @@
           {
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup — straw hum",
+            "title": "Warmup, straw hum",
             "duration_s": 120.0
           },
           {
@@ -90,13 +90,13 @@
           {
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase — read a line",
+            "title": "Phrase, read a line",
             "duration_s": 120.0
           },
           {
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover — say it like you'd say it",
+            "title": "Carryover, say it like you'd say it",
             "duration_s": 120.0
           }
         ]

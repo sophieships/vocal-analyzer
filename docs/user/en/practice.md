@@ -22,21 +22,21 @@ The take's time starts with your voice: after **Start** the gauge reads **Ready 
 
 | Exercise | What you do | Scored |
 |---|---|---|
-| **Warmup — straw hum** | Hum easily through a straw, or on "mmm". | Yes, against a wide band; no target line is drawn |
+| **Warmup, straw hum** | Hum easily through a straw, or on "mmm". | Yes, against a wide band; no target line is drawn |
 | **Constant Pitch** | Hold a steady pitch near your recent median. | Yes |
 | **Pitch Glide** | Glide across your recent comfortable pitch span. | Yes |
 | **Pitch Stair** | Step between low, middle and high targets. | Yes |
 | **Chant** | Chant on one note, close to your recent pitch. | Yes |
 | **Intonation Arc** | Follow a small rise and fall, like a question. | Yes |
 | **Resonance Target** | Explore your live resonance. | No |
-| **Phrase — read a line** | Read a short line aloud. | Yes, on the target band; no target line is scored |
-| **Carryover — say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
+| **Phrase, read a line** | Read a short line aloud. | Yes, on the target band; no target line is scored |
+| **Carryover, say it like you'd say it** | Speak freely, as in conversation, with the gauges hidden. | Yes, reviewed in the recap |
 
 The pitch targets come from your own recent analyzed recordings: their median pitch and their pitch range. Until you have analyzed recordings, the exercises start from fixed values. After a **Constant Pitch** or **Chant** take, the target can step toward your goal band for the next take ([How the target steps](/docs/exercises#how-the-target-steps)). Each exercise's target line lasts 8–10 seconds and repeats while you keep going.
 
-The **Focus** card under the exercise gives a cue for how to do it. For **Pitch Glide**, **Resonance Target** and **Phrase — read a line**, the cue follows your base profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile it points toward the band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch Glide** runs from high to low. **Phrase — read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
+The **Focus** card under the exercise gives a cue for how to do it. For **Pitch Glide**, **Resonance Target** and **Phrase, read a line**, the cue follows your base profile in [Set your goal](/docs/goal): it asks for a higher pitch or a brighter sound for the feminine profile, a lower pitch or a warmer, darker sound for the masculine profile, and is neutral for tracking only. For the androgynous profile it points toward the band from whichever side your recent recordings are on, and is neutral when they are inside the band or you have none yet. With the masculine profile, or the androgynous profile when your recent pitch is above the band, **Pitch Glide** runs from high to low. **Phrase, read a line** doesn't supply a line; you can read the [standard passage](/docs/recording#a-standard-passage).
 
-**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. **Phrase — read a line** has no exercise adherence: it reports the share of time your pitch was in the target band, which runs from its lowest target minus its tolerance to its highest target plus its tolerance. Close enough is measured in cents, a musical distance that means the same at any pitch ([Cents tolerance](/docs/exercises#cents-tolerance)). Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch Stair**, **Pitch Glide** or **Intonation Arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of an adherence percentage. For the scored drills, a strip under the gauges draws your live pitch over the target line in Guide and Glance; for **Phrase — read a line** it draws your live pitch over the target band.
+**Scored** means the app checks, moment by moment, whether your live pitch is close enough to the exercise's target line, and reports the share of time that was as **exercise adherence**. **Phrase, read a line** has no exercise adherence: it reports the share of time your pitch was in the target band, which runs from its lowest target minus its tolerance to its highest target plus its tolerance. Close enough is measured in cents, a musical distance that means the same at any pitch ([Cents tolerance](/docs/exercises#cents-tolerance)). Moments without voice, and moments where the pitch is uncertain, are not counted. When the low and high targets of **Pitch Stair**, **Pitch Glide** or **Intonation Arc** sit so close that one steady pitch would fit them all, the exercise still runs but reads "steps too close to score" instead of an adherence percentage. For the scored drills, a strip under the gauges draws your live pitch over the target line in Guide and Glance; for **Phrase, read a line** it draws your live pitch over the target band.
 
 **Resonance Target** is not scored, because the live resonance estimate is not calibrated against the saved analysis (see [Live numbers are not the saved analysis](#live-numbers-are-not-the-saved-analysis)).
 
@@ -48,7 +48,7 @@ The step's text appears above the gauges. The sounds around the target word chan
 
 ## Today's session
 
-Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase — read a line** (2 minutes) and **Carryover — say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
+Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase, read a line** (2 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
 
 Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The bar above the exercise shows the stages and how many are done; while a take runs it names the stage and shows the take's time against the stage's length, such as 0:48 of 2:00, and on a phone it takes the header's place. Press it to open the session: choose a stage to go to it, set **Feedback**, or press **Switch to free practice** to leave the plan. Those wait while a take runs or until you save or discard it. The plan's progress is not kept after you leave the page.
 
@@ -62,7 +62,7 @@ The **Feedback** control sets how much you see while you speak:
 
 Practice remembers the mode you chose.
 
-The app keeps scoring in every mode, so the recap is the same whichever you choose. **Carryover — say it like you'd say it** always uses Blind.
+The app keeps scoring in every mode, so the recap is the same whichever you choose. **Carryover, say it like you'd say it** always uses Blind.
 
 ## The gauges
 
@@ -89,7 +89,7 @@ After **Stop**, the gauges are replaced by the **Take recap**:
 4. **The numbers**, put on the page only once you rate or skip:
    - **Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4.**, the ratings of your earlier takes of the same exercise. **Change** rates the take again; after a skip the line reads **You skipped the rating.** with **Rate it**.
    - The median pitch, drawn as a dot on a scale with your band and named against it (**inside your band**, **near your band, 5 Hz under**), and a line naming the band: **Goal band, 165–255 Hz** in free practice, or **This exercise's target, about 170–190 Hz**.
-   - **Time in your band** (the share of voiced time), **On the contour** or **On the target** for a scored exercise other than **Phrase — read a line**, **Resonance** (the live estimate, which has no band outside a resonance exercise), and **Voiced time**.
+   - **Time in your band** (the share of voiced time), **On the contour** or **On the target** for a scored exercise other than **Phrase, read a line**, **Resonance** (the live estimate, which has no band outside a resonance exercise), and **Voiced time**.
    - How the take compares with your recent takes of the same exercise, goal band, anchor and feedback, for example **7 points more time in your band than your recent 61 %**.
    - For a pitch exercise, the median offset from the target, the spread, the share within tolerance and the scored time ([What the recap says](/docs/exercises#what-the-recap-says)), and for **Constant Pitch** and **Chant** where the next take's target will be, or on your first take the offer of a starting target ([Your first take](/docs/exercises#your-first-take)).
 
@@ -107,4 +107,4 @@ Practice keeps an unsaved copy of each take in the browser's site storage until 
 
 The app can't hear strain and can't tell whether a technique is safe for your voice. HNR, CPPS, jitter and shimmer are measurements of the sound, not health checks. Stop if your voice hurts, or if hoarseness doesn't go away, and see a speech-language pathologist or a doctor.
 
-**Warmup — straw hum** is the app's gentle start, and each stage of **Today's session** lasts two or three minutes. If an exercise feels effortful, make it smaller: the **Pitch Glide** cue says "If it feels effortful, shrink the glide."
+**Warmup, straw hum** is the app's gentle start, and each stage of **Today's session** lasts two or three minutes. If an exercise feels effortful, make it smaller: the **Pitch Glide** cue says "If it feels effortful, shrink the glide."

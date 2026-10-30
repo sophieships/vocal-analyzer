@@ -161,7 +161,7 @@ def test_tracking_only_states_values_without_bands_or_coloured_deltas(
         ],
     )
     assert _text(_next(dom)) == (
-        "Next Phrase — read a line 2 minutes. Read one line aloud. Start practice"
+        "Next Phrase, read a line 2 minutes. Read one line aloud. Start practice"
     )
 
 
