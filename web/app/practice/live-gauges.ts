@@ -6,7 +6,6 @@
  */
 import { liveGauge } from '../components/live-gauge';
 import * as L from '../practice-logic';
-import { clock } from '../recordings-format';
 import { landscapePhone } from '../phone-layout';
 import { el } from '../shared/dom-helpers';
 import { CONTOUR_PAST_S } from './contour-ribbon';
@@ -47,12 +46,10 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   g.render = (o: GaugeOptions) => {
     const contour = !!def.scale().contour;
     const domain = view.domain();
-    const seconds = windowS();
-    const slots = (contour ? CONTOUR_PAST_S : seconds) * PACKETS_PER_S;
+    const slots = (contour ? CONTOUR_PAST_S : windowS()) * PACKETS_PER_S;
     const trace = L.tracePath(padded(def.trace(), slots), domain.min, domain.max, view.nowX(), 100);
-    const window = contour && state.startMs ? clock((Date.now() - state.startMs) / 1000) + ' captured' : 'last ' + seconds + ' s';
     if (o.phase === 'idle') {
-      if (state.running && heard) return view.unvoiced({ trace, window });
+      if (state.running && heard) return view.unvoiced({ trace });
       return g.renderIdle(state.running ? 'Ready when you are' : 'Ready');
     }
     const value = o.numeral ?? null;
@@ -62,7 +59,7 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
       value, marker: o.marker ?? null, center: o.ghost ?? null,
       reading: o.label ? { ...reading, text: o.label } : reading,
       spread: o.band ? { low: o.band.lo, high: o.band.hi } : null,
-      trace, window, ribbon: def.ribbon?.(domain, view.nowX()) ?? null,
+      trace, ribbon: def.ribbon?.(domain, view.nowX()) ?? null,
     });
   };
   registry.call('onGaugeBuilt', g, def, state);

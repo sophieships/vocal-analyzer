@@ -333,20 +333,12 @@
     background: transparent;
   }
   .lg-unit,
-  .lg-overflow,
-  .va-gauge__foot {
+  .lg-overflow {
     font-size: 0.8125rem;
   }
   .lg-overflow {
     color: var(--text-1);
     font-weight: 600;
-  }
-  .va-gauge__foot {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    color: var(--text-3);
-    font-variant-numeric: tabular-nums;
   }
   .lg-plot {
     position: relative;

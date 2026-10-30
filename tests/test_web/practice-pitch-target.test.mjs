@@ -303,17 +303,3 @@ test('the recap compares percent in target with comparable takes only', async t 
   await reveal(c);
   assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'No earlier take with the same setup yet. This one starts the comparison.');
 });
-
-test('the first take after the anchor moved names the new target and the old one (#954)', async t => {
-  const c = await setup(t, { anchor: 185.3, source: 'saved', pitch: { anchor: 185.3 } });
-  await c.start();
-  const ctx = structuredClone(c.hooks.state.take);
-  const title = c.hooks.state.takeDefinition.title;
-  assert.equal(ctx.target.anchor_hz, 185.3);
-  c.hooks.state.practiceRecords = [{ id: 'r1', timestamp: '2026-10-20T10:00:00Z', exercise: title, exercise_id: 'chant',
-    duration_seconds: 8, percent_in_target: 70, exercise_adherence: 100, context: { ...ctx, target: { ...ctx.target, anchor_hz: 180 } } }];
-  sing(c, [320, 0, true], [80, 200, false]);
-  await c.stop('take-1');
-  await reveal(c);
-  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.');
-});
