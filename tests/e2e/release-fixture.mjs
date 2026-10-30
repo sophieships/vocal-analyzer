@@ -153,7 +153,7 @@ export function buildBrowserDocs(docs) {
 
 // The real application, built as the Pages release builds it.
 export function buildBrowserApp(app) {
-  const build = spawnSync(resolve(ROOT, 'node_modules/.bin/vite'), ['build', '--outDir', app, '--emptyOutDir', '--logLevel', 'error'], {
+  const build = spawnSync('npm', ['run', '--silent', 'build', '--', '--outDir', app, '--emptyOutDir', '--logLevel', 'error'], {
     cwd: ROOT, encoding: 'utf8', env: { ...process.env, VITE_APPLICATION_MODE: 'browser' },
   });
   if (build.status !== 0) throw new Error(`vite build failed:\n${build.stdout}${build.stderr}`);

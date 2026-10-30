@@ -80,6 +80,7 @@ const bundleInputs = [
   "package-lock.json",
   "vite.config.ts",
   "web/app",
+  "web/ui-src",
   "src/vocal_analyzer/web/static",
 ];
 
