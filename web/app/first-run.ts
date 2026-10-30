@@ -10,7 +10,6 @@ import { button } from './components/button';
 import { saveStatus } from './components/save-status';
 import { stepper } from './components/stepper';
 import { bandStep, chooseStep, privacyStep, startStep, type Step, type StepContext } from './first-run-steps';
-import { genderPrefs } from './gender-prefs';
 import { saveChange, saveGoalProfile } from './settings-save';
 import { el } from './shared/dom-helpers';
 import { parseRoute } from './studio/routes';
@@ -26,7 +25,6 @@ const state = {
   step: 0,
   choice: '',
   profiles: [] as Contracts['Profiles']['profiles'],
-  coding: false,
   /** Opened from Settings by someone who already has a profile: Skip then keeps it. */
   rerun: false,
   /** Where a skipped rerun returns to. */
@@ -39,9 +37,8 @@ const root = el('div', { class: 'va-first-run' });
 
 function context(): StepContext {
   return {
-    profiles: state.profiles, choice: state.choice, coding: state.coding,
+    profiles: state.profiles, choice: state.choice,
     choose(key) { state.choice = key; drawFooter(); },
-    setCoding(on) { state.coding = on; return genderPrefs.setGlobal(on); },
     start: finish,
   };
 }
@@ -125,7 +122,7 @@ export function openFirstRun(rerun = false): Promise<void> {
   return Promise.all([application.getConfig(), application.getProfiles()]).then(([config, list]) => {
     Object.assign(state, {
       step: 0, busy: false, rerun, returnTo: parseRoute().route, profiles: list.profiles,
-      choice: rerun && config.goal_profile_chosen ? config.goal_profile : '', coding: config.show_classification !== false,
+      choice: rerun && config.goal_profile_chosen ? config.goal_profile : '',
     });
     status.clear();
     document.documentElement.dataset.firstRun = '';

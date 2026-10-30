@@ -71,7 +71,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(job_maintenance, "_last_watchdog_sweep_monotonic", None)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
-    # reads the developer's real files — toggling gender coding in the app
+    # reads the developer's real files — changing a setting in the app
     # broke three upload tests. Tests that need their own path re-monkeypatch.
     monkeypatch.setattr(
         "vocal_analyzer.config.get_config_path",

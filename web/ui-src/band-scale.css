@@ -12,7 +12,6 @@
     --bs-band: var(--bs-standing-band);
     --bs-dot: var(--bs-standing-dot);
     --bs-ring: var(--bs-standing-ring);
-    --bs-ref: var(--bs-standing-ref);
     --bs-hue: var(--metric-pitch-ink);
     display: grid;
     gap: var(--space-1);
@@ -34,7 +33,6 @@
     --bs-band: var(--bs-hero-band);
     --bs-dot: var(--bs-hero-dot);
     --bs-ring: var(--bs-hero-ring);
-    --bs-ref: var(--bs-hero-ref);
   }
   .va-band-scale[data-metric="resonance"] {
     --bs-hue: var(--metric-resonance-ink);
@@ -74,30 +72,6 @@
     right: 0;
     height: var(--bs-rail);
     background: var(--surface-2);
-  }
-  .bs-underlay {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(50% + var(--bs-rail) / 2);
-    height: var(--bs-ref);
-  }
-  .bs-ref {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: var(--ref-1);
-    color: var(--text-3);
-    font-size: 11px;
-    line-height: 1;
-    padding-top: calc(var(--bs-ref) + 2px);
-    white-space: nowrap;
-  }
-  .bs-ref:nth-child(2) {
-    background: var(--ref-2);
-  }
-  .bs-ref:nth-child(3) {
-    background: var(--ref-3);
   }
   .bs-band {
     height: var(--bs-band);
@@ -452,38 +426,6 @@
     height: 12px;
     margin-left: calc(var(--bs-live-dot) / 2 + 10px);
     border: 2.5px solid var(--text-3);
-  }
-  /* The reference ranges (PRACTICE.md decision 4): an 8 px ramp at the left edge in one neutral at
-     three opacities, low to high, with each range's word at the right before a take. */
-  .lg-ramp-step {
-    position: absolute;
-    left: 0;
-    right: 0;
-  }
-  .lg-ramp-step::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 8px;
-    background: var(--ref-1);
-  }
-  .lg-ramp-step:nth-child(2)::before {
-    background: var(--ref-2);
-  }
-  .lg-ramp-step:nth-child(3)::before {
-    background: var(--ref-3);
-  }
-  .lg-ramp-label {
-    position: absolute;
-    top: 50%;
-    right: var(--space-2);
-    transform: translateY(-50%);
-    color: var(--text-3);
-    font-size: 0.75rem;
-    white-space: nowrap;
-  }
-  .va-gauge[data-ramp] .lg-edge {
-    left: calc(8px + var(--space-2));
   }
   /* A personal reference is neutral: text colour, never a status or metric colour. */
   .lg-ref {

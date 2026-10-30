@@ -21,7 +21,6 @@ import { bandEditor, type BandEditorProps } from '../../web/app/components/band-
 import { skeleton } from '../../web/app/components/skeleton';
 import { startChoice } from '../../web/app/components/start-choice';
 import { stepper } from '../../web/app/components/stepper';
-import { switchControl } from '../../web/app/components/switch';
 
 // The components touch the document only when called, so the page can come after the imports.
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
@@ -260,42 +259,6 @@ test('the segmented control presses the chosen segment and reports a new choice 
   assert.throws(() => segmented({ label: 'One', value: 'a', onChange() {}, options: [{ value: 'a', label: 'A' }] }), RangeError);
 });
 
-test('the switch is named by its label, and says Saved once the save resolves', async () => {
-  const saved: boolean[] = [];
-  const row = mount(switchControl({ label: 'Reference ranges', checked: false, onChange: async c => { saved.push(c); } }));
-  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
-  const status = row.querySelector('[role="status"]')!;
-  assert.equal(nameOf(control), 'Reference ranges');
-  assert.equal(control.getAttribute('aria-checked'), 'false');
-  control.click();
-  assert.equal(control.getAttribute('aria-checked'), 'true');
-  await settle();
-  assert.deepEqual(saved, [true]);
-  assert.equal(status.textContent, 'Saved');
-});
-
-test('a switch whose save fails turns back and says it was not saved', async () => {
-  const row = mount(switchControl({ label: 'Reference ranges', checked: true, onChange: async () => { throw new Error('the server did not answer'); } }));
-  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
-  control.click();
-  await settle();
-  assert.equal(control.getAttribute('aria-checked'), 'true');
-  assert.equal(row.querySelector('[role="status"]')!.textContent, 'Not saved: the server did not answer');
-});
-
-test('a switch given the caller\'s status writes nothing into it and shows it beside the switch', async () => {
-  const kept = document.createElement('span');
-  kept.textContent = 'Saving…';
-  const row = mount(switchControl({ label: 'Studio', checked: false, status: kept, onChange: async () => {} }));
-  const control = row.querySelector('[role="switch"]') as HTMLButtonElement;
-  control.click();
-  await settle();
-  assert.equal(control.getAttribute('aria-checked'), 'true');
-  assert.equal(kept.textContent, 'Saving…');
-  assert.equal(control.nextElementSibling, kept);
-  assert.equal(row.querySelectorAll('.va-switch__status').length, 0);
-});
-
 test('an empty state offers at most its one action, as the Primary', () => {
   const pressed: string[] = [];
   const first = mount(emptyState({ title: 'Start with one short recording.', body: 'Read aloud for about 30 seconds.',
@@ -339,15 +302,15 @@ test('the select shows the chosen option and reports a change', () => {
 
 test('a summary row on a phone names the values, opens its section in place and closes again', () => {
   const content = doc.createElement('p');
-  content.textContent = 'Gender coding';
+  content.textContent = 'Resonance unit';
   const row = summaryRow({ id: 'settings-display', title: 'Display', content: [content] });
   mount(row.root);
-  row.setSummary('Gender coding on, except in Studio. Resonance in Hz.');
+  row.setSummary('Resonance in Hz.');
   row.setCollapsible(true);
   const toggle = row.root.querySelector('button')!;
   const body = row.root.querySelector('.va-summary__body') as HTMLElement;
   assert.equal(nameOf(row.root), 'Display');
-  assert.equal(toggle.textContent, 'DisplayGender coding on, except in Studio. Resonance in Hz.');
+  assert.equal(toggle.textContent, 'DisplayResonance in Hz.');
   assert.equal(toggle.getAttribute('aria-expanded'), 'false');
   assert.equal(doc.getElementById(toggle.getAttribute('aria-controls')!), body);
   assert.equal(body.hidden, true);

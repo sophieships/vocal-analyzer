@@ -20,7 +20,6 @@ import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
 import { patchPreferences, saveChange, saveGoalProfile } from './settings-save';
-import { codingPreview, homePreview, type PreviewInput } from './settings-previews';
 
 type Overrides = NonNullable<Preferences['target_overrides']>;
 type Override = Overrides[string];
@@ -31,15 +30,11 @@ export interface ProfileInputs {
   /** False until the user picks a profile; no option is selected until then. */
   chosen: boolean;
   overrides: Overrides;
-  /** Gender coding, from show_classification. */
-  coding: boolean;
-  /** Home's own gender coding, which "How it reads on Home" draws with. */
-  homeCoding: boolean;
   resonanceUnit: string;
 }
 
 const state = {
-  inputs: { profiles: [], profileKey: '', chosen: false, overrides: {}, coding: false, homeCoding: false, resonanceUnit: 'dispersion_hz' } as ProfileInputs,
+  inputs: { profiles: [], profileKey: '', chosen: false, overrides: {}, resonanceUnit: 'dispersion_hz' } as ProfileInputs,
   /** The recordings, newest first, without any waiting on an undo bar to be deleted. */
   sessions: [] as Contracts['SessionList']['items'],
   /** The last recording's headline values by catalog key, or null without one. */
@@ -50,9 +45,6 @@ const profileStatus = saveStatus();
 const bandStatuses = new Map<string, SaveStatus>(METRICS.map(metric => [metric.key, saveStatus()]));
 const profileHost = el('div', { class: 'va-settings-profile__choices' });
 const bandsHost = el('div', { class: 'va-settings-profile__bands' });
-const homeHost = el('div', { class: 'va-settings-profile__home' });
-/** Where Display shows the gender-coding preview; drawn with the bands so it follows their edits. */
-export const codingPreviewHost = el('div');
 
 export function buildProfileSection(): HTMLElement {
   return el('section', { class: 'va-settings-profile', attrs: { 'aria-labelledby': 'settings-profile-title' }, children: [
@@ -65,7 +57,7 @@ export function buildProfileSection(): HTMLElement {
       profileHost,
       el('p', { class: 'va-caption', text: 'A reference profile describes voices listeners tend to hear that way, not you.' }),
     ] }),
-    el('div', { class: 'va-settings-profile__columns', children: [bandsHost, homeHost] }),
+    bandsHost,
   ] });
 }
 
@@ -86,8 +78,8 @@ export function loadProfileSection(inputs: ProfileInputs): Promise<void> {
   }).then(renderBands);
 }
 
-/** Redraws the bands and previews after gender coding or the resonance unit changed. */
-export function setProfileDisplay(display: { coding: boolean; homeCoding: boolean; resonanceUnit: string }) {
+/** Redraws the bands after the resonance unit changed. */
+export function setProfileDisplay(display: { resonanceUnit: string }) {
   Object.assign(state.inputs, display);
   renderBands();
 }
@@ -152,17 +144,6 @@ function renderBands() {
   const metrics = METRICS.filter(metric => bands[metric.key]);
   bandsHost.replaceChildren(...(metrics.length ? metrics.map(editorFor) : trackingOnly()));
   if (focused) bandsHost.querySelector<HTMLElement>(`[data-focus="${focused}"]`)?.focus();
-  renderPreviews(metrics.length > 0);
-}
-
-// Tracking only draws its three rails in place of the editors, which is already how Home reads.
-function renderPreviews(banded: boolean) {
-  const input: PreviewInput = {
-    sessions: state.sessions, nearMargins: state.margins, resonanceUnit: state.inputs.resonanceUnit, profiles: state.inputs.profiles,
-    bands: { pitch: banded ? bandOf('pitch') : null, resonance: banded ? bandOf('resonance') : null, expressiveness: banded ? bandOf('expressiveness') : null },
-  };
-  homeHost.replaceChildren(...(banded ? [homePreview(input, state.inputs.homeCoding)] : []));
-  codingPreviewHost.replaceChildren(codingPreview(input, state.inputs.coding));
 }
 
 function lastValue(metric: BandMetric) {
@@ -171,7 +152,6 @@ function lastValue(metric: BandMetric) {
 }
 
 function editorFor(metric: BandMetric): HTMLElement {
-  const profile = profileByKey(state.inputs.profileKey)!;
   const band = bandOf(metric.key);
   const reference = defaults()[metric.key];
   const custom = !L.bandsEqual(band, reference);
@@ -181,7 +161,6 @@ function editorFor(metric: BandMetric): HTMLElement {
   const reading = value === null ? null : bandReading(metric.key, value, shown, unit, { marginSt: state.margins[metric.key] });
   const scale = cm(metric) ? RESONANCE_CM_SCALE : metric.scale;
   const allowed = cm(metric) ? shownBand(metric, { low: L.DOMAINS.resonance.min, high: L.DOMAINS.resonance.max }) : { low: L.DOMAINS[metric.key].min, high: L.DOMAINS[metric.key].max };
-  const from = state.inputs.coding ? `your ${profile.display_name.toLowerCase()} profile` : 'your reference profile';
   const resetting = pendingDeletes.isPending(resetKey(metric.key));
   return bandEditor({
     metric: metric.key, name: metric.name, detail: metric.detail, unit, scale, step: stepOf(metric), band: shown,
@@ -190,7 +169,7 @@ function editorFor(metric: BandMetric): HTMLElement {
     last: value === null || !reading ? null : {
       value, reading, sentence: `Your last recording, ${round(value, stepOf(metric))} ${unit}, sits ${reading.text}.`,
     },
-    caption: custom ? `Custom, from ${from}.` : `From ${from}.`,
+    caption: custom ? 'Custom, from your reference profile.' : 'From your reference profile.',
     note: L.narrowBandNote(metric.key, band.low, band.high),
     validate: (next) => {
       const stored = storedBand(metric, next);

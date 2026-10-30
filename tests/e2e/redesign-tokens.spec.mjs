@@ -36,9 +36,6 @@ const COLOURS = [
   ['--metric-expressiveness-ink', [222, 147, 199, 1], [151, 60, 124, 1]],
   ['--metric-expressiveness-line', [222, 147, 199, 1], [187, 79, 155, 1]],
   ['--metric-expressiveness-fill', [222, 147, 199, 0.16], [187, 79, 155, 0.14]],
-  ['--ref-1', [255, 255, 255, 0.06], [27, 26, 33, 0.05]],
-  ['--ref-2', [255, 255, 255, 0.11], [27, 26, 33, 0.1]],
-  ['--ref-3', [255, 255, 255, 0.17], [27, 26, 33, 0.16]],
   ['--band-lane', [255, 255, 255, 0.09], [27, 26, 33, 0.07]],
   ['--scrim', [8, 8, 12, 0.55], [27, 26, 33, 0.35]],
   ['--gauge-bed', [0, 0, 0, 0], [255, 255, 255, 1]],
@@ -67,9 +64,9 @@ const LENGTHS = {
   '--gutter-wide': '80px', '--grid-gap': '24px',
   '--bs-inline-h': '24px', '--bs-inline-rail': '4px', '--bs-inline-band': '10px', '--bs-inline-dot': '12px',
   '--bs-inline-ring': '2px', '--bs-standing-h': '48px', '--bs-standing-rail': '6px', '--bs-standing-band': '16px',
-  '--bs-standing-dot': '18px', '--bs-standing-ring': '3px', '--bs-standing-ref': '5px', '--bs-hero-h': '72px',
+  '--bs-standing-dot': '18px', '--bs-standing-ring': '3px', '--bs-hero-h': '72px',
   '--bs-hero-rail': '8px', '--bs-hero-band': '26px', '--bs-hero-dot': '30px', '--bs-hero-ring': '3px',
-  '--bs-hero-ref': '8px', '--bs-connector': '2px', '--bs-live-dot': '28px',
+  '--bs-connector': '2px', '--bs-live-dot': '28px',
   '--chart-line': '2.5px', '--chart-playhead': '2px', '--underline-offset': '3px', '--underline-thickness': '1.5px',
 };
 

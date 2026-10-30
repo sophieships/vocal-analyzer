@@ -43,7 +43,6 @@ test('a new profile chooses its starting point in four steps and opens Practice 
 
   await continueTo(page, 'How your band reads');
   await expect(page.locator('.va-first-run__examples .va-band-scale')).toHaveCount(2);
-  await expect(page.getByRole('switch', { name: 'Gender coding' })).toBeVisible();
 
   await continueTo(page, 'Your voice stays in this browser');
   await expect(page.getByText('Your voice is measured on this device. Nothing is uploaded.')).toBeVisible();

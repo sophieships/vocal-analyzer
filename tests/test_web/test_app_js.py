@@ -164,7 +164,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         const studio = window.VocalAnalyzerStudio;
         const phraseCards = {{render() {{}}, clear() {{}}}};
-        const genderPrefs = {{async ready() {{}}}};
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
         const playerHost = elements['studio-player'];
