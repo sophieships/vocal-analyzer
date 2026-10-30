@@ -52,15 +52,14 @@ export function comparableContexts(a: TakeContext | null | undefined, b: TakeCon
   return !!a && !!b && contextKey(a) === contextKey(b);
 }
 
-/** What two takes must share to be compared: the exercise, its scoring, the goal, the anchor and the exposure.
- * Without `anchor`, two takes that differ only in their Anchor and the definition derived from it share a key. */
-export function contextKey(ctx: TakeContext, anchor = true) {
+/** What two takes must share to be compared: the exercise, its scoring, the goal, the anchor and the exposure. */
+export function contextKey(ctx: TakeContext) {
   return JSON.stringify([
-    ctx.exercise?.id, anchor ? ctx.exercise?.definition_digest : null,
+    ctx.exercise?.id, ctx.exercise?.definition_digest,
     ctx.score_method && [ctx.score_method.score_version, ctx.score_method.error_unit, ctx.score_method.tolerance,
       ctx.score_method.tolerance_unit, ctx.score_method.contour_version, ctx.score_method.separation_policy],
     ctx.target.goal_fingerprint,
-    ctx.target.anchor_hz === null || !anchor ? null : Math.round(ctx.target.anchor_hz * 10), ctx.supplied.text_ids,
+    ctx.target.anchor_hz === null ? null : Math.round(ctx.target.anchor_hz * 10), ctx.supplied.text_ids,
     ctx.feedback.intervals.map(row => `${row.segment_id}|${row.mode}`).sort(),
     ctx.feedback.intervals.length ? null : ctx.feedback.saved_mode,
   ]);

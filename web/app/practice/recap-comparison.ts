@@ -4,7 +4,7 @@
  * why there is nothing to compare. Only takes with a comparable context count (#954).
  */
 import * as L from '../practice-logic';
-import { comparableContexts, contextKey } from './take-context';
+import { comparableContexts } from './take-context';
 import type { Exercise, PracticeState } from './types';
 
 type Records = PracticeState['practiceRecords'];
@@ -12,7 +12,6 @@ export interface RecapDelta { kind: 'toward' | 'away' | 'steady' | 'plain'; text
 
 const COUNT = ['', '', 'two ', 'three '];
 const lastTakes = (n: number) => 'your last ' + COUNT[n] + (n === 1 ? 'take' : 'takes');
-const hz = (value: number) => value.toFixed(1) + ' Hz';
 
 function change(current: number, average: number, more: string, less: string, same: string): RecapDelta {
   const delta = L.percentDelta(current, average)!;
@@ -27,15 +26,6 @@ function sameExercise(state: PracticeState): Records {
   const recap = state.lastSummary!;
   return state.practiceRecords.filter(record => (recap.exerciseId !== null && record.exercise_id === recap.exerciseId)
     || (record.exercise ?? null) === recap.exerciseTitle);
-}
-
-/** "New target: 185.3 Hz (was 180.0 Hz). …" when the latest earlier take differs from this one only in its Anchor. */
-function anchorStep(state: PracticeState): string | null {
-  const latest = sameExercise(state)[0], take = state.take;
-  const was = latest?.context?.target.anchor_hz, now = take?.target.anchor_hz;
-  if (!latest?.context || !take || was == null || now == null || Math.round(was * 10) === Math.round(now * 10)) return null;
-  if (contextKey(latest.context, false) !== contextKey(take, false)) return null;
-  return 'New target: ' + hz(now) + ' (was ' + hz(was) + '). This is the first take at this target.';
 }
 
 /** The time-in-band comparison, or the one line that says why there is none. */
@@ -53,8 +43,6 @@ function bandDelta(state: PracticeState, percentInTarget: number | null, takeExe
     ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band. The medians still stand."
     : "No pitch band is targeted, so there's no time in your band to compare.");
   if (state.practiceRecordsFailed) return plain("Couldn't load your recent takes to compare. The numbers above stand on their own.");
-  const step = anchorStep(state);
-  if (step) return plain(step);
   return plain(sameExercise(state).length
     ? 'No earlier take with the same setup yet. This one starts the comparison.'
     : "This one's your first for this exercise. Future takes will compare against it.");
