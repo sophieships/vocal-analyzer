@@ -111,7 +111,7 @@ def test_apply_patch_merges_surface_display_per_field() -> None:
 
     # Unknown field names fail loudly (the API's DTO already blocks them).
     with pytest.raises(ValueError, match="Unknown surface_display field"):
-        apply_patch(current, surface_display={"practice": {"gender_coding": "on"}})
+        apply_patch(current, surface_display={"practice": {"volume": "loud"}})
 
     # An invalid value still fails SurfaceDisplayPrefs validation.
     with pytest.raises(ValueError, match="feedback_mode"):
