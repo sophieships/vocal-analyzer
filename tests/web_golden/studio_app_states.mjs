@@ -44,18 +44,18 @@ async function uploadFollowsJobEvents() {
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Waiting for the analyzer to start…", []]]);
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Waiting for the analyzer to start…", []]]);
 
   // The engine's phase and message never reach the screen.
   sources[0].emit("progress", JSON.stringify({
     phase: "analyzing", fraction: 0.7, message: "Extracting pitch, formants, HNR...", filename: "take.wav",
   }));
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Analyzing the recording…", []]]);
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Analyzing the recording…", []]]);
 
   sources[0].emit("error", undefined);
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Connection interrupted. Reconnecting…", []]]);
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Connection interrupted. Reconnecting…", []]]);
   assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream");
 
   sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
@@ -91,7 +91,7 @@ async function jobFailureStatus() {
   await drain();
   sources[0].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed: ValueError: bad" }));
   await drain();
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take.wav",
+  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take",
     "The analysis failed. The recording is saved, so you can retry the analysis.", ["Try again", "Delete"]]],
     "a failed analysis names the take, the reason, Try again and Delete");
   assert.strictEqual(doc.activeElement.textContent, "Try again", "focus moves to Try again");
@@ -102,22 +102,44 @@ async function jobFailureStatus() {
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events", "/api/v1/jobs/up1/events"]);
   sources[1].emit("progress", JSON.stringify({ phase: "queued", fraction: 0, message: "queued", filename: "take.wav" }));
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Waiting for the analyzer to start…", []]],
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Waiting for the analyzer to start…", []]],
     "progress replaces the failure");
 
   sources[1].emit("error", JSON.stringify({ code: "INVALID_AUDIO", message: "Recording is empty and cannot be analyzed." }));
   await drain();
-  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take.wav",
+  assert.deepStrictEqual(notices(doc), [["error", "Couldn't finish take",
     "This recording cannot be analyzed. It may be empty, silent, shorter than one second, or in a format the analyzer cannot read.",
     ["Delete"]]], "a recording that cannot be analyzed offers Delete only");
   press("Delete");
   await drain();
   assert.deepStrictEqual(notices(doc), [], "Delete clears the notice");
-  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted take.wav", "Delete offers Undo");
+  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted take", "Delete offers Undo");
   await expireUndo();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/up1"), 1, "Delete removes the failed take");
 }
 
+
+// The upload's notices name the recording the way every surface does: the file name without
+// its audio extension, keeping the dots inside it. A save that fails says so by that name.
+async function uploadNoticesNameTheRecording() {
+  const server = new FakeServer(TWO);
+  let saves = 0;
+  server.handlers.push(async (method, path) => {
+    if (method !== "POST" || path !== "/api/v1/jobs") return undefined;
+    saves += 1;
+    return saves === 1 ? jsonResponse({ job_id: "up1" }) : operationError(500, "DATABASE_ERROR", "Database is locked");
+  });
+  const { window, doc } = await boot(server);
+  chooseFile(window, doc.getElementById("file-input"), "2026.05.28.read_aloud.flac");
+  await drain();
+  assert.deepStrictEqual(notices(doc),
+    [["progress", "Analyzing 2026.05.28.read_aloud", "Waiting for the analyzer to start…", []]]);
+
+  chooseFile(window, doc.getElementById("file-input"), "evening take.m4a");
+  await drain();
+  assert.deepStrictEqual(notices(doc).map((n) => n[1]), ["Couldn't save evening take"],
+    "a failed save names the recording without its extension");
+}
 
 // Opening a recording shows the skeleton until it loads; the reading then replaces it.
 async function readingLoads() {
@@ -226,6 +248,7 @@ async function readingWithoutAnalysis() {
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
+  "upload-notices-name-the-recording": uploadNoticesNameTheRecording,
   "reading-loads": readingLoads,
   "reading-missing-id": readingMissingId,
   "reading-load-fails": readingLoadFails,

@@ -14,6 +14,7 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_states.mjs"
 CASES = [
     "upload-follows-job-events",
     "job-failure-status",
+    "upload-notices-name-the-recording",
     "reading-loads",
     "reading-missing-id",
     "reading-load-fails",

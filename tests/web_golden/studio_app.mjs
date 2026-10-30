@@ -362,7 +362,7 @@ async function backClosesReport() {
   assert.strictEqual(window.location.hash, "#studio", "the upload drops the open session's link");
   assert.deepStrictEqual(openSessions(doc), [], "the upload closes the open session");
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"], "the upload's job is followed");
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take.wav", "Waiting for the analyzer to start…", []]],
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Waiting for the analyzer to start…", []]],
     "the upload is followed in a progress notice");
 }
 

@@ -5,6 +5,7 @@ import {lengthCapAsk} from '../length-cap-notice';
 import {confirmRuntimeDownload} from '../runtime-consent';
 import {uploadQueue} from '../upload-queue';
 import type {FailedJob} from '../job-rows';
+import {displayName} from '../recordings-format';
 import {errorMessage} from '../shared/dom-helpers';
 import {collectSettingsObject} from './realtime-config';
 import {jobProgressText, type studioNotices} from './studio-notices';
@@ -105,7 +106,8 @@ export function studioIntake(host: IntakeHost) {
     host.closeSession();
     host.navigate('studio');
 
-    notices.follow(file.name, 'Saving the recording…', {cancellable: false});
+    const name = displayName({filename: file.name});
+    notices.follow(name, 'Saving the recording…', {cancellable: false});
     host.clearReading();
 
     try {
@@ -114,11 +116,11 @@ export function studioIntake(host: IntakeHost) {
         notices.done();
         return;
       }
-      notices.follow(file.name, jobProgressText({phase: 'queued'}), {cancellable: host.cancellable});
+      notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable: host.cancellable});
       host.follow(data.job_id);
     } catch (err) {
       notices.done();
-      notices.problem('Couldn\'t save ' + file.name, errorMessage(err));
+      notices.problem('Couldn\'t save ' + name, errorMessage(err));
     }
   }
 
