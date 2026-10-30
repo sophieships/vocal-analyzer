@@ -89,14 +89,14 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   golden(c, 'saved-step');
 
   // Scored against 185.3 Hz: 240 frames on it and 160 at +519 cents centre the median, but 3 in 5
-  // within ±95 cents holds the target. The earlier take differs only in its anchor.
+  // within ±95 cents holds the target. The earlier take's anchor differs, so it is not comparable.
   await c.start();
   assert.equal(c.hooks.state.take.target.anchor_hz, 185.3);
   sing(c, [240, 0, true], [160, 519, false]);
   await c.stop('take-4');
   await reveal(c);
   assert.equal(decision(c), 'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
-  assert.deepEqual(deltas(c), ['New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.']);
+  assert.deepEqual(deltas(c), ['No earlier take with the same setup yet. This one starts the comparison.']);
   golden(c, 'hold-spread');
   await c.click(c.hooks.ui.saveBtn);
   await drain();

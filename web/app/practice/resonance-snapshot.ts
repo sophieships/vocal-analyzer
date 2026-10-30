@@ -36,8 +36,6 @@ const announcer = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } }
 const panel = el('div', { class: 'va-snapshot', children: [
   el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
   captionText, reasonText,
-  el('p', { class: 'va-snapshot__note',
-    text: 'Experimental reading: compare the same vowel at a similar pitch. The grey band shows how much the reading varied.' }),
   announcer,
 ] });
 
