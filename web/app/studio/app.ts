@@ -17,7 +17,6 @@ import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './lib
 import {shell} from '../shell';
 import {analyzed, sessionModel} from './session-model';
 import {prefs} from '../prefs';
-import {genderPrefs} from '../gender-prefs';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
@@ -440,7 +439,6 @@ export async function renderResultPayload(result: AnalysisReport) {
   timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
   showLibraryPage(false);
-  if (genderPrefs) await genderPrefs.ready();
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
   const renderWarnings: string[] = [];

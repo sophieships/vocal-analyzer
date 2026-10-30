@@ -24,16 +24,6 @@ const [p] = process.argv.slice(2);
 global.window = undefined;
 const L = require(require("path").resolve(p));
 
-function metrics(pitchClass, resClass) {
-  return [
-    { key: 'f0', classification: pitchClass },
-    { key: 'formant_dispersion', classification: resClass },
-  ];
-}
-
-assert.strictEqual(L.genderCodingOn(metrics('feminine', '')), true, 'one class => on');
-assert.strictEqual(L.genderCodingOn(metrics('', '')), false, 'no class => off');
-
 // familyOf / isLead: server-supplied family wins; otherwise the fallback map
 assert.strictEqual(L.familyOf({ key: 'f0', family: 'Pitch' }), 'Pitch');
 assert.strictEqual(L.familyOf({ key: 'formant_dispersion' }), 'Resonance', 'fallback by key');

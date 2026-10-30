@@ -1,7 +1,6 @@
 import type { AnalysisReport } from '../application/contracts';
 import type { TimelineData, TargetBandView } from '../application/generated';
-import { genderPrefs } from '../gender-prefs';
-import { resonanceUnit } from '../prefs';
+import { prefs, resonanceUnit } from '../prefs';
 import * as SL from '../settings-logic';
 import * as M from './timeline-math';
 import { strokeBandLaneEdges } from '../components/band-lane';
@@ -19,7 +18,7 @@ type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispC
  * RESONANCE (F1-F3 spacing in Hz, or the vocal-tract length it implies in cm
  * when Settings' resonance unit is cm). Each lane has a real axis in the
  * left margin; the pitch lane shades the person's band as a band lane
- * (components/band-lane.ts) whatever the gender coding. A thin waveform sits
+ * (components/band-lane.ts). A thin waveform sits
  * on top and the words at the bottom, the current word on the accent at 22 %;
  * a --text-1 playhead (triangle marker + line) tracks playback and the canvas
  * is click-to-seek. Colours come from timeline-palette.ts.
@@ -177,23 +176,6 @@ export class TimelineRenderer {
 
   onSeek(fn: (time: number) => void) { this._onSeek = fn; }
 
-  // Effective gender coding for the Studio axis: the shared resolver
-  // (per-surface override → global config). Unknown (resolver absent or
-  // /config unanswered) stays ON so the reference-edge ticks — the legacy
-  // behavior — hold until we know otherwise. Drives whether the Hz axis shows
-  // the gender band edges or neutral round numbers (#351).
-  _codingOn() {
-    var G = genderPrefs;
-    try {
-      var resolved = G && typeof G.effective === "function" ? G.effective("studio") : null;
-      return resolved !== false;
-    } catch (_e) {
-      // A throwing resolver must not kill the whole canvas paint — degrade to
-      // legacy-ON (reference-edge ticks), exactly as the "unknown" case does.
-      return true;
-    }
-  }
-
   _updateView() {
     if (this.zoomMode === "full" || this.duration <= this.PHRASE_SECONDS) {
       this.viewStart = 0;
@@ -247,8 +229,7 @@ export class TimelineRenderer {
       TL.pitch,
       this.extents.pitch,
       this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
-      false,
-      true
+      false
     );
     var dispRange = (this.ranges && this.ranges.formant_dispersion) || null;
     var cm = resonanceUnit() === "vtl_cm";
@@ -258,8 +239,7 @@ export class TimelineRenderer {
       TL.disp,
       cm ? this.extents.disp.map(function (v) { return SL.vtlCm(v)!; }) : this.extents.disp,
       null,
-      true,
-      false
+      true
     );
     this._drawWords(ctx, w);
     this._drawLaneLabels(ctx);
@@ -279,7 +259,7 @@ export class TimelineRenderer {
 
   // Which band a lane shades, and how the band annotation names it: the
   // person's resolved band (Settings overrides and every profile move it),
-  // with gender coding on or off; no band means no shading. Pure: node-tested.
+  // no band means no shading. Pure: node-tested.
   _laneBand(_range: ReferenceRange | null | undefined, targetBand: TargetBandView | null | undefined) {
     if (targetBand && targetBand.low != null && targetBand.high != null) {
       return { low: targetBand.low, high: targetBand.high, name: "target" };
@@ -288,7 +268,7 @@ export class TimelineRenderer {
     return null;
   }
 
-  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, extent: number[], band: (TargetBandView & {name: string}) | null, annotate: boolean, referenceAxis: boolean) {
+  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, extent: number[], band: (TargetBandView & {name: string}) | null, annotate: boolean) {
     if (!range) return;
     var x0 = this.plotX0;
     var bounds = M.laneBounds(extent, range, band)!;
@@ -306,18 +286,11 @@ export class TimelineRenderer {
       strokeBandLaneEdges(ctx, x0, w, yTop, yBot, TL.bandEdge);
     }
 
-    // Hz axis: gridlines + labels only where they fit — in the left margin
-    // (prototype), not floating over the contour. With gender coding ON the
-    // ticks are the reference band edges (band edges passed first so they win a
-    // collision — "165" beats the crowding "155", UX review V1); with it OFF
-    // they're neutral round numbers so the axis stops leaking the
-    // masculine/androgynous/feminine bands (#351). A lane whose contour is not
-    // judged against those bands (`referenceAxis` false) uses the range for the
-    // scale only and always gets the neutral ticks (#520).
-    // Pure: timeline-math.axisTicks.
-    var plan = M.axisTicks(range, lo, hi, referenceAxis && this._codingOn());
-    var ticks = plan.ticks;
-    var labels = M.layoutAxisLabels(plan.labelOrder, scaleY, 11);
+    // Hz axis: neutral round-number gridlines + labels only where they fit — in
+    // the left margin (prototype), not floating over the contour. The reference
+    // range sets the lane's scale only.
+    var ticks = M.niceTicks(lo, hi, 4);
+    var labels = M.layoutAxisLabels(ticks, scaleY, 11);
     ctx.font = "10px " + FONT;
     ctx.fillStyle = TL.axisText;
     ctx.textBaseline = "middle";
@@ -514,14 +487,9 @@ export class TimelineRenderer {
       refreshPalette();
       if (this.data) this.render();
     });
-    // A gender-coding flip (here, Settings, or another surface) swaps the Hz
-    // axis between reference-edge ticks and neutral round numbers — repaint so
-    // it applies without re-analyzing (#351). render() is cheap (no re-bucket).
-    // The subscription also hears every preferences change, so a resonance-unit
-    // flip redraws the resonance lane in Hz or cm the same way.
-    if (genderPrefs) {
-      genderPrefs.subscribe(() => { if (this.data) this.render(); });
-    }
+    // A resonance-unit flip (here, Settings, or another surface) redraws the
+    // resonance lane in Hz or cm without re-analyzing. render() is cheap (no re-bucket).
+    prefs.subscribe(() => { if (this.data) this.render(); });
   }
 }
 

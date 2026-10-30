@@ -66,7 +66,6 @@ test.describe('phone layout of every route', () => {
       actions: page => [
         button(page, 'Customize'),
         link(page, 'Change'),
-        ['Reference ranges switch', page.getByRole('switch', { name: 'Reference ranges on Home' })],
         ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
           [`${name} trend control`, page.locator('#home-view .va-trend').getByRole('button', { name, exact: true })]),
         ['trend compare link', page.locator('#home-view .va-trend__compare')],
@@ -113,7 +112,6 @@ test.describe('phone layout of every route', () => {
         ['seek bar', page.getByRole('slider', { name: 'Seek within recording' })],
         ['speed button', page.locator('#speed-btn')],
         button(page, 'Show everything'),
-        ['Reference ranges switch', page.getByRole('switch', { name: 'Reference ranges' })],
         ['Edit bands link', page.getByRole('link', { name: 'Edit bands' })],
       ],
     },

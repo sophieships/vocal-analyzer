@@ -5,7 +5,7 @@
 // phone layout of every route. Runs against the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
-import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, showHomeReferences, showReadingReferences, thirdScaleRevealProblems } from './phone-fold.mjs';
+import { homeFoldProblems, openFoldHome, openFoldReading, readingFoldProblems, thirdScaleRevealProblems } from './phone-fold.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
 import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
@@ -234,17 +234,13 @@ test.describe('the phone folds', () => {
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
   test.afterAll(async () => { await server?.close(); });
 
-  // Home's reference ranges start off (HOME.md); with them on, the provenance caption gains the
-  // honesty line.
-  for (const [name, viewport, references, overrun] of [
-    ['at 100 % with reference ranges off', INSTALLED, false, ''],
-    ['at 100 % with reference ranges on', INSTALLED, true, "The Next row's Start button ends 28 px under the tab bar"],
-    ['at 125 % zoom with reference ranges off', INSTALLED_125, false, "The Next row's Start button ends 191 px under the tab bar and standing 3 31 px"],
+  for (const [name, viewport, overrun] of [
+    ['at 100 %', INSTALLED, ''],
+    ['at 125 % zoom', INSTALLED_125, "The Next row's Start button ends 191 px under the tab bar and standing 3 31 px"],
   ]) {
     test(`Home installed ${name}: the three standings and the Next row's Start button end above the tab bar without scrolling`, async ({ page }) => {
       if (overrun) test.fail(true, overrun);
       await openFoldHome(page, server.url, viewport);
-      await showHomeReferences(page, references);
       expect(await homeFoldProblems(page)).toEqual([]);
     });
   }
@@ -270,24 +266,19 @@ test.describe('the phone folds', () => {
     });
   }
 
-  // On a phone the reference ranges draw inside the hero track and their words are in the honesty
-  // line, so turning them on moves none of the three scales.
-  for (const [name, viewport, references, overrun] of [
-    ['at 100 %', INSTALLED, 'off', ''],
-    ['at 100 %', INSTALLED, 'on', ''],
-    ['at 125 % zoom', INSTALLED_125, 'off', 'The second hero scale ends 101 px under the player and the third 230 px'],
+  for (const [name, viewport, overrun] of [
+    ['at 100 %', INSTALLED, ''],
+    ['at 125 % zoom', INSTALLED_125, 'The second hero scale ends 101 px under the player and the third 230 px'],
   ]) {
-    test(`the Studio reading installed ${name} with reference ranges ${references}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
+    test(`the Studio reading installed ${name}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
       if (overrun) test.fail(true, overrun);
       await openFoldReading(page, server.url, viewport);
-      await showReadingReferences(page, references === 'on');
       expect(await readingFoldProblems(page)).toEqual([]);
     });
   }
 
   test('the Studio reading in Safari at 100 % scrolls to reveal the third hero scale, and its bottom scroll padding is the player and the tab bar', async ({ page }) => {
     await openFoldReading(page, server.url, SAFARI);
-    await showReadingReferences(page, false);
     expect(await thirdScaleRevealProblems(page)).toEqual([]);
   });
 });

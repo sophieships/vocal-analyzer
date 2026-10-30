@@ -3,7 +3,7 @@ scenario-driven jsdom harness (``tests/web_golden/home_render.mjs``).
 
 The scenarios use the demo profile, 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST, with the served
 near margins 1 ST, 0.5 ST and 0.5 ST. jsdom applies no stylesheet, so the phone layout (the
-compact standing, the Next row, the footer switch) is checked in tests/e2e/phone-layout.spec.mjs.
+compact standing, the Next row) is checked in tests/e2e/phone-layout.spec.mjs.
 """
 
 from __future__ import annotations
@@ -149,7 +149,7 @@ def test_tracking_only_states_values_without_bands_or_coloured_deltas(
     assert _headline(dom) == "Your pitch was 223 Hz and your resonance 1129 Hz."
     hero = _hero(dom)
     assert "bs-band" not in hero
-    assert "va-provenance" in hero and "Bands from your" not in hero
+    assert "va-provenance" not in hero
     pitch = _standing(dom, "pitch")
     assert '<p class="va-delta va-delta--plain">' in pitch
     assert "<span>11 Hz higher than last time</span>" in pitch
@@ -201,67 +201,22 @@ def test_start_is_the_only_practice_action_in_homes_content(
     assert "Practice this" not in main and "Open practice" not in main
 
 
-def test_provenance_names_the_profile_and_reference_ranges_when_coding_is_on(
+def test_provenance_names_the_reference_profile_and_links_to_settings(
     rendered_scenarios: dict[str, str],
 ) -> None:
     hero = _hero(scenario_dom(rendered_scenarios, "home_standings_history.json"))
-    provenance = hero[hero.index('<div class="va-provenance">') :]
-    assert _text(provenance).startswith(
-        "Bands from your feminine reference profile. Change "
-        "The grey steps are reference ranges — an overlay you turned on, not a verdict. "
-        "Reference ranges"
-    )
+    start = hero.index('<div class="va-provenance">')
+    provenance = hero[start : hero.index("</div>", start)]
+    assert _text(provenance) == "Bands from your reference profile. Change"
     assert '<a class="va-link" href="#settings">Change</a>' in provenance
-    assert 'role="switch"' in provenance and 'aria-checked="true"' in provenance
-    # Reference steps under pitch and resonance only: masculine, androgynous, feminine.
-    assert _standing(hero, "pitch").count('class="bs-ref"') == 3
-    assert _standing(hero, "resonance").count('class="bs-ref"') == 3
-    assert "bs-underlay" not in _standing(hero, "expressiveness")
 
 
-def test_provenance_names_no_profile_when_coding_is_off(rendered_scenarios: dict[str, str]) -> None:
-    dom = scenario_dom(rendered_scenarios, "home_standings_all_inside.json")
-    provenance = _hero(dom)[_hero(dom).index('<div class="va-provenance">') :]
-    assert _text(provenance).startswith(
-        "Bands from your reference profile. Change Reference ranges"
-    )
-    assert "verdict" not in provenance
-    assert 'aria-checked="false"' in provenance
-    assert "bs-underlay" not in dom
-
-
-def test_the_reference_switch_also_sits_at_the_foot_of_home(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    dom = scenario_dom(rendered_scenarios, "home_standings_history.json")
-    foot = dom[dom.index("va-references--foot") :]
-    assert ">Reference ranges on Home</label>" in foot
-
-
-@pytest.mark.parametrize(
-    ("scenario", "caption"),
-    [
-        (
-            "home_first_visit.json",
-            "The range you're working toward for each, from your feminine reference profile. "
-            "Change profile",
-        ),
-        (
-            "home_first_visit_coding_off.json",
-            "The range you're working toward for each. Change profile",
-        ),
-    ],
-)
-def test_first_visit_previews_your_bands(
-    rendered_scenarios: dict[str, str],
-    scenario: str,
-    caption: str,
-) -> None:
-    hero = _hero(scenario_dom(rendered_scenarios, scenario))
+def test_first_visit_previews_your_bands(rendered_scenarios: dict[str, str]) -> None:
+    hero = _hero(scenario_dom(rendered_scenarios, "home_first_visit.json"))
     assert '<h2 class="va-empty__title">Start with one short recording.</h2>' in hero
     assert '<button class="va-btn va-btn--primary" type="button">Record a reading</button>' in hero
     assert '<h2 class="va-headline__bands">Your bands</h2>' in hero
-    assert caption in _text(hero)
+    assert "The range you're working toward for each. Change profile" in _text(hero)
     assert hero.count('class="va-standing"') == 3
     assert hero.count('class="bs-band"') == 3
     assert "bs-dot" not in hero and "va-delta" not in hero

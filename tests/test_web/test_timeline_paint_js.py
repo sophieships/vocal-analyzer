@@ -22,8 +22,6 @@ global.window = {
   devicePixelRatio: 1, addEventListener: function () {},
 };
 const { TimelineRenderer } = require(process.cwd() + "/web/app/studio/timeline.ts");
-const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
-const originalEffective = genderPrefs.effective;
 
 function noop() {}
 const measureText = (text) => ({ width: String(text).length * 6 });
@@ -32,8 +30,7 @@ const measureText = (text) => ({ width: String(text).length * 6 });
 // 1.5 s sits in "harbour" (1.2-1.9 s): that word's box is the background with
 // --accent-fill at 22 % over it and its text in --text-1; "the" keeps the
 // --surface-2 box and --text-2 text. The playhead is a 2 px --text-1 line.
-// With gender coding off the pitch lane still shades the person's band.
-genderPrefs.effective = () => false;
+// The pitch lane shades the person's band.
 const painted = [];
 const paintCtx = new Proxy({}, {
   get: (_t, name) => (name === 'measureText'
@@ -101,9 +98,8 @@ assert.strictEqual(textFills.the, '#b4b1bc', 'other words are in --text-2');
 assert.deepStrictEqual(playheadStrokes, [['#f1eff4', 2]], 'the playhead is a 2 px --text-1 line');
 assert.ok(
   pitchLaneFills.includes('rgba(255,255,255,0.09)'),
-  `with gender coding off the pitch lane still shades the band in --band-lane: ${pitchLaneFills}`
+  `the pitch lane shades the band in --band-lane: ${pitchLaneFills}`
 );
-genderPrefs.effective = originalEffective;
 
 console.log('OK');
 """

@@ -39,7 +39,7 @@ def _require_dom_runtime() -> None:
         pytest.skip(message)
 
     if shutil.which("node") is None:
-        _skip_or_fail("node is required for the Studio gender-pill DOM test")
+        _skip_or_fail("node is required for the Studio DOM tests")
     if not (WEB_GOLDEN_NODE_MODULES / "jsdom").exists():
         _skip_or_fail(
             "tests/web_golden/node_modules/jsdom is missing — "
@@ -52,7 +52,7 @@ def _require_dom_runtime() -> None:
 # (their require.cache entries are dropped), so studio.ts's subscriptions, last
 # rendered take and docs links, and the prefs stubs a scenario installs, never
 # leak into the next one. A scenario installs its stubs before loading studio.ts,
-# which subscribes to prefs and gender-prefs at load. The window is closed after
+# which subscribes to prefs at load. The window is closed after
 # each scenario. argv[2] maps the scenarios to run to their input.
 _STUDIO_HARNESS = r"""
 const { JSDOM } = require('jsdom');
@@ -89,12 +89,6 @@ function freshWindow() {
 
 const load = (name) => require(path.join(appDir, name));
 
-// Gender coding held on and unchanging, so it never triggers its own re-render.
-function genderCodingOn() {
-  Object.assign(load('gender-prefs.ts').genderPrefs,
-    { effective: () => true, subscribe: () => () => {} });
-}
-
 const metric = (key, label, value, unit) => ({
   key, label, category: 'primary', value, unit,
   formatted_value: value + ' ' + unit, classification: 'feminine',
@@ -103,7 +97,6 @@ const metric = (key, label, value, unit) => ({
 
 // Renders each named report and records what the caller's probe reads from the page.
 function renderReports(window, reports, probe) {
-  genderCodingOn();
   const {studio} = load('studio/studio.ts');
   const out = {};
   for (const [name, reportPath] of Object.entries(reports)) {
@@ -156,7 +149,6 @@ const SCENARIOS = {
       subscribe: (fn) => { prefsSubs.push(fn); return () => {}; },
     });
     const firePrefs = () => prefsSubs.slice().forEach((fn) => fn());
-    genderCodingOn();
     const {studio} = load('studio/studio.ts');
 
     studio.render({
@@ -186,7 +178,6 @@ const SCENARIOS = {
   // guide's links and opens each Explain sheet; reports each patch-bay cell's
   // explanation text and links.
   readMore(window) {
-    genderCodingOn();
     const {studio} = load('studio/studio.ts');
     const explained = (key, label, family) => ({
       key, label, family, category: 'secondary', value: 1, unit: 'Hz',
@@ -249,34 +240,17 @@ const SCENARIOS = {
     });
   },
 
-  // Renders the demo profile's take (pitch inside, resonance near, expressiveness out) with a
-  // recording genderPrefs stub, reads the top of the reading, turns Reference ranges off and
-  // reads it again, and reports how the .reveal blocks settle. Runs after the other scenarios:
+  // Renders the demo profile's take (pitch inside, resonance near, expressiveness out), reads the
+  // top of the reading and reports how the .reveal blocks settle. Runs after the other scenarios:
   // its wait for the reveal timeout also covers the timeouts they left on their closed windows.
   reading(window) {
-    const {genderPrefs} = load('gender-prefs.ts');
-    // effective() serves the current flag; setSurface() records the write, flips the flag and
-    // notifies (the optimistic-update contract of gender-prefs.ts).
-    const state = { on: true };
-    const calls = [];
-    const subscribers = [];
-    Object.assign(genderPrefs, {
-      effective: () => state.on,
-      setSurface: (surface, mode) => {
-        calls.push([surface, mode]);
-        state.on = mode === 'on';
-        subscribers.forEach((fn) => fn());
-        return Promise.resolve();
-      },
-      subscribe: (fn) => subscribers.push(fn),
-    });
     const {studio} = load('studio/studio.ts');
     studio.setRecording({ name: 'Harbour reading', caption: '15 Oct, 0:24' });
     studio.render(DEMO_TAKE);
 
     const doc = window.document;
     const top = doc.getElementById('studio-top');
-    const view = () => ({
+    const view = {
       title: top.querySelector('h1')?.textContent ?? null,
       headline: top.querySelector('.va-reading__headline')?.textContent ?? null,
       provenance: top.querySelector('[data-block="report-profile"]')?.textContent ?? null,
@@ -286,32 +260,20 @@ const SCENARIOS = {
         value: hero.querySelector('.bs-value').textContent,
         status: hero.querySelector('.va-status-pill')?.textContent ?? null,
         edges: [...hero.querySelectorAll('.bs-edge')].map((edge) => edge.textContent),
-        underlay: [...hero.querySelectorAll('.bs-ref')].map((ref) => ref.textContent),
         explain: hero.querySelector('button.va-explain')?.getAttribute('aria-label') ?? null,
       })),
-      switchChecked: top.querySelector('.va-reading__references .va-switch')
-        ?.getAttribute('aria-checked') ?? null,
-      caption: top.querySelector('.va-reading__references .va-caption')?.textContent ?? null,
-    });
+    };
     const reveals = (id) => doc.querySelectorAll('#' + id + ' .reveal').length;
     const bayRevealsBeforeTimeout = reveals('studio-bays');
-    const viewOn = view();
-
-    const toggle = top.querySelector('.va-reading__references .va-switch');
-    toggle.focus();
-    toggle.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
-    const viewOff = view();
-    const focusKept = doc.activeElement === top.querySelector('.va-reading__references .va-switch');
 
     return new Promise((resolve) => setTimeout(() => resolve({
-      calls, viewOn, viewOff, focusKept, bayRevealsBeforeTimeout,
+      view, bayRevealsBeforeTimeout,
       revealsAfterTimeout: reveals('studio-top') + reveals('studio-bays'),
     }), 950));
   },
 
   // A take whose pitch is low confidence: what its hero shows and what its Explain sheet lists.
   lowConfidence(window) {
-    genderCodingOn();
     const {studio} = load('studio/studio.ts');
     const take = JSON.parse(JSON.stringify(DEMO_TAKE));
     const f0 = take.metrics.find((m) => m.key === 'f0');
@@ -337,7 +299,6 @@ const SCENARIOS = {
   // The "Everything measured" card: its sentence and buttons, and which families are open after
   // pressing Pitch, then Show everything, then Show everything again.
   measured(window) {
-    genderCodingOn();
     const {studio} = load('studio/studio.ts');
     studio.render(DEMO_TAKE);
     const doc = window.document;

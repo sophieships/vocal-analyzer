@@ -30,8 +30,7 @@ global.window = {
 };
 const { TimelineRenderer } = require(require("path").resolve(p));
 const palette = require(process.cwd() + "/web/app/studio/timeline-palette.ts");
-const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
-const originalEffective = genderPrefs.effective;
+const { prefs } = require(process.cwd() + "/web/app/prefs.ts");
 
 function noop() {}
 // 9px monospace: about 5.4 px per character.
@@ -174,8 +173,7 @@ assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samp
 // The resonance lane paints: its contour rides the dispersion range's scale and
 // its axis reads as neutral round numbers, because the reference bands set the
 // scale only and never judge this estimator (#520). Render into a recording
-// context (gender coding resolves ON here — no resolver is installed) and read
-// back what landed in the lane.
+// context and read back what landed in the lane.
 const drawn = [];
 const recordingCtx = new Proxy({}, {
   get: (_t, name) => (name === 'measureText'
@@ -314,18 +312,6 @@ for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
   }
 }
 
-// _codingOn: the axis follows the shared gender-coding resolver. Unknown
-// (resolver absent or /config unanswered) stays ON so the reference-edge ticks
-// hold; an explicit off flips to neutral round-number ticks (#351).
-assert.strictEqual(tr._codingOn(), true, 'no resolver -> on (legacy)');
-genderPrefs.effective = () => false;
-assert.strictEqual(tr._codingOn(), false, 'resolver off -> off');
-genderPrefs.effective = () => null;
-assert.strictEqual(tr._codingOn(), true, 'resolver unknown -> on');
-genderPrefs.effective = () => true;
-assert.strictEqual(tr._codingOn(), true, 'resolver on -> on');
-genderPrefs.effective = originalEffective;
-
 // hexToRgba: hex tokens (short + long) convert; anything else returns null so
 // refreshPalette keeps the fallback instead of feeding canvas a bad colour.
 const hexToRgba = palette.hexToRgba;
@@ -409,11 +395,11 @@ assert.strictEqual(renderCalls, 1, 'the frame repaints exactly once');
 resizeHandler();
 assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
 
-// A gender-coding flip repaints the canvas WITHOUT re-analyzing (#351): the
-// renderer subscribes to gender-prefs.ts at construction and calls render() on
-// notify (render() is cheap — no re-bucket). Capture that subscriber by
-// replacing genderPrefs.subscribe, then fire it.
-let genderCb = null;
+// A preferences change (a resonance-unit flip) repaints the canvas WITHOUT
+// re-analyzing: the renderer subscribes to prefs.ts at construction and calls
+// render() on notify (render() is cheap — no re-bucket). Capture that
+// subscriber by replacing prefs.subscribe, then fire it.
+let prefsCb = null;
 const prevWindowG = global.window;
 global.window = {
   devicePixelRatio: 1,
@@ -421,25 +407,25 @@ global.window = {
   addEventListener: noop,
 
 };
-const originalSubscribe = genderPrefs.subscribe;
-genderPrefs.subscribe = (fn) => { genderCb = fn; };
-const trGender = new TimelineRenderer({
+const originalSubscribe = prefs.subscribe;
+prefs.subscribe = (fn) => { prefsCb = fn; };
+const trPrefs = new TimelineRenderer({
   getContext: () => ctxStub,
   getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
   addEventListener: noop,
   style: {},
 });
 global.window = prevWindowG;
-genderPrefs.subscribe = originalSubscribe;
-assert.strictEqual(typeof genderCb, 'function', 'renderer subscribes to gender-coding changes');
-let genderRenders = 0;
-trGender.render = () => { genderRenders += 1; };
-trGender.data = null;
-genderCb();
-assert.strictEqual(genderRenders, 0, 'a gender flip before any take loads does not paint');
-trGender.data = { duration: 1 };
-genderCb();
-assert.strictEqual(genderRenders, 1, 'a gender-coding flip repaints the loaded take');
+prefs.subscribe = originalSubscribe;
+assert.strictEqual(typeof prefsCb, 'function', 'renderer subscribes to preference changes');
+let prefsRenders = 0;
+trPrefs.render = () => { prefsRenders += 1; };
+trPrefs.data = null;
+prefsCb();
+assert.strictEqual(prefsRenders, 0, 'a preference change before any take loads does not paint');
+trPrefs.data = { duration: 1 };
+prefsCb();
+assert.strictEqual(prefsRenders, 1, 'a preference change repaints the loaded take');
 
 console.log('OK');
 """

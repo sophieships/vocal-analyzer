@@ -5,9 +5,8 @@ import * as F from './recordings-format';
 import { CHANNELS } from './home-channels';
 import { el, errorMessage } from './shared/dom-helpers';
 import { skeleton } from './components/skeleton';
-import { genderPrefs } from './gender-prefs';
 import { loadHomeExtras, type HomeExtras } from './home/extras';
-import { headlineBlock, referencesSwitch, type ProfileInfo } from './home/headline';
+import { headlineBlock } from './home/headline';
 import { nextCard } from './home/next-card';
 import { standings } from './home/standings';
 import { patchJob, recordingsSection } from './home/recordings';
@@ -41,7 +40,7 @@ interface HomeState {
   progressView: {field: string | null; range: TrendRange}; editing: boolean;
   draftLayout: D.Block[]; catalog: Contracts['Catalog']['surfaces'][number] | null;
   layoutSaveError: string | null;
-  plan: Plan | null; profile: ProfileInfo | null;
+  plan: Plan | null;
 }
 interface HomeContext {state: HomeState; upload: typeof uploadFiles; editing: boolean}
 interface Offerable extends D.OfferableBlock {label: string; fields: string[]}
@@ -54,17 +53,14 @@ const view = document.getElementById('home-view')!;
 function standingsInput(ctx: HomeContext) {
   return {
     sessions: ctx.state.sessions, targets: ctx.state.targets, nearMargins: ctx.state.nearMargins,
-    resonanceUnit: ctx.state.resonanceUnit, underlay: homeCodingOn() && ctx.state.profile ? ctx.state.profile.references : null,
+    resonanceUnit: ctx.state.resonanceUnit,
   };
 }
-
-function homeCodingOn() { return genderPrefs.effective("home") === true; }
 
 // With no recording loaded because the list failed, Home is not a first visit: the list says so.
 function renderHeadline(_block: D.Block, ctx: HomeContext) {
   if (ctx.state.listFailed && !ctx.state.sessions.length) return null;
-  return headlineBlock({ ...standingsInput(ctx), profile: ctx.state.profile, codingOn: homeCodingOn(),
-    customize: enterEdit });
+  return headlineBlock({ ...standingsInput(ctx), customize: enterEdit });
 }
 
 // "Extra metric" (Customize "Add"): one more standing under the three, for its chosen field.
@@ -456,8 +452,8 @@ var state: HomeState = {
   editing: false, draftLayout: [], catalog: null,
   // Last failed layout save, shown in the edit toolbar until the next attempt.
   layoutSaveError: null,
-  // The session plan the Next card offers, and the goal profile's name and reference ranges.
-  plan: null, profile: null,
+  // The session plan the Next card offers.
+  plan: null,
 };
 
 function syncHomePrefs(prefsState: Preferences | null) {
@@ -674,7 +670,6 @@ function paint() {
   var onBar = active && active.closest(".va-undo") ? active : null;
   var held = !!onBar && onBar.closest(".va-undo")!.hasAttribute("data-held");
   registry.renderLayout(main, currentLayout(), ctx());
-  if (state.sessions.length) main.appendChild(referencesSwitch(homeCodingOn(), "foot"));
   if (onBar && onBar.isConnected && document.activeElement !== onBar) {
     if (held) onBar.focus(); else pendingDeletes.focusUndo();
   }
@@ -715,7 +710,6 @@ function dataSig() {
     JSON.stringify(state.targets),
     JSON.stringify(state.similarityTrajectory),
     JSON.stringify(state.plan),
-    JSON.stringify(state.profile),
   ].join("|");
 }
 
@@ -1151,8 +1145,7 @@ function onPrefsChange() {
   syncHomePrefs(P && P.get ? P.get() : null);
   if (isHomeActive()) render();
 }
-// Covers the preferences store and the global gender-coding default.
-genderPrefs.subscribe(onPrefsChange);
+P.subscribe(onPrefsChange);
 
 // reload() is the coalesced refresh(): BOTH lists reload together (a
 // practice row's linked/analyzing state derives from sessions AND practice
