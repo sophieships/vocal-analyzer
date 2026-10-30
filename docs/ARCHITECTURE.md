@@ -299,7 +299,7 @@ Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a
 hash routes (`#home`, `#analyze` for Studio, `#practice`, `#settings`) plus a developer
 benchmark view. Pure logic lives in `*-logic.ts` and `*-math.ts` modules tested without a
 DOM; rendering uses `createElement` and `textContent`, never raw-HTML setters. Styling is
-Tailwind v4 compiled to the committed `web/static/dist/app.css`.
+Tailwind v4, compiled by `make web-build`.
 
 The UI calls one `ApplicationOperations` interface (`web/app/application/`), chosen at build
 time by `VITE_APPLICATION_MODE`:

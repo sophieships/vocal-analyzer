@@ -14,8 +14,7 @@ needs fixing.
 - pytest isolates its own data directories. Any other process that must not touch the
   user's real sessions (a script, an ad-hoc server, a subagent) needs
   `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` pointed at a temp directory.
-- The CSS bundle is committed. After editing `web/ui-src/`, run `make css` and commit
-  the rebuilt bundle.
+- `make web-build` compiles the CSS bundle from `web/ui-src/`; it is a build output and never committed.
 - A benchmark suite runs for several minutes; start it in the background and resume on
   its completion notification.
 

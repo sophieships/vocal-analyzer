@@ -132,22 +132,22 @@ served bundle at `/dist/app.css`, hence `../fonts/`.
 
 ## Build
 
-The bundle `src/vocal_analyzer/web/static/dist/app.css` is **committed**; it is
-compiled from `web/ui-src/input.css`, which imports the other stylesheets in
-`web/ui-src/`, by the Tailwind v4 CLI.
+The bundle `src/vocal_analyzer/web/static/dist/app.css` is a build output,
+ignored by git. The Tailwind v4 CLI compiles it from `web/ui-src/input.css`,
+which imports the other stylesheets in `web/ui-src/`, and Vite then includes it
+in the served build.
 
-- `make css` (`npm run css`) — rebuild the bundle. **Run it after editing
-  any file in `web/ui-src/` or `tokens.css` and commit the rebuilt bundle.**
-- `make css-check` — rebuild the bundle with the lockfile-pinned Tailwind CLI
-  and fail if the committed CSS differs. CI runs this drift check.
-- `make css-watch` — rebuild on change (dev loop).
-- `make css-auto` — rebuild only if the toolchain is installed (used by `make
-  up`); otherwise the committed bundle is served as-is.
+- `make web-build` (`npm run build`) — compile the CSS bundle, then run Vite.
+  Every build of the front end runs this script: the wheel build
+  (`scripts/hatch_build.py`), the Docker frontend stage, the Pages release
+  workflow and `make service-install`.
+- `make css-watch` — recompile the CSS bundle on change while `make web-dev`
+  serves it.
 - `make web-install` — install Vite, TypeScript, the Tailwind CLI, and fonts; `make fonts` — re-copy
   the woff2 files.
 
-CI fails when the committed `dist/app.css` is stale, so contributors can run
-`make css-check` before pushing to exercise the same drift check locally.
+A server started from a source checkout refuses a build made before a change to
+any file in `web/ui-src/`; the error names `make web-build`.
 
 ## Where the UI differs from the prototypes
 
