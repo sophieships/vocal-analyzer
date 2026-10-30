@@ -154,7 +154,6 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           encodeURIComponent(runIds.join(',')) + (entryId ? '&entry_id=' + segment(entryId) : ''),
         'BenchmarkPayload',
       ),
-    getCatalog: () => json('/ui/catalog', 'Catalog'),
     getConfig: () => json('/config', 'AppConfig', { cache: 'no-store' }),
     updateConfig: (update) =>
       json('/config', 'AppConfig', body(validate('ConfigUpdate', update), 'PUT')),

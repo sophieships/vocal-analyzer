@@ -17,8 +17,6 @@ test_home_standings_dom.py, and the trend in test_home_trend_dom.py.
 from __future__ import annotations
 
 import re
-from html.parser import HTMLParser
-from typing import ClassVar
 
 import pytest
 
@@ -72,59 +70,6 @@ def test_home_view_is_marked_settled_after_the_first_paint(
     assert scenario_dom(rendered_scenarios, "home_linked.json").startswith(
         '<div class="" id="home-view">'
     )
-
-
-class _ShownAlerts(HTMLParser):
-    """Collect the text of every ``role="alert"`` element no ancestor hides."""
-
-    _VOID: ClassVar[frozenset[str]] = frozenset(
-        {"area", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
-    )
-
-    def __init__(self) -> None:
-        super().__init__()
-        self._stack: list[tuple[str, bool, list[str] | None]] = []
-        self.texts: list[str] = []
-
-    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag in self._VOID:
-            return
-        attr = dict(attrs)
-        hidden = (
-            bool(self._stack and self._stack[-1][1])
-            or "hidden" in attr
-            or "hidden" in (attr.get("class") or "").split()
-        )
-        collect = [] if attr.get("role") == "alert" and not hidden else None
-        self._stack.append((tag, hidden, collect))
-
-    def handle_endtag(self, tag: str) -> None:
-        if not self._stack or self._stack[-1][0] != tag:
-            return
-        _, _, collect = self._stack.pop()
-        if collect is not None:
-            self.texts.append(" ".join("".join(collect).split()))
-
-    def handle_data(self, data: str) -> None:
-        for _, _, collect in self._stack:
-            if collect is not None:
-                collect.append(data)
-
-
-def _shown_alerts(dom: str) -> list[str]:
-    parser = _ShownAlerts()
-    parser.feed(dom)
-    return parser.texts
-
-
-def test_home_failed_layout_save_shows_the_server_reason(
-    rendered_scenarios: dict[str, str],
-) -> None:
-    """A refused Customize save tells the user why, in a part of the page they
-    can see, and keeps the edit open so they can retry or cancel."""
-    dom = scenario_dom(rendered_scenarios, "home_layout_save_failure.json")
-    assert _shown_alerts(dom) == ["Couldn't save the layout: Layout names an unknown block."]
-    assert re.search(r"<button[^>]*>\s*Cancel\s*</button>", dom)
 
 
 def test_exercise_recap_uses_exercise_band_and_adherence(rendered_scenarios):

@@ -39,7 +39,6 @@ export interface BrowserApplication extends ApplicationOperations {
 }
 const defaults = {
   config: validate('AppConfig', catalogData.config),
-  catalog: validate('Catalog', catalogData.catalog),
   profiles: validate('Profiles', catalogData.profiles),
   preferences: validate('Preferences', catalogData.preferences),
   // Keyed by goal profile: with no saved sessions the library differs only by the goal's direction.
@@ -154,7 +153,6 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     return {snapshot, value: {...structuredClone(defaults.preferences), ...snapshot.value}};
   }
   const operations: BrowserApplication = {
-    async getCatalog() { return structuredClone(defaults.catalog); },
     async getProfiles() { return structuredClone(defaults.profiles); },
     async getConfig() {
       const ctx = await contextForUse();

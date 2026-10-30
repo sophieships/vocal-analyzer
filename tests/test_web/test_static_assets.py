@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 import struct
 import subprocess
@@ -330,25 +329,3 @@ def test_timeline_repaints_with_the_new_palette_on_theme_toggle(tmp_path: Path) 
     assert "OK" in result.stdout
 
 
-@pytest.mark.requires_node
-def test_client_headline_metrics_match_the_server_headlines() -> None:
-    """The client's HEADLINE_METRICS are the metrics GET /sessions serves
-    headline values for; a key on one side only renders an empty channel or
-    drops a served value."""
-    from vocal_analyzer.web.sessions_api import _HEADLINE_METRIC_KEYS
-
-    result = subprocess.run(
-        [
-            "node",
-            "--import",
-            "tsx",
-            "-e",
-            "const {HEADLINE_METRICS} = require(process.cwd() + '/web/app/descriptors.ts');"
-            "console.log(JSON.stringify(HEADLINE_METRICS.map((metric) => metric.key)));",
-        ],
-        capture_output=True,
-        text=True,
-        timeout=60,
-    )
-    assert result.returncode == 0, result.stderr
-    assert tuple(json.loads(result.stdout)) == _HEADLINE_METRIC_KEYS

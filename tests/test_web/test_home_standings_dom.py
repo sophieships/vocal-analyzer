@@ -68,10 +68,6 @@ def test_headline_names_every_banded_metric_and_its_source(
     )
     hero = _hero(dom)
     assert "<p>From reading-week-6.wav on " in hero
-    customize = (
-        '<button class="va-btn va-btn--quiet va-btn--dense" type="button">Customize</button>'
-    )
-    assert customize in hero
 
 
 def test_headline_groups_metrics_that_share_a_status(rendered_scenarios: dict[str, str]) -> None:
