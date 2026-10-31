@@ -2,6 +2,8 @@
 
 Built on `DESIGN.md` (Session 0). Canvas: "Vocal Analyzer — Practice" (Claude Design), 75 artboards: 27 phone screens and 9 desktop screens, each in dark and light, plus three parts (live gauge, phone transport, Practice tab bar). The running Guide screen is a live prototype: a simulated voice at 20 Hz, a feedback chip that cycles Guide, Glance and Blind, and press-and-hold to peek in Glance.
 
+PRACTICE-SCREENS.md (31 Oct 2026) describes the screens on the 29 Oct 2026 frames and supersedes the notes below where they place the aside, the target line, the Mic picker and the Metric chip: they moved into the picker, the pitch gauge, the transport and Take settings.
+
 Revision 1 (same day) came from the critique pass. Its changes are folded into the decisions below and summarised at the end.
 
 ## Decisions
@@ -28,7 +30,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
     - The chosen rating is shown raised (surface.2, 2 px text.1 ring), not filled ink.
     - Discard of a take that was never saved or downloaded asks first, in the Confirm sheet: "Keep it" keeps the take and "Discard the take" deletes it.
 12. **Guided sessions.** The header becomes a stepper with five static segments: done in ink, current in text.3, upcoming in surface.2. Nothing fills with time while you speak; the time is the text "0:48 of 2:00". Tapping the stepper opens the session sheet, which has a per-stage feedback mode and "Switch to free practice". Carryover forces Blind and shows a locked "Blind for this stage" chip. Saving or discarding a take advances. Session complete lists each stage as saved or discarded, with no scores. Done markers are neutral (surface.2 circle with a text.1 check), never filled ink.
-13. **Blind gives, it doesn't withhold.** It opens with "Just you and your ear." and "Listen the way a friend would hear you. Easy and unhurried is enough." Below that is a "Listen for" card ("Where the sound sits, and whether it feels easy"), or the exercise's line or prompt. There is no second level bar; the transport's input level and "Recording" are enough. Carryover reads "This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."
+13. **Blind gives, it doesn't withhold.** It opens with "Just you and your ear." and "Listen to yourself without the numbers. Easy and unhurried is enough." (since 31 Oct 2026) Below that is a "Listen for" card ("Where the sound sits, and whether it feels easy"), or the exercise's line or prompt. There is no second level bar; the transport's input level and "Recording" are enough. Carryover reads "This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."
 
 ## Contour exercises
 
@@ -56,7 +58,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 - **Icons** (Lucide): lock, check, chevron-down, x, eye, mic-off, plug.
 - **Token**: `--scrim` behind sheets: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light.
 - **Recap and interruption action bar**: two buttons, Discard (secondary) and the recovering action (primary), in place of the tab bar. While a take is in progress, from Start until the recap is saved or discarded, the sidebar on wider screens stays collapsed (DESIGN-SHELL.md §6).
-- **Live gauge parts** (the canvas's names in brackets; README.md lists the shipped classes):
+- **Live gauge parts** (the canvas's names in brackets; PRACTICE-SCREENS.md lists the shipped classes):
   - The bed, `--gauge-bed`: light theme only (`g-bed`).
   - The edge to reach, `.lg-target`: 4 px, near/out ink (`g-target`).
   - The status pill, `.va-status-pill` with `data-status="in|near|out"` (`.pr-status.pr-in/near/out`).
