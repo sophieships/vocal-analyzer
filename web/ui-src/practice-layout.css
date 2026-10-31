@@ -78,6 +78,15 @@
   }
   /* Take settings (practice/take-settings.ts): the title with Close, then each section's label
      in text.1 and its control, with a line under it where the section has one. */
+  /* Your mark's panel sits flush left under its label like the other sections. */
+  .va-take-settings .va-snapshot {
+    justify-items: start;
+    margin-top: 0;
+    text-align: start;
+  }
+  .va-take-settings .va-snapshot__actions {
+    justify-content: flex-start;
+  }
   .va-take-settings__head {
     display: flex;
     align-items: center;
