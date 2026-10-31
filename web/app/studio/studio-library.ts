@@ -11,6 +11,7 @@ import {segmented} from '../components/segmented';
 import {skeleton} from '../components/skeleton';
 import type * as J from '../job-rows';
 import {pendingDeletes} from '../pending-deletes';
+import {runtimeUsableWithoutAsking} from '../runtime-consent';
 import * as F from '../recordings-format';
 import {el} from '../shared/dom-helpers';
 import {uploadQueue} from '../upload-queue';
@@ -27,15 +28,13 @@ import {createSelectMode} from './studio-select';
  * search with Select, the All / Recordings / Practice filter, and the rows under week headings
  * with every row state; Select mode and the delete prompts are studio-select.ts. It reports
  * opening, deleting, retrying, cancelling and comparing to app.ts, which owns the reading at
- * #recordings/<id>. From 1024 px, where the list is the reading's rail, a list with nothing open
- * opens its latest recording and the URL carries it.
+ * #recordings/<id>.
  */
 
 export interface LibraryCallbacks {
   onSelect?: (id: string) => void;
   /** Opens the latest recording in place of #recordings, without a history entry. */
   onOpenLatest?: (id: string) => void;
-  /** Deletes the prompt confirmed, at once. */
   onDelete?: (ids: string[]) => void;
   onCompare?: (a: string, b: string) => void;
   onReanalyze?: (id: string) => void;
@@ -116,14 +115,13 @@ function focusAfterDelete(at: number) {
 }
 
 const wideEnough = () => !!window.matchMedia?.('(min-width: 1024px)').matches;
+const nothingOpen = () => { const r = parseRoute(); return state.loaded && r.route === 'recordings' && !r.arg && wideEnough(); };
 
-// From 1024 px a list with nothing open opens its latest recording (LIBRARY.md); the URL
-// is replaced, so Back never lands on the empty state.
+// From 1024 px a list with nothing open opens its latest recording (LIBRARY.md); the URL is
+// replaced, so Back never lands on the empty state. Without the analyzer nothing opens by itself.
 function openLatest() {
-  const route = parseRoute();
-  if (!state.loaded || route.route !== 'recordings' || route.arg || !wideEnough()) return;
-  const id = L.latestId(state.sessions);
-  if (id) state.callbacks.onOpenLatest?.(id);
+  const id = nothingOpen() ? L.latestId(state.sessions) : null;
+  if (id) void runtimeUsableWithoutAsking().then(ok => { if (ok && nothingOpen()) state.callbacks.onOpenLatest?.(id); });
 }
 
 // Notices only for news no visible row carries: the list failing to load, a failure scrolled
