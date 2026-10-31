@@ -17,7 +17,7 @@ import type { EditHooks, TranscriptRows } from './transcript-rows';
 
 type EditedTranscript = Contracts['EditedTranscript'];
 
-export const PROMPT = {
+const PROMPT = {
   title: 'Use your words for the analysis?',
   body: 'When you finish editing, the measurements that depend on the words (per-vowel formants, the in-band share per phrase, '
     + 'the sibilant check) can run again with your transcript. The audio stays as it is.',
