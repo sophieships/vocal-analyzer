@@ -130,6 +130,16 @@
       grid-template-columns: 2fr 1fr;
     }
   }
+  /* Both gauges on a phone held upright share one screen with the transport: the pitch plot is
+     shorter and the resonance plot a strip, as the 29 Oct 2026 frames draw them. */
+  @media (max-width: 639px) and (orientation: portrait) {
+    .va-practice__gauges[data-both] .va-gauge[data-metric="pitch"] .lg-plot {
+      height: clamp(6rem, 24vh, 14rem);
+    }
+    .va-practice__gauges[data-both] .va-gauge[data-metric="resonance"] .lg-plot {
+      height: clamp(3.5rem, 10vh, 6rem);
+    }
+  }
   /* The blocks under the stage: the session context and the exercise modules' blocks. The block
      takes no space while none of them shows. */
   .va-practice__extras {
