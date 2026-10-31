@@ -324,6 +324,12 @@
   .va-gauge[data-metric="resonance"] .lg-placeholder {
     font-size: 1.5rem;
   }
+  /* The placeholder draws three thin dashes: a regular weight, the gaps a little tighter than
+     the font's spaces. Its line box is the number's (the same size and line height). */
+  .lg-placeholder {
+    font-weight: 400;
+    letter-spacing: -0.08em;
+  }
   .va-gauge[data-metric="pitch"] .lg-unit {
     font-size: 1.5rem;
     font-weight: 600;
