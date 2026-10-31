@@ -46,6 +46,7 @@ export function buildTransportControls(surface: PracticeSurface) {
     if (!state.running && !state.starting && !state.finishing && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
   } });
   phoneLayout?.addEventListener("change", () => syncTransportStatus(surface));
+  syncTransportStatus(surface);
   // While a take runs the exercise is a label (it cannot change mid-take) and feedback is a chip.
   ui.feedbackChip = choiceChip({ title: "Feedback", options: FEEDBACK_CHOICES, value: "guide", onChange: surface.fading.setFeedbackMode });
   ui.runningHeader = runningHeader(ui.feedbackChip);
