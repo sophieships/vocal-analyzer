@@ -141,7 +141,10 @@ export const STATES = [
     } },
   { surface: 'Recordings', name: 'recordings-edit', title: 'Recordings — Edit words, a row open',
     async run(page, { origin }) {
-      await editRow(page, origin, 'Keep as text');
+      // A word typed in, so the row shows "Was:" and Restore original at every width (an earlier
+      // width's recordings-edited scene stored the same word).
+      const words = (await editRow(page, origin, 'Keep as text')).getByRole('textbox', { name: 'Words', ...exact });
+      await words.fill(`${(await words.inputValue()).replace(/ too$/, '')} too`);
       return 'viewport';
     } },
   { surface: 'Recordings', name: 'recordings-edited', title: 'Recordings — an edited row with its chip',
