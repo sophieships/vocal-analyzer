@@ -10,8 +10,12 @@ The timing rule: a word the person left as Whisper wrote it keeps Whisper's star
 ``changed`` false. A run of changed words (replaced, inserted or deleted, found by a word-level
 diff of the texts) takes the time span of the Whisper words it replaces, and its words share
 that span in proportion to their character counts, with ``changed`` true. A run that replaces
-no Whisper word takes a zero-length span at the end of the word before it, or at the start of
-the first word when it opens the recording. Forced alignment (#1236) will replace this rule.
+no Whisper word (an insertion) is placed by the words' hints (``PlacedWord``): consecutive words
+with the same hint share that span by character count, a word without a hint joining the group
+before it (or the first group), and each span is clamped to the gap between the Whisper words
+on either side of the insertion. An insertion with no hints takes a zero-length span at the end
+of the word before it, or at the start of the first word when it opens the recording. Words
+the diff matches ignore their hints. Forced alignment (#1236) will replace this rule.
 
 This module is in the browser runtime's bundle, so both builds time words with this code.
 """
@@ -40,6 +44,20 @@ class TimedWord:
     text: str
     start: float
     end: float
+
+
+@dataclass(frozen=True)
+class PlacedWord:
+    """One of the person's words as they typed it, with an optional placement hint: the span
+    in seconds of the row they typed it into. Only an inserted word reads the hint."""
+
+    text: str
+    start: float | None = None
+    end: float | None = None
+
+    @property
+    def hint(self) -> tuple[float, float] | None:
+        return None if self.start is None or self.end is None else (self.start, self.end)
 
 
 @dataclass(frozen=True)
@@ -134,16 +152,22 @@ class EditedTranscript:
 
 
 def time_edited_words(
-    whisper_words: Sequence[TimedWord], texts: Sequence[str]
+    whisper_words: Sequence[TimedWord], typed: Sequence[str | PlacedWord]
 ) -> tuple[EditedWord, ...]:
-    """Time the person's word ``texts`` against ``whisper_words`` (the module's rule).
+    """Time the person's words ``typed`` against ``whisper_words`` (the module's rule); a plain
+    string is a word without a hint.
 
     Whisper's texts are compared without their surrounding whitespace. Raises ``ValueError``
-    when a text is empty or holds whitespace, since each text is one word.
+    when a text is empty or holds whitespace, since each text is one word, or when a hint is
+    not a pair of finite seconds with start <= end.
     """
-    for text in texts:
-        if not text or any(character.isspace() for character in text):
+    placed = [PlacedWord(word) if isinstance(word, str) else word for word in typed]
+    for word in placed:
+        if not word.text or any(character.isspace() for character in word.text):
             raise ValueError("each word must be non-empty text without spaces")
+        if not _valid_hint(word):
+            raise ValueError("a word's start and end must both be finite seconds, start <= end")
+    texts = [word.text for word in placed]
     matcher = SequenceMatcher(
         None, [word.text.strip() for word in whisper_words], list(texts), autojunk=False
     )
@@ -154,6 +178,8 @@ def time_edited_words(
                 EditedWord(text, word.start, word.end, False)
                 for text, word in zip(texts[j1:j2], whisper_words[i1:i2], strict=True)
             )
+        elif i2 == i1 and any(word.hint for word in placed[j1:j2]):
+            timed.extend(_placed(placed[j1:j2], _gap(whisper_words, i1)))
         elif j2 > j1:
             start, end = _replaced_span(whisper_words, i1, i2)
             timed.extend(_spread(texts[j1:j2], start, end))
@@ -162,16 +188,17 @@ def time_edited_words(
 
 def edit_transcript(
     whisper_words: Sequence[TimedWord],
-    texts: Sequence[str],
+    typed: Sequence[str | PlacedWord],
     *,
     edited_at: str,
     consumed_by: TranscriptConsumer | None = None,
 ) -> EditedTranscript:
-    """The edited transcript holding the person's ``texts`` timed against ``whisper_words``."""
+    """The edited transcript holding the person's words ``typed`` timed against
+    ``whisper_words``."""
     return EditedTranscript(
         edited_at=edited_at,
         whisper_words=tuple(whisper_words),
-        words=time_edited_words(whisper_words, texts),
+        words=time_edited_words(whisper_words, typed),
         consumed_by=consumed_by,
     )
 
@@ -184,6 +211,41 @@ def _replaced_span(words: Sequence[TimedWord], i1: int, i2: int) -> tuple[float,
     if words:
         return words[0].start, words[0].start
     return 0.0, 0.0
+
+
+def _valid_hint(word: PlacedWord) -> bool:
+    if word.hint is None:
+        return word.start is None and word.end is None
+    start, end = word.hint
+    return math.isfinite(start) and math.isfinite(end) and start <= end
+
+
+def _gap(words: Sequence[TimedWord], i: int) -> tuple[float, float]:
+    """The time between the Whisper words either side of an insertion before ``words[i]``."""
+    return (
+        words[i - 1].end if i > 0 else -math.inf,
+        words[i].start if i < len(words) else math.inf,
+    )
+
+
+def _placed(run: Sequence[PlacedWord], gap: tuple[float, float]) -> list[EditedWord]:
+    """An insertion run with hints: each group of words sharing a hint spreads over it."""
+    groups: list[tuple[tuple[float, float], list[str]]] = []
+    leading: list[str] = []
+    for word in run:
+        if word.hint is not None and (not groups or groups[-1][0] != word.hint):
+            groups.append((word.hint, [*leading, word.text]))
+            leading = []
+        elif groups:
+            groups[-1][1].append(word.text)
+        else:
+            leading.append(word.text)
+    low, high = gap
+    timed: list[EditedWord] = []
+    for (start, end), texts in groups:
+        start = min(max(start, low), high)
+        timed.extend(_spread(texts, start, min(max(end, start), high)))
+    return timed
 
 
 def _spread(texts: Sequence[str], start: float, end: float) -> list[EditedWord]:

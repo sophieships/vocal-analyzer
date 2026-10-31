@@ -7,6 +7,7 @@ import pytest
 from vocal_analyzer.models.edited_transcript import (
     EditedTranscript,
     EditedWord,
+    PlacedWord,
     TimedWord,
     TranscriptConsumer,
     edit_transcript,
@@ -87,6 +88,77 @@ def test_when_every_word_changes_the_run_spans_the_whole_transcript():
         EditedWord("bb", 0.4, 1.2, True),
         EditedWord("c", 1.2, 1.6, True),
     )
+
+
+# Whisper heard "so" before a "No words" row from 0:30 to 0:48 and "then" after it.
+AROUND_GAP = (TimedWord("so", 28.0, 30.0), TimedWord("then", 48.0, 49.0))
+
+
+def test_words_typed_into_a_gap_share_the_rows_span_by_character_count():
+    typed = ["so", PlacedWord("hello", 30.0, 48.0), PlacedWord("there", 30.0, 48.0), "then"]
+
+    assert time_edited_words(AROUND_GAP, typed) == (
+        EditedWord("so", 28.0, 30.0, False),
+        EditedWord("hello", 30.0, 39.0, True),
+        EditedWord("there", 39.0, 48.0, True),
+        EditedWord("then", 48.0, 49.0, False),
+    )
+
+
+def test_a_hint_reaching_into_a_kept_word_is_clamped_to_the_gap():
+    typed = ["so", PlacedWord("hello", 25.0, 40.0), PlacedWord("there", 25.0, 40.0), "then"]
+
+    assert time_edited_words(AROUND_GAP, typed)[1:3] == (
+        EditedWord("hello", 30.0, 35.0, True),
+        EditedWord("there", 35.0, 40.0, True),
+    )
+
+
+def test_an_unhinted_word_opening_an_insertion_joins_the_first_hinted_words():
+    typed = ["so", "oh", PlacedWord("hello", 30.0, 48.0), "then"]
+
+    # "oh" (2) and "hello" (5) share 18 s: 30 + 18 * 2 / 7 = 35.143.
+    assert time_edited_words(AROUND_GAP, typed)[1:3] == (
+        EditedWord("oh", 30.0, 35.143, True),
+        EditedWord("hello", 35.143, 48.0, True),
+    )
+
+
+def test_a_recording_without_whisper_words_takes_each_rows_span():
+    typed = [PlacedWord("hi", 10.0, 12.0), PlacedWord("there", 10.0, 12.0),
+             PlacedWord("again", 20.0, 25.0)]
+
+    # "hi" (2) and "there" (5) share 2 s: 10 + 2 * 2 / 7 = 10.571.
+    assert time_edited_words((), typed) == (
+        EditedWord("hi", 10.0, 10.571, True),
+        EditedWord("there", 10.571, 12.0, True),
+        EditedWord("again", 20.0, 25.0, True),
+    )
+
+
+def test_matched_and_replacing_words_ignore_their_hints():
+    typed = [PlacedWord("the", 5.0, 6.0), PlacedWord("big", 9.0, 9.5), "fox"]
+
+    assert time_edited_words(WHISPER, typed) == (
+        EditedWord("the", 0.0, 0.2, False),
+        EditedWord("big", 0.2, 1.0, True),
+        EditedWord("fox", 1.2, 1.6, False),
+    )
+
+
+@pytest.mark.parametrize(
+    "word",
+    [
+        PlacedWord("red", 1.0, None),
+        PlacedWord("red", None, 1.0),
+        PlacedWord("red", 1.1, 1.0),
+        PlacedWord("red", float("nan"), 1.0),
+        PlacedWord("red", 1.0, float("inf")),
+    ],
+)
+def test_a_hint_must_be_a_finite_ordered_pair(word):
+    with pytest.raises(ValueError, match="start and end"):
+        time_edited_words(WHISPER, ["the", "quick", word, "fox"])
 
 
 @pytest.mark.parametrize("text", ["", "two words", "tab\there"])
