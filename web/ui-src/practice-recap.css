@@ -1,6 +1,6 @@
 /*
- * Practice's recap (PRACTICE.md decision 11; PRACTICE-SCREENS.md §Recap): the take's line, the
- * Take player with its Waveform, the Rating, the numbers as a Standing, Deltas and Stat
+ * Practice's recap (PRACTICE.md decision 11; PRACTICE-SCREENS.md §Recap): the card with the take's
+ * line, the Take player with its Waveform, the Rating, the numbers as a Standing, Deltas and Stat
  * cells, Pitch through the take, and the transport's recap state with Discard and Save.
  * Imported by input.css into the same `components` layer.
  */
@@ -16,8 +16,18 @@
   .va-recap__numbers:focus {
     outline: none;
   }
-  /* From 640 px the transport carries the take's line. */
+  /* The exercise picker gives way to the recap; the card starts with the player. */
+  .va-practice[data-recap] .va-exercise-picker {
+    display: none;
+  }
+  /* From 640 px the recap is a card, and the transport carries the take's line. */
   @media (min-width: 640px) {
+    .va-recap {
+      padding: var(--space-6);
+      border: 1px solid var(--va-line);
+      border-radius: var(--radius-card);
+      background: var(--surface-1);
+    }
     .va-recap__take {
       display: none;
     }

@@ -146,7 +146,6 @@ test.describe('phone layout of every route', () => {
         button(page, 'Skip to the numbers'),
         button(page, 'Discard'),
         button(page, 'Save and analyze'),
-        ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
       ],
       // Save grows with its label, and at 200% text, where Discard and Save cannot share a row,
       // the row wraps (#968).

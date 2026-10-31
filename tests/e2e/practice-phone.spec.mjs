@@ -74,11 +74,11 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
-  // The transport holds only the recap's action bar.
+  // The transport holds only the recap's action bar, and the exercise picker waits for the next take.
   await expect(transportButtons(page)).toHaveCount(0);
   const actions = page.getByRole('group', { name: 'The finished take' });
   await expect(actions.getByRole('button')).toHaveText(['Discard', 'Save and analyze']);
-  await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeHidden();
 });
 
 test('Tab moves through Practice in the order the controls appear on screen', async ({ browserName, page }) => {
