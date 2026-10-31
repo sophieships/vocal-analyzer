@@ -45,6 +45,29 @@ def test_player_shows_time_and_routes_its_controls(observed: dict[str, Any]) -> 
     assert case["calls"] == ["toggle", "speed", "seek 13.4"]
 
 
+def test_player_scrub_draws_the_peak_envelope_and_marks_the_played_bars(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["waveformScrub"]
+    assert case["bars"] == 160
+    # 6 s of 24 s: a quarter of 160 bars.
+    assert case["played"] == 40
+    # Levels are scaled to the loudest peak: the 0.5 peak fills the 40-unit height, 0.25 half of it.
+    assert case["tallest"] == 40
+    assert case["quiet"] == 20
+    assert case["wave"] is True
+    # Without peaks the scrub is the plain rail again.
+    assert case["afterClear"] == {"bars": 0, "wave": False}
+
+
+def test_player_of_label_joins_the_times_only_with_audio(observed: dict[str, Any]) -> None:
+    case = observed["ofLabel"]
+    assert case["before"] is True
+    assert case["withAudio"] is False
+    assert case["text"] == "of"
+    assert case["order"] == ["play", "now", "of", "scrub", "total", "speed"]
+
+
 def test_transport_only_player_has_no_page_ids(observed: dict[str, Any]) -> None:
     case = observed["transportOnly"]
     assert case["ids"] == []

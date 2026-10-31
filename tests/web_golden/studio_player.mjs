@@ -104,6 +104,34 @@ const cases = {
       buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
     };
   },
+  waveformScrub() {
+    // The scrub drawn from the timeline's peak envelope: 320 samples, loudest 0.5 in the middle,
+    // reach 160 bars; at 6 s of 24 s the first quarter of the bars is played.
+    const { doc, modules } = fresh();
+    const ui = mountPlayer(modules, doc, []);
+    ui.setAudio(true);
+    const peaks = Array.from({ length: 320 }, (_, i) => (i === 160 ? -0.5 : 0.25));
+    ui.setWaveform(peaks);
+    ui.setTime(6, 24);
+    const bars = [...ui.root.querySelectorAll(".va-player__scrub .va-waveform__bar")];
+    const drawn = { bars: bars.length, played: bars.filter((b) => b.hasAttribute("data-played")).length,
+      tallest: Math.max(...bars.map((b) => Number(b.getAttribute("height")))),
+      quiet: Number(bars[0].getAttribute("height")),
+      wave: doc.getElementById("scrub").hasAttribute("data-wave") };
+    ui.setWaveform(null);
+    return { ...drawn, afterClear: { bars: ui.root.querySelectorAll(".va-waveform__bar").length,
+      wave: doc.getElementById("scrub").hasAttribute("data-wave") } };
+  },
+  ofLabel() {
+    // "of" joins the times on a phone's play bar ("3:50 of 5:40"); it is hidden without audio.
+    const { doc, modules } = fresh();
+    const ui = mountPlayer(modules, doc, []);
+    const of = () => ui.root.querySelector(".va-player__of");
+    const before = of().hidden;
+    ui.setAudio(true);
+    return { before, withAudio: of().hidden, text: of().textContent,
+      order: [...ui.root.children].map((n) => n.className.replace("va-player__", "")) };
+  },
   transportOnly() {
     // Compare's transport: no page ids that would clash with the reading's player.
     const { doc, modules } = fresh();

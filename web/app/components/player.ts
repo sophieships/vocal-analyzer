@@ -1,8 +1,9 @@
 import { el, setText } from '../shared/dom-helpers';
 import { icon } from './icons';
+import { waveform } from './waveform';
 
 interface PlayerProps {
-  /** Formats a time in seconds for the times row ("0:08"). */
+  /** Formats a time in seconds for the times ("0:08"). */
   clock(seconds: number): string;
   /** The time a key press on the scrub moves to, or null when the key does not seek. */
   keyTime(key: string, shift: boolean, current: number, duration: number): number | null;
@@ -13,13 +14,18 @@ interface PlayerProps {
   ids?: boolean;
 }
 
-// Player (STUDIO.md, Player): Play, the scrub with the times under it, and the speed. From 640 px
-// it is the reading's Transport card; below that the stylesheet docks it above the tab bar as
-// the 69 px strip.
+/** The transport's waveform bars. */
+const WAVE_BARS = 160;
+
+// Player (RECORDINGS-COMPONENTS.md, Play bar): Play, the elapsed time, the scrub, the total and the
+// speed. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
+// the recording's Waveform once setWaveform has its peaks; below that the stylesheet docks it above
+// the tab bar as the 44 px play bar, "3:50 of 5:40" with the scrub as a 2 px progress line on its edge.
 export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
   let duration = 0;
+  let wave: ReturnType<typeof waveform> | null = null;
   const id = (name: string) => (props.ids ? { id: name } : {});
   const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
     on: { click: () => { if (available) props.onToggle(); } } });
@@ -27,8 +33,9 @@ export function player(props: PlayerProps) {
   const knob = el('span', { class: 'va-player__knob' });
   const scrub = el('div', { class: 'va-player__scrub', attrs: { ...id('scrub'), role: 'slider', tabindex: '0',
     'aria-label': 'Seek within recording', 'aria-valuemin': '0' },
-  children: [el('span', { class: 'va-player__rail', children: [fill, knob] })] });
+  children: [el('span', { class: 'va-player__rail', children: [fill] }), knob] });
   const now = el('span', { class: 'va-player__now' });
+  const of = el('span', { class: 'va-player__of', text: 'of' });
   const total = el('span', { class: 'va-player__total' });
   const speed = el('button', { class: 'va-player__speed', text: '1×',
     attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
@@ -57,7 +64,7 @@ export function player(props: PlayerProps) {
   });
 
   function setPlaying(playing: boolean) {
-    play.replaceChildren(icon(playing ? 'pause' : 'play', 22));
+    play.replaceChildren(icon(playing ? 'pause' : 'play', 20));
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
   function setTime(seconds: number, length: number) {
@@ -66,6 +73,7 @@ export function player(props: PlayerProps) {
     const pct = (duration > 0 ? Math.max(0, Math.min(1, current / duration)) * 100 : 0).toFixed(2) + '%';
     fill.style.width = pct;
     knob.style.left = pct;
+    wave?.setProgress(duration > 0 ? current / duration : 0);
     scrub.setAttribute('aria-valuemax', String(Math.round(duration)));
     scrub.setAttribute('aria-valuenow', String(Math.round(current)));
     scrub.setAttribute('aria-valuetext', props.clock(current) + ' of ' + props.clock(duration));
@@ -77,6 +85,7 @@ export function player(props: PlayerProps) {
     available = on;
     play.disabled = !on;
     speed.disabled = !on;
+    of.hidden = !on;
     scrub.setAttribute('aria-disabled', on ? 'false' : 'true');
     setPlaying(false);
     if (on) setTime(current, duration);
@@ -87,11 +96,8 @@ export function player(props: PlayerProps) {
   }
   setAudio(false);
 
-  const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' }, children: [
-    play,
-    el('div', { class: 'va-player__actions', children: [speed] }),
-    el('div', { class: 'va-player__track', children: [scrub, el('div', { class: 'va-player__times', children: [now, total] })] }),
-  ] });
+  const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' },
+    children: [play, now, of, scrub, total, speed] });
   return {
     root,
     /** Space on the page plays or pauses, as Play does. */
@@ -99,6 +105,18 @@ export function player(props: PlayerProps) {
     setPlaying,
     setTime,
     setAudio,
+    /** Draws the scrub as the recording's peak envelope (the timeline's waveform samples); null keeps the plain rail. */
+    setWaveform(peaks: readonly number[] | null) {
+      wave?.root.remove();
+      wave = null;
+      const loudest = peaks?.length ? Math.max(...peaks.map(Math.abs)) : 0;
+      if (peaks && loudest > 0) {
+        wave = waveform(peaks.map(peak => Math.abs(peak) / loudest), WAVE_BARS);
+        scrub.insertBefore(wave.root, knob);
+        wave.setProgress(duration > 0 ? current / duration : 0);
+      }
+      scrub.toggleAttribute('data-wave', wave !== null);
+    },
     setSpeed(rate: number) {
       setText(speed, rate + '×');
       speed.setAttribute('aria-label', 'Playback speed ' + rate + '×');
