@@ -22,7 +22,6 @@ from typing import Any, cast
 
 from vocal_analyzer import config as config_file
 from vocal_analyzer.config import UserConfig, load_config, save_config
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage import restore_journal
@@ -37,6 +36,7 @@ from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web import preferences as preferences_file
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
+from vocal_analyzer.web.backup_config import restored_config
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -225,45 +225,6 @@ def _speaker(value: object, what: str) -> SessionEmbedding:
         raise _bad(f"The backup has an unreadable speaker vector for {what}.") from exc
 
 
-def _config(current: UserConfig, value: object) -> tuple[UserConfig, list[str]]:
-    """The scalar settings with the backup's values put in where this build accepts them."""
-    if not isinstance(value, dict):
-        return current, []
-    config, changed = current, []
-
-    def attempt(name: str, **fields: Any) -> None:
-        nonlocal config
-        try:
-            candidate = replace(config, **fields)
-        except (TypeError, ValueError):
-            logger.info("Backup restore keeps %s: this build does not accept %r.", name, fields)
-            return
-        if candidate != config:
-            config = candidate
-            changed.append(name)
-
-    profile = value.get("goal_profile")
-    if value.get("goal_profile_chosen") is True and profile in BUILTIN_PROFILES:
-        origin = value.get("goal_profile_origin")
-        attempt(
-            "goal_profile",
-            goal_profile=profile,
-            goal_profile_chosen=True,
-            goal_profile_origin=origin,
-        )
-    if isinstance(value.get("show_classification"), bool):
-        attempt("show_classification", show_classification=value["show_classification"])
-    analysis = value.get("analysis_settings")
-    if isinstance(analysis, dict):
-        floor, ceiling = analysis.get("pitch_floor"), analysis.get("pitch_ceiling")
-        if isinstance(floor, int | float) and isinstance(ceiling, int | float):
-            attempt("pitch_range", pitch_floor=float(floor), pitch_ceiling=float(ceiling))
-        for name in ("formant_mode", "sibilant_method"):
-            if isinstance(analysis.get(name), str):
-                attempt(name, **{name: analysis[name]})
-    return config, changed
-
-
 def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
     """Check every row of ``archive`` and work out the restore; raises ``ArchiveError``."""
     manifest, plan = archive.manifest, RestorePlan(archive)
@@ -331,7 +292,7 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
     ]
     plan.preferences = backup_prefs if plan.replaced else None
     current = load_config()
-    config, changed = _config(current, settings.get("app-config"))
+    config, changed = restored_config(current, settings.get("app-config"))
     plan.config = config if changed else None
     plan.replaced += [f"settings.{name}" for name in changed]
     return plan
