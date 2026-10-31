@@ -30,6 +30,7 @@ import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
+import {createSessionDeletes} from './session-deletes';
 import {showLegacyGoalNotice} from '../goal-notice';
 
 function element<T extends HTMLElement>(id: string): T {
@@ -47,7 +48,7 @@ let studioLoadGeneration = 0;
 const noticeSlot = element<HTMLElement>('studio-notices');
 const notices = studioNotices(noticeSlot, {
   retry: (jobId, name) => { void retryErroredJob(jobId, name); },
-  remove: (jobId, name) => deleteSession(jobId, {errored: true, name}),
+  remove: (jobId, name) => deletes.deferred(jobId, {errored: true, name}),
   async cancel() {
     if (!currentJobId) return;
     notices.setCancelBusy(true);
@@ -129,7 +130,7 @@ async function loadSession(sessionId: string) {
   showRecording(data);
   const result = data.result;
   if (!result) {
-    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deleteSession(sessionId, {name})));
+    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deletes.deferred(sessionId, {name})));
     return;
   }
   reportStandIn.show(null);
@@ -214,40 +215,6 @@ function closeSession() {
   }
 }
 
-// The delete is deferred behind the undo bar (pending-deletes.ts), which stands
-// in the row's place; the open reading closes, and the delete is sent when the
-// bar expires. Undo brings the row back and reopens the reading.
-function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: string}) {
-  const wasOpen = currentSessionId === sessionId;
-  const label = studioLibrary.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');
-  pendingDeletes.defer({
-    keys: ['session:' + sessionId],
-    label,
-    inRow: studioLibrary.undoInRow(sessionId),
-    hide() {
-      if (wasOpen) closeSession();
-      if (compare.involves(sessionId)) {
-        comparison.exit();
-        closeSession();
-      }
-      studioLibrary.removeLocal(sessionId);
-      pendingDeletes.focusUndo();
-    },
-    commit: () => application.deleteSession(sessionId),
-    restore() {
-      void studioLibrary.refresh().then(() => {
-        if (wasOpen) openSession(sessionId);
-        pendingDeletes.focusRowAt(studioLibrary.rows(), studioLibrary.indexOf(sessionId));
-      });
-    },
-    committed() { studioLibrary.refresh(); },
-    failed(err) {
-      console.warn('Session delete failed:', err);
-      notices.problem('Couldn\'t delete ' + label, errorMessage(err));
-    },
-  });
-}
-
 // Try again on a failed job, through the shared retry path (upload-queue.ts).
 async function retryErroredJob(jobId: string, known = 'the recording') {
   let outcome;
@@ -282,7 +249,12 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
+    onOpenLatest: (sessionId) => {
+      window.history.replaceState(null, '', '#recordings/' + sessionId);
+      applyRoute('recordings', sessionId); // replaceState fires no hashchange
+    },
+    onDelete: (sessionIds) => void deletes.now(sessionIds),
+    onReanalyze: (sessionId) => void rerunSession(sessionId),
     onRetry: (jobId) => retryErroredJob(jobId),
     onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
@@ -317,9 +289,14 @@ const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   close() {
     window.history.replaceState(null, '', '#recordings');
     applyRoute('recordings', null); // replaceState fires no hashchange
-    studioLibrary.focusCompare();
+    studioLibrary.leaveCompare();
   },
   rerun: (sessionId, then) => void rerunSession(sessionId, then),
+});
+const deletes = createSessionDeletes({
+  application, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
+  isOpen: (sessionId) => currentSessionId === sessionId,
+  compareInvolves: (sessionId) => compare.involves(sessionId), exitCompare: () => comparison.exit(),
 });
 
 function isEventCurrent(jobId: string, eventState: {generation: number}) {
@@ -587,7 +564,7 @@ export const app = {
 };
 
 studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,
-  remove() { if (currentSessionId) deleteSession(currentSessionId); },
+  remove() { if (currentSessionId) deletes.deferred(currentSessionId); },
   reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);

@@ -238,6 +238,28 @@
   .va-confirm__actions .va-btn {
     flex: 1 1 10rem;
   }
+  /* The delete prompts (Confirm delete): a centred dialog over the scrim from 640 px. */
+  @media (min-width: 640px) {
+    .va-sheet--dialog {
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      left: 50%;
+      width: min(440px, calc(100% - 2 * var(--gutter)));
+      transform: translate(-50%, -50%);
+      border-radius: var(--radius-control);
+      animation: none;
+    }
+    .va-sheet--dialog .va-sheet__handle {
+      display: none;
+    }
+    .va-sheet--dialog .va-confirm__actions {
+      justify-content: flex-end;
+    }
+    .va-sheet--dialog .va-confirm__actions .va-btn {
+      flex: 0 0 auto;
+    }
+  }
 
   /* — ⋯ action sheet — */
   .va-menu {

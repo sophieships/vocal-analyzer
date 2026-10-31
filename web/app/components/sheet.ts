@@ -10,6 +10,8 @@ interface SheetProps {
   initialFocus?: HTMLElement;
   /** A modifier class for the panel, e.g. "va-confirm". */
   className?: string;
+  /** False keeps the sheet off the opener from 640 px (a centred dialog, styled by the caller's class). */
+  anchored?: boolean;
   onClose?(): void;
 }
 
@@ -49,7 +51,7 @@ export function openSheet(props: SheetProps): { panel: HTMLElement; close(): voi
       (stops[next] || panel).focus();
     }
   }
-  anchor(panel, props.opener);
+  if (props.anchored !== false) anchor(panel, props.opener);
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(layer);
   unanchorIfClipped(panel);
