@@ -17,7 +17,7 @@ const repeat = (value: number | null, count: number) => Array<number | null>(cou
 
 test('a trace with two gaps draws three runs, the last one sample long', () => {
   // Eight samples on a 400 px plot keep one point each, 50 px apart. The domain runs from the band's
-  // 165 (under the trace's 5th percentile, 182) to its 255 (over the 95th, 218), padded by 9 Hz each
+  // 165 (under the trace's lowest, 180) to its 255 (over its highest, 220), padded by 9 Hz each
   // side: 156 to 264 Hz, so 200 Hz sits at 100 − 44 / 108 × 100 = 59.3 of the plot's 100 units.
   const lane = recapLane([200, 210, null, null, 190, 180, null, 220], band, 4, 400)!;
   assert.equal(lane.querySelector('.va-recap__lane-trace')!.getAttribute('d'),

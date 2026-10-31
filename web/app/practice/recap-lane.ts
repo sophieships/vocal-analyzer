@@ -54,9 +54,9 @@ export function lanePoints(trace: ReadonlyArray<number | null>, width: number): 
   return Array.from({ length: buckets + 1 }, (_, k) => (k < buckets ? values[k] ?? null : null));
 }
 
-/** The plot's pitch range: the band and the trace's 5th to 95th percentile, padded 10 % each side. */
+/** The plot's pitch range: the band and every value of the trace, padded 10 % each side. */
 export function laneDomain(values: number[], band: L.Band | null) {
-  let low = L.percentile(values, 0.05)!, high = L.percentile(values, 0.95)!;
+  let low = Math.min(...values), high = Math.max(...values);
   if (band) { low = Math.min(low, band.low); high = Math.max(high, band.high); }
   // A held tone with no band still gets a plot 10 Hz tall.
   if (high - low < 1) { low -= 5; high += 5; }
