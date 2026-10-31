@@ -1,12 +1,24 @@
 // Editing the reading's words in the installed app (TRANSCRIPT-EDITING.md): a row's words
 // are changed and kept as text, the row reads "Edited", and Re-analyze then asks the server to
-// analyze with the edited words. The installed app runs from this checkout (installed-app.mjs)
-// with SPEECH_REPORT restored as take-1; the browser build cannot edit words yet. The flow does
-// not depend on the engine, so it runs in Chromium only, which also keeps the installed build to
-// one.
+// analyze with the edited words. At desktop width an open row takes its own height in the
+// transcript's scrolling window, and storing it leaves the transcript where it was on the screen. The installed app
+// runs from this checkout (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long
+// transcript as take-2; the browser build cannot edit words yet. The flow does not depend on the
+// engine, so it runs in Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import { reportBackup } from './seed.mjs';
+import { SPEECH_REPORT, backupFile } from './seed.mjs';
+
+// SPEECH_REPORT's one phrase twelve times, 4 s apart: twelve rows, more than the window shows.
+function longReport() {
+  const report = structuredClone(SPEECH_REPORT);
+  const words = report.transcript.segments;
+  report.transcript.segments = Array.from({ length: 12 }, (_, n) => words.map(word => (
+    { ...word, start: word.start + 4 * n, end: word.end + 4 * n }))).flat();
+  report.transcript.full_text = report.transcript.segments.map(word => word.text).join(' ');
+  report.timeline.duration = 48;
+  return report;
+}
 
 let app;
 
@@ -14,8 +26,10 @@ test.beforeAll(async ({ browserName, request }) => {
   test.skip(browserName !== 'chromium', 'Editing the words works the same in every engine');
   test.setTimeout(240_000);
   app = await startInstalledApp();
+  const take = (n, result) => ({ id: `take-${n}`, filename: `take-${n}.wav`, label: null,
+    timestamp: `2026-10-0${n}T10:00:00.000Z`, has_audio: true, result });
   const restored = await request.post(`${app.origin}/api/v1/backup/restore`,
-    { multipart: { file: reportBackup(['2026-10-01T10:00:00.000Z']) } });
+    { multipart: { file: backupFile([take(1, SPEECH_REPORT), take(2, longReport())], { audio: true }) } });
   expect(restored.status()).toBe(200);
 });
 
@@ -43,4 +57,34 @@ test('a row edited and kept as text reads Edited, and Re-analyze sends the edite
   const rerun = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/v1/sessions/take-1/jobs'));
   await reanalyze.click();
   expect((await rerun).postData()).toMatch(/name="transcript_source"\r\n\r\nedited\r\n/);
+});
+
+test('at desktop width an open row pushes the rows after it down, and storing it leaves the transcript where it was', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${app.origin}#recordings/take-2`);
+  const rows = page.locator('.va-trow');
+  await expect(rows).toHaveCount(12);
+  const card = page.locator('#transcript-card');
+  await card.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  // Where the card sits on the screen: the head above it may grow, which the page absorbs.
+  const cardTop = () => card.evaluate(node => node.getBoundingClientRect().top);
+  const top = await cardTop();
+
+  await rows.first().getByRole('button', { name: /^Edit words/ }).click();
+  await page.getByRole('dialog', { name: 'Use your words for the analysis?' })
+    .getByRole('button', { name: 'Keep as text' }).click();
+  const words = page.getByRole('textbox', { name: 'Words' });
+  await expect(words).toBeVisible();
+  // The open row's last line, Done, sits above the next row and inside the window.
+  const done = await rows.first().getByRole('button', { name: 'Done' }).boundingBox();
+  const next = await rows.nth(1).boundingBox();
+  const window_ = await page.locator('.va-transcript__rows').boundingBox();
+  expect(next.y).toBeGreaterThanOrEqual(done.y + done.height);
+  expect(done.y + done.height).toBeLessThanOrEqual(window_.y + window_.height);
+
+  await words.fill('Author of The Danger Trail, Philip Steele, etc.');
+  await words.press('Enter');
+  await expect(rows.first().getByText('Edited', { exact: true })).toBeVisible();
+  expect(Math.abs(await cardTop() - top)).toBeLessThan(1);
 });
