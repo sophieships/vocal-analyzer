@@ -40,12 +40,14 @@ def run_report_stage(
     progress: Callable[[str], None],
     rerun_of: str | None,
     input_sha256: str | None,
+    edited_word_count: int | None = None,
 ) -> PipelineOutput:
     """Build the report under the current profile overrides (ADR 0004).
 
     A first analysis hashes ``audio_path``, the durable copy of the uploaded or
     recorded bytes; a rerun keeps the original session's ``input_sha256``. The
     installed app decodes that file itself, so ``stored_sha256`` is null.
+    ``edited_word_count`` is set when ``transcript`` holds the person's edited words.
     """
     if rerun_of is None:
         input_sha256 = compute_sha256(audio_path)
@@ -69,5 +71,6 @@ def run_report_stage(
         provenance=ProvenanceInput(
             runtime=runtime_descriptor(), input_sha256=input_sha256,
             profile_overrides=overrides, rerun_of=rerun_of,
+            edited_word_count=edited_word_count,
         ),
     )

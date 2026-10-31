@@ -18,7 +18,13 @@ from pydantic import ValidationError
 from starlette.responses import FileResponse, Response
 
 from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.web import analysis_runtime, job_maintenance, job_records, uploads
+from vocal_analyzer.web import (
+    analysis_runtime,
+    job_maintenance,
+    job_records,
+    transcript_api,
+    uploads,
+)
 from vocal_analyzer.web.audio_policy import (
     AUDIO_RESPONSE_CONTENT,
     audio_response,
@@ -370,9 +376,12 @@ async def get_audio(job_id: str) -> Response:
 _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 
 #: Keys a job's ``input`` carries beside its analysis settings: the practice
-#: record a take belongs to, and for a rerun the original session and its input
-#: hash, which a retried rerun keeps (ADR 0004).
-JOB_CONTEXT_KEYS: frozenset[str] = frozenset({"record_id", "rerun_of", "input_sha256"})
+#: record a take belongs to, and for a rerun the original session, its input
+#: hash and whether it analyses Whisper's words or the edited ones, which a
+#: retried rerun keeps (ADR 0004).
+JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
+    {"record_id", "rerun_of", "input_sha256", "transcript_source"}
+)
 
 
 @jobs_router.post(
@@ -435,6 +444,13 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
         if "rerun_of" in job.input:
             plan = replace(
                 plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
+            )
+        if job.input.get("transcript_source") == "edited":
+            # The source session keeps its edited transcript until a rerun completes.
+            plan = replace(
+                plan,
+                edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
+                edited_taken_at=transcript_api.utc_now(),
             )
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)

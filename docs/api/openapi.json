@@ -283,6 +283,15 @@
               }
             ],
             "title": "Speaker Similarity Method"
+          },
+          "transcript_source": {
+            "default": "whisper",
+            "enum": [
+              "whisper",
+              "edited"
+            ],
+            "title": "Transcript Source",
+            "type": "string"
           }
         },
         "title": "Body_rerun_session_api_v1_sessions__session_id__jobs_post",
@@ -5653,7 +5662,7 @@
     },
     "/api/v1/sessions/{session_id}/jobs": {
       "post": {
-        "description": "Re-run analysis on a stored session's audio with new settings.",
+        "description": "Re-run analysis on a stored session's audio with new settings.\n\n``transcript_source=edited`` analyses with the session's edited transcript instead of\nrunning Whisper; 422 when the session has none.",
         "operationId": "rerun_session_api_v1_sessions__session_id__jobs_post",
         "parameters": [
           {

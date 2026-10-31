@@ -9,9 +9,9 @@ import shutil
 import sqlite3
 import uuid
 from dataclasses import replace
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form
 from fastapi.responses import JSONResponse
 from starlette.responses import FileResponse, Response
 
@@ -282,8 +282,13 @@ async def head_session_audio(session_id: str) -> Response:
 async def rerun_session(
     session_id: str,
     settings: Annotated[AnalysisSettings, Depends(jobs_api._analysis_settings_form)],
+    transcript_source: Annotated[Literal["whisper", "edited"], Form()] = "whisper",
 ) -> JSONResponse:
-    """Re-run analysis on a stored session's audio with new settings."""
+    """Re-run analysis on a stored session's audio with new settings.
+
+    ``transcript_source=edited`` analyses with the session's edited transcript instead of
+    running Whisper; 422 when the session has none.
+    """
     try:
         plan = analysis_runtime._plan_analysis(settings)
     except ValueError as exc:
@@ -298,6 +303,12 @@ async def rerun_session(
     session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
+    if transcript_source == "edited":
+        plan = replace(
+            plan,
+            edited_transcript=transcript_api.rerun_transcript_edit(session_id),
+            edited_taken_at=transcript_api.utc_now(),
+        )
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
@@ -314,6 +325,7 @@ async def rerun_session(
                     **settings.model_dump(mode="json", exclude_none=True),
                     "rerun_of": plan.rerun_of,
                     "input_sha256": plan.input_sha256,
+                    "transcript_source": transcript_source,
                 },
                 audio_path=store.stored_audio_path(rerun_audio),
                 filename=original_filename,
