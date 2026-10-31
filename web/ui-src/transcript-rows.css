@@ -21,6 +21,9 @@
   .va-transcript__rows {
     position: relative;
     display: grid;
+    /* Each row as tall as its content: in the scrolling window an auto row would shrink to the
+       56 px minimum, and an open row or a phrase on two lines would run over the next. */
+    grid-auto-rows: max-content;
     gap: var(--space-1);
     margin: 0;
     padding: 0;

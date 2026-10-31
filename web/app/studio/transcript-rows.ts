@@ -198,6 +198,8 @@ export class TranscriptRows {
     view.node.querySelector('.va-trow__words')?.replaceWith(editor.node);
     view.node.querySelector('.va-trow__aside')?.remove();
     this._editing = { view, editor };
+    // The open row is taller than a row; the window scrolls to show all of it.
+    this._reveal(view);
     if (this._caption) this._caption.textContent = EDITING_CAPTION;
     editor.input.focus();
     editor.input.setSelectionRange(editor.input.value.length, editor.input.value.length);
