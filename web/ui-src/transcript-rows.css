@@ -156,16 +156,15 @@
     font: var(--text-caption);
     overflow-wrap: anywhere;
   }
+  .va-trow__restore {
+    justify-self: end;
+  }
   .va-trow__edit-actions {
-    grid-column: 2;
+    grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: end;
     gap: var(--space-2);
-  }
-  .va-trow__editor:not(:has(.va-trow__was)) .va-trow__edit-actions {
-    grid-column: 1 / -1;
   }
   .va-transcript__all {
     justify-content: center;
@@ -229,11 +228,22 @@
     }
     .va-trow__editor {
       grid-column: 1 / -1;
-      grid-template-columns: minmax(0, 1fr);
+    }
+    .va-trow__was {
+      grid-column: 1 / -1;
+    }
+    .va-trow__restore {
+      justify-self: start;
     }
     .va-trow__edit-actions {
-      grid-column: 1;
-      justify-content: space-between;
+      grid-column: 2;
+    }
+    .va-trow__editor:not(:has(.va-trow__restore)) .va-trow__edit-actions {
+      grid-column: 1 / -1;
+    }
+    /* The open row needs the room the docked timeline would cover. */
+    :root:has(.va-trow.is-editing) .va-timeline[data-docked] {
+      display: none;
     }
     .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
       display: none;

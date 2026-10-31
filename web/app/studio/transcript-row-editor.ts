@@ -38,12 +38,14 @@ export function rowEditor(props: EditorProps): RowEditor {
     input.focus();
   } });
   restore?.prepend(icon('rotate-ccw', 18));
+  restore?.classList.add('va-trow__restore');
   const cancel = button({ label: 'Cancel', kind: 'quiet', dense: true, onPress: props.cancel });
   const done = button({ label: 'Done', kind: 'primary', dense: true, onPress: props.done });
   const node = el('div', { class: 'va-trow__editor', children: [
     input,
     props.was === null ? null : el('p', { class: 'va-trow__was', text: 'Was: ' + props.was }),
-    el('div', { class: 'va-trow__edit-actions', children: [restore, cancel, done] }),
+    restore,
+    el('div', { class: 'va-trow__edit-actions', children: [cancel, done] }),
   ] });
   return {
     node, input,
