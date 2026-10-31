@@ -27,6 +27,7 @@ from vocal_analyzer.web import (
     jobs_api,
     results_view,
     similarity_trajectory,
+    transcript_api,
 )
 from vocal_analyzer.web.audio_policy import (
     AUDIO_RESPONSE_CONTENT,
@@ -213,6 +214,7 @@ async def get_session(session_id: str) -> JSONResponse:
 def _get_session_sync(session_id: str) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = job_records.load_saved_session(session_id)
+    edited = transcript_api.stored_edited_transcript(analysis_runtime._get_job_store(), job.id)
 
     return JSONResponse(
         {
@@ -222,6 +224,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "filename": job.filename,
             "result": results_view._result_with_live_metrics(job.result, job.id),
             "has_audio": _job_has_audio(job),
+            "edited_transcript": None if edited is None else edited.to_dict(),
         }
     )
 

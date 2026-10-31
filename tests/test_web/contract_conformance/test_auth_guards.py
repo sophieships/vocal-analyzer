@@ -76,7 +76,9 @@ def test_correct_access_key(guarded, operation, monkeypatch, tmp_path):
         job_id = uuid4().hex
         _seed_job(job_id, status="held")
         kwargs["path_parameters"] = {"job_id": job_id}
-    if path in {"/api/v1/config", "/api/v1/preferences"}:
+    if path == "/api/v1/sessions/{session_id}/transcript":
+        kwargs.update(body={"words": ["hello"]}, media_type="application/json")
+    elif path in {"/api/v1/config", "/api/v1/preferences"}:
         kwargs.update(body={}, media_type="application/json")
     elif path == "/api/v1/practice-records":
         kwargs.update(

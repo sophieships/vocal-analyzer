@@ -624,6 +624,81 @@
         "title": "DisplayPrefsDTO",
         "type": "object"
       },
+      "EditedTranscript": {
+        "description": "The stored edited transcript of one recording (see the module docstring).",
+        "properties": {
+          "consumed_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TranscriptConsumer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "edited_at": {
+            "title": "Edited At",
+            "type": "string"
+          },
+          "schema": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema",
+            "type": "integer"
+          },
+          "whisper_words": {
+            "items": {
+              "$ref": "#/components/schemas/TimedWord"
+            },
+            "title": "Whisper Words",
+            "type": "array"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/EditedWord"
+            },
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "edited_at",
+          "whisper_words",
+          "words"
+        ],
+        "title": "EditedTranscript",
+        "type": "object"
+      },
+      "EditedWord": {
+        "description": "One of the person's words; ``changed`` is true when Whisper did not write it there.",
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end",
+          "changed"
+        ],
+        "title": "EditedWord",
+        "type": "object"
+      },
       "ExerciseDefinitionView": {
         "additionalProperties": false,
         "properties": {
@@ -3074,6 +3149,73 @@
           }
         },
         "title": "TargetOverrideDTO",
+        "type": "object"
+      },
+      "TimedWord": {
+        "description": "One word and its time span in seconds.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "TimedWord",
+        "type": "object"
+      },
+      "TranscriptConsumer": {
+        "description": "The re-analysis that ran with the edited words: its method version, job and the time\nit took the words (ISO 8601 UTC).",
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "job_id": {
+            "title": "Job Id",
+            "type": "string"
+          },
+          "method_version": {
+            "title": "Method Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "method_version",
+          "job_id",
+          "at"
+        ],
+        "title": "TranscriptConsumer",
+        "type": "object"
+      },
+      "TranscriptEdit": {
+        "additionalProperties": false,
+        "description": "The person's words for the whole recording, in order, one word per item.",
+        "properties": {
+          "words": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20000,
+            "title": "Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "words"
+        ],
+        "title": "TranscriptEdit",
         "type": "object"
       },
       "ValidationError": {
@@ -5594,6 +5736,96 @@
           }
         },
         "summary": "Rerun Session"
+      }
+    },
+    "/api/v1/sessions/{session_id}/transcript": {
+      "put": {
+        "description": "Replace a saved session's edited transcript with ``words`` and return what was stored.\n\nUnchanged words keep Whisper's timing; changed runs share the time of the Whisper words\nthey replace by character count. 404 for an unknown session; 422 for a malformed body, a\nword with spaces, or a session without a transcript.",
+        "operationId": "put_session_transcript_api_v1_sessions__session_id__transcript_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "title": "Session Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TranscriptEdit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EditedTranscript"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "Put Session Transcript"
       }
     },
     "/api/v1/speaker-references": {
