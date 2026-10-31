@@ -25,12 +25,12 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    /* A phone's bar is the tab bar's height: the ends keep to one line each, so a long microphone
-       name or large text never pushes the circle out of the window. */
-    .va-transport :is(.va-transport__left, .va-transport__right) {
+    /* The docked bar is the tab bar's height: the ends keep to one line each, so large text never
+       pushes the circle out of the window. At rest the bar grows, so the microphone's name wraps. */
+    .va-transport[data-docked] :is(.va-transport__left, .va-transport__right) {
       overflow: hidden;
     }
-    .va-transport :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
+    .va-transport[data-docked] :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
