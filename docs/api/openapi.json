@@ -3214,7 +3214,7 @@
         "properties": {
           "words": {
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/TypedWord"
             },
             "maxItems": 20000,
             "title": "Words",
@@ -3225,6 +3225,43 @@
           "words"
         ],
         "title": "TranscriptEdit",
+        "type": "object"
+      },
+      "TypedWord": {
+        "additionalProperties": false,
+        "description": "One word as the person typed it, with the span in seconds of the row they typed it\ninto as an optional placement hint (both or neither, start <= end).",
+        "properties": {
+          "end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TypedWord",
         "type": "object"
       },
       "ValidationError": {
@@ -5749,7 +5786,7 @@
     },
     "/api/v1/sessions/{session_id}/transcript": {
       "put": {
-        "description": "Replace a saved session's edited transcript with ``words`` and return what was stored.\n\nUnchanged words keep Whisper's timing; changed runs share the time of the Whisper words\nthey replace by character count. 404 for an unknown session; 422 for a malformed body, a\nword with spaces, or a session without a transcript.",
+        "description": "Replace a saved session's edited transcript with ``words`` and return what was stored.\n\nUnchanged words keep Whisper's timing and ignore hints; changed runs share the time of the\nWhisper words they replace by character count. A word typed into a \"No words\" row carries\nthat row's start and end; the reading may send its row's span on every word, and only\ninserted words (ones replacing no Whisper word) read it: they share the span by character\ncount, clamped to the gap between the Whisper words around them. Inserted words without a\nspan take a zero-length span after the word before them. A recording without Whisper words\ntakes an edit whose every word carries a span. 404 for an unknown session; 422 for a\nmalformed body or span, a word with spaces, or a session with no Whisper words and an\nunplaced word.",
         "operationId": "put_session_transcript_api_v1_sessions__session_id__transcript_put",
         "parameters": [
           {
@@ -5782,6 +5819,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "401": {
             "content": {

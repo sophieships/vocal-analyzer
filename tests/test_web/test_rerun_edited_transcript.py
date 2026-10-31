@@ -23,7 +23,10 @@ TRANSCRIBE = "vocal_analyzer.engine.transcription.transcribe_audio"
 
 
 def _edit(client, session_id: str, words: list[str]) -> dict:
-    response = client.put(f"/api/v1/sessions/{session_id}/transcript", json={"words": words})
+    response = client.put(
+        f"/api/v1/sessions/{session_id}/transcript",
+        json={"words": [{"text": word} for word in words]},
+    )
     assert response.status_code == 200, response.text
     return response.json()
 
