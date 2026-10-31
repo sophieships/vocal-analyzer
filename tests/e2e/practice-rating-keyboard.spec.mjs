@@ -149,7 +149,7 @@ test('the first and last ratings are named with the ends of the scale', async ({
 
 for (const action of ['Enter on a rating', 'Skip to the numbers']) test(`${action} shows the numbers, and only then are they in the page and read`, async ({ page, browserName }) => {
   const group = await stopATake(page);
-  await expect(page.getByText(/ take, \d+:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/ take, \d+:\d\d$/).filter({ visible: true })).toBeVisible();
   expect(await takeValues(page)).toEqual([]);
   await tabIntoRating(page, group);
   if (action === 'Enter on a rating') {

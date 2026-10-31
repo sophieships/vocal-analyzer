@@ -1,0 +1,61 @@
+// Practice's recap after Stop, on the fixture runtime's stand-in Pyodide loader (release-fixture.mjs)
+// and a fake microphone: ten voiced 200 Hz chunks at -18 dBFS, then silence. The transport names the
+// take and holds Discard and Save in place of its circle, the recap keeps the take's numbers out until
+// the rating, and the rating stays checked once the numbers show (PRACTICE-SCREENS.md §Recap).
+import { expect, test } from './fixtures.mjs';
+import { fakeMicrophone } from './browsers.mjs';
+import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { skipWithoutFileSystem } from './seed.mjs';
+
+test.use({ launchOptions: fakeMicrophone() });
+
+let server;
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.afterAll(async () => { await server?.close(); });
+
+const transport = page => page.locator('#practice-view .va-transport');
+const recap = page => page.getByRole('region', { name: 'Take recap' });
+const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"]');
+
+// Records the fixture's voice and stops once the take log holds two seconds; a take shorter than one
+// second of audio is not kept.
+async function recordAndStop(page) {
+  await startPracticeTake(page);
+  await expect(pitch(page).locator('.lg-value')).toHaveText('200');
+  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(recap(page)).toBeVisible();
+}
+
+test('on a desktop the transport names the take and holds Discard and Save; the numbers wait for the rating', async ({ page }) => {
+  await skipWithoutFileSystem(page, server.url);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await recordAndStop(page);
+  await expect(transport(page).locator('.va-transport__title')).toHaveText(/^Free practice take, 0:0\d$/);
+  await expect(transport(page).locator('.va-transport__caption')).toHaveText('Not saved yet.');
+  await expect(transport(page).locator('.va-transport__circle')).toBeHidden();
+  await expect(transport(page).getByRole('button', { name: 'Discard', exact: true })).toBeVisible();
+  await expect(transport(page).getByRole('button', { name: 'Save and analyze', exact: true })).toBeVisible();
+  // Before the rating the recap shows no figure from the take.
+  expect(await recap(page).innerText()).not.toMatch(/\d\s*(%|Hz)/);
+  const rating = recap(page).getByRole('radiogroup');
+  await rating.getByRole('radio', { name: '3 of 5', exact: true }).click();
+  await expect(recap(page).getByText('Time in your band', { exact: true })).toBeVisible();
+  await expect(recap(page).getByText('Measured when you save and analyze.', { exact: true })).toBeVisible();
+  await expect(recap(page).getByRole('heading', { name: 'Pitch through the take', exact: true })).toBeVisible();
+  await expect(rating.getByRole('radio', { name: '3 of 5', exact: true })).toBeChecked();
+});
+
+test('on a phone Discard and Save sit at the foot of the viewport and the take line tops the recap', async ({ page }) => {
+  await skipWithoutFileSystem(page, server.url);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await recordAndStop(page);
+  const actions = page.getByRole('group', { name: 'The finished take' });
+  await expect(actions.getByRole('button')).toHaveText(['Discard', 'Save and analyze']);
+  const bar = await transport(page).boundingBox();
+  expect(bar.y + bar.height).toBe(844);
+  const line = recap(page).getByText(/^Free practice take, 0:0\d$/);
+  await expect(line).toBeVisible();
+  const [card, top] = await Promise.all([recap(page).boundingBox(), line.boundingBox()]);
+  expect(top.y).toBe(card.y);
+});
