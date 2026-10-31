@@ -6,7 +6,7 @@
 import { defaultBootBodies } from "./boot-fetch.mjs";
 import { openTakeSettings } from "./practice-take-settings.mjs";
 import {
-  bandLine, boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
+  bandLine, boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, silent, text, voiced,
 } from "./practice_flow_fixture.mjs";
 
 export const GAUGE_CASES = {
@@ -149,7 +149,7 @@ export const GAUGE_CASES = {
 
   // The server keeps sending a resonance value for a few hundred ms after the voice stops (its
   // trailing window still holds voiced frames). Silent packets carrying 1600 Hz, and the onset
-  // frame the voicing gate refuses, must leave the 1000 Hz readout, trace and recap untouched.
+  // frame the voicing gate refuses, must leave the 1000 Hz readout, trace and saved median untouched.
   async silent_frames_add_nothing_to_resonance() {
     const bodies = {
       preferences: {
@@ -178,7 +178,8 @@ export const GAUGE_CASES = {
     ctx.client.cb.onStopped("job-1");
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
-    return { voicedTrace, afterSilence, afterSilenceGauge, resumed, recap: recapNumbers(ctx.ui) };
+    await ctx.click(ctx.ui.saveBtn);
+    return { voicedTrace, afterSilence, afterSilenceGauge, resumed, savedMedian: lastRecord(ctx).median_dispersion_hz };
   },
 
   // The band line reads "Your band" for the profile's band and "Your custom band" for an override.

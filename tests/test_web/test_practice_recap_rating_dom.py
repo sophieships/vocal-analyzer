@@ -24,9 +24,9 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     a 1-5 rating, and none of the take's numbers in the page until the rating
     or "Skip to the numbers" shows them.
 
-    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
-    averaging 70 % in the band; the take reads 100 % in the band, so once shown
-    the comparison reports the gain of 30 points."""
+    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records,
+    the newer at a 150 Hz median under the 165-255 Hz band; the take's median is
+    inside it, so once shown the comparison says it moved into the band."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     recap = re.search(r'<section[^>]*data-block="summary".*?</section>', dom, re.S)
     assert recap is not None, "recap block missing"
@@ -56,9 +56,13 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
         ("secondary", "Discard"),
         ("secondary", "Save and analyze"),
     ]
-    # Skip to the numbers shows them, with the comparison (100 % against a 70 % average = +30).
+    # Skip to the numbers shows them, with the comparison against the 150 Hz take.
     revealed = scenario_dom(rendered_scenarios, "practice_recap_earfirst_revealed.json")
-    assert "<span>30 points more time in your band than your recent 70 %</span>" in revealed
+    assert re.search(
+        r'<p class="va-delta va-delta--inside">\s*<span aria-hidden="true" '
+        r'class="va-delta__glyph"></span>\s*<span>Into your band since last time</span>',
+        revealed,
+    )
     assert '<p class="va-recap__ear-text" tabindex="-1">You skipped the rating.</p>' in revealed
     assert (
         '<button class="va-btn va-btn--primary" type="button">Save and analyze</button>' in revealed

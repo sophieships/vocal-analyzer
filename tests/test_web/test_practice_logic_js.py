@@ -289,38 +289,6 @@ assert.strictEqual(L.onContourPercent(0, 0), null, 'nothing scored -> null');
 assert.strictEqual(L.onContourPercent(3, 4), 75, '3 of 4 within -> 75%');
 assert.strictEqual(L.onContourPercent(0, 5), 0, 'none within -> 0%, not null');
 
-// recentPercentAverage: prefers same-exercise records, falls back to all
-assert.strictEqual(L.recentPercentAverage([], 'Glide'), null, 'no records -> null');
-assert.strictEqual(L.recentPercentAverage(null, 'Glide'), null, 'null records -> null');
-const recs = [
-  { exercise: 'Glide', percent_in_target: 60 },
-  { exercise: 'Glide', percent_in_target: 80 },
-  { exercise: 'Chant', percent_in_target: 20 },
-];
-assert.strictEqual(L.recentPercentAverage(recs, 'Glide'), 70, 'averages matching exercise (60,80)');
-assert.strictEqual(
-  L.recentPercentAverage(recs, 'Unseen'),
-  (60 + 80 + 20) / 3,
-  'no exercise match -> falls back to all records'
-);
-assert.strictEqual(
-  L.recentPercentAverage(recs, null),
-  (60 + 80 + 20) / 3,
-  'no title -> all records'
-);
-// non-numeric percent_in_target entries are ignored
-const mixed = [
-  { exercise: 'x', percent_in_target: 'bad' },
-  { exercise: 'x', percent_in_target: 50 },
-];
-assert.strictEqual(L.recentPercentAverage(mixed, 'x'), 50, 'non-numeric percent dropped');
-// "recent" is windowed: only the newest 10 matching records count (records
-// arrive newest-first), so months-old takes can't drag the comparison.
-const manyRecs = [];
-for (let i = 0; i < 10; i++) manyRecs.push({ exercise: 'x', percent_in_target: 80 });
-for (let i = 0; i < 30; i++) manyRecs.push({ exercise: 'x', percent_in_target: 20 });
-assert.strictEqual(L.recentPercentAverage(manyRecs, 'x'), 80, 'only the newest 10 count');
-
 // percentDelta: direction with a small deadband; null average -> null
 assert.strictEqual(L.percentDelta(70, null), null, 'no average -> null');
 assert.strictEqual(L.percentDelta(70, 62).direction, 'up', 'above average -> up');

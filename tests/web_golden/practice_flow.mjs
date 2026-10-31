@@ -253,7 +253,7 @@ const CASES = {
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
     return {
-      after, gauge, recap: { recapDelta: text(ctx.ui.recapDelta) },
+      after, gauge, recap: snapshot(ctx),
       record: { target_low: record.target_low, target_high: record.target_high,
         percent_in_target: record.percent_in_target },
     };

@@ -20,6 +20,9 @@ import { domainFor, overflowText, place, type Domain } from './band-domain';
 import { drawReference, referenceNodes, type ReferenceMark } from './personal-reference';
 import { setStatusPill, statusPill, type BandReading, type Range } from './status-pill';
 
+/** What a gauge or a figure shows before it has a value. */
+export const PLACEHOLDER = '– – –';
+
 export interface LiveScale {
   band: Range | null;
   /** The band's effective near boundary (bandReading). */
@@ -142,7 +145,7 @@ export function liveGauge(props: {
     ] }),
     el('div', { class: 'va-gauge__readout', children: [
       el('span', { class: 'lg-number', children: [
-        el('span', { class: 'lg-placeholder', text: '– – –', attrs: { 'aria-hidden': 'true' } }), value, unitLabel, overflow,
+        el('span', { class: 'lg-placeholder', text: PLACEHOLDER, attrs: { 'aria-hidden': 'true' } }), value, unitLabel, overflow,
       ] }),
       pill,
     ] }),

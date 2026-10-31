@@ -123,16 +123,16 @@ const CASES = {
     return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
   },
 
-  // A rated take: three earlier comparable takes rated 3, 3 and 4 averaging 61 % in the band, then
-  // a 1:24 take with 52 s of voice, 17 of its 25 scored seconds at 200 Hz inside the 165–255 Hz
-  // band and 8 at 300 Hz above it, all at 1190 Hz live resonance.
+  // A rated take: three earlier comparable takes rated 3, 3 and 4, the newest at a 280 Hz median
+  // above the 165–255 Hz band, then a 1:24 take with 52 s of voice, 17 of its 25 scored seconds at
+  // 200 Hz inside the band and 8 at 300 Hz above it, all at 1190 Hz live resonance.
   async rating_reveals_the_numbers() {
     const ctx = await boot();
     await ctx.startTake();
-    const earlier = (id, percent, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
-      duration_seconds: 60, percent_in_target: percent, exercise_adherence: null, self_rating: rating,
+    const earlier = (id, median, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
+      duration_seconds: 60, percent_in_target: 50, median_pitch_hz: median, exercise_adherence: null, self_rating: rating,
       context: structuredClone(ctx.state.take) });
-    ctx.state.practiceRecords = [earlier("r3", 67, 4), earlier("r2", 61, 3), earlier("r1", 55, 3)];
+    ctx.state.practiceRecords = [earlier("r3", 280, 4), earlier("r2", 150, 3), earlier("r1", 200, 3)];
     await singRatedTake(ctx);
     ctx.clock.now += 84_000;
     await ctx.click(ctx.ui.transportBtn);

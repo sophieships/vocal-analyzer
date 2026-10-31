@@ -291,8 +291,9 @@ export function text(node) {
 // line naming the band they were scored on, then each Stat cell's label, value and caption.
 export function recapNumbers(ui) {
   const parts = (node, selectors) => selectors.map((part) => text(node.querySelector(part))).filter(Boolean).join(" ");
-  const scales = Array.from(ui.recapScales.children).map((node) => node.classList.contains("va-band-scale")
-    ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
+  const scales = Array.from(ui.recapScales.children).filter((node) => node !== ui.recapDelta)
+    .map((node) => node.classList.contains("va-band-scale")
+      ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
   const cells = Array.from(ui.summaryStats.children).map((node) => node.classList.contains("va-stat")
     ? parts(node, [".va-stat__label", ".va-stat__value", ".va-stat__caption"]) : text(node));
   return [...scales, ...cells];

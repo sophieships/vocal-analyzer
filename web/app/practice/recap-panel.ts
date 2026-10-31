@@ -21,13 +21,16 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   ui.recapPlayer = takePlayer({ clock: seconds => clock(seconds) ?? '0:00' });
   // Why a poor take was poor, said with no number, before the rating.
   ui.takeQualityNote = el('p', { class: 'va-caption', attrs: { hidden: '' } });
-  // Out of the page until the rating or Skip; tabindex -1 so the reveal can hand it focus.
+  ui.recapDelta = el('div', { class: 'va-recap__deltas' });
+  // Out of the page until the rating or Skip.
   ui.numbersBlock = el('div', { class: 'va-recap__numbers', children: [
-    ui.recapScales = el('div', { class: 'va-recap__standing' }),
-    ui.summaryStats = el('div', { class: 'va-recap__stats' }),
-    ui.recapDelta = el('div', { class: 'va-recap__deltas' }),
+    el('div', { class: 'va-recap__figures', children: [
+      ui.recapScales = el('div', { class: 'va-recap__standing' }),
+      ui.summaryStats = el('div', { class: 'va-recap__stats' }),
+    ] }),
     ui.recapNumbers = el('div'),
     ui.recapAfterNumbers = el('div'),
+    ui.recapLane = el('div'),
   ] });
   ui.summaryActions = actionBar({ label: 'The finished take', className: 'va-action-bar--recap',
     discard: { label: 'Discard', onPress: () => void decision.discard() },

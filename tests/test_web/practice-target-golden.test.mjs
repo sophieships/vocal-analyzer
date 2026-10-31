@@ -71,7 +71,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   // 400 scored frames are 320 at 0 and 80 at +200 cents: median 0, both quartiles 0, 8 s scored.
   await qualifyingTake(c, 'take-3');
   await reveal(c);
-  assert.deepEqual(deltas(c), ["This one's your first for this exercise. Future takes will compare against it."]);
+  assert.deepEqual(deltas(c), ['Your first take with this band.']);
   c.library = library(185.3, 'saved');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
@@ -96,7 +96,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   await c.stop('take-4');
   await reveal(c);
   assert.equal(decision(c), 'Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
-  assert.deepEqual(deltas(c), ['No earlier take with the same setup yet. This one starts the comparison.']);
+  assert.deepEqual(deltas(c), ['Your first take with this band.']);
   golden(c, 'hold-spread');
   await c.click(c.hooks.ui.saveBtn);
   await drain();
@@ -104,13 +104,14 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   assert.deepEqual([c.creates[1].context.target.anchor_hz, c.creates[1].median_offset, c.creates[1].percent_in_target], [185.3, 0, 60]);
 
   // Qualifying again proposes 185.3 · 2^(50/1200) = 190.7 Hz; kept, the save writes no step. Its
-  // 80 % against the comparable 60 % take reads 20 points more in the band and on the contour.
+  // median sits inside the band like the comparable take's, and its 80 % on the contour against that
+  // take's 60 % reads 20 points more.
   await qualifyingTake(c, 'take-5');
   await reveal(c);
   assert.equal(decision(c), "Next take: target steps up to 190.7 Hz when you saveKeep today's target");
   await c.click(button(c, "Keep today's target"));
   assert.equal(decision(c), "Next take: target stays at 185.3 Hz (you kept today's target)");
-  assert.deepEqual(deltas(c), ['20 points more time in your band than your recent 60 %', '20 points more on the contour than your last take']);
+  assert.deepEqual(deltas(c), ['Inside your band, like last time', '20 points more on the contour than your last take']);
   golden(c, 'kept');
   await c.click(c.hooks.ui.saveBtn);
   await drain();

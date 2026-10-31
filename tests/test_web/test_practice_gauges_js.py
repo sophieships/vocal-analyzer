@@ -87,14 +87,14 @@ def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
 def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
     """Silent packets still carrying a 1600 Hz resonance value, and the onset
     frame after them, leave the 1000 Hz estimate alone: the trace has a gap
-    for every one of them, the readout stays 1000 Hz and the recap's median
-    is 1000 Hz."""
+    for every one of them, the readout stays 1000 Hz and the saved take's
+    median is 1000 Hz."""
     case = flow["silent_frames_add_nothing_to_resonance"]
     assert case["voicedTrace"] == [None, 1000, 1000, 1000, 1000, 1000]
     assert case["afterSilence"] == [None] * 11
     assert case["afterSilenceGauge"] == "1000"
     assert case["resumed"] == 1000
-    assert "Resonance 1000 Hz live estimate, no band" in case["recap"]
+    assert case["savedMedian"] == 1000
 
 
 def test_the_gauges_show_a_placeholder_at_rest_wait_armed_and_go_live_with_a_number(flow) -> None:

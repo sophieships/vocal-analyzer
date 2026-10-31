@@ -282,24 +282,25 @@ test('before the rating, recaps that differ only in outcome offer the same actio
   assert.match(holdingShown, /0% within ±95 cents of the target/);
 });
 
-test('the recap compares percent in target with comparable takes only', async t => {
+test('the recap compares the median pitch with comparable takes only', async t => {
   const c = await setup(t);
   await c.start();
   const ctx = structuredClone(c.hooks.state.take);
   const title = c.hooks.state.takeDefinition.title;
-  const record = (id, percent, context) => ({ id, timestamp: '2026-10-20T10:00:00Z', exercise: title, exercise_id: 'chant',
-    duration_seconds: 8, percent_in_target: percent, exercise_adherence: 100, context });
-  const other = record('r2', 100, { ...ctx, target: { ...ctx.target, goal_fingerprint: 'other' } });
-  c.hooks.state.practiceRecords = [record('r1', 60, ctx), other];
+  const record = (id, median, context) => ({ id, timestamp: '2026-10-20T10:00:00Z', exercise: title, exercise_id: 'chant',
+    duration_seconds: 8, percent_in_target: 50, median_pitch_hz: median, exercise_adherence: 100, context });
+  // The newest take has another goal, so the take compared is the one at 160 Hz, under the 170–190 Hz target.
+  const other = record('r2', 180, { ...ctx, target: { ...ctx.target, goal_fingerprint: 'other' } });
+  c.hooks.state.practiceRecords = [other, record('r1', 160, ctx)];
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-1');
   await reveal(c);
-  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, '20 points more time in your band than your recent 60 %');
+  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'Into your band since last time');
   await c.discard();
   await c.start();
   c.hooks.state.practiceRecords = [other];
   sing(c, [320, 0, true], [80, 200, false]);
   await c.stop('take-2');
   await reveal(c);
-  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'No earlier take with the same setup yet. This one starts the comparison.');
+  assert.equal(c.hooks.ui.recapDelta.firstChild.textContent, 'Your first take with this band.');
 });

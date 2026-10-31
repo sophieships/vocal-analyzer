@@ -155,8 +155,10 @@
     }
   }
 
-  /* — The numbers, in the Rating's place once rated or skipped — */
-  .va-recap__numbers {
+  /* — The numbers, in the Rating's place once rated or skipped: the pitch Standing with its delta
+       and caption, and the stat cells beside it from 900 px — */
+  .va-recap__numbers,
+  .va-recap__figures {
     display: grid;
     gap: var(--space-5);
   }
@@ -184,6 +186,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-5) var(--space-4);
   }
+  @media (min-width: 900px) {
+    .va-recap__figures {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      gap: var(--space-10);
+      align-items: start;
+    }
+    .va-recap__stats {
+      grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    }
+  }
   .va-stat__label {
     color: var(--text-2);
     font: var(--text-label);
@@ -204,10 +216,91 @@
   .va-stat[data-metric="pitch"] :is(.va-stat__label, .va-stat__value) {
     color: var(--metric-pitch-ink);
   }
+  /* A figure measured later, such as resonance before the analysis: faint, as the idle gauge's. */
+  .va-stat[data-placeholder] .va-stat__value {
+    color: var(--text-3);
+    opacity: 0.55;
+  }
   .va-recap__deltas {
     display: grid;
     gap: var(--space-3);
   }
+  .va-recap__deltas:empty {
+    display: none;
+  }
+
+  /* — Pitch through the take (practice/recap-lane.ts): the band as a strip with its edges labelled
+       at the right end, the trace in pitch ink, and the time axis under it — */
+  .va-recap__lane {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .va-recap__lane-label {
+    margin-top: var(--space-2);
+    color: var(--metric-pitch-ink);
+    font: var(--text-label);
+  }
+  .va-recap__lane-plot {
+    position: relative;
+    height: 80px;
+  }
+  @media (max-width: 639px) {
+    .va-recap__lane-plot {
+      height: 72px;
+    }
+  }
+  .va-recap__lane-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .va-recap__lane-plot .va-band-lane__fill {
+    fill: var(--surface-2);
+    rx: 0;
+  }
+  .va-recap__lane-plot :is(.va-band-lane__edge, .va-recap__lane-trace) {
+    vector-effect: non-scaling-stroke;
+  }
+  .va-recap__lane-trace {
+    fill: none;
+    stroke: var(--metric-pitch-line);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .va-recap__lane-edge {
+    position: absolute;
+    right: var(--space-2);
+    margin-top: 3px;
+    color: var(--text-2);
+    font: var(--text-label);
+    line-height: 1;
+  }
+  .va-recap__lane-edge--low {
+    margin-top: -3px;
+    transform: translateY(-100%);
+  }
+  .va-recap__lane-axis {
+    position: relative;
+    height: 1.3em;
+    color: var(--text-3);
+    font: var(--text-label);
+    font-variant-numeric: tabular-nums;
+  }
+  .va-recap__lane-axis span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .va-recap__lane-axis span:first-child {
+    transform: none;
+  }
+  .va-recap__lane-axis span[data-end] {
+    transform: translateX(-100%);
+  }
+
 
   /* — The recap's action bar: in the recap on wider screens, the tab bar's place on phones — */
   .va-action-bar--recap {

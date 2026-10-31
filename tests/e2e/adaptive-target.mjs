@@ -193,7 +193,7 @@ export async function adaptiveTargetRun(page, mode) {
   await take(page, mode, [[180, 1]]);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target steps up to 185.3 Hz when you save');
-  await expect(deltas(page).first()).toHaveText("This one's your first for this exercise. Future takes will compare against it.");
+  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
@@ -216,7 +216,7 @@ export async function adaptiveTargetRun(page, mode) {
   await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
-  await expect(deltas(page).first()).toHaveText('No earlier take with the same setup yet. This one starts the comparison.');
+  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(2);
   const held = await stored();
@@ -233,7 +233,8 @@ export async function adaptiveTargetRun(page, mode) {
 
   // A take held at 185.3 Hz qualifies again (185.3 · 2^(50/1200) = 190.7 Hz); Keep today's target
   // saves it with no step. The one comparable take spent about 3/5 of its time on the target and
-  // this one nearly all of it, so both comparisons read more, by the stored records' difference.
+  // this one nearly all of it: both medians sit inside the band, and the contour reads more, by the
+  // stored records' difference.
   await take(page, mode, [[185.3, 1]]);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target steps up to 190.7 Hz when you save');
@@ -248,10 +249,9 @@ export async function adaptiveTargetRun(page, mode) {
   expect(second.percent_in_target).toBeGreaterThan(50);
   expect(second.percent_in_target).toBeLessThan(70);
   expect(third.percent_in_target).toBeGreaterThan(90);
-  const points = Math.round(third.percent_in_target - second.percent_in_target);
   const contour = Math.round(third.exercise_adherence - second.exercise_adherence);
   expect(band).toEqual([
-    `${points} points more time in your band than your recent ${Math.round(second.percent_in_target)} %`,
+    'Inside your band, like last time',
     `${contour} points more on the contour than your last take`,
   ]);
 

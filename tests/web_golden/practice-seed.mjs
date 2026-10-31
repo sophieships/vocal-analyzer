@@ -35,6 +35,9 @@ export async function renderPracticeSummary(window, seed) {
     ? seed.pitchScoredSeconds
     : (seed.voicedSeconds || 0);
   state.inTargetS = seed.inTargetSeconds || 0;
+  // Pitch through the take: one slot per packet across the take's length.
+  state.takeTrace = seed.takeTrace || seed.pitchSamples || [];
+  state.audioS = seed.durationSeconds || 0;
   state.heldJobId = seed.heldJobId || null;
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};

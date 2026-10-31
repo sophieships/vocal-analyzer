@@ -79,8 +79,10 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
 
 
 def test_a_rating_shows_the_numbers_with_the_ear_first_and_the_comparisons(flow) -> None:
-    """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the band,
-    after three comparable takes rated 3, 3 and 4 that averaged 61 % in the band."""
+    """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the
+    165-255 Hz band and 8 above it, after three comparable takes rated 3, 3 and
+    4, the newest at a 280 Hz median: the pitch moved into the band since that
+    take."""
     case = flow["rating_reveals_the_numbers"]
     before = case["before"]
     assert before["recap"]["headline"] == "Free practice take, 1:24"
@@ -94,13 +96,12 @@ def test_a_rating_shows_the_numbers_with_the_ear_first_and_the_comparisons(flow)
     assert after["ratingInPage"] is False
     assert after["readOrder"] == ["listen", "numbers", "actions"]
     assert after["recap"]["stats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Goal band, 165\u2013255 Hz",
-        "Time in your band 68 % of voiced time",
-        "Resonance 1190 Hz live estimate, no band",
-        "Voiced time 0:52 of 1:24",
+        "Pitch 200 Hz inside your band",
+        "The median of the take, measured against your band, 165\u2013255 Hz.",
+        "Time in your band 68 % of 0:52 voiced time",
+        "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "7 points more time in your band than your recent 61 %"
+    assert after["recap"]["recapDelta"] == "Into your band since last time"
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
 
 
@@ -127,14 +128,12 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     assert after["earAction"] == "Rate it"
     assert after["numbersInPage"] is True
     assert after["recap"]["stats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Goal band, 165\u2013255 Hz",
-        "Time in your band 100 % of voiced time",
-        "Voiced time 0:04 of 0:30",
+        "Pitch 200 Hz inside your band",
+        "The median of the take, measured against your band, 165\u2013255 Hz.",
+        "Time in your band 100 % of 0:04 voiced time",
+        "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == (
-        "This one's your first for this exercise. Future takes will compare against it."
-    )
+    assert after["recap"]["recapDelta"] == "Your first take with this band."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None
 

@@ -155,6 +155,8 @@ export interface PracticeUI {
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
+  /** Pitch through the take, at the end of the numbers. */
+  recapLane: HTMLDivElement;
   recapDecision: HTMLDivElement;
   main: HTMLElement;
   feedbackButtons: Record<string, HTMLButtonElement>;
