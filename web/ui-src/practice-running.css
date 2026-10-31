@@ -3,6 +3,13 @@
  * layout of a phone held sideways (PRACTICE.md decisions 5 and 9). Imported by input.css into the same `components` layer.
  */
 @layer components {
+  /* The pill during a take is the in / near / out word read at arm's length: 38 px tall at 21 px
+     (PRACTICE.md decision 3); a phone held sideways has the 30 px compact one. */
+  .va-practice[data-take] .va-status-pill {
+    min-height: 38px;
+    padding: var(--space-1) var(--space-4);
+    font-size: min(1.3125rem, 26px);
+  }
   /* "Hold to peek" under the dimmed gauge, while a take runs in Glance. A press on it is a peek,
      never a text selection or the long-press menu. */
   .va-practice__peek {
@@ -37,6 +44,11 @@
      the left under a readout strip, and the transport is a 104 px rail on the right with Stop at
      mid-height. */
   @media (orientation: landscape) and (max-height: 500px) {
+    .va-practice[data-take] .va-status-pill {
+      min-height: 30px;
+      padding: var(--space-0-5) var(--space-3);
+      font-size: min(1rem, 20px);
+    }
     .va-header[data-state="running"] {
       display: none;
     }
