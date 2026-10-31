@@ -6,7 +6,8 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 |---|---|
 | [DESIGN.md](DESIGN.md) | The design system (Session 0): an index to DESIGN-FOUNDATIONS.md (rationale, colour, type), DESIGN-COMPONENTS.md (band-scale, components), DESIGN-SHELL.md (app shell) and DESIGN-VOICE.md (copy, critique, handoff) |
 | [PROGRESS.md](PROGRESS.md) | Progress, the trend page (29 Oct 2026; it took Home's trend when Home was removed) |
-| [STUDIO.md](STUDIO.md) | The Recordings library, reading and compare (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
+| [LIBRARY.md](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
+| [STUDIO.md](STUDIO.md) | The reading and compare (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3) |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
