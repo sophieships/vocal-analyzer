@@ -101,6 +101,7 @@ def test_a_blocked_microphone_shows_this_browsers_steps_and_try_again(flow) -> N
         "reveal": [["Steps for another browser", "quiet"]],
         "links": [["Upload a recording instead", "#recordings"]],
         "circle": "Try again",
+        "transport": ["Microphone blocked", "Allow it in your browser, then try again."],
         "sheet": None,
         "clients": 0,
     }
@@ -144,6 +145,7 @@ def test_no_microphone_says_so_without_steps(flow) -> None:
         "reveal": [],
         "links": [["Upload a recording instead", "#recordings"]],
         "circle": "Try again",
+        "transport": ["No microphone", "Connect one, then try again."],
         "clients": 0,
         "notices": [],
     }

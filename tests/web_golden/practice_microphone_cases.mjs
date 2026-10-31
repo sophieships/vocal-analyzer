@@ -93,6 +93,7 @@ function recovery(ctx) {
     reveal: [...root.querySelectorAll("button")].map(buttonKind),
     links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href")]),
     circle: text(ctx.ui.transport.root.querySelector(".va-transport__label")),
+    transport: [".va-transport__title", ".va-transport__caption"].map((selector) => text(ctx.ui.transport.root.querySelector(selector))),
   };
 }
 
