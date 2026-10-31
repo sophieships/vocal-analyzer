@@ -192,6 +192,8 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           detach() {{ transport.setAudio(false); }},
         }};
 
+        // Editing the words (transcript-edits.ts): the reading tells it which recording opened.
+        const edits = {{open() {{}}}};
         const studioLibrary = {{
           refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }},
         }};
@@ -308,6 +310,7 @@ def _run_load_audio_scenario(
         const window = {{}};
         let studioLoadGeneration = 0;
         const studioLibrary = {{setActive() {{}}, labelOf: () => ''}};
+        const edits = {{open() {{}}}};
         function errorMessage(error) {{return error.message;}}
         // The runtime is installed: opening a report asks nothing.
         const reportStandIn = {{show() {{}}, runtimeAgreed: async () => true}};
