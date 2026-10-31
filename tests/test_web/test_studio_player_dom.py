@@ -25,9 +25,6 @@ def test_player_without_audio_is_disabled_and_says_so(observed: dict[str, Any]) 
     assert case["scrubDisabled"] == "true"
     assert case["now"] == "No audio"
     assert case["total"] == ""
-    # Re-analyze needs the audio: it stays in place, disabled.
-    assert case["reanalyzeDisabled"] is True
-    assert case["canReanalyze"] is False
     # Neither Play nor the scrub's keys do anything.
     assert case["calls"] == []
 
@@ -41,23 +38,16 @@ def test_player_shows_time_and_routes_its_controls(observed: dict[str, Any]) -> 
     assert case["fill"] == "35%"
     assert case["valueText"] == "0:08 of 0:24"
     assert case["speed"] == "1.5\u00d7"  # 1.5 and the multiplication sign
-    assert case["title"] == "Harbour reading"
-    assert case["caption"] == "15 Oct, 0:24"
+    # The reading's player is the transport alone: Re-analyze and the name live in the reading.
+    assert case["buttons"] == ["Pause", "Playback speed 1.5\u00d7"]
     # Shift+ArrowRight moves 5 s from 8.4 s.
-    assert case["calls"] == [
-        "toggle",
-        "speed",
-        "seek 13.4",
-        "reanalyze",
-        "more More for Harbour reading",
-    ]
+    assert case["calls"] == ["toggle", "speed", "seek 13.4"]
 
 
-def test_transport_only_player_has_no_reading_controls_or_ids(observed: dict[str, Any]) -> None:
+def test_transport_only_player_has_no_page_ids(observed: dict[str, Any]) -> None:
     case = observed["transportOnly"]
     assert case["ids"] == []
     assert case["buttons"] == ["Play", "Playback speed 1\u00d7"]
-    assert case["title"] is None
     assert case["calls"] == ["toggle"]
 
 

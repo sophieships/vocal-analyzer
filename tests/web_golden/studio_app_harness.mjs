@@ -252,7 +252,7 @@ export function openSessions(doc) {
   if (doc.getElementById("dashboard").dataset.studioPage !== "report") return [];
   if (doc.getElementById("studio-compare")) return [];
   if (doc.getElementById("main-content").classList.contains("hidden")) return [];
-  return [doc.getElementById("transport-title").textContent.replace(/\.wav$/, "")];
+  return [doc.getElementById("reading-name").textContent.replace(/\.wav$/, "")];
 }
 export function libraryPage(doc) {
   return doc.getElementById("dashboard").dataset.studioPage === "library";

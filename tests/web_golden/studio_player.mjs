@@ -33,8 +33,6 @@ function mountPlayer(modules, doc, calls) {
     onToggle: () => calls.push("toggle"),
     onSpeed: () => calls.push("speed"),
     onSeek: (s) => calls.push("seek " + s),
-    onReanalyze: () => calls.push("reanalyze"),
-    onMore: (opener) => calls.push("more " + opener.getAttribute("aria-label")),
     ids: true,
   });
   doc.body.appendChild(ui.root);
@@ -47,7 +45,6 @@ function playerState(root) {
     playLabel: q("#play-btn").getAttribute("aria-label"),
     playDisabled: q("#play-btn").disabled,
     speedDisabled: q("#speed-btn").disabled,
-    reanalyzeDisabled: q("#reanalyze-btn").disabled,
     now: q(".va-player__now").textContent,
     total: q(".va-player__total").textContent,
     fill: q(".va-player__fill").style.width,
@@ -62,37 +59,30 @@ const cases = {
     const calls = [];
     const ui = mountPlayer(modules, doc, calls);
     ui.setTime(0, 24);
-    ui.setReanalyze(false);
     doc.getElementById("play-btn").click();
     doc.getElementById("scrub").dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
-    return { ...playerState(ui.root), calls, canReanalyze: ui.canReanalyze() };
+    return { ...playerState(ui.root), calls };
   },
   playing() {
     const { doc, modules } = fresh();
     const calls = [];
     const ui = mountPlayer(modules, doc, calls);
-    ui.setRecording({ name: "Harbour reading", caption: "15 Oct, 0:24" });
     ui.setAudio(true);
-    ui.setReanalyze(true);
     ui.setTime(8.4, 24);
     doc.getElementById("play-btn").click();
     ui.setPlaying(true);
     ui.setSpeed(1.5);
     doc.getElementById("speed-btn").click();
     doc.getElementById("scrub").dispatchEvent(new doc.defaultView.KeyboardEvent("keydown", { key: "ArrowRight", shiftKey: true, bubbles: true }));
-    doc.getElementById("reanalyze-btn").click();
-    ui.root.querySelector(".va-player__actions .va-btn--icon").click();
     return {
       ...playerState(ui.root),
       calls,
       speed: doc.getElementById("speed-btn").textContent,
-      title: doc.getElementById("transport-title").textContent,
-      caption: ui.root.querySelector(".va-player__caption").textContent,
+      buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
     };
   },
   transportOnly() {
-    // Compare's transport: no reading to re-analyze, and no page ids that would clash with the
-    // reading's player.
+    // Compare's transport: no page ids that would clash with the reading's player.
     const { doc, modules } = fresh();
     const calls = [];
     const ui = modules.player({
@@ -109,7 +99,6 @@ const cases = {
       calls,
       ids: [...ui.root.querySelectorAll("[id]")].map((n) => n.id),
       buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
-      title: ui.root.querySelector(".va-player__title")?.textContent ?? null,
     };
   },
   zoomFromSetting() {

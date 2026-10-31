@@ -90,7 +90,7 @@ async function uploadSeveralFiles() {
   sources.at(-1).emit("done", JSON.stringify({ job_id: "solo" }));
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/solo"), 1, "one file opens its report");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "solo");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "solo");
 }
 
 const CASES = {

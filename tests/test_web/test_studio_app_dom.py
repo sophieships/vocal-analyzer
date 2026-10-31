@@ -38,7 +38,7 @@ CASES = [
     "deep-link-boot",
     "report-hierarchy",
     "close-cancels-pending-load",
-    "phrase-cards",
+    "transcript-rows",
     "live-socket-origin",
 ]
 

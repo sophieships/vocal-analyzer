@@ -64,7 +64,7 @@ const shown = (doc, id) => !doc.getElementById(id).classList.contains("hidden");
 async function legacyRouteRedirects() {
   const { window, doc } = await boot("analyze/s1");
   assert.strictEqual(window.location.hash, "#recordings/s1");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "s1");
   const entries = window.history.length;
   await setHash(window, "analyze");
   assert.strictEqual(window.location.hash, "#recordings");
@@ -72,7 +72,7 @@ async function legacyRouteRedirects() {
   assert.ok(shown(doc, "analyzer-view"), "Recordings stays shown");
   await setHash(window, "studio/s1");
   assert.strictEqual(window.location.hash, "#recordings/s1");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "s1");
   await setHash(window, "home");
   assert.strictEqual(window.location.hash, "#practice");
   assert.ok(shown(doc, "practice-view"), "#home opens Practice");

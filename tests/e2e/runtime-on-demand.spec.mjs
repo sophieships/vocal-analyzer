@@ -100,7 +100,7 @@ test('a saved report on a device without the runtime opens only after the user a
     await expect(declined).toHaveCount(0);
     await notice.getByRole('button', { name: 'Download and continue' }).click();
     await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-2');
-    await expect(page.locator('#transport-title')).toHaveText('take-2');
+    await expect(page.locator('#reading-name')).toHaveText('take-2');
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
 
     // Installed, the runtime opens a report after a reload without asking.

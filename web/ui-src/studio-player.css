@@ -1,16 +1,16 @@
 /*
- * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1, 4 and 5): the
- * Player (components/player.ts), the Timeline section (studio/timeline-head.ts and timeline.ts),
- * the phrase cards (studio/phrase-consistency.ts) and the transcript (studio/transcript.ts).
- * From 640 px the Player is the reading's Transport card; below that it is the 69 px strip
- * docked above the tab bar, and the Timeline is hidden (no phone timeline in this wave).
+ * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1 and 4): the
+ * Player (components/player.ts) and the Timeline section (studio/timeline-head.ts and
+ * timeline.ts). From 640 px the Player is the reading's Transport card; below that it is the
+ * 69 px strip docked above the tab bar, and the Timeline is hidden (no phone timeline in this
+ * wave). The transcript rows under them are in transcript-rows.css.
  */
 @layer components {
   /* — Player — */
   .va-player {
     display: grid;
     grid-template-columns: 48px minmax(0, 1fr) auto;
-    grid-template-areas: "play title actions" "track track track";
+    grid-template-areas: "play track actions";
     align-items: center;
     gap: var(--space-3) var(--space-4);
     padding: var(--space-4) var(--space-5);
@@ -30,20 +30,6 @@
     background: var(--accent-fill);
     color: var(--accent-on);
     cursor: pointer;
-  }
-  .va-player__title {
-    grid-area: title;
-    min-width: 0;
-  }
-  .va-player__name {
-    overflow: hidden;
-    font: 600 16px/1.4 var(--va-font-sans);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .va-player__caption {
-    color: var(--text-2);
-    font: var(--text-caption);
   }
   .va-player__actions {
     grid-area: actions;
@@ -137,16 +123,11 @@
       bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
       left: 0;
       z-index: 40;
-      grid-template-columns: 48px minmax(0, 1fr) auto;
-      grid-template-areas: "play track actions";
       height: var(--player-strip-h);
       /* The reading's own side padding (#analyzer-view .dashboard), so the strip's controls line up with it. */
       padding: 0 var(--gutter);
       border-top: 1px solid var(--va-line);
       border-radius: 0;
-    }
-    .va-player__desktop {
-      display: none;
     }
     /* The reading scrolls clear of the strip and the tab bar: the page already pads the tab bar. */
     .dashboard-main:has(> #studio-player:not(.hidden)) {

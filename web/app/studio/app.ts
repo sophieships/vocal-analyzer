@@ -8,7 +8,7 @@ import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
-import {openRecordingMenu, recordingOf} from './reading';
+import {recordingOf} from './reading';
 import {player} from '../components/player';
 import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
@@ -83,8 +83,6 @@ const transport = player({
   },
   onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
   onSeek: seekTo,
-  onReanalyze: reanalyzeOpen,
-  onMore(opener) { openRecordingMenu(opener, false); },
   ids: true,
 });
 playerHost.appendChild(transport.root);
@@ -138,13 +136,13 @@ async function loadSession(sessionId: string) {
   notices.done();
   await renderResultPayload(result);
   loadedResultId = sessionId;
-  transport.setReanalyze(true);
+  studio.setReanalyze(true);
 
   if (data.has_audio === false) {
     audio.pause();
     currentAudioArtifact?.release();
     currentAudioArtifact = null;
-    transport.setReanalyze(false);
+    studio.setReanalyze(false);
     transport.setAudio(false);
     return;
   }
@@ -179,7 +177,7 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
   const name = studioLibrary.labelOf(sessionId) || shownName;
   // The reading, or the compare, stays on screen and playable while it is analyzed again.
   notices.follow(name, jobProgressText({phase: 'queued'}), {verb: 'Re-analyzing', cancellable});
-  transport.setReanalyze(false);
+  studio.setReanalyze(false);
   eventGeneration += 1;
 
   try {
@@ -191,7 +189,7 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
   } catch (err) {
     notices.done();
     notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
-    transport.setReanalyze(true);
+    studio.setReanalyze(true);
   }
 }
 
@@ -304,7 +302,7 @@ function isEventCurrent(jobId: string, eventState: {generation: number}) {
 
 function stopJobEvents() {
   currentJobId = null;
-  transport.setReanalyze(loadedResultId !== null);
+  studio.setReanalyze(loadedResultId !== null);
 }
 
 function subscribeToJob(jobId: string, eventState: {generation: number}, then: (jobId: string) => unknown = loadResults) {
@@ -402,7 +400,6 @@ export async function renderResultPayload(result: AnalysisReport) {
 function showRecording(data: Parameters<typeof recordingOf>[0]) {
   const recording = recordingOf(data);
   shownName = recording.name;
-  transport.setRecording(recording);
   studio.setRecording(recording);
 }
 
@@ -420,7 +417,7 @@ async function loadResults(jobId: string) {
   showRecording(data);
   await renderResultPayload(data.result);
   loadedResultId = jobId;
-  transport.setReanalyze(true);
+  studio.setReanalyze(true);
 
   try {
     const artifact = await application.jobAudio(jobId);
@@ -555,9 +552,7 @@ export const app = {
   openSession,
 };
 
-studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,
-  remove() { if (currentSessionId) deletes.deferred(currentSessionId); },
-  reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
+studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, reanalyze: reanalyzeOpen});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
 });
@@ -604,7 +599,7 @@ function hideResults() {
   mainContent.classList.add('hidden');
   loadedResultId = null;
   reportStandIn.show(null);
-  transport.setReanalyze(false);
+  studio.setReanalyze(false);
   studio.clear();
   transcript.clear();
 }

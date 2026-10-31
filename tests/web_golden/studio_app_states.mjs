@@ -60,7 +60,7 @@ async function uploadFollowsJobEvents() {
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
   assert.deepStrictEqual(notices(doc), [], "the notice goes once the reading opens");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "take");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "take");
 
   doc.getElementById("reanalyze-btn").click();
   await drain();
@@ -199,24 +199,6 @@ async function readingLoadFails() {
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 3);
 }
 
-// Deleting the open recording returns to the library with Undo, focus on the row in its place.
-async function deleteOpenReading() {
-  const server = new FakeServer(TWO);
-  const { window, doc } = await boot(server);
-  await setHash(window, "recordings/s1");
-  doc.querySelector('#studio-player [aria-label^="More for"]').click();
-  await drain();
-  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')].find((b) => b.textContent === "Delete recording");
-  assert.ok(item, "the reading's More offers Delete recording");
-  item.click();
-  await drain();
-  assert.strictEqual(window.location.hash, "#recordings");
-  assert.ok(libraryPage(doc), "deleting the open recording returns to the library");
-  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1");
-  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the Undo bar stands in its row's place");
-  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
-}
-
 // An entry saved without an analysis says so in its row; opened, it is an Empty state that
 // offers Delete, which deletes behind the Undo bar.
 async function readingWithoutAnalysis() {
@@ -250,7 +232,6 @@ const CASES = {
   "reading-loads": readingLoads,
   "reading-missing-id": readingMissingId,
   "reading-load-fails": readingLoadFails,
-  "delete-open-reading": deleteOpenReading,
   "reading-without-analysis": readingWithoutAnalysis,
 };
 

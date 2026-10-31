@@ -160,6 +160,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           VocalAnalyzerStudio: {{
             render() {{ if (config.buildSummaryThrows) throw new Error('summary boom'); }},
             clear() {{}},
+            setReanalyze() {{}},
           }},
         }};
         const studio = window.VocalAnalyzerStudio;
@@ -170,7 +171,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const mainContent = elements['main-content'];
         function showLibraryPage() {{}}
         const transport = {{
-          setAudio() {{}}, setPlaying() {{}}, setReanalyze() {{}}, setRecording() {{}},
+          setAudio() {{}}, setPlaying() {{}},
         }};
         let focusBackAfterRender = false;
         const shell = {{ focusBack() {{}} }};
@@ -274,8 +275,8 @@ def _run_load_audio_scenario(
 ) -> dict[str, object]:
     """Run the real loadSession with a spy audio loader.
 
-    Returns the URL it loads plus the player's setAudio and setReanalyze calls. Guards the
-    history-load '00:00 / 00:00' bug (a session must load audio from the
+    Returns the URL it loads plus the player's setAudio and the reading's setReanalyze calls.
+    Guards the history-load '00:00 / 00:00' bug (a session must load audio from the
     session endpoint, not the expired job endpoint) and the F2 fix (a
     has_audio:false payload skips the request and disables the transport).
     """
@@ -295,6 +296,8 @@ def _run_load_audio_scenario(
         const reanalyzeCalls = [];
         const transport = {{
           setAudio(available) {{ transportCalls.push(available); }},
+        }};
+        const studio = {{
           setReanalyze(enabled) {{ reanalyzeCalls.push(enabled); }},
         }};
         const notices = {{ problem() {{}}, done() {{}} }};

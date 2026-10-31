@@ -52,31 +52,32 @@ const horizontalOverflow = page => page.evaluate(() => document.documentElement.
 
 // The report page: no library, the report and Back on screen, the 69 px player strip docked on
 // the tab bar, and no sideways scrolling. The phone header is in its Back state, 56 px:
-// "‹ Library", the recording's name, Add recording and More; its Back is the one way back to the
-// library. Scrolled to the end, the reading clears the strip and the tab bar: the page's bottom
-// padding is the two together.
+// "‹ Recordings" and the recording's name, with no other action; its Back is the one way back to
+// the library. Re-analyze sits at the end of the page, not in the head or the strip. Scrolled to
+// the end, the reading clears the strip and the tab bar: the page's bottom padding is the two
+// together.
 async function expectReportPage(page, name) {
-  await expect(page.locator('#transport-title')).toHaveText(name);
+  await expect(page.locator('#reading-name')).toHaveText(name);
   await expect(library(page)).toBeHidden();
   await expect(page.locator('#studio-top')).toBeVisible();
   await expect(header(page)).toHaveAttribute('data-state', 'back');
   await expect(headerBack(page)).toBeVisible();
   await expect(header(page).locator('.va-header__title')).toHaveText(name);
-  await expect(header(page).getByRole('button', { name: 'Add recording' })).toBeVisible();
-  await expect(header(page).getByRole('button', { name: `More for ${name}` })).toBeVisible();
+  await expect(header(page).locator('.va-header__actions button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Close this recording — back to the library' })).toHaveCount(0);
+  await expect(page.locator('#reanalyze-btn')).toBeHidden();
+  await expect(page.locator('#studio-end').getByRole('button', { name: 'Re-analyze' })).toBeAttached();
   await expect(page.locator('#studio-top .va-reading__title')).toContainText(name);
   expect(await horizontalOverflow(page)).toBe(0);
   const strip = page.getByRole('region', { name: 'Player' });
   await expect(strip.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
-  await expect(strip.locator('#reanalyze-btn')).toBeHidden();
   const tabBar = await page.locator('.va-tabbar').boundingBox();
   const stripBox = await strip.boundingBox();
   expect([Math.round(stripBox.height), Math.round(tabBar.y - stripBox.y - stripBox.height)]).toEqual([69, 0]);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => {
     const padding = element => parseFloat(getComputedStyle(element).paddingBottom);
-    const end = document.getElementById('main-content').getBoundingClientRect().bottom;
+    const end = document.getElementById('studio-end').getBoundingClientRect().bottom;
     const stripTop = document.querySelector('.va-player').getBoundingClientRect().top;
     return [padding(document.body) + padding(document.getElementById('dashboard-main')), end <= stripTop];
   })).toEqual([84 + 69, true]);

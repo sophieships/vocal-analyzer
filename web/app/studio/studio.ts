@@ -5,7 +5,7 @@ import * as vowels from './vowel-charts';
 import type {AnalysisReport, DocsLinks} from '../application/generated';
 import type {Metric, Targets, Ranges, StudioReport, Tolerances, NearMargins} from './types';
 import {button} from '../components/button';
-import {clearReading, metricExplain, renderReading, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
+import {canReanalyze, clearReading, metricExplain, renderReading, setReanalyze, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
 /*
  * Studio results renderer. From one analysis result it renders the reading's top into
  * #studio-top (reading.ts: headline, hero band-scales) and, into #studio-bays,
@@ -332,7 +332,7 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
     lastResonanceUnit = resonanceUnit();
     const top = document.getElementById("studio-top");
     if (top) {
-      renderReading(top, {
+      renderReading(top, document.getElementById("studio-end"), {
         result: result, recording: recording,
         resonanceUnit: lastResonanceUnit, docsLinks: docsLinks,
       });
@@ -347,7 +347,7 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
     lastResonanceUnit = null;
     recording = null;
     openFamilies = {};
-    clearReading(document.getElementById("studio-top"));
+    clearReading(document.getElementById("studio-top"), document.getElementById("studio-end"));
     clear(document.getElementById("studio-bays"));
     vowels.clear();
   }
@@ -365,9 +365,18 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
   function setRecording(next: Recording | null) { recording = next; }
 
   let onStatus: ((title: string, caption: string) => void) | undefined;
-  function setHandlers(next: ReadingHandlers & { status(title: string, caption: string): void }) {
+  function setHandlers(next: Omit<ReadingHandlers, 'measurements'> & { status(title: string, caption: string): void }) {
     onStatus = next.status;
-    setReadingHandlers(next);
+    setReadingHandlers({ ...next, measurements: revealMeasured });
   }
 
-  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording };
+  /** All measurements: scrolls the "Everything measured" card into view and moves the focus to its title. */
+  function revealMeasured() {
+    const title = document.getElementById("studio-measured-title");
+    if (!title) return;
+    title.setAttribute("tabindex", "-1");
+    title.closest(".va-measured")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    title.focus({ preventScroll: true });
+  }
+
+  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording, setReanalyze, canReanalyze };

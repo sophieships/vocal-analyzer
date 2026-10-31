@@ -268,7 +268,7 @@ async function reportHierarchy() {
     : undefined));
   const { window, doc } = await boot(server, {}, "recordings/s1");
   const top = doc.getElementById("studio-top");
-  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading · 15 Oct · 0:24");
+  assert.strictEqual(top.querySelector("h1").textContent, "Harbour reading 15 Oct 0:24");
   // 182.4 Hz is inside 165–255 Hz; 1078 Hz is 97 Hz under 1175 Hz, past the 1-semitone margin.
   assert.strictEqual(top.querySelector(".va-reading__headline").textContent,
     "Your pitch sat inside your band; your resonance sat 97 Hz under your band.");
@@ -296,7 +296,7 @@ async function deepLinkBoot() {
   const server = new FakeServer(TWO);
   const { doc } = await boot(server, {}, "recordings/s1");
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 }
 
@@ -311,33 +311,39 @@ async function closeCancelsPendingLoad() {
   await drain();
   assert.strictEqual(window.location.hash, "#recordings");
   assert.ok(hidden(doc.getElementById("main-content")), "the late session stays hidden");
-  assert.notStrictEqual(doc.getElementById("transport-title").textContent, "s1");
+  assert.notStrictEqual(doc.getElementById("reading-name")?.textContent, "s1");
   assert.deepStrictEqual(openSessions(doc), []);
 }
 
-// Phrase cards render with a banded result and clear on close.
-async function phraseCards() {
+// The transcript rows render with a banded result (a phrase's share inside the band, the word
+// that sat outside it in bold, a wordless stretch as its own row) and clear on close.
+async function transcriptRows() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
     if (method !== "GET" || path !== "/api/v1/sessions/s1") return undefined;
-    const contour = [[0, 200], [0.01, 200], [0.02, 150], [0.03, 140], [2, 200], [2.01, 210]];
-    return jsonResponse({
-      ...sessionPayload("s1"),
-      result: {
-        ...RESULT,
-        timeline: { ...RESULT.timeline, pitch_contour: contour },
-        targets: { pitch: { low: 165, high: 255 } },
-      },
-    });
+    return jsonResponse({ ...sessionPayload("s1"), result: { ...RESULT,
+      timeline: { ...RESULT.timeline, pitch_contour: [[0, 200], [0.1, 200], [0.2, 150], [0.3, 140], [2, 200], [2.1, 210]] },
+      targets: { pitch: { low: 165, high: 255 } },
+      transcript: { full_text: "Hello moon", model_name: "small", vowel_formants: [],
+        segments: [{ text: "Hello", start: 0, end: 0.15 }, { text: "moon", start: 0.2, end: 0.3 }],
+        non_speech_spans: [{ start: 1.5, end: 2.2 }] },
+    } });
   });
   const { window, doc } = await boot(server);
   await setHash(window, "recordings/s1");
-  const card = doc.getElementById("phrase-consistency-card");
-  assert.ok(card, "the phrase cards render for a result with a target band");
-  assert.strictEqual(card.querySelectorAll(".va-phrase").length, 2);
+  const card = doc.getElementById("transcript-card");
+  assert.strictEqual(card.hidden, false, "the transcript renders for a result with words");
+  assert.strictEqual(card.querySelector(".va-caption").textContent,
+    "1 phrase, plus 1 part with no words. Bold words sat mostly outside your band.");
+  const rows = [...card.querySelectorAll(".va-trow")];
+  assert.deepStrictEqual(rows.map((row) => [row.dataset.kind, row.querySelector(".va-trow__time").textContent]),
+    [["phrase", "0:00–0:00"], ["no-words", "0:02–0:02"]]);
+  assert.strictEqual(rows[0].querySelector(".va-trow__pct").textContent, "50 % inside");
+  assert.deepStrictEqual([...rows[0].querySelectorAll(".va-trow__word.is-outside")].map((w) => w.textContent), ["moon"]);
+  assert.strictEqual(rows[1].querySelector(".va-trow__words").textContent, "No words");
   doc.querySelector(".va-header__back").click();
   await drain();
-  assert.strictEqual(doc.getElementById("phrase-consistency-card"), null, "closing clears the phrase cards");
+  assert.ok(card.hidden && card.childElementCount === 0, "closing clears the transcript");
 }
 
 // A live take's socket opens on the page's own origin.
@@ -359,7 +365,7 @@ const CASES = {
   "deep-link-boot": deepLinkBoot,
   "report-hierarchy": reportHierarchy,
   "close-cancels-pending-load": closeCancelsPendingLoad,
-  "phrase-cards": phraseCards,
+  "transcript-rows": transcriptRows,
   "live-socket-origin": liveSocketOrigin,
 };
 

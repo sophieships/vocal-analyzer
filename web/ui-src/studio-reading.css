@@ -1,8 +1,9 @@
 /*
- * A Studio reading at #studio/<id> (docs/design/redesign/STUDIO.md, Reading), built by
- * web/app/studio/reading.ts and studio.ts: the title row, the headline, the provenance, the three
- * hero band-scales and the "Everything measured" card with the families it opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky
- * 330 px rail with a 24 px gap and a 766 px reading; below that the reading is its own page.
+ * A Studio reading at #recordings/<id> (docs/design/redesign/STUDIO.md, Reading), built by
+ * web/app/studio/reading.ts and studio.ts: the head with its actions, the headline, the
+ * provenance, the three hero band-scales and the "Everything measured" card with the families it
+ * opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky 330 px rail
+ * with a 24 px gap and a 766 px reading; below that the reading is its own page.
  */
 @layer components {
   .va-reading {
@@ -12,13 +13,40 @@
     color: var(--text-1);
     font-family: var(--va-font-sans);
   }
-  .va-reading__title {
-    font: 600 16px/1.4 var(--va-font-sans);
+  /* The head: the name with the date and the length beside it, and the actions at the end. */
+  .va-reading__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
   }
-  .va-reading__sep,
+  .va-reading__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    font: 600 28px/1.2 var(--va-font-sans);
+  }
   .va-reading__when {
+    display: inline-flex;
+    gap: var(--space-3);
     color: var(--text-2);
-    font-weight: 400;
+    font: var(--text-body);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-reading__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .va-reading__actions .va-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-reading__end {
+    display: none;
   }
   .va-reading__headline {
     font: var(--text-section);
@@ -87,6 +115,21 @@
     .va-reading__title {
       font: var(--text-caption);
     }
+    .va-reading__when {
+      font: inherit;
+    }
+    /* The actions sit at the end of the page, each as wide as half the row. */
+    .va-reading__actions[data-place="head"] {
+      display: none;
+    }
+    .va-reading__end:not(:empty) {
+      display: block;
+      padding: var(--space-6) 0 var(--space-4);
+    }
+    .va-reading__actions[data-place="end"] .va-btn {
+      flex: 1 1 40%;
+      justify-content: center;
+    }
     .va-reading__name {
       position: absolute;
       width: 1px;
@@ -94,9 +137,6 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
-    }
-    .va-reading__sep {
-      display: none;
     }
     .va-reading .va-band-scale[data-size="hero"] {
       --bs-h: var(--bs-standing-h);

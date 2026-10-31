@@ -1,7 +1,7 @@
 // jsdom cases for deleting from the Recordings page (LIBRARY.md; #347, #906), driven
 // through the booted shell: a row's trash asks with the delete prompt and then deletes at once
-// (the open session, an errored row, the only recording, a refused delete), while the reading's
-// own Delete recording still acts behind the undo bar (Undo, pagehide).
+// (the open session, an errored row, the only recording, a refused delete), while the Delete
+// recording of an entry Studio cannot show still acts behind the undo bar (Undo, pagehide).
 //
 // Usage: node studio_app_delete.mjs <case>   (prints "OK" on success)
 
@@ -9,6 +9,7 @@ import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { erroredJob, summary } from "./studio_app_fixture.mjs";
+import { jsonResponse } from "./boot-fetch.mjs";
 import {
   FakeServer, TWO, answerDeletePrompt, boot, deletePrompt, drain, erroredRow, libRow, openSessions, operationError,
   pressTrash, runCase, setHash, deleteRow, libraryOrder, notices, undoBar,
@@ -16,12 +17,20 @@ import {
 
 exitOnUnhandledRejection();
 
-// Opens the reading's More and picks Delete recording, the deferred delete behind the undo bar.
-function deleteFromReading(doc) {
-  doc.querySelector('#studio-player [aria-label^="More for"]').click();
-  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')].find((b) => b.textContent === "Delete recording");
-  assert.ok(item, "the reading's More offers Delete recording");
-  item.click();
+// A library whose s1 was saved by an older version: opened, it is the Empty state "Saved by an
+// older version" whose Delete recording is the deferred delete behind the undo bar.
+function olderServer() {
+  const older = { id: "s1", label: null, filename: "s1.wav", timestamp: "2026-06-02T10:00:00Z", has_audio: false };
+  const server = new FakeServer({ items: [{ ...older, headlines: {}, has_analysis: false }, TWO.items[1]] });
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1"
+    ? jsonResponse({ ...older, result: null }) : undefined));
+  return server;
+}
+function standIn(doc) { return doc.querySelector("#dashboard-main .va-empty"); }
+function deleteFromStandIn(doc) {
+  const action = [...standIn(doc).querySelectorAll("button")].find((b) => b.textContent === "Delete recording");
+  assert.ok(action, "the stand-in offers Delete recording");
+  action.click();
 }
 
 // Deleting the open session from its row asks first; Delete closes the reading, drops the
@@ -51,13 +60,14 @@ async function deleteOpenSession() {
   assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves to the row now in its place");
 }
 
-// The reading's own Delete recording keeps the undo bar: Undo sends nothing, brings the row
-// back and reopens the reading with focus on its row.
+// The stand-in's Delete recording keeps the undo bar: Undo sends nothing, brings the row back
+// and reopens the entry with focus on its row.
 async function undoDeleteOpenSession() {
-  const server = new FakeServer(TWO);
+  const server = olderServer();
   const { window, doc, undoTimers } = await boot(server);
   await setHash(window, "recordings/s1");
-  deleteFromReading(doc);
+  assert.ok(standIn(doc), "the entry opens as its stand-in");
+  deleteFromStandIn(doc);
   await drain();
   assert.strictEqual(libRow(doc, "s1"), null);
   assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the bar stands in the row's place");
@@ -72,18 +82,18 @@ async function undoDeleteOpenSession() {
   assert.strictEqual(undoTimers.size, 0, "Undo stops the timer");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "Undo sends nothing");
   assert.ok(libRow(doc, "s1"), "the row is back");
-  assert.strictEqual(window.location.hash, "#recordings/s1", "the reading reopens");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the entry reopens");
+  assert.ok(standIn(doc), "as its stand-in");
   assert.strictEqual(doc.activeElement, libRow(doc, "s1").querySelector(".va-row__main"), "focus returns to the restored row");
   assert.strictEqual(undoBar(doc), null, "the bar closes");
 }
 
-// Leaving the page sends the reading's pending delete at once.
+// Leaving the page sends the pending delete at once.
 async function pagehideSendsDelete() {
-  const server = new FakeServer(TWO);
+  const server = olderServer();
   const { window, doc } = await boot(server);
   await setHash(window, "recordings/s1");
-  deleteFromReading(doc);
+  deleteFromStandIn(doc);
   await drain();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0);
   window.dispatchEvent(new window.Event("pagehide"));

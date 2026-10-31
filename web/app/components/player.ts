@@ -1,8 +1,5 @@
 import { el, setText } from '../shared/dom-helpers';
-import { button, iconButton } from './button';
 import { icon } from './icons';
-
-export interface PlayerRecording { name: string; caption: string }
 
 interface PlayerProps {
   /** Formats a time in seconds for the times row ("0:08"). */
@@ -12,16 +9,13 @@ interface PlayerProps {
   onToggle(): void;
   onSpeed(): void;
   onSeek(seconds: number): void;
-  /** The reading's Re-analyze, More and name; a transport without them (Compare's) leaves these out. */
-  onReanalyze?(): void;
-  onMore?(opener: HTMLElement): void;
-  /** The page ids of the reading's player (play-btn, transport-title, scrub, speed-btn, reanalyze-btn). */
+  /** The page ids of the reading's player (play-btn, scrub, speed-btn); Compare's transport has none. */
   ids?: boolean;
 }
 
-// Player (STUDIO.md, Player): Play, the scrub with the times under it, and the speed. On desktop
-// it is the reading's Transport card with the recording's name, Re-analyze and More; on phone
-// the stylesheet docks it above the tab bar as the 69 px strip and hides those three.
+// Player (STUDIO.md, Player): Play, the scrub with the times under it, and the speed. From 640 px
+// it is the reading's Transport card; below that the stylesheet docks it above the tab bar as
+// the 69 px strip.
 export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
@@ -29,8 +23,6 @@ export function player(props: PlayerProps) {
   const id = (name: string) => (props.ids ? { id: name } : {});
   const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
     on: { click: () => { if (available) props.onToggle(); } } });
-  const title = el('p', { class: 'va-player__name', attrs: id('transport-title') });
-  const caption = el('p', { class: 'va-player__caption' });
   const fill = el('span', { class: 'va-player__fill' });
   const knob = el('span', { class: 'va-player__knob' });
   const scrub = el('div', { class: 'va-player__scrub', attrs: { ...id('scrub'), role: 'slider', tabindex: '0',
@@ -40,13 +32,6 @@ export function player(props: PlayerProps) {
   const total = el('span', { class: 'va-player__total' });
   const speed = el('button', { class: 'va-player__speed', text: '1×',
     attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: true, disabled: true, onPress: () => props.onReanalyze?.() });
-  if (props.ids) reanalyze.id = 'reanalyze-btn';
-  reanalyze.classList.add('va-player__desktop');
-  const more = iconButton('ellipsis', 'More for Recording');
-  more.classList.add('va-player__desktop');
-  more.addEventListener('click', () => props.onMore?.(more));
-  const reading = !!props.onReanalyze;
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
@@ -104,8 +89,7 @@ export function player(props: PlayerProps) {
 
   const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' }, children: [
     play,
-    reading ? el('div', { class: 'va-player__title va-player__desktop', children: [title, caption] }) : null,
-    el('div', { class: 'va-player__actions', children: reading ? [speed, reanalyze, more] : [speed] }),
+    el('div', { class: 'va-player__actions', children: [speed] }),
     el('div', { class: 'va-player__track', children: [scrub, el('div', { class: 'va-player__times', children: [now, total] })] }),
   ] });
   return {
@@ -119,14 +103,5 @@ export function player(props: PlayerProps) {
       setText(speed, rate + '×');
       speed.setAttribute('aria-label', 'Playback speed ' + rate + '×');
     },
-    setRecording(recording: PlayerRecording | null) {
-      const name = recording?.name || 'Recording';
-      setText(title, name);
-      setText(caption, recording?.caption || '');
-      more.setAttribute('aria-label', 'More for ' + name);
-    },
-    /** Re-analyze needs the recording's audio; without it the button stays, disabled. */
-    setReanalyze(enabled: boolean) { reanalyze.disabled = !enabled; },
-    canReanalyze() { return !reanalyze.disabled; },
   };
 }
