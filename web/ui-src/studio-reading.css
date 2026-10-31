@@ -3,7 +3,8 @@
  * web/app/studio/reading.ts and studio.ts: the head with its actions, the headline, the
  * provenance, the three hero band-scales and the "Everything measured" card with the families it
  * opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky 330 px rail
- * with a 24 px gap and a 766 px reading; below that the reading is its own page.
+ * with a 40 px gap, and the reading takes the rest of the width; below that the reading is its
+ * own page.
  */
 @layer components {
   .va-reading {
@@ -203,10 +204,10 @@
   @media (min-width: 1024px) {
     #analyzer-view .dashboard[data-studio-page="report"] {
       display: grid;
-      grid-template-columns: 330px minmax(0, 766px);
-      justify-content: center;
+      grid-template-columns: 330px minmax(0, 1fr);
       align-items: start;
-      column-gap: var(--space-6);
+      column-gap: var(--space-10);
+      max-width: none;
     }
     #analyzer-view .dashboard[data-studio-page="report"] .va-studio-notices {
       grid-area: 1 / 2;
