@@ -10,23 +10,23 @@
 /** The canvas's fixed parts: the first lane's name above it, the words lane and the time axis. */
 export const LABEL_H = 20;
 export const WORDS_H = 28;
-export const AXIS_H = 22;
+const AXIS_H = 22;
 
 /** How the canvas stacks its lanes; `compact` (the phone) names each lane inside its top-left. */
 export interface LaneLayout { pitch: number; resonance: number; gap: number; compact: boolean }
 
 export const DESKTOP_LANES: LaneLayout = { pitch: 150, resonance: 110, gap: 36, compact: false };
 export const PHONE_LANES: LaneLayout = { pitch: 56, resonance: 48, gap: 12, compact: true };
-export const LANE_FLOORS = { pitch: 100, resonance: 72 };
+const LANE_FLOORS = { pitch: 100, resonance: 72 };
 /** Below full height the lanes stand this far apart: a lane's name and no more. */
-export const TIGHT_GAP = LABEL_H;
-export const MAX_SCALE = 1.4;
+const TIGHT_GAP = LABEL_H;
+const MAX_SCALE = 1.4;
 
 /** The transcript window's rows: seven where the window has room, never fewer than four. */
 export const ROWS = 7;
-export const MIN_ROWS = 4;
-export const ROW_PX = 56;
-export const ROW_GAP_PX = 4;
+const MIN_ROWS = 4;
+const ROW_PX = 56;
+const ROW_GAP_PX = 4;
 
 /** The canvas's height for a layout. */
 export function canvasHeight(layout: LaneLayout) {
