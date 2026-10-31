@@ -10,9 +10,11 @@ import type { EditHooks, TranscriptRows } from './transcript-rows';
  * Editing the reading's words (TRANSCRIPT-EDITING.md): the open recording's edited
  * transcript, the prompt and the re-analysis it may ask for. The first pencil tap on a recording,
  * or the first after its last re-analysis (which is a new recording), asks once whether the
- * analysis should run again with the person's words. Accepting runs one re-analysis with
- * `transcript_source=edited` when the batch ends: edit mode closes with no row open, or the
- * reading closes with a row open. Declining keeps the words as text; Re-analyze then uses them.
+ * analysis should run again with the person's words. The batch is every row stored from then
+ * until the reading closes or Re-analyze is pressed. Accepting runs one re-analysis with
+ * `transcript_source=edited` when the reading closes after a stored edit; Re-analyze runs it at
+ * once. Declining keeps the words as text; Re-analyze then uses them. Once a re-analysis of the
+ * recording starts its rows stay read only, so a second one cannot start from the same words.
  */
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -30,8 +32,8 @@ interface EditDeps {
   /** False in the browser build, which has no way to store an edit yet: the rows stay read only. */
   editable: boolean;
   put(sessionId: string, words: TypedWord[]): Promise<EditedTranscript>;
-  /** Re-analyzes with the edited words; `away` when the reading has closed and must stay closed. */
-  rerun(sessionId: string, away: boolean): void;
+  /** Re-analyzes with the edited words after the reading closed; the reading stays closed. */
+  rerun(sessionId: string): void;
   problem(title: string, detail: string): void;
 }
 
@@ -67,11 +69,6 @@ export function transcriptEdits(deps: EditDeps) {
       if (next) stored = true;
       return next;
     },
-    end() {
-      const batch = stored;
-      stored = false;
-      if (batch && answers.get(id)) deps.rerun(id, false);
-    },
   });
 
   /** Ends the open recording's batch: a row left open is stored, and re-analyzed when the prompt was accepted. */
@@ -84,8 +81,8 @@ export function transcriptEdits(deps: EditDeps) {
     edited = null;
     stored = false;
     if (id === null || (!words && !pending)) return;
-    if (!words) { if (accepted) deps.rerun(id, true); return; }
-    void save(id, words).then(next => { if (next && accepted) deps.rerun(id, true); });
+    if (!words) { if (accepted) deps.rerun(id); return; }
+    void save(id, words).then(next => { if (next && accepted) deps.rerun(id); });
   }
 
   return {
@@ -98,8 +95,16 @@ export function transcriptEdits(deps: EditDeps) {
       setReanalyzeWords(deps.editable && hasEdit(edited));
     },
     leave,
-    /** The words Re-analyze uses: the person's once they differ from Whisper's. */
-    source(): TranscriptSource {
+    /**
+     * Ends the batch for Re-analyze: stores a row left open, makes the rows read only and resolves
+     * to the words the re-analysis uses, the person's once they differ from Whisper's; null when
+     * the open row could not be stored, and the row stays open.
+     */
+    async settle(): Promise<TranscriptSource | null> {
+      if (!await deps.rows.commitOpen()) return null;
+      sessionId = null;
+      stored = false;
+      deps.rows.readOnly();
       return deps.editable && hasEdit(edited) ? 'edited' : 'whisper';
     },
   };

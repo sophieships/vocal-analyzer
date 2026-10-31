@@ -37,8 +37,6 @@ export interface EditHooks {
   begin(opener: HTMLElement): Promise<void>;
   /** Stores the whole transcript; the stored edit, or null when storing failed and was reported. */
   commit(words: TypedWord[]): Promise<EditedTranscript | null>;
-  /** Edit mode closed with no row open. */
-  end(): void;
 }
 
 interface RowView { row: T.TranscriptRow; node: HTMLElement; words: HTMLElement[] }
@@ -225,6 +223,20 @@ export class TranscriptRows {
 
   // The whole transcript with the open row's words; null when they are the row's own.
   _typed(editing: { view: RowView; editor: RowEditor }): TypedWord[] | null {
+  /** Stores the open row like Done; true once no row is open, false when storing failed and the row stays open. */
+  async commitOpen(): Promise<boolean> {
+    if (this._busy) return false;
+    this._busy = true;
+    try { return await this._commit(); } finally { this._busy = false; }
+  }
+
+  /** Takes the pencils away until the next recording's setEdit and setData; for a re-analysis under way. */
+  readOnly() {
+    this._hooks = null;
+    this._editing = null;
+    if (this._result) this._render();
+  }
+
     const text = editing.editor.input.value;
     if (E.typedWords(text).join(' ') === E.lineOf(editing.view.row.words)) return null;
     return E.transcriptBody(this._rows.map(view => view.row), this._rows.indexOf(editing.view), text);
@@ -235,9 +247,7 @@ export class TranscriptRows {
     const start = this._editing.view.row.start;
     this._busy = true;
     const closed = await this._commit().finally(() => { this._busy = false; });
-    if (!closed) return;
-    this._focusPencil(start);
-    this._hooks?.end();
+    if (closed) this._focusPencil(start);
   }
 
   _cancel() {
@@ -246,7 +256,6 @@ export class TranscriptRows {
     this._editing = null;
     this._render();
     this._focusPencil(start);
-    this._hooks?.end();
   }
 
   _focusPencil(time: number) {

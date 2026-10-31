@@ -49,7 +49,7 @@ function mount({ edited = null, editable = true, putFails = false } = {}) {
       if (putFails) throw new Error("Server unavailable");
       return STORED;
     },
-    rerun: (id, away) => seen.reruns.push({ id, away }),
+    rerun: (id) => seen.reruns.push(id),
     problem: (title) => seen.problems.push(title),
   });
   edits.open("s1", edited);
@@ -136,40 +136,48 @@ const cases = {
     const second = await openRow(window, card, 2);
     return { first, second };
   },
-  async acceptedRerunsWhenDone() {
+  async acceptedRerunsWhenLeaving() {
     const { window, card, seen, edits } = mount();
     await openRow(window, card, 0, "Re-analyze when I'm done");
     const input = card.querySelector(".va-trow__input");
     input.value = "Hello there";
     press(window, input, "Enter");
     await settle();
-    return { reruns: seen.reruns, source: edits.source() };
+    const afterDone = [...seen.reruns];
+    await openRow(window, card, 2);
+    card.querySelector(".va-trow__input").value = "Moon!";
+    press(window, card.querySelector(".va-trow__input"), "Enter");
+    await settle();
+    const afterSecondDone = [...seen.reruns];
+    edits.leave();
+    await settle();
+    return { afterDone, afterSecondDone, puts: seen.puts.length, reruns: seen.reruns };
   },
   async acceptedThenCancelled() {
-    const { window, card, seen } = mount();
+    const { window, card, seen, edits } = mount();
     await openRow(window, card, 0, "Re-analyze when I'm done");
     press(window, card.querySelector(".va-trow__input"), "Escape");
+    edits.leave();
     await settle();
     return { reruns: seen.reruns };
   },
-  async leavingMidEdit() {
+  async reanalyzeSettles() {
     const { window, card, seen, edits } = mount();
     await openRow(window, card, 0, "Re-analyze when I'm done");
     card.querySelector(".va-trow__input").value = "Hello there";
+    const source = await edits.settle();
     edits.leave();
     await settle();
-    return { puts: seen.puts.length, reruns: seen.reruns };
+    return { source, puts: seen.puts.length, reruns: seen.reruns, pencils: pencils(card).length, ...describe(card) };
   },
-  async failedSaveKeepsRowOpen() {
-    const { window, card, seen } = mount({ putFails: true });
+  async reanalyzeFailedSave() {
+    const { window, card, edits } = mount({ putFails: true });
     await openRow(window, card, 0);
     card.querySelector(".va-trow__input").value = "Hello there";
-    press(window, card.querySelector(".va-trow__input"), "Enter");
-    await settle();
-    return { problems: seen.problems, ...describe(card) };
+    return { source: await edits.settle(), input: card.querySelector(".va-trow__input")?.value ?? null };
   },
   async storedEdit() {
-    const { window, card, edits } = mount({ edited: STORED });
+    const { window, card } = mount({ edited: STORED });
     const before = describe(card);
     card.querySelector(".va-trow__swap").click();
     const original = describe(card);
@@ -178,11 +186,11 @@ const cases = {
     await openRow(window, card, 0);
     const editing = describe(card);
     [...card.querySelectorAll(".va-trow__editor button")].find((b) => b.textContent === "Restore original").click();
-    return { before, original, back, editing, restored: card.querySelector(".va-trow__input").value, source: edits.source() };
+    return { before, original, back, editing, restored: card.querySelector(".va-trow__input").value };
   },
   async unchangedEdit() {
     const { card, edits } = mount({ edited: { ...STORED, words: STORED.words.map((w, i) => ({ ...w, text: WHISPER[i].text, changed: false })) } });
-    return { chips: card.querySelectorAll(".va-chip").length, source: edits.source() };
+    return { chips: card.querySelectorAll(".va-chip").length, source: await edits.settle() };
   },
 };
 

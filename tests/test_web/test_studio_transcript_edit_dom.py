@@ -90,15 +90,31 @@ def test_the_prompt_shows_on_the_first_pencil_tap_only(observed: dict[str, Any])
     assert observed["promptOnce"] == {"first": PROMPT, "second": None}
 
 
-def test_accepting_re_analyzes_once_when_the_batch_ends_with_an_edit(
+def test_accepting_re_analyzes_once_when_the_reading_closes_after_an_edit(
     observed: dict[str, Any],
 ) -> None:
-    assert observed["acceptedRerunsWhenDone"] == {
-        "reruns": [{"id": "s1", "away": False}],
-        "source": "edited",
+    # Two rows stored, each with Done: one re-analysis, when the reading closes.
+    assert observed["acceptedRerunsWhenLeaving"] == {
+        "afterDone": [],
+        "afterSecondDone": [],
+        "puts": 2,
+        "reruns": ["s1"],
     }
     assert observed["acceptedThenCancelled"] == {"reruns": []}
-    assert observed["leavingMidEdit"] == {"puts": 1, "reruns": [{"id": "s1", "away": True}]}
+    assert observed["leavingMidEdit"] == {"puts": 1, "reruns": ["s1"]}
+
+
+def test_re_analyze_stores_the_open_row_and_leaves_the_rows_read_only(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["reanalyzeSettles"]
+    assert case["source"] == "edited"
+    assert case["puts"] == 1
+    # The re-analysis Re-analyze started is the batch's one: closing the reading adds none.
+    assert case["reruns"] == []
+    assert case["pencils"] == 0
+    assert _texts(case) == ["Hello there", "No words", "Moon."]
+    assert observed["reanalyzeFailedSave"] == {"source": None, "input": "Hello there"}
 
 
 def test_a_failed_save_reports_and_keeps_the_row_open(observed: dict[str, Any]) -> None:
@@ -118,7 +134,6 @@ def test_show_original_swaps_an_edited_row_to_whisper_s_words_and_back(
     assert _texts(case["back"]) == ["Hello there", "No words", "Moon."]
     assert case["editing"]["rows"][0]["was"] == "Was: Hi there"
     assert case["restored"] == "Hi there"
-    assert case["source"] == "edited"
 
 
 def test_an_edit_equal_to_whisper_s_words_has_no_chip_and_re_analyzes_with_whisper(

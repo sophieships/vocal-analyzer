@@ -69,10 +69,9 @@ const playback = createPlayback({
 const {audio, transport} = playback;
 const edits = transcriptEdits({rows: playback.transcript, editable: applicationMode === 'http', problem: notices.problem,
   put: (id, words) => application.putSessionTranscript(id, words),
-  // A reading closed mid-edit stays closed: its re-analysis shows in the library.
-  rerun: (id, away) => void (away ? collectSettingsObject().then(settings => application.rerunSession(id, settings, 'edited'))
-    .then(() => studioLibrary.refresh(), err => notices.problem('Couldn\'t re-analyze with your words', errorMessage(err)))
-    : rerunSession(id, undefined, 'edited')),
+  // A reading closed after an accepted edit stays closed: its re-analysis shows in the library.
+  rerun: id => void collectSettingsObject().then(settings => application.rerunSession(id, settings, 'edited'))
+    .then(() => studioLibrary.refresh(), err => notices.problem('Couldn\'t re-analyze with your words', errorMessage(err))),
 });
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
@@ -141,9 +140,10 @@ async function loadSession(sessionId: string) {
   }
 }
 
-function reanalyzeOpen() {
+async function reanalyzeOpen() {
   const sourceId = currentSessionId || loadedResultId;
-  if (sourceId) void rerunSession(sourceId, undefined, edits.source());
+  const words = sourceId && await edits.settle();
+  if (sourceId && words) void rerunSession(sourceId, undefined, words);
 }
 
 // `then` replaces opening the finished result (Compare opens the pair again).
