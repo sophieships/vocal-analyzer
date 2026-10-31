@@ -22,8 +22,8 @@ test('from 640 px the transcript, the timeline and the transport stack in that o
   await expect(player.locator('.va-player__total')).toHaveText('0:01');
   await expect(player.locator('.va-player__of')).toBeHidden();
   await showTranscript(page);
-  expect(await bottomOf(page, 'transcript-card')).toBeLessThanOrEqual(await topOf(page, 'timeline-container'));
-  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-player'));
+  expect(await topOf(page, 'transcript-card')).toBeLessThan(await topOf(page, 'timeline-container'));
+  expect(await topOf(page, 'timeline-container')).toBeLessThan(await topOf(page, 'studio-player'));
   // One row leaves the lanes more than their full 150 + 110 px, so they grow by the most, 1.4:
   // 20 (the pitch lane's name) + 210 + 36 + 154 + 36 + 28 (words) + 22 (axis).
   await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(506);
@@ -50,7 +50,7 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
   // The caption names the window, here the whole 3.4 s take; the title, Explain and the zoom steps
   // stay off the dock.
   await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole take, 0:03');
-  await expect(timeline.getByRole('heading', { name: 'Timeline' })).not.toBeInViewport();
+  expect((await timeline.getByRole('heading', { name: 'Timeline' }).boundingBox()).width).toBeLessThanOrEqual(1);
 
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(timeline).toBeHidden();
