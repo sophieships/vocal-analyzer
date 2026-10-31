@@ -217,7 +217,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
     rerunSession(id, settings, transcriptSource) {
       const data = form(settings);
-      if (transcriptSource) data.set('transcript_source', transcriptSource);
+      // Whisper's words are the server's default, so only an edited source is sent.
+      if (transcriptSource === 'edited') data.set('transcript_source', transcriptSource);
       return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data });
     },
     putSessionTranscript: (id, words) =>
