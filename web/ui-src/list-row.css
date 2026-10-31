@@ -25,14 +25,18 @@
   }
   .va-row__main {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 0 var(--space-3);
     min-height: var(--target-min);
     text-align: left;
     color: inherit;
   }
-  .va-row__main > :not(.va-row__check) {
+  /* In Select mode the checkbox takes a column of its own; without it the text starts at the edge. */
+  .va-row__main:has(> .va-row__check) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--space-3);
+  }
+  .va-row__main:has(> .va-row__check) > :not(.va-row__check) {
     grid-column: 2;
   }
   .va-row:has(> .va-row__main[aria-current="page"]) {

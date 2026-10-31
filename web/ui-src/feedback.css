@@ -241,6 +241,7 @@
   /* The delete prompts (Confirm delete): a centred dialog over the scrim from 640 px. */
   @media (min-width: 640px) {
     .va-sheet--dialog {
+      border: 1px solid var(--va-line);
       top: 50%;
       right: auto;
       bottom: auto;
