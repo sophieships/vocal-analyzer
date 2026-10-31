@@ -213,6 +213,14 @@ export const STATES = [
       await transport.getByRole('button', { name: 'Stop', ...exact }).click();
       await page.locator('#practice-view [data-block="summary"]').waitFor({ timeout: 60_000 });
     } },
+  { surface: 'Practice', name: 'practice-recap-rated', title: 'Practice — recap rated 3 of 5, with its numbers',
+    async run(page, { mic }) {
+      if (!mic) throw new Skip('no MIC was given, so no take ran');
+      const recap = page.locator('#practice-view [data-block="summary"]');
+      if (!(await recap.isVisible())) throw new Skip('no recap is open to rate');
+      await recap.getByRole('radio', { name: /^3 of 5/ }).click();
+      await recap.locator('.va-recap__lane').waitFor({ timeout: WAIT });
+    } },
   { surface: 'Settings', name: 'settings', title: 'Settings',
     async run(page, { origin }) {
       await open(page, origin, '#settings');
