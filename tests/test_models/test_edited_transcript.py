@@ -146,6 +146,40 @@ def test_matched_and_replacing_words_ignore_their_hints():
     )
 
 
+# One phrase said three times, a row each: 0-2 s, 4-6 s and 8-10 s.
+SAID_THREE_TIMES = tuple(
+    TimedWord(text, start + offset, start + offset + 1.0)
+    for offset in (0.0, 4.0, 8.0)
+    for text, start in (("say", 0.0), ("it", 1.0))
+)
+ROWS = ((0.0, 2.0), (4.0, 6.0), (8.0, 10.0))
+
+
+def test_a_phrase_said_several_times_keeps_each_sayings_times():
+    lines = (("say", "that"), ("say", "it"), ("say", "it"))
+    typed = [PlacedWord(text, *row) for row, line in zip(ROWS, lines, strict=True) for text in line]
+
+    assert time_edited_words(SAID_THREE_TIMES, typed) == (
+        EditedWord("say", 0.0, 1.0, False),
+        EditedWord("that", 1.0, 2.0, True),
+        EditedWord("say", 4.0, 5.0, False),
+        EditedWord("it", 5.0, 6.0, False),
+        EditedWord("say", 8.0, 9.0, False),
+        EditedWord("it", 9.0, 10.0, False),
+    )
+
+
+def test_with_a_row_deleted_the_rows_left_keep_their_own_times():
+    typed = [PlacedWord(text, *row) for row in (ROWS[0], ROWS[2]) for text in ("say", "it")]
+
+    assert time_edited_words(SAID_THREE_TIMES, typed) == (
+        EditedWord("say", 0.0, 1.0, False),
+        EditedWord("it", 1.0, 2.0, False),
+        EditedWord("say", 8.0, 9.0, False),
+        EditedWord("it", 9.0, 10.0, False),
+    )
+
+
 @pytest.mark.parametrize(
     "word",
     [

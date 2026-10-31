@@ -15,7 +15,10 @@ with the same hint share that span by character count, a word without a hint joi
 before it (or the first group), and each span is clamped to the gap between the Whisper words
 on either side of the insertion. An insertion with no hints takes a zero-length span at the end
 of the word before it, or at the start of the first word when it opens the recording. Words
-the diff matches ignore their hints. Forced alignment (#1236) will replace this rule.
+the diff matches ignore their hints for timing. When every word has a hint (the reading sends its
+row's span on each), the diff pairs a word only with a Whisper word in that row's reach, from the
+middle of the gap before the row to the middle of the gap after it, so a phrase said several
+times keeps each saying's times. Forced alignment (#1236) will replace this rule.
 
 This module is in the browser runtime's bundle, so both builds time words with this code.
 """
@@ -23,9 +26,11 @@ This module is in the browser runtime's bundle, so both builds time words with t
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from bisect import bisect_left
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
+from itertools import pairwise
 from typing import Any, Literal
 
 from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
@@ -168,9 +173,7 @@ def time_edited_words(
         if not _valid_hint(word):
             raise ValueError("a word's start and end must both be finite seconds, start <= end")
     texts = [word.text for word in placed]
-    matcher = SequenceMatcher(
-        None, [word.text.strip() for word in whisper_words], list(texts), autojunk=False
-    )
+    matcher = SequenceMatcher(None, *_diff_keys(whisper_words, placed), autojunk=False)
     timed: list[EditedWord] = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
@@ -184,6 +187,31 @@ def time_edited_words(
             start, end = _replaced_span(whisper_words, i1, i2)
             timed.extend(_spread(texts[j1:j2], start, end))
     return tuple(timed)
+
+
+def _diff_keys(
+    whisper_words: Sequence[TimedWord], placed: Sequence[PlacedWord]
+) -> tuple[list[Hashable], list[Hashable]]:
+    """What the diff compares: the texts, each with its row when every typed word has a hint.
+
+    Rows are the distinct hints in time order. A Whisper word belongs to the row whose reach
+    holds its middle: from the middle of the gap before the row to the middle of the gap after.
+    """
+    whisper_texts: list[Hashable] = [word.text.strip() for word in whisper_words]
+    texts: list[Hashable] = [word.text for word in placed]
+    hints = [word.hint for word in placed if word.hint is not None]
+    if not hints or len(hints) < len(placed):
+        return whisper_texts, texts
+    rows = sorted(set(hints))
+    row_of = {hint: row for row, hint in enumerate(rows)}
+    bounds = [(before[1] + after[0]) / 2 for before, after in pairwise(rows)]
+    return (
+        [
+            (text, bisect_left(bounds, (word.start + word.end) / 2))
+            for text, word in zip(whisper_texts, whisper_words, strict=True)
+        ],
+        [(text, row_of[hint]) for text, hint in zip(texts, hints, strict=True)],
+    )
 
 
 def edit_transcript(

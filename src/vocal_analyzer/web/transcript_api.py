@@ -158,8 +158,10 @@ async def put_session_transcript(session_id: str, edit: TranscriptEdit) -> Edite
     Whisper words they replace by character count. A word typed into a "No words" row carries
     that row's start and end; the reading may send its row's span on every word, and only
     inserted words (ones replacing no Whisper word) read it: they share the span by character
-    count, clamped to the gap between the Whisper words around them. Inserted words without a
-    span take a zero-length span after the word before them. A recording without Whisper words
+    count, clamped to the gap between the Whisper words around them. When every word carries a
+    span, a word counts as unchanged only against a Whisper word in its row's reach, so a phrase
+    said several times keeps each saying's times. Inserted words without a span take a
+    zero-length span after the word before them. A recording without Whisper words
     takes an edit whose every word carries a span. 404 for an unknown session; 422 for a
     malformed body or span, a word with spaces, or a session with no Whisper words and an
     unplaced word.
