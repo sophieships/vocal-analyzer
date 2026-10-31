@@ -1,16 +1,12 @@
-import {TranscriptRows} from './transcript-rows';
-import {AudioController} from './audio';
 import {bindTransportKeys} from './transport-keys';
-import {TimelineRenderer} from './timeline';
-import {renderTimelineHead} from './timeline-head';
+import {createPlayback} from './playback';
+import {renderTimelineSection} from './timeline-section';
+import {transcriptRows} from './transcript-rows-logic';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
-import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
 import {recordingOf} from './reading';
-import {player} from '../components/player';
-import {clock} from '../recordings-format';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
 import {prefs} from '../prefs';
@@ -27,7 +23,6 @@ import {ROUTES, parseRoute} from './routes';
 import {retryFailedJob} from '../upload-queue';
 import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
-import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
 import {showLegacyGoalNotice} from '../goal-notice';
@@ -69,33 +64,18 @@ const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
 
-const audio = new AudioController();
-const transport = player({
-  clock: seconds => clock(seconds) ?? '0:00',
-  keyTime: seekTimeFromKey,
-  onToggle() {
-    audio.toggle().then(playing => {
-      transport.setPlaying(playing);
-    }, err => {
-      transport.setPlaying(false);
-      notices.problem('Couldn\'t play the recording', errorMessage(err));
-    });
-  },
-  onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
-  onSeek: seekTo,
-  ids: true,
+const playback = createPlayback({
+  player: playerHost, canvas: element<HTMLCanvasElement>('timeline-canvas'), transcript: element<HTMLElement>('transcript-card'),
+  problem: (title, detail) => notices.problem(title, detail),
 });
-playerHost.appendChild(transport.root);
-let currentAudioArtifact: AudioArtifact | null = null;
+const {audio, transport, timeline, transcript, syncTime} = playback;
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
-    currentAudioArtifact?.release();
+    playback.release();
     comparison.releaseAudio();
     if ('dispose' in application && typeof application.dispose === 'function') application.dispose();
   }
 });
-const timeline = new TimelineRenderer(element<HTMLCanvasElement>('timeline-canvas'));
-const transcript = new TranscriptRows(element<HTMLElement>('transcript-card'));
 
 let currentJobId: string | null = null;
 let currentSessionId: string | null = null;
@@ -139,11 +119,8 @@ async function loadSession(sessionId: string) {
   studio.setReanalyze(true);
 
   if (data.has_audio === false) {
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
+    playback.detach();
     studio.setReanalyze(false);
-    transport.setAudio(false);
     return;
   }
   try {
@@ -152,16 +129,8 @@ async function loadSession(sessionId: string) {
       artifact.release();
       return;
     }
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = artifact;
-    await audio.load(artifact.url);
-    transport.setAudio(true);
+    await playback.attach(artifact);
   } catch (err) {
-    transport.setAudio(false);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
 }
@@ -200,9 +169,7 @@ function closeSession() {
   eventGeneration += 1;
   currentJobId = null;
   currentSessionId = null;
-  audio.pause();
-  currentAudioArtifact?.release();
-  currentAudioArtifact = null;
+  playback.detach();
   notices.done();
   notices.clearReading();
   hideResults();
@@ -362,13 +329,13 @@ export async function renderResultPayload(result: AnalysisReport) {
   let timelineRendered = false;
   try {
     if (!result.timeline) throw new Error('No timeline data.');
-    timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {});
+    timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {}, transcriptRows(result));
     timelineRendered = true;
   } catch (err) {
     timelineContainer.classList.add('hidden');
     renderWarnings.push('Timeline unavailable: ' + errorMessage(err));
   }
-  if (timelineRendered) renderTimelineHead(element('timeline-head'), zoom => timeline.setZoomMode(zoom));
+  if (timelineRendered) renderTimelineSection(timelineContainer, timeline);
 
   try {
     studio.render(result);
@@ -420,45 +387,10 @@ async function loadResults(jobId: string) {
   studio.setReanalyze(true);
 
   try {
-    const artifact = await application.jobAudio(jobId);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = artifact;
-    await audio.load(artifact.url);
-    transport.setAudio(true);
+    await playback.attach(await application.jobAudio(jobId));
   } catch (err) {
-    transport.setAudio(false);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
-}
-
-
-function seekTo(time: number) {
-  audio.seek(time);
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  syncTime();
-}
-
-audio.onTimeUpdate((time) => {
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  syncTime();
-});
-
-audio.onEnded(() => {
-  transport.setPlaying(false);
-  syncTime();
-});
-
-timeline.onSeek(seekTo);
-transcript.onSeek(seekTo);
-
-function syncTime() {
-  transport.setTime(audio.currentTime, audio.duration);
 }
 
 

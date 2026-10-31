@@ -190,23 +190,25 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           setData(data) {{ this.setDataCalls += 1; this.setDataArgs.push(data ?? null); }},
           clear() {{ this.clearCalls += 1; }},
         }};
-        const audio = {{
-          pause() {{}},
-          load() {{
+        // The reading's playback (playback.ts): audio that will not load leaves none attached.
+        const playback = {{
+          async attach() {{
             if (config.audioLoadRejects) {{
-              return Promise.reject(new Error(config.audioLoadMessage));
+              transport.setAudio(false);
+              throw new Error(config.audioLoadMessage);
             }}
-            return Promise.resolve();
+            transport.setAudio(true);
           }},
+          detach() {{ transport.setAudio(false); }},
         }};
 
         const studioLibrary = {{
           refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }},
         }};
         let loadedResultId = null;
-        let currentAudioArtifact = null;
         function syncTime() {{}}
-        function renderTimelineHead() {{}}
+        function renderTimelineSection() {{}}
+        function transcriptRows() {{ return []; }}
         let currentSessionId = null;
         function showRecording() {{}}
         function requestAnimationFrame(callback) {{
@@ -288,14 +290,24 @@ def _run_load_audio_scenario(
         f"""
         let audioUrl = null;
         let releaseCount = 0;
-        const audio = {{ pause() {{}}, load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
-        let currentAudioArtifact = null;
         const transportCalls = [];
         const reanalyzeCalls = [];
-        const transport = {{
-          setAudio(available) {{ transportCalls.push(available); }},
+        // The reading's playback (playback.ts): what it loads, and the transport's audio state.
+        let attached = null;
+        const playback = {{
+          async attach(artifact) {{
+            attached?.release();
+            attached = artifact;
+            audioUrl = artifact.url;
+            transportCalls.push(true);
+          }},
+          detach() {{
+            attached?.release();
+            attached = null;
+            transportCalls.push(false);
+          }},
         }};
         const studio = {{
           setReanalyze(enabled) {{ reanalyzeCalls.push(enabled); }},
