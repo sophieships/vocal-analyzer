@@ -28,7 +28,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await crashed;
 
     const reopened = await context.newPage();
-    await reopened.goto(`${server.url}#home`);
+    await reopened.goto(`${server.url}#practice`);
     const offer = reopened.getByRole('region', { name: 'Unsaved recordings' });
     await expect(offer).toContainText(/A live take .*, 0:0[2-9] long, was recorded but not saved/);
     await expect(offer.getByRole('button', { name: 'Save and analyze' })).toBeVisible();

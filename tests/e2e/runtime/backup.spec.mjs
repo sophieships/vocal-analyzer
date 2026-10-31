@@ -40,7 +40,7 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     await expect(take.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
     await expect(take.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
 
-    await other.evaluate(() => { location.hash = '#studio'; });
+    await other.evaluate(() => { location.hash = '#recordings'; });
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(2);
     await rows.filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();

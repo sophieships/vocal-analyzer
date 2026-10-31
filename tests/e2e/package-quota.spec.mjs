@@ -85,7 +85,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await openSettings(page);
     await expect(status).toHaveText('Ready to install', SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
-    await page.evaluate(() => { location.hash = '#studio'; });
+    await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);
     await expect(libraryRows(page)).toContainText('take-1');
 
@@ -97,7 +97,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await install(lifted);
     await expect(lifted.getByRole('status')).toHaveText(/^Installed · /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
-    await page.evaluate(() => { location.hash = '#studio'; });
+    await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);
   } finally {
     await context.close();

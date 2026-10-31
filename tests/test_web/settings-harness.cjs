@@ -68,7 +68,7 @@ async function runStep(window, step, faults) {
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#home', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#practice', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   const configDoc = {

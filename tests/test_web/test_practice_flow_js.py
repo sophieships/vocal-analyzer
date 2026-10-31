@@ -17,7 +17,7 @@ inside the band, ``test_practice_targets_js.py`` the target bands and
 ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
 its Save and Discard; ``test_practice_interruptions_js.py`` the microphone's
 states and a take that ended early or heard no voice;
-``test_home_practice_dom.py`` renders the recap and live cockpit from seeded
+``test_practice_recap_dom.py`` renders the recap and live cockpit from seeded
 state; ``test_practice_watcher_js.py`` covers the saved-analysis watcher's
 reconnect and probe outcomes.
 """

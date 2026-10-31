@@ -103,7 +103,7 @@ export async function drain(rounds = 10) {
 // `storage`: entries to seed into localStorage before the app runs, or
 // "throws" for a browser whose storage access throws (private mode). `now`, when given,
 // is the time `new Date()` and Date.now() read in the page.
-export async function boot(server, storage = {}, hash = "studio", { now } = {}) {
+export async function boot(server, storage = {}, hash = "recordings", { now } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));

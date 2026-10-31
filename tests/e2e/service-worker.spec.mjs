@@ -112,7 +112,7 @@ test('Chart.js loads only when the benchmark route opens', async ({ page }) => {
   const chartRequests = [];
   page.on('request', request => { if (chartChunk.test(new URL(request.url()).pathname)) chartRequests.push(request.url()); });
   await openInstalledApplication(page);
-  for (const [route, view] of [['home', '#home-view'], ['studio', '#analyzer-view'], ['practice', '#practice-view'], ['settings', '#settings-view']]) {
+  for (const [route, view] of [['practice', '#practice-view'], ['recordings', '#analyzer-view'], ['progress', '#progress-view'], ['settings', '#settings-view']]) {
     await page.evaluate(route => { location.hash = route; }, route);
     await expect(page.locator(view)).toBeVisible();
   }

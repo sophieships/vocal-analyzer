@@ -1,4 +1,4 @@
-// jsdom cases for every state of the Studio library at #studio (STUDIO.md, Library;
+// jsdom cases for every state of the Studio library at #recordings (STUDIO.md, Library;
 // SYSTEM-STATES.md §2 and §4), driven through the booted shell against the fake server of
 // studio_app_harness.mjs with the page clock fixed at Wednesday 14 Oct 2026, 12:00 UTC:
 // loading, empty, list error, rows in week groups with their captions and pitch values, the
@@ -20,7 +20,7 @@ import { summary } from "./studio_app_fixture.mjs";
 exitOnUnhandledRejection();
 
 const NOW = Date.UTC(2026, 9, 14, 12);
-const at = (server, hash = "studio") => boot(server, {}, hash, { now: NOW });
+const at = (server, hash = "recordings") => boot(server, {}, hash, { now: NOW });
 
 const library = (doc) => doc.getElementById("studio-library");
 const text = (node) => (node ? node.textContent : null);
@@ -58,7 +58,7 @@ async function loading() {
   assert.strictEqual(text(skeleton), "Loading your recordings", "the skeleton says what is loading");
   assert.strictEqual(skeleton.querySelectorAll(".va-skeleton__row").length, 3);
   assert.deepStrictEqual(rowNames(doc), []);
-  assert.strictEqual(text(library(doc).querySelector(".va-library__title")), "Library");
+  assert.strictEqual(text(library(doc).querySelector(".va-library__title")), "Recordings");
   answer();
   await drain();
   assert.strictEqual(library(doc).querySelector(".va-skeleton"), null, "the rows replace the skeleton");
@@ -113,24 +113,24 @@ async function rowsAndWeeks() {
   assert.strictEqual(libRow(doc, "s3").querySelector(".va-row__value"), null, "no pitch, no value");
   assert.strictEqual(row.querySelector(".va-row__end").getAttribute("aria-label"), "More actions for Harbour reading");
   const latest = library(doc).querySelector(".va-library__latest");
-  assert.strictEqual(latest.getAttribute("href"), "#studio/s1");
+  assert.strictEqual(latest.getAttribute("href"), "#recordings/s1");
   assert.strictEqual(text(latest), "Latest: Harbour reading, 13 Oct");
 }
 
-// #studio alone opens no reading; a row opens #studio/<id> and Back returns to the library.
+// #recordings alone opens no reading; a row opens #recordings/<id> and Back returns to the library.
 async function routing() {
   const server = new FakeServer(FOUR);
   const { window, doc } = await at(server);
-  assert.strictEqual(server.calls.filter((c) => /^\/api\/v1\/sessions\/s\d$/.test(c.path)).length, 0, "#studio loads no reading");
+  assert.strictEqual(server.calls.filter((c) => /^\/api\/v1\/sessions\/s\d$/.test(c.path)).length, 0, "#recordings loads no reading");
   assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "library");
   libRow(doc, "s2").querySelector(".va-row__main").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio/s2");
+  assert.strictEqual(window.location.hash, "#recordings/s2");
   assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "report");
   assert.deepStrictEqual(openSessions(doc), ["s2"]);
   window.history.back();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(window.location.hash, "#recordings");
   assert.strictEqual(doc.getElementById("dashboard").dataset.studioPage, "library");
   assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus returns to the opened row");
 }
@@ -164,7 +164,7 @@ async function filter() {
   const M = window.vaTestModules;
   M.installApplication({ ...M.application, listPracticeRecords: async () => ({ items: [{ session_id: "s2" }], deleted_ids: [] }) });
   await setHash(window, "settings");
-  await setHash(window, "studio");
+  await setHash(window, "recordings");
   const segment = (label) => [...library(doc).querySelectorAll(".va-seg__btn")].find((b) => b.textContent === label);
   assert.deepStrictEqual([...library(doc).querySelectorAll(".va-seg__btn")].map(text), ["All", "Recordings", "Practice"]);
   assert.strictEqual(segment("All").getAttribute("aria-pressed"), "true");
@@ -180,7 +180,7 @@ async function filter() {
   ]);
   M.installApplication({ ...M.application, listPracticeRecords: async () => ({ items: [], deleted_ids: [] }) });
   await setHash(window, "settings");
-  await setHash(window, "studio");
+  await setHash(window, "recordings");
   segment("Practice").click();
   await drain(2);
   assert.strictEqual(text(library(doc).querySelector(".va-library__none p")), "No practice takes yet.");
@@ -206,13 +206,13 @@ async function comparePicks() {
   assert.strictEqual(main("s1").getAttribute("aria-pressed"), "true");
   assert.deepStrictEqual([text(main("s1").querySelector(".va-row__pick")), text(main("s2").querySelector(".va-row__pick"))], ["1", "2"]);
   assert.strictEqual(text(bar.querySelector(".va-library__pick-text")), "Compare 7 Oct and 13 Oct");
-  assert.strictEqual(window.location.hash, "#studio", "picking opens nothing");
+  assert.strictEqual(window.location.hash, "#recordings", "picking opens nothing");
   buttonNamed(doc, "Compare these").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio/s2/vs/s1");
+  assert.strictEqual(window.location.hash, "#recordings/s2/vs/s1");
   assert.ok(doc.getElementById("studio-compare"), "the compare view opens");
 
-  await setHash(window, "studio");
+  await setHash(window, "recordings");
   buttonNamed(doc, "Compare").click();
   await drain(2);
   buttonNamed(doc, "Cancel").click();

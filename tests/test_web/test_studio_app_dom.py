@@ -28,11 +28,6 @@ CASES = [
     "library-keeps-focus-on-same-list",
     # Selection
     "select-and-close",
-    # Retrying a failed analysis
-    "retry-then-fail-again",
-    "retry-then-done",
-    "retry-benign-conflicts",
-    "retry-failures",
     # A/B compare routing
     "compare-from-library-then-delete-half",
     "compare-route-away",

@@ -20,7 +20,7 @@ exitOnUnhandledRejection();
 
 // An upload sends the saved analysis settings with the file, follows the job's
 // event stream through a transient drop, loads the finished result, reloads
-// Home's lists, and Re-analyze sends the same settings.
+// the library, and Re-analyze sends the same settings.
 async function uploadFollowsJobEvents() {
   const server = new FakeServer(TWO);
   const settings = { pitch_floor: 90, pitch_ceiling: 400 };
@@ -35,12 +35,10 @@ async function uploadFollowsJobEvents() {
     if (method === "POST" && path === "/api/v1/sessions/up1/jobs") return jsonResponse({ job_id: "up2" });
     return undefined;
   });
-  const { window, doc, sources } = await boot(server, {}, "home");
-  const homeReloads = [];
-  window.vaTestModules.home.reload = () => { homeReloads.push("reload"); };
+  const { window, doc, sources } = await boot(server, {}, "progress");
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
-  assert.strictEqual(window.location.hash, "#studio", "an upload opens Studio");
+  assert.strictEqual(window.location.hash, "#recordings", "an upload opens Recordings");
   assert.deepStrictEqual(server.bodies("POST", "/api/v1/jobs"),
     [{ pitch_floor: "90", pitch_ceiling: "400", file: "take.wav" }]);
   assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/up1/events"]);
@@ -63,7 +61,6 @@ async function uploadFollowsJobEvents() {
   assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
   assert.deepStrictEqual(notices(doc), [], "the notice goes once the reading opens");
   assert.strictEqual(doc.getElementById("transport-title").textContent, "take");
-  assert.deepStrictEqual(homeReloads, ["reload"], "a finished analysis reloads Home's lists");
 
   doc.getElementById("reanalyze-btn").click();
   await drain();
@@ -146,7 +143,7 @@ async function readingLoads() {
   const server = new FakeServer(TWO);
   server.hold("s1");
   const { window, doc } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   const skeleton = doc.querySelector("#dashboard-main .va-skeleton");
   assert.ok(skeleton, "the skeleton stands in while the reading loads");
   assert.strictEqual(skeleton.querySelector(".sr-only").textContent, "Loading s1");
@@ -163,15 +160,15 @@ async function readingMissingId() {
   server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/gone"
     ? operationError(404, "NOT_FOUND", "Session not found") : undefined));
   const { window, doc } = await boot(server);
-  await setHash(window, "studio/gone");
+  await setHash(window, "recordings/gone");
   const empty = doc.querySelector("#dashboard-main .va-empty");
   assert.strictEqual(empty.querySelector("h2").textContent, "This recording isn't in your library");
   assert.strictEqual(empty.querySelector(".va-empty__body").textContent, "Its link names a recording that isn't saved here.");
   assert.deepStrictEqual(notices(doc), [], "a missing id is not an error notice");
-  assert.strictEqual(doc.activeElement.textContent, "Library", "focus moves to Library");
+  assert.strictEqual(doc.activeElement.textContent, "Recordings", "focus moves to Recordings");
   doc.activeElement.click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(window.location.hash, "#recordings");
   assert.ok(libraryPage(doc), "Library returns to the library");
   assert.strictEqual(doc.querySelector("#dashboard-main .va-empty"), null);
 }
@@ -183,7 +180,7 @@ async function readingLoadFails() {
   let answer = () => operationError(500, "DATABASE_ERROR", "Database is locked");
   server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1" ? answer() : undefined));
   const { window, doc } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   assert.deepStrictEqual(notices(doc), [["error", "Couldn't open s1", "Database is locked", ["Try again"]]]);
   assert.strictEqual(doc.activeElement.textContent, "Try again", "focus moves to Try again");
 
@@ -206,14 +203,14 @@ async function readingLoadFails() {
 async function deleteOpenReading() {
   const server = new FakeServer(TWO);
   const { window, doc } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   doc.querySelector('#studio-player [aria-label^="More for"]').click();
   await drain();
   const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')].find((b) => b.textContent === "Delete recording");
   assert.ok(item, "the reading's More offers Delete recording");
   item.click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(window.location.hash, "#recordings");
   assert.ok(libraryPage(doc), "deleting the open recording returns to the library");
   assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1");
   assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the Undo bar stands in its row's place");
@@ -229,7 +226,7 @@ async function readingWithoutAnalysis() {
     ? jsonResponse({ ...april, result: null }) : undefined));
   const { window, doc } = await boot(server);
   assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?, older analysis, can't be shown$/);
-  await setHash(window, "studio/a1");
+  await setHash(window, "recordings/a1");
   const empty = doc.querySelector("#dashboard-main .va-empty");
   assert.strictEqual(empty.querySelector("h2").textContent, "Saved by an older version");
   assert.strictEqual(empty.querySelector(".va-empty__body").textContent,
@@ -238,7 +235,7 @@ async function readingWithoutAnalysis() {
   assert.strictEqual(doc.activeElement.textContent, "Delete recording", "focus moves to Delete recording");
   doc.activeElement.click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(window.location.hash, "#recordings");
   assert.ok(libraryPage(doc), "deleting it returns to the library");
   assert.strictEqual(doc.querySelector("#dashboard-main .va-empty"), null);
   assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted a1");

@@ -1,4 +1,4 @@
-"""Every state of the Studio library at #studio (#1082), driven through the booted shell by
+"""Every state of the Recordings library at #recordings (#1082), driven through the booted shell by
 ``tests/web_golden/studio_library_states.mjs`` with the page clock fixed at 14 Oct 2026."""
 
 from __future__ import annotations

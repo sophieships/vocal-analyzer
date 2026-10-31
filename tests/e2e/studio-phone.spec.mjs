@@ -1,5 +1,5 @@
-// Studio on phones is two pages (#677, #1082): the library at #studio, and the report of
-// #studio/<session-id>. Opening a saved report runs the runtime's report presentation, so these
+// Studio on phones is two pages (#677, #1082): the library at #recordings, and the report of
+// #recordings/<session-id>. Opening a saved report runs the runtime's report presentation, so these
 // tests use a release whose fixture runtime has the stand-in Pyodide loader
 // (release-fixture.mjs), and seed the library by importing a backup in Settings. The library's
 // own layout is checked at 375 x 667 and 390 x 844 at 100, 125 and 200 % text.
@@ -44,10 +44,10 @@ const LIBRARY_SIZE = 24;
 
 const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY_SIZE));
 
-const library = page => page.getByRole('region', { name: 'Library' });
+const library = page => page.getByRole('region', { name: 'Recordings' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
 const header = page => page.locator('body > header.va-header');
-const headerBack = page => header(page).getByRole('button', { name: 'Back to Library' });
+const headerBack = page => header(page).getByRole('button', { name: 'Back to Recordings' });
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 // The report page: no library, the report and Back on screen, the 69 px player strip docked on
@@ -93,7 +93,7 @@ for (const width of [375, 390]) {
     });
 
     test('a row opens its report page, and Back returns to the library where it was, on the opened row', async ({ page }) => {
-      await page.evaluate(() => { location.hash = '#studio'; });
+      await page.evaluate(() => { location.hash = '#recordings'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
       await expect(page.getByRole('button', { name: 'Add recording' })).toBeInViewport();
       expect(await horizontalOverflow(page)).toBe(0);
@@ -106,14 +106,14 @@ for (const width of [375, 390]) {
         const libraryScroll = await page.evaluate(() => window.scrollY);
         expect(libraryScroll).toBeGreaterThan(0);
         await row.click();
-        await expect(page).toHaveURL(/#studio\/seed-18$/);
+        await expect(page).toHaveURL(/#recordings\/seed-18$/);
         await agreeToRuntimeDownload(page, headerBack(page));
         // The opened row is gone with the library, so the focus moves to Back.
         await expect(headerBack(page)).toBeFocused();
         await expectReportPage(page, 'take-18');
 
         await back();
-        await expect(page).toHaveURL(/#studio$/);
+        await expect(page).toHaveURL(/#recordings$/);
         await expect(library(page)).toBeVisible();
         await expect(page.locator('#studio-top')).toBeHidden();
         await expect(header(page)).not.toHaveAttribute('data-state', 'back');
@@ -124,12 +124,12 @@ for (const width of [375, 390]) {
     });
 
     test('a deep link opens the report page, and Back goes to the library on its row', async ({ page }) => {
-      await page.goto(`${server.url}#studio/seed-05`);
+      await page.goto(`${server.url}#recordings/seed-05`);
       await page.reload();
       await agreeToRuntimeDownload(page, headerBack(page));
       await expectReportPage(page, 'take-05');
       await headerBack(page).click();
-      await expect(page).toHaveURL(/#studio$/);
+      await expect(page).toHaveURL(/#recordings$/);
       await expect(rowButton(page, 'take-05')).toBeFocused();
       await expect(rowButton(page, 'take-05')).toBeInViewport();
     });
@@ -165,7 +165,7 @@ for (const [width, height] of [[375, 667], [390, 844]]) {
     });
 
     test('at 100, 125 and 200 % text it does not scroll sideways, its controls are 44 x 44 px, and the tab bar leaves the last row clear', async ({ page }) => {
-      await page.evaluate(() => { location.hash = '#studio'; });
+      await page.evaluate(() => { location.hash = '#recordings'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
       await expect(library(page).getByRole('heading', { name: /^Earlier / }).first()).toBeVisible();
       const problems = [];
@@ -187,7 +187,7 @@ for (const [width, height] of [[375, 667], [390, 844]]) {
     });
 
     test('search narrows the rows by name, and Clear brings them back', async ({ page }) => {
-      await page.evaluate(() => { location.hash = '#studio'; });
+      await page.evaluate(() => { location.hash = '#recordings'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
       const search = library(page).getByRole('searchbox', { name: 'Search recordings' });
       await search.fill('take-0');

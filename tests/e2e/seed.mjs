@@ -71,7 +71,7 @@ export async function importBackup(page, origin, file, pressRow) {
 
 // The browser application opens its recording store in the origin private file system when it
 // starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
-// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
+// macOS and has no navigator.storage on Linux, so the pages stay on "Preferences unavailable" and a
 // Practice feedback-mode change is reverted. Tests that need a started application skip where
 // the origin private file system is unavailable.
 export async function skipWithoutFileSystem(page, origin = '/') {

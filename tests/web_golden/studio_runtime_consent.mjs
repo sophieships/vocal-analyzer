@@ -36,7 +36,7 @@ async function runtimeDownloadAsksFirst() {
   });
   const { window, doc } = await boot(server);
   // The report opens before the runtime is missing: opening one asks too (reportAsksBeforeRuntimeDownload).
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   const runtime = absentRuntime();
   window.vaTestModules.installDevice(runtime.device);
   const slot = doc.getElementById("studio-notices");
@@ -51,11 +51,11 @@ async function runtimeDownloadAsksFirst() {
   chooseFile(window, doc.getElementById("file-input"), "take.wav");
   await drain();
   assert.deepStrictEqual(readConsent(doc).buttons, ["Download and continue", "Not now"], "an upload asks first");
-  assert.strictEqual(window.location.hash, "#studio/s1", "the open report stays open while Studio asks");
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the open report stays open while Studio asks");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
   await answer("Not now");
   assert.strictEqual(readConsent(doc), null);
-  assert.strictEqual(window.location.hash, "#studio/s1", "a declined upload keeps the open report");
+  assert.strictEqual(window.location.hash, "#recordings/s1", "a declined upload keeps the open report");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 0, "a declined upload saves nothing");
 
@@ -69,7 +69,7 @@ async function runtimeDownloadAsksFirst() {
   await drain();
   assert.deepStrictEqual(downloadNotices(slot), []);
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
-  assert.strictEqual(window.location.hash, "#studio", "the upload replaces the open report");
+  assert.strictEqual(window.location.hash, "#recordings", "the upload replaces the open report");
 }
 
 // Showing a saved report needs the runtime too. With it not installed, opening a report or a
@@ -114,7 +114,7 @@ async function reportAsksBeforeRuntimeDownload() {
   // Another row asks again, in place of the declined message; a recording without audio has no controls.
   libRow(doc, "s2").querySelector(".va-row__main").click();
   await drain();
-  assert.strictEqual(window.location.hash, "#studio/s2");
+  assert.strictEqual(window.location.hash, "#recordings/s2");
   assert.strictEqual(declined(), null);
   assert.ok(readConsent(doc));
   consentButton(doc, "Not now").click();
@@ -137,7 +137,7 @@ async function reportAsksBeforeRuntimeDownload() {
   assert.deepStrictEqual(openSessions(doc), ["s2"]);
 
   // The runtime installed: opening a report asks nothing.
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   assert.strictEqual(readConsent(doc), null);
   assert.strictEqual(server.count("GET", "/api/v1/sessions/s1"), 1);
 }

@@ -14,7 +14,7 @@ _WESPEAKER_PREPROCESSING_ID = "114537c08f23d34dbf0df7b208717449af19ed6b9690fc54f
 
 def test_delete_practice_record_endpoint(client, tmp_path, monkeypatch):
     """DELETE removes exactly the named record (204) and answers an honest
-    404 for unknown ids — Home's row delete leans on both."""
+    404 for unknown ids — the Recordings row delete leans on both."""
     monkeypatch.setattr(
         "vocal_analyzer.web.practice_records.get_practice_path",
         lambda: tmp_path / "practice.db",

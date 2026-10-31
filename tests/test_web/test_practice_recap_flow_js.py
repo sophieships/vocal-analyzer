@@ -174,7 +174,7 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert record["duration_seconds"] == 30
     saved = case["saved"]
     assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
-    assert case["link"] == {"text": "View it on Home →", "href": "#home"}
+    assert case["link"] == {"text": "See it in Recordings →", "href": "#recordings"}
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False
@@ -194,7 +194,7 @@ def test_a_linked_save_follows_the_analysis_and_refreshes_the_lists(flow) -> Non
     case = flow["save_linked"]
     assert case["watched"] == ["job-1"]
     assert case["noteAfterDone"] == "Saved — the full analysis is ready. "
-    assert case["refreshes"] == {"home": 1, "studio": 1}
+    assert case["refreshes"] == {"studio": 1}
 
 
 def test_the_saved_note_follows_the_analysis_job_events(flow) -> None:

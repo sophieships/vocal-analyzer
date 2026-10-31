@@ -21,7 +21,7 @@ exitOnUnhandledRejection();
 async function deleteOpenSession() {
   const server = new FakeServer(TWO);
   const { window, doc, expireUndo } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 
   const listsBefore = server.count("GET", "/api/v1/sessions");
@@ -32,7 +32,7 @@ async function deleteOpenSession() {
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
   assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the bar stands in the row's place");
   assert.deepStrictEqual(openSessions(doc), [], "deleting the open session closes it");
-  assert.strictEqual(window.location.hash, "#studio", "the dangling deep link is dropped");
+  assert.strictEqual(window.location.hash, "#recordings", "the dangling deep link is dropped");
   const bar = undoBar(doc);
   assert.ok(bar, "the undo bar shows");
   assert.strictEqual(bar.getAttribute("role"), "status", "the bar is announced");
@@ -53,7 +53,7 @@ async function deleteOpenSession() {
 async function undoDeleteOpenSession() {
   const server = new FakeServer(TWO);
   const { window, doc, undoTimers } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   deleteRow(doc, "s1");
   await drain();
   assert.strictEqual(libRow(doc, "s1"), null);
@@ -66,7 +66,7 @@ async function undoDeleteOpenSession() {
   assert.strictEqual(undoTimers.size, 0, "Undo stops the timer");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "Undo sends nothing");
   assert.ok(libRow(doc, "s1"), "the row is back");
-  assert.strictEqual(window.location.hash, "#studio/s1", "the reading reopens");
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the reading reopens");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
   assert.strictEqual(doc.activeElement, libRow(doc, "s1").querySelector(".va-row__main"), "focus returns to the restored row");
   assert.strictEqual(undoBar(doc), null, "the bar closes");
@@ -129,7 +129,7 @@ async function deleteErrored() {
 async function deleteOnlySession() {
   const server = new FakeServer({ items: [summary("s1", "2026-06-02T10:00:00Z")] });
   const { window, doc, expireUndo } = await boot(server);
-  await setHash(window, "studio/s1");
+  await setHash(window, "recordings/s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 
   deleteRow(doc, "s1");

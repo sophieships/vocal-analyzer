@@ -112,23 +112,23 @@ test.describe('text fits on every route', () => {
 
   const routes = [
     {
-      name: 'Home',
+      name: 'Progress',
       async open(page) {
-        await page.goto(`${server.url}#home`);
-        await expect(page.locator('#home-view .va-trend-chart')).toBeVisible();
+        await page.goto(`${server.url}#progress`);
+        await expect(page.locator('#progress-view .va-trend-chart')).toBeVisible();
       },
     },
     {
-      name: 'Studio library',
+      name: 'Recordings library',
       async open(page) {
-        await page.goto(`${server.url}#studio`);
-        await expect(page.getByRole('region', { name: 'Library' }).getByRole('listitem')).toHaveCount(3);
+        await page.goto(`${server.url}#recordings`);
+        await expect(page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')).toHaveCount(3);
       },
     },
     {
       name: 'Studio report',
       async open(page) {
-        await page.goto(`${server.url}#studio/take-3`);
+        await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();

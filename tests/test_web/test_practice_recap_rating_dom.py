@@ -1,7 +1,7 @@
 """DOM render tests for the Practice recap's ear-first rating.
 
-``tests/web_golden/home_render.mjs`` drives practice.ts finishSession for each scenario under
-``tests/fixtures/web/home_practice`` and serializes ``#practice-view``. These tests assert the
+``tests/web_golden/surface_render.mjs`` drives practice.ts finishSession for each scenario under
+``tests/fixtures/web/surfaces`` and serializes ``#practice-view``. These tests assert the
 listen-back player, the 1-5 rating and the numbers it keeps out of the page until the rating or
 Skip to the numbers shows them.
 """
@@ -12,9 +12,9 @@ import re
 
 import pytest
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.surface_harness import scenario_dom
 
-pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+pytestmark = pytest.mark.xdist_group(name="surface_dom")
 
 
 def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page(

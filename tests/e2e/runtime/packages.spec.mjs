@@ -47,12 +47,11 @@ test('after Remove package, reloading and browsing the library does not download
   const downloads = [];
   context.on('request', request => { if (request.url().startsWith(runtimeFiles)) downloads.push(request.url()); });
 
-  await page.evaluate(() => { location.hash = '#home'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   await page.reload();
-  // Home and the Studio library have listed the saved recording.
-  await expect(page.locator('[data-block="recordings"]').getByRole('button', { name: 'More actions for cmu-slt-a0001' })).toHaveCount(1);
-  await page.evaluate(() => { location.hash = '#studio'; });
+  // The library has listed the saved recording.
   await expect(libraryRows(page)).toHaveCount(1);
+  await expect(libraryRows(page).getByRole('button', { name: 'More actions for cmu-slt-a0001' })).toHaveCount(1);
   await openSettings(page);
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
   expect(downloads).toEqual([]);

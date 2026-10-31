@@ -1,7 +1,7 @@
 """DOM render tests for the Practice surface's post-Stop recap.
 
-Each scenario under ``tests/fixtures/web/home_practice`` seeds the boot-time fetch bodies and
-a finished take; ``tests/web_golden/home_render.mjs`` drives practice.ts finishSession and
+Each scenario under ``tests/fixtures/web/surfaces`` seeds the boot-time fetch bodies and
+a finished take; ``tests/web_golden/surface_render.mjs`` drives practice.ts finishSession and
 serializes ``#practice-view``. The tests assert the branch each scenario forces: the recap
 headline and per-metric stats, the notice in place of the recap for a take that heard no voice,
 the comparison line and the guided-session controls.
@@ -14,9 +14,9 @@ import re
 
 import pytest
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.surface_harness import scenario_dom
 
-pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+pytestmark = pytest.mark.xdist_group(name="surface_dom")
 
 
 def _save_button(dom: str) -> str:

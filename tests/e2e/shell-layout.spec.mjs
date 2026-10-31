@@ -1,22 +1,84 @@
-// The shell's layout, which depends on the compiled stylesheet that jsdom cannot apply: the sticky
-// header and its phone states, the header's controls at tablet and desktop widths and with larger
-// text, and the tab bar's circle. Runs against the assembled browser release (see README.md).
+// The shell's layout, which depends on the compiled stylesheet that jsdom cannot apply: the sidebar
+// at each width and while a take runs, the phone header and its states, the phone tab bar, and the
+// page's response to the browser's text size. Runs against the assembled browser release (see
+// README.md).
 import { expect, test } from './fixtures.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ baseURL: process.env.E2E_ORIGIN });
 
-test('the header stays at the top of the viewport while the page scrolls', async ({ page }) => {
-  await skipWithoutFileSystem(page);
-  await page.setViewportSize({ width: 1280, height: 360 });
-  await page.goto('/#home');
-  await expect(page.locator('#home-view [data-block="recordings"]')).toBeVisible();
-  await page.mouse.wheel(0, 400);
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
-  const header = page.locator('body > header.va-header');
-  expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
-  expect((await header.boundingBox()).height).toBe(64);
+const sidebar = page => page.locator('body > aside.va-sidebar');
+const bodyPaddingLeft = page => page.evaluate(() => parseFloat(getComputedStyle(document.body).paddingLeft));
+const PAGES = ['Practice', 'Recordings', 'Progress', 'Settings'];
+
+// At 1280 px and wider the sidebar is 240 px tall as the viewport, with each page's label beside
+// its icon; the body starts to its right, the phone header and tab bar are not drawn, and the
+// current page's link is marked for assistive technology.
+test('at desktop width the sidebar is 240 px with labels and marks the current page', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#recordings');
+  await expect(page.locator('#analyzer-view')).toBeVisible();
+  const aside = sidebar(page);
+  const box = await aside.boundingBox();
+  expect(box.x).toBe(0);
+  expect(box.width).toBe(240);
+  expect(box.height).toBe(800);
+  expect(await bodyPaddingLeft(page)).toBe(240);
+  await expect(page.locator('body > header.va-header')).toBeHidden();
   await expect(page.locator('body > nav.va-tabbar')).toBeHidden();
+  for (const name of PAGES) {
+    const link = aside.getByRole('link', { name, exact: true });
+    await expect(link).toBeVisible();
+    expect((await link.locator('.va-sidebar__label').boundingBox()).width, `${name} label`).toBeGreaterThan(40);
+  }
+  await expect(aside.locator('[aria-current="page"]')).toHaveCount(1);
+  await expect(aside.getByRole('link', { name: 'Recordings', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(aside.getByRole('link', { name: 'Help', exact: true })).toHaveAttribute('href', '/docs/');
+  await page.goto('/#settings');
+  await expect(aside.getByRole('link', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(aside.locator('[aria-current="page"]')).toHaveCount(1);
+});
+
+// Between 640 and 1279 px the sidebar collapses to 64 px: the icons stay, each item keeps its name
+// for assistive technology, the labels are not drawn, and every control stays inside the sidebar
+// at a finger's size.
+test('at tablet width the sidebar collapses to its icons', async ({ page }) => {
+  for (const width of [700, 1024]) {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto('/#practice');
+    const aside = sidebar(page);
+    expect((await aside.boundingBox()).width, `${width} px`).toBe(64);
+    expect(await bodyPaddingLeft(page), `${width} px`).toBe(64);
+    await expect(page.locator('body > header.va-header')).toBeHidden();
+    await expect(page.locator('body > nav.va-tabbar')).toBeHidden();
+    for (const name of [...PAGES, 'Help']) {
+      const link = aside.getByRole('link', { name, exact: true });
+      await expect(link).toBeVisible();
+      const label = await link.locator('.va-sidebar__label').boundingBox();
+      expect(label.width, `${name} label at ${width} px`).toBeLessThanOrEqual(1);
+      const { x, width: linkWidth, height } = await link.boundingBox();
+      expect(x + linkWidth, `${name} at ${width} px`).toBeLessThanOrEqual(64);
+      expect(height, `${name} at ${width} px`).toBeGreaterThanOrEqual(44);
+    }
+    const theme = aside.getByRole('button', { name: /^Switch to (light|dark) theme$/ });
+    const { x, width: themeWidth, height } = await theme.boundingBox();
+    expect(x + themeWidth, `theme toggle at ${width} px`).toBeLessThanOrEqual(64);
+    expect(height, `theme toggle at ${width} px`).toBeGreaterThanOrEqual(44);
+  }
+});
+
+// While a take is in progress (html[data-take], set by Practice from Start until the recap
+// resolves) the sidebar collapses at every width, and expands again when the take ends.
+test('at desktop width the sidebar collapses while a take is in progress', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/#practice');
+  const aside = sidebar(page);
+  expect((await aside.boundingBox()).width).toBe(240);
+  await page.evaluate(() => document.documentElement.setAttribute('data-take', ''));
+  await expect.poll(async () => (await aside.boundingBox()).width).toBe(64);
+  expect(await bodyPaddingLeft(page)).toBe(64);
+  await page.evaluate(() => document.documentElement.removeAttribute('data-take'));
+  await expect.poll(async () => (await aside.boundingBox()).width).toBe(240);
 });
 
 // At rest the phone header shows the wordmark and the theme toggle. When the page's heading
@@ -28,8 +90,10 @@ test('at phone width the header collapses to the page name once the heading scro
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/#settings');
   await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  await expect(sidebar(page)).toBeHidden();
   const header = page.locator('body > header.va-header');
   await expect(header).toHaveAttribute('data-state', 'rest');
+  expect(await header.evaluate(node => node.getBoundingClientRect().top)).toBe(0);
   expect((await header.boundingBox()).height).toBe(56);
   await expect(header.getByRole('link', { name: 'Vocal Analyzer', exact: true })).toBeVisible();
   await expect(header.getByRole('link', { name: 'Settings' })).toBeHidden();
@@ -52,9 +116,10 @@ test('at phone width the header collapses to the page name once the heading scro
   await expect(header).toHaveAttribute('data-state', 'rest');
 });
 
-// The circle reads Practice off Practice and opens it ready: the microphone opens only from
-// the page that shows the gauge, after Start.
-test('the tab bar circle opens Practice from Home without starting the microphone', async ({ page }) => {
+// The phone tab bar holds the four pages as links, each a finger's size and on the viewport's
+// bottom edge, with the current page marked; the Practice tab opens Practice ready, and the
+// microphone opens only from the page that shows the gauge, after Start.
+test('at phone width the tab bar shows the four pages and opens Practice without starting the microphone', async ({ page }) => {
   await page.addInitScript(() => {
     window.e2eMicrophoneRequests = 0;
     const devices = navigator.mediaDevices;
@@ -63,13 +128,24 @@ test('the tab bar circle opens Practice from Home without starting the microphon
     devices.getUserMedia = (...args) => { window.e2eMicrophoneRequests += 1; return request(...args); };
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#home');
-  await expect(page.locator('#home-view')).toBeVisible();
+  await page.goto('/#recordings');
+  await expect(page.locator('#analyzer-view')).toBeVisible();
   const tabs = page.locator('body > nav.va-tabbar');
-  await tabs.getByRole('button', { name: 'Practice', exact: true }).click();
+  await expect(tabs).toBeVisible();
+  await expect(sidebar(page)).toBeHidden();
+  await expect(tabs.getByRole('link')).toHaveText(PAGES);
+  await expect(tabs.getByRole('button')).toHaveCount(0);
+  await expect(tabs.locator('[aria-current="page"]')).toHaveText('Recordings');
+  for (const name of PAGES) {
+    const { width, height, y } = await tabs.getByRole('link', { name, exact: true }).boundingBox();
+    expect(width, `${name} tab`).toBeGreaterThanOrEqual(44);
+    expect(height, `${name} tab`).toBeGreaterThanOrEqual(44);
+    expect(y + height, `${name} tab`).toBeLessThanOrEqual(844);
+  }
+  await tabs.getByRole('link', { name: 'Practice', exact: true }).click();
   await expect(page).toHaveURL(/#practice$/);
+  await expect(tabs.locator('[aria-current="page"]')).toHaveText('Practice');
   await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
-  await expect(tabs.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
   expect(await page.evaluate(() => window.e2eMicrophoneRequests)).toBe(0);
 });
 
@@ -77,45 +153,9 @@ test('the page follows the text size set in the browser', async ({ page, browser
   test.skip(browserName !== 'chromium', 'Only Chromium lets a test change the default text size');
   const devtools = await page.context().newCDPSession(page);
   await devtools.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
-  await page.goto('/#home');
-  const home = page.locator('body > header.va-header nav').getByRole('link', { name: 'Home', exact: true });
-  // The header's links are 1rem, up to 20 px.
-  expect(await home.evaluate(link => parseFloat(getComputedStyle(link).fontSize))).toBeCloseTo(20);
-});
-
-// A larger text size widens the header's type; at tablet widths and 125% text every header
-// control stays inside the window, and the current page is underlined.
-test('at tablet width and 125% text the header shows every control without scrolling', async ({ page }) => {
-  for (const width of [700, 768]) {
-    await page.setViewportSize({ width, height: 740 });
-    await page.goto('/#studio');
-    await page.addStyleTag({ content: ':root { font-size: 125% !important; }' });
-    const header = page.locator('body > header.va-header');
-    expect(await header.locator('.va-header__inner').evaluate(node => node.scrollWidth - node.clientWidth), `${width} px`).toBe(0);
-    const controls = [
-      ...['Home', 'Studio', 'Practice'].map(name => [name, header.getByRole('link', { name, exact: true })]),
-      ['theme toggle', header.getByRole('button', { name: /^Switch to (light|dark) theme$/ })],
-      ['Settings', header.getByRole('link', { name: 'Settings', exact: true })],
-    ];
-    for (const [name, control] of controls) {
-      const { x, width: controlWidth, height } = await control.boundingBox();
-      expect(x + controlWidth, `${name} at ${width} px`).toBeLessThanOrEqual(width);
-      expect(height, `${name} at ${width} px`).toBeGreaterThanOrEqual(44);
-    }
-  }
-});
-
-// The current page's link is underlined and marked for assistive technology; on Settings,
-// which the gear opens, no link is current.
-test('at desktop width the header underlines the current page and none on Settings', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const nav = page.locator('body > header.va-header nav');
-  for (const [hash, name] of [['#home', 'Home'], ['#studio', 'Studio'], ['#practice', 'Practice'], ['#settings', null]]) {
-    await page.goto(`/${hash}`);
-    await expect(nav.locator('[aria-current="page"]'), hash).toHaveCount(name ? 1 : 0);
-    if (!name) continue;
-    const link = nav.getByRole('link', { name, exact: true });
-    await expect(link).toHaveAttribute('aria-current', 'page');
-    expect(await link.evaluate(node => getComputedStyle(node).textDecorationLine), hash).toBe('underline');
-  }
+  await page.goto('/#practice');
+  const link = sidebar(page).getByRole('link', { name: 'Recordings', exact: true });
+  // The sidebar's links are 1rem, up to 20 px.
+  expect(await link.evaluate(node => parseFloat(getComputedStyle(node).fontSize))).toBeCloseTo(20);
 });

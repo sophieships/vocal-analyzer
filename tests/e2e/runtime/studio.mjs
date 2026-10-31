@@ -24,11 +24,11 @@ export function repeatedSpeech(times) {
 }
 
 // The recordings listed; an Undo bar standing in a deleted row's place is not one.
-export const libraryRows = page => page.getByRole('region', { name: 'Library' }).getByRole('listitem')
+export const libraryRows = page => page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')
   .filter({ hasNot: page.locator('.va-undo') });
 
 export async function upload(page, file) {
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   await page.locator('#file-input').setInputFiles(file);
   await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
 }
@@ -106,12 +106,12 @@ export async function savePracticeTake(page) {
   await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
 }
 
-// The practice log's row of the one saved free-practice take on Home, once Home lists exactly one.
+// The library's row of the one saved free-practice take, once the library lists exactly one.
 export async function practiceLogRow(page) {
-  await page.evaluate(() => { location.hash = '#home'; });
-  const recordings = page.locator('[data-block="recordings"]');
-  await expect(recordings.getByRole('button', { name: 'More actions for Free practice' })).toHaveCount(1);
-  return recordings.locator('.va-row', { has: page.getByRole('button', { name: 'More actions for Free practice' }) });
+  await page.evaluate(() => { location.hash = '#recordings'; });
+  const library = page.getByRole('region', { name: 'Recordings' });
+  await expect(library.getByRole('button', { name: 'More actions for Free practice' })).toHaveCount(1);
+  return library.locator('.va-row', { has: page.getByRole('button', { name: 'More actions for Free practice' }) });
 }
 
 // The names of the recording files in the application's directory of the origin private file

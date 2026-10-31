@@ -25,7 +25,7 @@ test('a saved report is presented under the current bands after a target overrid
   await expect(resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' })).toHaveValue('1300');
   await expect(resonance.getByRole('status')).toHaveText('Saved');
 
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   await libraryRows(page).filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();
   await expect(await reportNotices(page)).toHaveCount(0);
   const top = page.locator('#studio-top');

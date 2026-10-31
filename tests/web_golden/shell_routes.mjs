@@ -1,4 +1,4 @@
-// jsdom harness for the app shell around the surfaces: the hash routes, the desktop
+// jsdom harness for the app shell around the surfaces: the hash routes, the sidebar, the phone
 // header and the phone tab bar, booted from index.html the way a page load boots them.
 //
 // Usage: node shell_routes.mjs <case>   (prints "OK" on success)
@@ -43,7 +43,7 @@ async function boot(hash) {
     beforeParse(window) {
       window.fetch = fetchStub;
       window.EventSource = class { addEventListener() {} close() {} };
-      // jsdom implements no media playback; Studio pauses its player when a session opens.
+      // jsdom implements no media playback; the reading pauses its player when a session opens.
       window.HTMLMediaElement.prototype.pause = function () {};
     },
   });
@@ -56,114 +56,139 @@ async function setHash(window, hash) {
   await drain();
 }
 
-// Studio's old routes open Studio: #analyze/<id> boots into #studio/<id> with that session, and
-// a later #analyze link becomes #studio without a history entry for the old hash.
+const shown = (doc, id) => !doc.getElementById(id).classList.contains("hidden");
+
+// The old routes open the pages that replaced them: #analyze/<id> and #studio/<id> boot into
+// #recordings/<id> with that session, #home opens Practice, and a later old link becomes the new
+// one without a history entry for the old hash.
 async function legacyRouteRedirects() {
   const { window, doc } = await boot("analyze/s1");
-  assert.strictEqual(window.location.hash, "#studio/s1");
+  assert.strictEqual(window.location.hash, "#recordings/s1");
   assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
   const entries = window.history.length;
   await setHash(window, "analyze");
-  assert.strictEqual(window.location.hash, "#studio");
+  assert.strictEqual(window.location.hash, "#recordings");
   assert.strictEqual(window.history.length, entries + 1, "only the #analyze navigation adds an entry");
-  assert.ok(!doc.getElementById("analyzer-view").classList.contains("hidden"), "Studio stays shown");
+  assert.ok(shown(doc, "analyzer-view"), "Recordings stays shown");
+  await setHash(window, "studio/s1");
+  assert.strictEqual(window.location.hash, "#recordings/s1");
+  assert.strictEqual(doc.getElementById("transport-title").textContent, "s1");
+  await setHash(window, "home");
+  assert.strictEqual(window.location.hash, "#practice");
+  assert.ok(shown(doc, "practice-view"), "#home opens Practice");
+  await setHash(window, "home/recent");
+  assert.strictEqual(window.location.hash, "#practice");
 }
 
 function current(doc, selector) {
   return [...doc.querySelectorAll(selector)].filter((node) => node.getAttribute("aria-current") === "page")
     .map((node) => node.textContent.trim());
 }
-const circleLabel = (doc) => doc.querySelector(".va-tabbar .va-tab--practice").textContent.trim();
-const circleName = (doc) => doc.querySelector(".va-tabbar .va-tab--practice").getAttribute("aria-label");
 
-// On each route exactly one nav item is the current page. Settings has no desktop nav link, so
-// on #settings none is current there and the tab bar's Settings is. The circle reads Practice
-// off Practice and Start on it.
+// On each route exactly one sidebar link and one tab are the current page; a sub-route keeps its
+// page current. An unknown route shows Practice.
 async function currentPage() {
-  const { window, doc } = await boot("home");
+  const { window, doc } = await boot("practice");
   const expected = [
-    ["home", ["Home"], ["Home"], "Practice"],
-    ["studio", ["Studio"], ["Studio"], "Practice"],
-    ["studio/s1", ["Studio"], ["Studio"], "Practice"],
-    ["practice", ["Practice"], [], "Start"],
-    ["settings", [], ["Settings"], "Practice"],
+    ["practice", "Practice", "practice-view"],
+    ["recordings", "Recordings", "analyzer-view"],
+    ["recordings/s1", "Recordings", "analyzer-view"],
+    ["progress", "Progress", "progress-view"],
+    ["settings", "Settings", "settings-view"],
   ];
-  for (const [hash, desktop, tabs, circle] of expected) {
+  for (const [hash, name, view] of expected) {
     await setHash(window, hash);
-    assert.deepStrictEqual(current(doc, ".va-header a"), desktop, `#${hash} in the header`);
-    assert.deepStrictEqual(current(doc, ".va-tabbar a"), tabs, `#${hash} in the tab bar`);
-    assert.strictEqual(circleLabel(doc), circle, `the circle on #${hash}`);
-    // The circle's label is its name: on a phone it is Practice's only Start.
-    assert.strictEqual(circleName(doc), null, `the circle's name on #${hash}`);
+    assert.deepStrictEqual(current(doc, ".va-sidebar a"), [name], `#${hash} in the sidebar`);
+    assert.deepStrictEqual(current(doc, ".va-tabbar a"), [name], `#${hash} in the tab bar`);
+    assert.ok(shown(doc, view), `#${hash} shows #${view}`);
   }
-  // An unknown route shows Home.
+  assert.deepStrictEqual([...doc.querySelectorAll(".va-sidebar__nav a")].map((a) => a.getAttribute("href")),
+    ["#practice", "#recordings", "#progress", "#settings"]);
+  assert.strictEqual(doc.querySelector(".va-sidebar__help").getAttribute("href"), "/docs/");
   await setHash(window, "nowhere");
-  assert.deepStrictEqual(current(doc, ".va-header a"), ["Home"]);
+  assert.deepStrictEqual(current(doc, ".va-sidebar a"), ["Practice"]);
 }
 
-// The circle off Practice opens Practice, which waits at Start without asking for the
-// microphone; on Practice it starts a take as Practice's own Start does.
-async function circleOpensPracticeReady() {
-  let microphoneRequests = 0;
-  const { window, doc } = await boot("home");
-  window.navigator.mediaDevices = { getUserMedia: () => { microphoneRequests += 1; return new Promise(() => {}); } };
-  doc.querySelector(".va-tab--practice").click();
-  await drain();
-  assert.strictEqual(window.location.hash, "#practice");
-  assert.ok(!doc.getElementById("practice-view").classList.contains("hidden"), "Practice is shown");
-  assert.strictEqual(circleLabel(doc), "Start");
-  assert.strictEqual(microphoneRequests, 0, "opening Practice asks for no microphone");
+// A take in progress: the transport takes the tab bar's place on Practice only, and the sidebar
+// collapses to its icons (html[data-take]) until the recap resolves. Practice itself owns the flag
+// (syncTransport), so the test flips it while on another page and reads it on return.
+async function transportState() {
+  const { window, doc } = await boot("recordings");
+  const { shell } = window.vaTestModules;
+  const tabs = doc.querySelector("body > nav.va-tabbar");
+  shell.setTransport(true);
+  assert.strictEqual(tabs.hidden, false, "another page keeps its tab bar while the take runs");
+  assert.ok(doc.documentElement.hasAttribute("data-take"), "the sidebar collapses on every page");
+  await setHash(window, "progress");
+  assert.strictEqual(tabs.hidden, false);
+  shell.setTransport(false);
+  assert.ok(!doc.documentElement.hasAttribute("data-take"));
+  await setHash(window, "practice");
+  assert.strictEqual(tabs.hidden, false, "an idle Practice shows the tab bar");
+  shell.setTransport(true);
+  assert.strictEqual(tabs.hidden, true, "the transport replaces the tab bar on Practice");
+  shell.setTransport(false);
+  assert.strictEqual(tabs.hidden, false);
 }
 
-// The theme toggle is named for what it does next and flips the theme.
+// The theme toggles (one in the sidebar, one in the phone header) are named for what they do
+// next and flip the theme together.
 async function themeToggle() {
-  const { doc } = await boot("home");
-  const toggle = doc.querySelector('.va-header button[aria-label^="Switch to"]');
+  const { doc } = await boot("practice");
+  const toggles = [...doc.querySelectorAll('button[aria-label^="Switch to"]')];
+  assert.deepStrictEqual(toggles.map((t) => t.closest(".va-sidebar, .va-header").className.split(" ")[0]),
+    ["va-sidebar", "va-header"]);
   const theme = () => doc.documentElement.getAttribute("data-theme");
+  const labels = () => toggles.map((t) => t.getAttribute("aria-label"));
   assert.strictEqual(theme(), "dark");
-  assert.strictEqual(toggle.getAttribute("aria-label"), "Switch to light theme");
-  toggle.click();
+  assert.deepStrictEqual(labels(), ["Switch to light theme", "Switch to light theme"]);
+  toggles[0].click();
   assert.strictEqual(theme(), "light");
-  assert.strictEqual(toggle.getAttribute("aria-label"), "Switch to dark theme");
+  assert.deepStrictEqual(labels(), ["Switch to dark theme", "Switch to dark theme"]);
+  toggles[1].click();
+  assert.strictEqual(theme(), "dark");
 }
 
-// The Offline chip shows while the browser reports no connection and asks the offline notice
-// to open again when pressed. The notice itself is the browser build's (offline-notice.ts).
+// The Offline chips (sidebar and phone header) show while the browser reports no connection and
+// ask the offline notice to open again when pressed. The notice itself is the browser build's
+// (offline-notice.ts).
 async function offlineChip() {
-  const { window, doc } = await boot("home");
-  const offlineChip = [...doc.querySelectorAll(".va-header .va-chip")].find((node) => node.textContent === "Offline");
+  const { window, doc } = await boot("practice");
+  const chips = [...doc.querySelectorAll(".va-sidebar .va-chip, .va-header .va-chip")].filter((node) => node.textContent === "Offline");
+  assert.strictEqual(chips.length, 2);
   let online = true;
   Object.defineProperty(window.navigator, "onLine", { get: () => online });
-  assert.strictEqual(offlineChip.hidden, true);
+  assert.deepStrictEqual(chips.map((c) => c.hidden), [true, true]);
   online = false;
   window.dispatchEvent(new window.Event("offline"));
-  assert.strictEqual(offlineChip.hidden, false);
+  assert.deepStrictEqual(chips.map((c) => c.hidden), [false, false]);
   assert.strictEqual(doc.querySelector(".va-notice--offline"), null, "the server build shows no offline notice");
   let reopened = 0;
   window.addEventListener("va-offline-notice", () => { reopened += 1; });
-  offlineChip.click();
-  assert.strictEqual(reopened, 1);
+  chips[0].click();
+  chips[1].click();
+  assert.strictEqual(reopened, 2);
   online = true;
   window.dispatchEvent(new window.Event("online"));
-  assert.strictEqual(offlineChip.hidden, true);
+  assert.deepStrictEqual(chips.map((c) => c.hidden), [true, true]);
 }
 
 // The phone header's Back state: a back button reading the page it returns to, a title and up to
 // two trailing actions; the Running state shows what Practice puts in the slot. Clearing either
 // returns the header to the page's own state.
 async function headerStates() {
-  const { window, doc } = await boot("studio/s1");
+  const { window, doc } = await boot("recordings/s1");
   const { shell } = window.vaTestModules;
   const top = doc.querySelector("body > header.va-header");
   let backs = 0;
   const extra = (label) => Object.assign(doc.createElement("button"), { textContent: label });
-  shell.setBack({ label: "Library", title: "s1.wav", onBack: () => { backs += 1; },
+  shell.setBack({ label: "Recordings", title: "s1.wav", onBack: () => { backs += 1; },
     actions: [extra("Add recording"), extra("More"), extra("Third")] });
   assert.strictEqual(top.dataset.state, "back");
   const back = top.querySelector(".va-header__back");
   assert.strictEqual(back.hidden, false);
-  assert.strictEqual(back.getAttribute("aria-label"), "Back to Library");
-  assert.strictEqual(back.textContent, "Library");
+  assert.strictEqual(back.getAttribute("aria-label"), "Back to Recordings");
+  assert.strictEqual(back.textContent, "Recordings");
   assert.strictEqual(top.querySelector(".va-header__title").textContent, "s1.wav");
   assert.deepStrictEqual([...top.querySelectorAll(".va-header__actions button")].map((b) => b.textContent),
     ["Add recording", "More"], "two trailing actions at most");
@@ -182,7 +207,7 @@ const CASES = {
   "header-states": headerStates,
   "legacy-route-redirects": legacyRouteRedirects,
   "current-page": currentPage,
-  "circle-opens-practice-ready": circleOpensPracticeReady,
+  "transport-state": transportState,
   "theme-toggle": themeToggle,
   "offline-chip": offlineChip,
 };

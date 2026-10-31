@@ -1,6 +1,6 @@
 """Behavioral jsdom test for the Practice saved-analysis watcher.
 
-Sibling to ``test_home_practice_dom.py`` (which snapshots static surface DOM)
+Sibling to ``test_practice_recap_dom.py`` (which snapshots static surface DOM)
 and ``test_job_events_js.py`` (which unit-tests the shared SSE watcher). This
 one is *event-driven*: it boots the real Practice surface in jsdom via
 ``tests/web_golden/practice_watcher.mjs``, forces the saved-analysis SSE
@@ -20,7 +20,7 @@ Covered (the #408 follow-up gaps):
     - the status-probe timeout: a hung probe resolves to a terminal note
       instead of staying on "checking…" forever.
     - a 404 probe: the job is gone/expired -> an accurate terminal note, not
-      the "refresh Home or Studio" hint.
+      the "refresh Recordings" hint.
     - the superseded-watcher guard, for both an exhausted prior take and a
       still-live one (the live case also asserts its stream was closed): a
       superseded take's late "done" cannot overwrite the current take's note.
@@ -47,7 +47,7 @@ HARNESS_NODE_MODULES = HARNESS_DIR / "node_modules"
 # the user-visible copy for each branch — a swapped or reworded outcome fails.
 READY = "Saved — the full analysis is ready. "
 FAILED = "Saved the summary — the full analysis failed. "
-NEEDS_REFRESH = "Saved — refresh Home or Studio to check the full analysis status. "
+NEEDS_REFRESH = "Saved — refresh Recordings to check the full analysis status. "
 GONE = "Saved the summary — the full analysis is no longer available. "
 CHECKING = "Saved — checking the full analysis status. "
 
@@ -55,7 +55,7 @@ CHECKING = "Saved — checking the full analysis status. "
 def _require_runtime() -> None:
     """Require node + jsdom; skip locally, fail loudly under CI.
 
-    Mirrors ``test_home_practice_dom.py``: locally the test skips cleanly when
+    Mirrors ``test_practice_recap_dom.py``: locally the test skips cleanly when
     the contributor has not run ``make web-golden-install``; CI sets
     ``VOCAL_REQUIRE_GOLDEN=1`` so a missing runtime fails instead of silently
     passing.
@@ -169,7 +169,7 @@ def test_watchjob_transport_failure_degrades_to_refresh_hint(
 
 
 def test_ready_note_survives_a_throwing_list_refresh(outcomes: dict[str, object]) -> None:
-    """A post-ready Home/Studio repaint failure must not revert the READY note.
+    """A post-ready library repaint failure must not revert the READY note.
 
     showReady sets the note, then pings the surfaces that list the take. That
     side-effect is swallowed-and-logged; without the guard its exception would

@@ -78,8 +78,6 @@ export const GOAL_CASES = {
     });
     await drain();
     const practice = { targetText: text(ctx.ui.targetLine.value), exercises: ctx.ui.exerciseSelect.options.length - 1 };
-    await ctx.navigate("home");
-    await drain();
-    return { practice, homeTargets: ctx.M.homeTestHooks.state.targets, runtimeCalls };
+    return { practice, runtimeCalls };
   },
 };

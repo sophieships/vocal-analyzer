@@ -70,7 +70,7 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and live capture runs;
 // with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks,
-// and with `exercises` the runtime answers the exercise library, so Home shows its Next card.
+// and with `exercises` the runtime answers the exercise library.
 export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false, exercises = false } = {}) {
   const libraries = exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);

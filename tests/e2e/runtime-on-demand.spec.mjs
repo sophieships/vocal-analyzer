@@ -1,4 +1,4 @@
-// A new device downloads the analysis runtime only for an action that needs it: Home and Practice
+// A new device downloads the analysis runtime only for an action that needs it: Practice
 // show their targets and exercises from the release's catalog, and starting a take or opening a
 // saved report downloads it once the user agrees to the download.
 import { expect, test } from './fixtures.mjs';
@@ -23,14 +23,14 @@ function watchRuntimeRequests(context, release) {
   return { list: () => [...paths] };
 }
 
-test('opening Home and Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
+test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   const { release, dir } = await assembleRelease({ pyodide: true });
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {
     await page.goto(server.url);
-    await expect(page.locator('#home-view main')).toBeVisible();
+    await expect(page.locator('#practice-view')).toBeVisible();
     const releaseLinks = page.locator('#release-links');
     for (const [name, url] of [['Source code and licenses', release.sourcesUrl], ['Notices', release.noticesUrl]]) {
       const link = releaseLinks.getByRole('link', { name, exact: true });
@@ -78,8 +78,8 @@ test('a saved report on a device without the runtime opens only after the user a
   try {
     // Recordings imported from a backup, as on a new device.
     await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
-    await page.evaluate(() => { location.hash = '#studio'; });
-    const row = name => page.getByRole('region', { name: 'Library' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
+    await page.evaluate(() => { location.hash = '#recordings'; });
+    const row = name => page.getByRole('region', { name: 'Recordings' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1').click();
     const notice = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     await expect(notice.getByRole('button', { name: 'Download and continue' })).toBeFocused();
@@ -95,7 +95,7 @@ test('a saved report on a device without the runtime opens only after the user a
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);
 
     await page.goBack();
-    await expect(page).toHaveURL(/#studio$/);
+    await expect(page).toHaveURL(/#recordings$/);
     await row('take-2').click();
     await expect(declined).toHaveCount(0);
     await notice.getByRole('button', { name: 'Download and continue' }).click();
@@ -105,7 +105,7 @@ test('a saved report on a device without the runtime opens only after the user a
 
     // Installed, the runtime opens a report after a reload without asking.
     await page.reload();
-    await page.evaluate(() => { location.hash = '#studio/take-1'; });
+    await page.evaluate(() => { location.hash = '#recordings/take-1'; });
     await expect(page.locator('#studio-top .va-reading__title')).toContainText('take-1');
     await expect(notice).toHaveCount(0);
   } finally {

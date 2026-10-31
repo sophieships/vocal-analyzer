@@ -24,7 +24,7 @@ test('Start shows the steps to allow it, records nothing and offers Try again', 
   await expect(blocked).toBeFocused();
   await expect(page.getByRole('heading', { name: browserName === 'firefox' ? 'In Firefox' : 'In Chrome or Edge' })).toBeVisible();
   await expect(page.getByLabel('Steps for another browser')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Upload a recording instead' })).toHaveAttribute('href', '#studio');
+  await expect(page.getByRole('link', { name: 'Upload a recording instead' })).toHaveAttribute('href', '#recordings');
   await expect(page.getByRole('button', { name: 'Try again', exact: true }).first()).toBeEnabled();
   await expect(page.getByText('Listening…')).toBeHidden();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeHidden();

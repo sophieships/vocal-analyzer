@@ -15,9 +15,9 @@ import { chooseOption } from "./practice-chips.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 // The guided-ladder exercise library (four exercises, one per stage kind, and
-// a four-stage session plan) shared with the home_render scenarios.
+// a four-stage session plan) shared with the surface_render scenarios.
 export const GUIDED_EXERCISES = JSON.parse(readFileSync(
-  resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
+  resolve(REPO_ROOT, "tests/fixtures/web/surfaces/practice_guided_ladder.json"), "utf8",
 )).fetch.exercises;
 // A saved report as a backup carries it; the exercise library reads only its analysis.
 export const SAVED_REPORT = {
@@ -89,6 +89,8 @@ export async function boot(options = {}) {
       // jsdom lacks structuredClone; the preference store clones through it.
       window.structuredClone = structuredClone;
       window.EventSource = class { addEventListener() {} close() {} };
+      // jsdom implements no media playback; Recordings pauses its player when the route changes.
+      window.HTMLMediaElement.prototype.pause = function () {};
       window.fetch = async (input, init) => {
         const url = typeof input === "string" ? input : input.url;
         const method = (init && init.method) || "GET";
@@ -161,8 +163,7 @@ export async function boot(options = {}) {
     schema_version: "realtime-config-v1",
     enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],
   });
-  const refreshes = { home: 0, studio: 0 };
-  M.home.reload = () => { refreshes.home += 1; };
+  const refreshes = { studio: 0 };
   M.studioLibrary.refresh = () => { refreshes.studio += 1; };
 
   // The 4 s first-paint safety timer: captured so a case can fire it.

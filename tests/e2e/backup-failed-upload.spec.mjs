@@ -14,11 +14,11 @@ const recordingSizes = page => page.evaluate(async () => {
 
 test('a failed upload and its recording survive export, clearing site data and import', async ({ page }) => {
   await skipWithoutFileSystem(page, process.env.E2E_ORIGIN);
-  await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
+  await page.goto(`${process.env.E2E_ORIGIN}/#recordings`);
   await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'failed-take.wav' });
   // The fixture runtime has no Pyodide, so the analysis fails once the runtime is downloaded.
   await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
-  const library = page.getByRole('region', { name: 'Library' });
+  const library = page.getByRole('region', { name: 'Recordings' });
   await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
   await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
 
@@ -46,7 +46,7 @@ test('a failed upload and its recording survive export, clearing site data and i
   await expect(page.getByText(/^Imported 1 recording\./)).toBeVisible();
   // The silent recording is a 44-byte header and 32,000 bytes of samples.
   expect(await recordingSizes(page)).toEqual([32_044]);
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   await expect(library.getByText("Couldn't finish")).toBeVisible();
   await expect(library.getByRole('button', { name: 'Try again failed-take' })).toBeVisible();
 });

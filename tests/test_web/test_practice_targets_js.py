@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from tests.test_web.home_practice_harness import REPO_ROOT
+from tests.test_web.surface_harness import REPO_ROOT
 
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
@@ -47,7 +47,7 @@ def test_a_goal_saved_in_settings_waits_for_the_take_to_end(flow) -> None:
 
 def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
     """With the feminine reference saved in the browser store, Practice and
-    Home paint its targets without touching the analysis runtime."""
+    paints its targets without touching the analysis runtime."""
     case = flow["targets_paint_without_the_runtime"]
     catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
     goal = "feminine_reference"
@@ -56,7 +56,6 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     pitch = bands["pitch"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
     assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])
-    assert case["homeTargets"] == bands
     assert case["runtimeCalls"] == []
 
 

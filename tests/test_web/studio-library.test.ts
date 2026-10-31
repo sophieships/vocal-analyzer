@@ -15,7 +15,7 @@ import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
-const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#studio' });
+const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#recordings' });
 Object.assign(globalThis, { window, document: window.document });
 // The application and the library read the page when they load, so they load after it exists.
 const page = async () => ({
@@ -191,7 +191,7 @@ test('the Latest link opens the newest recording whatever order the list came in
     { id: 'middle', filename: 'reading-week-6.wav', timestamp: new Date(2026, 9, 12, 12).toISOString() },
   ];
   const link = latestLink(sessions);
-  assert.equal(link!.href, '#studio/newest');
+  assert.equal(link!.href, '#recordings/newest');
   assert.match(link!.text, /^Latest: Harbour reading, 15 Oct/);
   assert.equal(latestLink([]), null);
 });

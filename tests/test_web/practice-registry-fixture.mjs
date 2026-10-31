@@ -35,7 +35,7 @@ process.on('exit', () => {
 // `blockStorage` makes every IndexedDB open throw, as a browser that blocks site storage does.
 export async function boot(t, locks, { blockStorage = false } = {}) {
   const bodies = defaultBootBodies();
-  bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
+  bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/surfaces/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
   const clock = { now: 100_000 };
   let phone;
   const dom = await bootAppShell({ beforeParse(window) {
@@ -104,7 +104,6 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     },
     watchJob: () => ({ close() {} }),
   });
-  M.home.reload = () => {};
   M.studioLibrary.refresh = () => {};
   const click = async node => { node.click(); await drain(); };
   return {

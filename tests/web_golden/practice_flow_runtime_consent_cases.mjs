@@ -1,6 +1,6 @@
 // Analyzer download consent cases for practice_flow.mjs: Start on a device without the runtime
 // opens the consent sheet, the download's notice, a stopped download, the question shared with
-// Home, and saved recordings that need the runtime for the exercise list. practice_flow.mjs runs
+// Recordings, and saved recordings that need the runtime for the exercise list. practice_flow.mjs runs
 // them with its own cases; tests/test_web/test_practice_runtime_consent_js.py asserts on them.
 
 import { IDBFactory } from "fake-indexeddb";
@@ -61,7 +61,7 @@ export const RUNTIME_CONSENT_CASES = {
     return { stopped, retried, gaveUp, askedAgain: readConsent(doc) !== null, clients: ctx.clients.length };
   },
 
-  // A question open in Practice is the one Home's upload waits on: one sheet, and agreeing
+  // A question open in Practice is the one Recordings' upload waits on: one sheet, and agreeing
   // starts the upload once the download finishes, while Practice stays Ready.
   async runtime_download_asked_on_two_pages() {
     const ctx = await boot({ ops: { startAnalysis: () => Promise.resolve({ job_id: "job-upload" }) } });
@@ -72,16 +72,16 @@ export const RUNTIME_CONSENT_CASES = {
     await ctx.click(ctx.ui.transportBtn);
     await ctx.click(ctx.ui.transportBtn); // a second Start while Practice asks
     const practiceSheets = sheets();
-    await ctx.navigate("home");
-    const input = doc.querySelector('#home-view input[type="file"]');
+    await ctx.navigate("recordings");
+    const input = doc.getElementById("file-input");
     const file = new ctx.window.File(["RIFF"], "take.wav", { type: "audio/wav" });
     Object.defineProperty(input, "files", { value: [file] });
     input.dispatchEvent(new ctx.window.Event("change"));
     await drain();
     const beforeAgree = { sheets: sheets(), uploads: ctx.callsOf("startAnalysis").length };
     await ctx.click(consentButton(doc, "Download and continue"));
-    const home = doc.getElementById("home-view");
-    const downloading = { homeNotices: downloadNotices(home).length, uploads: ctx.callsOf("startAnalysis").length };
+    const recordings = doc.getElementById("analyzer-view");
+    const downloading = { notices: downloadNotices(recordings).length, uploads: ctx.callsOf("startAnalysis").length };
     runtime.downloads[0].finish();
     await drain();
     return {

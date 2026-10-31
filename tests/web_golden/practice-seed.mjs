@@ -1,4 +1,4 @@
-// The Practice drivers of the Home / Practice render harness (home_render.mjs):
+// The Practice drivers of the Progress / Practice render harness (surface_render.mjs):
 // seed a take's state for the post-Stop recap, or drive realtime packets
 // through the live path. Both read practiceTestHooks, which practice.ts
 // exports and tests/web_golden/app-entry.ts re-exports.

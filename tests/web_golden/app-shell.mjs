@@ -1,5 +1,5 @@
 // Boots the real application shell (index.html plus the bundled app entry) in
-// jsdom for the full-shell harnesses: render.mjs, home_render.mjs,
+// jsdom for the full-shell harnesses: render.mjs, surface_render.mjs,
 // practice_watcher.mjs, practice_flow.mjs and studio_app.mjs. Each harness
 // supplies its own fetch stub, console handling and extra window stubs through
 // `beforeParse`; everything they share lives here.

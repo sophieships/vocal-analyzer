@@ -4,7 +4,6 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
-import { homeStandingsProblems } from './phone-home.mjs';
 import { defineElementNames, pageProblems, placementProblems, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { importBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -12,7 +11,7 @@ import { importBackup, openSettingsSection, reportBackup, skipWithoutFileSystem 
 // A Practice take in the tests below needs a fake microphone.
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
 
-// Every route at phone widths (#680): Home, the Studio library, a Studio report, Practice idle,
+// Every route at phone widths (#680): Progress, the Recordings library, a reading, Practice idle,
 // running and at its recap, and Settings, at 375 and 390 px in both themes, at 100, 125 and 200%
 // text size. In each state:
 // - the page does not scroll sideways;
@@ -37,7 +36,6 @@ test.describe('phone layout of every route', () => {
   const HEIGHTS = { 375: 667, 390: 844 };
 
   const button = (page, name) => [`${name} button`, page.getByRole('button', { name, exact: true })];
-  const link = (page, name) => [`${name} link`, page.getByRole('link', { name, exact: true })];
 
   async function openPracticeTake(page) {
     await page.goto(`${server.url}#practice`);
@@ -52,34 +50,28 @@ test.describe('phone layout of every route', () => {
 
   const routes = [
     {
-      name: 'Home',
+      name: 'Progress',
       textSizes: [100, 125, 200],
       async open(page) {
         // A fresh profile tracks only, with no bands; the feminine reference profile gives the
-        // standings their bands and the provenance caption its Change link.
+        // trend its band lane.
         await page.goto(`${server.url}#practice`);
         await chooseFeminineReference(page);
-        await page.goto(`${server.url}#home`);
-        await expect(page.locator('#home-view .va-trend-chart')).toBeVisible();
-        await expect(page.locator('#home-view .va-provenance a[href="#settings"]')).toBeVisible();
+        await page.goto(`${server.url}#progress`);
+        await expect(page.locator('#progress-view .va-trend-chart')).toBeVisible();
       },
       actions: page => [
-        link(page, 'Change'),
         ...['Pitch', 'Resonance', 'Expressiveness', '30 days', '90 days', 'All'].map(name =>
-          [`${name} trend control`, page.locator('#home-view .va-trend').getByRole('button', { name, exact: true })]),
-        ['trend compare link', page.locator('#home-view .va-trend__compare')],
-        button(page, 'Add recordings'),
-        ['first recording row', page.locator('#home-view [data-block="recordings"] .va-row__main').first()],
-        ['first row ⋯', page.locator('#home-view [data-block="recordings"] .va-row__end').first()],
+          [`${name} trend control`, page.locator('#progress-view .va-trend').getByRole('button', { name, exact: true })]),
+        ['trend compare link', page.locator('#progress-view .va-trend__compare')],
       ],
-      problems: homeStandingsProblems,
     },
     {
-      name: 'Studio library',
+      name: 'Recordings library',
       textSizes: [100, 125, 200],
       async open(page) {
-        await page.goto(`${server.url}#studio`);
-        await expect(page.getByRole('region', { name: 'Library' }).getByRole('listitem')).toHaveCount(3);
+        await page.goto(`${server.url}#recordings`);
+        await expect(page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')).toHaveCount(3);
       },
       actions: page => [
         button(page, 'Add recording'),
@@ -91,12 +83,12 @@ test.describe('phone layout of every route', () => {
       ],
     },
     {
-      name: 'Studio report',
+      name: 'Recording report',
       textSizes: [100, 125, 200],
-      // The header shows Back to the library while a reading is the page.
+      // The header shows Back to Recordings while a reading is the page.
       shell: 'back',
       async open(page) {
-        await page.goto(`${server.url}#studio/take-3`);
+        await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
@@ -205,7 +197,7 @@ test.describe('phone layout of every route', () => {
             // cross-origin isolated pages, so the theme is also chosen as the theme toggle does.
             await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
             await page.reload();
-            // Three takes 19 days apart: enough for Home's trend and its "Hear 1 Sep against 20 Sep" link.
+            // Three takes 19 days apart: enough for the Progress trend and its "Hear 1 Sep against 20 Sep" link.
             await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);

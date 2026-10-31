@@ -4,7 +4,7 @@
 ``practice_flow.mjs``: on a device without the analysis runtime Start opens the
 consent sheet, the download's notice follows it and Practice returns to Ready,
 a stopped download says where with Try again, a question open in Practice is
-the one Home waits on, and saved recordings that need the runtime for the
+the one Recordings waits on, and saved recordings that need the runtime for the
 exercise list wait for Start. The take lifecycle is in
 ``test_practice_flow_js.py``.
 """
@@ -72,15 +72,15 @@ def test_a_stopped_download_says_where_and_try_again_resumes_it(flow) -> None:
     assert case["clients"] == 0
 
 
-def test_a_question_open_in_practice_is_the_one_home_waits_on(flow) -> None:
+def test_a_question_open_in_practice_is_the_one_recordings_waits_on(flow) -> None:
     """A second Start while Practice asks opens no second sheet, nor does an
-    upload on Home. Agreeing puts the download's notice on Home, where the
+    upload in Recordings. Agreeing puts the download's notice in Recordings, where the
     question was last asked, starts the upload once the download finishes, and
     leaves Practice Ready."""
     case = flow["runtime_download_asked_on_two_pages"]
     assert case["practiceSheets"] == 1
     assert case["beforeAgree"] == {"sheets": 1, "uploads": 0}
-    assert case["downloading"] == {"homeNotices": 1, "uploads": 0}
+    assert case["downloading"] == {"notices": 1, "uploads": 0}
     assert case["after"] == {"sheets": 0, "notices": 0, "uploads": 1, "clients": 0}
 
 

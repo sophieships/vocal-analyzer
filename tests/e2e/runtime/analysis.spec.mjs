@@ -11,7 +11,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(await reportNotices(page)).toHaveCount(0);
   // Analysis saves the session; there is no separate save step.
   await page.reload();
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   const rows = libraryRows(page);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('cmu-slt-a0001');
@@ -42,9 +42,9 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(undoBar).toBeHidden({ timeout: 15_000 });
   await expect.poll(() => recordingFiles(page)).toEqual([]);
   await page.reload();
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   // The library shows its empty state only once it has loaded the saved sessions.
-  await expect(page.getByRole('region', { name: 'Library' }).getByText('No recordings yet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Recordings' }).getByText('No recordings yet')).toBeVisible();
   await expect(rows).toHaveCount(0);
   expect(await recordingFiles(page)).toEqual([]);
 });

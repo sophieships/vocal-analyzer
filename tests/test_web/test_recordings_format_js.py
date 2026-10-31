@@ -1,8 +1,8 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
 recordings-format.ts is the single copy of the mm:ss / "7 Jun" / "Live session" /
-"median N Hz" language rendered on Home rows, the Studio library, and
-the Studio header. Before consolidation the three hand-copied sets had
+"median N Hz" language rendered in the Recordings library's rows and
+the reading's header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
 tests pin the one behavior. Skips without node.
 """

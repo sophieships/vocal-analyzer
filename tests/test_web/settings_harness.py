@@ -35,7 +35,7 @@ def failed_status(in_effect: str) -> dict:
 def _require_dom_runtime() -> None:
     """Require node + jsdom; skip locally, fail loudly under CI.
 
-    Mirrors test_home_practice_dom.py: locally the test skips cleanly when the
+    Mirrors test_practice_recap_dom.py: locally the test skips cleanly when the
     contributor has not run ``make web-golden-install``; CI sets
     ``VOCAL_REQUIRE_GOLDEN=1`` so a missing runtime fails instead of silently
     passing.

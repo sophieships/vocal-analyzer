@@ -179,7 +179,7 @@ export const MICROPHONE_CASES = {
     ctx.client.cb.onStopped(null);
     await drain();
     const afterTake = { level: picker(ctx).level, open: mic.tracks.filter((track) => !track.stopped).length };
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     const away = { level: picker(ctx).level, open: mic.tracks.filter((track) => !track.stopped).length };
     return { idle, chosen, taking, afterTake, away };
   },

@@ -175,7 +175,7 @@ def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str
     assert step["bodyNotes"] == ["You can run this setup again from Settings."]
     assert step["footer"] == [
         {"label": "Back", "disabled": False},
-        {"label": "Go to Home instead", "disabled": False},
+        {"label": "Go to Practice instead", "disabled": False},
     ]
 
 
@@ -185,11 +185,10 @@ def test_back_returns_to_the_previous_step(runs: dict[str, Any]) -> None:
     assert back["headingFocused"]
 
 
-def test_go_to_home_instead_closes_first_run(runs: dict[str, Any]) -> None:
+def test_go_to_practice_instead_closes_first_run(runs: dict[str, Any]) -> None:
     end = runs["walk_through"]["end"]
     assert not end["open"] and not end["hidesThePage"]
     assert end["hash"] == ""
-    assert runs["walk_through"]["homeFirstVisit"] == ["Start with one short recording."]
 
 
 def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, Any]) -> None:
@@ -201,34 +200,33 @@ def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, A
 
 
 @pytest.mark.parametrize("scenario", ["skip_on_step_1", "skip_on_step_2", "skip_on_step_3"])
-def test_skip_saves_tracking_only_and_lands_on_home(runs: dict[str, Any], scenario: str) -> None:
+def test_skip_saves_tracking_only_and_opens_practice(runs: dict[str, Any], scenario: str) -> None:
     run = runs[scenario]
     end = run["end"]
     assert not end["open"] and not end["hidesThePage"]
     assert end["configUpdates"] == [TRACKING_ONLY]
     assert end["hash"] == ""
     assert end["skippedHere"] == "skipped"
-    assert run["homeFirstVisit"] == ["Start with one short recording."]
 
 
-def test_skip_whose_save_fails_still_lands_on_home(runs: dict[str, Any]) -> None:
+def test_skip_whose_save_fails_still_lands_on_practice(runs: dict[str, Any]) -> None:
     end = runs["skip_save_fails"]["end"]
     assert not end["open"]
     assert end["skippedHere"] == "skipped"
     assert end["hash"] == ""
 
 
-def test_practise_live_opens_practice_without_studio(runs: dict[str, Any]) -> None:
+def test_practise_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:
     end = runs["practise_live"]["end"]
     assert not end["open"]
     assert end["hash"] == "#practice"
     assert end["uploadPresses"] == 0
 
 
-def test_analyze_a_recording_opens_studio_and_its_upload_picker(runs: dict[str, Any]) -> None:
+def test_analyze_a_recording_opens_recordings_and_its_upload_picker(runs: dict[str, Any]) -> None:
     end = runs["analyze_a_recording"]["end"]
     assert not end["open"]
-    assert end["hash"] == "#studio"
+    assert end["hash"] == "#recordings"
     assert end["uploadPresses"] == 1
 
 

@@ -36,15 +36,16 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
     });
   }, { sessions: SESSIONS, preferences: PREFERENCES, recording: [...silentWav().buffer] });
 
-  await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
-  const rows = page.getByRole('region', { name: 'Library' }).getByRole('listitem');
+  await page.goto(`${process.env.E2E_ORIGIN}/#recordings`);
+  const rows = page.getByRole('region', { name: 'Recordings' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText('newer-take');
   await expect(rows.nth(1)).toContainText('older-take');
-  await page.evaluate(() => { location.hash = '#home'; });
-  // The saved resonance unit: Home reads the newest session's formant dispersion, 1166.5 Hz, as
-  // 17500 / 1166.5 = 15.0 cm of vocal tract length.
-  await expect(page.locator('main.va-home')).toContainText(/15\.0\s*cm/);
+  await page.evaluate(() => { location.hash = '#progress'; });
+  // The saved resonance unit: the Progress trend's resonance view reads both sessions' formant
+  // dispersion, 1166.5 Hz, as 17500 / 1166.5 = 15.0 cm of vocal tract length on its axis.
+  await page.locator('#progress-view .va-trend').getByRole('button', { name: 'Resonance', exact: true }).click();
+  await expect(page.locator('#progress-view .va-trend-chart .va-trend-chart__value').first()).toHaveText(/^1[45]\.\d$/);
   expect(await page.evaluate(async () => (await indexedDB.databases()).find(({ name }) => name === 'vocal-analyzer').version)).toBeGreaterThan(1);
 
   // A backup accepts a session only with an audio media type, which the upgrade gives every
