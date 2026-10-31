@@ -12,6 +12,7 @@ from vocal_analyzer.engine.audio import (
     load_audio,
 )
 from vocal_analyzer.exercises.library import present_exercise_library
+from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.profiles import BandOverride, get_profile, resolve_effective_profile
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.pipeline import (
@@ -38,8 +39,9 @@ def _profile(key, preferences):
     )
 
 
-def _provenance(value, preferences):
-    """The job's hashes and runtime identity; absent when a caller other than the worker analyses."""
+def _provenance(value, preferences, edited):
+    """The job's hashes and runtime identity, and the count of edited words when ``edited`` is
+    set; absent when a caller other than the worker analyses."""
     if value is None:
         return None
     return ProvenanceInput(
@@ -48,6 +50,7 @@ def _provenance(value, preferences):
         stored_sha256=value["stored_sha256"],
         profile_overrides=_overrides(preferences),
         rerun_of=value["rerun_of"],
+        edited_word_count=None if edited is None else edited.changed_word_count,
     )
 
 
@@ -69,6 +72,8 @@ def _embedding(value):
 
 
 def analyze_json(encoded, progress, cancelled):
+    """Analyse ``request["path"]``; with ``editedTranscript`` (the EditedTranscript contract) the
+    report's transcript is the person's edited words."""
     request = json.loads(encoded)
 
     def checkpoint():
@@ -89,6 +94,8 @@ def analyze_json(encoded, progress, cancelled):
             alignment_backend=alignment_backend,
             alignment_language=alignment_language,
         )
+        edited = request.get("editedTranscript")
+        edited = None if edited is None else EditedTranscript.from_dict(edited)
         progress("Decoding source recording")
         sound = load_audio(Path(request["path"]))
         output = run_analysis_pipeline(
@@ -106,9 +113,13 @@ def analyze_json(encoded, progress, cancelled):
             reference_embedding=_embedding(request.get("referenceEmbedding")),
             alignment_backend=alignment_backend,
             alignment_language=alignment_language,
+            transcript=None if edited is None else edited.transcript_result(),
+            transcript_status=(
+                None if edited is None else {"state": "available", "source": "edited"}
+            ),
             progress=progress,
             checkpoint=checkpoint,
-            provenance=_provenance(request.get("provenance"), request["preferences"]),
+            provenance=_provenance(request.get("provenance"), request["preferences"], edited),
         )
         return json.dumps({"report": output.report}, allow_nan=False)
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as error:

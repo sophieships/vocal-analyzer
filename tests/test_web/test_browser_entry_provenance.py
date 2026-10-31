@@ -77,3 +77,31 @@ def test_a_job_without_hashes_writes_null_hashes_and_no_rerun(tmp_path, sine_200
 
 def test_a_caller_without_provenance_gets_a_report_without_the_block(tmp_path, sine_200hz):
     assert "provenance" not in _analyze(tmp_path, sine_200hz)
+
+
+def test_an_edited_transcript_becomes_the_report_transcript_and_is_named_in_provenance(
+    tmp_path, sine_200hz
+):
+    edited = {
+        "schema": 1,
+        "edited_at": "2026-10-31T09:00:00+00:00",
+        "whisper_words": [{"text": "hello", "start": 0.0, "end": 0.8}],
+        "words": [
+            {"text": "hi", "start": 0.0, "end": 0.229, "changed": True},
+            {"text": "there", "start": 0.229, "end": 0.8, "changed": True},
+        ],
+        "consumed_by": None,
+    }
+    report = _analyze(tmp_path, sine_200hz, editedTranscript=edited, provenance={
+        "input_sha256": None, "stored_sha256": None, "rerun_of": "session-1", "runtime": RUNTIME,
+    })
+    segments = report["transcript"]["segments"]
+    assert [(s["text"], s["start"], s["end"]) for s in segments] == [
+        ("hi", 0.0, 0.229), ("there", 0.229, 0.8),
+    ]
+    assert report["transcript"]["model_name"] == "edited"
+    assert report["transcript_status"] == {"state": "available", "source": "edited"}
+    block = report["provenance"]
+    assert block["transcript_source"] == "edited"
+    assert block["edited_word_count"] == 2
+    assert block["method_versions"]["transcript_edit"] == "1"
