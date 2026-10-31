@@ -10,7 +10,6 @@ import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { sessionHeader } from './session-header';
 import type { bandLine } from './band-line';
-import type { TakeSettingsSections } from './take-settings';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -65,6 +64,14 @@ export interface PracticeState {
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; lastSummary?: Recap | null;
 }
+/** The Take settings sheet's sections, built once by take-settings.ts and moved into the sheet. */
+export interface TakeSettingsSections {
+  feedback: HTMLElement;
+  show: HTMLElement;
+  microphone: HTMLElement;
+  mark: HTMLElement;
+}
+
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
   /** The transport's caption, where the take's messages show (practice.ts setStatus). */

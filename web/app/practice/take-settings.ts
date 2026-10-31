@@ -13,6 +13,7 @@ import { el } from '../shared/dom-helpers';
 import { GAUGE_CHOICES } from './layout-choices';
 import { resonanceMarkPanel } from './resonance-snapshot';
 import type { PracticeSurface } from './surface';
+import type { TakeSettingsSections } from './types';
 
 // A section: its label, then its control. The Microphone's Select brings its own label.
 function section(label: string | null, children: Node[]) {
@@ -21,9 +22,7 @@ function section(label: string | null, children: Node[]) {
   ] });
 }
 
-export type TakeSettingsSections = ReturnType<typeof buildSections>;
-
-function buildSections(surface: PracticeSurface) {
+function buildSections(surface: PracticeSurface): TakeSettingsSections {
   const { ui } = surface;
   return {
     feedback: section('Feedback', [ui.feedbackControl]),
