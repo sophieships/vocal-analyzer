@@ -164,7 +164,7 @@ test('at desktop width the Practice aside is top-aligned and names the goal band
   await openPractice(page);
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('chant');
   const aside = page.locator('#practice-view aside');
-  const band = await page.locator('#practice-view .va-target-line__value').textContent();
+  const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
   await expect(aside).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);

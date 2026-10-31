@@ -27,7 +27,7 @@ const pick = ({ goal_low_hz, goal_high_hz, anchor_hz, anchor_source }) => ({ goa
 
 test('a feminine goal reads as the goal band and a 180 Hz Chant as this exercise\'s target, about 170–190 Hz', async t => {
   const c = await setup(t, { goal: [165, 255] });
-  assert.equal(c.hooks.ui.targetLine.value.textContent, '165–255 Hz');
+  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '165–255 Hz');
   // ±95 cents is a factor of 2^(95/1200) = 1.0564: 180 / 1.0564 = 170.4 and 180 × 1.0564 = 190.2.
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
@@ -39,7 +39,7 @@ test('a feminine goal reads as the goal band and a 180 Hz Chant as this exercise
 test('a custom goal with a saved anchor reads as the goal band beside the saved practice anchor', async t => {
   const c = await setup(t, { exercise: 'constant-pitch', goal: [150, 200], anchor: 185.3, source: 'saved',
     pitch: { low: 150, high: 200, anchor: 185.3 } });
-  assert.equal(c.hooks.ui.targetLine.source.textContent, 'Your custom band');
+  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__label').textContent, 'Your custom band');
   // ±115 cents is a factor of 2^(115/1200) = 1.0687: 185.3 / 1.0687 = 173.4 and 185.3 × 1.0687 = 198.0.
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
@@ -50,7 +50,7 @@ test('a custom goal with a saved anchor reads as the goal band beside the saved 
 
 test('tracking only has no goal band, and the exercise keeps its target from the default 180 Hz', async t => {
   const c = await setup(t, { goal: null, source: 'default' });
-  assert.equal(c.hooks.ui.targetLine.value.textContent, 'Not targeted');
+  assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, 'Not targeted');
   const { seen, target } = await throughATake(c);
   for (const text of seen) {
     assert.match(text, /Goal bandNot targetedThis exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor \(180 Hz\)/);

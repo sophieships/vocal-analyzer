@@ -7,7 +7,7 @@ import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { createLibraryLoader } from './practice/library-loader';
 import type { PracticeState, PracticeUI } from './practice/types';
-import { applyResonanceUnit, loadTarget, pitchReading, renderTargetAside, resonanceUnit, takeBands } from './practice/goal-bands';
+import { applyResonanceUnit, loadTarget, pitchReading, renderGoalBand, resonanceUnit, takeBands } from './practice/goal-bands';
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { finishSession, loadPracticeRecords } from './practice/take-finish';
@@ -162,7 +162,7 @@ function loadProfileName(): Promise<boolean> {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     return goalChanged;
@@ -208,7 +208,7 @@ function activate() {
     loadTarget(surface);
     loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
     loadPracticeRecords(state);
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     return;
   }
   // First visit: hold the loader until prefs (which gauges to show, applied by
@@ -223,7 +223,7 @@ function activate() {
     if (revealed) return;
     revealed = true;
     updateBands(state); // draw the real band arc on the prefs-resolved gauges
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     state.ready = true;
     if (isActive()) showLoader(false);
   }
@@ -264,7 +264,7 @@ takeKeys({ active: () => isActive() && !!ui.transport, taking: () => state.runni
 // wherever it changes — boot load, this surface's picker, or another tab.
 if (P && P.subscribe) {
   P.subscribe(function (prefs) {
-    renderTargetAside(state, ui); // override edits change the band's provenance line
+    renderGoalBand(state, ui); // override edits change the band's provenance line
     // Follow the saved feedback mode (this surface's control, boot, or another tab).
     if (!state.take) state.feedbackMode = savedFeedbackMode(prefs);
     applyFeedbackMode();
@@ -298,7 +298,7 @@ export const practiceTestHooks = {
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
   watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
-  renderTargetAside: () => renderTargetAside(state, ui),
+  renderGoalBand: () => renderGoalBand(state, ui),
   freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
   state: state,

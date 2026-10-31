@@ -12,7 +12,7 @@ import { STEPPING_KINDS, anchorSource } from './adaptive-target';
 import { recapDeltas } from './recap-comparison';
 import { recapScales } from './recap-scales';
 import { resonanceText } from './resonance-unit';
-import { bandText } from './target-line';
+import { bandText } from './band-line';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
 const percent = (value: number) => Math.round(value) + ' %';

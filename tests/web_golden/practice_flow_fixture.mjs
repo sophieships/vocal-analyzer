@@ -326,9 +326,13 @@ export function snapshot(ctx) {
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
-    targetText: text(ui.targetLine.value),
-    targetSource: text(ui.targetLine.source),
+    targetText: text(bandLine(ui, "value")),
   };
+}
+
+// A part of the pitch gauge's band line ("label", "value", "edit"), or null without a pitch gauge.
+export function bandLine(ui, part) {
+  return ui.gaugesRow.querySelector(".va-band-line__" + part);
 }
 
 export function gauges(ctx) {

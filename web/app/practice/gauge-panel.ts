@@ -1,6 +1,5 @@
 /*
- * The live gauges' panel (PRACTICE.md, Idle and Running): the exercise picker and the target line
- * above the gauges the ring block shows, the Glance caption and its peek, the Blind card, the cue
+ * The live gauges' panel (PRACTICE.md, Idle and Running): the gauges the ring block shows, the Glance caption and its peek, the Blind card, the cue
  * card, and the Feedback, Metric and Mic controls under them.
  */
 import { prefs as P, type Preferences } from '../prefs';
@@ -8,9 +7,9 @@ import { el, svgEl } from '../shared/dom-helpers';
 import { glancePeek } from './glance-peek';
 import { choiceChip } from './practice-controls';
 import { LISTEN_FOR } from './session-ladder';
-import { targetLine } from './target-line';
 import { CONTOUR_H, CONTOUR_W } from './exercise-contour';
 import { GAUGE_CHOICES, practiceLayoutBlocks } from './layout-choices';
+import { renderBandLine } from './goal-bands';
 import { makeGauge } from './live-gauges';
 import type { PracticeSurface } from './surface';
 import type { PracticeState, PracticeUI } from './types';
@@ -23,13 +22,12 @@ export function rebuildGauges(surface: PracticeSurface) {
     .map(function (f) { return makeGauge(gaugeDefs[f], state); });
   while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
   ui.gaugesRow.toggleAttribute("data-both", state.gauges.length > 1);
-  // The target line states the pitch band; resonance has no band, so it shows with a pitch gauge.
-  ui.targetLine.root.hidden = state.gaugeFields.indexOf("f0") < 0;
   state.gauges.forEach(function (g) {
     ui.gaugesRow.appendChild(g.root);
     g.updateBand();
-    g.renderIdle(state.running ? "Ready when you are" : "Ready");
+    g.renderIdle(state.running);
   });
+  renderBandLine(state);
   syncGaugePicker(state, ui);
 }
 
@@ -80,7 +78,6 @@ function setGauges(surface: PracticeSurface, fields: string[]) {
 export function buildGaugePanel(surface: PracticeSurface) {
   const { ui } = surface;
   ui.gaugesRow = el("div", { class: "va-practice__gauges" });
-  ui.targetLine = targetLine();
   // Feedback fading: Guide shows the gauges, Glance dims them, Blind hides them for an ear-first
   // take. Persisted as surface_display.practice.feedback_mode.
   ui.feedbackControl = surface.fading.feedbackControl();
@@ -131,6 +128,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
   ui.gaugePanel = el("div", { class: "va-practice__panel", children: [
-    ui.targetLine.root, ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
+    ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
   ] });
 }

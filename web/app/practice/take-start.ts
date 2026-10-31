@@ -14,7 +14,7 @@ import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
 import { app } from '../studio/app';
 import { savedFeedbackMode } from './feedback-fading';
-import { renderTargetAside } from './goal-bands';
+import { renderGoalBand } from './goal-bands';
 import { handlePacket } from './live-feed';
 import { updateBands } from './live-gauges';
 import { closeInterruption } from './interruptions';
@@ -52,7 +52,7 @@ export async function freezeTake(surface: PracticeSurface) {
   state.take = context;
   surface.fading.applyFeedbackMode();
   updateBands(state);
-  renderTargetAside(state, ui);
+  renderGoalBand(state, ui);
 }
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
@@ -151,6 +151,8 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     onStarted: function () {
       if (state.client !== startup.client || state.cancelStartup) return;
       state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); void surface.microphone.refresh();
+      // The gauges wait for a voice: the empty plot with its edges, no number yet.
+      state.gauges.forEach(g => g.renderIdle(true));
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap

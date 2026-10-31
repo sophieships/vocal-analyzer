@@ -27,6 +27,10 @@ test('on a desktop the transport records with the input level, the readout is 12
   await expect(transport(page).getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('128px');
+  // Live, the pitch number needs no name row, and the pill shares the number's line.
+  await expect(pitch(page).locator('.lg-name')).toBeHidden();
+  const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
+  expect(pill.x).toBeGreaterThan(value.x + value.width);
   // -18 dBFS sits 22 dB above the meter's -40 dBFS floor of a 40 dB span.
   await expect(transport(page).locator('.va-transport__fill')).toHaveAttribute('style', 'width: 55%;');
   // The fixture's second of voice repaints the clock while it lasts; the jsdom flow cases time it.
@@ -54,6 +58,10 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   await expect(header.getByRole('button', { name: 'Feedback: Guide', exact: true })).toBeVisible();
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('96px');
+  // On a phone the pill sits under the number.
+  await expect(pitch(page).locator('.lg-name')).toBeHidden();
+  const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
+  expect(pill.y).toBeGreaterThanOrEqual(value.y + value.height);
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });

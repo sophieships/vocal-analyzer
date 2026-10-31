@@ -54,9 +54,9 @@
     gap: 0.75rem;
   }
   /* While a take runs, the readout and the transport hold the screen: the exercise picker and
-     the target line give way. On phones the controls go too, and the Running header's feedback
+     its target block give way. On phones the controls go too, and the Running header's feedback
      chip changes the mode; wider screens keep Feedback and Metric under the gauge. */
-  .va-practice[data-take] :is(.va-exercise-picker, .va-target-line) {
+  .va-practice[data-take] .va-exercise-picker {
     display: none;
   }
   @media (max-width: 639px) {
@@ -102,10 +102,6 @@
     .va-practice__gauges[data-both] {
       grid-template-columns: 2fr 1fr;
     }
-  }
-  .va-practice__gauge-name {
-    color: var(--fog);
-    font-size: 0.85rem;
   }
   .practice-aside {
     align-self: start;

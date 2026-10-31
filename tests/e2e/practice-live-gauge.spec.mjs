@@ -1,8 +1,8 @@
 // The Practice live gauge (#933) on a 390 x 844 phone, in light and dark, at 100 and 200% text:
 // the step text and the gauge's readout share the screen without clipping or overlap, Glance dims
 // the gauge to 30% until it is hovered, and Blind swaps it for the Blind card while the step text
-// stays on screen. The fixture's microphone is silent, so the readout shows its pill alone, idle
-// and running: the number waits for a voice. The running take uses the release's fixture runtime
+// stays on screen. The fixture's microphone is silent, so the readout shows its placeholder, idle
+// and armed: the number waits for a voice, and the plot shows from Start. The running take uses the release's fixture runtime
 // and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
@@ -16,15 +16,15 @@ test.afterAll(async () => { await server?.close(); });
 
 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
-// The step text, the resonance gauge's status pill and its plot, measured in the page.
+// The step text, the resonance gauge's readout and its plot, measured in the page.
 const measure = page => page.evaluate(() => {
   const gauge = document.querySelector('#practice-view .va-gauge[data-metric="resonance"]');
   const box = node => node?.getBoundingClientRect().toJSON() ?? null;
-  const pill = gauge?.querySelector('.va-status-pill');
+  const readout = gauge?.querySelector('.va-gauge__readout');
   return {
     prompt: box(document.querySelector('#practice-view .va-chain-prompt__text')),
-    pill: box(pill), plot: box(gauge?.querySelector('.lg-plot')),
-    clipped: !pill || pill.scrollWidth > pill.clientWidth,
+    readout: box(readout), plot: box(gauge?.querySelector('.lg-plot')),
+    clipped: !readout || readout.scrollWidth > readout.clientWidth,
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     bed: gauge?.querySelector('.lg-plot') ? getComputedStyle(gauge.querySelector('.lg-plot')).backgroundColor : null,
   };
@@ -43,14 +43,16 @@ async function openChainStep(page, size, theme) {
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
-async function expectReadoutTogether(page, theme) {
+// At rest the gauge has no plot; armed, the readout sits above the plot.
+async function expectReadoutTogether(page, theme, armed) {
   const m = await measure(page);
   expect(m.overflow).toBe(0);
   expect(m.clipped).toBe(false);
-  // The pill sits above the plot and clear of the step text.
-  expect(m.pill.height).toBeGreaterThan(0);
-  expect(m.pill.bottom).toBeLessThanOrEqual(m.plot.top);
-  expect(overlap(m.pill, m.prompt)).toBe(0);
+  expect(m.readout.height).toBeGreaterThan(0);
+  expect(overlap(m.readout, m.prompt)).toBe(0);
+  expect(m.plot.height > 0).toBe(armed);
+  if (!armed) return;
+  expect(m.readout.bottom).toBeLessThanOrEqual(m.plot.top);
   // Light draws the plot on a white bed; dark leaves it on the page.
   expect(m.bed).toBe(theme === 'light' ? 'rgb(255, 255, 255)' : 'rgba(0, 0, 0, 0)');
 }
@@ -60,14 +62,14 @@ for (const size of [100, 200]) {
     test(`the live gauge readout and the step share the phone at ${size}% in ${theme}, idle and running`, async ({ page, browserName }) => {
       test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
       await openChainStep(page, size, theme);
-      await expectReadoutTogether(page, theme);
+      await expectReadoutTogether(page, theme, false);
 
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.getByRole('button', { name: 'Start', exact: true }).click();
       await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
       await expect(page.getByText('Listening…')).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
-      await expectReadoutTogether(page, theme);
+      await expectReadoutTogether(page, theme, true);
       await page.getByRole('button', { name: 'Stop', exact: true }).click();
     });
   }
@@ -90,7 +92,7 @@ test('Glance dims the trace and marker to 30% but not the in-band zone until hov
   const readout = zone.locator('.va-gauge__readout');
   await expect(readout).toBeHidden();
   if (await page.evaluate(() => matchMedia('(hover: hover)').matches)) {
-    await zone.locator('.lg-plot').hover();
+    await zone.locator('.lg-name').first().hover();
     await expect.poll(() => filter('.lg-trace')).toBe('none');
     await expect(readout).toBeVisible();
     await page.mouse.move(0, 0);

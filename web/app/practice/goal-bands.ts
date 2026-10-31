@@ -1,5 +1,5 @@
 /*
- * The bands a take scores against and the target line that names the pitch band: the take's
+ * The bands a take scores against and the band line that names the pitch band: the take's
  * frozen pair while a take runs or its recap pends, the goal profile's otherwise, where the band
  * comes from, and the resonance display unit.
  */
@@ -42,15 +42,19 @@ export function goalView(state: PracticeState) {
   return { band, loaded: !!state.take || state.targetLoaded, loadFailed: takeLoadFailed(state) };
 }
 
-// The target line's band (goalView), quiet until the first load resolves. A saved Settings
-// override reads as the custom band. Modules that name the goal band follow it through `onGoalBand`.
-export function renderTargetAside(state: PracticeState, ui: PracticeUI) {
-  if (!ui.targetLine) return;
+// The pitch gauge's band line (goalView), quiet until the first load resolves. A saved Settings
+// override reads as the custom band. rebuildGauges calls it for a new gauge.
+export function renderBandLine(state: PracticeState) {
   var prefs = P && P.get ? P.get() : null;
-  ui.targetLine.render({
-    ...goalView(state),
-    custom: prefs?.target_overrides?.pitch?.low != null,
-  });
+  const view = { ...goalView(state), custom: prefs?.target_overrides?.pitch?.low != null };
+  state.gauges.forEach(g => g.bandLine?.render(view));
+}
+
+// The goal band changed: the band line and the modules that name it (`onGoalBand`) follow, once
+// the page is built.
+export function renderGoalBand(state: PracticeState, ui: PracticeUI) {
+  if (!ui.gaugesRow) return;
+  renderBandLine(state);
   registry.call('onGoalBand', state);
 }
 
@@ -100,10 +104,10 @@ export function loadTarget(surface: PracticeSurface) {
     state.resonanceTarget = rt && rt.low != null && rt.high != null
       ? { low: rt.low, high: rt.high }
       : null;
-    // The aside and arcs render through the take-scoped view: mid-take
+    // The band line and arcs render through the take-scoped view: mid-take
     // this refresh updates the PROFILE state above but the display keeps
     // narrating the frozen pair the samples are scored against.
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     updateBands(state);
   }).catch(function (err) {
     // Every verdict on this surface — gauge pills, trace colour, the saved
@@ -114,7 +118,7 @@ export function loadTarget(surface: PracticeSurface) {
     // band at all there are NO defaults: the take simply runs unscored.
     state.targetLoadFailed = true;
     console.warn("Practice target load failed; keeping the current band.", err);
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     surface.setStatus(state.target
       ? "Couldn't refresh your target band — scoring against the last loaded band."
       : "Couldn't load your target band — this take won't score pitch against a band.");

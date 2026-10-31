@@ -8,7 +8,7 @@ import { confirmRuntimeDownload } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { shell } from '../shell';
 import { savedFeedbackMode } from './feedback-fading';
-import { renderTargetAside } from './goal-bands';
+import { renderGoalBand } from './goal-bands';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
@@ -111,7 +111,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.feedbackMode = savedFeedbackMode(P.get());
   surface.fading.applyFeedbackMode();
   updateBands(state);
-  renderTargetAside(state, ui);
+  renderGoalBand(state, ui);
   surface.slots.recapHeadline.replaceChildren();
   surface.slots.recapNumbers.replaceChildren();
   surface.slots.recapAfterNumbers.replaceChildren();
@@ -187,7 +187,7 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
     state.feedbackMode = savedFeedbackMode(P.get());
     surface.fading.applyFeedbackMode();
     updateBands(state);
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
   }
   ui.exerciseSelect.disabled = false;
   readouts.pitchDisplay.reset();

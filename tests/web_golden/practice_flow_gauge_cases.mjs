@@ -1,11 +1,11 @@
 // Gauge and feedback cases for practice_flow.mjs: the Metric chip's gauge choice and what it
-// persists, the feedback mode, the live readouts in each resonance unit, and the target line.
+// persists, the feedback mode, the live readouts in each resonance unit, and the band line.
 // practice_flow.mjs runs them with its own cases; tests/test_web/test_practice_gauges_js.py,
 // test_practice_flow_js.py and test_practice_targets_js.py assert on them.
 
 import { defaultBootBodies } from "./boot-fetch.mjs";
 import {
-  boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
+  bandLine, boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
 } from "./practice_flow_fixture.mjs";
 
 export const GAUGE_CASES = {
@@ -13,7 +13,7 @@ export const GAUGE_CASES = {
     const ctx = await boot();
     const initial = gauges(ctx).map((g) => g.title);
     const initialChip = ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label");
-    const targetLineShown = () => !ctx.ui.targetLine.root.hidden;
+    const targetLineShown = () => bandLine(ctx.ui, "value") !== null;
     const initialTargetLine = targetLineShown();
     await ctx.chooseMetric("Resonance");
     const resonance = {
@@ -81,6 +81,36 @@ export const GAUGE_CASES = {
     };
   },
 
+  // Each gauge at rest, from Start with nothing heard (armed), and live: the phase, the name row,
+  // the placeholder or the number, the pill and the notes with the phases they show in.
+  async gauges_move_from_idle_to_armed_to_live() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    const read = () => ctx.state.gauges.map((g) => ({
+      phase: g.view.root.getAttribute("data-phase"),
+      name: text(g.root.querySelector(".lg-name__label")),
+      explain: g.root.querySelector(".lg-name .va-explain")?.getAttribute("aria-label") ?? null,
+      placeholder: text(g.root.querySelector(".lg-placeholder")),
+      number: text(g.hz),
+      pill: text(g.pill),
+      notes: [...g.root.querySelectorAll(".lg-note")].map((n) => [n.getAttribute("data-when"), text(n)]),
+    }));
+    const idle = read();
+    const edit = bandLine(ctx.ui, "edit");
+    const editLink = [text(edit), edit.getAttribute("href"), edit.getAttribute("aria-label")];
+    await ctx.startTake();
+    const armed = read();
+    await ctx.sing([200, 200, 200, 200], { resonance: { formant_dispersion_hz: 1234 } });
+    ctx.clock.now += 200;
+    await ctx.sing([200], { resonance: { formant_dispersion_hz: 1234 } });
+    return { idle, editLink, armed, live: read() };
+  },
+
   async resonance_readouts() {
     const bodies = {
       preferences: {
@@ -146,14 +176,13 @@ export const GAUGE_CASES = {
     return { voicedTrace, afterSilence, afterSilenceGauge, resumed, recap: recapNumbers(ctx.ui) };
   },
 
-  // The target line names no source for the profile's band; a custom band says so.
+  // The band line reads "Your band" for the profile's band and "Your custom band" for an override.
   async target_line_follows_overrides() {
     const ctx = await boot();
-    const line = () => ({ label: text(ctx.ui.targetLine.root.querySelector(".va-target-line__label")),
-      value: text(ctx.ui.targetLine.value), source: text(ctx.ui.targetLine.source) });
+    const line = () => ({ label: text(bandLine(ctx.ui, "label")), value: text(bandLine(ctx.ui, "value")) });
     const profile = line();
-    const editLinks = Array.from(ctx.ui.targetLine.root.querySelectorAll("a")).map((a) =>
-      [a.textContent, a.getAttribute("href")]);
+    const edit = bandLine(ctx.ui, "edit");
+    const editLinks = [[edit.textContent, edit.getAttribute("href"), edit.getAttribute("aria-label")]];
     await ctx.M.prefs.patch({ target_overrides: { pitch: { low: 170, high: 240 } } });
     await drain();
     return { profile, custom: line(), editLinks };

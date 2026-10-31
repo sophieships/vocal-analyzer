@@ -15,7 +15,7 @@ import { STEPPING_KINDS, anchorHz as hz, anchorSource, nextAnchor, offeredAnchor
   type HoldReason, type StepContext, type TakeEvidence } from './adaptive-target';
 import { centsSummary } from './cents-scoring';
 import { goalView } from './goal-bands';
-import { bandValue } from './target-line';
+import { bandValue } from './band-line';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { TakeContext } from './take-context';
 import type { Exercise, PracticeState } from './types';

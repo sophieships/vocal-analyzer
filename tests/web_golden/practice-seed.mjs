@@ -101,7 +101,7 @@ export async function drivePracticePackets(window, seed) {
       if ("target" in seed.midStream) state.target = seed.midStream.target;
       if ("resonanceTarget" in seed.midStream) state.resonanceTarget = seed.midStream.resonanceTarget;
       if ("targetLoadFailed" in seed.midStream) state.targetLoadFailed = seed.midStream.targetLoadFailed;
-      if (typeof hooks.renderTargetAside === "function") hooks.renderTargetAside();
+      if (typeof hooks.renderGoalBand === "function") hooks.renderGoalBand();
     }
     hooks.handlePacket(packet);
   });

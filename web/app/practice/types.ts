@@ -9,7 +9,7 @@ import type { transport } from '../components/transport';
 import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { sessionHeader } from './session-header';
-import type { targetLine } from './target-line';
+import type { bandLine } from './band-line';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -33,8 +33,12 @@ export interface Gauge {
   def: GaugeDefinition; view: LiveGauge;
   hz: HTMLElement; pill: HTMLElement; live: HTMLParagraphElement; root: HTMLDivElement;
   format: {numeral(value: number | null | undefined): string; unit(): string};
+  /** The pitch gauge's band line; null on resonance. */
+  bandLine: ReturnType<typeof bandLine> | null;
   _lastReadout: string; _lastReadoutMs: number;
-  updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
+  updateBand(): void; render(options: GaugeOptions): void;
+  /** No number to show: at rest, or armed once a take has started and waits for a voice. */
+  renderIdle(armed: boolean): void;
 }
 export interface PracticeState {
   ready: boolean; running: boolean; starting: boolean; cancelStartup: boolean; finishing: boolean;
@@ -71,7 +75,6 @@ export interface PracticeUI {
   metricChip: ReturnType<typeof choiceChip>;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
-  targetLine: ReturnType<typeof targetLine>;
   exercisePicker: HTMLDivElement;
   /** The status line and the sequence controls under the gauge. */
   takeRow: HTMLDivElement;

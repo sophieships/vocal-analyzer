@@ -55,7 +55,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
       }
       seen(`contour:${def?.id || 'free'}`);
     },
-    onGaugeBuilt(gauge, def) { assert.equal(gauge.hz.textContent, '—'); seen(`gauge:${def.key}`); },
+    onGaugeBuilt(gauge, def) { assert.equal(gauge.hz.textContent, ''); seen(`gauge:${def.key}`); },
     transportLocked() { seen('locked'); return locked; },
     onTakeStart(ctx) { startedTakes++; take = ctx; assertTake(ctx); seen('start'); },
     onPacket(score, gated, frameS, ctx, _state, frame, segmentIndex) {

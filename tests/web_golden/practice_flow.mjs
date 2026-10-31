@@ -25,6 +25,7 @@ import {
   runCases,
   deferred,
   drain,
+  bandLine,
   boot,
   voiced,
   exerciseScore,
@@ -209,13 +210,13 @@ const CASES = {
       loaderLabel: loader.getAttribute("aria-label"),
       mainShown: shown(ctx.ui.main),
       transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(ctx.ui.targetLine.value),
+      targetText: text(bandLine(ctx.ui, "value")),
     };
     targets.resolve(defaultBootBodies().sessions);
     await drain();
     const revealed = {
       loaderShown: shown(loader), mainShown: shown(ctx.ui.main), transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(ctx.ui.targetLine.value),
+      targetText: text(bandLine(ctx.ui, "value")),
     };
     // A warm revisit reveals at once even while its refresh is pending.
     ctx.M.application.getTargets = () => new Promise(() => {});
