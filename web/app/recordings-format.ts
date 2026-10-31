@@ -2,7 +2,7 @@ import { withoutAudioExtension } from "./application/upload-formats";
 
 // mm:ss ("3:29"). Negative durations clamp to 0 (an unclamped copy once
 // rendered "-1:59"); null/NaN return null so each surface picks its own
-// placeholder ("—" on Home, omitted in the rail).
+// placeholder ("—" in a row, omitted in the rail).
 export function clock(seconds: number | null | undefined) {
   if (seconds == null || isNaN(seconds)) return null;
   var s = Math.max(0, Math.round(seconds));

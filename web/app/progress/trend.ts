@@ -1,6 +1,6 @@
 /*
- * Home's trend (HOME.md, Decisions: Trend): "How your pitch has moved", with a Metric and a Range
- * control, the chart, its legend when both series are drawn, and a link that opens the Studio
+ * The trend (PROGRESS.md): "How your pitch has moved", with a Metric and a Range control, the
+ * chart, its legend when both series are drawn, and a link that opens the Recordings
  * compare of the first and latest recording in range. Values stay canonical (Hz or ST, from the
  * whole-recording headlines); resonance numbers follow the resonance-unit preference. The value
  * axis is the band-scale's (band-domain.ts); without a band it spans the values drawn.
@@ -11,9 +11,9 @@ import { chartLegend, type LegendSample } from '../components/chart-legend';
 import { sectionHeader } from '../components/section-header';
 import { segmented } from '../components/segmented';
 import { methodBreaks, trendChart, type TrendPoint } from '../components/trend-chart';
-import { CHANNEL_DISPLAY, SIMILARITY_CHANNEL, channelBand } from '../home-channels';
-import { actionIcon } from '../home-icons';
-import * as M from '../home-math';
+import { CHANNEL_DISPLAY, SIMILARITY_CHANNEL, channelBand } from '../metric-channels';
+import { icon } from '../components/icons';
+import * as M from './trend-math';
 import * as F from '../recordings-format';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
@@ -76,7 +76,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
   const format = (v: number) => cm ? (SL.vtlCm(v) ?? 0).toFixed(1) : v.toFixed(channel.digits);
   const unit = cm ? 'cm' : channel.unit;
 
-  const header = sectionHeader({ title: 'How your ' + noun + ' has moved', id: 'home-trend-title', controls: [
+  const header = sectionHeader({ title: 'How your ' + noun + ' has moved', id: 'progress-trend-title', controls: [
     segmented({ label: 'Metric', value: channel.key, onChange: input.onField, options: Object.values(CHANNEL_DISPLAY)
       .map(c => ({ value: c.key, label: c.label }))
       .concat(offerSimilarity ? [{ value: SIMILARITY_CHANNEL.key, label: 'Similarity' }] : []) }),
@@ -119,7 +119,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
     recordings.length && practice.length ? chartLegend(metric, legend) : null,
     pair ? compareLink(pair.aId, pair.bId, recordings) : null,
   ].filter(node => node !== null);
-  return el('section', { class: 'va-trend', attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'home-trend-title' },
+  return el('section', { class: 'va-trend', attrs: { 'data-block': 'progress_chart', 'aria-labelledby': 'progress-trend-title' },
     children: [
       header,
       body,
@@ -139,9 +139,9 @@ function similarityNote(trajectory: Contracts['SimilarityTrajectory'] | null) {
   return 'Similarity to ' + reference + label + '. Higher means more alike; it is not a gender score.';
 }
 
-// "Hear 1 Sep against 14 Oct": the Studio compare of the first and latest recording in range.
+// "Hear 1 Sep against 14 Oct": the Recordings compare of the first and latest recording in range.
 function compareLink(aId: string, bId: string, recordings: Array<TrendPoint & { id: string }>) {
   const date = (id: string) => F.dateLabel(recordings.find(p => p.id === id)?.t) ?? '';
   return el('a', { class: 'va-btn va-btn--quiet va-trend__compare', attrs: { href: '#' + compareArg(aId, bId) },
-    children: [actionIcon('play'), el('span', { text: 'Hear ' + date(aId) + ' against ' + date(bId) })] });
+    children: [icon('play', 16), el('span', { text: 'Hear ' + date(aId) + ' against ' + date(bId) })] });
 }

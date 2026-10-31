@@ -2,7 +2,7 @@ import type {ErrorInfo} from './application/contracts';
 import {el} from './shared/dom-helpers';
 
 /*
- * Analysis jobs as rows, shared by Home's list and the Studio library (list-rows.ts): the row
+ * Analysis jobs as rows in the Recordings library (list-rows.ts): the row
  * states (Queued, Uploading, Analyzing, Couldn't finish, Not analyzed), why a job failed and
  * whether trying it again can succeed.
  */

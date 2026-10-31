@@ -161,7 +161,7 @@ export function createMicrophone(host: {
       show(thisBrowser());
       parts.push(heading, steps, select({ label: 'Steps for another browser', options: BROWSERS, value: thisBrowser(), onChange: show }).root);
     }
-    parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#studio' } }));
+    parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#recordings' } }));
     recovery.replaceChildren(...parts);
     host.main.dataset.micProblem = problem;
     if (!denied) setText(name, 'No microphone');

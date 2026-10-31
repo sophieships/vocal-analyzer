@@ -126,7 +126,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "has_analysis": session.has_analysis,
             }
         )
-    # Current target bands and near margins (resolved profile) so Home's
+    # Current target bands and near margins (resolved profile) so Progress's
     # standing strip, trend chart and band status need no second round trip.
     profile = results_view._current_effective_profile()
     return JSONResponse(

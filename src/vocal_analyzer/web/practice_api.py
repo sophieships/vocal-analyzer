@@ -1,4 +1,4 @@
-"""Practice-record endpoints: the lightweight log of takes behind Home's progress."""
+"""Practice-record endpoints: the lightweight log of takes behind the Progress trend."""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
     responses={503: {"model": ApiErrorEnvelope}},
 )
 async def list_practice_records() -> PracticeRecordList:
-    """List lightweight practice records (newest first) for Home's progress, and
+    """List lightweight practice records (newest first) for the Progress trend, and
     the ids of deleted records. A former practice file that cannot be imported
     answers 503 ``practice_history_unreadable``, as do create and delete.
 
@@ -192,7 +192,7 @@ async def delete_practice_record_endpoint(record_id: str) -> Response:
     """Remove one practice record from the log.
 
     Deletes only the lightweight record; a linked full-analysis session is a
-    separate resource the client deletes via DELETE /sessions/{id} (Home's
+    separate resource the client deletes via DELETE /sessions/{id} (Recordings'
     delete does both when the row is linked). The id is added to the deletion
     history so a later create for it answers 409 ``practice_record_deleted``.
     """

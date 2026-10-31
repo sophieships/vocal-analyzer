@@ -4463,7 +4463,7 @@
     },
     "/api/v1/practice-records": {
       "get": {
-        "description": "List lightweight practice records (newest first) for Home's progress, and\nthe ids of deleted records. A former practice file that cannot be imported\nanswers 503 ``practice_history_unreadable``, as do create and delete.\n\nReads ``practice.db``, so the blocking work runs in a worker thread to keep\nthe event loop free (same rationale as list_sessions).",
+        "description": "List lightweight practice records (newest first) for the Progress trend, and\nthe ids of deleted records. A former practice file that cannot be imported\nanswers 503 ``practice_history_unreadable``, as do create and delete.\n\nReads ``practice.db``, so the blocking work runs in a worker thread to keep\nthe event loop free (same rationale as list_sessions).",
         "operationId": "list_practice_records_api_v1_practice_records_get",
         "responses": {
           "200": {
@@ -4609,7 +4609,7 @@
     },
     "/api/v1/practice-records/{record_id}": {
       "delete": {
-        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Home's\ndelete does both when the row is linked). The id is added to the deletion\nhistory so a later create for it answers 409 ``practice_record_deleted``.",
+        "description": "Remove one practice record from the log.\n\nDeletes only the lightweight record; a linked full-analysis session is a\nseparate resource the client deletes via DELETE /sessions/{id} (Recordings'\ndelete does both when the row is linked). The id is added to the deletion\nhistory so a later create for it answers 409 ``practice_record_deleted``.",
         "operationId": "delete_practice_record_endpoint_api_v1_practice_records__record_id__delete",
         "parameters": [
           {

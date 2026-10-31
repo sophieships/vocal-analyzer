@@ -1,7 +1,7 @@
-import type * as M from './home-math';
+import type * as M from './progress/trend-math';
 import { bandReading, bandStatus, bandStatusText, type BandStatus } from './band-status';
 import type { BandReading, Range } from './components/status-pill';
-import type { HomeMetric, MetricRead } from './home-logic';
+import type { MetricName, MetricRead } from './metric-words';
 import * as SL from './settings-logic';
 import type { Contracts } from './application/contracts';
 
@@ -80,7 +80,7 @@ export interface ChannelRead { read: MetricRead; band: Range | null; reading: Ba
 
 /**
  * Reads the headline metric `key` (f0, formant_dispersion or pitch_expressiveness) against its
- * band. Home's standings and Studio's hero scales word it the same way; `tolerance` adds the
+ * band. The reading's hero scales and Practice's recap word it the same way; `tolerance` adds the
  * band-edge state and `approx` (low confidence) puts "about" before the distance.
  */
 export function channelRead(
@@ -89,7 +89,7 @@ export function channelRead(
   opts: { tolerance?: number | null; approx?: boolean } = {},
 ): ChannelRead {
   var channel = CHANNEL_DISPLAY[key];
-  var metric = channel.target as HomeMetric;
+  var metric = channel.target as MetricName;
   var rawBand = channelBand(channel, targets);
   var shown = channelDisplay(channel, raw, rawBand, resonanceUnit);
   var status = channelStatus(channel, raw, rawBand, shown, margins, opts.tolerance);

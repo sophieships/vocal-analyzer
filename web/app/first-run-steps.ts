@@ -19,8 +19,8 @@ export interface StepContext {
   /** The chosen profile's key, or '' while nothing is chosen. */
   choice: string;
   choose(key: string): void;
-  /** Leaves first run for Practice, ready and not recording, or for Studio's upload picker. */
-  start(route: 'practice' | 'studio'): void;
+  /** Leaves first run for Practice, ready and not recording, or for Recordings' upload picker. */
+  start(route: 'practice' | 'recordings'): void;
 }
 
 export interface Step {
@@ -67,7 +67,7 @@ export function bandStep(ctx: StepContext): Step {
   if (!band) {
     return { heading: 'How your numbers read', body: [
       el('p', { class: 'va-body', text: 'Every measurement sits on a scale. Tracking only draws no band, so each recording is a dot '
-        + 'on the rail, and Home shows how your numbers move over time.' }),
+        + 'on the rail, and Progress shows how your numbers move over time.' }),
       examples,
     ] };
   }
@@ -90,8 +90,8 @@ export function startStep(ctx: StepContext): Step {
     el('p', { class: 'va-body', text: 'Either works, and you can do the other any time.' }),
     startChoice({ icon: 'mic', title: 'Practise live', onPress: () => ctx.start('practice'),
       caption: live + ' Uses your microphone; nothing is kept unless you save it.' }),
-    startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('studio'),
-      caption: 'Read a short passage into any recorder app, then add the file. Studio gives you the full reading.' }),
+    startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
+      caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
     el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),
   ] };
 }

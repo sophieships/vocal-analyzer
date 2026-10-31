@@ -7,7 +7,7 @@ import {bandScale} from './components/band-scale';
 import {button} from './components/button';
 import {chip} from './components/chip';
 import {listRow, rowMore, rowProgress, rowText} from './components/list-row';
-import {CHANNEL_DISPLAY} from './home-channels';
+import {CHANNEL_DISPLAY} from './metric-channels';
 import * as J from './job-rows';
 import * as F from './recordings-format';
 import {el} from './shared/dom-helpers';
@@ -15,7 +15,7 @@ import * as L from './studio/studio-library-logic';
 import {uploadQueue, type UploadEntry} from './upload-queue';
 
 /*
- * The recording rows Home and the Studio library share (DESIGN-COMPONENTS.md §5, List row;
+ * The Recordings library's rows (DESIGN-COMPONENTS.md §5, List row;
  * SYSTEM-STATES.md §2): a saved recording with its inline pitch scale, the page's own uploads
  * (Uploading, Queued, Analyzing with its bar and Cancel) and failed analyses (Couldn't finish with
  * Try again, Not analyzed with Analyze). Labels, filenames and reasons are user or server text.
@@ -43,18 +43,18 @@ const PITCH = CHANNEL_DISPLAY.f0;
  * needs its server, and the only reachability signal the app has is the browser's connection, the
  * one the header's Offline chip shows.
  */
-export function deletesReachable() {
+function deletesReachable() {
   return applicationMode !== 'http' || window.navigator.onLine !== false;
 }
 
 /** The ⋯ menu's delete item: disabled with "needs the server" while a delete cannot be sent. */
-export function deleteItem(label: string, onSelect: () => void): ActionItem {
+function deleteItem(label: string, onSelect: () => void): ActionItem {
   return {label, icon: 'trash-2', onSelect, unavailable: deletesReachable() ? undefined : 'needs the server'};
 }
 
 // The median pitch in its status ink over an inline band-scale; the scale's own head is hidden
 // in rows, so the status phrase is read out after the number.
-export function pitchValue(value: number | null | undefined, targets: RowContext['targets'], nearMargins: RowContext['nearMargins']) {
+function pitchValue(value: number | null | undefined, targets: RowContext['targets'], nearMargins: RowContext['nearMargins']) {
   if (value == null || !isFinite(value)) return null;
   const served = targets.pitch;
   const band = served ? {low: served.low, high: served.high} : null;

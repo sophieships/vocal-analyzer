@@ -5,8 +5,8 @@ import { iconButton } from './button';
 /*
  * List row (DESIGN-COMPONENTS.md §5): surface 1, radius 12, 56 px min. The name and a caption
  * line, then the value slot (a value over an inline band-scale, a progress bar, or Try again) and
- * the end control (⋯, Cancel or Dismiss). Rows sit in an element with role=list; Home and the
- * Studio library build theirs on these parts. Names and captions are user text, set as text.
+ * the end control (⋯, Cancel or Dismiss). Rows sit in an element with role=list; the
+ * Recordings library builds its rows on these parts. Names and captions are user text, set as text.
  */
 
 /** A row with its state (`data-row-state`) and its id attributes. */

@@ -1,13 +1,9 @@
-import { linkedSessionId } from './home-logic';
-import { contextKey } from './practice/take-context';
-import type { Contracts } from './application/contracts';
-import type { SessionSummary } from './application/generated';
+import { contextKey } from '../practice/take-context';
+import type { Contracts } from '../application/contracts';
+import type { SessionSummary } from '../application/generated';
 export type PracticeRecord = Pick<Contracts['PracticeRecord'], 'id' | 'timestamp'> & Partial<Contracts['PracticeRecord']>;
 export type Range = readonly [number, number];
 export interface TrendPoint { t: string; v: number }
-export type ActivityEntry =
-  | { kind: 'session'; at: number; item: SessionSummary; sessionId: string }
-  | { kind: 'practice'; at: number; item: PracticeRecord; sessionId: string | null; pendingSessionId: string | null };
 export interface PracticeCluster {
   key: string; dayKey: string; exercise: string | null; at: number;
   takes: PracticeRecord[]; takeCount: number; totalSeconds: number;
@@ -20,7 +16,7 @@ type ClusterAccumulator = Pick<PracticeCluster, 'key' | 'dayKey' | 'exercise' | 
 
 // Validate and chronologically sort the public trajectory payload. Legacy
 // servers, sessions without private sidecars, and malformed additive points
-// all degrade to an empty/short series instead of breaking the Home chart.
+// all degrade to an empty/short series instead of breaking the Progress chart.
 export function similaritySeries(payload: Contracts["SimilarityTrajectory"] | null | undefined) {
   var points = payload && Array.isArray(payload.points) ? payload.points : [];
   return points
@@ -58,23 +54,6 @@ export function similarityDomain(values: number[]) {
   return { lo: lo, hi: hi };
 }
 
-// Remove a server-confirmed deleted session from the cached trajectory. If
-// it owned the earliest-session anchor, clear the whole payload until the
-// authoritative refresh chooses a new reference; never relabel an existing
-// score against a different baseline locally.
-export function pruneSimilarityTrajectory(payload: Contracts["SimilarityTrajectory"] | null, sessionId: string | null | undefined) {
-  if (!payload || sessionId == null) return payload;
-  var reference = payload.reference;
-  if (reference && reference.kind === "earliest_session" && reference.id === sessionId) {
-    return null;
-  }
-  if (!Array.isArray(payload.points)) return payload;
-  var kept = payload.points.filter(function (point) {
-    return point && point.session_id !== sessionId;
-  });
-  return Object.assign({}, payload, { points: kept });
-}
-
 // Trend points ({t: ISO timestamp, v}) from the last `days` days. Points
 // with unparseable timestamps are dropped rather than guessed at.
 export function filterRecentPoints<T extends TrendPoint>(points: T[], days: number, nowMs: number) {
@@ -83,73 +62,6 @@ export function filterRecentPoints<T extends TrendPoint>(points: T[], days: numb
     var t = Date.parse(p.t);
     return !isNaN(t) && t >= cutoff;
   });
-}
-
-// Analysis sessions and saved practice records merged into one
-// newest-first activity stream ({kind: "session"|"practice", at, item,
-// sessionId}). A practice record that saved a full analysis links it via
-// session_id: once that session is ready it is folded into the practice
-// row (sessionId set, bare session row suppressed) so one take never
-// shows twice. A dangling/unready session_id resolves to null — the
-// practice row simply has no session to open yet. Rows whose timestamp
-// won't parse sort as epoch — they sink rather than crash or float.
-export function mergedActivity(sessions: SessionSummary[], practiceRecords: PracticeRecord[]): ActivityEntry[] {
-  var sessionIds: Record<string, boolean> = {};
-  (sessions || []).forEach(function (s) { sessionIds[s.id] = true; });
-  var claimed: Record<string, boolean> = {};
-  var entries: ActivityEntry[] = [];
-  const resolveLinked = linkedSessionId;
-  (practiceRecords || []).forEach(function (rec) {
-    var linked = resolveLinked(rec.session_id, sessionIds);
-    if (linked) claimed[linked] = true;
-    entries.push({
-      kind: "practice",
-      at: Date.parse(rec.timestamp) || 0,
-      item: rec,
-      sessionId: linked,
-      // A session_id that is not (yet) a done session: an analysis still
-      // running, or a dangling reference (deleted/failed job). The caller
-      // resolves which by probing the job — this merge only knows the id
-      // is unresolved.
-      pendingSessionId: rec.session_id && !linked ? rec.session_id : null,
-    });
-  });
-  (sessions || []).forEach(function (s) {
-    if (claimed[s.id]) return; // the linked practice row carries this take
-    entries.push({
-      kind: "session",
-      at: Date.parse(s.timestamp) || 0,
-      item: s,
-      sessionId: s.id,
-    });
-  });
-  entries.sort(function (a, b) { return b.at - a.at; });
-  return entries;
-}
-
-// Home's month line from the same deduped activity stream the list shows (a practice take with a
-// saved analysis counts once, as practice): "This month: 2 recordings, and practice on 3 days for
-// 9 minutes." Null when the calendar month holds neither.
-export function monthLine(sessions: SessionSummary[], practiceRecords: PracticeRecord[], nowMs: number) {
-  var now = new Date(nowMs);
-  var recordings = 0;
-  var seconds = 0;
-  var days: Record<number, boolean> = {};
-  mergedActivity(sessions, practiceRecords).forEach(function (entry) {
-    if (!entry.at) return; // unparseable timestamps don't fake activity
-    var d = new Date(entry.at);
-    if (d.getFullYear() !== now.getFullYear() || d.getMonth() !== now.getMonth()) return;
-    if (entry.kind === "session") { recordings += 1; return; }
-    days[d.getDate()] = true;
-    seconds += entry.item.duration_seconds || 0;
-  });
-  function count(n: number, noun: string) { return n + " " + noun + (n === 1 ? "" : "s"); }
-  var dayCount = Object.keys(days).length;
-  var minutes = Math.round(seconds / 60);
-  var practice = dayCount ? "practice on " + count(dayCount, "day") + " for " + (minutes ? count(minutes, "minute") : "under a minute") : "";
-  var made = recordings ? count(recordings, "recording") : "";
-  if (!made && !practice) return null;
-  return "This month: " + (made && practice ? made + ", and " + practice : made || practice) + ".";
 }
 
 // Median of a numeric list (already finite; caller filters). Even-length
