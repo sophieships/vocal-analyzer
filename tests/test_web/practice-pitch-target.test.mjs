@@ -3,13 +3,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drain } from './practice-registry-fixture.mjs';
-import { aside, button, decision, library, numbers, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { button, extras, decision, library, numbers, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 test('a qualifying take proposes the next target and saves it only with the take', async t => {
   const c = await setup(t);
   assert.equal(c.hooks.ui.gaugesRow.querySelector('.va-band-line__value').textContent, '200–260 Hz');
-  assert.match(aside(c), /This exercise's target180 Hz ±95 cents · about 170–190 Hz/);
-  assert.match(aside(c), /Anchor from your recordings \(180 Hz\)/);
+  assert.match(extras(c), /This exercise's target180 Hz ±95 cents · about 170–190 Hz/);
+  assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-1');
   assert.equal(recapText(c).includes('185.3'), false, 'nothing about the outcome before the rating');
   await reveal(c);
@@ -24,7 +24,7 @@ test('a qualifying take proposes the next target and saves it only with the take
   }) } } }]);
   assert.equal(c.creates[0].error_unit, 'cents');
   assert.equal(c.creates[0].median_offset, 0);
-  assert.match(aside(c), /Saved practice anchor \(185\.3 Hz\)/);
+  assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
 });
 
@@ -52,7 +52,7 @@ test('Start waits for the saved target to load, and Retry loads it', async t => 
   await drain();
   assert.equal(c.patches.length, 1);
   assert.equal(c.hooks.ui.transportBtn.disabled, true);
-  assert.match(aside(c), /The new target hasn't loaded yet, so Start waits for it\./);
+  assert.match(extras(c), /The new target hasn't loaded yet, so Start waits for it\./);
   await c.click(button(c, 'Retry'));
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
   await c.start();
@@ -66,12 +66,12 @@ test('a failed write keeps the confirmed target and offers a retry', async t => 
   c.patchFails = 1;
   await c.click(c.hooks.ui.saveBtn);
   await drain();
-  assert.match(aside(c), /Couldn't save the next take's target; it stays at 180 Hz\./);
+  assert.match(extras(c), /Couldn't save the next take's target; it stays at 180 Hz\./);
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
   c.library = library(185.3, 'saved');
   await c.click(button(c, 'Retry'));
   assert.equal(c.patches.length, 2);
-  assert.match(aside(c), /Saved practice anchor \(185\.3 Hz\)/);
+  assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
 });
 
 for (const action of ['discardBtn', 'saveBtn']) for (const refreshFails of [false, true]) {
@@ -91,7 +91,7 @@ for (const action of ['discardBtn', 'saveBtn']) for (const refreshFails of [fals
     await drain();
     assert.equal(c.patches.length, 1, 'no anchor write after the reset');
     if (refreshFails) await c.click(button(c, 'Retry'));
-    assert.match(aside(c), /Anchor from your recordings \(180 Hz\)/);
+    assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
     await c.start();
     assert.equal(c.hooks.state.take.target.anchor_hz, 180);
   });
@@ -102,8 +102,8 @@ test('a failed reset keeps the saved anchor and focuses its status', async t => 
   c.patchFails = 1;
   await c.click(button(c, 'Use my recordings'));
   assert.deepEqual(c.patches, [{ target_overrides: { pitch: null } }]);
-  assert.match(aside(c), /Couldn't switch back to your recordings; your saved anchor stays\./);
-  assert.match(aside(c), /Saved practice anchor \(185\.3 Hz\)/);
+  assert.match(extras(c), /Couldn't switch back to your recordings; your saved anchor stays\./);
+  assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   assert.equal(c.window.document.activeElement.getAttribute('role'), 'status');
   assert.ok(button(c, 'Retry'));
 });
@@ -130,14 +130,14 @@ test('deleting the source recording during capture keeps the frozen target and s
   c.library = library(180, 'default');
   sing(c, [320, 0, true], [80, 200, false]);
   assert.equal(c.hooks.state.take.target.anchor_hz, 120);
-  assert.match(aside(c), /Anchor from your recordings \(120 Hz\)/);
+  assert.match(extras(c), /Anchor from your recordings \(120 Hz\)/);
   await c.stop('take-1');
   await reveal(c);
   assert.match(decision(c), /Your goal band or anchor changed during this take, so the next target is not moved/);
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, []);
-  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  assert.match(extras(c), /Default anchor \(180 Hz\)/);
 });
 
 // A 3 s take centred an octave and a fifth's worth of cents (−701.955) under 180 Hz: 120 Hz.
@@ -165,7 +165,7 @@ test('first use offers the measured anchor only once the take is rated or skippe
 
 test('accepting the offer writes the starting target at once, whatever happens to the take', async t => {
   const c = await setup(t, { source: 'default', goal: [165, 255] });
-  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  assert.match(extras(c), /Default anchor \(180 Hz\)/);
   await firstUseTake(c, 'take-1');
   await reveal(c);
   c.library = library(120, 'saved');
@@ -178,7 +178,7 @@ test('accepting the offer writes the starting target at once, whatever happens t
   await c.discard();
   await drain();
   assert.equal(c.patches.length, 1);
-  assert.match(aside(c), /Saved practice anchor \(120 Hz\)/);
+  assert.match(extras(c), /Saved practice anchor \(120 Hz\)/);
 });
 
 test('after accepting, the take just recorded stays at 180 Hz and the next take steps from 120 Hz', async t => {
@@ -212,23 +212,23 @@ for (const [source, anchor, label] of [['default', 180, 'Default anchor \\(180 H
   test(`the anchor line names a ${source} anchor while idle, recording and in the recap`, async t => {
     const c = await setup(t, { anchor, source, pitch: source === 'saved' ? { anchor } : undefined });
     const line = new RegExp(label);
-    assert.match(aside(c), line);
+    assert.match(extras(c), line);
     await c.start();
-    assert.match(aside(c), line);
+    assert.match(extras(c), line);
     sing(c, [150, 0, true]);
     await c.stop('take-1');
-    assert.match(aside(c), line);
+    assert.match(extras(c), line);
     await reveal(c);
-    assert.match(aside(c), line);
+    assert.match(extras(c), line);
   });
 }
 
 test('a revisit loads the anchor that recordings saved or imported elsewhere moved', async t => {
   const c = await setup(t, { anchor: 180, source: 'default' });
-  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  assert.match(extras(c), /Default anchor \(180 Hz\)/);
   c.library = library(172, 'history');
   await c.activate();
-  assert.match(aside(c), /Anchor from your recordings \(172 Hz\)/);
+  assert.match(extras(c), /Anchor from your recordings \(172 Hz\)/);
   assert.equal(c.hooks.ui.exerciseSelect.value, 'chant');
 });
 

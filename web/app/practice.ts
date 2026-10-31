@@ -144,9 +144,9 @@ function build() {
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
-    recapAfterNumbers: ui.recapAfterNumbers, recapDecision: ui.recapDecision, asideFooter: el("div"), main,
+    recapAfterNumbers: ui.recapAfterNumbers, recapDecision: ui.recapDecision, asideFooter: el("div", { class: "va-practice__extras-slot" }), main,
   };
-  main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
+  ui.extras.appendChild(surface.slots.asideFooter);
   view.append(main, ui.transport.root);
 
   buildSequenceControls(surface);

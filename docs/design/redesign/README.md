@@ -62,7 +62,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Delta | `.va-delta` | `--toward`, `--away`, `--steady`, `--inside`, `--plain` | `__glyph` |
 | EmptyState | `.va-empty` | | `__title`, `__body`, `__note` |
 | EverythingMeasured (Recordings reading) | `.va-measured` | | `__head`, `__title`, `__families` (a Secondary Dense Button per family); the families it opens are `.va-family` (`data-family`, `data-open`) |
-| ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__title`, `__select` (the native select over the title) |
+| ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__text`, `__title`, `__caption`, `__select` (the native select over them) |
 | ExplainControl | `.va-explain` | `--word` | |
 | ExplainSheet | `.va-explain-sheet`, inside a Sheet | | `__dot` (`--<metric>`), `__section`, `__links`; evidence block `.va-evidence` (`__strip`, `__step` with `data-tier` and `data-lit`, `__label`, `__sentence`); conditions `.va-conditions` *planned* |
 | Header (phones, under 640 px) | `.va-header` (`data-state`: `rest`, `scrolled`, `back`, `running`) | | `__inner`, `__left`, `__brand`, `__back` (on a `.va-btn`), `__back-text`, `__title`, `__slot`, `__right`, `__actions`; `.va-wordmark` |

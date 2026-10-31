@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drain } from './practice-registry-fixture.mjs';
-import { aside, button, decision, numbers, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { button, extras, decision, numbers, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 const focused = c => c.window.document.activeElement;
 
@@ -79,7 +79,7 @@ test('declining the starting target keeps 180 Hz under a 200–260 Hz goal and f
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   assert.deepEqual(c.patches, []);
-  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  assert.match(extras(c), /Default anchor \(180 Hz\)/);
   await c.start();
   assert.equal(c.hooks.state.take.target.anchor_hz, 180);
 });

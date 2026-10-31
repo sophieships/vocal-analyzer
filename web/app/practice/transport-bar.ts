@@ -12,7 +12,7 @@ import { el } from '../shared/dom-helpers';
 import { FEEDBACK_CHOICES } from './feedback-fading';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
-import { enterGuidedSession, renderSessionPlan, updateExerciseInfo } from './session-ladder';
+import { enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, updateExerciseInfo } from './session-ladder';
 import { blindForStageChip, openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
@@ -58,13 +58,14 @@ export function buildTransportControls(surface: PracticeSurface) {
     children: [el("option", { text: "Free practice", attrs: { value: "" } })] });
 }
 
-// The exercise picker: the exercise's title with a chevron, the native select over it to take
-// the choice, and under it the guided session's entry (free mode) or the stage's caption
-// (guided). In guided mode the session header sits above the picker; while a take runs on a
+// The exercise picker: the exercise's title and caption with a chevron, the native select over
+// them to take the choice, and under it the guided session's entry (free mode) or the stage's
+// caption (guided). While a take runs it reads as a label from 640 px (practice-idle.css). In guided mode the session header sits above the picker; while a take runs on a
 // phone the Running header carries a second one, so each screen width shows one.
 export function buildSessionControls(surface: PracticeSurface) {
   const { ui } = surface;
   ui.exerciseTitle = el("h2", { class: "va-exercise-picker__title", text: "Free practice" });
+  ui.exerciseCopy = el("p", { class: "va-exercise-picker__caption", text: FREE_PRACTICE_COPY });
   ui.sessionEntryBtn = button({ label: "", kind: "secondary", dense: true, onPress: function () { enterGuidedSession(surface); } });
   ui.sessionEntryBtn.hidden = true;
   ui.stageCaption = el("p", { class: "va-caption", attrs: { hidden: "" } });
@@ -77,7 +78,9 @@ export function buildSessionControls(surface: PracticeSurface) {
   ui.sessionBlock = el("div", { class: "va-practice__session", attrs: { "data-block": "session_plan", hidden: "" },
     children: [ui.sessionHeader.root, ui.stageLock] });
   ui.exercisePicker = el("div", { class: "va-exercise-picker", children: [
-    el("div", { class: "va-exercise-picker__main", children: [ui.exerciseTitle, icon("chevron-down"), ui.exerciseSelect] }),
+    el("div", { class: "va-exercise-picker__main", children: [
+      el("div", { class: "va-exercise-picker__text", children: [ui.exerciseTitle, ui.exerciseCopy] }), icon("chevron-down"), ui.exerciseSelect,
+    ] }),
     ui.stageCaption, ui.sessionEntryBtn,
   ] });
 }

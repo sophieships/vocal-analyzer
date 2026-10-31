@@ -39,7 +39,7 @@ export const SESSION_CASES = {
       entryShown: !ctx.ui.sessionEntryBtn.hidden,
       entryDisabled: ctx.ui.sessionEntryBtn.disabled,
       entry: text(ctx.ui.sessionEntryBtn),
-      context: shown(ctx.ui.sessionContext) ? text(ctx.ui.sessionContext) : null,
+      context: shown(ctx.ui.sessionContext) && !ctx.ui.sessionContext.hidden ? text(ctx.ui.sessionContext) : null,
     });
     const free = view();
     await ctx.click(ctx.ui.sessionEntryBtn);

@@ -232,7 +232,7 @@ def test_the_rail_describes_the_selected_exercise(flow) -> None:
     case = flow["rail_describes_the_selected_exercise"]
     assert case["free"] == {
         "title": "Free practice",
-        "copy": "Speak naturally inside your target band — no script, no set exercise.",
+        "copy": "Speak naturally inside your band. No script, no set exercise.",
         "cueShown": False,
     }
     assert case["picked"] == {

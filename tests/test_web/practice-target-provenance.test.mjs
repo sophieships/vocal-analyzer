@@ -1,4 +1,4 @@
-// Where Practice's targets come from, named in the aside (#954, X04/F18): the goal band, this
+// Where Practice's targets come from, named under the stage (#954, X04/F18): the goal band, this
 // exercise's target and the anchor it was set from, side by side, in idle, recording and the recap,
 // with a profile goal, a custom goal and tracking only. The served goal band, the exercise list's
 // target and tolerance are the fixture's; the "about" range is worked out by hand from them, and
@@ -6,18 +6,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drain } from './practice-registry-fixture.mjs';
-import { aside, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { extras, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
-// The aside at idle, while recording, in the recap before and after the reveal; then the saved record's target.
+// The target block at idle, while recording, in the recap before and after the reveal; then the saved record's target.
 async function throughATake(c) {
-  const seen = [aside(c)];
+  const seen = [extras(c)];
   await c.start();
-  seen.push(aside(c));
+  seen.push(extras(c));
   sing(c, [150, 0, true]);
   await c.stop('take-1');
-  seen.push(aside(c));
+  seen.push(extras(c));
   await reveal(c);
-  seen.push(aside(c));
+  seen.push(extras(c));
   await c.click(c.hooks.ui.saveBtn);
   await drain();
   return { seen, target: c.creates[0].context.target };
@@ -58,19 +58,19 @@ test('tracking only has no goal band, and the exercise keeps its target from the
   assert.deepEqual(pick(target), { goal_low_hz: null, goal_high_hz: null, anchor_hz: 180, anchor_source: 'default' });
 });
 
-test('the aside follows a goal edit at idle, and keeps the take\'s goal band through a take', async t => {
+test('the goal band follows a goal edit at idle, and keeps the take\'s goal band through a take', async t => {
   const c = await setup(t, { goal: [165, 255] });
   c.bodies.sessions.targets.pitch = { low: 160, high: 250 };
   await c.activate();
-  assert.match(aside(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Goal band160–250 Hz/);
   await c.start();
   c.bodies.sessions.targets.pitch = { low: 170, high: 260 };
   await c.activate();
   sing(c, [150, 0, true]);
-  assert.match(aside(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Goal band160–250 Hz/);
   await c.stop('take-1');
   await reveal(c);
-  assert.match(aside(c), /Goal band160–250 Hz/);
+  assert.match(extras(c), /Goal band160–250 Hz/);
   await c.discard();
-  assert.match(aside(c), /Goal band170–260 Hz/);
+  assert.match(extras(c), /Goal band170–260 Hz/);
 });

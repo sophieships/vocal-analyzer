@@ -65,7 +65,7 @@ export function sing(c, ...runs) {
 export const numbers = c => c.hooks.ui.recapNumbers.textContent;
 export const decision = c => c.hooks.ui.recapDecision.textContent;
 export const recapText = c => c.hooks.ui.main.querySelector('[data-block="summary"]').textContent;
-export const aside = c => c.hooks.ui.main.querySelector('aside').textContent;
+export const extras = c => c.hooks.ui.extras.textContent;
 export const reveal = async c => { await c.click(c.hooks.ui.skipRatingBtn); await drain(); };
 export const button = (c, text) => [...c.hooks.ui.main.querySelectorAll('button')].find(node => node.textContent === text && !node.hidden);
 

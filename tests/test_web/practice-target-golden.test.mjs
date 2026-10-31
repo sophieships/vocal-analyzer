@@ -1,5 +1,5 @@
 // The golden scenario of cents scoring and the adaptive pitch target on the Practice surface (#955),
-// with DOM goldens of the recap and the target aside at each decision. The same loop runs in a real
+// with DOM goldens of the recap and the target block under the stage at each decision. The same loop runs in a real
 // browser against the installed app (tests/e2e/adaptive-target-installed.spec.mjs) and the browser
 // release (tests/e2e/runtime/adaptive-target.spec.mjs); here the frames are exact, so the numbers
 // are too. Regenerate the goldens with `make web-golden-update` and review their diff.
@@ -8,14 +8,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { serialize } from '../web_golden/serialize.mjs';
 import { drain } from './practice-registry-fixture.mjs';
-import { aside, button, decision, library, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { button, extras, decision, library, qualifyingTake, recapText, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 const GOLDEN = new URL('../fixtures/web/practice_target_golden/', import.meta.url);
 
-// The recap and the target aside, against tests/fixtures/web/practice_target_golden/<name>.html.
+// The recap and the blocks under the stage, against tests/fixtures/web/practice_target_golden/<name>.html.
 function golden(c, name) {
   const main = c.hooks.ui.main;
-  const html = serialize(main.querySelector('[data-block="summary"]')) + serialize(main.querySelector('aside'));
+  const html = serialize(main.querySelector('[data-block="summary"]')) + serialize(c.hooks.ui.extras);
   const file = new URL(`${name}.html`, GOLDEN);
   if (process.env.UPDATE_GOLDEN === '1') writeFileSync(file, html);
   assert.equal(html, readFileSync(file, 'utf8'), `${name}.html differs; regenerate with make web-golden-update and review the diff`);
@@ -38,7 +38,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
 
   // First use: the 180 Hz default anchor. 3 s centred 701.955 cents under it (120 Hz) offers 120 Hz
   // once the rating is skipped; keeping the default and discarding write nothing.
-  assert.match(aside(c), /Default anchor \(180 Hz\)/);
+  assert.match(extras(c), /Default anchor \(180 Hz\)/);
   await c.start();
   sing(c, [150, -701.955, false]);
   await c.stop('take-1');
@@ -58,7 +58,7 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
   c.library = library(180, 'history');
   await c.hooks.loadExercises(true);
   await c.pick('chant');
-  assert.match(aside(c), /Anchor from your recordings \(180 Hz\)/);
+  assert.match(extras(c), /Anchor from your recordings \(180 Hz\)/);
   await qualifyingTake(c, 'take-2');
   assert.equal(decision(c), "Saving can move the next take's target.Keep today's target");
   await reveal(c);
@@ -83,9 +83,9 @@ test('the adaptive target offers, steps, holds and is kept across one learner\'s
     goal_low_hz: 200, goal_high_hz: 260, goal_direction: null });
   assert.deepEqual([first.error_unit, first.median_offset, first.offset_iqr, first.scored_seconds, first.context.target.anchor_hz],
     ['cents', 0, 0, 8, 180]);
-  assert.match(aside(c), /Saved practice anchor \(185\.3 Hz\)/);
+  assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
   // 185.3 · 2^(∓95/1200) = 175.4 and 195.8 Hz.
-  assert.match(aside(c), /This exercise's target185\.3 Hz ±95 cents · about 175–196 Hz/);
+  assert.match(extras(c), /This exercise's target185\.3 Hz ±95 cents · about 175–196 Hz/);
   golden(c, 'saved-step');
 
   // Scored against 185.3 Hz: 240 frames on it and 160 at +519 cents centre the median, but 3 in 5

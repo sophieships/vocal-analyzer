@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { deferred, drain } from './practice-registry-fixture.mjs';
-import { aside, decision, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
+import { decision, extras, library, qualifyingTake, reveal, setup, sing } from './practice-pitch-target-fixture.mjs';
 
 // Constant Pitch scores within ±115 cents; the goal band is 165–255 Hz.
 const corridor = (anchor, pitch = { anchor }) =>
@@ -40,7 +40,7 @@ test('after a reload, a retreat from 154.4 Hz returns to the initial 150 Hz and 
 
   // The reload: a fresh page reads the saved override and the exercise list at 154.4 Hz.
   const second = await setup(t, corridor(154.4, advanced));
-  assert.match(aside(second), /Saved practice anchor \(154\.4 Hz\)/);
+  assert.match(extras(second), /Saved practice anchor \(154\.4 Hz\)/);
   await second.start();
   // A stable miss away from the goal: every frame 100 cents below the target.
   sing(second, [150, -100, true]);
@@ -85,5 +85,5 @@ test('Start stays locked while the step is being written', async t => {
   await drain();
   assert.equal(c.patches.length, 1);
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
-  assert.match(aside(c), /Saved practice anchor \(185\.3 Hz\)/);
+  assert.match(extras(c), /Saved practice anchor \(185\.3 Hz\)/);
 });

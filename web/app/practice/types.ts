@@ -117,6 +117,8 @@ export interface PracticeUI {
   /** The active stage's kind and length under the picker's title: "Drill, 2 min". */
   stageCaption: HTMLParagraphElement;
   sessionContext: HTMLParagraphElement;
+  /** The blocks under the stage: the session context and the exercise modules' blocks. */
+  extras: HTMLDivElement;
   /** The recap's first line: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
   recapIntro: HTMLDivElement;

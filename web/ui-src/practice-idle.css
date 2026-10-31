@@ -22,10 +22,44 @@
     gap: 0.5rem;
     min-height: 44px;
   }
+  @media (min-width: 640px) {
+    .va-exercise-picker {
+      max-width: 35rem;
+    }
+  }
+  .va-exercise-picker__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
   .va-exercise-picker__title {
     font-size: 1.05rem;
     font-weight: 600;
     color: var(--chalk);
+  }
+  .va-exercise-picker__caption {
+    color: var(--text-2);
+    font-size: 0.875rem;
+  }
+  /* While a take runs the exercise cannot change: from 640 px the picker reads as a label, title
+     and caption with no card, no chevron and no session entry; phones hide it, since the Running
+     header carries the label. */
+  .va-practice[data-take] .va-exercise-picker {
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+  .va-practice[data-take] :is(.va-exercise-picker__main > svg, .va-exercise-picker > .va-btn, .va-exercise-picker > .va-caption) {
+    display: none;
+  }
+  .va-practice[data-take] .va-exercise-picker__select {
+    cursor: default;
+  }
+  @media (max-width: 639px) {
+    .va-practice[data-take] .va-exercise-picker {
+      display: none;
+    }
   }
   .va-exercise-picker__select {
     position: absolute;

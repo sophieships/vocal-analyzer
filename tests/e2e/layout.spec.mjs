@@ -1,6 +1,6 @@
 // Layout behaviour that depends on the compiled stylesheet, which jsdom cannot apply: Practice's
-// Glance and Blind displays and its aside's alignment, disabled ghost buttons, the Progress trend's
-// labels, and the phone fold of a reading. shell-layout.spec.mjs covers the sidebar, the phone
+// Glance and Blind displays, its one-column layout and the phone's first screen, disabled ghost
+// buttons, the Progress trend's labels, and the phone fold of a reading. shell-layout.spec.mjs covers the sidebar, the phone
 // header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against
 // the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
@@ -156,22 +156,40 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
 
-// At desktop width the aside beside the stage starts at the stage's top and is only as tall as its
-// content, and it names the goal band apart from this exercise's target (#954, X04).
-test('at desktop width the Practice aside is top-aligned and names the goal band beside the exercise target', async ({ page }) => {
+// At desktop width free practice is one column: the exercise's target block sits under the stage
+// at the stage's width, and names the goal band apart from this exercise's target (#954, X04).
+test('at desktop width Practice is one column and names the goal band under the stage beside the exercise target', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await openPractice(page);
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('chant');
-  const aside = page.locator('#practice-view aside');
+  const extras = page.locator('#practice-view .va-practice__extras');
   const band = await page.locator('#practice-view .va-band-line__value').textContent();
   expect(band).toMatch(/^\d+–\d+ Hz$/);
   // A fresh profile has no recordings: Chant holds the default 180 Hz, ±95 cents is about 170–190 Hz.
-  await expect(aside).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
+  await expect(extras).toContainText(`Goal band${band}This exercise's target180 Hz ±95 cents · about 170–190 HzDefault anchor (180 Hz)`);
   const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
-  const box = await aside.boundingBox();
-  expect(Math.abs(box.y - stage.y)).toBeLessThanOrEqual(1);
-  expect(box.height).toBeLessThan(stage.height - 1);
+  const box = await extras.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);
+  expect(Math.abs(box.x - stage.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(box.width - stage.width)).toBeLessThanOrEqual(1);
+  // Free practice has no target block, so the block takes no space.
+  await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('');
+  await expect(extras).toBeHidden();
+});
+
+// On a 390 x 844 phone at rest, Practice fills the first screen and its transport ends it: Start
+// sits above the tab bar with no scroll, and below the gauges.
+test('on an 844 px phone Start sits at the end of the first screen, above the tab bar', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPractice(page);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const start = await page.locator('#practice-view .va-transport').getByRole('button', { name: 'Start', exact: true }).boundingBox();
+  const tabs = await page.locator('body > nav.va-tabbar').boundingBox();
+  const gauges = await page.locator('#practice-view .va-practice__gauges').boundingBox();
+  expect(start.y + start.height).toBeLessThanOrEqual(tabs.y);
+  expect(start.y).toBeGreaterThanOrEqual(gauges.y + gauges.height);
 });
 
 // The "Today's session" entry button carries the plan's title. At phone width with 200% text it

@@ -44,7 +44,7 @@
       gap: var(--space-2);
       padding: var(--space-2) calc(104px + 16px + env(safe-area-inset-right)) var(--space-2) calc(16px + env(safe-area-inset-left));
     }
-    .va-practice[data-take] :is(.practice-aside, .va-practice__controls, .va-practice__glance) {
+    .va-practice[data-take] :is(.va-practice__extras, .va-practice__controls, .va-practice__glance) {
       display: none;
     }
     .va-practice[data-take] :is(.va-practice__panel, .va-practice__stage) {
