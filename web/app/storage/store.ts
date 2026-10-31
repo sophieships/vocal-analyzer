@@ -13,7 +13,7 @@ import { exportArchive, importArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../shared/web-locks';
-import { deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES } from './session-delete';
+import { carriedFields, deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES } from './session-delete';
 
 export interface StoreOptions {
   name?: string;
@@ -228,9 +228,8 @@ export class BrowserStore implements StoreMembers {
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       const replaced = await replaceRerunSource(tx, row.provenance.rerun_of, this.now());
       source = replaced?.session.id;
-      const recordId = row.job.input?.record_id ?? replaced?.recordId;
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
-        ...(typeof recordId === 'string' ? { recordId } : {}) } satisfies StoredSession, session.id));
+        ...carriedFields(row.job.input?.record_id, replaced) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;

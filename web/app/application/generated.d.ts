@@ -1428,6 +1428,7 @@ export interface ApplicationContracts {
   Catalog?: Catalog;
   ConfigUpdate?: ConfigUpdate;
   DocsLinks?: DocsLinks;
+  EditedTranscript?: EditedTranscript;
   EvidenceCatalog?: EvidenceCatalog;
   ExerciseLibrary?: ExerciseLibraryView;
   Job?: Job;
@@ -1905,6 +1906,7 @@ export interface Extras {
 }
 export interface ReportProvenance {
   analysis_settings: AnalysisSettings;
+  edited_word_count?: number;
   input_sha256: string | null;
   method_versions: {
     [k: string]: string;
@@ -1942,6 +1944,7 @@ export interface ReportProvenance {
         runtime_manifest_sha256: string;
       };
   stored_sha256: string | null;
+  transcript_source?: "edited";
 }
 /**
  * Frame-by-frame contour data for the web timeline visualization.
@@ -2065,6 +2068,26 @@ export interface ConfigUpdate {
 }
 export interface DocsLinks {
   [k: string]: string;
+}
+export interface EditedTranscript {
+  consumed_by: {
+    at: string;
+    job_id: string;
+    method_version: string;
+  } | null;
+  edited_at: string;
+  schema: 1;
+  whisper_words: {
+    end: number;
+    start: number;
+    text: string;
+  }[];
+  words: {
+    changed: boolean;
+    end: number;
+    start: number;
+    text: string;
+  }[];
 }
 export interface EvidenceCatalog {
   metrics?:
@@ -2692,6 +2715,7 @@ export interface ReferenceView1 {
   name: Name1;
 }
 export interface Session {
+  edited_transcript?: EditedTranscript | null;
   filename: string | null;
   has_audio: boolean;
   id: string;

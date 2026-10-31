@@ -31,6 +31,8 @@ export interface StoredSession {
   provenance?: unknown;
   /** The practice record this analysis was made for; the `record_id` index of the sessions store. */
   recordId?: string;
+  /** The person's corrections to the transcript, timed against Whisper's words; a re-run keeps it. */
+  editedTranscript?: Contracts['EditedTranscript'];
 }
 /**
  * A saved session's list fields and its report's analysis section, kept in `session_summaries` beside

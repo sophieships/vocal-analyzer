@@ -27,10 +27,22 @@ export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedA
 
 /**
  * A completed rerun replaces the session it re-analysed (ADR 0004): deletes source `sourceId` inside
- * `tx` and returns its row, whose practice-record link the rerun's session takes over. A source the
- * person already deleted is left alone and returns undefined.
+ * `tx` and returns its row, whose practice-record link and edited transcript the rerun's session
+ * takes over (`carriedFields`). A source the person already deleted is left alone and returns undefined.
  */
 export async function replaceRerunSource(tx: IDBTransaction, sourceId: string | null | undefined, deletedAt: number): Promise<StoredSession | undefined> {
   if (!sourceId || !await request(tx.objectStore('sessions').get(sourceId))) return undefined;
   return deleteSessionRows(tx, sourceId, deletedAt);
+}
+
+/**
+ * The fields a completed analysis's session takes from its job and from the session it re-ran:
+ * the job's practice record (else the source's) and the source's edited transcript.
+ */
+export function carriedFields(recordId: unknown, replaced: StoredSession | undefined): Pick<StoredSession, 'recordId' | 'editedTranscript'> {
+  const record = recordId ?? replaced?.recordId;
+  return {
+    ...(typeof record === 'string' ? { recordId: record } : {}),
+    ...(replaced?.editedTranscript ? { editedTranscript: replaced.editedTranscript } : {}),
+  };
 }

@@ -212,8 +212,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async getSession(id) {
       const ctx = await contextForUse();
-      const session = await ctx.store.getSession(id);
-      return {...session, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
+      const {session, editedTranscript} = await ctx.store.getSessionRecord(id);
+      return {...session, edited_transcript: editedTranscript ?? null, result: session.result && await ctx.runtime.presentReport(session.result, {config: await operations.getConfig(), preferences: (await readPreferences()).value})};
     },
     async deleteSession(id) { const ctx = await contextForUse(); active.get(id)?.abort(); ctx.runtime.cancel(id); await ctx.store.deleteSession(id); },
     async sessionAudio(id) { return audioArtifact(await (await contextForUse()).store.sessionAudio(id)); },

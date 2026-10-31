@@ -118,6 +118,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
   for (const row of manifest.sessions) {
     if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
     validate('Session', row.session);
+    if (row.editedTranscript !== undefined) validate('EditedTranscript', row.editedTranscript);
     currentSessionRow(row, 'reject');
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);

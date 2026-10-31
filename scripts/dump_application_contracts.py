@@ -199,6 +199,9 @@ def build_schema() -> dict:
                 })},
             }),
             "rerun_of": string,
+            # Present only on a report analysed with the person's edited transcript.
+            "transcript_source": {"const": "edited"},
+            "edited_word_count": {"type": "integer", "minimum": 0},
         },
         [
             "method_versions", "analysis_settings", "input_sha256",
@@ -283,16 +286,31 @@ def build_schema() -> dict:
         },
         ["id", "status"],
     )
-    definitions["Session"] = obj(
+    # models/edited_transcript.py: the person's words, timed against Whisper's.
+    word = {"text": string, "start": number, "end": number}
+    definitions["EditedTranscript"] = obj(
         {
-            "id": string,
-            "label": nullable(string),
-            "filename": nullable(string),
-            "timestamp": string,
-            # Null for an entry saved without an analysis.
-            "result": nullable(report_ref),
-            "has_audio": boolean,
+            "schema": {"const": 1},
+            "edited_at": string,
+            "whisper_words": array(obj(word)),
+            "words": array(obj({**word, "changed": boolean})),
+            "consumed_by": nullable(
+                obj({"method_version": string, "job_id": string, "at": string})
+            ),
         }
+    )
+    session_fields = {
+        "id": string,
+        "label": nullable(string),
+        "filename": nullable(string),
+        "timestamp": string,
+        # Null for an entry saved without an analysis.
+        "result": nullable(report_ref),
+        "has_audio": boolean,
+    }
+    definitions["Session"] = obj(
+        {**session_fields, "edited_transcript": nullable({"$ref": "#/$defs/EditedTranscript"})},
+        list(session_fields),
     )
     definitions["SessionSummary"] = obj(
         {
@@ -398,6 +416,7 @@ def build_schema() -> dict:
                 "OperationError",
                 "Job",
                 "Session",
+                "EditedTranscript",
                 "SessionList",
                 "Catalog",
                 "WorkerRequest",

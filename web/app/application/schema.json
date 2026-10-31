@@ -1092,6 +1092,98 @@
       },
       "type": "object"
     },
+    "EditedTranscript": {
+      "properties": {
+        "consumed_by": {
+          "anyOf": [
+            {
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "method_version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "method_version",
+                "job_id",
+                "at"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edited_at": {
+          "type": "string"
+        },
+        "schema": {
+          "const": 1
+        },
+        "whisper_words": {
+          "items": {
+            "properties": {
+              "end": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "words": {
+          "items": {
+            "properties": {
+              "changed": {
+                "type": "boolean"
+              },
+              "end": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end",
+              "changed"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "edited_at",
+        "whisper_words",
+        "words",
+        "consumed_by"
+      ],
+      "type": "object"
+    },
     "EvidenceCatalog": {
       "properties": {
         "metrics": {
@@ -5114,6 +5206,10 @@
         "analysis_settings": {
           "$ref": "#/$defs/AnalysisSettings"
         },
+        "edited_word_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "input_sha256": {
           "anyOf": [
             {
@@ -5277,6 +5373,9 @@
               "type": "null"
             }
           ]
+        },
+        "transcript_source": {
+          "const": "edited"
         }
       },
       "required": [
@@ -5752,6 +5851,16 @@
     },
     "Session": {
       "properties": {
+        "edited_transcript": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditedTranscript"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "filename": {
           "anyOf": [
             {
@@ -8391,6 +8500,9 @@
     },
     "DocsLinks": {
       "$ref": "#/$defs/DocsLinks"
+    },
+    "EditedTranscript": {
+      "$ref": "#/$defs/EditedTranscript"
     },
     "EvidenceCatalog": {
       "$ref": "#/$defs/EvidenceCatalog"
