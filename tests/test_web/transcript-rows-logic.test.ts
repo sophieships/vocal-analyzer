@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHRASE_GAP_SECONDS, reportWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { PHRASE_GAP_SECONDS, reportWords, rowEdited, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
@@ -51,10 +51,31 @@ test('the words come from the transcript, or from the timeline when the transcri
 });
 
 test('the caption counts phrases and wordless parts and names bold words only when a word sat outside', () => {
-  const phrase = (outside: boolean | null) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside }] });
+  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside, changed }] });
   const silent = { kind: 'no-words' as const, start: 2, end: 3, inBand: null, words: [] };
   assert.equal(transcriptCaption([phrase(false)]), '1 phrase.');
   assert.equal(transcriptCaption([phrase(false), phrase(true), silent, silent]), '2 phrases, plus 2 parts with no words. Bold words sat mostly outside your band.');
   assert.equal(transcriptCaption([silent]), '1 part with no words.');
   assert.equal(transcriptCaption([phrase(null), silent]), '1 phrase, plus 1 part with no words.');
+  assert.equal(transcriptCaption([phrase(true, true), phrase(false, true), phrase(false)]),
+    '3 phrases. You edited 2. Bold words sat mostly outside your band.');
+});
+
+test('edited words take the place of the report\'s, and a wordless stretch they fill becomes their phrase', () => {
+  const report = {
+    transcript: { ...take, segments: [seg('Hi', 0, 0.5)], non_speech_spans: [{ start: 2, end: 4 }, { start: 6, end: 8 }] },
+    timeline: { pitch_contour: [] }, targets: {},
+  };
+  const rows = transcriptRows(report, [
+    { text: 'Hello', start: 0, end: 0.5, changed: true },
+    { text: 'la', start: 2, end: 3, changed: true },
+    { text: 'la', start: 3, end: 4, changed: true },
+  ]);
+  assert.deepEqual(rows.map(row => [row.kind, row.start, row.end, row.words.map(w => w.text), rowEdited(row)]), [
+    ['phrase', 0, 0.5, ['Hello'], true],
+    ['phrase', 2, 4, ['la', 'la'], true],
+    ['no-words', 6, 8, [], false],
+  ]);
+  // A phrase that only touches a wordless stretch leaves it standing.
+  assert.equal(transcriptRows(report, [seg('Hi', 1, 2)]).filter(row => row.kind === 'no-words').length, 2);
 });
