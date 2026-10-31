@@ -24,6 +24,8 @@ import type {AnalysisReport, Contracts} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
 import {showLegacyGoalNotice} from '../goal-notice';
+import {transcriptEdits} from './transcript-edits';
+import type {TranscriptSource} from '../application/operations';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -65,6 +67,13 @@ const playback = createPlayback({
   problem: (title, detail) => notices.problem(title, detail),
 });
 const {audio, transport} = playback;
+const edits = transcriptEdits({rows: playback.transcript, editable: applicationMode === 'http', problem: notices.problem,
+  put: (id, words) => application.putSessionTranscript(id, words),
+  // A reading closed mid-edit stays closed: its re-analysis shows in the library.
+  rerun: (id, away) => void (away ? collectSettingsObject().then(settings => application.rerunSession(id, settings, 'edited'))
+    .then(() => studioLibrary.refresh(), err => notices.problem('Couldn\'t re-analyze with your words', errorMessage(err)))
+    : rerunSession(id, undefined, 'edited')),
+});
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     playback.release();
@@ -100,6 +109,7 @@ async function loadSession(sessionId: string) {
   if (loadToken !== studioLoadGeneration) return; // superseded
 
   currentSessionId = sessionId;
+  edits.open(sessionId, data.edited_transcript);
   showRecording(data);
   const result = data.result;
   if (!result) {
@@ -133,11 +143,11 @@ async function loadSession(sessionId: string) {
 
 function reanalyzeOpen() {
   const sourceId = currentSessionId || loadedResultId;
-  if (sourceId) void rerunSession(sourceId);
+  if (sourceId) void rerunSession(sourceId, undefined, edits.source());
 }
 
 // `then` replaces opening the finished result (Compare opens the pair again).
-async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
+async function rerunSession(sessionId: string, then?: (jobId: string) => void, transcriptSource?: TranscriptSource) {
   if (!await runtimeAgreed()) return;
   const name = studioLibrary.labelOf(sessionId) || shownName;
   // The reading, or the compare, stays on screen and playable while it is analyzed again.
@@ -146,7 +156,7 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
   eventGeneration += 1;
 
   try {
-    const data = await application.rerunSession(sessionId, await collectSettingsObject());
+    const data = await application.rerunSession(sessionId, await collectSettingsObject(), transcriptSource);
 
     currentJobId = data.job_id;
     currentSessionId = null;
@@ -159,6 +169,7 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
 }
 
 function closeSession() {
+  edits.leave();
   const openId = currentSessionId;
   shownArg = null;
   studioLoadGeneration = studioLoadGeneration + 1;
@@ -356,6 +367,7 @@ async function loadResults(jobId: string) {
     return;
   }
 
+  edits.open(jobId, null);
   showRecording(data);
   await renderResultPayload(data.result);
   loadedResultId = jobId;

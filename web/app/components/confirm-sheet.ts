@@ -14,18 +14,21 @@ interface ConfirmRequest {
   confirmIcon?: IconName;
   /** The keeping button; "Keep it" when left out. */
   cancelLabel?: string;
+  /** Primary makes the confirming button the view's one action, for a choice that loses nothing either way. */
+  confirmKind?: 'primary' | 'secondary';
   /** From 640 px a centred dialog over the scrim (the delete prompts) instead of a popover at the opener. */
   dialog?: boolean;
 }
 
-// Confirm sheet: only where undo cannot exist. Both buttons are Secondary, the keeping one first
-// and focused, and nothing is red. Resolves true only for the confirming button; the keeping
+// Confirm sheet: where undo cannot exist, or for a choice to make once. Both buttons are
+// Secondary unless the request makes the confirming one Primary; the keeping one is first and
+// focused, and nothing is red. Resolves true only for the confirming button; the keeping
 // button, Esc and the scrim keep the data and resolve false.
 export function confirmSheet(request: ConfirmRequest, opener: HTMLElement | null = document.activeElement as HTMLElement | null): Promise<boolean> {
   return new Promise((resolve) => {
     let confirmed = false;
     const keep = button({ label: request.cancelLabel ?? 'Keep it', kind: 'secondary', onPress: () => sheet.close() });
-    const confirm = button({ label: request.confirmLabel, kind: 'secondary', onPress: () => { confirmed = true; sheet.close(); } });
+    const confirm = button({ label: request.confirmLabel, kind: request.confirmKind ?? 'secondary', onPress: () => { confirmed = true; sheet.close(); } });
     if (request.confirmIcon) confirm.prepend(icon(request.confirmIcon, 18));
     const sheet = openSheet({
       label: request.title, opener, initialFocus: keep, anchored: !request.dialog, onClose: () => resolve(confirmed),
