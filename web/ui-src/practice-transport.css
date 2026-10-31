@@ -30,6 +30,12 @@
     .va-transport[data-docked] :is(.va-transport__left, .va-transport__right) {
       overflow: hidden;
     }
+    /* The right end stacks the state word over the level, so the word keeps the column's width. */
+    .va-transport[data-docked] .va-transport__right {
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--space-1);
+    }
     .va-transport[data-docked] :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
       overflow: hidden;
       text-overflow: ellipsis;
