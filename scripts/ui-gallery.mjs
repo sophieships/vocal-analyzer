@@ -130,9 +130,10 @@ async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
       const key = `${state.name}|${scheme}|${size.width}`;
       const file = `${state.name}-${size.width}-${scheme}.png`;
       try {
+        // A scene returns the element to shoot a band around, 'viewport' for the screen as it is, or nothing.
         const element = await state.run(page, { origin, mic });
-        if (element) await page.screenshot({ path: resolve(out, file), fullPage: true, clip: await bandAround(page, element) });
-        else if (state.viewport) await page.screenshot({ path: resolve(out, file) });
+        if (element === 'viewport' || (!element && state.viewport)) await page.screenshot({ path: resolve(out, file) });
+        else if (element) await page.screenshot({ path: resolve(out, file), fullPage: true, clip: await bandAround(page, element) });
         else {
           await scrollThrough(page);
           await page.screenshot({ path: resolve(out, file), fullPage: true });

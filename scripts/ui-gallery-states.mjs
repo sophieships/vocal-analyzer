@@ -69,7 +69,10 @@ export const STATES = [
       await page.waitForLoadState('networkidle');
     } },
   // The timeline with the playhead in the first phrase and the pointer over the pitch lane, so the
-  // contours, the current word and the cursor readout are in the picture.
+  // contours, the current word and the cursor readout are in the picture. The shot is the screen
+  // (a full-page capture drops the pointer's hover): from 640 px with the transcript's heading at the
+  // top, so the transcript, the timeline and the transport fill it; on a phone with the transcript
+  // scrolled up, so the timeline docks above the play bar.
   { surface: 'Recordings', name: 'recordings-timeline', title: 'Recordings — timeline, playhead in the first phrase, readout under the pointer',
     async run(page, { origin }) {
       await open(page, origin, '#recordings');
@@ -79,23 +82,27 @@ export const STATES = [
       if (!/#recordings\/./.test(await page.evaluate(() => location.hash))) await rows.first().click();
       await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
       await page.waitForLoadState('networkidle');
-      const section = page.locator('#timeline-container');
-      if (!await section.isVisible()) throw new Skip('the phone has no timeline until the transport unit ships');
+      // The transport reads the recording's length once its audio is in.
+      await page.locator('.va-player__total', { hasText: /\d/ }).waitFor({ timeout: WAIT });
       const phrase = page.locator('.va-trow[data-kind="phrase"] .va-trow__time').first();
       if (!await phrase.count()) throw new Skip('the recording has no phrase to play from');
+      if (isPhone(page)) {
+        await page.locator('#transcript-card').evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+        await page.locator('#timeline-container[data-docked]').waitFor({ timeout: WAIT });
+        await phrase.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+      }
       await phrase.click();
-      await page.locator('.va-timeline__caption', { hasText: /^Phrase/ }).waitFor({ timeout: WAIT });
-      // The row's seek scrolled the rows; the pointer needs the lanes on screen.
-      await section.scrollIntoViewIfNeeded();
+      await page.locator('.va-timeline__caption', { hasText: isPhone(page) ? /to/ : /^Phrase/ }).waitFor({ timeout: WAIT });
+      if (!isPhone(page)) await page.locator('#transcript-card').evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
       // The pointer rests on a voiced point so the readout shows its Pitch and Resonance lines.
       const plot = await page.locator('#timeline-canvas').boundingBox();
       const readout = page.locator('.va-timeline__readout:not([hidden])');
-      for (const share of [0.7, 0.75, 0.65, 0.8, 0.6, 0.55, 0.85]) {
-        await page.mouse.move(plot.x + plot.width * share, plot.y + 60);
+      for (const share of [0.7, 0.75, 0.65, 0.8, 0.6, 0.55, 0.85, 0.4, 0.3, 0.2]) {
+        await page.mouse.move(plot.x + plot.width * share, plot.y + (isPhone(page) ? 30 : 60));
         await readout.waitFor({ timeout: WAIT });
         if (/Hz|cm/.test(await readout.innerText())) break;
       }
-      return section;
+      return 'viewport';
     } },
   { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',
     async run(page, { origin }) {
