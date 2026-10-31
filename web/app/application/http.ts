@@ -215,11 +215,13 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     },
     startAnalysis: (file, settings) =>
       json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
-    rerunSession: (id, settings) =>
-      json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', {
-        method: 'POST',
-        body: form(settings),
-      }),
+    rerunSession(id, settings, transcriptSource) {
+      const data = form(settings);
+      if (transcriptSource) data.set('transcript_source', transcriptSource);
+      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data });
+    },
+    putSessionTranscript: (id, words) =>
+      json('/sessions/' + segment(id) + '/transcript', 'EditedTranscript', body({ words }, 'PUT')),
     submitHeldJob: (id) =>
       json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),

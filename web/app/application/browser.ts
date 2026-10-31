@@ -220,7 +220,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
-    async rerunSession(id, settings) { const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}); },
+    async rerunSession(id, settings, transcriptSource) {
+      if (transcriptSource === 'edited') unavailable('Re-analyzing with edited words');
+      const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}); },
+    async putSessionTranscript() { return unavailable('Editing the transcript'); },
     async submitHeldJob(id) {
       const {store} = await contextForUse();
       // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.
