@@ -5,7 +5,10 @@
  * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
  * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2.
  * From 640 px the list is a window of seven rows and a cut eighth that scrolls on its own; on a
- * phone the rows flow in the page, six at first, with "Show all N rows".
+ * phone the rows flow in the page, six at first, with "Show all N rows". After the words, an
+ * edited row has the "Edited" chip and "Show original", and every row of an editable reading the
+ * pencil "Edit words"; a row in edit mode is raised and holds its words in a box, "Was:" with
+ * Whisper's words, Restore original, Cancel and Done (STUDIO.md, "Editing the words").
  */
 @layer components {
   .va-transcript {
@@ -25,7 +28,7 @@
   }
   .va-trow {
     display: grid;
-    grid-template-columns: 6.25rem 7rem minmax(0, 1fr);
+    grid-template-columns: 6.25rem 7rem minmax(0, 1fr) auto;
     align-items: center;
     column-gap: var(--space-4);
     min-height: 56px;
@@ -104,6 +107,66 @@
     background: var(--surface-2);
     box-decoration-break: clone;
   }
+  .va-trow__aside {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .va-trow__edit {
+    border: 1px solid var(--line-2);
+    color: var(--text-1);
+  }
+  .va-trow.is-editing {
+    align-items: start;
+    padding-block: var(--space-3);
+    background: var(--surface-1);
+  }
+  .va-trow.is-editing .va-trow__time,
+  .va-trow.is-editing .va-trow__share {
+    align-self: center;
+  }
+  .va-trow__editor {
+    grid-column: 3 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+  .va-trow__input {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-h);
+    padding: var(--space-2-5) var(--space-3-5);
+    border: 1.5px solid var(--text-2);
+    border-radius: var(--radius-control);
+    background: var(--surface-0);
+    color: var(--text-1);
+    font: var(--text-body);
+    resize: none;
+    field-sizing: content;
+  }
+  .va-trow__input:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow__was {
+    margin: 0;
+    color: var(--text-2);
+    font: var(--text-caption);
+    overflow-wrap: anywhere;
+  }
+  .va-trow__edit-actions {
+    grid-column: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: end;
+    gap: var(--space-2);
+  }
+  .va-trow__editor:not(:has(.va-trow__was)) .va-trow__edit-actions {
+    grid-column: 1 / -1;
+  }
   .va-transcript__all {
     justify-content: center;
   }
@@ -125,8 +188,8 @@
   }
   @media (max-width: 639px) {
     .va-trow {
-      grid-template-columns: auto auto minmax(0, 1fr);
-      grid-template-areas: "time share ." "words words words";
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "time share chip edit" "words words words edit" "swap swap swap edit";
       row-gap: var(--space-1);
       column-gap: var(--space-3);
       min-height: 70px;
@@ -146,6 +209,31 @@
     }
     .va-trow__words {
       grid-area: words;
+    }
+    /* On a phone the chip follows the share, Show original sits under the words and the pencil
+       keeps the row's right edge. */
+    .va-trow__aside {
+      display: contents;
+    }
+    .va-trow__aside .va-chip {
+      grid-area: chip;
+      justify-self: start;
+    }
+    .va-trow__swap {
+      grid-area: swap;
+      justify-self: start;
+    }
+    .va-trow__edit {
+      grid-area: edit;
+      align-self: start;
+    }
+    .va-trow__editor {
+      grid-column: 1 / -1;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .va-trow__edit-actions {
+      grid-column: 1;
+      justify-content: space-between;
     }
     .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
       display: none;

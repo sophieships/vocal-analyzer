@@ -1,8 +1,12 @@
-import type { AnalysisReport } from '../application/contracts';
-import { button } from '../components/button';
+import type { AnalysisReport, Contracts } from '../application/contracts';
+import type { TypedWord } from '../application/operations';
+import { button, iconButton } from '../components/button';
+import { chip } from '../components/chip';
 import { sectionHeader } from '../components/section-header';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
+import * as E from './transcript-edit-logic';
+import { rowEditor, type RowEditor } from './transcript-row-editor';
 import * as T from './transcript-rows-logic';
 
 /*
@@ -13,10 +17,29 @@ import * as T from './transcript-rows-logic';
  * row and the word being spoken are marked, and the window keeps the row in view; the time
  * plays from the phrase, a word plays from itself. On a phone the rows flow in the page, the
  * first PHONE_ROWS at first, with "Show all N rows"; from 640 px the list scrolls on its own.
+ *
+ * Editing the words (STUDIO.md, "Editing the words"): with edit hooks every row has the pencil
+ * "Edit words", which opens that row's words in a box; one row edits at a time. The rows read
+ * the person's edited words once there are any, and a row holding a word Whisper did not write
+ * there has the "Edited" chip and "Show original", which swaps the row to Whisper's words.
  */
 
 /** Rows a phone shows before "Show all N rows". */
 export const PHONE_ROWS = 6;
+
+const EDITING_CAPTION = 'Editing. Change any word; it keeps its place in the recording.';
+
+type EditedTranscript = Contracts['EditedTranscript'];
+
+/** What editing asks of the reading (transcript-edits.ts). */
+export interface EditHooks {
+  /** Before a row opens; resolves once it may (the prompt, the first time). */
+  begin(opener: HTMLElement): Promise<void>;
+  /** Stores the whole transcript; the stored edit, or null when storing failed and was reported. */
+  commit(words: TypedWord[]): Promise<EditedTranscript | null>;
+  /** Edit mode closed with no row open. */
+  end(): void;
+}
 
 interface RowView { row: T.TranscriptRow; node: HTMLElement; words: HTMLElement[] }
 
@@ -25,10 +48,21 @@ type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
 export class TranscriptRows {
   _host: HTMLElement;
   _list: HTMLElement | null = null;
+  _caption: HTMLElement | null = null;
   _rows: RowView[] = [];
   _playing: RowView | null = null;
   _current: HTMLElement | null = null;
   _seek: ((time: number) => void) | null = null;
+  _result: Report | null = null;
+  _edited: EditedTranscript | null = null;
+  _hooks: EditHooks | null = null;
+  // Rows showing Whisper's words, by their start.
+  _original = new Set<number>();
+  _editing: { view: RowView; editor: RowEditor } | null = null;
+  // A pencil's prompt or a commit is under way; other pencils wait.
+  _busy = false;
+  _expanded = false;
+  _time = -1;
 
   constructor(host: HTMLElement) {
     this._host = host;
@@ -41,22 +75,43 @@ export class TranscriptRows {
     });
   }
 
+  /** The person's edited transcript the rows read, and the hooks that make them editable (null: read only). Takes effect at the next setData. */
+  setEdit(edited: EditedTranscript | null, hooks: EditHooks | null) {
+    this._edited = edited;
+    this._hooks = hooks;
+  }
+
   /** Renders a report's rows, or clears the section when it has no words and no wordless stretch. */
   setData(result: Report | null | undefined) {
-    const rows = result ? T.transcriptRows(result) : [];
-    if (!rows.length) { this.clear(); return; }
+    this._result = result ?? null;
+    this._time = -1;
+    this._original.clear();
+    this._editing = null;
+    this._expanded = false;
+    this._list = null;
+    this._render();
+  }
+
+  _render() {
+    const result = this._result;
+    const rows = result ? T.transcriptRows(result, this._edited?.words ?? T.reportWords(result)) : [];
+    if (!result || !rows.length) { this.clear(); return; }
     this._playing = null;
     this._current = null;
     this._rows = rows.map(row => this._rowView(row));
+    const collapsed = rows.length > PHONE_ROWS && !this._expanded;
+    const previous = this._list;
     const list = el('ol', { class: 'va-transcript__rows', attrs: { 'aria-label': 'Phrases' }, children: this._rows.map(view => view.node) });
-    if (rows.length > PHONE_ROWS) list.dataset.collapsed = '';
+    if (collapsed) list.dataset.collapsed = '';
     this._list = list;
-    const showAll = rows.length > PHONE_ROWS ? button({ label: 'Show all ' + rows.length + ' rows', kind: 'secondary', onPress: () => this._expand() }) : null;
+    const showAll = collapsed ? button({ label: 'Show all ' + rows.length + ' rows', kind: 'secondary', onPress: () => this._expand() }) : null;
     showAll?.classList.add('va-transcript__all');
-    this._host.replaceChildren(
-      sectionHeader({ title: 'Transcript', id: 'transcript-title', caption: T.transcriptCaption(rows) }),
-      list, ...(showAll ? [showAll] : []));
+    const header = sectionHeader({ title: 'Transcript', id: 'transcript-title', caption: T.transcriptCaption(rows) });
+    this._caption = header.querySelector('.va-caption');
+    this._host.replaceChildren(header, list, ...(showAll ? [showAll] : []));
+    if (previous) list.scrollTop = previous.scrollTop;
     this._host.hidden = false;
+    if (this._time >= 0) this._mark(this._time, false);
   }
 
   _rowView(row: T.TranscriptRow): RowView {
@@ -70,30 +125,154 @@ export class TranscriptRows {
       el('span', { class: 'va-trow__pct', text: pct + ' % inside' }),
       el('span', { class: 'va-trow__bar', attrs: { 'aria-hidden': 'true' }, children: [fill] }),
     ] });
-    const words = row.words.map(word => el('span', {
+    const edited = T.rowEdited(row);
+    const original = edited && this._original.has(row.start);
+    const shown = original && this._result ? T.rowWords(this._result, E.originalWords(this._edited!.whisper_words, row)) : row.words;
+    const words = shown.map(word => el('span', {
       class: 'va-trow__word' + (word.outside ? ' is-outside' : ''), text: word.text, attrs: { 'data-start': word.start },
     }));
     const text = row.kind === 'no-words'
       ? el('p', { class: 'va-trow__words va-trow__words--none', text: 'No words' })
       : el('p', { class: 'va-trow__words', children: words.flatMap((node, i) => (i ? [document.createTextNode(' '), node] : [node])) });
-    const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind }, children: [time, share, text] });
-    return { row, node, words };
+    const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind }, children: [time, share, text, this._aside(row, edited, original)] });
+    // Whisper's words are not the row's: playback marks the row alone.
+    return { row, node, words: original ? [] : words };
+  }
+
+  // The chip, Show original and the pencil, after the words.
+  _aside(row: T.TranscriptRow, edited: boolean, original: boolean) {
+    const swap = edited ? button({ label: original ? 'Show your words' : 'Show original', kind: 'quiet', dense: true, onPress: () => {
+      if (original) this._original.delete(row.start);
+      else this._original.add(row.start);
+      this._redraw(row);
+    } }) : null;
+    swap?.classList.add('va-trow__swap');
+    const pencil = this._hooks ? iconButton('pencil', 'Edit words, ' + clock(row.start) + '–' + clock(row.end)) as HTMLButtonElement : null;
+    pencil?.classList.add('va-trow__edit');
+    pencil?.addEventListener('click', () => void this._edit(row, pencil));
+    return edited || pencil ? el('div', { class: 'va-trow__aside', children: [edited ? chip({ text: 'Edited' }) : null, swap, pencil] }) : null;
+  }
+
+  // Draws one row again in place, leaving an open row as it is.
+  _redraw(row: T.TranscriptRow) {
+    const index = this._rows.findIndex(view => view.row === row);
+    if (index < 0) return;
+    const view = this._rowView(row);
+    this._rows[index].node.replaceWith(view.node);
+    if (this._playing === this._rows[index]) { this._playing = null; this._current = null; }
+    this._rows[index] = view;
+    if (this._time >= 0) this._mark(this._time, false);
+  }
+
+  async _edit(target: T.TranscriptRow, pencil: HTMLElement) {
+    const hooks = this._hooks;
+    if (!hooks || this._busy) return;
+    this._busy = true;
+    try {
+      // One row edits at a time: the open row is stored first, which may regroup the rows.
+      if (this._editing && !await this._commit()) return;
+      await hooks.begin(pencil);
+    } finally {
+      this._busy = false;
+    }
+    if (this._hooks !== hooks) return;
+    const view = this._rowAt((target.start + target.end) / 2);
+    if (view) this._open(view);
+  }
+
+  _open(view: RowView) {
+    const { row } = view;
+    const was = this._edited && T.rowEdited(row) ? E.lineOf(E.originalWords(this._edited.whisper_words, row)) : null;
+    const editor = rowEditor({ text: E.lineOf(row.words), was, done: () => void this._done(), cancel: () => this._cancel() });
+    view.node.classList.add('is-editing');
+    view.node.querySelector('.va-trow__words')?.replaceWith(editor.node);
+    view.node.querySelector('.va-trow__aside')?.remove();
+    this._editing = { view, editor };
+    if (this._caption) this._caption.textContent = EDITING_CAPTION;
+    editor.input.focus();
+    editor.input.setSelectionRange(editor.input.value.length, editor.input.value.length);
+  }
+
+  // Stores the open row's words when they changed; true once the row is closed.
+  async _commit(): Promise<boolean> {
+    const editing = this._editing;
+    if (!editing) return true;
+    const words = this._typed(editing);
+    if (!words) {
+      this._editing = null;
+      this._render();
+      return true;
+    }
+    editing.editor.setBusy(true);
+    const stored = await this._hooks!.commit(words);
+    if (this._editing !== editing) return false;
+    if (!stored) { editing.editor.setBusy(false); return false; }
+    this._edited = stored;
+    this._editing = null;
+    this._render();
+    return true;
+  }
+
+  /**
+   * The whole transcript with the open row's words, when they changed, and closes the row; null
+   * when no row is open or its words are as they were. For leaving the reading mid-edit.
+   */
+  takeOpenEdit(): TypedWord[] | null {
+    const editing = this._editing;
+    this._editing = null;
+    return editing && this._typed(editing);
+  }
+
+  // The whole transcript with the open row's words; null when they are the row's own.
+  _typed(editing: { view: RowView; editor: RowEditor }): TypedWord[] | null {
+    const text = editing.editor.input.value;
+    if (E.typedWords(text).join(' ') === E.lineOf(editing.view.row.words)) return null;
+    return E.transcriptBody(this._rows.map(view => view.row), this._rows.indexOf(editing.view), text);
+  }
+
+  async _done() {
+    if (this._busy || !this._editing) return;
+    const start = this._editing.view.row.start;
+    this._busy = true;
+    const closed = await this._commit().finally(() => { this._busy = false; });
+    if (!closed) return;
+    this._focusPencil(start);
+    this._hooks?.end();
+  }
+
+  _cancel() {
+    if (this._busy || !this._editing) return;
+    const start = this._editing.view.row.start;
+    this._editing = null;
+    this._render();
+    this._focusPencil(start);
+    this._hooks?.end();
+  }
+
+  _focusPencil(time: number) {
+    this._rowAt(time)?.node.querySelector<HTMLElement>('.va-trow__edit')?.focus();
   }
 
   _expand() {
     if (!this._list) return;
+    this._expanded = true;
     delete this._list.dataset.collapsed;
     this._host.querySelector('.va-transcript__all')?.remove();
   }
 
   /** Marks the row and the word at `time`, and keeps the row in the window's view. */
   update(time: number) {
+    this._time = time;
+    this._mark(time, true);
+  }
+
+  _mark(time: number, reveal: boolean) {
     const view = this._rowAt(time) ?? null;
     if (view !== this._playing) {
       this._playing?.node.classList.remove('is-playing');
       view?.node.classList.add('is-playing');
       this._playing = view;
-      if (view) this._reveal(view);
+      if (view && reveal) this._reveal(view);
     }
     const word = view ? view.words.find((_, i) => time >= view.row.words[i].start && time <= view.row.words[i].end) ?? null : null;
     if (word !== this._current) {
@@ -133,8 +312,10 @@ export class TranscriptRows {
   clear() {
     this._rows = [];
     this._list = null;
+    this._caption = null;
     this._playing = null;
     this._current = null;
+    this._editing = null;
     this._host.replaceChildren();
     this._host.hidden = true;
   }
