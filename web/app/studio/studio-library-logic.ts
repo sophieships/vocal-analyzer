@@ -132,7 +132,7 @@ function spanOf(items: Deletable[], now: Date) {
 }
 
 /**
- * The delete prompt (DESIGN-COMPONENTS.md §5, Confirm delete): "Delete this recording?" naming it
+ * The delete prompt (RECORDINGS-COMPONENTS.md, Confirm delete): "Delete this recording?" naming it
  * with its caption, or "Delete 7 recordings?" with their count in words and the months they span.
  */
 export function deletePrompt(items: Deletable[], now = new Date()) {

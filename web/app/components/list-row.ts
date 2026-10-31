@@ -2,7 +2,7 @@ import { el } from '../shared/dom-helpers';
 import { iconButton } from './button';
 
 /*
- * Recording row (DESIGN-COMPONENTS.md §5): surface 1, radius 12, 56 px min. The name and a
+ * Recording row (RECORDINGS-COMPONENTS.md): surface 1, radius 12, 56 px min. The name and a
  * caption line, then the value slot (a value over an inline band-scale, a progress bar, Try again
  * or Re-analyze) and the end control (the trash, Cancel or Dismiss). Rows sit in an element with
  * role=list; the Recordings library builds its rows on these parts. Names and captions are user

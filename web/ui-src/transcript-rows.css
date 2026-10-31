@@ -1,6 +1,6 @@
 /*
  * The reading's transcript rows (docs/design/redesign/STUDIO.md, Reading item 5;
- * DESIGN-COMPONENTS.md §5, Transcript row), built by web/app/studio/transcript-rows.ts: the
+ * RECORDINGS-COMPONENTS.md, Transcript row), built by web/app/studio/transcript-rows.ts: the
  * section header with its count caption, then a row per phrase: its time range, its share inside
  * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
  * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2.

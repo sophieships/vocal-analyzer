@@ -1,5 +1,5 @@
 /*
- * Recording row (DESIGN-COMPONENTS.md §5), built by web/app/components/list-row.ts for the
+ * Recording row (RECORDINGS-COMPONENTS.md), built by web/app/components/list-row.ts for the
  * Recordings library. A list of rows (.va-rows) is the container: rows put the value and its
  * inline scale beside the name, and under it when the list is narrow (a phone at large text). In
  * Select mode the row is a checkbox; the open recording's row carries a 2 px outline.

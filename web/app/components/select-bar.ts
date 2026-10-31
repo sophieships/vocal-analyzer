@@ -3,7 +3,7 @@ import { button } from './button';
 import { icon } from './icons';
 
 /*
- * Select bar (DESIGN-COMPONENTS.md §5): the count, Compare (enabled with exactly two selected)
+ * Select bar (RECORDINGS-COMPONENTS.md): the count, Compare (enabled with exactly two selected)
  * and Delete (with one or more). On a phone it takes the tab bar's place while Select mode is
  * on; from 640 px it floats at the foot of the list. Events: onCompare and onDelete.
  */

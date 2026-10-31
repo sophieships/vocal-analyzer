@@ -6,7 +6,7 @@ import { el } from '../shared/dom-helpers';
 import * as T from './transcript-rows-logic';
 
 /*
- * The reading's "Transcript" section (STUDIO.md, Reading item 5; DESIGN-COMPONENTS.md §5,
+ * The reading's "Transcript" section (STUDIO.md, Reading item 5; RECORDINGS-COMPONENTS.md,
  * Transcript row): the header with its count caption, then one row per phrase: its time range,
  * its share inside the pitch band over a small bar, and its words, the ones that sat mostly
  * outside the band in bold. A wordless voiced stretch is a "No words" row. During playback the

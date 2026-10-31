@@ -15,7 +15,7 @@ import * as L from './studio/studio-library-logic';
 import {uploadQueue, type UploadEntry} from './upload-queue';
 
 /*
- * The Recordings library's rows (DESIGN-COMPONENTS.md §5, Recording row;
+ * The Recordings library's rows (RECORDINGS-COMPONENTS.md, Recording row;
  * SYSTEM-STATES.md §2): a saved recording with its inline pitch scale and its trash, the same row
  * as a checkbox in Select mode, an entry an older version saved with Re-analyze, the page's own
  * uploads (Uploading, Queued, Analyzing with its bar and Cancel) and failed analyses (Couldn't
