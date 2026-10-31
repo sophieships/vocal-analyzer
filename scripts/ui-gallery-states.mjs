@@ -1,0 +1,159 @@
+// The scenes `make ui-gallery` shoots (scripts/ui-gallery.mjs): every page and its main states.
+// Each entry runs on the page the previous entry left, once per width and colour scheme, so a
+// state that needs another one first (the recap after a running take) follows it. An entry
+// throws `Skip` when the data or the run cannot produce it.
+
+const WAIT = 15_000;
+const PRACTICE_RUN_MS = 8_000;
+
+export class Skip extends Error {}
+
+
+const exact = { exact: true };
+const isPhone = page => page.viewportSize().width < 600;
+
+async function open(page, origin, hash) {
+  // A hash-only change would be a same-document navigation and keep the last scene's state
+  // (Select mode, an open sheet), so every scene starts from a fresh document.
+  await page.goto('about:blank');
+  await page.goto(`${origin}/${hash}`);
+  await page.locator('body > aside.va-sidebar:visible, body > header.va-header:visible').first().waitFor({ timeout: WAIT });
+  await page.waitForLoadState('networkidle');
+}
+
+// Settings sections behind a Summary row on a phone and open beside an index elsewhere
+// (web/app/settings-index.ts). The browser-only ones stay hidden in the installed app.
+const SETTINGS_SECTIONS = ['Display', 'Analysis defaults', 'Remote access', 'Layout and setup'];
+
+function settingsSection(name) {
+  return {
+    surface: 'Settings',
+    name: `settings-${name.toLowerCase().replaceAll(' ', '-')}`,
+    title: `Settings — ${name}`,
+    async run(page, { origin }) {
+      await open(page, origin, '#settings');
+      const section = page.getByRole('region', { name: new RegExp(`^${name}\\b`) });
+      if (!await section.isVisible()) throw new Skip(`the ${name} section is not shown in this build`);
+      if (isPhone(page)) {
+        await section.getByRole('button').first().click();
+        return undefined;
+      }
+      await page.locator('.va-settings__index').getByRole('button', { name, ...exact }).click();
+      // Every section is open on a wider screen, so the whole page would repeat the index; the
+      // band of the page around the section is the picture.
+      return section;
+    },
+  };
+}
+
+export const STATES = [
+  { surface: 'Progress', name: 'progress', title: 'Progress',
+    async run(page, { origin }) {
+      await open(page, origin, '#progress');
+      await page.locator('#progress-view h1').first().waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Recordings', name: 'recordings-library', title: 'Recordings',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Recordings', name: 'recordings-reading', title: 'Recordings — newest reading',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      const rows = page.locator('.va-library .va-row__main');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+      if (!await rows.first().waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to open');
+      // From 1024 px the list opens its latest recording by itself; narrower, the first row opens it.
+      if (!/#recordings\/./.test(await page.evaluate(() => location.hash))) await rows.first().click();
+      await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
+      await page.waitForLoadState('networkidle');
+    } },
+  // The timeline with the playhead in the first phrase and the pointer over the pitch lane, so the
+  // contours, the current word and the cursor readout are in the picture.
+  { surface: 'Recordings', name: 'recordings-timeline', title: 'Recordings — timeline, playhead in the first phrase, readout under the pointer',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      const rows = page.locator('.va-library .va-row__main');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+      if (!await rows.first().waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to open');
+      if (!/#recordings\/./.test(await page.evaluate(() => location.hash))) await rows.first().click();
+      await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
+      await page.waitForLoadState('networkidle');
+      const section = page.locator('#timeline-container');
+      if (!await section.isVisible()) throw new Skip('the phone has no timeline until the transport unit ships');
+      const phrase = page.locator('.va-trow[data-kind="phrase"] .va-trow__time').first();
+      if (!await phrase.count()) throw new Skip('the recording has no phrase to play from');
+      await phrase.click();
+      await page.locator('.va-timeline__caption', { hasText: /^Phrase/ }).waitFor({ timeout: WAIT });
+      // The row's seek scrolled the rows; the pointer needs the lanes on screen.
+      await section.scrollIntoViewIfNeeded();
+      const plot = await page.locator('#timeline-canvas').boundingBox();
+      await page.mouse.move(plot.x + plot.width * 0.6, plot.y + 60);
+      await page.locator('.va-timeline__readout:not([hidden])').waitFor({ timeout: WAIT });
+      return section;
+    } },
+  { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      await page.getByRole('button', { name: 'Select', ...exact }).click();
+      const rows = page.locator('.va-library .va-row__main[role="checkbox"]');
+      if (await rows.count() < 2) throw new Skip('the library has fewer than two recordings');
+      await rows.nth(0).click();
+      await rows.nth(1).click();
+      await page.getByRole('toolbar', { name: 'Selected recordings' }).getByText('2 selected').waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Recordings', name: 'recordings-delete-prompt', title: 'Recordings — delete prompt for one row',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+      const trash = page.locator('.va-library .va-row__delete').first();
+      if (!await trash.waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to delete');
+      await trash.click();
+      await page.getByRole('dialog', { name: 'Delete this recording?' }).waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Practice', name: 'practice-idle', title: 'Practice — idle',
+    async run(page, { origin }) {
+      await open(page, origin, '#practice');
+      await page.getByRole('button', { name: 'Start', ...exact }).first().waitFor({ timeout: WAIT });
+    } },
+  // A running take fills the screen with fixed parts, which a full-page picture scatters, so it is
+  // shot as the screen shows it.
+  { surface: 'Practice', name: 'practice-running', title: 'Practice — running in Guide', viewport: true,
+    async run(page, { origin, mic }) {
+      if (!mic) throw new Skip('no MIC was given, so there is no voice to capture');
+      const pitch = page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value');
+      await open(page, origin, '#practice');
+      await page.getByRole('group', { name: 'Feedback', ...exact }).getByRole('button', { name: 'Guide', ...exact }).click();
+      await page.getByRole('button', { name: 'Start', ...exact }).first().click();
+      const transport = page.locator('#practice-view .va-transport');
+      await transport.getByText('Recording', exact).waitFor({ timeout: WAIT });
+      await page.waitForTimeout(PRACTICE_RUN_MS);
+      if (!/\d/.test(await pitch.textContent() ?? '')) throw new Error(`no pitch read after ${PRACTICE_RUN_MS / 1000} s of MIC`);
+    } },
+  { surface: 'Practice', name: 'practice-recap', title: 'Practice — recap after Stop',
+    async run(page, { mic }) {
+      if (!mic) throw new Skip('no MIC was given, so no take ran');
+      const transport = page.locator('#practice-view .va-transport');
+      if (await transport.getAttribute('data-running') === null) throw new Skip('no take is running to stop');
+      await transport.getByRole('button', { name: 'Stop', ...exact }).click();
+      await page.locator('#practice-view [data-block="summary"]').waitFor({ timeout: 60_000 });
+    } },
+  { surface: 'Settings', name: 'settings', title: 'Settings',
+    async run(page, { origin }) {
+      await open(page, origin, '#settings');
+      await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor({ timeout: WAIT });
+    } },
+  ...SETTINGS_SECTIONS.map(settingsSection),
+  { surface: 'Settings', name: 'settings-benchmarks', title: 'Settings — Benchmarks',
+    async run(page, { origin }) {
+      await open(page, origin, '#benchmarks');
+      await page.getByRole('heading', { name: 'Benchmark Dashboard' }).waitFor({ timeout: WAIT });
+    } },
+  // A data folder with a profile chosen never opens first run on its own; Settings reopens it.
+  { surface: 'First run', name: 'first-run', title: 'First run',
+    async run(page, { origin }) {
+      await open(page, origin, '#settings');
+      await page.getByRole('button', { name: 'Run first-time setup again', ...exact }).click();
+      await page.getByRole('heading', { level: 1, name: 'Choose a starting point' }).waitFor({ timeout: WAIT });
+    } },
+];
