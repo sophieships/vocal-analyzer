@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
-import { chooseOption } from '../web_golden/practice-chips.mjs';
+import { chooseSetting } from '../web_golden/practice-take-settings.mjs';
 import { validate } from '../../web/app/application/contracts.ts';
 
 export const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
@@ -118,7 +118,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     },
     expectModuleError(id) { expectedModuleErrors.push(id); },
     async activate() { M.practice.activate(); await drain(); },
-    chooseMetric: label => chooseOption(window, hooks.ui.metricChip, label, click),
+    chooseMetric: label => chooseSetting(window, 'Show', label, click),
     async pick(id) {
       hooks.ui.exerciseSelect.value = id;
       hooks.ui.exerciseSelect.dispatchEvent(new window.Event('change'));

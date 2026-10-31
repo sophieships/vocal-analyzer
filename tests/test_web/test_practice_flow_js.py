@@ -201,6 +201,11 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
 def test_the_feedback_mode_persists_only_its_own_field(flow) -> None:
     case = flow["feedback_mode_persists_per_field"]
     assert case["label"] == "Feedback"
+    assert case["guideNote"] == (
+        "Guide shows the number, your band and the trace while you speak. "
+        "You can change this during a take."
+    )
+    assert case["blindNote"] == "Blind hides the gauge. You listen; the numbers wait for the recap."
     assert case["dataFb"] == "blind"
     assert case["pressed"] == "true"
     assert case["patches"] == [{"surface_display": {"practice": {"feedback_mode": "blind"}}}]

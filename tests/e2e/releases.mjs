@@ -78,12 +78,30 @@ export async function startPracticeTake(page) {
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Start', exact: true, disabled: true }).or(page.getByRole('button', { name: 'Stop', exact: true })));
 }
 
-// Chooses `label` through one of Practice's choice chips, named `title` ("Live gauges",
+// Chooses `label` through one of Practice's choice chips, named `title` (the running header's
 // "Feedback"): opens the chip's sheet and presses the option, as a person does.
 export async function chooseChipOption(page, title, label) {
   await page.getByRole('button', { name: new RegExp(`^${title}: `) }).click();
   await page.getByRole('dialog', { name: title }).getByRole('button', { name: label, exact: true }).click();
   await expect(page.getByRole('button', { name: `${title}: ${label}`, exact: true })).toBeVisible();
+}
+
+// Opens Take settings from the transport's Settings button and returns the sheet.
+export async function openTakeSettings(page) {
+  await page.getByRole('button', { name: 'Take settings', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Take settings' });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+// Chooses `label` in Take settings' group named `group` ("Show", "Feedback") and closes the sheet.
+export async function chooseTakeSetting(page, group, label) {
+  const sheet = await openTakeSettings(page);
+  const option = sheet.getByRole('group', { name: group }).getByRole('button', { name: label, exact: true });
+  await option.click();
+  await expect(option).toHaveAttribute('aria-pressed', 'true');
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toBeHidden();
 }
 
 // Seconds of live-take audio the take log has written, the longest take if several are logged.

@@ -9,22 +9,25 @@ import { transport } from '../components/transport';
 import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
-import { FEEDBACK_CHOICES } from './feedback-fading';
+import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
 import { enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, updateExerciseInfo } from './session-ladder';
-import { blindForStageChip, openSessionSheet } from './session-sheet';
+import { openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
 import { segmentAction, stop } from './transport';
 import { syncTransportStatus } from './transport-status';
+import { openTakeSettings } from './take-settings';
 
 // The transport's Settings button: the gear and the word, named "Take settings"; on a phone the
 // word sits under the gear's 44 px square (practice-transport.css).
-function settingsButton() {
-  return el("button", { class: "va-btn va-btn--secondary va-btn--dense", attrs: { type: "button", "aria-label": "Take settings", hidden: "" }, children: [
+function settingsButton(surface: PracticeSurface) {
+  const node: HTMLButtonElement = el("button", { class: "va-btn va-btn--secondary va-btn--dense", attrs: { type: "button", "aria-label": "Take settings" },
+    on: { click: () => openTakeSettings(surface, node) }, children: [
     el("span", { class: "va-transport__gear", children: [icon("settings", 20)] }), el("span", { text: "Settings" }),
   ] });
+  return node;
 }
 
 export function buildTransportControls(surface: PracticeSurface) {
@@ -32,7 +35,7 @@ export function buildTransportControls(surface: PracticeSurface) {
   // One circle starts and stops a take. When the server acknowledges quickly, the second click
   // of a double click on Start lands on Stop, so Stop ignores a click whose detail (the click
   // count) says it ended a double click.
-  ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", settings: settingsButton(), onPress: function (e) {
+  ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", settings: settingsButton(surface), onPress: function (e) {
     if (!state.running) start(surface);
     else if (e.detail < 2) stop(surface);
   } });

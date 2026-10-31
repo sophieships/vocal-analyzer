@@ -98,7 +98,7 @@ test('Tab moves through Practice in the order the controls appear on screen', as
     reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
     await page.keyboard.press(tab);
   }
-  expect(reached).toEqual(expect.arrayContaining(['Live gauges: Pitch', 'Guide', 'Blind']));
+  expect(reached).toEqual(expect.arrayContaining(['Explain pitch', 'Start', 'Take settings']));
   // Measured with the page at the top, where the sticky bar is where it scrolls from. Each control
   // is on the row of the one before it and to its right, or on a lower row.
   const outOfOrder = await page.evaluate(() => {

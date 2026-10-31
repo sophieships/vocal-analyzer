@@ -118,8 +118,7 @@ test.describe('phone layout of every route', () => {
         button(page, 'Start'),
         ['Exercise picker', page.getByRole('combobox', { name: 'Exercise' })],
         button(page, 'Explain pitch'),
-        button(page, 'Live gauges: Pitch'),
-        ...['Guide', 'Glance', 'Blind'].map(name => button(page, name)),
+        button(page, 'Take settings'),
       ],
     },
     {

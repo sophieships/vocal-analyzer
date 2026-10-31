@@ -6,7 +6,7 @@
 // and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, site, startAfterRuntimeDownload } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 390, height: 844 } });
 
@@ -37,7 +37,7 @@ async function openChainStep(page, size, theme) {
     document.documentElement.style.fontSize = `${size / 100 * 16}px`;
     document.documentElement.dataset.theme = theme;
   }, { size, theme });
-  await chooseChipOption(page, 'Live gauges', 'Resonance');
+  await chooseTakeSetting(page, 'Show', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.evaluate(() => window.scrollTo(0, 0));

@@ -1,40 +1,14 @@
 /*
  * Practice's microphone and interruptions (SYSTEM-STATES.md §4, PRACTICE.md "One primary action,
- * by screen"): the Mic picker with its idle level, the explainer sheet's buttons, the recovery page
+ * by screen"): Take settings' Microphone field with its idle level, the recovery page
  * in place of the gauge, the take's notices and the recap and interruption action bar.
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
-  /* — Mic picker: the name over a native select, and the idle input level under it — */
+  /* — Take settings' Microphone: the inputs' Select, and the idle input level under it — */
   .va-mic {
     display: grid;
-    gap: var(--space-1);
-    color: var(--text-2);
-    font-size: 0.85rem;
-  }
-  .va-mic__main {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
     gap: var(--space-2);
-    min-height: 44px;
-  }
-  .va-mic__select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .va-mic__main:has(.va-mic__select:not([hidden])) {
-    color: var(--text-1);
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset, 3px);
-  }
-  .va-mic__main:has(:focus-visible) {
-    outline: 2px solid var(--focus, var(--accent-ink));
-    outline-offset: 4px;
-    border-radius: var(--va-radius-sm);
   }
   .va-mic__level {
     display: block;

@@ -182,6 +182,12 @@ export const STATES = [
       await open(page, origin, '#practice');
       await page.getByRole('button', { name: 'Start', ...exact }).first().waitFor({ timeout: WAIT });
     } },
+  { surface: 'Practice', name: 'practice-take-settings', title: 'Practice — Take settings', viewport: true,
+    async run(page, { origin }) {
+      await open(page, origin, '#practice');
+      await page.getByRole('button', { name: 'Take settings', ...exact }).click();
+      await page.getByRole('dialog', { name: 'Take settings' }).waitFor({ timeout: WAIT });
+    } },
   // A running take fills the screen with fixed parts, which a full-page picture scatters, so it is
   // shot as the screen shows it.
   { surface: 'Practice', name: 'practice-running', title: 'Practice — running in Guide', viewport: true,
@@ -189,7 +195,10 @@ export const STATES = [
       if (!mic) throw new Skip('no MIC was given, so there is no voice to capture');
       const pitch = page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value');
       await open(page, origin, '#practice');
-      await page.getByRole('group', { name: 'Feedback', ...exact }).getByRole('button', { name: 'Guide', ...exact }).click();
+      await page.getByRole('button', { name: 'Take settings', ...exact }).click();
+      const settings = page.getByRole('dialog', { name: 'Take settings' });
+      await settings.getByRole('group', { name: 'Feedback', ...exact }).getByRole('button', { name: 'Guide', ...exact }).click();
+      await settings.getByRole('button', { name: 'Close', ...exact }).click();
       await page.getByRole('button', { name: 'Start', ...exact }).first().click();
       const transport = page.locator('#practice-view .va-transport');
       await transport.getByText('Recording', exact).waitFor({ timeout: WAIT });

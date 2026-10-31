@@ -135,7 +135,7 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
     assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
-    # The feedback control itself renders the three modes.
+    # Take settings, opened from the transport, renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
         assert f">{label}<" in dom, f"feedback control missing the {label} option"
 
@@ -252,7 +252,8 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
     """A carryover stage is ear-first by design: with the saved feedback mode
     explicitly "guide", arming the carryover rung must still force
     data-fb="blind" (gauges hidden, blind card shown) and lock the segmented
-    control (disabled buttons) so the fade cannot be toggled back mid-stage."""
+    control in Take settings (disabled buttons) so the fade cannot be toggled
+    back mid-stage."""
     dom = scenario_dom(rendered_scenarios, "practice_carryover_blind.json")
     assert 'data-fb="blind"' in dom, "carryover stage did not force blind"
     assert re.search(
@@ -262,7 +263,7 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
         re.S,
     ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
-    # The control is locked: every mode button disabled with the ear-first hint.
+    # Take settings' control is locked: every mode button disabled with the ear-first hint.
     assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
     # The selected pill tells the truth: Blind is enacted, so Blind reads
     # pressed — a disabled Guide showing aria-pressed="true" told the user

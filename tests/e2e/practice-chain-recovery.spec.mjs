@@ -4,7 +4,7 @@
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
 import { backupFile, confirmRestore } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -50,13 +50,18 @@ async function seedPinnedTake(page, vowel) {
 async function startChainTake(page, pin) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
-  if (pin) await chooseChipOption(page, 'Live gauges', 'Resonance');
+  if (pin) await chooseTakeSetting(page, 'Show', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
-  if (pin) await page.getByRole('button', { name: pin, exact: true }).click();
+  // The snapshot's Pin controls are Take settings' Your mark.
+  if (pin) {
+    const sheet = await openTakeSettings(page);
+    await sheet.getByRole('button', { name: pin, exact: true }).click();
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();

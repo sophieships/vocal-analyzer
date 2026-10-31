@@ -13,13 +13,12 @@ import pytest
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 
-def test_the_metric_chip_chooses_the_gauges_and_persists_the_choice(flow) -> None:
+def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> None:
     case = flow["gauge_picker_persists_the_choice"]
     assert case["initial"] == ["Live pitch"]
-    assert case["initialChip"] == "Live gauges: Pitch"
+    assert case["initialChip"] == ["Pitch"]
     assert case["resonance"]["gauges"] == ["Live resonance · dispersion"]
-    assert case["resonance"]["chip"] == "Live gauges: Resonance"
-    assert case["resonance"]["sheetOpen"] is False
+    assert case["resonance"]["chip"] == ["Resonance"]
     assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
     assert case["bothSplit"] is True
     # The band line states the pitch band, so it shows while a pitch gauge does.

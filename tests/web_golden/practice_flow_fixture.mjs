@@ -10,7 +10,7 @@ import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { chooseOption } from "./practice-chips.mjs";
+import { chooseSetting } from "./practice-take-settings.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
@@ -208,8 +208,8 @@ export async function boot(options = {}) {
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
       await drain();
     },
-    // Choose the live gauges through the Metric chip's sheet.
-    chooseMetric: (label) => chooseOption(window, hooks.ui.metricChip, label, ctx.click),
+    // Choose the live gauges through Take settings' Show.
+    chooseMetric: (label) => chooseSetting(window, "Show", label, ctx.click),
     async startTake() {
       await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStarted({});

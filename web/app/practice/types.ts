@@ -10,6 +10,7 @@ import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { sessionHeader } from './session-header';
 import type { bandLine } from './band-line';
+import type { TakeSettingsSections } from './take-settings';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -73,7 +74,13 @@ export interface PracticeUI {
   /** The Running header's content: the exercise and the feedback chip. */
   runningHeader: ReturnType<typeof runningHeader>;
   feedbackChip: ReturnType<typeof choiceChip>;
-  metricChip: ReturnType<typeof choiceChip>;
+  /** Take settings' sections, built once and adopted by the sheet on each open. */
+  takeSettings: TakeSettingsSections;
+  /** Take settings' Show choice: Pitch, Resonance or Both. */
+  gaugeChoice: HTMLElement;
+  /** The line under the Feedback choice for the chosen mode, and the locked chip a stage forcing Blind shows in its place. */
+  feedbackNote: HTMLParagraphElement;
+  feedbackLock: HTMLElement;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
   exercisePicker: HTMLDivElement;
@@ -102,7 +109,6 @@ export interface PracticeUI {
   blindCard: HTMLDivElement;
   cueText: HTMLParagraphElement;
   cueCard: HTMLDivElement;
-  gaugeControls: HTMLElement;
   gaugePanel: HTMLDivElement;
   savedNoteText: HTMLSpanElement;
   savedNote: HTMLParagraphElement;

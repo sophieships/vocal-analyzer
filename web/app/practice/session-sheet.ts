@@ -5,22 +5,14 @@
  * stages and the switch wait while a take runs or its recap waits for Save or Discard.
  */
 import { button } from '../components/button';
-import { chip } from '../components/chip';
 import { icon } from '../components/icons';
 import { segmented } from '../components/segmented';
 import { openSheet } from '../components/sheet';
 import * as SP from '../session-plan-logic';
 import { el } from '../shared/dom-helpers';
-import { FEEDBACK_CHOICES } from './feedback-fading';
+import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
 import { currentStageIndex, effectiveStageKind, goToStage, railLocked, stageCaption, switchToFreePractice } from './session-ladder';
 import type { PracticeSurface } from './surface';
-
-// The locked chip a stage that forces Blind shows in place of the feedback choice.
-export function blindForStageChip() {
-  const node = chip({ text: "Blind for this stage", icon: "lock" });
-  node.setAttribute("role", "note");
-  return node;
-}
 
 function minutesText(seconds: number) {
   const minutes = Math.round(seconds / 60);

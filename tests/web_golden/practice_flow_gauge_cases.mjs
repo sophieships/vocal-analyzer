@@ -1,9 +1,10 @@
-// Gauge and feedback cases for practice_flow.mjs: the Metric chip's gauge choice and what it
+// Gauge and feedback cases for practice_flow.mjs: Take settings' Show choice and what it
 // persists, the feedback mode, the live readouts in each resonance unit, and the band line.
 // practice_flow.mjs runs them with its own cases; tests/test_web/test_practice_gauges_js.py,
 // test_practice_flow_js.py and test_practice_targets_js.py assert on them.
 
 import { defaultBootBodies } from "./boot-fetch.mjs";
+import { openTakeSettings } from "./practice-take-settings.mjs";
 import {
   bandLine, boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
 } from "./practice_flow_fixture.mjs";
@@ -12,14 +13,15 @@ export const GAUGE_CASES = {
   async gauge_picker_persists_the_choice() {
     const ctx = await boot();
     const initial = gauges(ctx).map((g) => g.title);
-    const initialChip = ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label");
+    const pressed = () => [...ctx.ui.gaugeChoice.querySelectorAll("button")]
+      .filter((button) => button.getAttribute("aria-pressed") === "true").map(text);
+    const initialChip = pressed();
     const targetLineShown = () => bandLine(ctx.ui, "value") !== null;
     const initialTargetLine = targetLineShown();
     await ctx.chooseMetric("Resonance");
     const resonance = {
       gauges: gauges(ctx).map((g) => g.title),
-      chip: ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label"),
-      sheetOpen: ctx.window.document.querySelector(".va-sheet") !== null,
+      chip: pressed(),
       targetLine: targetLineShown(),
     };
     await ctx.chooseMetric("Both");
@@ -53,11 +55,14 @@ export const GAUGE_CASES = {
 
   async feedback_mode_persists_per_field() {
     const ctx = await boot();
-    const control = text(ctx.ui.feedbackControl);
-    const label = text(ctx.ui.feedbackControl.previousElementSibling);
+    const sheet = await openTakeSettings(ctx.window, ctx.click);
+    const group = sheet.querySelector('[role="group"][aria-label="Feedback"]');
+    const control = text(group);
+    const label = text(group.closest(".va-take-settings__section").querySelector(".va-take-settings__label"));
+    const guideNote = text(ctx.ui.feedbackNote);
     await ctx.click(ctx.ui.feedbackButtons.blind);
     return {
-      control, label,
+      control, label, guideNote, blindNote: text(ctx.ui.feedbackNote),
       dataFb: ctx.ui.main.getAttribute("data-fb"),
       pressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
       patches: ctx.callsOf("patchPreferences").map((args) => args[0]),

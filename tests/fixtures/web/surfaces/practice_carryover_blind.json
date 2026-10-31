@@ -28,5 +28,6 @@
     }
   },
   "practice": { "packets": [] },
-  "clicks": [".va-exercise-picker > .va-btn"]
+  "clicks": [".va-exercise-picker > .va-btn", ".va-transport__settings"],
+  "withDialog": true
 }

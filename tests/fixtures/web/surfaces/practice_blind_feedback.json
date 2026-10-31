@@ -20,5 +20,7 @@
       { "frame": { "voiced": true, "f0_hz": 192, "duration_s": 1.0, "rms_dbfs": -18 } },
       { "frame": { "voiced": true, "f0_hz": 200, "duration_s": 1.0, "rms_dbfs": -18 } }
     ]
-  }
+  },
+  "clicks": [".va-transport__settings"],
+  "withDialog": true
 }

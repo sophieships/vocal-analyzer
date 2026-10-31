@@ -1,6 +1,6 @@
 // Microphone cases for practice_interruption_flow.mjs (SYSTEM-STATES.md §4 "Microphone"): the
 // sheet before the browser's first prompt, the recovery page for a blocked or missing microphone,
-// the Mic picker's choice and the idle input level. Each boots a browser that can capture
+// Take settings' Microphone choice and the idle input level, which the transport shows too. Each boots a browser that can capture
 // (installMicrophone); tests/test_web/test_practice_interruptions_js.py asserts on them.
 
 import { boot, deferred, drain, text } from "./practice_flow_fixture.mjs";
@@ -63,13 +63,20 @@ function sheet(ctx) {
   };
 }
 
+// Take settings' Microphone field (built once, whether or not the sheet is open) and the
+// transport's right end: the microphone's name and level there; a hidden part reads null.
 function picker(ctx) {
-  const root = ctx.window.document.querySelector(".va-mic");
-  const select = root.querySelector(".va-mic__select");
+  const field = ctx.ui.takeSettings.microphone;
+  const select = field.querySelector("select");
+  const shown = (node, read) => (node.hidden ? null : read(node));
+  const right = ctx.ui.transport.root;
   return {
-    name: text(root.querySelector(".va-mic__name")),
-    choices: select.hidden ? [] : [...select.options].map((option) => text(option)),
-    level: root.querySelector(".va-mic__level").hidden ? null : root.querySelector(".va-mic__fill").style.width,
+    name: text(select.selectedOptions[0]),
+    choices: [...select.options].map((option) => text(option)),
+    chooses: !select.disabled,
+    level: shown(field.querySelector(".va-mic__level"), () => field.querySelector(".va-mic__fill").style.width),
+    transport: shown(right.querySelector(".va-transport__device"), text),
+    transportLevel: shown(right.querySelector(".va-transport__level"), () => right.querySelector(".va-transport__fill").style.width),
   };
 }
 
@@ -144,7 +151,7 @@ export const MICROPHONE_CASES = {
     return { blocked, firefox, retried };
   },
 
-  // No microphone: the same page without steps, and the picker says so.
+  // No microphone: the same page without steps, and the Microphone field says so.
   async microphone_missing_says_so() {
     const mic = { permission: "prompt", refuse: "NotFoundError", devices: [], amplitude: 0.1 };
     const ctx = await bootWith(mic);
@@ -154,7 +161,7 @@ export const MICROPHONE_CASES = {
     return { missing: { ...recovery(ctx), clients: ctx.clients.length, notices: notices(ctx) }, picker: picker(ctx) };
   },
 
-  // Once the site may use the microphone, the picker names it and offers the others, the idle
+  // Once the site may use the microphone, the field names it and offers the others, the idle
   // level follows it, and a take starts on the one chosen. A take, or leaving Practice, lets go of
   // the level's microphone.
   async microphone_choice_and_idle_level() {
@@ -163,7 +170,7 @@ export const MICROPHONE_CASES = {
     await drain();
     mic.frames.at(-1)();
     const idle = { picker: picker(ctx), requests: mic.requests.length };
-    const select = ctx.window.document.querySelector(".va-mic").querySelector(".va-mic__select");
+    const select = ctx.ui.takeSettings.microphone.querySelector("select");
     select.value = "usb";
     select.dispatchEvent(new ctx.window.Event("change"));
     await drain();

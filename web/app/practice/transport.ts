@@ -15,6 +15,7 @@ import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import { syncTransportStatus } from './transport-status';
+import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
 
 export function showRecap(surface: PracticeSurface) {
@@ -63,6 +64,7 @@ export function syncTransport(surface: PracticeSurface) {
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
   syncTransportStatus(surface);
+  syncTakeSettings(surface);
   registry.call('onTransportSync', state);
 }
 

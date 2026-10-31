@@ -1,8 +1,8 @@
 /*
- * The live snapshot reference on the resonance gauge: a value from the current live estimator,
- * frozen from the gauge (its rolling median and how much the reading varied) or pinned from a saved
- * take, with the vowel, chain step and pitch it was read at. It is neutral: no verdict colour, no
- * goal band, no score. The live reading moves with pitch as well as resonance, so the reference
+ * The live snapshot reference on the resonance gauge, set under "Your mark" in Take settings: a
+ * value from the current live estimator, frozen from the gauge (its rolling median and how much
+ * the reading varied) or pinned from a saved take, with the vowel, chain step and pitch it was read
+ * at. It is neutral: no verdict colour, no goal band, no score. The live reading moves with pitch as well as resonance, so the reference
  * names its task and the panel asks for the same vowel at a similar pitch.
  *
  * Pin takes the newest saved take from the current estimator whose vowel and step match the task
@@ -33,7 +33,8 @@ const clearBtn = control('Clear', () => setReference(reference.source === 'none'
 const captionText = el('p', { class: 'va-snapshot__caption' });
 const reasonText = el('p', { class: 'va-snapshot__reason' });
 const announcer = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
-const panel = el('div', { class: 'va-snapshot', children: [
+/** The snapshot's controls, which Take settings shows under "Your mark"; the gauge keeps the mark. */
+export const resonanceMarkPanel = el('div', { class: 'va-snapshot', children: [
   el('div', { class: 'va-snapshot__actions', children: [takeBtn, pinBtn, exploreBtn, clearBtn] }),
   captionText, reasonText,
   announcer,
@@ -92,7 +93,6 @@ registerPracticeModule({
   onGaugeBuilt(built, def) {
     if (def.key !== 'formant_dispersion') return;
     gauge = built;
-    built.root.append(panel);
     sync();
   },
   onRecordsLoaded(list) { records = list; sync(); },

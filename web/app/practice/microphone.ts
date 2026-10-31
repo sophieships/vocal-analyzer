@@ -1,12 +1,12 @@
 /*
- * Practice's microphone (SYSTEM-STATES.md §4 "Microphone"; #1084 item 2): the Mic picker, which
- * names the microphone and chooses it once the browser shares device names, with the input level
- * under it while Practice is idle; the one-time sheet before the browser's own prompt; and the
- * recovery page in place of the gauge when the browser blocks the microphone or has none.
+ * Practice's microphone (SYSTEM-STATES.md §4 "Microphone"; #1084 item 2): Take settings'
+ * Microphone field, which names the microphone and chooses it once the browser shares device
+ * names, with the input level under it while Practice is idle (the transport shows the same name and
+ * level); the one-time sheet before the browser's own prompt; and the recovery page in place of the
+ * gauge when the browser blocks the microphone or has none.
  */
 import { audioPrivacy } from '../audio-privacy';
 import { button } from '../components/button';
-import { icon } from '../components/icons';
 import { notice } from '../components/notice';
 import { select } from '../components/select';
 import { openSheet } from '../components/sheet';
@@ -41,6 +41,8 @@ const STEPS: Record<Browser, string[]> = {
 
 // The chosen microphone's device id, remembered in this browser.
 const DEVICE_KEY = 'va.practice.microphone';
+// What the Select reads with no named input: before the browser shares names, or with none found.
+const unnamed = (missing: boolean) => el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
 
 function thisBrowser(): Browser {
   const agent = navigator.userAgent;
@@ -62,18 +64,18 @@ export function createMicrophone(host: {
   /** The circle reads Try again while the recovery page shows, and Start otherwise. */
   setStartLabel(label: 'Start' | 'Try again'): void;
 }) {
-  const name = el('span', { class: 'va-mic__name', text: 'Microphone' });
-  // The native select lies over the name, as the exercise picker's does, once there is a choice.
-  const choice = el('select', { class: 'va-mic__select', attrs: { 'aria-label': 'Microphone', hidden: '' }, on: { change: () => {
+  // The inputs' Select, filled once the browser shares their names; until then it reads the default.
+  const picker = select({ label: 'Microphone', options: [{ value: '', label: 'Default microphone' }], value: '', onChange: () => {
     writeViewState(DEVICE_KEY, choice.value);
     setName(choice.selectedOptions[0]?.textContent ?? null);
     if (listening) { quiet(); follow(wantLevel); }
-  } } });
+  } });
+  const choice = picker.control;
+  choice.disabled = true;
   const fill = el('span', { class: 'va-mic__fill' });
   const level = el('span', { class: 'va-mic__level', attrs: { 'aria-hidden': 'true', hidden: '' }, children: [fill] });
-  const root = el('div', { class: 'va-mic', children: [
-    el('div', { class: 'va-mic__main', children: [icon('mic', 20), name, choice] }), level,
-  ] });
+  const field = el('div', { class: 'va-mic', children: [picker.root, level] });
+  let inputCount = 0;
   const recovery = el('div', { class: 'va-mic-recovery' });
   let granted = false;
   // Practice is built with no take, so idle; syncTransport says when that changes.
@@ -93,9 +95,10 @@ export function createMicrophone(host: {
   }
   function setName(text: string | null) {
     deviceName = text;
-    setText(name, text ?? (host.main.dataset.micProblem === 'missing' ? 'No microphone' : 'Microphone'));
     watchers.forEach(watcher => watcher.name());
   }
+  // One input or none leaves nothing to choose, and a take keeps the one it opened.
+  function lockChoice() { choice.disabled = inputCount < 2 || !wantLevel; }
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function refresh() {
@@ -106,9 +109,11 @@ export function createMicrophone(host: {
       const chosen = [choice.value, readViewState(DEVICE_KEY)];
       const used = chosen.map(id => inputs.find(device => device.deviceId === id)).find(Boolean)
         ?? inputs.find(device => device.deviceId === 'default') ?? inputs[0];
-      choice.replaceChildren(...inputs.map(device => el('option', { text: device.label.replace(/^Default - /, ''), attrs: { value: device.deviceId } })));
+      choice.replaceChildren(...(inputs.length ? inputs.map(device => el('option', { text: device.label.replace(/^Default - /, ''), attrs: { value: device.deviceId } }))
+        : [unnamed(host.main.dataset.micProblem === 'missing')]));
       if (used) choice.value = used.deviceId;
-      choice.hidden = inputs.length < 2;
+      inputCount = inputs.length;
+      lockChoice();
       setName(used ? choice.selectedOptions[0].textContent! : null);
       follow(wantLevel);
     }, () => setName(null));
@@ -120,6 +125,7 @@ export function createMicrophone(host: {
   // use the microphone. A take opens its own capture, so the level lets go of it first.
   function follow(idle: boolean) {
     wantLevel = idle;
+    lockChoice();
     const on = idle && granted && capturable() && window.location.hash === '#practice' && document.visibilityState === 'visible';
     level.hidden = !on;
     if (!on) { quiet(); return; }
@@ -180,7 +186,12 @@ export function createMicrophone(host: {
     parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#recordings' } }));
     recovery.replaceChildren(...parts);
     host.main.dataset.micProblem = problem;
-    if (!denied) setName(null);
+    if (!denied) {
+      choice.replaceChildren(unnamed(true));
+      inputCount = 0;
+      lockChoice();
+      setName(null);
+    }
     host.setStartLabel('Try again');
     warning.focus();
   }
@@ -190,7 +201,6 @@ export function createMicrophone(host: {
     delete host.main.dataset.micProblem;
     recovery.replaceChildren();
     host.setStartLabel('Start');
-    setName(deviceName);
     if (problemOpener?.isConnected) problemOpener.focus();
     problemOpener = null;
   }
@@ -214,7 +224,8 @@ export function createMicrophone(host: {
   void refresh();
 
   return {
-    picker: root,
+    /** Take settings' Microphone section: the inputs' Select and the idle level under it. */
+    field,
     recovery,
     refresh,
     deviceId,

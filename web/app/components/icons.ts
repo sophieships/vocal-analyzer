@@ -23,6 +23,7 @@ const ICONS = {
   eye: ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0',
     { circle: { cx: 12, cy: 12, r: 3 } }],
   'circle-x': [{ circle: { cx: 12, cy: 12, r: 10 } }, 'm15 9-6 6', 'm9 9 6 6'],
+  x: ['M18 6 6 18', 'm6 6 12 12'],
   lock: [{ rect: { x: 3, y: 11, width: 18, height: 11, rx: 2 } }, 'M7 11V7a5 5 0 0 1 10 0v4'],
   ellipsis: [{ circle: { cx: 12, cy: 12, r: 1 } }, { circle: { cx: 19, cy: 12, r: 1 } }, { circle: { cx: 5, cy: 12, r: 1 } }],
   'loader-circle': ['M21 12a9 9 0 1 1-6.219-8.56'],
