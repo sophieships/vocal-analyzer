@@ -12,7 +12,10 @@ import type { PracticeSurface } from './surface';
 function lead(surface: PracticeSurface, phone: boolean): [string, string] | null {
   const { state, ui } = surface;
   const problem = ui.main.dataset.micProblem;
-  if (state.running) return state.voiceStartMs ? null : ['Ready when you are', 'The clock starts when you speak.'];
+  if (state.running) {
+    if (state.voiceStartMs) return null;
+    return phone ? ['0:00', 'Ready when you are'] : ['Ready when you are', 'The clock starts when you speak.'];
+  }
   if (state.starting) return ['Starting', startupStatus('Requesting microphone…')];
   if (state.finishing || state.lastSummary) return null;
   if (problem === 'denied') return phone ? ['Blocked', 'Allow the microphone.'] : ['Microphone blocked', 'Allow it in your browser, then try again.'];
