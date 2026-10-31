@@ -44,6 +44,8 @@ export function transport(props: { clock(seconds: number): string; onPress(event
   ] });
   let running = false;
   let idleLabel = 'Start';
+  // Try again's circle turns back; Start's is the microphone.
+  const idleIcon = (): 'mic' | 'rotate-ccw' => idleLabel === 'Try again' ? 'rotate-ccw' : 'mic';
   let lead = '';
   // The caption's text as this component last wrote it; anything else there is the host's message.
   let written = '';
@@ -64,12 +66,15 @@ export function transport(props: { clock(seconds: number): string; onPress(event
       running = next;
       root.toggleAttribute('data-running', next);
       setText(label, next ? 'Stop' : idleLabel);
-      disc.replaceChildren(icon(next ? 'square' : 'mic', 24));
+      disc.replaceChildren(icon(next ? 'square' : idleIcon(), 24));
     },
     /** What the circle reads while no take runs: Start, or Try again after a refusal or a take with no voice. */
     setIdleLabel(text: string) {
       idleLabel = text;
-      if (!running) setText(label, text);
+      if (!running) {
+        setText(label, text);
+        disc.replaceChildren(icon(idleIcon(), 24));
+      }
     },
     /**
      * The title and caption in the time's place. A repeat of the same pair leaves the caption alone,

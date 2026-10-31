@@ -45,13 +45,20 @@
 
   /* — The recovery page takes the gauge's place while the microphone is blocked or missing — */
   .va-practice:not([data-mic-problem]) .va-mic-recovery,
-  .va-practice[data-mic-problem] :is(.va-practice__panel, .va-exercise-picker) {
+  .va-practice[data-mic-problem] .va-practice__panel {
     display: none;
   }
   .va-mic-recovery {
     display: grid;
     gap: var(--space-4);
+    max-width: 35rem;
     font-family: var(--va-font-sans);
+  }
+  .va-mic-recovery__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
   }
   /* The Quiet reveal, the browser Select it gives way to and the upload button keep their own width. */
   .va-mic-recovery > :is(.va-btn, .va-field) {

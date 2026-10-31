@@ -11,6 +11,7 @@ import { notice } from '../components/notice';
 import { select } from '../components/select';
 import { openSheet } from '../components/sheet';
 import { followLevel, type MicrophoneError, microphoneError, microphonePermission, openMicrophone, realtimeClient } from '../realtime-client';
+import { icon } from '../components/icons';
 import { el, setText } from '../shared/dom-helpers';
 import { readViewState, writeViewState } from '../view-storage';
 
@@ -42,6 +43,8 @@ const STEPS: Record<Browser, string[]> = {
 // The chosen microphone's device id, remembered in this browser.
 const DEVICE_KEY = 'va.practice.microphone';
 // What the Select reads with no named input: before the browser shares names, or with none found.
+const uploadInstead = () => el('a', { class: 'va-btn va-btn--secondary', attrs: { href: '#recordings' },
+  children: [icon('upload', 18), el('span', { text: 'Upload a recording instead' })] });
 const unnamed = (missing: boolean) => el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
 
 function thisBrowser(): Browser {
@@ -186,9 +189,8 @@ export function createMicrophone(host: {
         reveal.replaceWith(others.root);
         others.control.focus();
       } });
-      parts.push(heading, steps, reveal);
-    }
-    parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#recordings' } }));
+      parts.push(heading, steps, el('div', { class: 'va-mic-recovery__actions', children: [reveal, uploadInstead()] }));
+    } else parts.push(uploadInstead());
     recovery.replaceChildren(...parts);
     host.main.dataset.micProblem = problem;
     if (!denied) {
