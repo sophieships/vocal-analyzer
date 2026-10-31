@@ -24,6 +24,7 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   function fit() {
     if (phone()) {
       parts.transcript.style.removeProperty('--transcript-rows');
+      parts.transcript.style.removeProperty('--transcript-cut');
       renderer.setLayout(PHONE_LANES);
       return;
     }
@@ -32,16 +33,16 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     const showsTimeline = !parts.timeline.classList.contains('hidden');
     if (!showsTimeline) {
       parts.transcript.style.setProperty('--transcript-rows', String(ROWS));
+      parts.transcript.style.removeProperty('--transcript-cut');
       return;
     }
-    // The unit runs from the first section's heading to the transport's lower edge; the sections'
-    // outer padding falls outside the window.
-    const first = showsTranscript ? parts.transcript : parts.timeline;
-    const top = first.getBoundingClientRect().top + parseFloat(getComputedStyle(first).paddingTop);
+    // The unit runs from the first section's top to the transport's lower edge.
+    const top = (showsTranscript ? parts.transcript : parts.timeline).getBoundingClientRect().top;
     const bottom = parts.player.getBoundingClientRect().bottom;
     const chrome = bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;
     const layout = unitLayout({ height: window.innerHeight, chrome, rowCount: showsTranscript ? rows.children.length : 0 });
     parts.transcript.style.setProperty('--transcript-rows', String(layout.rows));
+    parts.transcript.style.setProperty('--transcript-cut', layout.cut ? '0.5' : '0');
     renderer.setLayout(layout.lanes);
   }
 

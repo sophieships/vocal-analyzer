@@ -112,10 +112,10 @@
       gap: var(--space-2);
     }
     /* The window: seven rows and half of the eighth, cut at the edge so more rows are seen to
-       follow; they scroll inside it, never the page. The reading's unit (reading-unit.ts) sets
-       fewer rows on a short window, never fewer than four. */
+       follow; they scroll inside it, never the page. On a short window the reading's unit
+       (reading-unit.ts) drops the half row, then rows, never going under four. */
     .va-transcript__rows {
-      max-height: calc((var(--transcript-rows, 7) + 0.5) * 56px + var(--transcript-rows, 7) * var(--space-1));
+      max-height: calc((var(--transcript-rows, 7) + var(--transcript-cut, 0.5)) * 56px + var(--transcript-rows, 7) * var(--space-1));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
