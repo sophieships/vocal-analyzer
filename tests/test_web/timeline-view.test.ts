@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as V from '../../web/app/studio/timeline-view';
+import type { TranscriptRow } from '../../web/app/studio/transcript-rows-logic';
+
+const clock = (s: number) => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+const word = (text: string, start: number, end: number) => ({ text, start, end, outside: false });
+const rows: TranscriptRow[] = [
+  { kind: 'phrase', start: 0.5, end: 2, words: [word('the', 0.5, 1), word('harbour', 1.2, 2)], inBand: 1 },
+  { kind: 'no-words', start: 3, end: 6, words: [], inBand: null },
+  { kind: 'phrase', start: 227, end: 232.4, words: [word('Why', 227, 227.6)], inBand: 0.4 },
+];
+
+test('the Phrase shortcut is a 12 s span and Full the whole recording', () => {
+  assert.equal(V.spanFor('phrase', 340), 12);
+  assert.equal(V.spanFor('full', 340), 340);
+  assert.equal(V.spanFor('phrase', 5), 5, 'a short recording shows whole at Phrase');
+});
+
+test('− widens and + narrows the span by 1.5, clamped between 4 s and the recording', () => {
+  assert.equal(V.zoomSpan(12, 1, 340), 8);
+  assert.equal(V.zoomSpan(12, -1, 340), 18);
+  assert.equal(V.zoomSpan(5, 1, 340), 4);
+  assert.equal(V.zoomSpan(300, -1, 340), 340);
+  assert.equal(V.zoomSpan(3, 1, 3), 3, 'a 3 s recording never zooms past itself');
+});
+
+test('the shortcut pressed is Full only when the span is the whole recording', () => {
+  assert.equal(V.zoomOf(340, 340), 'full');
+  assert.equal(V.zoomOf(339, 340), 'phrase');
+  assert.equal(V.zoomOf(8, 340), 'phrase');
+});
+
+test('the view keeps the playhead centred and clamps at both ends', () => {
+  assert.deepEqual(V.viewFor(60, 12, 120), { start: 54, end: 66 });
+  assert.deepEqual(V.viewFor(0, 12, 120), { start: 0, end: 12 });
+  assert.deepEqual(V.viewFor(120, 12, 120), { start: 108, end: 120 });
+  assert.deepEqual(V.viewFor(2, 12, 5), { start: 0, end: 5 }, 'a span past the recording shows it whole');
+  assert.deepEqual(V.viewFor(0, 12, 0), { start: 0, end: 0 });
+});
+
+test('phrases are numbered among the phrase rows; a no-words stretch has no number', () => {
+  assert.equal(V.phraseAt(rows, 1.5)?.index, 1);
+  assert.equal(V.phraseAt(rows, 230)?.index, 2, 'the no-words row between them takes no number');
+  assert.equal(V.phraseAt(rows, 4), null);
+  assert.equal(V.phraseAt(rows, 100), null);
+});
+
+test('the caption names the phrase under the playhead, else the window, else the whole take', () => {
+  assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock), 'Phrase 2, 3:47 to 3:52');
+  assert.equal(V.caption(rows, 100, { start: 94, end: 106 }, 340, clock), '1:34 to 1:46');
+  assert.equal(V.caption(rows, 230, { start: 0, end: 340 }, 340, clock), 'Whole take, 5:40');
+  assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock, true), '3:44 to 3:56', 'the short form names the window');
+});
+
+test('the readout time shows tenths', () => {
+  assert.equal(V.clockTenths(227.44), '3:47.4');
+  assert.equal(V.clockTenths(0), '0:00.0');
+  assert.equal(V.clockTenths(59.97), '1:00.0');
+});
+
+test('the contour value at a time is the nearest voiced frame within a tenth of a second', () => {
+  const series: Array<[number, number | null]> = [[1.0, 180], [1.05, null], [1.1, 190], [1.5, 200]];
+  assert.equal(V.valueAt(series, 1.11), 190);
+  assert.equal(V.valueAt(series, 1.04), 180, 'a null frame is skipped for the nearest voiced one');
+  assert.equal(V.valueAt(series, 1.3), null, 'nothing within the window');
+  assert.equal(V.valueAt([], 1), null);
+});
+
+test('the readout reads the word, the pitch against the band and the resonance in its unit', () => {
+  const pitch: Array<[number, number | null]> = [[227.4, 172]];
+  const resonance: Array<[number, number | null]> = [[227.4, 1319]];
+  const read = V.readoutAt(227.44, rows, pitch, resonance, { low: 165, high: 255 }, hz => Math.round(hz) + ' Hz');
+  assert.deepEqual(read, { time: '3:47.4', word: 'Why', pitch: { text: '172 Hz', status: 'inside your band', state: 'in' }, resonance: '1319 Hz' });
+  const low = V.readoutAt(227.44, rows, [[227.4, 143]], [], { low: 165, high: 255 }, hz => hz + ' Hz');
+  assert.deepEqual(low.pitch, { text: '143 Hz', status: '22 Hz under your band', state: 'out' });
+  assert.equal(low.resonance, null);
+  const unbanded = V.readoutAt(4, rows, [[4, 143]], [], null, hz => hz + ' Hz');
+  assert.deepEqual(unbanded, { time: '0:04.0', word: null, pitch: { text: '143 Hz', status: null, state: 'none' }, resonance: null });
+  assert.equal(V.readoutAt(100, rows, [], [], null, hz => hz + ' Hz').pitch, null, 'silence has no pitch line');
+});

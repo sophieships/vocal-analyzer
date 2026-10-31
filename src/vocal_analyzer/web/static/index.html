@@ -57,10 +57,10 @@
       <!-- Recordings: the reading's head with its actions, headline and hero band-scales (studio/reading.ts) -->
       <div id="studio-top" class="hidden"></div>
 
-      <!-- Timeline, desktop only: the header with Zoom (studio/timeline-head.ts) and the lanes (studio/timeline.ts) -->
+      <!-- Timeline, desktop only: the header with the caption and Zoom, the lanes and the cursor readout (studio/timeline-section.ts, timeline.ts) -->
       <section class="timeline-container va-timeline hidden" id="timeline-container" aria-labelledby="timeline-title">
         <div id="timeline-head"></div>
-        <canvas id="timeline-canvas"></canvas>
+        <div class="va-timeline__plot"><canvas id="timeline-canvas"></canvas></div>
       </section>
 
       <!-- The transcript rows, synced to playback (studio/transcript-rows.ts) -->

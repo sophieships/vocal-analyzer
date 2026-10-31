@@ -1,10 +1,10 @@
 """Node-driven tests for the Studio timeline's resonance lane in vocal-tract length.
 
 With Settings' resonance unit at cm the timeline converts every dispersion
-contour frame, the lane extent and the reference bands through settings-logic.ts
-`vtlCm`. Instantiates TimelineRenderer with canvas/window stubs (no jsdom: the
-lane is canvas drawing) and reads back the recorded draw calls. Skips without
-node.
+contour frame, the lane extent, the reference bands and the band's edge labels
+through settings-logic.ts `vtlCm`. Instantiates TimelineRenderer with canvas/window stubs
+(no jsdom: the lane is canvas drawing) and reads back the recorded draw calls. Skips
+without node.
 """
 
 from __future__ import annotations
@@ -54,21 +54,17 @@ function renderer() {
     style: {},
   });
 }
-function resonanceLane(tr) {
+// The resonance band's edge labels, written right-aligned 4 px from the right edge.
+function bandEdges(tr) {
   const disp = tr.tracks.disp;
-  const labels = drawn
-    .filter(([n, a]) => n === 'fillText' && a[1] === tr.plotX0 - 4
-      && a[2] >= disp.y && a[2] <= disp.y + disp.h)
-    .map(([, a]) => Number(a[0]))
-    .sort((a, b) => a - b);
-  const title = drawn
-    .filter(([n, a]) => n === 'fillText' && a[1] === 4 && a[2] === disp.y - 12)
+  return drawn
+    .filter(([n, a]) => n === 'fillText' && a[1] === 396
+      && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
     .map(([, a]) => a[0]);
-  return { labels, title };
 }
 
-// A flip to cm repaints the loaded take with a cm axis, a cm lane label and
-// the contour at 17500 / 1000 Hz = 17.5 cm (#757). The renderer's preferences
+// A flip to cm repaints the loaded take with the band edges in cm and the
+// contour at 17500 / 1000 Hz = 17.5 cm (#757). The renderer's preferences
 // subscription is captured by constructing it while the store's subscribe is
 // replaced.
 let prefsCb = null;
@@ -83,18 +79,20 @@ trCm.setData(
     pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
     formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
   },
-  { pitch: pitchRange, formant_dispersion: dispRange }
+  { pitch: pitchRange, formant_dispersion: dispRange },
+  { resonance: { low: 1175, high: 1300 } }
 );
 const disp = trCm.tracks.disp;
 drawn.length = 0;
 trCm.render();
-assert.deepStrictEqual(resonanceLane(trCm).title, [disp.label], 'Hz label by default');
+assert.deepStrictEqual(bandEdges(trCm), ['1300 Hz', '1175 Hz'], 'Hz edges by default');
 drawn.length = 0;
 prefs.get = () => ({ display: { resonance_unit: 'vtl_cm' } });
 prefsCb();
-const cmLane = resonanceLane(trCm);
-assert.deepStrictEqual(cmLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
-assert.deepStrictEqual(cmLane.labels, [14, 16, 18, 20, 22], 'the resonance axis reads in cm');
+// 17500 / 1175 = 14.893... -> 14.9 cm at the top (a longer tract is a lower dispersion),
+// 17500 / 1300 = 13.46 -> 13.5 cm at the bottom.
+assert.deepStrictEqual(bandEdges(trCm), ['14.9 cm', '13.5 cm'], 'the band edges read in cm');
+assert.strictEqual(trCm.resonanceText(1000), '17.5 cm', 'the readout reads in cm too');
 // Scale: the cm reference range padded 8% each side. 17500 / 1300 = 13.4615...
 // -> 13.46 cm; 17500 / 800 = 21.875, an exact tie -> 21.88 cm (half to even).
 const cmLo = 13.46 - 8.42 * 0.08, cmHi = 21.88 + 8.42 * 0.08;
@@ -122,12 +120,9 @@ assert.doesNotThrow(() => trLow.setData(
 ));
 drawn.length = 0;
 assert.doesNotThrow(() => trLow.render());
-const lowLane = resonanceLane(trLow);
-assert.deepStrictEqual(lowLane.title, ['RESONANCE · vocal tract length (cm)'], 'cm lane label');
-assert.ok(lowLane.labels.some((cm) => cm > 25), `a cm label past 25 cm: ${lowLane.labels}`);
 // The converted contour: every sampled frame is a number, and the two stretches
 // convert to 29.17 cm (600 Hz) and 17.5 cm (1000 Hz).
-const cmFrames = trLow.sampled.full.dispCm.values.filter((v) => v != null);
+const cmFrames = trLow.sampled.dispCm.values.filter((v) => v != null);
 assert.ok(cmFrames.length > 10 && cmFrames.every(Number.isFinite), `cm frames: ${cmFrames}`);
 assert.strictEqual(Math.max(...cmFrames), 29.17, '600 Hz -> 29.17 cm');
 assert.strictEqual(Math.min(...cmFrames), 17.5, '1000 Hz -> 17.5 cm');

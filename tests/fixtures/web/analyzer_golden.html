@@ -219,9 +219,21 @@
                     <path d="M12 17h.01"></path>
                   </svg>
                 </button>
+                <span class="va-timeline__caption">0:00 to 0:12</span>
               </div>
             </div>
             <div class="va-section-header__controls">
+              <button aria-label="Zoom out" class="va-btn va-btn--icon" type="button">
+                <svg aria-hidden="true" class="va-icon" data-icon="minus" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24" width="20">
+                  <path d="M5 12h14"></path>
+                </svg>
+              </button>
+              <button aria-label="Zoom in" class="va-btn va-btn--icon" type="button">
+                <svg aria-hidden="true" class="va-icon" data-icon="plus" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24" width="20">
+                  <path d="M5 12h14"></path>
+                  <path d="M12 5v14"></path>
+                </svg>
+              </button>
               <div aria-label="Timeline zoom" class="va-seg" role="group">
                 <button aria-pressed="true" class="va-seg__btn" type="button">Phrase</button>
                 <button aria-pressed="false" class="va-seg__btn" type="button">Full</button>
@@ -229,7 +241,10 @@
             </div>
           </div>
         </div>
-        <canvas height="304" id="timeline-canvas" style="height: 304px;" width="0"></canvas>
+        <div class="va-timeline__plot">
+          <canvas height="402" id="timeline-canvas" style="height: 402px;" width="0"></canvas>
+          <div aria-hidden="true" class="va-timeline__readout" hidden=""></div>
+        </div>
       </section>
       <section aria-labelledby="transcript-title" class="va-transcript" id="transcript-card">
         <div class="va-section-header">

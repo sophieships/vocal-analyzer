@@ -1,5 +1,5 @@
-// jsdom harness for Studio's Player (web/app/components/player.ts) and the Timeline header's
-// Zoom (web/app/studio/timeline-head.ts). Each case runs in a fresh window and reports what it
+// jsdom harness for Studio's Player (web/app/components/player.ts) and the Timeline section's
+// header, zoom and readout (web/app/studio/timeline-section.ts) over a timeline stub. Each case runs in a fresh window and reports what it
 // observed; tests/test_web/test_studio_player_dom.py asserts on the printed JSON.
 
 import { dirname, resolve } from "node:path";
@@ -13,7 +13,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const STATIC_DIR = resolve(HERE, "..", "..", "src/vocal_analyzer/web/static");
 const bundle = (await bundleModule({ contents: [
   "export {player} from './web/app/components/player';",
-  "export {renderTimelineHead} from './web/app/studio/timeline-head';",
+  "export {renderTimelineSection} from './web/app/studio/timeline-section';",
   "export {prefs} from './web/app/prefs';",
 ].join("\n") }, "playerModule")).toString();
 
@@ -51,6 +51,29 @@ function playerState(root) {
     valueText: q("#scrub").getAttribute("aria-valuetext"),
     scrubDisabled: q("#scrub").getAttribute("aria-disabled"),
   };
+}
+
+// The timeline section as index.html lays it out, around a renderer stub that records the calls
+// and lets a case feed it a view state or a hover.
+function mountSection(doc) {
+  const section = doc.createElement("section");
+  section.className = "va-timeline";
+  const head = doc.createElement("div");
+  head.id = "timeline-head";
+  const plot = doc.createElement("div");
+  plot.className = "va-timeline__plot";
+  plot.appendChild(doc.createElement("canvas"));
+  section.append(head, plot);
+  doc.body.appendChild(section);
+  const calls = [];
+  const timeline = {
+    view: null, hover: null,
+    setZoomMode(mode) { calls.push("zoom " + mode); },
+    zoomBy(direction) { calls.push("zoomBy " + direction); },
+    onView(fn) { this.view = fn; },
+    onHover(fn) { this.hover = fn; },
+  };
+  return { section, timeline, calls };
 }
 
 const cases = {
@@ -104,23 +127,38 @@ const cases = {
   zoomFromSetting() {
     const { doc, modules } = fresh();
     modules.prefs.get = () => ({ display: { default_timeline_zoom: "full" } });
-    const zooms = [];
-    const host = doc.createElement("div");
-    doc.body.appendChild(host);
-    modules.renderTimelineHead(host, (zoom) => zooms.push(zoom));
-    const pressed = () => [...host.querySelectorAll(".va-seg__btn")]
+    const { section, timeline, calls } = mountSection(doc);
+    modules.renderTimelineSection(section, timeline);
+    const pressed = () => [...section.querySelectorAll(".va-seg__btn")]
       .filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => b.textContent);
     const opened = pressed();
-    [...host.querySelectorAll(".va-seg__btn")].find((b) => b.textContent === "Phrase").click();
-    return { zooms, opened, afterPress: pressed(), title: host.querySelector("h2").textContent };
+    timeline.view({ zoom: "phrase", view: { start: 224, end: 236 }, caption: "Phrase 35, 3:47 to 3:52" });
+    const afterView = pressed();
+    // The renderer's view already pressed Phrase, so pressing it again does nothing; Full asks.
+    [...section.querySelectorAll(".va-seg__btn")].find((b) => b.textContent === "Phrase").click();
+    [...section.querySelectorAll(".va-seg__btn")].find((b) => b.textContent === "Full").click();
+    section.querySelector("[aria-label='Zoom in']").click();
+    section.querySelector("[aria-label='Zoom out']").click();
+    timeline.hover({ x: 100, time: 227.44, readout: { time: "3:47.4", word: "Why",
+      pitch: { text: "172 Hz", status: "inside your band", state: "in" }, resonance: "1319 Hz" } });
+    const readout = section.querySelector(".va-timeline__readout");
+    const shown = { hidden: readout.hidden, text: [...readout.querySelectorAll(".va-timeline__readout-line")].map((l) => l.textContent),
+      state: readout.querySelector("[data-state]").getAttribute("data-state"), left: readout.style.left };
+    timeline.hover(null);
+    return {
+      calls, opened, afterView, afterPress: pressed(), title: section.querySelector("h2").textContent,
+      caption: section.querySelector(".va-timeline__caption").textContent,
+      captionInTitleRow: !!section.querySelector(".va-section-header__title .va-timeline__caption"),
+      controls: [...section.querySelectorAll(".va-section-header__controls button")].map((b) => b.getAttribute("aria-label") || b.textContent),
+      shown, hiddenAfterLeave: readout.hidden,
+    };
   },
   zoomWithoutSetting() {
     const { doc, modules } = fresh();
     modules.prefs.get = () => null;
-    const zooms = [];
-    const host = doc.createElement("div");
-    modules.renderTimelineHead(host, (zoom) => zooms.push(zoom));
-    return { zooms };
+    const { section, timeline, calls } = mountSection(doc);
+    modules.renderTimelineSection(section, timeline);
+    return { calls };
   },
 };
 

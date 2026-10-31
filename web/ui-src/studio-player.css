@@ -1,6 +1,6 @@
 /*
  * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1 and 4): the
- * Player (components/player.ts) and the Timeline section (studio/timeline-head.ts and
+ * Player (components/player.ts) and the Timeline section (studio/timeline-section.ts and
  * timeline.ts). From 640 px the Player is the reading's Transport card; below that it is the
  * 69 px strip docked above the tab bar, and the Timeline is hidden (no phone timeline in this
  * wave). The transcript rows under them are in transcript-rows.css.
@@ -150,12 +150,67 @@
     flex: 1 1 auto;
   }
   .va-timeline .va-section-header__controls {
+    display: flex;
     flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-timeline__caption {
+    margin-left: var(--space-2);
+    color: var(--text-2);
+    font: var(--text-caption);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-timeline__plot {
+    position: relative;
   }
   #timeline-canvas {
     display: block;
     width: 100%;
     cursor: crosshair;
+  }
+  /* The cursor readout: a raised card beside the pointer, never under it. */
+  .va-timeline__readout {
+    position: absolute;
+    top: var(--space-6);
+    z-index: 2;
+    display: grid;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface-2);
+    color: var(--text-1);
+    box-shadow: var(--shadow-raise);
+    font: var(--text-caption);
+    font-variant-numeric: var(--font-numeric);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .va-timeline__readout[hidden] {
+    display: none;
+  }
+  .va-timeline__readout-line {
+    display: flex;
+    gap: var(--space-2);
+    align-items: baseline;
+  }
+  .va-timeline__readout-time,
+  .va-timeline__readout-name {
+    color: var(--text-2);
+  }
+  .va-timeline__readout-word,
+  .va-timeline__readout-value {
+    font-weight: 600;
+  }
+  .va-timeline__readout-line[data-state="in"] .va-timeline__readout-value,
+  .va-timeline__readout-line[data-state="in"] .va-timeline__readout-status {
+    color: var(--status-in-ink);
+  }
+  .va-timeline__readout-line[data-state="near"] .va-timeline__readout-value,
+  .va-timeline__readout-line[data-state="near"] .va-timeline__readout-status,
+  .va-timeline__readout-line[data-state="out"] .va-timeline__readout-value,
+  .va-timeline__readout-line[data-state="out"] .va-timeline__readout-status {
+    color: var(--status-out-ink);
   }
   @media (max-width: 639px) {
     .va-timeline {
