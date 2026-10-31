@@ -132,6 +132,8 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
     assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
+    lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
+    assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
     # The feedback control itself renders the three modes.
     for label in ("Guide", "Glance", "Blind"):

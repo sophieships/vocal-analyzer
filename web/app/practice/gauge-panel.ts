@@ -115,7 +115,7 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });
   ui.blindCard = el("div", { class: "va-blind", children: [
     el("p", { class: "va-blind__title", text: "Just you and your ear." }),
-    el("p", { class: "va-blind__lead", text: "Listen the way a friend would hear you. Easy and unhurried is enough." }),
+    el("p", { class: "va-blind__lead", text: "Listen to yourself without the numbers. Easy and unhurried is enough." }),
     el("div", { class: "va-blind__card", children: [ui.listenForLabel, ui.listenFor] }),
   ] });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for

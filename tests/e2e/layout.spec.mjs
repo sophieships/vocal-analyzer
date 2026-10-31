@@ -28,6 +28,7 @@ async function openPractice(page) {
 
 test('blind feedback swaps the gauge for the Blind card, glance hides the readout, and guide shows it again', async ({ page }) => {
   await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await openPractice(page);
   const gauge = page.locator('#practice-view .gauge-zone');
   const readout = page.locator('#practice-view .va-gauge__readout');
@@ -45,6 +46,11 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   await page.getByRole('button', { name: 'Blind', exact: true }).click();
   await expect(gauge).toBeHidden();
   await expect(card).toBeVisible();
+  // At 1280 px the Blind block is at most 560 px wide and centred in the stage.
+  const blind = await page.locator('#practice-view .va-blind').boundingBox();
+  const stage = await page.locator('#practice-view .va-practice__stage').boundingBox();
+  expect(blind.width).toBeLessThanOrEqual(560);
+  expect(Math.abs(blind.x + blind.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(1);
 
   await page.getByRole('button', { name: 'Guide', exact: true }).click();
   await expect(gauge).toBeVisible();
