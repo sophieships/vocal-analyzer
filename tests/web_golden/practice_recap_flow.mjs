@@ -48,7 +48,7 @@ function numbersInView(ctx) {
 // The recap's blocks in the order they sit in the page; a block outside the page is left out.
 function readOrder(ctx) {
   const { ui } = ctx;
-  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock], ["actions", ui.summaryActions]]
+  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock]]
     .filter(([, node]) => ui.recapPanel.contains(node))
     .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
     .map(([name]) => name);
@@ -99,6 +99,8 @@ function beforeRating(ctx) {
     rating: ratingNow(ctx),
     skip: text(ui.skipRatingBtn),
     actions: Array.from(ui.summaryActions.querySelectorAll("button")).map((node) => [text(node), node.className]),
+    actionsInTransport: ui.transport.root.contains(ui.summaryActions),
+    transportRecap: ui.transport.root.hasAttribute("data-recap"),
     numbersInPage: ui.numbersBlock.isConnected,
     numbersInView: numbersInView(ctx),
     readOrder: readOrder(ctx),

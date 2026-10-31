@@ -277,6 +277,9 @@ export function silent() {
 // router's `hidden` class.
 export function shown(node) {
   if (!node || !node.isConnected) return false;
+  // The recap's actions show in the transport only while it is in its recap state (practice-recap.css).
+  const actions = node.closest(".va-transport__actions");
+  if (actions && !actions.parentElement.hasAttribute("data-recap")) return false;
   for (let current = node; current; current = current.parentElement) {
     if (current.style.display === "none" || current.classList.contains("hidden")) return false;
   }

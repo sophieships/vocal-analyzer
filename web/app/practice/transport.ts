@@ -54,6 +54,9 @@ export function syncTransport(surface: PracticeSurface) {
   else ui.main.removeAttribute("data-take");
   var docked = live || state.finishing || recapPending;
   ui.transport.root.toggleAttribute("data-docked", docked);
+  // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
+  // an interruption notice before it carries its own actions.
+  ui.transport.root.toggleAttribute("data-recap", recapPending && ui.main.hasAttribute("data-recap"));
   shell.setTransport(docked);
   // A guided take's Running header is the session header, which opens the session sheet.
   var guided = !!state.sessionMachine && !state.sessionMachine.view().free;

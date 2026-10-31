@@ -1,7 +1,8 @@
 /*
- * Practice's recap (PRACTICE.md decision 11; S10–S12): the take's line, the Take player with its
- * Waveform, the Rating, the numbers as a Standing, Stat cells and Deltas, and the recap's action
- * bar. Imported by input.css into the same `components` layer.
+ * Practice's recap (PRACTICE.md decision 11; PRACTICE-SCREENS.md §Recap): the take's line, the
+ * Take player with its Waveform, the Rating, the numbers as a Standing, Deltas and Stat
+ * cells, Pitch through the take, and the transport's recap state with Discard and Save.
+ * Imported by input.css into the same `components` layer.
  */
 @layer components {
   .va-recap {
@@ -14,6 +15,12 @@
   .va-recap:focus,
   .va-recap__numbers:focus {
     outline: none;
+  }
+  /* From 640 px the transport carries the take's line. */
+  @media (min-width: 640px) {
+    .va-recap__take {
+      display: none;
+    }
   }
   .va-recap__take {
     color: var(--text-2);
@@ -306,36 +313,49 @@
     transform: translateX(-100%);
   }
 
-
-  /* — The recap's action bar: in the recap on wider screens, the tab bar's place on phones — */
-  .va-action-bar--recap {
+  /* — The transport in the recap (components/transport.ts setActions): the take's line and
+       "Not saved yet." at the left, Discard and Save in place of the circle and the right end; on
+       phones the docked bar is Discard and Save alone, in the tab bar's place — */
+  .va-transport__actions {
+    display: none;
+  }
+  .va-transport[data-recap] {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .va-transport[data-recap] :is(.va-transport__circle, .va-transport__right) {
+    display: none;
+  }
+  .va-transport[data-recap] .va-transport__actions {
     display: flex;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: var(--space-3);
   }
   @media (max-width: 639px) {
-    /* Discard and Save share the row while Save's label fits, and wrap at large text (#968). */
-    .va-action-bar--recap {
-      display: flex;
+    .va-transport[data-recap] {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+      min-height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      padding: var(--space-4) 16px calc(var(--space-4) + env(safe-area-inset-bottom));
     }
-    .va-action-bar--recap > :first-child {
+    .va-transport[data-recap] .va-transport__left {
+      display: none;
+    }
+    /* Discard and Save share the row while Save's label fits, and wrap at large text (#968). */
+    .va-transport[data-recap] .va-transport__actions > :first-child {
       flex: 1 1 auto;
     }
-    .va-action-bar--recap > :last-child {
+    .va-transport[data-recap] .va-transport__actions > :last-child {
       flex: 2 1 auto;
-    }
-    #practice-view:has(.va-practice[data-recap]) .va-transport {
-      display: none;
     }
   }
 }
 
 /* In the utilities layer, beside the shell's room for the tab bar (shell.css), which it replaces:
-   room at the page's end for the recap's action bar, which grows with the text and wraps at
-   200 %. */
+   room at the page's end for the recap's transport, which grows with the text and wraps at 200 %. */
 @layer utilities {
   @media (max-width: 639px) {
-    body:has(.va-practice[data-recap]) {
+    body:has(.va-transport[data-recap]) {
       padding-bottom: calc(max(var(--tabbar-h), 4.5rem) + env(safe-area-inset-bottom));
     }
   }

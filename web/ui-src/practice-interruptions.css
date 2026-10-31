@@ -101,13 +101,13 @@
     opacity: 0.4;
   }
 
-  /* — Recap and interruption action bar: the tab bar's place on phones; desktop puts the
-       actions on the notice — */
+  /* — An interruption's action bar: the tab bar's place on phones; desktop puts the actions on
+       the notice. The recap's bar sits in the transport (practice-recap.css). — */
   .va-action-bar {
     display: none;
   }
   @media (max-width: 639px) {
-    .va-action-bar {
+    .va-action-bar:not(.va-transport__actions) {
       position: fixed;
       inset: auto 0 0;
       z-index: 40;
@@ -118,8 +118,7 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)),
-    #practice-view:has(.va-practice[data-recap]) {
+    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)) {
       z-index: 11;
     }
     #practice-view:has(.va-action-bar:not(.va-action-bar--recap)) .va-transport,

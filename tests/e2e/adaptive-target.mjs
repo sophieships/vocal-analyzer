@@ -58,6 +58,8 @@ export async function press(page, control, key = 'Enter') {
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const recap = page => page.locator('[data-block="summary"]');
+// Discard and Save and analyze, in the transport while the recap is up.
+const actions = page => page.locator('.va-transport__actions');
 const decision = page => page.locator('.va-target-decision');
 const aside = page => page.locator('.va-target-provenance');
 const deltas = page => recap(page).locator('.va-recap__deltas > *');
@@ -125,13 +127,13 @@ async function rateFour(page) {
 }
 
 async function discard(page) {
-  await press(page, button(recap(page), 'Discard'));
+  await press(page, button(actions(page), 'Discard'));
   await press(page, button(page.locator('.va-confirm'), 'Discard the take'));
   await expect(recap(page)).toBeHidden();
 }
 
 async function save(page) {
-  await press(page, button(recap(page), 'Save and analyze'));
+  await press(page, button(actions(page), 'Save and analyze'));
 }
 
 // The recap's text with no number from the take: no percentage, cents or next target.

@@ -4,7 +4,8 @@
  * time since the voice started and, in Guide, how long the voice has been inside the band; in the
  * action circle's place, a 72 px circle that starts and stops the take, its name under it; on the
  * right, the microphone's name or the take's state word, the input level and the Settings button.
- * The time in the band is a growing duration, never a percentage.
+ * The time in the band is a growing duration, never a percentage. In a recap (data-recap) the circle
+ * and the right end give way to the recap's actions (setActions).
  */
 import { el, setText } from '../shared/dom-helpers';
 import { icon } from './icons';
@@ -105,6 +106,11 @@ export function transport(props: { clock(seconds: number): string; onPress(event
     },
     /** The input level, 0 to 1; null hides the meter. */
     setLevel,
+    /** The recap's actions, at the end; they show only while the root has data-recap. */
+    setActions(bar: HTMLElement) {
+      bar.classList.add('va-transport__actions');
+      root.append(bar);
+    },
     render(frame: TransportFrame) {
       setLevel(frame.level);
       if (frame.elapsedS === null) return;

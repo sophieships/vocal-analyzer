@@ -135,7 +135,7 @@ export interface PracticeUI {
   sessionContext: HTMLParagraphElement;
   /** The blocks under the stage: the session context and the exercise modules' blocks. */
   extras: HTMLDivElement;
-  /** The recap's first line: "Pitch Glide take, 1:24". */
+  /** The recap's first line on a phone: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;

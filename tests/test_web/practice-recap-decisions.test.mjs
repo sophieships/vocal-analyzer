@@ -157,7 +157,7 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   assert.equal(await storedTake(c.window, id), undefined);
 });
 
-test('each failed Discard is announced under the recap buttons and focus returns to Discard', async t => {
+test('each failed Discard is announced once at the end of the recap and focus returns to Discard', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
   const writer = c.clients.at(-1).options.take, remove = writer.remove.bind(writer);
   writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
@@ -173,7 +173,8 @@ test('each failed Discard is announced under the recap buttons and focus returns
   }
   assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
   assert.deepEqual(shownAtFocus, [false, false]);
-  assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
+  assert.equal(c.hooks.ui.recapPanel.lastElementChild, c.hooks.ui.saveError);
+  assert.equal([...c.hooks.ui.recapPanel.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
   assert.notEqual(c.hooks.state.lastSummary, null);
   writer.remove = remove;
   await c.discard();

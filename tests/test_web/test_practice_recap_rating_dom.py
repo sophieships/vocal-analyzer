@@ -17,12 +17,25 @@ from tests.test_web.surface_harness import scenario_dom
 pytestmark = pytest.mark.xdist_group(name="surface_dom")
 
 
+def _transport_actions(dom: str) -> list[tuple[str, str]]:
+    """Return the (kind, label) of each button in the transport's recap actions."""
+    transport = re.search(r'<div class="va-transport"[^>]*data-recap="".*', dom, re.S)
+    assert transport is not None, "the transport is not in its recap state"
+    actions = re.search(
+        r'class="[^"]*va-transport__actions"[^>]*>(.*?)</div>', transport.group(0), re.S
+    )
+    assert actions is not None, "the recap's actions are not in the transport"
+    return re.findall(
+        r'<button class="va-btn va-btn--(\w+)" type="button">([^<]*)</button>', actions.group(1)
+    )
+
+
 def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """The recap leads with the ear: a listen-back player for the held take,
     a 1-5 rating, and none of the take's numbers in the page until the rating
-    or "Skip to the numbers" shows them.
+    or "Skip to the numbers" shows them. Discard and Save sit in the transport.
 
     The scenario seeds a held take (heldJobId) and two prior Pitch Glide records,
     the newer at a 150 Hz median under the 165-255 Hz band; the take's median is
@@ -45,10 +58,7 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     )
     assert "va-stat" not in recap_html and "va-delta" not in recap_html
     # Discard and Save are both Secondary until the rating; Play is the only filled control.
-    assert re.findall(
-        r'<button class="va-btn va-btn--(\w+)" type="button">(Discard|Save and analyze)</button>',
-        recap_html,
-    ) == [
+    assert _transport_actions(dom) == [
         ("secondary", "Discard"),
         ("secondary", "Save and analyze"),
     ]
@@ -60,9 +70,10 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
         revealed,
     )
     assert "Skip to the numbers" not in revealed
-    assert (
-        '<button class="va-btn va-btn--primary" type="button">Save and analyze</button>' in revealed
-    )
+    assert _transport_actions(revealed) == [
+        ("secondary", "Discard"),
+        ("primary", "Save and analyze"),
+    ]
 
 
 def test_practice_rating_is_one_named_radio_group(

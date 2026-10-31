@@ -39,16 +39,18 @@ def test_stop_is_single_shot_and_the_recap_duration_freezes_at_the_click(flow) -
 
 def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow) -> None:
     """The recap replaces the gauges and holds one decision (Start stays
-    disabled until Save or Discard). It plays back the held take, asks for the
-    rating and keeps every number from the take out of the page: what is left
-    with a unit is the target line and the gauge's band edges."""
+    disabled until Save or Discard). The transport names the take, says it is
+    not saved yet and holds Discard and Save. The recap plays back the held
+    take, asks for the rating and keeps every number from the take out of the
+    page: what is left with a unit is the target line and the gauge's band edges."""
     case = flow["stop_and_recap"]
     recap = case["recap"]
     assert recap["recapShown"] is True
     assert recap["gaugesShown"] is False
     assert recap["startDisabled"] is True
     assert recap["selectDisabled"] is False
-    assert recap["status"] == "Stopped."
+    assert recap["transportTitle"] == "Free practice take, 0:30"
+    assert recap["status"] == "Not saved yet."
     assert recap["stats"] == []
     assert recap["recapDelta"] is None
     assert case["numbersInPage"] is False
@@ -78,7 +80,9 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
         ["Discard", "va-btn va-btn--secondary"],
         ["Save and analyze", "va-btn va-btn--secondary"],
     ]
-    assert case["readOrder"] == ["listen", "rate", "actions"]
+    assert case["actionsInTransport"] is True
+    assert case["transportRecap"] is True
+    assert case["readOrder"] == ["listen", "rate"]
 
 
 def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(flow) -> None:
@@ -99,7 +103,7 @@ def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(f
         "skipShown": False,
     }
     assert after["focused"] == "4 of 5"
-    assert after["readOrder"] == ["listen", "rate", "numbers", "actions"]
+    assert after["readOrder"] == ["listen", "rate", "numbers"]
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
@@ -122,7 +126,7 @@ def test_another_choice_rates_the_take_again_and_save_keeps_the_new_rating(flow)
     assert changed["rating"]["checked"] == [False, False, False, False, True]
     assert changed["rating"]["caption"] == "You heard your last three takes as 3, 3 and 4."
     assert changed["focused"] == "5 of 5"
-    assert changed["readOrder"] == ["listen", "rate", "numbers", "actions"]
+    assert changed["readOrder"] == ["listen", "rate", "numbers"]
     assert case["record"]["self_rating"] == 5
     assert case["record"]["percent_in_target"] == 68
     assert case["record"]["duration_seconds"] == 84
@@ -139,7 +143,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
         "skipShown": False,
     }
     assert after["focused"] == "numbers"
-    assert after["readOrder"] == ["listen", "rate", "numbers", "actions"]
+    assert after["readOrder"] == ["listen", "rate", "numbers"]
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
