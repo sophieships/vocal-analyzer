@@ -1,10 +1,11 @@
 // Editing the reading's words in the installed app (TRANSCRIPT-EDITING.md): a row's words
 // are changed and kept as text, the row reads "Edited", and Re-analyze then asks the server to
 // analyze with the edited words. At desktop width an open row takes its own height in the
-// transcript's scrolling window, and storing it leaves the transcript where it was on the screen. The installed app
-// runs from this checkout (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long
-// transcript as take-2; the browser build cannot edit words yet. The flow does not depend on the
-// engine, so it runs in Chromium only, which also keeps the installed build to one.
+// transcript's scrolling window, storing it leaves the transcript where it was on the screen, and
+// the stored row's words keep their width. The installed app runs from this checkout
+// (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2; the
+// browser build cannot edit words yet. The flow does not depend on the engine, so it runs in
+// Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
 import { SPEECH_REPORT, backupFile } from './seed.mjs';
@@ -87,4 +88,8 @@ test('at desktop width an open row pushes the rows after it down, and storing it
   await words.press('Enter');
   await expect(rows.first().getByText('Edited', { exact: true })).toBeVisible();
   expect(Math.abs(await cardTop() - top)).toBeLessThan(1);
+  // In the reading at 1280 px the chip and Show original go under the words, which stay as wide
+  // as an unedited row's.
+  const [edited, plain] = await Promise.all([0, 1].map(n => rows.nth(n).locator('.va-trow__words').boundingBox()));
+  expect(Math.abs(edited.width - plain.width)).toBeLessThan(1);
 });
