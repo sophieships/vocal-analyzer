@@ -188,7 +188,7 @@ def test_back_returns_to_the_previous_step(runs: dict[str, Any]) -> None:
 def test_go_to_practice_instead_closes_first_run(runs: dict[str, Any]) -> None:
     end = runs["walk_through"]["end"]
     assert not end["open"] and not end["hidesThePage"]
-    assert end["hash"] == ""
+    assert end["hash"] == "#practice"
 
 
 def test_a_failed_profile_save_stays_on_step_three_and_says_so(runs: dict[str, Any]) -> None:
@@ -205,7 +205,7 @@ def test_skip_saves_tracking_only_and_opens_practice(runs: dict[str, Any], scena
     end = run["end"]
     assert not end["open"] and not end["hidesThePage"]
     assert end["configUpdates"] == [TRACKING_ONLY]
-    assert end["hash"] == ""
+    assert end["hash"] == "#practice"
     assert end["skippedHere"] == "skipped"
 
 
@@ -213,7 +213,7 @@ def test_skip_whose_save_fails_still_lands_on_practice(runs: dict[str, Any]) -> 
     end = runs["skip_save_fails"]["end"]
     assert not end["open"]
     assert end["skippedHere"] == "skipped"
-    assert end["hash"] == ""
+    assert end["hash"] == "#practice"
 
 
 def test_practise_live_opens_practice_without_recordings(runs: dict[str, Any]) -> None:

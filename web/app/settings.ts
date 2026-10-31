@@ -23,6 +23,7 @@ import { select } from './components/select';
 import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
+import { parseRoute } from './studio/routes';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -357,7 +358,7 @@ function activate() {
   const main = view.querySelector("main")!;
   load().then(function () { ui.outline.remove(); main.hidden = false; });
 }
-function isActive() { return (window.location.hash || "").replace(/^#/, "") === "settings"; }
+function isActive() { return parseRoute().route === "settings"; }
 window.addEventListener("hashchange", function () { if (isActive()) activate(); });
 if (isActive()) activate();
 

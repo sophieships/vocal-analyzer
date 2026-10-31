@@ -6,18 +6,15 @@
 
 import { createHash } from "node:crypto";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { JSDOM, ResourceLoader } from "jsdom";
 
 import { installFetchClasses } from "./boot-fetch.mjs";
 import { appHtml, appScript } from "./module-entry.mjs";
 
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const INDEX_HTML_URL = pathToFileURL(
-  resolve(REPO_ROOT, "src/vocal_analyzer/web/static/index.html"),
-).href;
+// An http origin: the routes module rewrites a legacy or empty hash with history.replaceState,
+// which jsdom refuses on a file: URL.
+const INDEX_HTML_URL = "http://localhost/index.html";
 
 // A rejection nobody handles (for example a fetch chain that settles after the
 // harness wrote its output) fails the harness instead of passing silently.
@@ -91,7 +88,7 @@ function installShellStubs(window) {
 
 // Build the shell and resolve once the window's load event has fired, so every
 // script in index.html has run. `beforeParse(window)` runs after the shared
-// stubs and may replace any of them. `url` defaults to index.html's file: URL.
+// stubs and may replace any of them. `url` defaults to index.html on a local http origin.
 export async function bootAppShell({ virtualConsole, beforeParse, url = INDEX_HTML_URL }) {
   const dom = new JSDOM(appHtml(), {
     url,

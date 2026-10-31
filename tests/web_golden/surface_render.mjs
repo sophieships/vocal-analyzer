@@ -72,7 +72,7 @@ function writeStdout(payload) {
   });
 }
 
-async function buildJsdom(bodies, options = {}) {
+async function buildJsdom(bodies, options = {}, view = "progress") {
   const controls = {
     offline: Boolean(options.offline),
     routes: options.routes || [],
@@ -107,6 +107,8 @@ async function buildJsdom(bodies, options = {}) {
   });
 
   const dom = await bootAppShell({
+    // Boot on the scenario's view, so the other pages stay idle and nothing else reads the bodies.
+    url: `http://localhost/index.html#${view}`,
     virtualConsole,
     beforeParse(window) {
       // Freeze time so dateLabel()/"This month" formatting is deterministic.
@@ -298,7 +300,7 @@ async function renderScenario(scenarioPath) {
     routes: [...(scenario.routes || [])],
     expectConsole: scenario.expectConsole || [],
   };
-  const dom = await buildJsdom(bodies, options);
+  const dom = await buildJsdom(bodies, options, view);
   const { window } = dom;
   try {
     if (view === "practice") {
@@ -314,8 +316,8 @@ async function renderScenario(scenarioPath) {
       }
       await drainMicrotasks(3);
     } else {
-      // The app boots on Practice; open Progress and re-activate it so the seeded fetch bodies
-      // repaint deterministically regardless of boot timing.
+      // Re-activate Progress so the seeded fetch bodies repaint deterministically regardless of
+      // boot timing.
       await setHashAndWait(window, "progress");
       window.vaTestModules.progress.activate();
       await drainMicrotasks(8);

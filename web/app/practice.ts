@@ -28,6 +28,7 @@ import { el } from './shared/dom-helpers';
 import { runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { phoneLayout } from './phone-layout';
+import { parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
 import { advanceStage, applyActiveStage, effectiveStageKind, updateExerciseInfo } from './practice/session-ladder';
 
@@ -230,7 +231,7 @@ function activate() {
   Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
-function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
+function isActive() { return parseRoute().route === "practice"; }
 window.addEventListener("hashchange", function () {
   if (isActive()) { activate(); return; }
   // Navigating away mid-take used to leave the microphone hot with no

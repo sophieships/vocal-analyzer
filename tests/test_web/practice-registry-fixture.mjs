@@ -38,7 +38,9 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/surfaces/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
   const clock = { now: 100_000 };
   let phone;
-  const dom = await bootAppShell({ beforeParse(window) {
+  // Boot on Recordings: Practice builds its surface when its route first shows, after the test has
+  // registered its modules; `activate()` opens it.
+  const dom = await bootAppShell({ url: 'http://localhost/index.html#recordings', beforeParse(window) {
     installClock(window, () => clock.now);
     if (locks) Object.defineProperty(window.navigator, 'locks', {value: locks});
     if (blockStorage) window.indexedDB = { open() { throw new window.DOMException('blocked', 'SecurityError'); } };

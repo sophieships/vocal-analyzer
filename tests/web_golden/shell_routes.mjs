@@ -80,6 +80,17 @@ async function legacyRouteRedirects() {
   assert.strictEqual(window.location.hash, "#practice");
 }
 
+// A URL with no hash is Practice: the address is rewritten to #practice without a history entry,
+// and Practice draws its transport, which only its own route check brings up.
+async function bareUrlOpensPractice() {
+  const { window, doc } = await boot("");
+  assert.strictEqual(window.location.hash, "#practice");
+  assert.strictEqual(window.history.length, 1, "the rewrite adds no history entry");
+  assert.ok(shown(doc, "practice-view"), "Practice is shown");
+  const labels = [...doc.querySelectorAll("#practice-view button")].map((b) => b.getAttribute("aria-label") || b.textContent.trim());
+  assert.ok(labels.includes("Start"), `Practice drew its Start button: ${labels.join(", ")}`);
+}
+
 function current(doc, selector) {
   return [...doc.querySelectorAll(selector)].filter((node) => node.getAttribute("aria-current") === "page")
     .map((node) => node.textContent.trim());
@@ -206,6 +217,7 @@ async function headerStates() {
 const CASES = {
   "header-states": headerStates,
   "legacy-route-redirects": legacyRouteRedirects,
+  "bare-url-opens-practice": bareUrlOpensPractice,
   "current-page": currentPage,
   "transport-state": transportState,
   "theme-toggle": themeToggle,

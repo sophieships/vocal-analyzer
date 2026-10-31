@@ -82,6 +82,9 @@ export async function boot(options = {}) {
   virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
 
   const dom = await bootAppShell({
+    // Boot on Recordings: Practice builds its surface when its route first shows, and a case
+    // registers its practice modules before it navigates there.
+    url: "http://localhost/index.html#recordings",
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);

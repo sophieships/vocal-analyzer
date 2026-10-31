@@ -25,6 +25,7 @@ WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 CASES = [
     "legacy-route-redirects",
+    "bare-url-opens-practice",
     "current-page",
     "transport-state",
     "theme-toggle",

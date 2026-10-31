@@ -8,10 +8,12 @@ export const ROUTES: Record<string, string> = {
 };
 const DEFAULT_ROUTE = 'practice';
 // Old links and bookmarks still open: #analyze and #studio (with their argument) are Recordings,
-// and #home, whose page is gone, is Practice.
+// and #home, whose page is gone, is Practice. A URL with no hash is Practice too, so the address
+// always names the page and every view's own route check agrees with the router.
 const LEGACY_ROUTES: Array<[pattern: RegExp, route: string]> = [
   [/^#(?:analyze|studio)(?=\/|$)/, '#recordings'],
   [/^#home(?:\/.*)?$/, '#practice'],
+  [/^#?$/, '#practice'],
 ];
 
 function currentRoute(hash: string): string {
@@ -19,7 +21,7 @@ function currentRoute(hash: string): string {
   return hash;
 }
 
-// Rewrites a legacy link to its current route in place, so Back never returns to the old hash.
+// Rewrites a legacy or empty link to its current route in place, so Back never returns to it.
 // It runs when this module loads and before the views' own hashchange listeners, which register
 // after it; parseRoute reads a legacy hash as its current route for any listener registered earlier.
 function redirectLegacyRoute(): void {
