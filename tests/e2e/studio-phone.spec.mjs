@@ -62,7 +62,7 @@ async function expectReportPage(page, name) {
   await expect(page.locator('#studio-top')).toBeVisible();
   await expect(header(page)).toHaveAttribute('data-state', 'back');
   await expect(headerBack(page)).toBeVisible();
-  await expect(header(page).locator('.va-header__title')).toHaveText(name);
+  await expect(header(page).locator('.va-header__title')).toHaveText('');
   await expect(header(page).locator('.va-header__actions button')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Close this recording — back to the library' })).toHaveCount(0);
   await expect(page.locator('#reanalyze-btn')).toBeHidden();

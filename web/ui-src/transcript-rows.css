@@ -4,8 +4,8 @@
  * section header with its count caption, then a row per phrase: its time range, its share inside
  * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
  * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2.
- * From 640 px the list is a window of seven rows that scrolls on its own; on a phone the rows
- * flow in the page, six at first, with "Show all N rows".
+ * From 640 px the list is a window of seven rows and a cut eighth that scrolls on its own; on a
+ * phone the rows flow in the page, six at first, with "Show all N rows".
  */
 @layer components {
   .va-transcript {
@@ -25,7 +25,7 @@
   }
   .va-trow {
     display: grid;
-    grid-template-columns: 6.5rem 7.5rem minmax(0, 1fr);
+    grid-template-columns: 6.25rem 7rem minmax(0, 1fr);
     align-items: center;
     column-gap: var(--space-4);
     min-height: 56px;
@@ -69,10 +69,10 @@
   }
   .va-trow__bar {
     display: block;
-    width: 72px;
+    width: 80px;
     height: 3px;
     border-radius: var(--radius-pill);
-    background: var(--text-1);
+    background: var(--line-2);
     overflow: hidden;
   }
   .va-trow__fill {
@@ -105,12 +105,13 @@
     box-decoration-break: clone;
   }
   .va-transcript__all {
-    justify-self: start;
+    justify-content: center;
   }
   @media (min-width: 640px) {
-    /* The window: seven rows and their gaps; more scroll inside it, never the page. */
+    /* The window: seven rows and half of the eighth, cut at the edge so more rows are seen to
+       follow; they scroll inside it, never the page. */
     .va-transcript__rows {
-      max-height: calc(7 * 56px + 6 * var(--space-1));
+      max-height: calc(7.5 * 56px + 7 * var(--space-1));
       overflow-y: auto;
       overscroll-behavior: contain;
     }
@@ -137,7 +138,7 @@
       gap: var(--space-2);
     }
     .va-trow__bar {
-      width: 24px;
+      width: 56px;
     }
     .va-trow__words {
       grid-area: words;

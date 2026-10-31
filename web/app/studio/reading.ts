@@ -3,7 +3,8 @@
  * the date and the length and the actions All measurements and Re-analyze, the headline about
  * every banded metric, the provenance of the bands with Edit bands, the three hero band-scales
  * with their Explain controls and the recording-quality notes. On a phone the header shows Back
- * to Recordings with the recording's name, and the actions sit at the end of the page. The
+ * to Recordings alone, the name stays the page's title and the actions sit at the end of the
+ * page. The
  * headline and the status phrases come from the same code as Compare's (metric-words.ts,
  * metric-channels.ts).
  */
@@ -119,7 +120,7 @@ function qualityNotes(metrics: Metric[]) {
 }
 
 // The head: the name, then the date and the length as two pieces ("Free practice", "28 Oct",
-// "5:40"), and the actions. Phones hide the name, which the header carries.
+// "5:40"), and the actions; a phone puts the pieces under the name and the actions at the end.
 function head(recording: Recording | null) {
   if (!recording) return null;
   const when = [recording.date && el('span', { class: 'va-reading__date', text: recording.date }),
@@ -134,14 +135,14 @@ function head(recording: Recording | null) {
   ] });
 }
 
-/** All measurements and Re-analyze: in the head from 640 px, at the end of the page on a phone. */
+/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. */
 function actions(inHead: boolean) {
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
+  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
   reanalyze.prepend(icon('rotate-ccw', 20));
   if (inHead) reanalyze.id = 'reanalyze-btn';
   reanalyzeButtons.push(reanalyze);
   return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [
-    button({ label: 'All measurements', kind: 'secondary', onPress: () => handlers?.measurements() }),
+    button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() }),
     reanalyze,
   ] });
 }
@@ -154,7 +155,8 @@ export function setReanalyze(enabled: boolean) {
 export function canReanalyze() { return reanalyzeEnabled; }
 
 function setBack(recording: Recording | null) {
-  backConfig = handlers ? { label: 'Recordings', title: recording?.name || 'Recording', onBack: handlers.back } : null;
+  // The frames' phone header is Back alone; the page keeps the name.
+  backConfig = handlers ? { label: 'Recordings', title: '', onBack: handlers.back } : null;
   syncHeader();
 }
 
