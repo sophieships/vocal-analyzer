@@ -51,7 +51,7 @@ export interface PracticeSurface {
   fading: ReturnType<typeof createFeedbackFading>;
   library: ReturnType<typeof createLibraryLoader>;
   decision: ReturnType<typeof createRecapDecision>;
-  /** The Mic picker, the microphone explainer and the recovery page; filled by build. */
+  /** Take settings' Microphone field, the microphone explainer and the recovery page; filled by build. */
   microphone: ReturnType<typeof createMicrophone>;
   setStatus(msg: string): void;
 }

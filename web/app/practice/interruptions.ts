@@ -79,7 +79,7 @@ export async function endWithoutVoice(surface: PracticeSurface) {
   place(surface, notice({
     kind: 'warning',
     title: 'No voice was heard in this take',
-    caption: 'Nothing was kept. Check which microphone Practice uses, under the gauge, then press Try again.',
+    caption: 'Nothing was kept. Check which microphone Take settings names, then press Try again.',
     actions: [{ label: 'Back to exercises', kind: 'quiet', onPress: () => { closeInterruption(); ui.exerciseSelect.focus(); } }],
   }), null, 'no-voice');
   setStartLabel(surface, 'Try again');

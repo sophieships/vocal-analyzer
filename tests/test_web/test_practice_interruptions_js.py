@@ -193,7 +193,7 @@ def test_a_take_that_heard_no_voice_is_discarded_and_ends_in_a_notice(flow) -> N
         {
             "kind": "warning",
             "title": "No voice was heard in this take",
-            "caption": "Nothing was kept. Check which microphone Practice uses, under the gauge,"
+            "caption": "Nothing was kept. Check which microphone Take settings names,"
             " then press Try again.",
             "actions": [["Back to exercises", "quiet"]],
             "focused": True,
