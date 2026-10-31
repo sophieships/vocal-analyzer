@@ -52,24 +52,27 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   await expect(card).toBeHidden();
 });
 
-// Runs in every engine, WebKit included: it needs no application store.
+// Runs in every engine, WebKit included: it needs no application store. The page's ghost buttons
+// may all be hidden (the reading's Re-analyze exists only inside an open reading), so this one
+// places its own pair on the page, styled only by the bundle.
 test('a disabled ghost button is drawn fainter than an enabled one', async ({ page }) => {
   await page.goto('/#recordings');
-  // With no recording open, Studio's Re-analyze, a ghost button, is disabled; the enabled ghost
-  // button is placed on the page, styled only by the bundle.
-  const reanalyze = page.getByRole('button', { name: 'Re-analyze', includeHidden: true });
   await page.evaluate(() => {
-    const button = document.createElement('button');
-    button.className = 'btn-ghost';
-    button.id = 'ghost-enabled';
-    button.textContent = 'ghost-enabled';
-    document.body.appendChild(button);
+    for (const [id, disabled] of [['ghost-enabled', false], ['ghost-disabled', true]]) {
+      const button = document.createElement('button');
+      button.className = 'btn-ghost';
+      button.id = id;
+      button.disabled = disabled;
+      button.textContent = id;
+      document.body.appendChild(button);
+    }
   });
   const enabled = page.locator('#ghost-enabled');
-  await expect(reanalyze).toBeDisabled();
+  const disabled = page.locator('#ghost-disabled');
+  await expect(disabled).toBeDisabled();
   await expect(enabled).toBeEnabled();
   const opacity = button => button.evaluate(node => Number(getComputedStyle(node).opacity));
-  expect(await opacity(reanalyze)).toBeLessThan(await opacity(enabled));
+  expect(await opacity(disabled)).toBeLessThan(await opacity(enabled));
 });
 
 // The page's ghost buttons may all be hidden, so this one places its own pair on top of the page,
@@ -207,15 +210,18 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
 
 // The phone fold (#1085): at the top of a reading, what must show above the player docked on the
 // tab bar. The release's fixture runtime presents a saved report unchanged. Each fit below that
-// overruns is marked failing with its overrun, measured in Chromium, until the layout fits.
+// overruns is marked failing with its overrun, measured in Chromium, until the layout fits. The
+// 29 Oct 2026 frames put the recording's name, date and length on the page under a Back-only
+// header, which costs the first screen two lines; the transport unit's 44 px play bar gives
+// 25 px back.
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
   test.afterAll(async () => { await server?.close(); });
 
   for (const [name, viewport, overrun] of [
-    ['at 100 %', INSTALLED, ''],
-    ['at 125 % zoom', INSTALLED_125, 'The second hero scale ends 101 px under the player and the third 230 px'],
+    ['at 100 %', INSTALLED, 'The third hero scale ends 37 px under the player'],
+    ['at 125 % zoom', INSTALLED_125, 'The second hero scale ends 143 px under the player and the third 272 px'],
   ]) {
     test(`the Studio reading installed ${name}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
       if (overrun) test.fail(true, overrun);
