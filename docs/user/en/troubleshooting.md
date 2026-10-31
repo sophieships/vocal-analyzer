@@ -77,7 +77,7 @@ Some variation between takes is normal. Large jumps usually come from a change i
 |---|---|
 | **Your browser blocked the microphone** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens **Recordings**. |
 | **No microphone was found.** | Connect a microphone, then press **Try again**. |
-| **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** under the gauge names, then press **Try again**. |
+| **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** in **Take settings** names, then press **Try again**. |
 | **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
 | **This browser does not support AudioWorklet.** (or AudioContext, or **This browser does not expose microphone capture.**) | Use a current version of Chrome, Edge, Firefox or Safari. Uploading files still works. |
 | **Recording stopped when the tab became inactive.** | Keep the tab in front while you record. The take so far is kept: **Review the take** opens its recap, or **Discard** it. |
