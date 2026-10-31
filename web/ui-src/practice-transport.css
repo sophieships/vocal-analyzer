@@ -25,21 +25,21 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    /* The bar's height is the tab bar's: the ends keep to one line each, so large text never
-       pushes the circle out of the window. */
-    .va-transport[data-docked] :is(.va-transport__left, .va-transport__right) {
+    /* A phone's bar is the tab bar's height: the ends keep to one line each, so a long microphone
+       name or large text never pushes the circle out of the window. */
+    .va-transport :is(.va-transport__left, .va-transport__right) {
       overflow: hidden;
     }
-    /* The right end stacks the state word over the level, so the word keeps the column's width. */
-    .va-transport[data-docked] .va-transport__right {
-      flex-direction: column;
-      align-items: flex-end;
-      gap: var(--space-1);
-    }
-    .va-transport[data-docked] :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
+    .va-transport :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    /* The docked right end stacks the level over the state word, as the frame draws it. */
+    .va-transport[data-docked] .va-transport__right {
+      flex-direction: column-reverse;
+      align-items: flex-end;
+      gap: var(--space-1);
     }
     /* The views and the release links after them share one stacking level (base.css); the docked
        transport's view rises above it so the links never paint over the transport. */
