@@ -2,7 +2,7 @@
 
 Built on `DESIGN.md` (Session 0). Canvas: "Vocal Analyzer — Practice" (Claude Design), 75 artboards: 27 phone screens and 9 desktop screens, each in dark and light, plus three parts (live gauge, phone transport, Practice tab bar). The running Guide screen is a live prototype: a simulated voice at 20 Hz, a feedback chip that cycles Guide, Glance and Blind, and press-and-hold to peek in Glance.
 
-PRACTICE-SCREENS.md (31 Oct 2026) describes the screens on the 29 Oct 2026 frames and supersedes the notes below where they place the aside, the target line, the Mic picker and the Metric chip: they moved into the picker, the pitch gauge, the transport and Take settings.
+PRACTICE-SCREENS.md (31 Oct 2026) describes the screens on the 29 Oct 2026 frames and supersedes the notes below on the aside, the target line, the Mic picker and the Metric chip, which moved into the picker, the pitch gauge, the transport and Take settings.
 
 Revision 1 (same day) came from the critique pass. Its changes are folded into the decisions below and summarised at the end.
 
@@ -29,7 +29,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
     - Once rated, the numbers sit beside the ear's own history: "You heard your last three glides as 3, 3 and 4."
     - The chosen rating is shown raised (surface.2, 2 px text.1 ring), not filled ink.
     - Discard of a take that was never saved or downloaded asks first, in the Confirm sheet: "Keep it" keeps the take and "Discard the take" deletes it.
-12. **Guided sessions.** The header becomes a stepper with five static segments: done in ink, current in text.3, upcoming in surface.2. Nothing fills with time while you speak; the time is the text "0:48 of 2:00". Tapping the stepper opens the session sheet, which has a per-stage feedback mode and "Switch to free practice". Carryover forces Blind and shows a locked "Blind for this stage" chip. Saving or discarding a take advances. Session complete lists each stage as saved or discarded, with no scores. Done markers are neutral (surface.2 circle with a text.1 check), never filled ink.
+12. **Guided sessions.** The header becomes a stepper with five static segments: done in ink, current in text.3, upcoming in surface.2. Nothing fills with time while you speak; the time is the text "0:48 of 2:00". Tapping the stepper opens the session sheet, which has "Switch to free practice" (feedback moved to Take settings, 31 Oct 2026). Carryover forces Blind and shows a locked "Blind for this stage" chip. Saving or discarding a take advances. Session complete lists each stage as saved or discarded, with no scores. Done markers are neutral (surface.2 circle with a text.1 check), never filled ink.
 13. **Blind gives, it doesn't withhold.** It opens with "Just you and your ear." and "Listen to yourself without the numbers. Easy and unhurried is enough." (since 31 Oct 2026) Below that is a "Listen for" card ("Where the sound sits, and whether it feels easy"), or the exercise's line or prompt. There is no second level bar; the transport's input level and "Recording" are enough. Carryover reads "This stage is ear-first. Talk the way you would to a friend, and listen to how it lands."
 
 ## Contour exercises

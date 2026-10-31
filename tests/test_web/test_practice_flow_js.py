@@ -286,7 +286,12 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     )
     opened = case["opened"]
     assert opened["name"] == "Bright & steady"
-    assert opened["paragraphs"] == ["Bright & steady", "Today's session, 4 stages, about 9 minutes"]
+    assert opened["paragraphs"] == [
+        "Bright & steady",
+        "Today's session, 4 stages, about 9 minutes",
+        "Feedback comes from Take settings, the same for every stage. "
+        "A carryover stage is always Blind.",
+    ]
     assert opened["rows"] == [
         ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
         ["2", "Resonance Target", "Drill, 3 min", ""],
@@ -295,7 +300,6 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     ]
     assert opened["current"] == ["step", None, None, None]
     assert opened["disabled"] == [False] * 5
-    assert opened["feedback"] == [["Guide", "true"], ["Glance", "false"], ["Blind", "false"]]
     second = case["second"]
     assert (second["steps"], second["caption"], second["exercise"], second["sheetClosed"]) == (
         ["upcoming", "current", "upcoming", "upcoming"],
@@ -321,7 +325,6 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
         "Carryover, 2 min, gauges off",
     )
     assert carryover["lock"] == ["Blind for this stage", "note"]
-    assert case["carryoverFeedback"] == "Blind for this stage"
     divergent = case["divergentPick"]
     assert (divergent["selectShown"], divergent["sessionShown"], divergent["exercise"]) == (
         True,
