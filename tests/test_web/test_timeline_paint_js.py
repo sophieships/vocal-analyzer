@@ -124,6 +124,33 @@ assert.strictEqual(hovers[0].x, trWords._timeToX(1.5));
 trWords._setHover(null);
 assert.strictEqual(hovers[1], null, 'leaving clears the readout');
 
+// The pointer at 1 s (x 200) draws a 1 px --text-2 line on the pixel grid down to the words lane,
+// beside the playhead at 1.5 s (x 300); leaving repaints without it.
+const lines = () => marks().filter((m) => m.name === 'lineTo' && m.args[1] === words.y + words.h)
+  .map((m) => [m.stroke, m.width, m.args[0]]);
+painted.length = 0;
+trWords._setHover(200);
+assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 300]],
+  'a hairline at the pointer, then the playhead');
+painted.length = 0;
+trWords._setHover(null);
+assert.deepStrictEqual(lines(), [['#f1eff4', 2, 300]], 'the pointer line goes with the pointer');
+
+// The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each is drawn
+// again over a --surface-0 patch. At 1.5 s it crosses none, and each name is drawn once.
+const labelPaints = (name) => marks()
+  .filter((m) => m.name === 'fillText' && m.args[0] === name).length;
+painted.length = 0;
+trWords.setCursorTime(0);
+assert.deepStrictEqual(
+  marks().filter((m) => m.name === 'fillRect' && m.args[0] === 0 && m.args[1] === pitchLane.y - 1)
+    .map((m) => [m.fill, m.args[2], m.args[3]]),
+  [['#141319', 32, 16]], 'a --surface-0 patch under the pitch lane name');
+assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [2, 2, 2]);
+painted.length = 0;
+trWords.setCursorTime(1.5);
+assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [1, 1, 1]);
+
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is
 // lit; a no-words stretch is a dash labelled "No words".

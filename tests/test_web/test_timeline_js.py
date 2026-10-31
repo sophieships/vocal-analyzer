@@ -223,7 +223,8 @@ assert.ok(
 const dispTexts = drawn
   .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
   .map(([, a]) => a[0]);
-assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz'],
+// The playhead at 0:00 crosses the lane's name, which is drawn again after it.
+assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz', 'Resonance'],
   'without a band the right edge names the highest and lowest value');
 assert.strictEqual(
   drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= disp.y && a[1] < disp.y + disp.h).length,

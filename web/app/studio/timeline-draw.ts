@@ -188,6 +188,34 @@ export function drawTimeAxis(ctx: CanvasRenderingContext2D, w: number, y: number
   }
 }
 
+/**
+ * A lane name, at the canvas's left edge, drawn again on a --surface-0 patch when the playhead at
+ * `x` crosses it, so the line does not strike the name through.
+ */
+export function clearLabel(ctx: CanvasRenderingContext2D, x: number, label: { text: string; y: number; font: string; color: string; baseline: 'top' | 'middle' }) {
+  ctx.font = label.font;
+  const width = ctx.measureText(label.text).width + 2;
+  if (x > width + STROKE.playhead) return;
+  const height = 16;
+  ctx.fillStyle = TL.bg;
+  ctx.fillRect(0, label.baseline === 'middle' ? label.y - height / 2 : label.y - 1, width, height);
+  ctx.fillStyle = label.color;
+  ctx.textBaseline = label.baseline;
+  ctx.textAlign = 'left';
+  ctx.fillText(label.text, 0, label.y);
+}
+
+/** The pointer's line under the cursor readout: 1 px of --text-2 over the same span as the playhead. */
+export function drawPointerLine(ctx: CanvasRenderingContext2D, x: number, y0: number, y1: number) {
+  ctx.strokeStyle = TL.laneLabel;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(Math.round(x) + 0.5, y0);
+  ctx.lineTo(Math.round(x) + 0.5, y1);
+  ctx.stroke();
+}
+
 /** The playhead: a --chart-playhead line in --text-1 from the first lane to the end of the words lane. */
 export function drawCursorLine(ctx: CanvasRenderingContext2D, x: number, y0: number, y1: number) {
   ctx.strokeStyle = TL.cursor;
