@@ -1,5 +1,5 @@
 /*
- * The timeline's window, zoom and readings as pure functions (STUDIO.md, Reading item 4), so
+ * The timeline's window, zoom and readings as pure functions (STUDIO.md, Reading item 5), so
  * timeline.ts only keeps state and paints. The view is a span of seconds kept around the
  * playhead; Phrase and Full are shortcuts to a span, and − and + step it by ZOOM_STEP between
  * MIN_SPAN_SECONDS and the whole recording. The caption and the cursor readout read the

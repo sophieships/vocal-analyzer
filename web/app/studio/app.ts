@@ -1,7 +1,5 @@
 import {bindTransportKeys} from './transport-keys';
 import {createPlayback} from './playback';
-import {renderTimelineSection} from './timeline-section';
-import {transcriptRows} from './transcript-rows-logic';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
@@ -58,17 +56,15 @@ if (device) {
     // Surfaces that use the application report a storage or release failure themselves.
     error => console.warn('Runtime download status unavailable', error));
 }
-const playerHost = element<HTMLElement>('studio-player');
-const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
 
 const playback = createPlayback({
-  player: playerHost, canvas: element<HTMLCanvasElement>('timeline-canvas'), transcript: element<HTMLElement>('transcript-card'),
+  player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
   problem: (title, detail) => notices.problem(title, detail),
 });
-const {audio, transport, timeline, transcript, syncTime} = playback;
+const {audio, transport} = playback;
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     playback.release();
@@ -318,25 +314,11 @@ function setSummaryFallbackState(message: string) {
 }
 
 export async function renderResultPayload(result: AnalysisReport) {
-  playerHost.classList.remove('hidden');
-  timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
   showLibraryPage(false);
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
   const renderWarnings: string[] = [];
-
-  let timelineRendered = false;
-  try {
-    if (!result.timeline) throw new Error('No timeline data.');
-    timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {}, transcriptRows(result));
-    timelineRendered = true;
-  } catch (err) {
-    timelineContainer.classList.add('hidden');
-    renderWarnings.push('Timeline unavailable: ' + errorMessage(err));
-  }
-  if (timelineRendered) renderTimelineSection(timelineContainer, timeline);
-
   try {
     studio.render(result);
     if (focusBackAfterRender) {
@@ -348,14 +330,7 @@ export async function renderResultPayload(result: AnalysisReport) {
     renderWarnings.push('Summary unavailable: ' + errorMessage(err));
   }
 
-  try {
-    transcript.setData(result);
-  } catch (err) {
-    transcript.clear();
-    renderWarnings.push('Transcript unavailable: ' + errorMessage(err));
-  }
-
-  syncTime();
+  renderWarnings.push(...playback.show(result));
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(String(result.transcript_status.message));
@@ -526,14 +501,12 @@ function setStudioPage(page: 'library' | 'report', sessionId: string | null = nu
 }
 
 function hideResults() {
-  playerHost.classList.add('hidden');
-  timelineContainer.classList.add('hidden');
+  playback.hide();
   mainContent.classList.add('hidden');
   loadedResultId = null;
   reportStandIn.show(null);
   studio.setReanalyze(false);
   studio.clear();
-  transcript.clear();
 }
 
 

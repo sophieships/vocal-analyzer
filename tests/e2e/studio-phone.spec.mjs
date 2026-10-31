@@ -50,7 +50,7 @@ const header = page => page.locator('body > header.va-header');
 const headerBack = page => header(page).getByRole('button', { name: 'Back to Recordings' });
 const horizontalOverflow = page => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-// The report page: no library, the report and Back on screen, the 69 px player strip docked on
+// The report page: no library, the report and Back on screen, the 44 px play bar docked on
 // the tab bar, and no sideways scrolling. The phone header is in its Back state, 56 px:
 // "‹ Recordings" and the recording's name, with no other action; its Back is the one way back to
 // the library. Re-analyze sits at the end of the page, not in the head or the strip. Scrolled to
@@ -73,14 +73,14 @@ async function expectReportPage(page, name) {
   await expect(strip.getByRole('button', { name: 'Play', exact: true })).toBeInViewport({ ratio: 1 });
   const tabBar = await page.locator('.va-tabbar').boundingBox();
   const stripBox = await strip.boundingBox();
-  expect([Math.round(stripBox.height), Math.round(tabBar.y - stripBox.y - stripBox.height)]).toEqual([69, 0]);
+  expect([Math.round(stripBox.height), Math.round(tabBar.y - stripBox.y - stripBox.height)]).toEqual([44, 0]);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect.poll(() => page.evaluate(() => {
     const padding = element => parseFloat(getComputedStyle(element).paddingBottom);
     const end = document.getElementById('studio-end').getBoundingClientRect().bottom;
     const stripTop = document.querySelector('.va-player').getBoundingClientRect().top;
     return [padding(document.body) + padding(document.getElementById('dashboard-main')), end <= stripTop];
-  })).toEqual([84 + 69, true]);
+  })).toEqual([84 + 44, true]);
   await expect(header(page)).toHaveAttribute('data-state', 'back');
   await expect(headerBack(page)).toBeInViewport({ ratio: 1 });
 }

@@ -13,7 +13,7 @@ const EXPLANATION = 'Pitch and resonance over the recording, with its words. The
   + '← and → move 1 s and Shift with them 5 s.';
 
 /**
- * The Timeline section around the canvas (STUDIO.md, Reading item 4): the header with its title,
+ * The Timeline section around the canvas (STUDIO.md, Reading item 5): the header with its title,
  * Explain control and caption ("Phrase 35, 3:47 to 3:52", "Whole take, 5:40"), the − and + zoom
  * buttons and the Phrase/Full shortcuts; and the cursor readout, a card beside the pointer with
  * the time, the word, the pitch with its band status and the resonance. Each load opens at the
@@ -50,7 +50,8 @@ export function renderTimelineSection(section: HTMLElement, timeline: TimelineRe
   timeline.setZoomMode(opening);
 }
 
-// The card sits right of the pointer, or left of it when the right edge is near.
+// The card sits right of the pointer, or left of it when the right edge is near. On a phone the
+// docked section, not the plot, holds the card above the timeline, so the plot's offset counts.
 function showReadout(plot: HTMLElement, card: HTMLElement, hover: Hover | null) {
   if (!hover) { card.hidden = true; return; }
   const r = hover.readout;
@@ -72,6 +73,8 @@ function showReadout(plot: HTMLElement, card: HTMLElement, hover: Hover | null) 
   card.replaceChildren(...lines.filter(node => node !== null));
   card.hidden = false;
   const width = card.offsetWidth;
-  const right = hover.x + 12 + width > plot.clientWidth;
-  card.style.left = (right ? Math.max(0, hover.x - 12 - width) : hover.x + 12) + 'px';
+  const host = card.offsetParent instanceof HTMLElement ? card.offsetParent : plot;
+  const base = host === plot ? 0 : plot.offsetLeft;
+  const right = base + hover.x + 12 + width > (host === plot ? plot.clientWidth : host.clientWidth);
+  card.style.left = (base + (right ? Math.max(0, hover.x - 12 - width) : hover.x + 12)) + 'px';
 }

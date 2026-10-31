@@ -8,25 +8,20 @@ import * as M from './timeline-math';
 import type { Series, Grid } from './timeline-math';
 import { TL, refreshPalette } from './timeline-palette';
 import * as V from './timeline-view';
+import { canvasHeight, DESKTOP_LANES, LABEL_H, WORDS_H } from './reading-unit-logic';
+import type { LaneLayout } from './reading-unit-logic';
 import type { TranscriptRow } from './transcript-rows-logic';
 
 export type TimelineRanges = NonNullable<AnalysisReport['ranges']>;
 type Sampled = { pitch: Grid; disp: Grid; dispCm: Grid } | null;
-/** The heights of the two contour lanes in px; the words lane and the axis are fixed. */
-export interface LaneHeights { pitch: number; resonance: number }
 /** What the header shows for the view: the shortcut pressed and the caption. */
 export interface ViewState { zoom: V.Zoom; caption: string; view: V.View }
 /** The pointer over the lanes: where, when, and what the readout says there. */
 export interface Hover { x: number; time: number; readout: V.Readout }
 
-export const DEFAULT_LANES: LaneHeights = { pitch: 150, resonance: 110 };
-const WORDS_H = 28;
-const LABEL_H = 20;
-const GAP = 36;
-const AXIS_H = 22;
 
 /**
- * Canvas timeline (STUDIO.md, Reading item 4; the 29 Oct 2026 frames): the pitch and resonance
+ * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch and resonance
  * lanes with the person's band as a strip with its edge values, 2 px contours smoothed once at
  * load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
  * one), the time axis and the playhead line. The view is a span of seconds kept around the
@@ -53,6 +48,7 @@ export class TimelineRenderer {
   cursorTime = 0;
   tracks: Record<'pitch' | 'disp' | 'words', D.Lane>;
   totalHeight = 0;
+  compact = false;
   width = 0;
   hover: Hover | null = null;
   _onSeek: ((time: number) => void) | null = null;
@@ -66,7 +62,7 @@ export class TimelineRenderer {
     if (!context) throw new Error('Timeline requires a 2D canvas context');
     this.ctx = context;
     this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: 'Resonance' }, words: { y: 0, h: WORDS_H, label: 'Words' } };
-    this._layout(DEFAULT_LANES);
+    this._layout(DESKTOP_LANES);
     this._setupInteraction();
   }
 
@@ -89,18 +85,25 @@ export class TimelineRenderer {
     this.render();
   }
 
-  /** Sizes the contour lanes, as the desktop unit does when the window is short. */
-  setLaneHeights(heights: LaneHeights) {
-    this._layout(heights);
-    if (this.data) { this._resize(); this.render(); }
+  /** Stacks the lanes as the reading's unit sizes them (reading-unit.ts); repaints when it changed or the canvas is new to the screen. */
+  setLayout(layout: LaneLayout) {
+    const before = this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact;
+    this._layout(layout);
+    if (!this.data) return;
+    if (before !== this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact || this.width !== this.canvas.getBoundingClientRect().width) {
+      this._resize();
+      this._notifyView();
+      this.render();
+    }
   }
 
-  _layout(heights: LaneHeights) {
+  _layout(layout: LaneLayout) {
     const pitch = this.tracks.pitch, disp = this.tracks.disp, words = this.tracks.words;
-    pitch.y = LABEL_H; pitch.h = heights.pitch;
-    disp.y = pitch.y + pitch.h + GAP; disp.h = heights.resonance;
-    words.y = disp.y + disp.h + GAP;
-    this.totalHeight = words.y + words.h + AXIS_H;
+    this.compact = layout.compact;
+    pitch.y = layout.compact ? 0 : LABEL_H; pitch.h = layout.pitch;
+    disp.y = pitch.y + pitch.h + layout.gap; disp.h = layout.resonance;
+    words.y = disp.y + disp.h + layout.gap;
+    this.totalHeight = canvasHeight(layout);
   }
 
   // One grid set for the current span, anchored at t = 0: a pan is a pure x-translation of
@@ -158,7 +161,7 @@ export class TimelineRenderer {
   _notifyView() {
     if (!this._onView || !this.data) return;
     const view = { start: this.viewStart, end: this.viewEnd };
-    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00') });
+    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00', this.compact) });
   }
 
   _resize() {

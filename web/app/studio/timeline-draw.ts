@@ -1,6 +1,6 @@
 /*
  * What the timeline paints, as functions of a canvas context and the geometry timeline.ts
- * resolves (STUDIO.md, Reading item 4; the 29 Oct 2026 frames): a lane's band strip with its
+ * resolves (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): a lane's band strip with its
  * edge numbers, a contour, the words lane as words or as phrase blocks, the time axis and the
  * playhead line. Colours come from timeline-palette.ts; nothing here reads state.
  */

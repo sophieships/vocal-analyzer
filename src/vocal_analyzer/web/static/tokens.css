@@ -110,7 +110,7 @@
   --va-radius-xs: 3px; --radius-lane: 6px; --va-radius-sm: 8px; --radius-segment: 9px;
   --radius-control: 12px; --radius-zone: 12px; --radius-card: 16px; --radius-pill: 999px;
   --control-h: 44px; --control-h-dense: 40px; --target-min: 44px;
-  --header-h-phone: 56px; --tabbar-h: 84px; --sidebar-w: 240px; --sidebar-w-collapsed: 64px; --player-strip-h: 69px;
+  --header-h-phone: 56px; --tabbar-h: 84px; --sidebar-w: 240px; --sidebar-w-collapsed: 64px; --player-strip-h: 44px;
   --content-max: 1120px; --gutter: 16px; --gutter-wide: 80px; --grid-gap: 24px;
   --underline-offset: 3px; --underline-thickness: 1.5px;
 

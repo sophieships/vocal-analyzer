@@ -51,20 +51,21 @@
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
 
-      <!-- Recordings: the Player, the desktop Transport card and the phone strip (components/player.ts) -->
-      <div id="studio-player" class="hidden"></div>
-
       <!-- Recordings: the reading's head with its actions, headline and hero band-scales (studio/reading.ts) -->
       <div id="studio-top" class="hidden"></div>
 
-      <!-- Timeline, desktop only: the header with the caption and Zoom, the lanes and the cursor readout (studio/timeline-section.ts, timeline.ts) -->
+      <!-- The reading's unit (studio/reading-unit.ts): from 640 px the transcript window, the timeline and the transport fill one window height -->
+      <!-- The transcript rows, synced to playback (studio/transcript-rows.ts) -->
+      <section id="transcript-card" class="va-transcript" aria-labelledby="transcript-title" hidden></section>
+
+      <!-- Timeline: the header with the caption and Zoom, the lanes and the cursor readout (studio/timeline-section.ts, timeline.ts); docked above the play bar on a phone -->
       <section class="timeline-container va-timeline hidden" id="timeline-container" aria-labelledby="timeline-title">
         <div id="timeline-head"></div>
         <div class="va-timeline__plot"><canvas id="timeline-canvas"></canvas></div>
       </section>
 
-      <!-- The transcript rows, synced to playback (studio/transcript-rows.ts) -->
-      <section id="transcript-card" class="va-transcript" aria-labelledby="transcript-title" hidden></section>
+      <!-- The Player (components/player.ts): the transport under the lanes from 640 px, the play bar above the tab bar on a phone -->
+      <div id="studio-player" class="hidden"></div>
 
       <!-- Main content: "Everything measured" and the families it opens -->
       <div class="main-content hidden" id="main-content">

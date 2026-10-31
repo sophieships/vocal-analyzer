@@ -3,7 +3,7 @@ import type { AnalysisReport } from '../application/contracts';
 import type { Series } from './timeline-math';
 
 /*
- * The reading's transcript as rows (STUDIO.md, Reading item 5): one row per phrase of words,
+ * The reading's transcript as rows (STUDIO.md, Reading item 4): one row per phrase of words,
  * and one "No words" row per voiced stretch the transcript left wordless. A phrase is a run of
  * words with no gap longer than PHRASE_GAP_SECONDS between one word's end and the next word's
  * start. Against the person's pitch band each phrase reads the share of its voiced frames inside

@@ -28,8 +28,8 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     )
 
     assert result["mainContentHidden"] is False
-    assert result["timelineHidden"] is False
-    assert result["transcriptSetDataCalls"] == 1
+    # The timeline and the transcript are shown although the summary failed.
+    assert len(result["playbackShowArgs"]) == 1
     assert result["notices"] == [["missingParts", ["Summary unavailable: summary boom"]]]
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
@@ -41,6 +41,7 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             "buildSummaryThrows": True,
             "transcriptStatusMessage": "Transcription unavailable for this recording.",
             "transcript": None,
+            "playbackWarnings": ["Timeline unavailable: No timeline data."],
         }
     )
 
@@ -49,12 +50,13 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             "missingParts",
             [
                 "Summary unavailable: summary boom",
+                "Timeline unavailable: No timeline data.",
                 "Transcription unavailable for this recording.",
             ],
         ]
     ]
-    # The view takes the whole report and hides its section when the report has no transcript.
-    assert [args["transcript"] for args in result["transcriptSetDataArgs"]] == [None]
+    # The playback parts take the whole report, which here has no transcript.
+    assert [args["transcript"] for args in result["playbackShowArgs"]] == [None]
 
 
 @pytest.mark.requires_node
@@ -70,7 +72,7 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     )
 
     assert result["mainContentHidden"] is False
-    assert result["timelineHidden"] is False
+    assert len(result["playbackShowArgs"]) == 1
     # loadResults must NOT refresh the library itself: its only caller (the
     # job watcher's onDone) already refreshed, and a second pass
     # double-fetched /sessions for every completed job.
@@ -124,13 +126,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }}
 
         const elements = {{
-          'studio-player': createElement('studio-player'),
-          'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
           'studio-bays': createElement('studio-bays'),
         }};
-        elements['studio-player'].classList.add('hidden');
-        elements['timeline-container'].classList.add('hidden');
         elements['main-content'].classList.add('hidden');
 
         const document = {{
@@ -166,8 +164,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         const studio = window.VocalAnalyzerStudio;
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
-        const playerHost = elements['studio-player'];
-        const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
         function showLibraryPage() {{}}
         const transport = {{
@@ -180,18 +176,12 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           missingParts(lines) {{ noticeCalls.push(['missingParts', lines]); }},
           problem(title, caption) {{ noticeCalls.push(['problem', title, caption]); }},
         }};
-        const timeline = {{
-          setData() {{}},
-        }};
-        const transcript = {{
-          setDataCalls: 0,
-          clearCalls: 0,
-          setDataArgs: [],
-          setData(data) {{ this.setDataCalls += 1; this.setDataArgs.push(data ?? null); }},
-          clear() {{ this.clearCalls += 1; }},
-        }};
-        // The reading's playback (playback.ts): audio that will not load leaves none attached.
+        // The reading's playback (playback.ts): it shows the report's timeline and transcript and
+        // returns the warnings for the parts it could not show; audio that will not load leaves
+        // none attached.
+        const playbackShowArgs = [];
         const playback = {{
+          show(result) {{ playbackShowArgs.push(result); return config.playbackWarnings ?? []; }},
           async attach() {{
             if (config.audioLoadRejects) {{
               transport.setAudio(false);
@@ -206,9 +196,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }},
         }};
         let loadedResultId = null;
-        function syncTime() {{}}
-        function renderTimelineSection() {{}}
-        function transcriptRows() {{ return []; }}
         let currentSessionId = null;
         function showRecording() {{}}
         function requestAnimationFrame(callback) {{
@@ -247,10 +234,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           await loadResults('job-1');
           console.log(JSON.stringify({{
             mainContentHidden: mainContent.classList.contains('hidden'),
-            timelineHidden: timelineContainer.classList.contains('hidden'),
-            transcriptSetDataCalls: transcript.setDataCalls,
-            transcriptClearCalls: transcript.clearCalls,
-            transcriptSetDataArgs: transcript.setDataArgs,
+            playbackShowArgs,
             notices: noticeCalls,
             libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,

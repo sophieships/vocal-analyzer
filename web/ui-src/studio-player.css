@@ -1,73 +1,80 @@
 /*
- * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1 and 4): the
- * Player (components/player.ts) and the Timeline section (studio/timeline-section.ts and
- * timeline.ts). From 640 px the Player is the reading's Transport card; below that it is the
- * 69 px strip docked above the tab bar, and the Timeline is hidden (no phone timeline in this
- * wave). The transcript rows under them are in transcript-rows.css.
+ * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1, 4 and 5;
+ * RECORDINGS-COMPONENTS.md, Timeline and Play bar): the Timeline section
+ * (studio/timeline-section.ts, timeline.ts) and the Player under it (components/player.ts).
+ * From 640 px the Player is the transport under the lanes, its scrub the recording's waveform;
+ * below that it is the 44 px play bar above the tab bar, and the Timeline docks above the play
+ * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked). The transcript
+ * rows above them are in transcript-rows.css.
  */
 @layer components {
-  /* — Player — */
+  /* — Player: Play, the elapsed time, the scrub, the total and the speed — */
   .va-player {
     display: grid;
-    grid-template-columns: 48px minmax(0, 1fr) auto;
-    grid-template-areas: "play track actions";
+    grid-template-columns: 44px auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "play now scrub total speed";
     align-items: center;
-    gap: var(--space-3) var(--space-4);
-    padding: var(--space-4) var(--space-5);
-    border-radius: var(--radius-card);
-    background: var(--surface-1);
+    column-gap: var(--space-3);
     color: var(--text-1);
+    font: var(--text-label);
     font-family: var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+  }
+  #studio-player {
+    padding-bottom: var(--space-6);
   }
   .va-player__play {
     grid-area: play;
+    position: relative;
     display: grid;
     place-items: center;
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     border: 0;
     border-radius: var(--radius-pill);
     background: var(--accent-fill);
     color: var(--accent-on);
     cursor: pointer;
   }
-  .va-player__actions {
-    grid-area: actions;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
+  .va-player__now {
+    grid-area: now;
+    font-weight: 600;
+  }
+  .va-player__of {
+    grid-area: of;
+    display: none;
+    color: var(--text-2);
+  }
+  .va-player__total {
+    grid-area: total;
+    color: var(--text-2);
   }
   .va-player__speed {
+    grid-area: speed;
     min-width: 49px;
     min-height: var(--target-min);
     padding: 0 var(--space-3);
     border: 1px solid var(--va-line);
     border-radius: var(--radius-control);
-    background: transparent;
+    background: var(--surface-1);
     color: var(--text-1);
-    font: var(--text-label);
-    font-variant-numeric: var(--font-numeric);
+    font: inherit;
     cursor: pointer;
   }
-  .va-player__track {
-    grid-area: track;
-    display: grid;
-    gap: var(--space-1);
-    min-width: 0;
-  }
-  /* The rail is 16 px tall; the slider's hit area reaches 44 px. */
+  /* The scrub is 24 px tall; the slider's hit area reaches 44 px. */
   .va-player__scrub {
+    grid-area: scrub;
     position: relative;
     display: flex;
     align-items: center;
-    min-height: 16px;
+    height: 24px;
     cursor: pointer;
     touch-action: none;
   }
   .va-player__scrub::before {
     content: "";
     position: absolute;
-    inset: -14px 0;
+    inset: -10px 0;
   }
   .va-player__rail {
     position: relative;
@@ -79,24 +86,27 @@
   .va-player__fill {
     position: absolute;
     inset: 0 auto 0 0;
-    border-radius: var(--radius-pill);
+    border-radius: inherit;
     background: var(--text-1);
+  }
+  /* The Waveform (practice-recap.css) stands in the rail's place once the recording's peaks are in. */
+  .va-player__scrub .va-waveform {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+  }
+  .va-player__scrub[data-wave] .va-player__rail {
+    visibility: hidden;
   }
   .va-player__knob {
     position: absolute;
     top: 50%;
-    width: 16px;
-    height: 16px;
+    width: 12px;
+    height: 12px;
     border-radius: var(--radius-pill);
     background: var(--text-1);
+    box-shadow: 0 0 0 3px var(--surface-0);
     transform: translate(-50%, -50%);
-  }
-  .va-player__times {
-    display: flex;
-    justify-content: space-between;
-    color: var(--text-2);
-    font: var(--text-label);
-    font-variant-numeric: var(--font-numeric);
   }
   .va-player__play:disabled,
   .va-player__speed:disabled,
@@ -114,8 +124,11 @@
     box-shadow: var(--shadow-focus);
   }
   .va-player__scrub:focus-visible {
-    border-radius: var(--radius-pill);
+    border-radius: var(--radius-control);
   }
+  /* The play bar: 44 px above the tab bar, "3:50 of 5:40", and the scrub as a 2 px progress line
+     along its top edge. Touch seeks on the docked timeline and the transcript rows; the slider
+     keeps its keys. */
   @media (max-width: 639px) {
     .va-player {
       position: fixed;
@@ -124,22 +137,78 @@
       left: 0;
       z-index: 40;
       height: var(--player-strip-h);
-      /* The reading's own side padding (#analyzer-view .dashboard), so the strip's controls line up with it. */
-      padding: 0 var(--gutter);
-      border-top: 1px solid var(--va-line);
-      border-radius: 0;
+      grid-template-columns: 44px auto auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "play now of total . speed";
+      column-gap: var(--space-1-5);
+      padding: 0 var(--space-1) 0 var(--space-2);
+      background: var(--surface-1);
     }
-    /* The reading scrolls clear of the strip and the tab bar: the page already pads the tab bar. */
+    #studio-player {
+      padding-bottom: 0;
+    }
+    .va-player__play {
+      width: 36px;
+      height: 36px;
+      justify-self: center;
+    }
+    .va-player__play::after {
+      content: "";
+      position: absolute;
+      inset: -4px;
+    }
+    .va-player__of:not([hidden]) {
+      display: inline;
+    }
+    .va-player__scrub {
+      position: absolute;
+      top: 0;
+      right: 0;
+      left: 0;
+      height: 2px;
+      pointer-events: none;
+    }
+    .va-player__scrub::before,
+    .va-player__scrub .va-player__knob,
+    .va-player__scrub .va-waveform {
+      display: none;
+    }
+    .va-player__scrub[data-wave] .va-player__rail {
+      visibility: visible;
+    }
+    .va-player__rail {
+      height: 2px;
+      border-radius: 0;
+      background: var(--va-line);
+    }
+    .va-player__speed {
+      min-width: var(--target-min);
+      padding: 0;
+      border: 0;
+      background: none;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    /* The reading scrolls clear of the play bar and the tab bar: the page already pads the tab bar. */
     .dashboard-main:has(> #studio-player:not(.hidden)) {
       padding-bottom: var(--player-strip-h);
     }
   }
 
   /* — Timeline section — */
+  /* Under the transcript the section needs no top padding of its own; the transport follows the
+     time axis 8 px down. */
   .va-timeline {
     display: grid;
     gap: var(--space-4);
-    padding: var(--space-6) 0;
+    padding: var(--space-6) 0 var(--space-2);
+  }
+  .va-transcript:not([hidden]) + .va-timeline {
+    padding-top: 0;
+  }
+  @media (min-width: 640px) {
+    .va-timeline {
+      gap: var(--space-2);
+    }
   }
   .va-section-header__title {
     display: flex;
@@ -216,9 +285,51 @@
   .va-timeline__readout-line[data-state="out"] .va-timeline__readout-status {
     color: var(--status-out-ink);
   }
+  /* The phone's docked timeline: full width above the play bar, its header the window's caption
+     and Phrase/Full, the lanes named inside them, and the readout above the timeline so the finger
+     does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls. */
   @media (max-width: 639px) {
-    .va-timeline {
+    .va-timeline:not([data-docked]) {
       display: none;
+    }
+    .va-timeline[data-docked] {
+      position: fixed;
+      right: 0;
+      bottom: calc(var(--tabbar-h) + var(--player-strip-h) + env(safe-area-inset-bottom));
+      left: 0;
+      z-index: 39;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--gutter) var(--space-1-5);
+      border-top: 1px solid var(--va-line);
+      background: var(--surface-0);
+    }
+    .va-timeline[data-docked] .va-section-header {
+      flex-wrap: nowrap;
+    }
+    .va-timeline[data-docked] #timeline-title {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .va-timeline[data-docked] .va-section-header__title > :not(h2, .va-timeline__caption),
+    .va-timeline[data-docked] .va-section-header__controls .va-btn--icon {
+      display: none;
+    }
+    .va-timeline[data-docked] .va-timeline__caption {
+      margin-left: 0;
+    }
+    .va-timeline[data-docked] .va-timeline__plot {
+      position: static;
+    }
+    .va-timeline[data-docked] #timeline-canvas {
+      touch-action: pan-y;
+    }
+    .va-timeline[data-docked] .va-timeline__readout {
+      top: auto;
+      bottom: calc(100% + var(--space-2));
     }
   }
 }

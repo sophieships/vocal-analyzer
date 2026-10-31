@@ -1,0 +1,57 @@
+// The reading's unit (STUDIO.md, Reading item 1 and Phone reading): the transcript, the timeline
+// and the transport under its lanes. On a phone the transport is the play bar docked on the tab
+// bar, and the timeline docks above it while the transcript is on screen. The fixture report has
+// one phrase; its recording is one second of silence.
+import { expect, test } from './fixtures.mjs';
+import { openFoldReading } from './phone-fold.mjs';
+import { assembleRelease, site } from './releases.mjs';
+
+let server;
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
+test.afterAll(async () => { await server?.close(); });
+
+const bottomOf = (page, id) => page.evaluate(id => document.getElementById(id).getBoundingClientRect().bottom, id);
+const topOf = (page, id) => page.evaluate(id => document.getElementById(id).getBoundingClientRect().top, id);
+const showTranscript = page => page.locator('#transcript-card')
+  .evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+
+test('from 640 px the transcript, the timeline and the transport stack in that order, and a short transcript gives its room to the lanes', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 });
+  const player = page.getByRole('region', { name: 'Player' });
+  // The total is the recording's length once its audio is in.
+  await expect(player.locator('.va-player__total')).toHaveText('0:01');
+  await expect(player.locator('.va-player__of')).toBeHidden();
+  await showTranscript(page);
+  expect(await bottomOf(page, 'transcript-card')).toBeLessThanOrEqual(await topOf(page, 'timeline-container'));
+  expect(await bottomOf(page, 'timeline-container')).toBeLessThanOrEqual(await topOf(page, 'studio-player'));
+  // One row leaves the lanes more than their full 150 + 110 px, so they grow by the most, 1.4:
+  // 20 (the pitch lane's name) + 210 + 36 + 154 + 36 + 28 (words) + 22 (axis).
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(506);
+  expect(await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card')).toBeLessThanOrEqual(800);
+});
+
+test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 763 });
+  const bar = page.getByRole('region', { name: 'Player' });
+  await expect(bar.locator('.va-player__now')).toHaveText('0:00');
+  await expect(bar.locator('.va-player__of')).toBeVisible();
+  await expect(bar.locator('.va-player__total')).toHaveText('0:01');
+  const timeline = page.locator('#timeline-container');
+  await expect(timeline).toBeHidden();
+
+  await showTranscript(page);
+  await expect(timeline).toHaveAttribute('data-docked', '');
+  await expect(timeline).toBeVisible();
+  const [docked, barBox] = [await timeline.boundingBox(), await bar.boundingBox()];
+  expect([Math.round(docked.x), Math.round(docked.width)]).toEqual([0, 390]);
+  expect(Math.round(docked.y + docked.height - barBox.y)).toBe(0);
+  // The compact lanes, 56 and 48 px with 12 px after each, then the words lane and the axis.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(178);
+  // The caption names the window, here the whole 3.4 s take; the title, Explain and the zoom steps
+  // stay off the dock.
+  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole take, 0:03');
+  await expect(timeline.getByRole('heading', { name: 'Timeline' })).not.toBeInViewport();
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(timeline).toBeHidden();
+});

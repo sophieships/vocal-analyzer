@@ -212,16 +212,16 @@ test("the Today's session entry wraps at phone width and 200% text and stays one
 // tab bar. The release's fixture runtime presents a saved report unchanged. Each fit below that
 // overruns is marked failing with its overrun, measured in Chromium, until the layout fits. The
 // 29 Oct 2026 frames put the recording's name, date and length on the page under a Back-only
-// header, which costs the first screen two lines; the transport unit's 44 px play bar gives
-// 25 px back.
+// header, which costs the first screen two lines; the 44 px play bar (it was 69 px) gave 25 px
+// back.
 test.describe('the phone folds', () => {
   let server;
   test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
   test.afterAll(async () => { await server?.close(); });
 
   for (const [name, viewport, overrun] of [
-    ['at 100 %', INSTALLED, 'The third hero scale ends 37 px under the player'],
-    ['at 125 % zoom', INSTALLED_125, 'The second hero scale ends 143 px under the player and the third 272 px'],
+    ['at 100 %', INSTALLED, 'The third hero scale ends 12 px under the player'],
+    ['at 125 % zoom', INSTALLED_125, 'The second hero scale ends 118 px under the player and the third 247 px'],
   ]) {
     test(`the Studio reading installed ${name}: the headline, the provenance and the three hero scales end above the docked player`, async ({ page }) => {
       if (overrun) test.fail(true, overrun);
