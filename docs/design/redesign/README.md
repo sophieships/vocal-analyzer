@@ -9,6 +9,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [LIBRARY.md](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
 | [RECORDINGS-COMPONENTS.md](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from DESIGN-COMPONENTS.md §5) |
 | [STUDIO.md](STUDIO.md) | The reading and compare (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
+| [TRANSCRIPT-EDITING.md](TRANSCRIPT-EDITING.md) | Editing the reading's words: the pencil, the prompt, the Edited chip, Show original and Re-analyze with your words |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3) |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |

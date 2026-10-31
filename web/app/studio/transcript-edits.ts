@@ -7,7 +7,7 @@ import { hasEdit } from './transcript-edit-logic';
 import type { EditHooks, TranscriptRows } from './transcript-rows';
 
 /*
- * Editing the reading's words (STUDIO.md, "Editing the words"): the open recording's edited
+ * Editing the reading's words (TRANSCRIPT-EDITING.md): the open recording's edited
  * transcript, the prompt and the re-analysis it may ask for. The first pencil tap on a recording,
  * or the first after its last re-analysis (which is a new recording), asks once whether the
  * analysis should run again with the person's words. Accepting runs one re-analysis with

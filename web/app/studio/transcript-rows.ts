@@ -18,7 +18,7 @@ import * as T from './transcript-rows-logic';
  * plays from the phrase, a word plays from itself. On a phone the rows flow in the page, the
  * first PHONE_ROWS at first, with "Show all N rows"; from 640 px the list scrolls on its own.
  *
- * Editing the words (STUDIO.md, "Editing the words"): with edit hooks every row has the pencil
+ * Editing the words (TRANSCRIPT-EDITING.md): with edit hooks every row has the pencil
  * "Edit words", which opens that row's words in a box; one row edits at a time. The rows read
  * the person's edited words once there are any, and a row holding a word Whisper did not write
  * there has the "Edited" chip and "Show original", which swaps the row to Whisper's words.

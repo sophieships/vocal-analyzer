@@ -80,6 +80,10 @@ _Avoid_: first-use anchor, measured anchor
 What a saved anchor was stepped for, stored beside it in `target_overrides.pitch.step_context`: the initial anchor, goal fingerprint, goal edges and direction. A retreat stops at its initial anchor.
 _Avoid_: history
 
+**Edited transcript**:
+A recording's words as the person corrected them, kept beside the words Whisper gave, with each word timed against Whisper's and marked when Whisper did not write it there; a re-analysis can run with it in place of Whisper's words.
+_Avoid_: corrected transcript, custom words
+
 ## Interface copy
 
 "Goal band", "This exercise's target", "Saved practice anchor", "Default anchor (180 Hz)", "Live snapshot reference", "Middle half of offsets spans N cents". Docs and tour use the same strings.

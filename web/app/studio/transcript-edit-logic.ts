@@ -2,7 +2,7 @@ import type { TypedWord } from '../application/operations';
 import type { TimedWord } from './transcript-rows-logic';
 
 /*
- * Editing the reading's words (STUDIO.md, "Editing the words"): a row's box holds its words as
+ * Editing the reading's words (TRANSCRIPT-EDITING.md): a row's box holds its words as
  * one line, Done sends the whole transcript with the row's words replaced, and "Show original"
  * and "Was:" read Whisper's words in the row's time span.
  */

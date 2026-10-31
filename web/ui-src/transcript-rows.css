@@ -8,7 +8,7 @@
  * phone the rows flow in the page, six at first, with "Show all N rows". After the words, an
  * edited row has the "Edited" chip and "Show original", and every row of an editable reading the
  * pencil "Edit words"; a row in edit mode is raised and holds its words in a box, "Was:" with
- * Whisper's words, Restore original, Cancel and Done (STUDIO.md, "Editing the words").
+ * Whisper's words, Restore original, Cancel and Done (TRANSCRIPT-EDITING.md).
  */
 @layer components {
   .va-transcript {
