@@ -16,6 +16,11 @@
   .va-recap__numbers:focus {
     outline: none;
   }
+  /* The slots a module may fill take no row while empty. */
+  .va-recap > :empty,
+  .va-recap__numbers > :empty {
+    display: none;
+  }
   /* The exercise picker gives way to the recap; the card starts with the player. */
   .va-practice[data-recap] .va-exercise-picker {
     display: none;
@@ -32,9 +37,10 @@
       display: none;
     }
   }
+  /* On a phone the take's line is the card's title (the 390 frame). */
   .va-recap__take {
-    color: var(--text-2);
-    font: var(--text-label);
+    color: var(--text-1);
+    font: 600 1.0625rem / 1.3 var(--va-font-sans);
   }
   .va-recap__error {
     color: var(--error-ink);
@@ -52,20 +58,26 @@
   }
   .va-take-player {
     display: grid;
-    grid-template-columns: 64px minmax(0, 1fr);
+    grid-template-columns: 48px minmax(0, 1fr);
     gap: var(--space-4);
     align-items: center;
   }
   .va-take-player__play {
     display: grid;
     place-items: center;
-    width: 64px;
-    height: 64px;
+    width: 48px;
+    height: 48px;
     border: 0;
     border-radius: 999px;
     background: var(--accent-fill);
     color: var(--accent-on);
     cursor: pointer;
+  }
+  /* Play is the only filled control until the person rates (decision 11); with the numbers in
+     the page it is a surface circle and Save and analyze is the filled one. */
+  .va-recap:has(.va-recap__numbers) .va-take-player__play {
+    background: var(--surface-2);
+    color: var(--text-1);
   }
   .va-take-player__play:focus-visible {
     outline: 2px solid var(--accent-ink);
@@ -99,6 +111,13 @@
     display: grid;
     gap: var(--space-4);
     justify-items: start;
+  }
+  /* Skip to the numbers is quiet in the decision's sense: 13 px, text.2, flush with the column. */
+  .va-recap__rate > .va-btn--quiet {
+    min-height: 0;
+    padding: 0;
+    color: var(--text-2);
+    font: var(--text-label);
   }
   .va-rating {
     display: grid;
@@ -161,7 +180,7 @@
   /* From 640 px the question and its caption sit at the left and the options beside them. */
   @media (min-width: 640px) {
     .va-rating {
-      grid-template-columns: minmax(0, 17rem) max-content;
+      grid-template-columns: fit-content(28rem) max-content;
       grid-template-areas: "question options" "caption options" ". ends";
       column-gap: var(--space-6);
       max-width: none;
