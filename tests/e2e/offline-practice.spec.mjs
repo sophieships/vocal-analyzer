@@ -43,7 +43,8 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
-    await expect(page.getByText(/ take, 0:0[2-9]$/)).toBeVisible();
+    // The take's line is in the card on a phone and in the transport from 640 px; one of them shows.
+    await expect(page.getByText(/ take, 0:0[2-9]$/).locator('visible=true')).toBeVisible();
   } finally {
     await server.close();
   }
