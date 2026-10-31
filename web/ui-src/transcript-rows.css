@@ -186,9 +186,42 @@
       max-height: calc((var(--transcript-rows, 7) + var(--transcript-cut, 0.5)) * 56px + var(--transcript-rows, 7) * var(--space-1));
       overflow-y: auto;
       overscroll-behavior: contain;
+      container: transcript-rows / inline-size;
     }
     .va-transcript__all {
       display: none;
+    }
+    /* In a transcript narrower than the frames' 900 px row (the reading at 1280 px), the chip
+       and Show original go under an edited row's words, which keep the column's width; the
+       pencil keeps the row's right edge. */
+    @container transcript-rows (max-width: 50rem) {
+      .va-trow:has(.va-trow__swap) {
+        grid-template-columns: 6.25rem 7rem auto minmax(0, 1fr) auto;
+        grid-template-areas: "time share words words edit" "time share chip swap edit";
+        row-gap: var(--space-1);
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__aside {
+        display: contents;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__time {
+        grid-area: time;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__share {
+        grid-area: share;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__words {
+        grid-area: words;
+      }
+      .va-trow:has(.va-trow__swap) .va-chip {
+        grid-area: chip;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__swap {
+        grid-area: swap;
+        justify-self: start;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__edit {
+        grid-area: edit;
+      }
     }
   }
   @media (max-width: 639px) {
