@@ -22,10 +22,12 @@ from typing import Any, cast
 
 from vocal_analyzer import config as config_file
 from vocal_analyzer.config import UserConfig, load_config, save_config
+from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.speaker import sanitize_name
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.backup_archive import Archive, ArchiveError, copy_artifact
+from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -76,6 +78,7 @@ class _Recording:
     artifact: str | None
     suffix: str
     speaker: SessionEmbedding | None = None
+    edited: EditedTranscript | None = None
 
 
 @dataclass
@@ -150,6 +153,12 @@ def _session(archive: Archive, row: object) -> _Recording:
             AnalysisResult.from_dict(result["analysis"])
     except (KeyError, TypeError, ValueError) as exc:
         raise _bad(f"Session {job_id} in the backup has an unreadable result.") from exc
+    try:
+        edited = None if row.get("editedTranscript") is None else EditedTranscript.from_dict(
+            row["editedTranscript"]
+        )
+    except ValueError as exc:
+        raise _bad(f"Session {job_id} in the backup has an unreadable edited transcript.") from exc
     job = Job(
         id=job_id,
         kind="analyze",
@@ -164,8 +173,8 @@ def _session(archive: Archive, row: object) -> _Recording:
         filename=filename,
     )
     if not isinstance(artifact, str):
-        return _Recording(job, None, "")
-    return _Recording(job, artifact, _suffix(archive, artifact, filename))
+        return _Recording(job, None, "", edited=edited)
+    return _Recording(job, artifact, _suffix(archive, artifact, filename), edited=edited)
 
 
 def _unfinished(archive: Archive, row: object, now: str) -> _Recording:
@@ -309,6 +318,8 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
             copy_artifact(plan.archive, item.artifact, audio)
         if item.speaker is not None:
             save_session_embedding(store.session_embedding_path(job.id), item.speaker)
+        if item.edited is not None:
+            save_edited_transcript(store, job.id, item.edited)
     add_restored_practice_records(plan.practice)
     for row in plan.references:
         vector: SessionEmbedding = row["speaker"]

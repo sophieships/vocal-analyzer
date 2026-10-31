@@ -40,6 +40,8 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
             "recordId": "rec-1",
             "audio": 1000,
             "median": 200,
+            # The seeded edit of Whisper's "hello" (0.0-0.8 s), split by character count.
+            "edited": [["hi", 0.0, 0.229, True], ["there", 0.229, 0.8, True]],
         }
     ]
     # A failed analysis keeps its error and its recording.

@@ -15,6 +15,7 @@ async function main(): Promise<void> {
       id, label: row.session.label, has_audio: row.session.has_audio, has_analysis: summaries.get(id)?.has_analysis ?? null, recordId: row.recordId ?? null,
       audio: row.audioId ? (await target.store.sessionAudio(id)).size : null,
       median: row.session.result?.analysis.pitch?.median ?? null,
+      edited: row.editedTranscript?.words.map(word => [word.text, word.start, word.end, word.changed]) ?? null,
     });
   }
   const jobs = [];
