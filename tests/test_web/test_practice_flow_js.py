@@ -228,12 +228,13 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
     assert any("free practice only until it loads" in w for w in case["warnings"])
 
 
-def test_the_rail_describes_the_selected_exercise(flow) -> None:
+def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> None:
     case = flow["rail_describes_the_selected_exercise"]
     assert case["free"] == {
         "title": "Free practice",
         "copy": "Speak naturally inside your band. No script, no set exercise.",
         "cueShown": False,
+        "copyInPicker": True,
     }
     assert case["picked"] == {
         "title": "Phrase, read a line",
