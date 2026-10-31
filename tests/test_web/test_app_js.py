@@ -53,8 +53,8 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             ],
         ]
     ]
-    # A reading without a transcript hands the view nothing to render; the view hides its card.
-    assert result["transcriptSetDataArgs"] == [None]
+    # The view takes the whole report and hides its section when the report has no transcript.
+    assert [args["transcript"] for args in result["transcriptSetDataArgs"]] == [None]
 
 
 @pytest.mark.requires_node
@@ -163,7 +163,6 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           }},
         }};
         const studio = window.VocalAnalyzerStudio;
-        const phraseCards = {{render() {{}}, clear() {{}}}};
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
         const playerHost = elements['studio-player'];

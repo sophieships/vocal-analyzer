@@ -40,6 +40,7 @@
 @import "./editability.css";
 @import "./studio-reading.css";
 @import "./studio-player.css";
+@import "./transcript-rows.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";

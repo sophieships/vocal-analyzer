@@ -5,7 +5,7 @@
 // - the page does not scroll sideways;
 // - no button or segment cuts off its label.
 // The library holds three recordings; the third has a transcript whose word "Author" is a
-// 90-letter Georgian token, which the transcript and the phrase card's note both show.
+// 90-letter Georgian token, which the transcript rows show.
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
 import { SPEECH_REPORT, backupFile, importBackup, openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
@@ -134,8 +134,7 @@ test.describe('text fits on every route', () => {
         await expect(loaded).toBeVisible();
         await page.getByRole('button', { name: 'Show everything' }).click();
         await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
-        await expect(page.locator('.va-transcript__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
-        await expect(page.locator('.va-phrase__note').filter({ hasText: LONG_TOKEN })).toBeVisible();
+        await expect(page.locator('.va-trow__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
       },
     },
     {
@@ -167,7 +166,7 @@ test.describe('text fits on every route', () => {
           await page.evaluate(() => { localStorage.setItem('va-theme', 'dark'); });
           await page.reload();
           await importBackup(page, server.url, libraryBackup());
-          // The profile gives the report its pitch band, which the phrase cards need.
+          // The profile gives the report its pitch band, which the transcript rows read against.
           await chooseFeminineReference(page);
           await route.open(page);
           expect(await textFitProblems(page), `${route.name} at ${width} px`).toEqual([]);

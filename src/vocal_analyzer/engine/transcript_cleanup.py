@@ -25,7 +25,7 @@ COMPRESSION_RATIO_THRESHOLD: Final = 2.4
 LOGPROB_THRESHOLD: Final = -1.0
 NO_SPEECH_THRESHOLD: Final = 0.6
 
-# A voiced gap longer than this splits two stretches, as it splits two phrase cards.
+# A voiced gap longer than this splits two stretches, as it splits two transcript rows.
 NON_SPEECH_GAP_SECONDS: Final = 1.0
 # Shorter wordless stretches (a breathy "mm", a held vowel between sentences) are not marked.
 NON_SPEECH_MIN_SECONDS: Final = 2.0

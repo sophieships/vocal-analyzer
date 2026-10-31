@@ -88,7 +88,7 @@ so the tests choose the theme as the theme toggle stores it.
 
 `text-fit.spec.mjs` (#1182) opens Progress, the Recordings library, a reading, Practice and Settings
 at 390, 1280 and 1920 px in the dark theme, after importing three recordings whose newest has a
-90-letter Georgian word in its transcript, which the phrase card's note quotes. On each page no
+90-letter Georgian word in its transcript, which the transcript rows show. On each page no
 word may break across lines when it fits on one line of its column, no segmented option may wrap
 its label when the whole label fits on one line of its column, the page must not scroll sideways,
 and no button's label may reach past its box. The column is the nearest block around the

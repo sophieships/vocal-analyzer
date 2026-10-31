@@ -1,0 +1,149 @@
+/*
+ * The reading's transcript rows (docs/design/redesign/STUDIO.md, Reading item 5;
+ * DESIGN-COMPONENTS.md §5, Transcript row), built by web/app/studio/transcript-rows.ts: the
+ * section header with its count caption, then a row per phrase: its time range, its share inside
+ * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
+ * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2.
+ * From 640 px the list is a window of seven rows that scrolls on its own; on a phone the rows
+ * flow in the page, six at first, with "Show all N rows".
+ */
+@layer components {
+  .va-transcript {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) 0;
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-transcript__rows {
+    position: relative;
+    display: grid;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .va-trow {
+    display: grid;
+    grid-template-columns: 6.5rem 7.5rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+  }
+  .va-trow.is-playing {
+    background: var(--surface-1);
+  }
+  /* The time plays from the phrase; its hit area reaches 44 px inside the row. */
+  .va-trow__time {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: var(--va-radius-xs);
+    background: none;
+    color: var(--text-2);
+    font: var(--text-caption);
+    font-variant-numeric: var(--font-numeric);
+    text-align: left;
+    cursor: pointer;
+  }
+  .va-trow__time::after {
+    content: "";
+    position: absolute;
+    inset: calc((1.45em - var(--target-min)) / 2) 0;
+  }
+  .va-trow__time:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow__share {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .va-trow__pct {
+    color: var(--text-1);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-trow__bar {
+    display: block;
+    width: 72px;
+    height: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--text-1);
+    overflow: hidden;
+  }
+  .va-trow__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--status-in-ink);
+  }
+  /* A word with no break opportunity, longer than the column, wraps inside the column. */
+  .va-trow__words {
+    margin: 0;
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .va-trow__words--none {
+    color: var(--text-2);
+  }
+  .va-trow__word {
+    border-radius: var(--va-radius-xs);
+    cursor: pointer;
+  }
+  .va-trow__word.is-outside {
+    color: var(--status-out-ink);
+    font-weight: 600;
+  }
+  .va-trow__word.is-current {
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0 var(--space-1);
+    background: var(--surface-2);
+    box-decoration-break: clone;
+  }
+  .va-transcript__all {
+    justify-self: start;
+  }
+  @media (min-width: 640px) {
+    /* The window: seven rows and their gaps; more scroll inside it, never the page. */
+    .va-transcript__rows {
+      max-height: calc(7 * 56px + 6 * var(--space-1));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .va-transcript__all {
+      display: none;
+    }
+  }
+  @media (max-width: 639px) {
+    .va-trow {
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-areas: "time share ." "words words words";
+      row-gap: var(--space-1);
+      column-gap: var(--space-3);
+      min-height: 70px;
+      padding: var(--space-3);
+    }
+    .va-trow__time {
+      grid-area: time;
+    }
+    .va-trow__share {
+      grid-area: share;
+      grid-auto-flow: column;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .va-trow__bar {
+      width: 24px;
+    }
+    .va-trow__words {
+      grid-area: words;
+    }
+    .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
+      display: none;
+    }
+  }
+}

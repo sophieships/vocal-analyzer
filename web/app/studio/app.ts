@@ -1,4 +1,4 @@
-import {SyncTranscript} from './transcript';
+import {TranscriptRows} from './transcript-rows';
 import {AudioController} from './audio';
 import {bindTransportKeys} from './transport-keys';
 import {TimelineRenderer} from './timeline';
@@ -6,7 +6,6 @@ import {renderTimelineHead} from './timeline-head';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
-import * as phraseCards from './phrase-consistency';
 import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
 import {openRecordingMenu, recordingOf} from './reading';
@@ -98,7 +97,7 @@ window.addEventListener('pagehide', event => {
   }
 });
 const timeline = new TimelineRenderer(element<HTMLCanvasElement>('timeline-canvas'));
-const transcript = new SyncTranscript(element<HTMLElement>('transcript-card'));
+const transcript = new TranscriptRows(element<HTMLElement>('transcript-card'));
 
 let currentJobId: string | null = null;
 let currentSessionId: string | null = null;
@@ -385,17 +384,10 @@ export async function renderResultPayload(result: AnalysisReport) {
   }
 
   try {
-    transcript.setData(result.transcript);
+    transcript.setData(result);
   } catch (err) {
     transcript.clear();
     renderWarnings.push('Transcript unavailable: ' + errorMessage(err));
-  }
-
-  try {
-    phraseCards.render(result);
-  } catch (err) {
-    phraseCards.clear();
-    renderWarnings.push('Phrase cards unavailable: ' + errorMessage(err));
   }
 
   syncTime();
@@ -614,7 +606,6 @@ function hideResults() {
   reportStandIn.show(null);
   transport.setReanalyze(false);
   studio.clear();
-  phraseCards.clear();
   transcript.clear();
 }
 
