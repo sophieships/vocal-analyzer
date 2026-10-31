@@ -60,6 +60,7 @@ var state: PracticeState = {
   dispersionSamples: [],
   trace: [],
   resonanceTrace: [],
+  takeTrace: [],
   live: null,
   heldJobId: null,
   startMs: 0,

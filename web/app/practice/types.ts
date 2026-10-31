@@ -50,6 +50,8 @@ export interface PracticeState {
   libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>; resonanceTrace: Array<number | null>;
+  /** The whole take's scored pitch, one slot per packet with null for a gap, for the recap's lane. */
+  takeTrace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
   heldJobId: string | null; startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */

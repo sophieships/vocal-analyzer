@@ -90,6 +90,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
   state.trace.push(scoredPitchF0);
   if (state.trace.length > TRACE_LEN) state.trace.shift();
+  state.takeTrace.push(scoredPitchF0);
   var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.

@@ -91,6 +91,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.dispersionSamples = [];
   state.trace = [];
   state.resonanceTrace = [];
+  state.takeTrace = [];
   state.heldJobId = null;
   state.startMs = 0;
   state.voiceStartMs = 0;
