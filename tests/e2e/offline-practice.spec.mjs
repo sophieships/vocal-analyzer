@@ -16,7 +16,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     // The first take installs the runtime package. It records past one second whatever the
     // runner's load, so it is always kept and then discarded.
     await startPracticeTake(page);
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();
@@ -37,7 +37,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     const start = page.getByRole('button', { name: 'Start' });
     await expect(start).toBeEnabled();
     await start.click();
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // A take shorter than one second of audio is not kept.
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop' }).click();

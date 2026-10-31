@@ -14,6 +14,7 @@ import { registry } from './registry';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
+import { syncTransportStatus } from './transport-status';
 import type { PracticeUI } from './types';
 
 export function showRecap(surface: PracticeSurface) {
@@ -61,13 +62,16 @@ export function syncTransport(surface: PracticeSurface) {
     ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
+  syncTransportStatus(surface);
   registry.call('onTransportSync', state);
 }
 
 // The circle reads Try again after the browser refused the microphone or a take heard no voice
-// (the Design System's Action circle), in the transport at every width.
+// (the Design System's Action circle), in the transport at every width; the microphone's problem
+// comes and goes with it, so the transport's ends say so.
 export function setStartLabel(surface: PracticeSurface, label: 'Start' | 'Try again') {
   surface.ui.transport.setIdleLabel(label);
+  syncTransportStatus(surface);
 }
 
 // Wipe one take's story off the session panel: tallies, samples, trace, and
@@ -159,7 +163,6 @@ export function stop(surface: PracticeSurface) {
   // Freeze the session length at the click, not after the server round
   // trip, so the recap doesn't inflate by the teardown latency.
   state.stoppedAtMs = Date.now();
-  surface.setStatus("Finishing…");
   state.client.stop();
 }
 
@@ -201,7 +204,8 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
   if (!state.lastSummary) registry.call('onReset', state);
   syncTransport(surface);
   renderSessionPlan(state, ui);
-  surface.setStatus(msg || "Ready");
+  // syncTransport wrote Ready's own caption; a message replaces it until the next state change.
+  if (msg && msg !== "Ready") surface.setStatus(msg);
 }
 
 // Delete a held take's WAV/job. On failure the job lingers until the

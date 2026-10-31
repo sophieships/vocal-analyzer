@@ -1,7 +1,7 @@
 /*
  * The practice cockpit's body, one column: the stage (the take's notices, the guided session's
  * header, the exercise picker, which stays through the recap, then the gauge panel, the
- * microphone's recovery page or the recap, the status and sequence row, the saved note), then the
+ * microphone's recovery page or the recap, the sequence row, the saved note), then the
  * session context and the blocks the exercise modules add (slots.asideFooter).
  */
 import { el } from '../shared/dom-helpers';
@@ -18,7 +18,7 @@ function buildExtras(surface: PracticeSurface) {
 
 export function buildHero(surface: PracticeSurface) {
   const { ui } = surface;
-  ui.takeRow = el("div", { class: "va-practice__take", children: [ui.status] });
+  ui.takeRow = el("div", { class: "va-practice__take" });
   return el("section", { class: "va-practice__body", attrs: { "data-block": "ring" }, children: [
     el("div", { class: "va-practice__stage", children: [ui.noticeSlot, ui.sessionBlock, ui.exercisePicker, ui.gaugePanel, surface.microphone.recovery, ui.takeRow, ui.recapPanel, ui.savedNote] }),
     buildExtras(surface),

@@ -66,8 +66,9 @@ export interface PracticeState {
 }
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
+  /** The transport's caption, where the take's messages show (practice.ts setStatus). */
   status: HTMLParagraphElement;
-  /** The transport: the time, the time inside the band, the start and stop circle and the level. */
+  /** The transport: the state or the time, the start and stop circle, the level and Settings. */
   transport: ReturnType<typeof transport>;
   /** The Running header's content: the exercise and the feedback chip. */
   runningHeader: ReturnType<typeof runningHeader>;
@@ -76,7 +77,7 @@ export interface PracticeUI {
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
   exercisePicker: HTMLDivElement;
-  /** The status line and the sequence controls under the gauge. */
+  /** The sequence controls under the gauge. */
   takeRow: HTMLDivElement;
   /** Glance's caption above the dimmed gauge. */
   glanceCaption: HTMLParagraphElement;

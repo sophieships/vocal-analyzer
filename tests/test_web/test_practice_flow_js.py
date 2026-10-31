@@ -76,19 +76,20 @@ def test_a_double_tap_on_start_does_not_stop_the_take(flow) -> None:
     click stops the take."""
     case = flow["double_tap_on_start"]
     assert case["afterSecondTap"]["stops"] == 0
-    assert case["afterSecondTap"]["status"] == "Listening…"
+    assert case["afterSecondTap"]["status"] == "The clock starts when you speak."
     assert case["afterSecondTap"]["stopDisabled"] is False
     assert case["laterStops"] == 1
 
 
 def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
-    """Pre-start transport hints show in the status line; once the take runs,
-    the client's Studio-preview wording no longer replaces "Listening…". The
-    transport reads as running only once the take starts."""
+    """Pre-start transport hints show in the transport's caption; once the take
+    runs, the client's Studio-preview wording no longer replaces "The clock
+    starts when you speak.". The transport reads as running only once the take
+    starts."""
     case = flow["startup_window"]
     assert case["preAckStatus"] == "Requesting microphone permission…"
-    assert case["running"]["status"] == "Listening…"
-    assert case["statusAfterClientHint"] == "Listening…"
+    assert case["running"]["status"] == "The clock starts when you speak."
+    assert case["statusAfterClientHint"] == "The clock starts when you speak."
     assert case["idle"]["transportRunning"] is False
     assert case["starting"]["transportRunning"] is False
     assert case["running"]["transportRunning"] is True
@@ -170,7 +171,7 @@ def test_leaving_during_startup_cancels_on_every_terminal(flow) -> None:
     job is deleted."""
     for name, case in flow["leave_during_startup_cancels"].items():
         assert case["stops"] == 1, name
-        assert case["afterAck"]["status"] != "Listening…", name
+        assert case["afterAck"]["status"] != "The clock starts when you speak.", name
         assert case["afterAck"]["stopDisabled"] is True, name
         after = case["after"]
         assert after["status"] == "Practice take cancelled.", name
@@ -186,7 +187,7 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
     its Stop still reaches its own client."""
     case = flow["stale_client_cannot_reset_a_newer_take"]
     after = case["afterStale"]
-    assert after["status"] == "Listening…"
+    assert after["status"] == "The clock starts when you speak."
     assert after["stopDisabled"] is False
     assert after["recapShown"] is False
     assert case["deletes"] == []

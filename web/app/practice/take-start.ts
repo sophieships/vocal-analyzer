@@ -150,7 +150,7 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== startup.client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); void surface.microphone.refresh();
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; void surface.microphone.refresh();
       // The gauges wait for a voice: the empty plot with its edges, no number yet.
       state.gauges.forEach(g => g.renderIdle(true));
     },

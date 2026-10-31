@@ -60,10 +60,10 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     // After the download Practice is Ready again: the microphone waits for the next Start.
     await expect(page.locator('.va-notice').filter({ hasText: 'Downloading the analyzer' })).toHaveCount(0);
     expect(runtimeRequests.list().filter(path => path !== release.runtimeManifestUrl)).not.toEqual([]);
-    await expect(page.getByText('Listening…')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Start', exact: true }).click();
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect(sheet).toHaveCount(0);
   } finally {
     await server.close();

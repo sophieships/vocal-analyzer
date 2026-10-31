@@ -66,7 +66,7 @@ export function createMicrophone(host: {
   // The native select lies over the name, as the exercise picker's does, once there is a choice.
   const choice = el('select', { class: 'va-mic__select', attrs: { 'aria-label': 'Microphone', hidden: '' }, on: { change: () => {
     writeViewState(DEVICE_KEY, choice.value);
-    setText(name, choice.selectedOptions[0]?.textContent ?? 'Microphone');
+    setName(choice.selectedOptions[0]?.textContent ?? null);
     if (listening) { quiet(); follow(wantLevel); }
   } } });
   const fill = el('span', { class: 'va-mic__fill' });
@@ -82,6 +82,20 @@ export function createMicrophone(host: {
   let opening = 0;
   let waiting: HTMLElement | null = null;
   let problemOpener: HTMLElement | null = null;
+  // The chosen input's name once the browser shares it, the idle level while it runs, and who hears of them.
+  let deviceName: string | null = null;
+  let idleLevel: number | null = null;
+  const watchers: Array<{ name(): void; level(value: number | null): void }> = [];
+  function showLevel(value: number | null) {
+    idleLevel = value;
+    fill.style.width = Math.round((value ?? 0) * 100) + '%';
+    watchers.forEach(watcher => watcher.level(value));
+  }
+  function setName(text: string | null) {
+    deviceName = text;
+    setText(name, text ?? (host.main.dataset.micProblem === 'missing' ? 'No microphone' : 'Microphone'));
+    watchers.forEach(watcher => watcher.name());
+  }
 
   // Names and lists the inputs; names come only once the site may use the microphone.
   function refresh() {
@@ -95,9 +109,9 @@ export function createMicrophone(host: {
       choice.replaceChildren(...inputs.map(device => el('option', { text: device.label.replace(/^Default - /, ''), attrs: { value: device.deviceId } })));
       if (used) choice.value = used.deviceId;
       choice.hidden = inputs.length < 2;
-      setText(name, used ? choice.selectedOptions[0].textContent! : host.main.dataset.micProblem === 'missing' ? 'No microphone' : 'Microphone');
+      setName(used ? choice.selectedOptions[0].textContent! : null);
       follow(wantLevel);
-    }, () => setText(name, 'Microphone'));
+    }, () => setName(null));
   }
 
   function deviceId() { return granted && choice.value ? choice.value : undefined; }
@@ -114,18 +128,20 @@ export function createMicrophone(host: {
     openMicrophone(deviceId()).then(stream => {
       if (token !== opening || !wantLevel) { stream.getTracks().forEach(track => track.stop()); return; }
       opening = 0;
-      listening = followLevel(stream, value => { fill.style.width = Math.round(value * 100) + '%'; });
+      showLevel(0);
+      listening = followLevel(stream, showLevel);
     }, error => {
       if (token === opening) opening = 0;
       console.warn('The idle microphone level could not start.', error);
       level.hidden = true;
+      showLevel(null);
     });
   }
   function quiet() {
     opening = 0;
     listening?.();
     listening = null;
-    fill.style.width = '0%';
+    if (idleLevel !== null) showLevel(null);
   }
 
   // The one-time explainer before the browser's prompt. Resolves true for Allow microphone.
@@ -164,7 +180,7 @@ export function createMicrophone(host: {
     parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#recordings' } }));
     recovery.replaceChildren(...parts);
     host.main.dataset.micProblem = problem;
-    if (!denied) setText(name, 'No microphone');
+    if (!denied) setName(null);
     host.setStartLabel('Try again');
     warning.focus();
   }
@@ -174,6 +190,7 @@ export function createMicrophone(host: {
     delete host.main.dataset.micProblem;
     recovery.replaceChildren();
     host.setStartLabel('Start');
+    setName(deviceName);
     if (problemOpener?.isConnected) problemOpener.focus();
     problemOpener = null;
   }
@@ -203,6 +220,12 @@ export function createMicrophone(host: {
     deviceId,
     follow,
     showProblem,
+    /** The chosen input's name once the browser shares names; null before. */
+    name: () => deviceName,
+    /** The idle level, 0 to 1, while it runs; null while it is off. */
+    level: () => idleLevel,
+    /** Hears of a new input name and of each idle level (null when the level stops). */
+    watch(watcher: { name(): void; level(value: number | null): void }) { watchers.push(watcher); },
     /**
      * Resolves true when a take may open the microphone: the site may use it, or the browser just
      * allowed it after the explainer. A block or a missing microphone shows the recovery page.

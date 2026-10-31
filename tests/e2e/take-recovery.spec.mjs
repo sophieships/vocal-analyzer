@@ -17,8 +17,8 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
-    await startAfterRuntimeDownload(page, page.getByText('Listening…'));
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // The crash loses audio the log has not written yet.
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     const devtools = await context.newCDPSession(page);

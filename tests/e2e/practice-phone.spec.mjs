@@ -51,7 +51,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(start).toBeEnabled();
   await start.click();
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeEnabled();
   await expect(transportButtons(page)).toHaveCount(1);

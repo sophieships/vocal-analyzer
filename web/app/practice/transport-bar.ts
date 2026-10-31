@@ -1,12 +1,12 @@
 /*
  * The transport and the controls around it (PRACTICE.md decisions 7, 8, 12 and 13): the
- * transport's Start/Stop circle, the Running header, the exercise picker
- * with the guided session's entry, the session header, the status line and the take's sequence
- * controls.
+ * transport's Start/Stop circle and Settings button, the Running header, the exercise picker
+ * with the guided session's entry, the session header and the take's sequence controls.
  */
 import { button } from '../components/button';
 import { icon } from '../components/icons';
 import { transport } from '../components/transport';
+import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { FEEDBACK_CHOICES } from './feedback-fading';
@@ -17,21 +17,35 @@ import { blindForStageChip, openSessionSheet } from './session-sheet';
 import type { PracticeSurface } from './surface';
 import { start } from './take-start';
 import { segmentAction, stop } from './transport';
+import { syncTransportStatus } from './transport-status';
+
+// The transport's Settings button: the gear and the word, named "Take settings"; on a phone the
+// word sits under the gear's 44 px square (practice-transport.css).
+function settingsButton() {
+  return el("button", { class: "va-btn va-btn--secondary va-btn--dense", attrs: { type: "button", "aria-label": "Take settings", hidden: "" }, children: [
+    el("span", { class: "va-transport__gear", children: [icon("settings", 20)] }), el("span", { text: "Settings" }),
+  ] });
+}
 
 export function buildTransportControls(surface: PracticeSurface) {
   const { state, ui } = surface;
   // One circle starts and stops a take. When the server acknowledges quickly, the second click
   // of a double click on Start lands on Stop, so Stop ignores a click whose detail (the click
   // count) says it ended a double click.
-  ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", onPress: function (e) {
+  ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", settings: settingsButton(), onPress: function (e) {
     if (!state.running) start(surface);
     else if (e.detail < 2) stop(surface);
   } });
   ui.transportBtn = ui.transport.button;
+  // The take's messages go to the transport's caption; the microphone's name and idle level to its right end.
+  ui.status = ui.transport.caption;
+  surface.microphone.watch({ name: () => syncTransportStatus(surface), level: value => {
+    if (!state.running && !state.starting && !state.finishing && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
+  } });
+  phoneLayout?.addEventListener("change", () => syncTransportStatus(surface));
   // While a take runs the exercise is a label (it cannot change mid-take) and feedback is a chip.
   ui.feedbackChip = choiceChip({ title: "Feedback", options: FEEDBACK_CHOICES, value: "guide", onChange: surface.fading.setFeedbackMode });
   ui.runningHeader = runningHeader(ui.feedbackChip);
-  ui.status = el("p", { class: "va-practice__status", attrs: { role: "status" }, text: "Ready" });
   ui.storageNotice = el("p", { class: "va-practice__status", attrs: { role: "status", hidden: "" } });
   ui.exerciseSelect = el("select", { class: "va-exercise-picker__select", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
     // The select is disabled from the Start click to the take's end, so a change during a take
@@ -85,7 +99,7 @@ export function buildSessionControls(surface: PracticeSurface) {
   ] });
 }
 
-// Previous, Next and Finish step a sequenced take; they sit with the status under the gauge.
+// Previous, Next and Finish step a sequenced take; they sit under the gauge.
 export function buildSequenceControls(surface: PracticeSurface) {
   const segments = el('div', { class: 'va-practice__sequence', attrs: { 'aria-label': 'Sequence controls' } });
   for (const [action, label] of [['previous', 'Previous'], ['next', 'Next'], ['finish', 'Finish']] as const) {

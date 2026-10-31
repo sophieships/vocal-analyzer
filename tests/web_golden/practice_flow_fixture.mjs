@@ -308,9 +308,13 @@ export function snapshot(ctx) {
     startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
     stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
     selectDisabled: ui.exerciseSelect.disabled,
-    // The transport while a take runs: its time and, in Guide, the time inside the band.
+    // The transport: its state's title until the voice starts, then its time and, in Guide, the
+    // time inside the band. A hidden part reads null.
     transportRunning: ui.transport.root.hasAttribute("data-running"),
-    transportTime: text(ui.transport.root.querySelector(".va-transport__time")),
+    transportTitle: ui.transport.root.querySelector(".va-transport__title").hidden
+      ? null : text(ui.transport.root.querySelector(".va-transport__title")),
+    transportTime: ui.transport.root.querySelector(".va-transport__time").hidden
+      ? null : text(ui.transport.root.querySelector(".va-transport__time")),
     inBand: ui.transport.root.querySelector(".va-transport__band").hidden
       ? null : text(ui.transport.root.querySelector(".va-transport__band")),
     recapShown: shown(ui.recapPanel),

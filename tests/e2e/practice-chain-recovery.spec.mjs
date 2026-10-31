@@ -61,7 +61,7 @@ async function startChainTake(page, pin) {
   await expect(start).toBeEnabled();
   await start.click();
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
 }

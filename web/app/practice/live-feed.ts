@@ -12,6 +12,7 @@ import { renderSessionHeader } from './session-ladder';
 import type { LiveReadouts, PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
+import { syncTransportStatus } from './transport-status';
 import type { PracticeState } from './types';
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
@@ -99,7 +100,10 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   if (voiced) {
     state.voicedS += frameS;
     // The transport's clock starts at the first voiced frame (PRACTICE.md decision 8).
-    if (!state.voiceStartMs) state.voiceStartMs = nowMs;
+    if (!state.voiceStartMs) {
+      state.voiceStartMs = nowMs;
+      syncTransportStatus(surface); // Listening becomes Recording
+    }
   }
   state.audioS += frameS;
   if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
@@ -173,7 +177,7 @@ export function renderLive(surface: PracticeSurface) {
   var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
   var elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
-    elapsedS: elapsedS,
+    elapsedS: state.voiceStartMs ? elapsedS : null,
     inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
     level: live.level,
   });

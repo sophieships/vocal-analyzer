@@ -80,7 +80,7 @@ for (const size of [100, 125, 200]) {
       const start = page.getByRole('button', { name: 'Start', exact: true });
       await start.click();
       await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
-      await expect(page.getByText('Listening…')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
       await page.evaluate(() => window.scrollTo(0, 0));
       await expectTogether(page);
       await page.getByRole('button', { name: 'Stop', exact: true }).click();

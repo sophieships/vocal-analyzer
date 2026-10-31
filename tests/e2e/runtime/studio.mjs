@@ -95,7 +95,7 @@ export async function expectPlayback(page) {
 // full analysis is ready. Needs a browser with a fake microphone.
 export async function savePracticeTake(page) {
   await startPracticeTake(page);
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   // A take shorter than one second of audio is not kept; wait for three seconds of it. The hidden
   // Studio view can show a matching duration of an analyzed recording, so only shown text counts.
   await expect(page.getByText(/^0:0[3-9]$/).filter({ visible: true }).first()).toBeVisible();

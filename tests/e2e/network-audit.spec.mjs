@@ -40,7 +40,7 @@ test('upload, a Practice take, backup export and reload request only static file
 
     // Recording: a Practice take from the fake microphone, kept in the browser store on Stop.
     await startPracticeTake(page);
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();

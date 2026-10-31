@@ -43,7 +43,7 @@ test.describe('phone layout of every route', () => {
     const start = page.getByRole('button', { name: 'Start', exact: true });
     await expect(start).toBeEnabled();
     await start.click();
-    const listening = page.getByText('Listening…');
+    const listening = page.getByRole('button', { name: 'Stop', exact: true });
     await startAfterRuntimeDownload(page, listening);
     await expect(listening).toBeVisible();
   }

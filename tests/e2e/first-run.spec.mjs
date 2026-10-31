@@ -55,7 +55,7 @@ test('a new profile chooses its starting point in four steps and opens Practice 
   await expect(page.locator('.va-first-run')).toHaveCount(0);
   await expect(page.locator('body > nav.va-tabbar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Start', exact: true }).first()).toBeEnabled();
-  await expect(page.getByText('Listening…')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toHaveCount(0);
 
   // The choice saved: a reload opens Practice, and Settings shows the profile chosen.
   await page.reload();

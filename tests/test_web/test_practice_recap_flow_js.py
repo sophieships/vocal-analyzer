@@ -178,7 +178,8 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False
-    assert saved["transportTime"] == ""
+    assert saved["transportTime"] is None
+    assert saved["transportTitle"] == "Ready"
 
 
 def test_save_and_discard_lock_together_while_a_save_is_in_flight(flow) -> None:
@@ -220,7 +221,7 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
     browser = flow["save_follows_analysis"]["browser"]
     assert browser["waiting"] == "Requesting microphone…" + wait
     assert browser["clientHint"] == "Requesting microphone..." + wait
-    assert browser["started"] == "Listening…"
+    assert browser["started"] == "The clock starts when you speak."
     assert browser["afterDoneStart"] == "Requesting microphone…"
     assert flow["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
     native = flow["save_follows_analysis"]["http"]
@@ -326,7 +327,8 @@ def test_discard_deletes_the_held_take_and_clears_the_panel(flow) -> None:
     assert after["recapShown"] is False
     assert after["gaugesShown"] is True
     assert after["startDisabled"] is False
-    assert after["transportTime"] == ""
+    assert after["transportTime"] is None
+    assert after["transportTitle"] == "Ready"
 
 
 def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> None:
