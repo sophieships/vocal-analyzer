@@ -272,8 +272,12 @@ export class TranscriptRows {
     this._focusPencil(start);
   }
 
+  // Focus goes back to the row's pencil, and the row comes into view whole: on a phone the docked
+  // timeline returns over the lower half of the screen (the page's scroll padding covers it).
   _focusPencil(time: number) {
-    this._rowAt(time)?.node.querySelector<HTMLElement>('.va-trow__edit')?.focus();
+    const view = this._rowAt(time);
+    view?.node.querySelector<HTMLElement>('.va-trow__edit')?.focus({ preventScroll: true });
+    view?.node.scrollIntoView?.({ block: 'nearest' }); // jsdom has none
   }
 
   _expand() {

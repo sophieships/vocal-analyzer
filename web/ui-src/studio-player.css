@@ -302,6 +302,11 @@
       border-top: 1px solid var(--va-line);
       background: var(--surface-0);
     }
+    /* What the page scrolls into view (a stored transcript row, keyboard focus) stops above the
+       docked timeline, which covers the lower half of the screen. */
+    html:has(.va-timeline[data-docked]):not(:has(.va-trow.is-editing)) {
+      scroll-padding-bottom: 50vh;
+    }
     .va-timeline[data-docked] .va-section-header {
       flex-wrap: nowrap;
     }
