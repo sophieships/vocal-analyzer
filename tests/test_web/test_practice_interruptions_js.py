@@ -82,33 +82,45 @@ def test_the_first_start_explains_the_microphone_before_the_browser_asks(flow) -
 def test_a_blocked_microphone_shows_this_browsers_steps_and_try_again(flow) -> None:
     """A refusal named NotAllowedError is a warning, not an error: the recovery
     page takes the gauge's place with the steps for this browser (jsdom reads as
-    Chrome), a choice of the others, an upload link, and Try again on the
-    circle. Once the browser allows it, Try again starts the take and focus
-    goes back to the circle."""
+    Chrome), a Quiet button that gives way to a Select of the browsers, an upload
+    link, and Try again on the circle. Once the browser allows it, Try again
+    starts the take and focus goes back to the circle."""
     case = flow["microphone_blocked_shows_the_steps"]
     blocked = case["blocked"]
     assert blocked == {
         "problem": "denied",
-        "title": "The microphone is blocked for this site",
+        "title": "Your browser blocked the microphone",
         "focused": True,
-        "heading": "In Chrome or Edge",
+        "heading": "Allow the microphone in Chrome or Edge",
         "steps": [
-            "Select the site controls icon to the left of the web address.",
+            "Click the site settings icon at the left end of the address bar.",
             "Set Microphone to Allow.",
-            "Come back and press Try again.",
+            "Come back here and press Try again.",
         ],
-        "other": ["Chrome or Edge", "Firefox", "Safari"],
+        "other": [],
+        "reveal": [["Steps for another browser", "quiet"]],
         "links": [["Upload a recording instead", "#recordings"]],
         "circle": "Try again",
         "sheet": None,
         "clients": 0,
     }
+    revealed = case["revealed"]
+    assert revealed["other"] == ["Chrome or Edge", "Firefox", "Safari"]
+    assert revealed["reveal"] == []
+    assert revealed["selectFocused"] is True
     firefox = case["firefox"]
-    assert firefox["heading"] == "In Firefox"
+    assert firefox["heading"] == "Allow the microphone in Firefox"
     assert firefox["steps"] == [
         "Select the crossed-out microphone icon to the left of the web address.",
         "Clear Blocked next to Use the microphone.",
-        "Come back, press Try again and choose Allow.",
+        "Come back here and press Try again.",
+    ]
+    safari = case["safari"]
+    assert safari["heading"] == "Allow the microphone in Safari"
+    assert safari["steps"] == [
+        "Tap aA at the left of the address bar.",
+        "Tap Website Settings, then set Microphone to Allow.",
+        "Come back here and tap Try again.",
     ]
     assert case["retried"] == {
         "focusOnStart": True,
@@ -129,6 +141,7 @@ def test_no_microphone_says_so_without_steps(flow) -> None:
         "heading": None,
         "steps": [],
         "other": [],
+        "reveal": [],
         "links": [["Upload a recording instead", "#recordings"]],
         "circle": "Try again",
         "clients": 0,

@@ -53,6 +53,10 @@
     gap: var(--space-4);
     font-family: var(--va-font-sans);
   }
+  /* The Quiet reveal, the browser Select it gives way to and the upload button keep their own width. */
+  .va-mic-recovery > :is(.va-btn, .va-field) {
+    justify-self: start;
+  }
   .va-mic-recovery__heading {
     color: var(--text-1);
     font: 600 1.25rem / 1.3 var(--va-font-sans);

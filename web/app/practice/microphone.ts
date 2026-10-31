@@ -23,19 +23,19 @@ const BROWSERS: Array<{ value: Browser; label: string }> = [
 // How to allow the microphone again in each browser, ending at the circle that reads Try again.
 const STEPS: Record<Browser, string[]> = {
   chrome: [
-    'Select the site controls icon to the left of the web address.',
+    'Click the site settings icon at the left end of the address bar.',
     'Set Microphone to Allow.',
-    'Come back and press Try again.',
+    'Come back here and press Try again.',
   ],
   firefox: [
     'Select the crossed-out microphone icon to the left of the web address.',
     'Clear Blocked next to Use the microphone.',
-    'Come back, press Try again and choose Allow.',
+    'Come back here and press Try again.',
   ],
   safari: [
-    'On a Mac, open the Safari menu, then Settings for this website. On iPhone or iPad, tap the page menu beside the web address, then Website Settings.',
-    'Set Microphone to Allow.',
-    'Come back and press Try again.',
+    'Tap aA at the left of the address bar.',
+    'Tap Website Settings, then set Microphone to Allow.',
+    'Come back here and tap Try again.',
   ],
 };
 
@@ -168,20 +168,25 @@ export function createMicrophone(host: {
     problemOpener ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const denied = problem === 'denied';
     const warning = notice({ kind: 'warning',
-      title: denied ? 'The microphone is blocked for this site' : 'No microphone was found.',
-      caption: denied ? "Practice can't hear you until it's allowed. Your browser remembers the choice, so it's changed there."
-        : 'Connect a microphone, then press Try again.' });
+      title: denied ? 'Your browser blocked the microphone' : 'No microphone was found.',
+      caption: denied ? 'Practice needs it to hear you. Nothing was recorded.' : 'Connect a microphone, then press Try again.' });
     warning.setAttribute('tabindex', '-1');
     const parts: Node[] = [warning];
     if (denied) {
       const heading = el('h3', { class: 'va-mic-recovery__heading' });
       const steps = el('ol', { class: 'va-mic-recovery__steps' });
       const show = (browser: Browser) => {
-        setText(heading, 'In ' + BROWSERS.find(option => option.value === browser)!.label);
+        setText(heading, 'Allow the microphone in ' + BROWSERS.find(option => option.value === browser)!.label);
         steps.replaceChildren(...STEPS[browser].map(step => el('li', { text: step })));
       };
       show(thisBrowser());
-      parts.push(heading, steps, select({ label: 'Steps for another browser', options: BROWSERS, value: thisBrowser(), onChange: show }).root);
+      // The other browsers' steps are one press away: the Quiet button gives its place to their Select.
+      const others = select({ label: 'Browser', options: BROWSERS, value: thisBrowser(), onChange: show });
+      const reveal = button({ label: 'Steps for another browser', kind: 'quiet', onPress: () => {
+        reveal.replaceWith(others.root);
+        others.control.focus();
+      } });
+      parts.push(heading, steps, reveal);
     }
     parts.push(el('a', { class: 'va-btn va-btn--secondary', text: 'Upload a recording instead', attrs: { href: '#recordings' } }));
     recovery.replaceChildren(...parts);

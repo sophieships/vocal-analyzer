@@ -90,6 +90,7 @@ function recovery(ctx) {
     heading: heading ? text(heading) : null,
     steps: [...root.querySelectorAll(".va-mic-recovery__steps li")].map(text),
     other: root.querySelector("select") ? [...root.querySelector("select").options].map((option) => text(option)) : [],
+    reveal: [...root.querySelectorAll("button")].map(buttonKind),
     links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href")]),
     circle: text(ctx.ui.transport.root.querySelector(".va-transport__label")),
   };
@@ -129,18 +130,23 @@ export const MICROPHONE_CASES = {
   },
 
   // A blocked microphone puts the steps for this browser in the gauge's place, with steps for the
-  // others one choice away, an upload link and Try again on the circle. Allowing it in the browser
-  // and pressing Try again starts the take.
+  // others behind a Quiet button that gives way to a browser Select, an upload link and Try again
+  // on the circle. Allowing it in the browser and pressing Try again starts the take.
   async microphone_blocked_shows_the_steps() {
     const mic = { permission: "denied", refuse: "NotAllowedError", devices: DEVICES, amplitude: 0.1 };
     const ctx = await bootWith(mic);
     ctx.ui.transportBtn.focus();
     await ctx.click(ctx.ui.transportBtn);
     const blocked = { ...recovery(ctx), sheet: sheet(ctx), clients: ctx.clients.length };
+    await press(ctx, ctx.window.document.querySelector(".va-mic-recovery"), "Steps for another browser");
     const other = ctx.window.document.querySelector(".va-mic-recovery").querySelector("select");
+    const revealed = { ...recovery(ctx), selectFocused: ctx.window.document.activeElement === other };
     other.value = "firefox";
     other.dispatchEvent(new ctx.window.Event("change"));
     const firefox = recovery(ctx);
+    other.value = "safari";
+    other.dispatchEvent(new ctx.window.Event("change"));
+    const safari = recovery(ctx);
     Object.assign(mic, { permission: "granted", refuse: null });
     await ctx.click(ctx.ui.transportBtn);
     const retried = {
@@ -148,7 +154,7 @@ export const MICROPHONE_CASES = {
       problem: ctx.ui.main.dataset.micProblem ?? null, recoveryEmpty: ctx.window.document.querySelector(".va-mic-recovery").childElementCount === 0,
       clients: ctx.clients.length,
     };
-    return { blocked, firefox, retried };
+    return { blocked, revealed, firefox, safari, retried };
   },
 
   // No microphone: the same page without steps, and the Microphone field says so.

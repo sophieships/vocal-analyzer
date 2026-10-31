@@ -20,10 +20,12 @@ test('Start shows the steps to allow it, records nothing and offers Try again', 
   if (browserName === 'chromium') {
     await page.getByRole('dialog', { name: 'Allow microphone' }).getByRole('button', { name: 'Allow microphone' }).click();
   }
-  const blocked = page.getByRole('status').filter({ hasText: 'The microphone is blocked for this site' });
+  const blocked = page.getByRole('status').filter({ hasText: 'Your browser blocked the microphone' });
   await expect(blocked).toBeFocused();
-  await expect(page.getByRole('heading', { name: browserName === 'firefox' ? 'In Firefox' : 'In Chrome or Edge' })).toBeVisible();
-  await expect(page.getByLabel('Steps for another browser')).toBeVisible();
+  const browser = browserName === 'firefox' ? 'Firefox' : 'Chrome or Edge';
+  await expect(page.getByRole('heading', { name: `Allow the microphone in ${browser}` })).toBeVisible();
+  await page.getByRole('button', { name: 'Steps for another browser', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Browser', exact: true })).toBeFocused();
   await expect(page.getByRole('link', { name: 'Upload a recording instead' })).toHaveAttribute('href', '#recordings');
   await expect(page.getByRole('button', { name: 'Try again', exact: true }).first()).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeHidden();
