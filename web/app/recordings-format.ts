@@ -20,6 +20,15 @@ export function dateLabel(timestamp: string | number | Date | null | undefined) 
   return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
 }
 
+// "7:42 pm": the time of day, shown beside a date that another recording shares.
+export function timeLabel(timestamp: string | number | Date | null | undefined) {
+  if (!timestamp) return null;
+  var d = new Date(timestamp);
+  if (isNaN(d.getTime())) return null;
+  var hours = d.getHours();
+  return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
+}
+
 const PRACTICE_PREFIX = "Practice — ";
 
 /** An exercise as a recording is named after it; takes saved before the exercise titles used a comma carry "Warmup — straw hum", which reads "Warmup, straw hum". */

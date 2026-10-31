@@ -17,7 +17,7 @@ import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
-import { rowCaption } from './studio-library-logic';
+import { captionPieces } from './studio-library-logic';
 import { metricValue } from './metric-value';
 import { parseRoute } from './routes';
 import * as L from './studio-logic';
@@ -50,7 +50,7 @@ export function recordingOf(data: {
   label?: string | null; filename?: string | null; timestamp?: string; duration_seconds?: number | null; result?: AnalysisReport | null;
 }): Recording {
   const when = { timestamp: data.timestamp, duration_seconds: metricValue(data.result, 'duration_seconds') ?? data.duration_seconds };
-  return { name: F.displayName(data), ...F.recordingWhen(when), caption: rowCaption(when, false) };
+  return { name: F.displayName(data), ...F.recordingWhen(when), caption: captionPieces(when, false).join(', ') };
 }
 
 let handlers: ReadingHandlers | null = null;

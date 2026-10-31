@@ -27,8 +27,14 @@ document.body.append(tabs.root);
 let back: HeaderBack | null = null;
 let running = false;
 let scrolled = false;
-// Practice's transport takes the tab bar's place from Start until the recap resolves.
+// Practice's transport takes the tab bar's place from Start until the recap resolves, and the
+// Recordings list's Select bar takes it while Select mode is on.
 let transportShown = false;
+let selectBarShown = false;
+
+function syncTabs(route: string) {
+  tabs.root.hidden = (transportShown && route === 'practice') || (selectBarShown && route === 'recordings');
+}
 
 function syncHeaderState(route: string) {
   top.setState(running ? 'running' : back ? 'back' : scrolled ? 'scrolled' : 'rest', PAGE_NAMES[route]);
@@ -62,7 +68,7 @@ function applyRoute() {
   const { route } = parseRoute();
   side.setCurrent(route);
   tabs.setCurrent(route);
-  tabs.root.hidden = transportShown && route === 'practice';
+  syncTabs(route);
   followHeading(route);
   syncHeaderState(route);
 }
@@ -106,8 +112,13 @@ export const shell = {
    *  the sidebar collapses to its icons, from Start until the recap resolves. */
   setTransport(on: boolean) {
     transportShown = on;
-    tabs.root.hidden = on && parseRoute().route === 'practice';
+    syncTabs(parseRoute().route);
     document.documentElement.toggleAttribute('data-take', on);
+  },
+  /** Whether the Recordings list is in Select mode: its Select bar replaces the tab bar on #recordings. */
+  setSelectBar(on: boolean) {
+    selectBarShown = on;
+    syncTabs(parseRoute().route);
   },
   /** The phone header's Back state, or null for the page's own state. */
   setBack(config: HeaderBack | null) {

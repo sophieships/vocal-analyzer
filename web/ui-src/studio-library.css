@@ -1,7 +1,8 @@
 /*
- * The Recordings library at #recordings (docs/design/redesign/STUDIO.md, Library), built by
- * web/app/studio/studio-library.ts: title and Add recording, the Search field, the filter and
- * Compare, the Latest link and week headings. The rows are list-row.css.
+ * The Recordings library at #recordings (docs/design/redesign/LIBRARY.md), built by
+ * web/app/studio/studio-library.ts: title and Add recording, the Search field with Select, the
+ * filter, week headings, and Select mode's header and bar (studio-select.ts). The rows are
+ * list-row.css.
  */
 @layer components {
   .va-library {
@@ -34,16 +35,14 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
-  .va-library__filters {
+  .va-library__search {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-3);
   }
-  .va-library__latest {
-    justify-self: start;
-    font: var(--text-caption);
+  .va-library__search .va-search {
+    flex: 1 1 auto;
+    min-width: 0;
   }
   .va-library__notices {
     display: grid;
@@ -52,18 +51,46 @@
   .va-library__notices:empty {
     display: none;
   }
-  .va-library__pick {
+
+  /* — Select bar: the count, Compare and Delete. From 640 px it floats at the foot of the list,
+     inside the rail's own scroll beside a reading; on a phone it takes the tab bar's place. — */
+  .va-select-bar {
+    position: sticky;
+    bottom: var(--space-4);
+    z-index: 2;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-3) var(--space-4);
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+    border: 1px solid var(--va-line);
     border-radius: var(--radius-control);
-    background: var(--surface-2);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-sheet);
   }
-  .va-library__pick-text {
-    flex: 1 1 12rem;
-    font: var(--text-body);
+  .va-select-bar__count {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    font: 600 0.9375rem / 1.3 var(--va-font-sans);
+    font-variant-numeric: var(--font-numeric);
+  }
+  /* The bar fits the 330 px rail on one line: narrower buttons than the page's. */
+  .va-select-bar .va-btn {
+    gap: var(--space-1-5);
+    padding-inline: var(--space-3);
+    font-size: 0.9375rem;
+  }
+  @media (max-width: 639px) {
+    .va-select-bar {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+      padding: 0 var(--gutter) env(safe-area-inset-bottom);
+      border: 0;
+      border-top: 1px solid var(--va-line);
+      border-radius: 0;
+      box-shadow: none;
+    }
   }
   .va-library__none {
     display: grid;

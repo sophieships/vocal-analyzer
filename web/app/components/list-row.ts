@@ -1,12 +1,12 @@
 import { el } from '../shared/dom-helpers';
-import { openActionSheet, type ActionItem } from './action-sheet';
 import { iconButton } from './button';
 
 /*
- * List row (DESIGN-COMPONENTS.md §5): surface 1, radius 12, 56 px min. The name and a caption
- * line, then the value slot (a value over an inline band-scale, a progress bar, or Try again) and
- * the end control (⋯, Cancel or Dismiss). Rows sit in an element with role=list; the
- * Recordings library builds its rows on these parts. Names and captions are user text, set as text.
+ * Recording row (DESIGN-COMPONENTS.md §5): surface 1, radius 12, 56 px min. The name and a
+ * caption line, then the value slot (a value over an inline band-scale, a progress bar, Try again
+ * or Re-analyze) and the end control (the trash, Cancel or Dismiss). Rows sit in an element with
+ * role=list; the Recordings library builds its rows on these parts. Names and captions are user
+ * text, set as text.
  */
 
 /** A row with its state (`data-row-state`) and its id attributes. */
@@ -19,12 +19,16 @@ export function rowText(name: string, caption: Node[]): HTMLElement[] {
   return [el('span', { class: 'va-row__name', text: name }), el('span', { class: 'va-row__caption', children: caption })];
 }
 
-/** The always-visible ⋯, named for its row; `items` is read when it opens, so each item's state is current. */
-export function rowMore(name: string, caption: string, items: () => ActionItem[]): HTMLElement {
-  const more = iconButton('ellipsis', 'More actions for ' + name);
-  more.classList.add('va-row__end');
-  more.addEventListener('click', () => openActionSheet({ title: name, caption, opener: more, items: items() }));
-  return more;
+/**
+ * The always-visible trash, "Delete <name>", which opens the delete prompt. Disabled with the
+ * reason as its title while a delete cannot be sent (`unavailable`, "Needs the server").
+ */
+export function rowDelete(name: string, onPress: () => void, unavailable?: string): HTMLElement {
+  const remove = iconButton('trash-2', 'Delete ' + name) as HTMLButtonElement;
+  remove.classList.add('va-row__end', 'va-row__delete');
+  if (unavailable) { remove.disabled = true; remove.title = unavailable; }
+  remove.addEventListener('click', onPress);
+  return remove;
 }
 
 /** A progress bar whose fill equals its label, in the value slot. */
