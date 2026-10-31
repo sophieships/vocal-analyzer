@@ -59,17 +59,30 @@ export function openSheet(props: SheetProps): { panel: HTMLElement; close(): voi
   return { panel, close };
 }
 
-// The popover opens under its opener, or over it when the opener sits low on the screen. An
-// opener off the screen or with no box, such as a hidden file input, leaves the bottom sheet, and
-// so does a popover too tall for the room beside its opener (unanchorIfClipped).
+// The popover opens under its opener, or over it when the opener sits low on the screen; over an
+// opener inside a bar fixed to the window's foot (the transport) it clears the bar. Its left edge
+// sits on the opener's, or its right edge on the opener's when the opener is in the right half.
+// An opener off the screen or with no box, such as a hidden file input, leaves the bottom sheet,
+// and so does a popover too tall for the room beside its opener (unanchorIfClipped).
+const POPOVER_WIDTH = 360;
 function anchor(panel: HTMLElement, opener: HTMLElement | null) {
   if (!opener || !window.matchMedia?.('(min-width: 640px)').matches) return;
   const box = opener.getBoundingClientRect();
   if (!box.width || !box.height || box.bottom <= 0 || box.top >= window.innerHeight) return;
   panel.classList.add('va-sheet--anchored');
-  panel.style.setProperty('--sheet-left', Math.max(16, Math.min(box.left, window.innerWidth - 376)) + 'px');
+  const left = box.left + box.width / 2 > window.innerWidth / 2 ? box.right - POPOVER_WIDTH : box.left;
+  panel.style.setProperty('--sheet-left', Math.max(16, Math.min(left, window.innerWidth - POPOVER_WIDTH - 16)) + 'px');
   if (box.bottom < window.innerHeight * 0.6) panel.style.setProperty('--sheet-top', box.bottom + 8 + 'px');
-  else panel.style.setProperty('--sheet-bottom', window.innerHeight - box.top + 8 + 'px');
+  else panel.style.setProperty('--sheet-bottom', window.innerHeight - (barTop(opener) ?? box.top) + 8 + 'px');
+}
+
+// The top of the sticky or fixed bar the opener sits in, if any.
+function barTop(opener: HTMLElement): number | null {
+  for (let node = opener.parentElement; node; node = node.parentElement) {
+    const position = getComputedStyle(node).position;
+    if (position === 'sticky' || position === 'fixed') return node.getBoundingClientRect().top;
+  }
+  return null;
 }
 
 function unanchorIfClipped(panel: HTMLElement) {
