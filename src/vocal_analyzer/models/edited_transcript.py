@@ -1,0 +1,235 @@
+"""A recording's edited transcript: the stored shape and the word diff that times the words.
+
+The installed app and the browser version store one shape (``schema`` 1). ``whisper_words``
+keeps the words Whisper gave, for "Show original"; ``words`` holds the person's words, each
+timed by ``time_edited_words``; ``consumed_by`` names the re-analysis that ran with the words,
+or is null. Edits are newer than that analysis when ``edited_at`` is later than
+``consumed_by.at``.
+
+The timing rule: a word the person left as Whisper wrote it keeps Whisper's start and end and
+``changed`` false. A run of changed words (replaced, inserted or deleted, found by a word-level
+diff of the texts) takes the time span of the Whisper words it replaces, and its words share
+that span in proportion to their character counts, with ``changed`` true. A run that replaces
+no Whisper word takes a zero-length span at the end of the word before it, or at the start of
+the first word when it opens the recording. Forced alignment (#1236) will replace this rule.
+
+This module is in the browser runtime's bundle, so both builds time words with this code.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
+from difflib import SequenceMatcher
+from typing import Any, Literal
+
+from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+
+EDITED_TRANSCRIPT_SCHEMA: Literal[1] = 1
+#: ``TranscriptResult.model_name`` of a transcript built from the person's words.
+EDITED_MODEL_NAME = "edited"
+# Interior word boundaries of a changed run are rounded to the millisecond.
+_BOUNDARY_DECIMALS = 3
+
+
+@dataclass(frozen=True)
+class TimedWord:
+    """One word and its time span in seconds."""
+
+    text: str
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
+class EditedWord(TimedWord):
+    """One of the person's words; ``changed`` is true when Whisper did not write it there."""
+
+    changed: bool
+
+
+@dataclass(frozen=True)
+class TranscriptConsumer:
+    """The re-analysis that ran with the edited words: its method version, job and the time
+    it took the words (ISO 8601 UTC)."""
+
+    method_version: str
+    job_id: str
+    at: str
+
+
+@dataclass(frozen=True)
+class EditedTranscript:
+    """The stored edited transcript of one recording (see the module docstring)."""
+
+    edited_at: str
+    whisper_words: tuple[TimedWord, ...]
+    words: tuple[EditedWord, ...]
+    consumed_by: TranscriptConsumer | None = None
+    schema: Literal[1] = EDITED_TRANSCRIPT_SCHEMA
+
+    @property
+    def changed_word_count(self) -> int:
+        """How many of the person's words Whisper did not write there."""
+        return sum(word.changed for word in self.words)
+
+    def consumed(self, consumer: TranscriptConsumer) -> EditedTranscript:
+        """This transcript marked as used by ``consumer``."""
+        return replace(self, consumed_by=consumer)
+
+    def transcript_result(self) -> TranscriptResult:
+        """The person's words as the transcript an analysis takes in place of Whisper's."""
+        return TranscriptResult(
+            full_text=" ".join(word.text for word in self.words),
+            segments=[TranscriptSegment(word.text, word.start, word.end) for word in self.words],
+            model_name=EDITED_MODEL_NAME,
+            vowel_formants=[],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": self.schema,
+            "edited_at": self.edited_at,
+            "whisper_words": [_timed_dict(word) for word in self.whisper_words],
+            "words": [{**_timed_dict(word), "changed": word.changed} for word in self.words],
+            "consumed_by": None
+            if self.consumed_by is None
+            else {
+                "method_version": self.consumed_by.method_version,
+                "job_id": self.consumed_by.job_id,
+                "at": self.consumed_by.at,
+            },
+        }
+
+    @classmethod
+    def from_dict(cls, data: object) -> EditedTranscript:
+        """Read a stored edited transcript; raises ``ValueError`` when it is malformed."""
+        if not isinstance(data, Mapping) or data.get("schema") != EDITED_TRANSCRIPT_SCHEMA:
+            raise ValueError("edited transcript must be an object with schema 1")
+        consumer = data.get("consumed_by")
+        if consumer is not None:
+            if not isinstance(consumer, Mapping):
+                raise ValueError("edited transcript consumed_by must be an object or null")
+            consumer = TranscriptConsumer(
+                method_version=_text(consumer.get("method_version"), "consumed_by.method_version"),
+                job_id=_text(consumer.get("job_id"), "consumed_by.job_id"),
+                at=_text(consumer.get("at"), "consumed_by.at"),
+            )
+        words = []
+        for item in _items(data.get("words"), "words"):
+            if not isinstance(item.get("changed"), bool):
+                raise ValueError("edited transcript words need a boolean changed")
+            word = _timed(item, "words")
+            words.append(EditedWord(word.text, word.start, word.end, item["changed"]))
+        return cls(
+            edited_at=_text(data.get("edited_at"), "edited_at"),
+            whisper_words=tuple(
+                _timed(item, "whisper_words")
+                for item in _items(data.get("whisper_words"), "whisper_words")
+            ),
+            words=tuple(words),
+            consumed_by=consumer,
+        )
+
+
+def time_edited_words(
+    whisper_words: Sequence[TimedWord], texts: Sequence[str]
+) -> tuple[EditedWord, ...]:
+    """Time the person's word ``texts`` against ``whisper_words`` (the module's rule).
+
+    Whisper's texts are compared without their surrounding whitespace. Raises ``ValueError``
+    when a text is empty or holds whitespace, since each text is one word.
+    """
+    for text in texts:
+        if not text or any(character.isspace() for character in text):
+            raise ValueError("each word must be non-empty text without spaces")
+    matcher = SequenceMatcher(
+        None, [word.text.strip() for word in whisper_words], list(texts), autojunk=False
+    )
+    timed: list[EditedWord] = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            timed.extend(
+                EditedWord(text, word.start, word.end, False)
+                for text, word in zip(texts[j1:j2], whisper_words[i1:i2], strict=True)
+            )
+        elif j2 > j1:
+            start, end = _replaced_span(whisper_words, i1, i2)
+            timed.extend(_spread(texts[j1:j2], start, end))
+    return tuple(timed)
+
+
+def edit_transcript(
+    whisper_words: Sequence[TimedWord],
+    texts: Sequence[str],
+    *,
+    edited_at: str,
+    consumed_by: TranscriptConsumer | None = None,
+) -> EditedTranscript:
+    """The edited transcript holding the person's ``texts`` timed against ``whisper_words``."""
+    return EditedTranscript(
+        edited_at=edited_at,
+        whisper_words=tuple(whisper_words),
+        words=time_edited_words(whisper_words, texts),
+        consumed_by=consumed_by,
+    )
+
+
+def _replaced_span(words: Sequence[TimedWord], i1: int, i2: int) -> tuple[float, float]:
+    if i2 > i1:
+        return words[i1].start, words[i2 - 1].end
+    if i1 > 0:
+        return words[i1 - 1].end, words[i1 - 1].end
+    if words:
+        return words[0].start, words[0].start
+    return 0.0, 0.0
+
+
+def _spread(texts: Sequence[str], start: float, end: float) -> list[EditedWord]:
+    total = sum(len(text) for text in texts)
+
+    def boundary(characters: int) -> float:
+        if characters == 0:
+            return start
+        if characters == total:
+            return end
+        at = round(start + (end - start) * characters / total, _BOUNDARY_DECIMALS)
+        return min(max(at, start), end)
+
+    words = []
+    done = 0
+    for text in texts:
+        word_start = boundary(done)
+        done += len(text)
+        words.append(EditedWord(text, word_start, boundary(done), True))
+    return words
+
+
+def _timed_dict(word: TimedWord) -> dict[str, Any]:
+    return {"text": word.text, "start": word.start, "end": word.end}
+
+
+def _text(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"edited transcript {field} must be non-empty text")
+    return value
+
+
+def _items(value: object, field: str) -> list[Mapping[str, Any]]:
+    if not isinstance(value, list) or not all(isinstance(item, Mapping) for item in value):
+        raise ValueError(f"edited transcript {field} must be a list of objects")
+    return value
+
+
+def _timed(item: Mapping[str, Any], field: str) -> TimedWord:
+    text, start, end = item.get("text"), _seconds(item.get("start")), _seconds(item.get("end"))
+    if not isinstance(text, str) or start is None or end is None or end < start:
+        raise ValueError(f"edited transcript {field} need text and finite start <= end")
+    return TimedWord(text, start, end)
+
+
+def _seconds(value: object) -> float | None:
+    if isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):
+        return float(value)
+    return None

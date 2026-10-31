@@ -1,0 +1,158 @@
+"""Timing the person's words against Whisper's, and reading the stored edited transcript."""
+
+from __future__ import annotations
+
+import pytest
+
+from vocal_analyzer.models.edited_transcript import (
+    EditedTranscript,
+    EditedWord,
+    TimedWord,
+    TranscriptConsumer,
+    edit_transcript,
+    time_edited_words,
+)
+
+WHISPER = (
+    TimedWord("the", 0.0, 0.2),
+    TimedWord("quick", 0.2, 1.0),
+    TimedWord("fox", 1.2, 1.6),
+)
+
+
+def test_unchanged_words_keep_whispers_timing():
+    assert time_edited_words(WHISPER, ["the", "quick", "fox"]) == (
+        EditedWord("the", 0.0, 0.2, False),
+        EditedWord("quick", 0.2, 1.0, False),
+        EditedWord("fox", 1.2, 1.6, False),
+    )
+
+
+def test_whispers_surrounding_spaces_do_not_count_as_a_change():
+    whisper = (TimedWord(" the", 0.0, 0.2), TimedWord(" fox,", 0.3, 0.5))
+
+    assert time_edited_words(whisper, ["the", "fox,"]) == (
+        EditedWord("the", 0.0, 0.2, False),
+        EditedWord("fox,", 0.3, 0.5, False),
+    )
+
+
+def test_a_replaced_word_shares_its_span_by_character_count():
+    # "quick" spans 0.2-1.0 s; "big" has 3 of the 8 characters: 0.2 + 0.8 * 3/8 = 0.5 s.
+    assert time_edited_words(WHISPER, ["the", "big", "brown", "fox"]) == (
+        EditedWord("the", 0.0, 0.2, False),
+        EditedWord("big", 0.2, 0.5, True),
+        EditedWord("brown", 0.5, 1.0, True),
+        EditedWord("fox", 1.2, 1.6, False),
+    )
+
+
+def test_interior_boundaries_round_to_the_millisecond():
+    whisper = (TimedWord("one", 0.0, 1.0),)
+
+    # Thirds of a second: 0.333... and 0.666... s.
+    assert time_edited_words(whisper, ["a", "b", "c"]) == (
+        EditedWord("a", 0.0, 0.333, True),
+        EditedWord("b", 0.333, 0.667, True),
+        EditedWord("c", 0.667, 1.0, True),
+    )
+
+
+def test_an_inserted_word_takes_a_zero_length_span_after_the_word_before_it():
+    assert time_edited_words(WHISPER, ["the", "quick", "red", "fox"])[2] == EditedWord(
+        "red", 1.0, 1.0, True
+    )
+
+
+def test_a_word_inserted_before_the_first_takes_the_first_words_start():
+    whisper = (TimedWord("the", 0.4, 0.6),)
+
+    assert time_edited_words(whisper, ["so", "the"]) == (
+        EditedWord("so", 0.4, 0.4, True),
+        EditedWord("the", 0.4, 0.6, False),
+    )
+
+
+def test_deleted_words_leave_the_others_timed_as_whisper_timed_them():
+    assert time_edited_words(WHISPER, ["the", "fox"]) == (
+        EditedWord("the", 0.0, 0.2, False),
+        EditedWord("fox", 1.2, 1.6, False),
+    )
+
+
+def test_when_every_word_changes_the_run_spans_the_whole_transcript():
+    # 0.0-1.6 s over 4 characters: 0.4 s per character.
+    assert time_edited_words(WHISPER, ["a", "bb", "c"]) == (
+        EditedWord("a", 0.0, 0.4, True),
+        EditedWord("bb", 0.4, 1.2, True),
+        EditedWord("c", 1.2, 1.6, True),
+    )
+
+
+@pytest.mark.parametrize("text", ["", "two words", "tab\there"])
+def test_a_word_must_be_one_word(text):
+    with pytest.raises(ValueError, match="without spaces"):
+        time_edited_words(WHISPER, ["the", text])
+
+
+def test_changed_word_count_counts_the_words_whisper_did_not_write():
+    edited = edit_transcript(
+        WHISPER, ["the", "big", "brown", "fox"], edited_at="2026-10-31T00:00:00Z"
+    )
+
+    assert edited.changed_word_count == 2
+
+
+def test_the_edited_words_become_the_analysis_transcript():
+    edited = edit_transcript(WHISPER, ["the", "red", "fox"], edited_at="2026-10-31T00:00:00Z")
+
+    transcript = edited.transcript_result()
+
+    assert transcript.full_text == "the red fox"
+    assert [(s.text, s.start, s.end) for s in transcript.segments] == [
+        ("the", 0.0, 0.2),
+        ("red", 0.2, 1.0),
+        ("fox", 1.2, 1.6),
+    ]
+
+
+def test_the_stored_shape_reads_back():
+    stored = {
+        "schema": 1,
+        "edited_at": "2026-10-31T09:00:00Z",
+        "whisper_words": [{"text": "hi", "start": 0, "end": 0.5}],
+        "words": [{"text": "hey", "start": 0, "end": 0.5, "changed": True}],
+        "consumed_by": {"method_version": "1", "job_id": "abc", "at": "2026-10-31T09:01:00Z"},
+    }
+
+    edited = EditedTranscript.from_dict(stored)
+
+    assert edited.whisper_words == (TimedWord("hi", 0.0, 0.5),)
+    assert edited.words == (EditedWord("hey", 0.0, 0.5, True),)
+    assert edited.consumed_by == TranscriptConsumer("1", "abc", "2026-10-31T09:01:00Z")
+    assert edited.to_dict()["whisper_words"] == [{"text": "hi", "start": 0.0, "end": 0.5}]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"schema": 2},
+        {"edited_at": ""},
+        {"words": [{"text": "hey", "start": 0, "end": 0.5}]},
+        {"words": [{"text": "hey", "start": 0.6, "end": 0.5, "changed": False}]},
+        {"whisper_words": [{"text": "hi", "start": float("nan"), "end": 0.5}]},
+        {"consumed_by": {"method_version": "1", "job_id": "abc"}},
+    ],
+)
+def test_a_malformed_stored_shape_is_refused(change):
+    stored = {
+        "schema": 1,
+        "edited_at": "2026-10-31T09:00:00Z",
+        "whisper_words": [],
+        "words": [],
+        "consumed_by": None,
+        **change,
+    }
+
+    with pytest.raises(ValueError):
+        EditedTranscript.from_dict(stored)
