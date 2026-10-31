@@ -79,7 +79,7 @@ export class TimelineRenderer {
     this.dispersionSeries = contours.dispersion;
     this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
     this.cursorTime = 0;
-    this.span = V.spanFor(V.zoomOf(this.span, this.duration), this.duration);
+    this.span = V.spanFor(V.zoomOf(this.span, this.duration), this.duration, this.compact);
     this._updateView();
     this._resize();
     this.render();
@@ -88,8 +88,14 @@ export class TimelineRenderer {
   /** Stacks the lanes as the reading's unit sizes them (reading-unit.ts); repaints when it changed or the canvas is new to the screen. */
   setLayout(layout: LaneLayout) {
     const before = this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact;
+    const wasCompact = this.compact;
     this._layout(layout);
     if (!this.data) return;
+    // The docked timeline's Phrase is narrower; a Phrase view takes the new layout's span.
+    if (wasCompact !== this.compact && V.zoomOf(this.span, this.duration) === 'phrase') {
+      this.span = V.spanFor('phrase', this.duration, this.compact);
+      this._updateView();
+    }
     if (before !== this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact || this.width !== this.canvas.getBoundingClientRect().width) {
       this._resize();
       this._notifyView();
@@ -128,7 +134,7 @@ export class TimelineRenderer {
 
   /** The Phrase or Full shortcut. */
   setZoomMode(mode: string) {
-    this._setSpan(V.spanFor(mode === 'full' ? 'full' : 'phrase', this.duration));
+    this._setSpan(V.spanFor(mode === 'full' ? 'full' : 'phrase', this.duration, this.compact));
     return this.zoom();
   }
 

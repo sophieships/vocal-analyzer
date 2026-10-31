@@ -15,6 +15,9 @@ test('the Phrase shortcut is a 12 s span and Full the whole recording', () => {
   assert.equal(V.spanFor('phrase', 340), 12);
   assert.equal(V.spanFor('full', 340), 340);
   assert.equal(V.spanFor('phrase', 5), 5, 'a short recording shows whole at Phrase');
+  assert.equal(V.spanFor('phrase', 340, true), 4, "a phone's docked timeline shows 4 s at Phrase");
+  assert.equal(V.spanFor('phrase', 3, true), 3);
+  assert.equal(V.spanFor('full', 340, true), 340);
 });
 
 test('− widens and + narrows the span by 1.5, clamped between 4 s and the recording', () => {

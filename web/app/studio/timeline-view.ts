@@ -18,7 +18,7 @@ export interface View { start: number; end: number }
 
 /** The Phrase shortcut's span. */
 export const PHRASE_SECONDS = 12;
-/** The narrowest span + reaches. */
+/** The narrowest span + reaches, and the Phrase span of a phone's docked timeline: about 95 px per second there. */
 export const MIN_SPAN_SECONDS = 4;
 /** One − or + press widens or narrows the span by this factor. */
 export const ZOOM_STEP = 1.5;
@@ -27,9 +27,9 @@ export const WORDS_PX_PER_SECOND = 40;
 /** The cursor readout reads a contour frame within this many seconds of the cursor. */
 export const READ_WINDOW_SECONDS = 0.1;
 
-/** The span the Phrase or Full shortcut sets for a recording of `duration` seconds. */
-export function spanFor(zoom: Zoom, duration: number) {
-  return zoom === 'full' ? duration : Math.min(PHRASE_SECONDS, duration);
+/** The span the Phrase or Full shortcut sets for a recording of `duration` seconds; `compact` is the phone's docked timeline. */
+export function spanFor(zoom: Zoom, duration: number, compact = false) {
+  return zoom === 'full' ? duration : Math.min(compact ? MIN_SPAN_SECONDS : PHRASE_SECONDS, duration);
 }
 
 /** The span after a − press (direction −1, wider) or a + press (1, narrower), clamped to the recording. */
