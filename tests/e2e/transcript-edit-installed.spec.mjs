@@ -1,12 +1,12 @@
 // Editing the reading's words in the installed app (TRANSCRIPT-EDITING.md): a row's words
 // are changed and kept as text, the row reads "Edited", and Re-analyze then asks the server to
-// analyze with the edited words. At desktop width an open row takes its own height in the
-// transcript's scrolling window, storing it leaves the transcript where it was on the screen, and
-// the stored row's words keep their width; on a phone a stored row comes up above the docked
-// timeline. The installed app runs from this checkout (installed-app.mjs) with SPEECH_REPORT
-// restored as take-1 and a long transcript as take-2; the browser build cannot edit words yet. The
-// flow does not depend on the engine, so it runs in Chromium only, which also keeps the installed
-// build to one.
+// analyze with the edited words. At desktop width an open row moves to the top of the
+// transcript's scrolling window and takes its own height there, storing it leaves the transcript
+// where it was on the screen, and the stored row's words keep their width; on a phone a stored row
+// comes up above the docked timeline. The installed app runs from this checkout
+// (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2; the
+// browser build cannot edit words yet. The flow does not depend on the engine, so it runs in
+// Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
 import { SPEECH_REPORT, backupFile } from './seed.mjs';
@@ -73,25 +73,29 @@ test('at desktop width an open row pushes the rows after it down, and storing it
   const cardTop = () => card.evaluate(node => node.getBoundingClientRect().top);
   const top = await cardTop();
 
-  await rows.first().getByRole('button', { name: /^Edit words/ }).click();
+  const row = rows.nth(3);
+  await row.getByRole('button', { name: /^Edit words/ }).click();
   await page.getByRole('dialog', { name: 'Use your words for the analysis?' })
     .getByRole('button', { name: 'Keep as text' }).click();
   const words = page.getByRole('textbox', { name: 'Words' });
   await expect(words).toBeVisible();
-  // The open row's last line, Done, sits above the next row and inside the window.
-  const done = await rows.first().getByRole('button', { name: 'Done' }).boundingBox();
-  const next = await rows.nth(1).boundingBox();
+  // The open row moves to the top of the window; its last line, Done, sits above the next row
+  // and inside the window.
+  const open = await row.boundingBox();
+  const done = await row.getByRole('button', { name: 'Done' }).boundingBox();
+  const next = await rows.nth(4).boundingBox();
   const window_ = await page.locator('.va-transcript__rows').boundingBox();
+  expect(Math.abs(open.y - window_.y)).toBeLessThan(1);
   expect(next.y).toBeGreaterThanOrEqual(done.y + done.height);
   expect(done.y + done.height).toBeLessThanOrEqual(window_.y + window_.height);
 
   await words.fill('Author of The Danger Trail, Philip Steele, etc.');
   await words.press('Enter');
-  await expect(rows.first().getByText('Edited', { exact: true })).toBeVisible();
+  await expect(row.getByText('Edited', { exact: true })).toBeVisible();
   expect(Math.abs(await cardTop() - top)).toBeLessThan(1);
   // In the reading at 1280 px the chip and Show original go under the words, which stay as wide
   // as an unedited row's.
-  const [edited, plain] = await Promise.all([0, 1].map(n => rows.nth(n).locator('.va-trow__words').boundingBox()));
+  const [edited, plain] = await Promise.all([3, 2].map(n => rows.nth(n).locator('.va-trow__words').boundingBox()));
   expect(Math.abs(edited.width - plain.width)).toBeLessThan(1);
 });
 
