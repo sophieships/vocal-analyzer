@@ -29,7 +29,18 @@ export function transcriptBody(rows: ReadonlyArray<Span & { words: ReadonlyArray
     .map(word => ({ text: word, start: row.start, end: row.end })));
 }
 
-/** Whisper's words in a row's span: the ones whose middle falls inside it. */
+/**
+ * Each row's reach for Whisper's words: from the middle of the gap before it to the middle of the
+ * gap after it, so a word deleted at a row's edge, or a whole row deleted, still reads as a row's.
+ */
+export function rowReaches(rows: readonly Span[]): Span[] {
+  return rows.map((row, i) => ({
+    start: i ? (rows[i - 1].end + row.start) / 2 : -Infinity,
+    end: i < rows.length - 1 ? (row.end + rows[i + 1].start) / 2 : Infinity,
+  }));
+}
+
+/** Whisper's words in a row's reach: the ones whose middle falls inside it. */
 export function originalWords(whisper: readonly TimedWord[], row: Span): TimedWord[] {
   return whisper.filter(word => {
     const middle = (word.start + word.end) / 2;

@@ -117,6 +117,14 @@ def test_re_analyze_stores_the_open_row_and_leaves_the_rows_read_only(
     assert observed["reanalyzeFailedSave"] == {"source": None, "input": "Hello there"}
 
 
+def test_a_deleted_word_marks_its_row_edited(observed: dict[str, Any]) -> None:
+    case = observed["deletedWord"]
+    assert _texts(case["before"]) == ["Hi", "No words", "Moon."]
+    assert case["before"]["rows"][0]["chip"] == "Edited"
+    assert case["before"]["caption"] == "2 phrases, plus 1 part with no words. You edited 1."
+    assert _texts(case["original"]) == ["Hi there", "No words", "Moon."]
+
+
 def test_a_failed_save_reports_and_keeps_the_row_open(observed: dict[str, Any]) -> None:
     case = observed["failedSaveKeepsRowOpen"]
     assert case["problems"] == ["Couldn't save your words"]

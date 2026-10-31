@@ -123,14 +123,13 @@ function count(n: number, one: string, many: string) {
 }
 
 /** "46 phrases, plus 2 parts with no words. You edited 1. Bold words sat mostly outside your band." */
-export function transcriptCaption(rows: TranscriptRow[]) {
+export function transcriptCaption(rows: TranscriptRow[], edited = rows.filter(rowEdited).length) {
   const phrases = rows.filter(row => row.kind === 'phrase').length;
   const silent = rows.length - phrases;
   const parts = [];
   if (phrases) parts.push(count(phrases, 'phrase', 'phrases'));
   if (silent) parts.push((phrases ? 'plus ' : '') + count(silent, 'part', 'parts') + ' with no words');
   let caption = parts.join(', ') + '.';
-  const edited = rows.filter(rowEdited).length;
   if (edited) caption += ' You edited ' + edited + '.';
   if (rows.some(row => row.words.some(word => word.outside))) caption += ' Bold words sat mostly outside your band.';
   return caption;

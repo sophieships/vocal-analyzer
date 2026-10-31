@@ -176,6 +176,29 @@ const cases = {
     card.querySelector(".va-trow__input").value = "Hello there";
     return { source: await edits.settle(), input: card.querySelector(".va-trow__input")?.value ?? null };
   },
+  async deletedWord() {
+    // "there" deleted: no word is changed, and the row ends at "Hi".
+    const { card } = mount({ edited: { ...STORED, words: [{ ...STORED.words[0], text: "Hi", changed: false }, STORED.words[2]] } });
+    const before = describe(card);
+    card.querySelector(".va-trow__swap").click();
+    return { before, original: describe(card) };
+  },
+  async leavingMidEdit() {
+    const { window, card, seen, edits } = mount();
+    await openRow(window, card, 0, "Re-analyze when I'm done");
+    card.querySelector(".va-trow__input").value = "Hello there";
+    edits.leave();
+    await settle();
+    return { puts: seen.puts.length, reruns: seen.reruns };
+  },
+  async failedSaveKeepsRowOpen() {
+    const { window, card, seen } = mount({ putFails: true });
+    await openRow(window, card, 0);
+    card.querySelector(".va-trow__input").value = "Hello there";
+    press(window, card.querySelector(".va-trow__input"), "Enter");
+    await settle();
+    return { problems: seen.problems, ...describe(card) };
+  },
   async storedEdit() {
     const { window, card } = mount({ edited: STORED });
     const before = describe(card);

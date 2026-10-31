@@ -43,7 +43,7 @@ export function rowEditor(props: EditorProps): RowEditor {
   const done = button({ label: 'Done', kind: 'primary', dense: true, onPress: props.done });
   const node = el('div', { class: 'va-trow__editor', children: [
     input,
-    props.was === null ? null : el('p', { class: 'va-trow__was', text: 'Was: ' + props.was }),
+    props.was === null ? null : el('p', { class: 'va-trow__was', text: 'Was: ' + (props.was || 'no words') }),
     restore,
     el('div', { class: 'va-trow__edit-actions', children: [cancel, done] }),
   ] });
