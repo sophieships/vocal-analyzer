@@ -93,19 +93,19 @@ prefsCb();
 // 17500 / 1300 = 13.46 -> 13.5 cm at the bottom.
 assert.deepStrictEqual(bandEdges(trCm), ['14.9 cm', '13.5 cm'], 'the band edges read in cm');
 assert.strictEqual(trCm.resonanceText(1000), '17.5 cm', 'the readout reads in cm too');
-// Scale: the cm reference range padded 8% each side. 17500 / 1300 = 13.4615...
-// -> 13.46 cm; 17500 / 800 = 21.875, an exact tie -> 21.88 cm (half to even).
-const cmLo = 13.46 - 8.42 * 0.08, cmHi = 21.88 + 8.42 * 0.08;
-const cmY = disp.y + disp.h - ((17.5 - cmLo) / (cmHi - cmLo)) * disp.h;
+// Scale (D10): the cm band 13.46..14.89 cm (17500 / 1300 and 17500 / 1175) plus one band
+// width, 1.43 cm, on each side: 12.03..16.32 cm. The contour at 17.5 cm is beyond it, so it
+// draws at the lane's top edge.
 assert.ok(
-  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - cmY) < 1e-9).length > 1,
-  'the resonance contour is plotted at its vocal-tract length'
+  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - disp.y) < 1e-9).length > 1,
+  'a resonance beyond the cm scale is plotted at the lane edge'
 );
 
 // A contour whose dispersion dips below 700 Hz still converts: (F3 - F1) / 2 =
 // (1600 - 400) / 2 = 600 Hz -> 17500 / 600 = 29.17 cm, past the engine's 25 cm
-// storage cap, then 1000 Hz -> 17.5 cm. The lane extent spans 13.46..29.17 cm,
-// padded 8% (1.2568 cm) each side to 12.2032..30.4268 cm.
+// storage cap, then 1000 Hz -> 17.5 cm. Without a band the lane scales to its
+// extent, 17.5..29.17 cm, plus a tenth of the spread (1.167 cm) each side:
+// 16.333..30.337 cm.
 drawn.length = 0;
 const trLow = renderer();
 assert.doesNotThrow(() => trLow.setData(
@@ -126,17 +126,17 @@ const cmFrames = trLow.sampled.dispCm.values.filter((v) => v != null);
 assert.ok(cmFrames.length > 10 && cmFrames.every(Number.isFinite), `cm frames: ${cmFrames}`);
 assert.strictEqual(Math.max(...cmFrames), 29.17, '600 Hz -> 29.17 cm');
 assert.strictEqual(Math.min(...cmFrames), 17.5, '1000 Hz -> 17.5 cm');
-// The lane bounds: both stretches land where a 12.2032..30.4268 cm scale puts
+// The lane bounds: both stretches land where a 16.333..30.337 cm scale puts
 // them. Two known values on a linear scale fix both bounds, so a lane stretched
 // toward 0 cm (a null extent read as 0 by Math.min) fails here.
-const lowLo = 12.2032, lowHi = 30.4268;
+const lowLo = 16.333, lowHi = 30.337;
 const lane = trLow.tracks.disp;
 const yAt = (cm) => lane.y + lane.h - ((cm - lowLo) / (lowHi - lowLo)) * lane.h;
 const contourY = drawn.filter(([n]) => n === 'quadraticCurveTo').map(([, a]) => a[3]);
 for (const cm of [29.17, 17.5]) {
   assert.ok(
     contourY.filter((y) => Math.abs(y - yAt(cm)) < 1e-6).length > 1,
-    `the contour is plotted at ${cm} cm on the 12.2032..30.4268 cm lane`
+    `the contour is plotted at ${cm} cm on the 16.333..30.337 cm lane`
   );
 }
 prefs.get = originalPrefsGet;

@@ -146,6 +146,9 @@
     align-items: center;
     gap: var(--space-2);
   }
+  .va-timeline .va-section-header {
+    align-items: center;
+  }
   .va-timeline .va-section-header__text {
     flex: 1 1 auto;
   }
@@ -177,8 +180,9 @@
     display: grid;
     gap: 2px;
     padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--va-line);
     border-radius: var(--radius-control);
-    background: var(--surface-2);
+    background: var(--surface-1);
     color: var(--text-1);
     box-shadow: var(--shadow-raise);
     font: var(--text-caption);

@@ -5,7 +5,7 @@ import { clock } from '../recordings-format';
 import * as SL from '../settings-logic';
 import * as D from './timeline-draw';
 import * as M from './timeline-math';
-import type { Series, Grid, ReferenceRange } from './timeline-math';
+import type { Series, Grid } from './timeline-math';
 import { TL, refreshPalette } from './timeline-palette';
 import * as V from './timeline-view';
 import type { TranscriptRow } from './transcript-rows-logic';
@@ -40,6 +40,7 @@ export class TimelineRenderer {
   data: TimelineData | null = null;
   ranges: TimelineRanges | null = null;
   targets: Record<string, TargetBandView | null> | null = null;
+  dpr = 1;
   rows: TranscriptRow[] = [];
   duration = 0;
   pitchSeries: Series = [];
@@ -161,7 +162,7 @@ export class TimelineRenderer {
   }
 
   _resize() {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = this.dpr = window.devicePixelRatio || 1;
     const rect = this.canvas.getBoundingClientRect();
     this.width = rect.width;
     this.canvas.width = rect.width * dpr;
@@ -205,31 +206,35 @@ export class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
     const grids = this.sampled;
     const cm = resonanceUnit() === 'vtl_cm';
-    const dispRange = this.ranges?.formant_dispersion ?? null;
     const dispBand = this._laneBand(this.targets?.resonance);
-    this._drawLane(this.tracks.pitch, grids?.pitch ?? null, this.ranges?.pitch ?? null, TL.pitch, this.extents.pitch,
+    this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
       this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
-    this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, cm ? rangeInCm(dispRange) : dispRange, TL.disp,
-      cm ? this.extents.disp.map(v => SL.vtlCm(v)!) : this.extents.disp,
+    // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
+    this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
+      cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
       cm && dispBand ? { low: SL.vtlCm(dispBand.high)!, high: SL.vtlCm(dispBand.low)! } : dispBand,
       cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
     const view = { start: this.viewStart, end: this.viewEnd };
-    if (w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
-    else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+    if (w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND) {
+      const reserved = D.drawWordsLabel(ctx, this.tracks.words);
+      D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), reserved);
+    } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
     D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
     if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) {
       D.drawCursorLine(ctx, this._timeToX(this.cursorTime), this.tracks.pitch.y, this.tracks.words.y + this.tracks.words.h);
     }
   }
 
-  _drawLane(lane: D.Lane, grid: Grid | null, range: ReferenceRange | null, color: string, extent: number[],
+  // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge.
+  _drawLane(lane: D.Lane, grid: Grid | null, color: string, extent: number[],
     band: { low: number; high: number } | null, label: (value: number) => string) {
     const ctx = this.ctx, w = this.width;
     D.drawLaneLabel(ctx, lane, color);
-    if (!range) return;
-    const bounds = M.laneBounds(extent, range, band)!;
-    const yOf = (v: number) => lane.y + lane.h - ((v - bounds.low) / (bounds.high - bounds.low)) * lane.h;
-    if (band) D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) });
+    const domain = V.laneDomain(band, extent);
+    if (!domain) return;
+    const yOf = (v: number) => lane.y + lane.h - Math.min(1, Math.max(0, (v - domain.min) / (domain.max - domain.min))) * lane.h;
+    if (band) D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) }, this.dpr);
+    else D.drawExtentValues(ctx, w, lane, { high: label(extent[1]), low: label(extent[0]) });
     if (!grid || !(grid.step > 0) || !grid.values.length) return;
     const vis = this._visibleBuckets(grid.step, grid.values.length);
     D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), yOf, color);
@@ -267,13 +272,3 @@ export class TimelineRenderer {
   }
 }
 
-// The dispersion reference range as vocal-tract lengths, so the cm lane keeps the Hz lane's scale rule.
-function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
-  if (!range) return null;
-  return Object.assign({}, range, {
-    masculine: SL.resonanceBand(range.masculine, 'vtl_cm'),
-    androgynous: SL.resonanceBand(range.androgynous, 'vtl_cm'),
-    feminine: SL.resonanceBand(range.feminine, 'vtl_cm'),
-    unit: 'cm',
-  }) as ReferenceRange;
-}

@@ -212,18 +212,19 @@ trDisp.setData(
     formant_dispersion: dispRange }
 );
 const disp = trDisp.tracks.disp;
-const pad = (dispRange.feminine.high - dispRange.masculine.low) * 0.08;
-const scaleLo = dispRange.masculine.low - pad, scaleHi = dispRange.feminine.high + pad;
-const dispY = disp.y + disp.h - ((1000 - scaleLo) / (scaleHi - scaleLo)) * disp.h;
+// Without a band the axis is the values drawn plus a tenth of their spread; a constant
+// 1000 Hz has no spread, so the axis is 999..1001 Hz and the contour sits mid-lane.
+const dispY = disp.y + disp.h / 2;
 const contourYs = drawn.filter(([n]) => n === 'quadraticCurveTo').map(([, a]) => a[3]);
 assert.ok(
   contourYs.filter((y) => Math.abs(y - dispY) < 1e-9).length > 1,
-  'the resonance lane strokes its contour on the dispersion range scale'
+  'without a band the resonance lane scales to the values drawn'
 );
 const dispTexts = drawn
   .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
   .map(([, a]) => a[0]);
-assert.deepStrictEqual(dispTexts, ['Resonance'], 'without a band the lane carries its name alone');
+assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz'],
+  'without a band the right edge names the highest and lowest value');
 assert.strictEqual(
   drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= disp.y && a[1] < disp.y + disp.h).length,
   0,
@@ -234,7 +235,8 @@ drawn.length = 0;
 trDisp.targets = { resonance: { low: 1175, high: 1300 } };
 trDisp.render();
 assert.deepStrictEqual(
-  drawn.filter(([n, a]) => n === 'fillText' && a[1] === 396).map(([, a]) => a[0]),
+  drawn.filter(([n, a]) => n === 'fillText' && a[1] === 396
+    && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20).map(([, a]) => a[0]),
   ['1300 Hz', '1175 Hz'],
   'the resonance band edges in Hz'
 );

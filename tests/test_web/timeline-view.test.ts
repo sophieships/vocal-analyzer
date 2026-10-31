@@ -79,3 +79,14 @@ test('the readout reads the word, the pitch against the band and the resonance i
   assert.deepEqual(unbanded, { time: '0:04.0', word: null, pitch: { text: '143 Hz', status: null, state: 'none' }, resonance: null });
   assert.equal(V.readoutAt(100, rows, [], [], null, hz => hz + ' Hz').pitch, null, 'silence has no pitch line');
 });
+
+test('laneDomain: the band plus one band width each side, or the values drawn plus a tenth', () => {
+  assert.deepStrictEqual(V.laneDomain({ low: 165, high: 255 }, [120, 300]), { min: 75, max: 345 });
+  assert.deepStrictEqual(V.laneDomain({ low: 1175, high: 1300 }, [880, 1550]), { min: 1050, max: 1425 });
+  assert.deepStrictEqual(V.laneDomain(null, [880, 1550]), { min: 813, max: 1617 });
+  assert.deepStrictEqual(V.laneDomain(null, [1000, 1000]), { min: 999, max: 1001 });
+  assert.strictEqual(V.laneDomain(null, []), null);
+  // A cm band is a low..high pair like any other (14.89 cm is the longer tract).
+  const cm = V.laneDomain({ low: 13.46, high: 14.89 }, [12, 18]);
+  assert.ok(Math.abs(cm!.min - 12.03) < 1e-9 && Math.abs(cm!.max - 16.32) < 1e-9);
+});

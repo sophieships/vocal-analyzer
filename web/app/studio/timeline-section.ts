@@ -28,6 +28,8 @@ export function renderTimelineSection(section: HTMLElement, timeline: TimelineRe
     options: [{ value: 'phrase', label: 'Phrase' }, { value: 'full', label: 'Full' }] });
   const out = iconButton('minus', 'Zoom out');
   const into = iconButton('plus', 'Zoom in');
+  // The Icon button of the frames: surface.1 with the line edge, as Secondary draws it.
+  for (const button of [out, into]) button.classList.add('va-btn--secondary');
   out.addEventListener('click', () => timeline.zoomBy(-1));
   into.addEventListener('click', () => timeline.zoomBy(1));
   head.replaceChildren(sectionHeader({

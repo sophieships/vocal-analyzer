@@ -28,21 +28,54 @@ export function drawLaneLabel(ctx: CanvasRenderingContext2D, lane: Lane, color: 
   ctx.fillText(lane.label, 0, lane.y);
 }
 
+/** The words lane's name at its left in axis type; returns the x where the words may start. */
+export function drawWordsLabel(ctx: CanvasRenderingContext2D, lane: Lane) {
+  ctx.font = AXIS_FONT;
+  ctx.fillStyle = TL.axisText;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  ctx.fillText(lane.label, 0, lane.y + lane.h / 2);
+  return ctx.measureText(lane.label).width + 12;
+}
+
+/** `y` moved onto the device pixel grid so a 1 px line fills whole device pixels. */
+function crisp(y: number, dpr: number) {
+  const device = Math.round(y * dpr);
+  return (device + (Math.round(dpr) % 2 ? 0.5 : 0)) / dpr;
+}
+
 /**
- * The band as a strip across the lane: the --band-lane fill between two hairlines, with the
- * edge values at the right edge, above the high edge and below the low edge.
+ * The band as a strip across the lane: the --band-lane fill between two hairlines on the pixel
+ * grid, with the edge values at the right edge, above the high edge and below the low edge.
  */
-export function drawBandStrip(ctx: CanvasRenderingContext2D, w: number, yHigh: number, yLow: number, labels: { high: string; low: string }) {
+export function drawBandStrip(ctx: CanvasRenderingContext2D, w: number, yHigh: number, yLow: number, labels: { high: string; low: string }, dpr = 1) {
+  const top = crisp(yHigh, dpr), bottom = crisp(yLow, dpr);
   ctx.fillStyle = TL.band;
-  ctx.fillRect(0, yHigh, w, yLow - yHigh);
-  strokeBandLaneEdges(ctx, 0, w, yHigh, yLow, TL.bandEdge);
+  ctx.fillRect(0, top, w, bottom - top);
+  strokeBandLaneEdges(ctx, 0, w, top, bottom, TL.bandEdge);
+  drawEdgeValues(ctx, w, top - 3, bottom + 3, labels);
+}
+
+/** Without a band the right edge names the highest value at the lane's top and the lowest at its foot. */
+export function drawExtentValues(ctx: CanvasRenderingContext2D, w: number, lane: Lane, labels: { high: string; low: string }) {
+  ctx.font = AXIS_FONT;
+  ctx.fillStyle = TL.axisText;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'top';
+  ctx.fillText(labels.high, w - 4, lane.y);
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(labels.low, w - 4, lane.y + lane.h);
+  ctx.textAlign = 'left';
+}
+
+function drawEdgeValues(ctx: CanvasRenderingContext2D, w: number, yAbove: number, yBelow: number, labels: { high: string; low: string }) {
   ctx.font = AXIS_FONT;
   ctx.fillStyle = TL.axisText;
   ctx.textAlign = 'right';
   ctx.textBaseline = 'bottom';
-  ctx.fillText(labels.high, w - 4, yHigh - 3);
+  ctx.fillText(labels.high, w - 4, yAbove);
   ctx.textBaseline = 'top';
-  ctx.fillText(labels.low, w - 4, yLow + 3);
+  ctx.fillText(labels.low, w - 4, yBelow);
   ctx.textAlign = 'left';
 }
 
@@ -80,12 +113,12 @@ export function drawContour(
  * The words lane at a readable zoom: each word at its start time, a word that sat mostly outside
  * the band in the outside ink, the word being spoken on a --surface-2 box with --text-1 text.
  */
-export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf) {
+export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf, reserved = 0) {
   ctx.font = WORD_FONT;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const mid = lane.y + lane.h / 2;
-  let lastEnd = -Infinity;
+  let lastEnd = reserved;
   for (const row of rows) {
     if (row.end < view.start) continue;
     if (row.start > view.end) break;

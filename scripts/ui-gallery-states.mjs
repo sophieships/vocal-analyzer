@@ -87,9 +87,14 @@ export const STATES = [
       await page.locator('.va-timeline__caption', { hasText: /^Phrase/ }).waitFor({ timeout: WAIT });
       // The row's seek scrolled the rows; the pointer needs the lanes on screen.
       await section.scrollIntoViewIfNeeded();
+      // The pointer rests on a voiced point so the readout shows its Pitch and Resonance lines.
       const plot = await page.locator('#timeline-canvas').boundingBox();
-      await page.mouse.move(plot.x + plot.width * 0.6, plot.y + 60);
-      await page.locator('.va-timeline__readout:not([hidden])').waitFor({ timeout: WAIT });
+      const readout = page.locator('.va-timeline__readout:not([hidden])');
+      for (const share of [0.7, 0.75, 0.65, 0.8, 0.6, 0.55, 0.85]) {
+        await page.mouse.move(plot.x + plot.width * share, plot.y + 60);
+        await readout.waitFor({ timeout: WAIT });
+        if (/Hz|cm/.test(await readout.innerText())) break;
+      }
       return section;
     } },
   { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',

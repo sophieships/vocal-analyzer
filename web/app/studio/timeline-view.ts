@@ -7,6 +7,8 @@
  */
 import type { TargetBandView } from '../application/generated';
 import { bandReading } from '../band-status';
+import { domainFor } from '../components/band-domain';
+import type { Domain } from '../components/band-domain';
 import type { BandReading } from '../components/status-pill';
 import type { Series } from './timeline-math';
 import type { RowWord, TranscriptRow } from './transcript-rows-logic';
@@ -120,4 +122,18 @@ export function readoutAt(
     read = { text: Math.round(hz) + ' Hz', status: reading ? reading.text : null, state: reading ? reading.state : 'none' };
   }
   return { time: clockTenths(time), word: wordAt(rows, time)?.text ?? null, pitch: read, resonance: disp == null ? null : resonanceText(disp) };
+}
+
+/**
+ * A lane's value axis: the band-scale's scale rule (D10), the band plus one band width on each
+ * side; without a band, the values drawn plus a tenth of their spread on each side (a constant
+ * value gets one unit each side); null with nothing to draw. `extent` is [lowest, highest].
+ */
+export function laneDomain(band: { low: number; high: number } | null, extent: number[]): Domain | null {
+  if (band && band.low < band.high) return domainFor(band, { fallback: { min: band.low, max: band.high } });
+  if (extent.length < 2) return null;
+  const [lo, hi] = extent;
+  if (!(hi > lo)) return { min: lo - 1, max: hi + 1 };
+  const pad = (hi - lo) / 10;
+  return { min: lo - pad, max: hi + pad };
 }
