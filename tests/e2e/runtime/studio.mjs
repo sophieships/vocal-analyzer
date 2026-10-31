@@ -110,8 +110,8 @@ export async function savePracticeTake(page) {
 export async function practiceLogRow(page) {
   await page.evaluate(() => { location.hash = '#recordings'; });
   const library = page.getByRole('region', { name: 'Recordings' });
-  await expect(library.getByRole('button', { name: 'More actions for Free practice' })).toHaveCount(1);
-  return library.locator('.va-row', { has: page.getByRole('button', { name: 'More actions for Free practice' }) });
+  await expect(library.getByRole('button', { name: 'Delete Free practice' })).toHaveCount(1);
+  return library.locator('.va-row', { has: page.getByRole('button', { name: 'Delete Free practice' }) });
 }
 
 // The names of the recording files in the application's directory of the origin private file

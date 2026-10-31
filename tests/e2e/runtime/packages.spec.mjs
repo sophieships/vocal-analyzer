@@ -51,7 +51,7 @@ test('after Remove package, reloading and browsing the library does not download
   await page.reload();
   // The library has listed the saved recording.
   await expect(libraryRows(page)).toHaveCount(1);
-  await expect(libraryRows(page).getByRole('button', { name: 'More actions for cmu-slt-a0001' })).toHaveCount(1);
+  await expect(libraryRows(page).getByRole('button', { name: 'Delete cmu-slt-a0001' })).toHaveCount(1);
   await openSettings(page);
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
   expect(downloads).toEqual([]);

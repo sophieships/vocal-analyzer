@@ -31,6 +31,9 @@ const exact = { exact: true };
 const isPhone = page => page.viewportSize().width < 600;
 
 async function open(page, origin, hash) {
+  // A hash-only change would be a same-document navigation and keep the last scene's state
+  // (Select mode, an open sheet), so every scene starts from a fresh document.
+  await page.goto('about:blank');
   await page.goto(`${origin}/${hash}`);
   await page.locator('body > aside.va-sidebar:visible, body > header.va-header:visible').first().waitFor({ timeout: WAIT });
   await page.waitForLoadState('networkidle');
@@ -75,21 +78,32 @@ const STATES = [
   { surface: 'Recordings', name: 'recordings-reading', title: 'Recordings — newest reading',
     async run(page, { origin }) {
       await open(page, origin, '#recordings');
-      const latest = page.getByRole('link', { name: /^Latest: / });
-      if (!await latest.isVisible({ timeout: WAIT }).catch(() => false)) throw new Skip('the library has no recording to open');
-      await latest.click();
+      const rows = page.locator('.va-library .va-row__main');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+      if (!await rows.first().waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to open');
+      // From 1024 px the list opens its latest recording by itself; narrower, the first row opens it.
+      if (!/#recordings\/./.test(await page.evaluate(() => location.hash))) await rows.first().click();
       await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
       await page.waitForLoadState('networkidle');
     } },
-  { surface: 'Recordings', name: 'recordings-compare-picking', title: 'Recordings — Compare, two picked',
+  { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',
     async run(page, { origin }) {
       await open(page, origin, '#recordings');
-      await page.getByRole('button', { name: 'Compare', ...exact }).click();
-      const rows = page.locator('.va-library .va-row__main');
+      await page.getByRole('button', { name: 'Select', ...exact }).click();
+      const rows = page.locator('.va-library .va-row__main[role="checkbox"]');
       if (await rows.count() < 2) throw new Skip('the library has fewer than two recordings');
       await rows.nth(0).click();
       await rows.nth(1).click();
-      await page.getByRole('button', { name: 'Compare these', ...exact }).waitFor({ timeout: WAIT });
+      await page.getByRole('toolbar', { name: 'Selected recordings' }).getByText('2 selected').waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Recordings', name: 'recordings-delete-prompt', title: 'Recordings — delete prompt for one row',
+    async run(page, { origin }) {
+      await open(page, origin, '#recordings');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+      const trash = page.locator('.va-library .va-row__delete').first();
+      if (!await trash.waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to delete');
+      await trash.click();
+      await page.getByRole('dialog', { name: 'Delete this recording?' }).waitFor({ timeout: WAIT });
     } },
   { surface: 'Practice', name: 'practice-idle', title: 'Practice — idle',
     async run(page, { origin }) {

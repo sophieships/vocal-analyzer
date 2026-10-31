@@ -17,7 +17,7 @@ CASES = [
     "routing",
     "search",
     "filter",
-    "compare-picks",
+    "shared-day-times",
     "upload-rows",
     "failure-out-of-view",
     "offline-delete",

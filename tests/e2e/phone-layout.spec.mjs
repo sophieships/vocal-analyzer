@@ -77,9 +77,9 @@ test.describe('phone layout of every route', () => {
         button(page, 'Add recording'),
         ['Search field', page.getByRole('searchbox', { name: 'Search recordings' })],
         ...['All', 'Recordings', 'Practice'].map(name => [`${name} filter`, page.locator('#studio-library').getByRole('button', { name, exact: true })]),
-        button(page, 'Compare'),
+        button(page, 'Select'),
         ['take-1 row', page.getByRole('button', { name: /^take-1 / })],
-        button(page, 'More actions for take-1'),
+        button(page, 'Delete take-1'),
       ],
     },
     {

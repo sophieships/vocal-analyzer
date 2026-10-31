@@ -64,22 +64,24 @@
           Add recording
         </button>
       </div>
+      <div class="va-library__head" hidden="">
+        <h1 class="va-library__title">Select recordings</h1>
+        <button class="va-btn va-btn--quiet va-btn--dense" type="button">Cancel</button>
+      </div>
       <div class="va-library__tools" hidden="">
-        <div class="va-search" role="search">
-          <input aria-label="Search recordings" autocomplete="off" class="va-search__input" placeholder="Search names" spellcheck="false" type="search" />
-        </div>
-        <div class="va-library__filters">
-          <div aria-label="Show" class="va-seg" role="group">
-            <button aria-pressed="true" class="va-seg__btn" type="button">All</button>
-            <button aria-pressed="false" class="va-seg__btn" type="button">Recordings</button>
-            <button aria-pressed="false" class="va-seg__btn" type="button">Practice</button>
+        <div class="va-library__search">
+          <div class="va-search" role="search">
+            <input aria-label="Search recordings" autocomplete="off" class="va-search__input" placeholder="Search names" spellcheck="false" type="search" />
           </div>
-          <button aria-pressed="false" class="va-btn va-btn--quiet" hidden="" type="button">Compare</button>
+          <button class="va-btn va-btn--secondary" type="button">Select</button>
         </div>
-        <a class="va-link va-library__latest" hidden=""></a>
+        <div aria-label="Show" class="va-seg" role="group">
+          <button aria-pressed="true" class="va-seg__btn" type="button">All</button>
+          <button aria-pressed="false" class="va-seg__btn" type="button">Recordings</button>
+          <button aria-pressed="false" class="va-seg__btn" type="button">Practice</button>
+        </div>
       </div>
       <div class="va-library__notices"></div>
-      <div class="va-library__pick" hidden="" role="status"></div>
       <div class="va-library__list">
         <section class="va-empty">
           <h2 class="va-empty__title">No recordings yet</h2>
@@ -87,6 +89,20 @@
           <button class="va-btn va-btn--primary" type="button">Upload a recording</button>
           <p class="va-empty__note">Your recordings are sent to the vocal-analyzer server this page comes from, which analyzes and stores them.</p>
         </section>
+      </div>
+      <div aria-label="Selected recordings" class="va-select-bar" hidden="" role="toolbar">
+        <span class="va-select-bar__count" role="status">0 selected</span>
+        <button class="va-btn va-btn--secondary va-btn--dense" disabled="" type="button">Compare</button>
+        <button class="va-btn va-btn--secondary va-btn--dense" disabled="" type="button">
+          <svg aria-hidden="true" class="va-icon" data-icon="trash-2" fill="none" height="18" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24" width="18">
+            <path d="M3 6h18"></path>
+            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path>
+            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path>
+            <path d="M10 11v6"></path>
+            <path d="M14 11v6"></path>
+          </svg>
+          Delete
+        </button>
       </div>
     </section>
     <main class="dashboard-main" id="dashboard-main">

@@ -102,8 +102,10 @@ export async function drain(rounds = 10) {
 
 // `storage`: entries to seed into localStorage before the app runs, or
 // "throws" for a browser whose storage access throws (private mode). `now`, when given,
-// is the time `new Date()` and Date.now() read in the page.
-export async function boot(server, storage = {}, hash = "recordings", { now } = {}) {
+// is the time `new Date()` and Date.now() read in the page. `wide` gives the page a
+// 1280 px viewport's media queries (jsdom has none): the sidebar layouts, and the library as the
+// reading's rail from 1024 px.
+export async function boot(server, storage = {}, hash = "recordings", { now, wide } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
@@ -118,6 +120,12 @@ export async function boot(server, storage = {}, hash = "recordings", { now } = 
     virtualConsole,
     beforeParse(window) {
       if (now) installClock(window, () => now);
+      if (wide) {
+        window.matchMedia = (query) => ({
+          matches: /min-width: (640|1024|1280)px/.test(query), media: query,
+          addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {},
+        });
+      }
       window.fetch = (input, init) => server.fetch(input, init);
       if (storage === "throws") {
         Object.defineProperty(window, "localStorage", {
@@ -212,17 +220,28 @@ export function libraryOrder(doc) {
 export function libRow(doc, id) {
   return doc.querySelector(`#studio-library .va-row[data-session-id="${id}"]`);
 }
-// Opens a library row's ⋯ action sheet and picks the named action.
-export function rowAction(doc, row, label) {
-  row.querySelector(".va-row__end").click();
-  const item = [...doc.querySelectorAll('[role="dialog"] .va-menu-item')]
-    .find((button) => button.textContent === label);
-  assert.ok(item, `the action sheet offers ${label}`);
-  item.click();
+// The delete prompt (Confirm delete) now open, or null.
+export function deletePrompt(doc) {
+  return [...doc.querySelectorAll('[role="dialog"].va-confirm')].find((d) => /^Delete /.test(d.getAttribute("aria-label"))) ?? null;
 }
-// Deletes a session row through its ⋯ action sheet.
+// Presses the open delete prompt's Delete (or Cancel).
+export function answerDeletePrompt(doc, label = "Delete") {
+  const prompt = deletePrompt(doc);
+  assert.ok(prompt, "the delete prompt is open");
+  const choice = [...prompt.querySelectorAll(".va-confirm__actions button")].find((b) => b.textContent === label);
+  assert.ok(choice, `the delete prompt offers ${label}`);
+  choice.click();
+}
+// Presses a row's trash, which opens the delete prompt.
+export function pressTrash(doc, row) {
+  const trash = row.querySelector(".va-row__delete");
+  assert.ok(trash, "the row has its trash");
+  trash.click();
+}
+// Deletes a session row: its trash, then the prompt's Delete.
 export function deleteRow(doc, id) {
-  rowAction(doc, libRow(doc, id), "Delete recording");
+  pressTrash(doc, libRow(doc, id));
+  answerDeletePrompt(doc);
 }
 export function erroredRow(doc, id) {
   return doc.querySelector(`#studio-library .va-row[data-errored-id="${id}"]`);

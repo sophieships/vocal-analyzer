@@ -51,30 +51,31 @@ async function selectAndClose() {
   assert.strictEqual(window.location.hash, "#recordings", "closing drops the session deep link");
 }
 
-// The library's Compare picks two rows, then Compare these deep-links to #recordings/<a>/vs/<b>; the route opens
+// Select mode's Compare, with two rows selected, deep-links to #recordings/<a>/vs/<b>; the route opens
 // the compare view from one fetch per take, and the view carries each take's
 // stored contour. Deleting one of the two takes tears the view down.
 async function compareFromLibraryThenDeleteHalf() {
   const server = new FakeServer(TWO);
   const { window, doc, canvasCalls } = await boot(server);
-  const button = (label) => [...doc.querySelectorAll("#studio-library button")].find((b) => b.textContent === label);
-  assert.ok(button("Compare"), "two takes offer a Compare button");
-  const pickText = () => doc.querySelector(".va-library__pick-text").textContent;
-  // Escape leaves picking, back on Compare.
-  button("Compare").click();
-  assert.strictEqual(pickText(), "Pick two recordings to compare.");
+  const button = (label) => [...doc.querySelectorAll("#studio-library button")].find((b) => b.textContent === label && !b.closest("[hidden]"));
+  const count = () => doc.querySelector(".va-select-bar__count").textContent;
+  // Escape leaves Select mode, back on Select.
+  button("Select").click();
+  assert.strictEqual(count(), "0 selected");
   libRow(doc, "s1").querySelector(".va-row__main").dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  assert.strictEqual(doc.querySelector(".va-library__pick-text"), null, "Escape leaves picking");
-  assert.strictEqual(doc.activeElement, button("Compare"), "focus returns to Compare");
-  button("Compare").click();
+  assert.ok(doc.querySelector(".va-select-bar").hidden, "Escape leaves Select mode");
+  assert.strictEqual(doc.activeElement, button("Select"), "focus returns to Select");
+  button("Select").click();
+  assert.ok(button("Compare").disabled, "Compare waits for two");
   libRow(doc, "s1").querySelector(".va-row__main").click();
-  assert.strictEqual(pickText(), "1 of 2 picked. Pick one more.");
+  assert.strictEqual(count(), "1 selected");
   libRow(doc, "s2").querySelector(".va-row__main").click();
   await drain();
-  assert.strictEqual(pickText(), "Compare 1 Jun and 2 Jun");
-  assert.strictEqual(window.location.hash, "#recordings", "picking rows opens nothing yet");
-  button("Compare these").click();
+  assert.strictEqual(count(), "2 selected");
+  assert.strictEqual(window.location.hash, "#recordings", "selecting rows opens nothing");
+  button("Compare").click();
   await drain();
+  assert.ok(doc.querySelector(".va-select-bar").hidden, "Compare leaves Select mode");
   const pair = compareLogic.parseCompareArg(window.location.hash.replace(/^#recordings\//, ""));
   assert.ok(pair, `the Compare button routes to a compare deep link (${window.location.hash})`);
   assert.deepStrictEqual([pair.aId, pair.bId].sort(), ["s1", "s2"]);
@@ -114,14 +115,14 @@ async function compareRouteAway() {
   assert.strictEqual(doc.getElementById("studio-compare"), null);
   assert.deepStrictEqual(openSessions(doc), ["s2"], "a plain session link opens that session");
 
-  // Close returns to the library, with focus on its Compare.
+  // Close returns to the library, with focus on its Select.
   await setHash(window, compareLogic.compareArg("s2", "s1"));
   [...doc.querySelectorAll("#studio-compare button")].find((b) => b.textContent === "Close").click();
   await drain();
   assert.strictEqual(window.location.hash, "#recordings");
   assert.strictEqual(doc.getElementById("studio-compare"), null, "Close tears compare down");
   assert.ok(libraryPage(doc), "Close returns to the library");
-  assert.strictEqual(doc.activeElement.textContent, "Compare", "focus returns to Compare");
+  assert.strictEqual(doc.activeElement.textContent, "Select", "focus returns to Select");
 }
 
 // Route changes and session loads share one load generation: only a real

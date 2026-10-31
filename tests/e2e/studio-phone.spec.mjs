@@ -167,7 +167,8 @@ for (const [width, height] of [[375, 667], [390, 844]]) {
     test('at 100, 125 and 200 % text it does not scroll sideways, its controls are 44 x 44 px, and the tab bar leaves the last row clear', async ({ page }) => {
       await page.evaluate(() => { location.hash = '#recordings'; });
       await expect(library(page).getByRole('listitem')).toHaveCount(LIBRARY_SIZE);
-      await expect(library(page).getByRole('heading', { name: /^Earlier / }).first()).toBeVisible();
+      // An older month's heading, named by the month alone, is on screen once the groups render.
+      await expect(library(page).locator('.va-week__heading').filter({ hasNotText: /week/ }).first()).toBeVisible();
       const problems = [];
       for (const textSize of [100, 125, 200]) {
         if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });

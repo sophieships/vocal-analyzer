@@ -225,7 +225,8 @@ async function readingWithoutAnalysis() {
   server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/a1"
     ? jsonResponse({ ...april, result: null }) : undefined));
   const { window, doc } = await boot(server);
-  assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?, older analysis, can't be shown$/);
+  assert.match(libRow(doc, "a1").querySelector(".va-row__caption").textContent, /^10 Apr( 2026)?Older analysis$/);
+  assert.strictEqual(libRow(doc, "a1").querySelector(".va-row__retry").getAttribute("aria-label"), "Re-analyze a1", "its row offers Re-analyze");
   await setHash(window, "recordings/a1");
   const empty = doc.querySelector("#dashboard-main .va-empty");
   assert.strictEqual(empty.querySelector("h2").textContent, "Saved by an older version");
