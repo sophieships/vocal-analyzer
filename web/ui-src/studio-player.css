@@ -286,7 +286,7 @@
     color: var(--status-out-ink);
   }
   /* The phone's docked timeline: full width above the play bar, its header the window's caption
-     and Phrase/Full, the lanes named inside them, and the readout above the timeline so the finger
+     and Phrase/Full, the lanes named inside them, and the readout over its header so the finger
      does not cover it. A horizontal drag on the lanes moves the readout; a vertical one scrolls. */
   @media (max-width: 639px) {
     .va-timeline:not([data-docked]) {
@@ -321,15 +321,13 @@
     .va-timeline[data-docked] .va-timeline__caption {
       margin-left: 0;
     }
-    .va-timeline[data-docked] .va-timeline__plot {
-      position: static;
-    }
     .va-timeline[data-docked] #timeline-canvas {
       touch-action: pan-y;
     }
+    /* Over the dock's header, its lower edge 4 px above the lanes, as the frames draw it. */
     .va-timeline[data-docked] .va-timeline__readout {
       top: auto;
-      bottom: calc(100% + var(--space-2));
+      bottom: calc(100% + var(--space-1));
     }
   }
 }
