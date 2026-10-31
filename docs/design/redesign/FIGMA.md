@@ -27,7 +27,7 @@ The Phase 1 frames for the UI overhaul (sidebar and four-tab shell, Recordings w
 All Sections are "Ready for review". Each holds the screen in Dark and its Light copy.
 
 - **Home:** phone history, phone first visit, desktop history.
-- **Studio:** phone library, phone reading, desktop reading (rail, transport card, hero band-scales, timeline, phrase cards, transcript, Everything measured).
+- **Studio:** phone library, phone reading, desktop reading (rail, transport card, hero band-scales, timeline, transcript rows, Everything measured).
 - **Practice:** phone idle, running Guide, Glance, Blind, recap listen and rate, recap numbers; desktop running (pitch and resonance).
 - **Settings & first run:** first run steps 1, 2 and 4; Settings phone and desktop.
 - **System states:** analyzer download consent, analysis lifecycle, take recovery, microphone blocked, offline, deleted with undo, ⋯ action sheet, explain sheet.
