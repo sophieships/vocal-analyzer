@@ -98,13 +98,18 @@
   .va-transport:not([data-docked]) .va-transport__disc {
     margin-top: 0;
   }
+  /* Start and Try again are 60 px; Stop grows to 72 px (the 29 Oct 2026 frames). */
+  .va-transport:not([data-running]) .va-transport__disc {
+    width: 60px;
+    height: 60px;
+  }
   /* Wider screens have no tab bar: the transport stays in view at the foot of the window. */
   @media (min-width: 640px) {
     .va-transport {
       position: sticky;
       bottom: 0;
       z-index: 20;
-      padding-inline: max(16px, calc((100% - 1180px) / 2 + 24px));
+      padding-inline: max(var(--practice-inset), calc((100% - 1180px) / 2 + var(--practice-inset)));
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
