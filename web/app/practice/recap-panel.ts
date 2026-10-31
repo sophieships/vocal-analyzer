@@ -1,9 +1,8 @@
 /*
  * The recap that replaces the gauges after Stop (PRACTICE.md decision 11; S10–S12). Read order is
- * decision order: the take, Listen back first with the player, the Rating (recap-rating.ts), and
- * once rated or skipped, the numbers in the Rating's place; then the next take's target (#932) and
- * the action bar's Discard and Save and analyze. It takes focus when Review the take opens it after
- * an interruption.
+ * decision order: the take, the player, the Rating (recap-rating.ts), and once rated or skipped,
+ * the numbers under the Rating; then the next take's target (#932) and the action bar's Discard and
+ * Save and analyze. It takes focus when Review the take opens it after an interruption.
  */
 import { actionBar } from '../components/action-bar';
 import { takePlayer } from '../components/take-player';
@@ -14,16 +13,12 @@ import type { PracticeUI } from './types';
 
 export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRecapDecision>) {
   ui.summaryHeadline = el('p', { class: 'va-recap__take' });
-  ui.recapIntro = el('div', { class: 'va-recap__intro', children: [
-    el('h2', { class: 'va-section', text: 'Listen back first' }),
-    el('p', { class: 'va-caption', text: 'Hear it before you see anything about it.' }),
-  ] });
   ui.recapPlayer = takePlayer({ clock: seconds => clock(seconds) ?? '0:00' });
   // Why a poor take was poor, said with no number, before the rating.
   ui.takeQualityNote = el('p', { class: 'va-caption', attrs: { hidden: '' } });
   ui.recapDelta = el('div', { class: 'va-recap__deltas' });
-  // Out of the page until the rating or Skip.
-  ui.numbersBlock = el('div', { class: 'va-recap__numbers', children: [
+  // Out of the page until the rating or Skip; tabindex -1 so Skip can hand it focus.
+  ui.numbersBlock = el('div', { class: 'va-recap__numbers', attrs: { tabindex: '-1' }, children: [
     el('div', { class: 'va-recap__figures', children: [
       ui.recapScales = el('div', { class: 'va-recap__standing' }),
       ui.summaryStats = el('div', { class: 'va-recap__stats' }),
@@ -42,7 +37,6 @@ export function buildRecap(ui: PracticeUI, decision: ReturnType<typeof createRec
   ui.saveError = el('p', { class: 'va-recap__error', style: 'display:none', attrs: { role: 'alert' } });
   return el('section', { class: 'va-recap', attrs: { 'data-block': 'summary', tabindex: '-1', 'aria-label': 'Take recap' }, style: 'display:none', children: [
     ui.summaryHeadline,
-    ui.recapIntro,
     ui.recapPlayer.root,
     ui.takeQualityNote,
     ui.recapHeadline = el('div'),

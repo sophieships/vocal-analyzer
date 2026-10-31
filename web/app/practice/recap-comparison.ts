@@ -64,11 +64,11 @@ export function recapDeltas(state: PracticeState, band: L.Band | null, where: st
     .filter((delta): delta is RecapDelta => delta !== null);
 }
 
-/** "You heard your last three takes as 3, 3 and 4.", from the newest three rated takes of this exercise, oldest first. */
-export function earHistory(state: PracticeState): string {
+/** "You heard your last three takes as 3, 3 and 4.", from the newest three rated takes of this exercise, oldest first; null with none. */
+export function earHistory(state: PracticeState): string | null {
   const ratings = sameExercise(state).map(record => record.self_rating).filter((value): value is number => typeof value === 'number')
     .slice(0, 3).reverse();
-  if (!ratings.length) return '';
+  if (!ratings.length) return null;
   const list = ratings.length === 1 ? String(ratings[0]) : ratings.slice(0, -1).join(', ') + ' and ' + ratings.at(-1);
-  return ' You heard ' + lastTakes(ratings.length) + ' as ' + list + '.';
+  return 'You heard ' + lastTakes(ratings.length) + ' as ' + list + '.';
 }

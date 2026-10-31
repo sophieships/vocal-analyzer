@@ -11,19 +11,13 @@
     font-family: var(--va-font-sans);
     text-align: left;
   }
-  .va-recap:focus {
+  .va-recap:focus,
+  .va-recap__numbers:focus {
     outline: none;
   }
   .va-recap__take {
     color: var(--text-2);
     font: var(--text-label);
-  }
-  .va-recap__intro {
-    display: grid;
-    gap: var(--space-1);
-  }
-  .va-recap__intro[hidden] {
-    display: none;
   }
   .va-recap__error {
     color: var(--error-ink);
@@ -147,6 +141,32 @@
     color: var(--text-2);
     font: var(--text-label);
   }
+  /* From 640 px the question and its caption sit at the left and the options beside them. */
+  @media (min-width: 640px) {
+    .va-rating {
+      grid-template-columns: minmax(0, 17rem) max-content;
+      grid-template-areas: "question options" "caption options" ". ends";
+      column-gap: var(--space-6);
+      max-width: none;
+    }
+    .va-rating__question {
+      grid-area: question;
+      align-self: end;
+    }
+    .va-rating__caption {
+      grid-area: caption;
+      align-self: start;
+    }
+    .va-rating__options {
+      grid-area: options;
+      grid-template-columns: repeat(5, 3.5rem);
+      align-self: center;
+      margin-top: 0;
+    }
+    .va-rating__ends {
+      grid-area: ends;
+    }
+  }
   @media (forced-colors: active) {
     /* Forcing drops the inset ring; a Highlight border marks the choice and leaves the outline
        to the focus ring. */
@@ -155,27 +175,12 @@
     }
   }
 
-  /* — The numbers, in the Rating's place once rated or skipped: the pitch Standing with its delta
-       and caption, and the stat cells beside it from 900 px — */
+  /* — The numbers, under the Rating once rated or skipped: the pitch Standing with its delta and
+       caption, and the stat cells beside it from 900 px — */
   .va-recap__numbers,
   .va-recap__figures {
     display: grid;
     gap: var(--space-5);
-  }
-  .va-recap__ear {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-  }
-  .va-recap__ear-text {
-    flex: 1 1 14rem;
-    color: var(--text-1);
-    font: var(--text-caption);
-  }
-  .va-recap__ear-text:focus {
-    outline: none;
   }
   .va-recap__standing {
     display: grid;

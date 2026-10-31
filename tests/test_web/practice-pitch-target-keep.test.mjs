@@ -46,7 +46,7 @@ test('a holding take offers the same Keep, and kept it names the target rather t
   assert.deepEqual(c.patches, []);
 });
 
-test('Keep after the reveal moves focus to the line, and Change re-rates without undoing it', async t => {
+test('Keep after the reveal moves focus to the line, and another rating does not undo it', async t => {
   const c = await setup(t);
   await qualifyingTake(c, 'take-1');
   await c.click(c.hooks.ui.main.querySelector('input[type="radio"][value="4"]'));
@@ -55,7 +55,6 @@ test('Keep after the reveal moves focus to the line, and Change re-rates without
   assert.equal(decision(c), "Next take: target steps up to 185.3 Hz when you saveKeep today's target");
   await c.click(button(c, "Keep today's target"));
   assert.equal(focused(c).textContent, "Next take: target stays at 180 Hz (you kept today's target)");
-  await c.click(button(c, 'Change'));
   await c.click(c.hooks.ui.main.querySelector('input[type="radio"][value="2"]'));
   await drain();
   assert.equal(c.hooks.ui.recapDecision.firstElementChild, line, 'the decision is the same node after a re-rating');

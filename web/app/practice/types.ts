@@ -137,7 +137,6 @@ export interface PracticeUI {
   extras: HTMLDivElement;
   /** The recap's first line: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
-  recapIntro: HTMLDivElement;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;

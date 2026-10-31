@@ -53,12 +53,10 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     assert recap["recapDelta"] is None
     assert case["numbersInPage"] is False
     assert case["numbersInView"] == ["165\u2013255 Hz"]
-    assert case["intro"] == ["Listen back first", "Hear it before you see anything about it."]
     assert case["playLabel"] == "Play the take"
     assert case["audioCalls"] == [["job-1"]]
     assert case["audioSrc"] == "blob:job-1"
     assert case["question"] == "How close did that sound to the voice you're building?"
-    assert case["questionCaption"] == "Go with your first impression after listening."
     # The scale's ends describe closeness to the user's own goal, not a gender.
     assert case["radios"] == [
         "1 of 5, Far from it",
@@ -68,7 +66,12 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
         "5 of 5, Very close",
     ]
     assert case["ends"] == ["Far from it", "Very close"]
-    assert case["revealNote"] == "Your ear goes first. The numbers follow once you've rated."
+    assert case["rating"] == {
+        "caption": "Go with your first impression after listening.",
+        "checked": [False] * 5,
+        "gate": "Your ear goes first. The numbers follow once you've rated.",
+        "skipShown": True,
+    }
     assert case["skip"] == "Skip to the numbers"
     # Play is the only filled control: Discard and Save are both Secondary until the rating.
     assert case["actions"] == [
@@ -78,23 +81,25 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
     assert case["readOrder"] == ["listen", "rate", "actions"]
 
 
-def test_a_rating_shows_the_numbers_with_the_ear_first_and_the_comparisons(flow) -> None:
+def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(flow) -> None:
     """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the
     165-255 Hz band and 8 above it, after three comparable takes rated 3, 3 and
-    4, the newest at a 280 Hz median: the pitch moved into the band since that
-    take."""
+    4, the newest at a 280 Hz median. The Rating keeps the 4 and its caption
+    turns to the ear's history; the pitch moved into the band since that take."""
     case = flow["rating_reveals_the_numbers"]
     before = case["before"]
     assert before["recap"]["headline"] == "Free practice take, 1:24"
     assert before["numbersInPage"] is False
     assert before["recap"]["stats"] == []
     after = case["after"]
-    assert after["ear"] == "Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4."
-    assert after["earAction"] == "Change"
-    assert after["focused"] is True
-    assert after["introShown"] is False
-    assert after["ratingInPage"] is False
-    assert after["readOrder"] == ["listen", "numbers", "actions"]
+    assert after["rating"] == {
+        "caption": "You heard your last three takes as 3, 3 and 4.",
+        "checked": [False, False, False, True, False],
+        "gate": None,
+        "skipShown": False,
+    }
+    assert after["focused"] == "4 of 5"
+    assert after["readOrder"] == ["listen", "rate", "numbers", "actions"]
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
@@ -102,19 +107,22 @@ def test_a_rating_shows_the_numbers_with_the_ear_first_and_the_comparisons(flow)
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Into your band since last time"
+    # 17 of the 25 values with a pitch are inside the band, the other 8 over it.
+    assert after["lane"] == {
+        "heading": "Pitch through the take",
+        "sentence": "Inside your band about half the time, over it for the rest.",
+        "edges": ["255 Hz", "165 Hz"],
+    }
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
 
 
-def test_change_rates_the_take_again_with_the_numbers_in_view_and_save_keeps_the_new_rating(
-    flow,
-) -> None:
+def test_another_choice_rates_the_take_again_and_save_keeps_the_new_rating(flow) -> None:
     case = flow["rating_reveals_the_numbers"]
-    assert case["changing"] == {
-        "checked": [False, False, False, True, False],
-        "numbersInPage": True,
-        "focused": True,
-    }
-    assert case["changed"] == "Your ear: 5 of 5. You heard your last three takes as 3, 3 and 4."
+    changed = case["changed"]
+    assert changed["rating"]["checked"] == [False, False, False, False, True]
+    assert changed["rating"]["caption"] == "You heard your last three takes as 3, 3 and 4."
+    assert changed["focused"] == "5 of 5"
+    assert changed["readOrder"] == ["listen", "rate", "numbers", "actions"]
     assert case["record"]["self_rating"] == 5
     assert case["record"]["percent_in_target"] == 68
     assert case["record"]["duration_seconds"] == 84
@@ -124,9 +132,14 @@ def test_change_rates_the_take_again_with_the_numbers_in_view_and_save_keeps_the
 def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     case = flow["skip_reveals_the_numbers_unrated"]
     after = case["after"]
-    assert after["ear"] == "You skipped the rating."
-    assert after["earAction"] == "Rate it"
-    assert after["numbersInPage"] is True
+    assert after["rating"] == {
+        "caption": "Go with your first impression after listening.",
+        "checked": [False] * 5,
+        "gate": None,
+        "skipShown": False,
+    }
+    assert after["focused"] == "numbers"
+    assert after["readOrder"] == ["listen", "rate", "numbers", "actions"]
     assert after["recap"]["stats"] == [
         "Pitch 200 Hz inside your band",
         "The median of the take, measured against your band, 165\u2013255 Hz.",
@@ -134,6 +147,7 @@ def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
         "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert after["recap"]["recapDelta"] == "Your first take with this band."
+    assert after["lane"]["sentence"] == "Inside your band for most of the take."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None
 

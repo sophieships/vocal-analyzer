@@ -110,7 +110,7 @@ async function take(page, mode, steps, seconds = 4) {
 
 async function skipRating(page) {
   await press(page, button(recap(page), 'Skip to the numbers'));
-  await expect(page.locator('.va-recap__ear-text')).toHaveText('You skipped the rating.');
+  await expect(recap(page).locator('.va-recap__numbers')).toBeVisible();
 }
 
 // Rates the take 4 of 5 with the arrow keys and Enter.
@@ -120,7 +120,8 @@ async function rateFour(page) {
   for (let step = 0; step < 2; step += 1) await page.keyboard.press('ArrowRight');
   await expect(rating(page).getByRole('radio', { name: '4 of 5', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.va-recap__ear-text')).toHaveText(/^Your ear: 4 of 5\./);
+  await expect(rating(page).getByRole('radio', { name: '4 of 5', exact: true })).toBeChecked();
+  await expect(recap(page).locator('.va-recap__numbers')).toBeVisible();
 }
 
 async function discard(page) {

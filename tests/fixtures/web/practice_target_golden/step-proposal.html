@@ -1,9 +1,5 @@
 <section aria-label="Take recap" class="va-recap" data-block="summary" style="" tabindex="-1">
   <p class="va-recap__take">Chant take, 0:05</p>
-  <div class="va-recap__intro" hidden="">
-    <h2 class="va-section">Listen back first</h2>
-    <p class="va-caption">Hear it before you see anything about it.</p>
-  </div>
   <div class="va-take-player-slot">
     <div class="va-take-player">
       <button aria-label="Play the take" class="va-take-player__play" type="button">
@@ -75,11 +71,40 @@
   </div>
   <p class="va-caption" hidden=""></p>
   <div></div>
-  <div class="va-recap__numbers">
-    <div class="va-recap__ear">
-      <p class="va-recap__ear-text" tabindex="-1">You skipped the rating.</p>
-      <button class="va-btn va-btn--quiet va-btn--dense" type="button">Rate it</button>
+  <div class="va-recap__rate">
+    <div aria-describedby="rating-2-caption" aria-labelledby="rating-2-question" class="va-rating" role="radiogroup">
+      <h3 class="va-rating__question" id="rating-2-question">How close did that sound to the voice you're building?</h3>
+      <p class="va-rating__caption" id="rating-2-caption">Go with your first impression after listening.</p>
+      <div class="va-rating__options">
+        <label class="va-rating__option">
+          <input aria-label="1 of 5, Far from it" class="va-rating__input" name="rating-2" type="radio" value="1" />
+          <span aria-hidden="true">1</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="2 of 5" class="va-rating__input" name="rating-2" type="radio" value="2" />
+          <span aria-hidden="true">2</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="3 of 5" class="va-rating__input" name="rating-2" type="radio" value="3" />
+          <span aria-hidden="true">3</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="4 of 5" class="va-rating__input" name="rating-2" type="radio" value="4" />
+          <span aria-hidden="true">4</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="5 of 5, Very close" class="va-rating__input" name="rating-2" type="radio" value="5" />
+          <span aria-hidden="true">5</span>
+        </label>
+      </div>
+      <div aria-hidden="true" class="va-rating__ends">
+        <span>Far from it</span>
+        <span>Very close</span>
+      </div>
     </div>
+    <p class="va-recap__error" hidden="" role="alert"></p>
+  </div>
+  <div class="va-recap__numbers" tabindex="-1">
     <div class="va-recap__figures">
       <div class="va-recap__standing">
         <div class="va-band-scale" data-metric="pitch" data-size="standing">
