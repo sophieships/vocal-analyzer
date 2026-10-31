@@ -80,7 +80,7 @@ test('Glance dims the trace and marker to 30% but not the in-band zone until hov
   await openChainStep(page, 100, 'light');
   const zone = page.locator('#practice-view .gauge-zone');
   const filter = selector => zone.locator(selector).first().evaluate(node => getComputedStyle(node).filter);
-  await page.getByRole('button', { name: 'Glance', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Glance');
   await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
   expect(await filter('.lg-marker')).toBe('opacity(0.3) saturate(0.4)');
   expect(await filter('.lg-zone')).toBe('none');
@@ -98,10 +98,10 @@ test('Glance dims the trace and marker to 30% but not the in-band zone until hov
     await page.mouse.move(0, 0);
     await expect.poll(() => filter('.lg-trace')).toBe('opacity(0.3) saturate(0.4)');
   }
-  await page.getByRole('button', { name: 'Blind', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Blind');
   await expect(zone).toBeHidden();
   await expect(page.locator('#practice-view .va-blind')).toBeVisible();
   await expect(page.locator('#practice-view .va-chain-prompt__text')).toBeVisible();
-  await page.getByRole('button', { name: 'Guide', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Guide');
   await expect(zone).toBeVisible();
 });

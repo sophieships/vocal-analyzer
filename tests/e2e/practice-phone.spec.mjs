@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -34,11 +34,14 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   await expect(transportButtons(page)).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
   await expectGaugeOnFirstScreen(page);
-  // The Feedback label sits directly above its own control.
-  const label = await page.locator('#practice-view').getByText('Feedback', { exact: true }).boundingBox();
-  const guide = await page.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
+  // In Take settings the Feedback label sits directly above its own control.
+  const sheet = await openTakeSettings(page);
+  const label = await sheet.getByText('Feedback', { exact: true }).boundingBox();
+  const guide = await sheet.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
   expect(label.y + label.height).toBeLessThanOrEqual(guide.y);
   expect(guide.y - (label.y + label.height)).toBeLessThan(16);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toBeHidden();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });
@@ -117,12 +120,12 @@ test('Tab moves through Practice in the order the controls appear on screen', as
   expect(outOfOrder).toEqual([]);
 });
 
-test('a picker keeps focus when the window turns wider than a phone and back', async ({ page }) => {
+test('a control keeps focus when the window turns wider than a phone and back', async ({ page }) => {
   await page.goto(`${server.url}#practice`);
-  const guide = page.getByRole('button', { name: 'Guide', exact: true });
-  await guide.focus();
+  const settings = page.getByRole('button', { name: 'Take settings', exact: true });
+  await settings.focus();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(guide).toBeFocused();
+  await expect(settings).toBeFocused();
   await page.setViewportSize({ width: 375, height: 667 });
-  await expect(guide).toBeFocused();
+  await expect(settings).toBeFocused();
 });

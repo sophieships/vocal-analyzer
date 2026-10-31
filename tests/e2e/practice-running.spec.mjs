@@ -27,8 +27,10 @@ test('on a desktop the transport records with the input level, the readout is 12
   await expect(transport(page).getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('128px');
-  // Live, the pitch number needs no name row, and the pill shares the number's line.
+  // Live, the pitch number needs no name row, and the pill shares the number's line. The pill
+  // follows the number by the 150 ms hold (PRACTICE.md decision 3).
   await expect(pitch(page).locator('.lg-name')).toBeHidden();
+  await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
   const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
   expect(pill.x).toBeGreaterThan(value.x + value.width);
   // -18 dBFS sits 22 dB above the meter's -40 dBFS floor of a 40 dB span.
@@ -60,6 +62,7 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   expect(await fontSize(pitch(page).locator('.lg-value'))).toBe('96px');
   // On a phone the pill sits under the number.
   await expect(pitch(page).locator('.lg-name')).toBeHidden();
+  await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
   const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
   expect(pill.y).toBeGreaterThanOrEqual(value.y + value.height);
   await stop.click();

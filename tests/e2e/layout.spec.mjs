@@ -4,7 +4,7 @@
 // header and the tab bar, and phone-layout.spec.mjs the phone layout of every route. Runs against
 // the assembled browser release (see README.md).
 import { expect, test } from './fixtures.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, chooseTakeSetting, site } from './releases.mjs';
 import { openFoldReading, readingFoldProblems, thirdScaleRevealProblems } from './phone-fold.mjs';
 import { restoreBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
@@ -34,16 +34,18 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   const readout = page.locator('#practice-view .va-gauge__readout');
   const card = page.getByText('Just you and your ear.', { exact: true });
   const caption = page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true });
-  await page.getByRole('button', { name: 'Guide', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Guide');
   await expect(gauge).toBeVisible();
   await expect(readout).toBeVisible();
   await expect(card).toBeHidden();
 
-  await page.getByRole('button', { name: 'Glance', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Glance');
+  // Closing the sheet left the mouse over the gauge, where hovering peeks.
+  await page.mouse.move(1, 1);
   await expect(readout).toBeHidden();
   await expect(caption).toBeVisible();
 
-  await page.getByRole('button', { name: 'Blind', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Blind');
   await expect(gauge).toBeHidden();
   await expect(card).toBeVisible();
   // At 1280 px the Blind block is at most 560 px wide and centred in the stage.
@@ -52,7 +54,7 @@ test('blind feedback swaps the gauge for the Blind card, glance hides the readou
   expect(blind.width).toBeLessThanOrEqual(560);
   expect(Math.abs(blind.x + blind.width / 2 - (stage.x + stage.width / 2))).toBeLessThanOrEqual(1);
 
-  await page.getByRole('button', { name: 'Guide', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Guide');
   await expect(gauge).toBeVisible();
   await expect(readout).toBeVisible();
   await expect(card).toBeHidden();
