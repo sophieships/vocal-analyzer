@@ -1,6 +1,6 @@
 /*
  * The transport and the controls around it (PRACTICE.md decisions 7, 8, 12 and 13): the
- * transport's Start/Stop circle, the tab bar's Start, the Running header, the exercise picker
+ * transport's Start/Stop circle, the Running header, the exercise picker
  * with the guided session's entry, the session header, the status line and the take's sequence
  * controls.
  */
@@ -9,7 +9,6 @@ import { icon } from '../components/icons';
 import { transport } from '../components/transport';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
-import { shell } from '../shell';
 import { FEEDBACK_CHOICES } from './feedback-fading';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
@@ -29,9 +28,6 @@ export function buildTransportControls(surface: PracticeSurface) {
     else if (e.detail < 2) stop(surface);
   } });
   ui.transportBtn = ui.transport.button;
-  // The tab bar's circle reads Start on phones, where the transport shows only once a take begins.
-  ui.startCircle = { label: "Start", icon: "mic", onActivate: function () { if (!state.running && !ui.transportBtn.disabled) start(surface); } };
-  shell.setActionCircle(ui.startCircle);
   // While a take runs the exercise is a label (it cannot change mid-take) and feedback is a chip.
   ui.feedbackChip = choiceChip({ title: "Feedback", options: FEEDBACK_CHOICES, value: "guide", onChange: surface.fading.setFeedbackMode });
   ui.runningHeader = runningHeader(ui.feedbackChip);

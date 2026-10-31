@@ -3,8 +3,9 @@
  * 72 px circle and the input level. Imported by input.css into the same `components` layer.
  */
 @layer components {
-  /* The transport (components/transport.ts): docked in the tab bar's place on phones from Start
-     until the recap resolves, at the foot of the window on wider screens. */
+  /* The transport (components/transport.ts): in the page at idle; from Start until the recap
+     resolves, docked in the tab bar's place on phones and at the foot of the window on wider
+     screens. */
   .va-transport {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -16,7 +17,7 @@
     font-family: var(--va-font-sans);
   }
   @media (max-width: 639px) {
-    .va-transport {
+    .va-transport[data-docked] {
       position: fixed;
       inset: auto 0 0;
       z-index: 40;
@@ -24,9 +25,6 @@
       padding: 0 16px env(safe-area-inset-bottom);
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
-    }
-    .va-transport:not([data-docked]) {
-      display: none;
     }
     /* The views and the release links after them share one stacking level (base.css); the docked
        transport's view rises above it so the links never paint over the transport. */
@@ -67,6 +65,9 @@
     background: var(--accent-fill);
     color: var(--accent-on);
     box-shadow: var(--shadow-fab);
+  }
+  .va-transport:not([data-docked]) .va-transport__disc {
+    margin-top: 0;
   }
   /* Wider screens have no tab bar: the transport stays in view at the foot of the window. */
   @media (min-width: 640px) {

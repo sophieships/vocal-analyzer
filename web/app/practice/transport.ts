@@ -1,5 +1,5 @@
 /*
- * The transport: Start/Stop's circle state, the tab bar and Running header it swaps in, Stop and the reset after a take, the session panel's
+ * The transport: Start/Stop's circle state, the tab bar and Running header it swaps out and in, Stop and the reset after a take, the session panel's
  * wipe between takes, the switch between the gauges and the recap, and the take's segment controls.
  */
 import { application } from '../application/bootstrap';
@@ -65,12 +65,9 @@ export function syncTransport(surface: PracticeSurface) {
 }
 
 // The circle reads Try again after the browser refused the microphone or a take heard no voice
-// (the Design System's Action circle), on the tab bar on phones and in the transport on desktop.
+// (the Design System's Action circle), in the transport at every width.
 export function setStartLabel(surface: PracticeSurface, label: 'Start' | 'Try again') {
-  const { ui } = surface;
-  ui.startCircle = { ...ui.startCircle, label };
-  shell.setActionCircle(ui.startCircle);
-  ui.transport.setIdleLabel(label);
+  surface.ui.transport.setIdleLabel(label);
 }
 
 // Wipe one take's story off the session panel: tallies, samples, trace, and

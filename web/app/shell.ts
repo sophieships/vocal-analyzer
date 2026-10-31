@@ -1,32 +1,29 @@
 import { applicationMode } from './application/bootstrap';
-import { actionCircle, type ActionCircleConfig } from './components/action-circle';
 import { header, type HeaderBack } from './components/header';
 import { offlineNoticeSlot } from './components/offline-notice';
+import { sidebar } from './components/sidebar';
 import { tabBar } from './components/tab-bar';
 import { parseRoute, ROUTES } from './studio/routes';
 import { theme } from './theme';
 
-// The app shell: the header (desktop and phone) and the phone tab bar around the surfaces.
-// It reads the route, the theme and the connection; it reads no application data.
+// The app shell: the sidebar from 640 px, the phone header and tab bar under it, around the
+// surfaces. It reads the route, the theme and the connection; it reads no application data.
 
 const PAGE_NAMES: Record<string, string> = {
-  home: 'Home', studio: 'Studio', practice: 'Practice', settings: 'Settings', benchmarks: 'Benchmarks',
+  practice: 'Practice', recordings: 'Recordings', progress: 'Progress', settings: 'Settings', benchmarks: 'Benchmarks',
 };
 
-const top = header({
+const chrome = {
   onToggleTheme: () => theme.toggle(),
   // The offline notice (Notice, kind Offline) listens for this and opens again.
   onOffline: () => window.dispatchEvent(new CustomEvent('va-offline-notice')),
-});
-const circle = actionCircle();
-const tabs = tabBar(circle);
-document.body.prepend(top.root);
+};
+const side = sidebar(chrome);
+const top = header(chrome);
+const tabs = tabBar();
+document.body.prepend(side.root, top.root);
 document.body.append(tabs.root);
 
-// Off Practice the circle opens Practice, ready and not recording; on Practice it shows what
-// Practice registered with setActionCircle.
-const OPEN_PRACTICE: ActionCircleConfig = { label: 'Practice', icon: 'mic', onActivate: () => { window.location.hash = 'practice'; } };
-let practiceCircle: ActionCircleConfig = { label: 'Start', icon: 'mic', onActivate: () => {} };
 let back: HeaderBack | null = null;
 let running = false;
 let scrolled = false;
@@ -38,7 +35,7 @@ function syncHeaderState(route: string) {
   document.documentElement.dataset.header = scrolled && !back && !running ? 'scrolled' : 'rest';
 }
 
-// Scrolled: the page's heading has gone under the header. A heading with no box (Studio's library
+// Scrolled: the page's heading has gone under the header. A heading with no box (the library's
 // heading while the reading shows) has not; hiding it crosses no threshold, so the scroll handler
 // below checks for it. A view that draws its heading again detaches the observed one, which the
 // observer reports; it then follows the new heading.
@@ -63,19 +60,22 @@ function followHeading(route: string) {
 
 function applyRoute() {
   const { route } = parseRoute();
-  top.setCurrent(route);
+  side.setCurrent(route);
   tabs.setCurrent(route);
-  circle.set(route === 'practice' ? practiceCircle : OPEN_PRACTICE);
   tabs.root.hidden = transportShown && route === 'practice';
   followHeading(route);
   syncHeaderState(route);
 }
 
-function syncTheme() { top.setTheme(theme.get()); }
+function syncTheme() {
+  side.setTheme(theme.get());
+  top.setTheme(theme.get());
+}
 
 // The browser build's offline notice, at the top of the surface (components/offline-notice.ts).
 const offline = applicationMode === 'browser' ? offlineNoticeSlot(top.root, () => navigator.onLine) : null;
 function syncConnection() {
+  side.setOffline(!navigator.onLine);
   top.setOffline(!navigator.onLine);
   offline?.sync();
 }
@@ -102,15 +102,12 @@ syncTheme();
 syncConnection();
 
 export const shell = {
-  /** What the action circle reads and does on #practice. */
-  setActionCircle(config: ActionCircleConfig) {
-    practiceCircle = config;
-    if (parseRoute().route === 'practice') circle.set(config);
-  },
-  /** Whether Practice's transport replaces the tab bar on #practice. */
+  /** Whether a take is in progress: Practice's transport replaces the tab bar on #practice and
+   *  the sidebar collapses to its icons, from Start until the recap resolves. */
   setTransport(on: boolean) {
     transportShown = on;
     tabs.root.hidden = on && parseRoute().route === 'practice';
+    document.documentElement.toggleAttribute('data-take', on);
   },
   /** The phone header's Back state, or null for the page's own state. */
   setBack(config: HeaderBack | null) {

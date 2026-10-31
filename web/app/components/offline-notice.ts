@@ -8,7 +8,7 @@ function offlineNotice(onDismiss: () => void): HTMLElement {
     kind: 'offline',
     title: "You're offline",
     body: el('ul', { children: [
-      el('li', { text: 'Still works: Practice, analyzing, Home, Studio, Settings and backups.' }),
+      el('li', { text: 'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.' }),
       el('li', { text: 'Waits for a connection: updates and Read more links.' }),
     ] }),
     actions: [{ label: 'Got it', kind: 'quiet', onPress: onDismiss }],

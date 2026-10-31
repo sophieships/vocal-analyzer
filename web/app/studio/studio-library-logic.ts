@@ -93,7 +93,7 @@ export function latestLink(sessions: Dated[]) {
   }
   if (!newest) return null;
   const when = F.dateLabel(newest.timestamp);
-  return { href: '#studio/' + newest.id, text: 'Latest: ' + F.displayName(newest) + (when ? ', ' + when : '') };
+  return { href: '#recordings/' + newest.id, text: 'Latest: ' + F.displayName(newest) + (when ? ', ' + when : '') };
 }
 
 /** The two picked recordings, older first, and the footer's words; null until two are picked. */

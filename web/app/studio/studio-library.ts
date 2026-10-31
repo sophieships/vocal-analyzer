@@ -84,7 +84,7 @@ let undoSlot: {key: string; next: string | null; previous: string | null} | null
 
 if (host) {
   host.append(
-    el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Library'}), add]}),
+    el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Recordings'}), add]}),
     tools, notices, pickBar, list,
   );
   host.addEventListener('keydown', event => { if (event.key === 'Escape' && state.picking) cancelPicking(); });
@@ -419,7 +419,7 @@ export const studioLibrary = {
     state.callbacks = callbacks || {};
     render();
     void refresh();
-    // The page's uploads and retries show as rows here as well as on Home. A job that finishes
+    // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {
       if (event.type === 'progress') { patchJobRow(list, event.id, rowContext()); return; }

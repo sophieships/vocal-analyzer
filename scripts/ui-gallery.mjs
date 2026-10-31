@@ -32,7 +32,7 @@ const isPhone = page => page.viewportSize().width < 600;
 
 async function open(page, origin, hash) {
   await page.goto(`${origin}/${hash}`);
-  await page.locator('body > header.va-header').waitFor({ timeout: WAIT });
+  await page.locator('body > aside.va-sidebar:visible, body > header.va-header:visible').first().waitFor({ timeout: WAIT });
   await page.waitForLoadState('networkidle');
 }
 
@@ -62,28 +62,28 @@ function settingsSection(name) {
 }
 
 const STATES = [
-  { surface: 'Home', name: 'home', title: 'Home',
+  { surface: 'Progress', name: 'progress', title: 'Progress',
     async run(page, { origin }) {
-      await open(page, origin, '#home');
-      await page.locator('#home-view h1').first().waitFor({ timeout: WAIT });
+      await open(page, origin, '#progress');
+      await page.locator('#progress-view h1').first().waitFor({ timeout: WAIT });
     } },
-  { surface: 'Studio', name: 'studio-library', title: 'Studio library',
+  { surface: 'Recordings', name: 'recordings-library', title: 'Recordings',
     async run(page, { origin }) {
-      await open(page, origin, '#studio');
-      await page.getByRole('heading', { name: 'Library', level: 1 }).waitFor({ timeout: WAIT });
+      await open(page, origin, '#recordings');
+      await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
     } },
-  { surface: 'Studio', name: 'studio-reading', title: 'Studio — newest reading',
+  { surface: 'Recordings', name: 'recordings-reading', title: 'Recordings — newest reading',
     async run(page, { origin }) {
-      await open(page, origin, '#studio');
+      await open(page, origin, '#recordings');
       const latest = page.getByRole('link', { name: /^Latest: / });
       if (!await latest.isVisible({ timeout: WAIT }).catch(() => false)) throw new Skip('the library has no recording to open');
       await latest.click();
       await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
       await page.waitForLoadState('networkidle');
     } },
-  { surface: 'Studio', name: 'studio-compare-picking', title: 'Studio — Compare, two picked',
+  { surface: 'Recordings', name: 'recordings-compare-picking', title: 'Recordings — Compare, two picked',
     async run(page, { origin }) {
-      await open(page, origin, '#studio');
+      await open(page, origin, '#recordings');
       await page.getByRole('button', { name: 'Compare', ...exact }).click();
       const rows = page.locator('.va-library .va-row__main');
       if (await rows.count() < 2) throw new Skip('the library has fewer than two recordings');

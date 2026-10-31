@@ -2,7 +2,7 @@
  * The top of a Studio reading at #studio/<id> (STUDIO.md, Reading): the title row, the headline
  * about every banded metric, the provenance of the bands with Edit bands, the three hero
  * band-scales with their Explain controls and the recording-quality notes. On phones the header shows Back to the library with the recording's name. The headline
- * and the status phrases come from the same code as Home's (home-logic.ts, home-channels.ts).
+ * and the status phrases come from the same code as Compare's (metric-words.ts, metric-channels.ts).
  */
 import { openActionSheet } from '../components/action-sheet';
 import { bandScale } from '../components/band-scale';
@@ -10,8 +10,8 @@ import { iconButton } from '../components/button';
 import { explainControl } from '../components/explain-control';
 import { openExplainSheet } from '../components/explain-sheet';
 import type { HeaderBack } from '../components/header';
-import { CHANNEL_DISPLAY, channelRead } from '../home-channels';
-import * as HL from '../home-logic';
+import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
+import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
@@ -59,7 +59,7 @@ let shown: Recording | null = null;
 
 function onReading() {
   const route = parseRoute();
-  return route.route === 'studio' && route.arg !== null;
+  return route.route === 'recordings' && route.arg !== null;
 }
 
 // The header shows Back only while a reading is the page; another route takes the header back.
@@ -144,7 +144,7 @@ export function openRecordingMenu(opener: HTMLElement, withReanalyze: boolean) {
 function setBack(recording: Recording | null) {
   shown = recording;
   const name = recording?.name || 'Recording';
-  backConfig = handlers ? { label: 'Library', title: name, onBack: handlers.back, actions: [
+  backConfig = handlers ? { label: 'Recordings', title: name, onBack: handlers.back, actions: [
     withPress(iconButton('upload', 'Add recording'), () => handlers?.upload()),
     withPress(iconButton('ellipsis', 'More for ' + name), opener => openRecordingMenu(opener, true)),
   ] } : null;

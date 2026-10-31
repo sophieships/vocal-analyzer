@@ -133,7 +133,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       if (error instanceof ApplicationError && error.status === 404) {
         put('reading', null);
         const node = emptyState({title: 'This recording isn\'t in your library', body: 'Its link names a recording that isn\'t saved here.',
-          action: {label: 'Library', onPress: library}});
+          action: {label: 'Recordings', onPress: library}});
         queueMicrotask(() => focusIfLost(focusTarget(node)));
         return node;
       }

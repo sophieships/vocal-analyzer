@@ -26,19 +26,16 @@
   <link rel="stylesheet" href="dist/app.css">
 </head>
 <body>
-  <!-- The shell (header and phone tab bar) is built by web/app/shell.ts. -->
+  <!-- The shell (sidebar, phone header and tab bar) is built by web/app/shell.ts. -->
   <button class="hidden" id="upload-btn" type="button">Upload</button>
   <input type="file" id="file-input" hidden>
-
-  <!-- ░░ Home / Progress — rendered by home.ts ░░ -->
-  <div id="home-view" class="hidden"></div>
 
   <!-- Drop zone overlay -->
   <div class="drop-overlay" id="drop-overlay">
     Drop audio file here
   </div>
 
-  <!-- ═══ Studio view (#studio) ═══ -->
+  <!-- ═══ Recordings (#recordings) ═══ -->
   <div id="analyzer-view" class="hidden">
 
   <!-- Dashboard: the library page and the reading page -->
@@ -48,16 +45,16 @@
          above the library, and at the top of the reading's column beside the rail. -->
     <div class="va-studio-notices" id="studio-notices"></div>
 
-    <!-- The Studio library at #studio (studio/studio-library.ts); the reading is #studio/<id>. -->
+    <!-- The library at #recordings (studio/studio-library.ts); the reading is #recordings/<id>. -->
     <section class="va-library" id="studio-library" aria-labelledby="studio-library-title"></section>
 
     <!-- Main column -->
     <main class="dashboard-main" id="dashboard-main">
 
-      <!-- Studio: the Player, the desktop Transport card and the phone strip (components/player.ts) -->
+      <!-- Recordings: the Player, the desktop Transport card and the phone strip (components/player.ts) -->
       <div id="studio-player" class="hidden"></div>
 
-      <!-- Studio: the reading's title, headline and hero band-scales (studio/reading.ts) -->
+      <!-- Recordings: the reading's title, headline and hero band-scales (studio/reading.ts) -->
       <div id="studio-top" class="hidden"></div>
 
       <!-- Timeline, desktop only: the header with Zoom (studio/timeline-head.ts) and the lanes (studio/timeline.ts) -->
@@ -102,6 +99,9 @@
 
   <!-- ═══ Practice view — rendered by practice.ts (feedback ring + live trace) ═══ -->
   <div id="practice-view" class="hidden"></div>
+
+  <!-- ═══ Progress (#progress) — rendered by progress.ts ═══ -->
+  <div id="progress-view" class="hidden"></div>
 
   <!-- ═══ Settings view — rendered by settings.ts (targets, display prefs) ═══ -->
   <div id="settings-view" class="hidden"></div>

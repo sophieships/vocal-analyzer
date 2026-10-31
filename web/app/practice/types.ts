@@ -6,7 +6,6 @@ import type { TakeContext } from './take-context';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
 import type { BandReading } from '../components/status-pill';
 import type { transport } from '../components/transport';
-import type { ActionCircleConfig } from '../components/action-circle';
 import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { sessionHeader } from './session-header';
@@ -70,8 +69,6 @@ export interface PracticeUI {
   runningHeader: ReturnType<typeof runningHeader>;
   feedbackChip: ReturnType<typeof choiceChip>;
   metricChip: ReturnType<typeof choiceChip>;
-  /** The phone tab bar's circle on Practice: Start, or Try again. */
-  startCircle: ActionCircleConfig;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
   targetLine: ReturnType<typeof targetLine>;

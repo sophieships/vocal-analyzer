@@ -30,6 +30,7 @@ import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
+import {showLegacyGoalNotice} from '../goal-notice';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -37,9 +38,6 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 let studioLoadGeneration = 0;
-// Home's callbacks: main.ts passes them in before the boot route runs.
-interface HomeHandlers {reload(): void}
-let homeHandlers: HomeHandlers = {reload() {}};
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
  * and summary together.
@@ -211,8 +209,8 @@ function closeSession() {
   notices.clearReading();
   hideResults();
   showLibraryPage(true, openId);
-  if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
-    window.history.replaceState(null, '', '#studio');
+  if (window.location.hash.replace(/^#/, '').indexOf('recordings/') === 0) {
+    window.history.replaceState(null, '', '#recordings');
   }
 }
 
@@ -250,7 +248,7 @@ function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: stri
   });
 }
 
-// Try again on a failed job, through the retry path Home shares (upload-queue.ts).
+// Try again on a failed job, through the shared retry path (upload-queue.ts).
 async function retryErroredJob(jobId: string, known = 'the recording') {
   let outcome;
   const name = studioLibrary.labelOf(jobId) || known;
@@ -289,7 +287,7 @@ if (studioLibrary) {
     onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      leaveLibrary(target.slice('studio/'.length));
+      leaveLibrary(target.slice('recordings/'.length));
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
@@ -317,8 +315,8 @@ const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },
   showLibrary() { hideResults(); showLibraryPage(true); },
   close() {
-    window.history.replaceState(null, '', '#studio');
-    applyRoute('studio', null); // replaceState fires no hashchange
+    window.history.replaceState(null, '', '#recordings');
+    applyRoute('recordings', null); // replaceState fires no hashchange
     studioLibrary.focusCompare();
   },
   rerun: (sessionId, then) => void rerunSession(sessionId, then),
@@ -346,7 +344,6 @@ function subscribeToJob(jobId: string, eventState: {generation: number}, then: (
     onDone: async () => {
       watcher?.close();
       studioLibrary.refresh();
-      homeHandlers.reload();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
       notices.done();
@@ -513,21 +510,22 @@ let shownArg: string | null = null;
 function applyRoute(route: string, arg: string | null = null) {
   // #studio is the library and never shows a reading on its own (#900): arriving there closes
   // the reading an argument opened (Back) or one left open when another surface was shown.
-  const leavingReport = route === 'studio' && !arg
+  const leavingReport = route === 'recordings' && !arg
     && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
-  shownArg = route === 'studio' ? arg : null;
+  shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup import in
-  // Settings, a Practice save, a Home upload) appear without a page reload.
-  if (route === 'studio' && shownRoute !== null && shownRoute !== 'studio' && studioLibrary) {
+  // Settings, a Practice save) appear without a page reload.
+  if (route === 'recordings' && shownRoute !== null && shownRoute !== 'recordings' && studioLibrary) {
     void studioLibrary.refresh();
   }
   shownRoute = route;
+  if (route === 'recordings') showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
   Object.keys(ROUTES).forEach((name) => {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  if (route === 'studio' && arg) {
+  if (route === 'recordings' && arg) {
     const cmp = compareLogic.parseCompareArg(arg);
     if (cmp) {
       void comparison.open(cmp.aId, cmp.bId);
@@ -574,9 +572,9 @@ if (prefs && typeof prefs.load === 'function') {
 }
 
 function openSession(sessionId: string) {
-  const target = 'studio/' + sessionId;
+  const target = 'recordings/' + sessionId;
   if (window.location.hash.replace(/^#/, '') === target) {
-    applyRoute('studio', sessionId); // hash unchanged — no hashchange will fire
+    applyRoute('recordings', sessionId); // hash unchanged — no hashchange will fire
   } else {
     window.location.hash = target; // triggers hashchange -> applyRoute
   }
@@ -586,7 +584,6 @@ function openSession(sessionId: string) {
 export const app = {
   getRealtimeConfig,
   openSession,
-  setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
 studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,

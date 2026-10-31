@@ -181,7 +181,7 @@ function build() {
     section("display", "Display", buildDisplaySection(refreshSummaries)),
     section("analysis", "Analysis defaults", [
       el("p", { class: "va-caption", text:
-        "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
+        "Used by every new analysis and re-analysis from Recordings and Practice. "
         + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
       settingRow("Pitch range",
         "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
