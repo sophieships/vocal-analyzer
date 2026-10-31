@@ -49,7 +49,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   const canvas = hosts.timeline.querySelector('canvas')!;
   const timeline = new TimelineRenderer(canvas);
   const transcript = new TranscriptRows(hosts.transcript);
-  const unit = bindReadingUnit({transcript: hosts.transcript, timeline: hosts.timeline, player: transport.root, canvas}, timeline);
+  const unit = bindReadingUnit({transcript: hosts.transcript, timeline: hosts.timeline, player: hosts.player, canvas}, timeline);
 
   function syncTime() {
     transport.setTime(audio.currentTime, audio.duration);

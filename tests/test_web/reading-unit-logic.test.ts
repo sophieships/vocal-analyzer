@@ -28,6 +28,19 @@ test('a tall window keeps seven rows and grows the lanes, at most by 1.4', () =>
     { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 36, compact: false } });
 });
 
+// Without gaps the canvas's fixed parts are 70 px: the gaps take up to 72 px, the lanes 260.
+test('a window just short of full height narrows the gaps before it shrinks the lanes', () => {
+  // 1080 - 234 - 448 - 70 = 328 for the lanes and their gaps: 68 px of gaps, 34 each.
+  assert.deepEqual(unitLayout({ height: 1080, chrome: 234, rowCount: 46 }),
+    { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 34, compact: false } });
+  // 1052 leaves 300: the gaps at 20 and the lanes whole.
+  assert.deepEqual(unitLayout({ height: 1052, chrome: 234, rowCount: 46 }),
+    { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 20, compact: false } });
+  // One pixel less and the lanes give it up: 259 / 260 of 150 and 110.
+  assert.deepEqual(unitLayout({ height: 1051, chrome: 234, rowCount: 46 }),
+    { rows: 7, cut: true, lanes: { pitch: 149, resonance: 110, gap: 20, compact: false } });
+});
+
 // With 20 px gaps the canvas's fixed parts are 110 px. The windows: seven rows and the half row 448,
 // seven 420, six and the half 388, six 360, five and the half 328, five 300, four and the half 268,
 // four 240.

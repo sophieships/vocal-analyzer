@@ -12,7 +12,7 @@ import type { TimelineRenderer } from './timeline';
 export interface UnitParts {
   transcript: HTMLElement;
   timeline: HTMLElement;
-  /** The transport (.va-player), whose lower edge ends the unit. */
+  /** The transport's section (#studio-player): its lower edge, 24 px under the transport, ends the unit. */
   player: HTMLElement;
   canvas: HTMLCanvasElement;
 }
@@ -36,7 +36,7 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
       parts.transcript.style.removeProperty('--transcript-cut');
       return;
     }
-    // The unit runs from the first section's top to the transport's lower edge.
+    // The unit runs from the first section's top to the transport section's lower edge.
     const top = (showsTranscript ? parts.transcript : parts.timeline).getBoundingClientRect().top;
     const bottom = parts.player.getBoundingClientRect().bottom;
     const chrome = bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;

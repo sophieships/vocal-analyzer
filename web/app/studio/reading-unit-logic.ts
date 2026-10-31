@@ -2,8 +2,9 @@
  * The reading's unit as pure numbers (STUDIO.md, Reading items 1, 4 and 5; brief answer 1 and frame
  * correction 6 of 30 Oct 2026): from 640 px the transcript window, the timeline and its transport
  * fill one window height. The window shows ROWS transcript rows; when the unit is taller than the
- * window the lanes shrink first, to their floors, then the half row goes, then rows, down to MIN_ROWS.
- * Room left over grows the lanes up to MAX_SCALE. A phone docks a compact timeline instead.
+ * window the gaps between the lanes narrow to TIGHT_GAP, then the lanes shrink to their floors, then
+ * the half row goes, then rows, down to MIN_ROWS. Room left over grows the lanes up to MAX_SCALE. A
+ * phone docks a compact timeline instead.
  */
 
 /** The canvas's fixed parts: the first lane's name above it, the words lane and the time axis. */
@@ -59,6 +60,11 @@ export function unitLayout({ height, chrome, rowCount }: UnitInput): UnitLayout 
   if (room(ROWS, DESKTOP_LANES.gap) >= full) {
     const scale = Math.min(MAX_SCALE, room(ROWS, DESKTOP_LANES.gap) / full);
     return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, pitch: Math.round(DESKTOP_LANES.pitch * scale), resonance: Math.round(DESKTOP_LANES.resonance * scale) } };
+  }
+  // The two gaps give up their room before the lanes do.
+  const gaps = room(ROWS, 0);
+  if (gaps - full >= 2 * TIGHT_GAP) {
+    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / 2) } };
   }
   const floors = LANE_FLOORS.pitch + LANE_FLOORS.resonance;
   // Rows beyond the transcript's own count would not shorten the window. Under the floors the half
