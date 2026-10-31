@@ -13,7 +13,7 @@ The installed app can transcribe a recording with Whisper, a speech-recognition 
 
 When transcription is installed, the server transcribes every analysis before measuring it. The result then has:
 
-- a **Transcript** in Studio, and words on the **Timeline**;
+- a **Transcript** in the report, and words on the **Timeline**;
 - word names at the dips in **Phrase consistency**;
 - the **Word-gated** option for sibilant analysis (Settings → **Analysis defaults**), which measures only inside words whose spelling suggests an /s/ or /z/.
 
@@ -35,4 +35,4 @@ To download ahead of time, for example before going offline, run `uv run vocal-a
 
 ## When it is slow or unavailable
 
-If transcription is not installed, the analysis runs without it and Studio says transcription was unavailable. An analysis that makes no progress for 30 minutes stops with **Analysis stalled after 30 minutes with no progress.** Use a shorter recording or a smaller model. On Docker Desktop, transcription speed depends on the CPUs given to Docker in its Resources settings.
+If transcription is not installed, the analysis runs without it and the report says transcription was unavailable. An analysis that makes no progress for 30 minutes stops with **Analysis stalled after 30 minutes with no progress.** Use a shorter recording or a smaller model. On Docker Desktop, transcription speed depends on the CPUs given to Docker in its Resources settings.

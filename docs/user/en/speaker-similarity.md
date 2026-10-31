@@ -12,13 +12,13 @@ category: explanation
 - It moves with your voice, but also with the microphone, the room, the kind of speech and the length of the recording.
 - It is not an identity check and not a gender score, and no reference band is drawn for it.
 
-Speaker similarity is part of the installed app. The browser version doesn't include the speaker model yet, so Studio's **Not measured** list shows **Speaker similarity — not part of the browser version yet**. In the installed app it needs a model file that you download once; the installed app's guide explains how, under Install and run.
+Speaker similarity is part of the installed app. The browser version doesn't include the speaker model yet, so the report's **Not measured** list shows **Speaker similarity — not part of the browser version yet**. In the installed app it needs a model file that you download once; the installed app's guide explains how, under Install and run.
 
 ## What you see
 
-Studio doesn't show a speaker-similarity cell.
+The report doesn't show a speaker-similarity cell.
 
-On Home, once two or more recordings have been analysed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
+On **Progress**, once two or more recordings have been analysed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
 
 You can also compare one analysis with a recording you choose. In the installed app, enroll that recording under Settings → **Analysis defaults** → **Speaker references**, then name it when you analyse from the command line. A reference keeps only the model's description of the voice, not the recording.
 

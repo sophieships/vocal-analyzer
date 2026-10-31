@@ -1,6 +1,6 @@
 # Web design system
 
-The web UI (Home / Analyze / Practice / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
+The web UI (Practice / Recordings / Progress / Settings) is **strict TypeScript ES modules built by Vite** (`web/app/`), styled with **Tailwind CSS v4 compiled to a committed
 bundle** plus a small layer of design tokens and component classes. This doc
 covers the tokens, theming, components, fonts, and the build. The behavioural
 contracts (preferences, the UI catalog, the canonical-default-metric rule) are
@@ -8,16 +8,19 @@ summarised in `AGENTS.md` and specified in `presentation-policy.md`.
 
 ## Surfaces & rendering
 
-- Four hash routes — `#home`, `#studio`, `#practice`, `#settings` (plus
-  `#benchmarks`, which no navigation links to) — toggled by `web/app/studio/app.ts`
-  (`ROUTES`, `studio/routes.ts`). `#analyze` and `#analyze/<id>`, Studio's old
-  routes, are rewritten to `#studio` and `#studio/<id>` with `history.replaceState`.
-  `home.ts`, `practice.ts`, and `settings.ts` activate on their route via a
-  `hashchange` listener; the Analyze view's content is rendered by
-  `studio/studio.ts` (`studio.render`), which `studio/app.ts` calls when a
-  result loads.
-- **Home** renders one fixed layout: `home.ts` draws the headline and standings,
-  the Next card, the trend, and recordings and practice, in that order.
+- Four hash routes — `#practice` (the default), `#recordings`, `#progress`,
+  `#settings` (plus `#benchmarks`, which only Settings links to) — toggled by
+  `web/app/studio/app.ts` (`ROUTES`, `studio/routes.ts`). `#studio` and `#analyze`,
+  Recordings' old routes, are rewritten to `#recordings` with their argument, and
+  `#home` to `#practice`, with `history.replaceState`. `practice.ts`, `progress.ts`
+  and `settings.ts` activate on their route via a `hashchange` listener; the
+  Recordings view's content is rendered by `studio/studio.ts` (`studio.render`),
+  which `studio/app.ts` calls when a result loads.
+- **The shell** (`web/app/shell.ts`): a sidebar from 640 px (`components/sidebar.ts`,
+  240 px from 1280 px, 64 px below that and while a take is in progress) and, under
+  640 px, the phone header (`components/header.ts`) with the four-tab bar
+  (`components/tab-bar.ts`). `docs/design/redesign/DESIGN-SHELL.md` §6 is the spec.
+- **Progress** (`progress.ts`) draws the trend (`progress/trend.ts`).
 - DOM is built with `createElement` / `textContent` / `setAttribute` rather than
   raw-HTML setters.
 

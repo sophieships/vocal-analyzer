@@ -21,7 +21,7 @@ Find the message you see, or the symptom, and what to do about it.
 
 ## An analysis fails or a report won't open
 
-A notice at the top of Studio says what went wrong, with **Try again** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
+A notice at the top of **Recordings** says what went wrong, with **Try again** when retrying can help. The recording is kept, and a failed analysis waits in the library as a **Couldn't finish** row with **Try again**.
 
 | Message | What to do |
 |---|---|
@@ -46,7 +46,7 @@ In the browser version, recordings are kept in this browser, for this web addres
 - **This browser window does not allow Vocal Analyzer to save files. …** Open the app in a normal window, not a private one.
 - **Storage is full. Export recordings, then delete recordings or downloaded models to free space.** Use **Export backup** in Settings first, then delete what you no longer need.
 
-## Studio shows a Recording quality note
+## The report shows a Recording quality note
 
 Each line under **Recording quality** names a problem with the recording, and [Recording quality](/docs/first-result#recording-quality) says which numbers it affects. What to do:
 
@@ -75,7 +75,7 @@ Some variation between takes is normal. Large jumps usually come from a change i
 
 | Message | What to do |
 |---|---|
-| **The microphone is blocked for this site** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens Studio. |
+| **The microphone is blocked for this site** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens **Recordings**. |
 | **No microphone was found.** | Connect a microphone, then press **Try again**. |
 | **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** under the gauge names, then press **Try again**. |
 | **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |
@@ -95,7 +95,7 @@ A take is written to this browser's storage as you record it: every live take in
 - **Could not start the microphone.** or **Microphone error.** Reload the page and press **Start** again. If it repeats, restart the browser.
 - **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
-- **Final analysis did not finish. Check History before recording again.** Open Studio's library; the take may have been saved and be waiting there.
+- **Final analysis did not finish. Check History before recording again.** Open **Recordings**; the take may have been saved and be waiting there.
 - **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
 - **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
 
@@ -103,7 +103,7 @@ A take is written to this browser's storage as you record it: every live take in
 
 Tell the person who shared the app with you, and include:
 
-- the exact message, or a screenshot of Studio showing it;
+- the exact message, or a screenshot of the page showing it;
 - whether you use the browser version or the installed app, and which browser and device;
 - how the recording was made: microphone, file format, length;
 - the reason code for the message, if the table below lists it.

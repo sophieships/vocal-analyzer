@@ -18,9 +18,9 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Sheet / dialog** for decisions the person started: runtime download consent, the microphone pre-prompt, the explain sheet, the ⋯ menu. Bottom sheet on phones; a dialog (or anchored popover for explain and menus) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
 
 ## 2. Where notices go, and how they stack
-- **About the open thing** (the Studio reading, the Practice take): top of the content column.
-  - Studio keeps one notice per subject in its slot (`#studio-notices`): the app (a problem such as a failed delete, with Dismiss), the followed job (analyzing, failed or stopped), the open reading (did not open, offline, a missing part) and the analyzer download while no job is followed. A failed job the page is following is an error notice "Couldn't finish take.wav" with Try again and Delete, since its row may not be on screen. Studio shows at most three notices, so it does not fold them.
-- **About one item in a list:** in that item's row, failure included (as Home decided).
+- **About the open thing** (the reading in Recordings, the Practice take): top of the content column.
+  - Recordings keeps one notice per subject in its slot (`#studio-notices`): the app (a problem such as a failed delete, with Dismiss), the followed job (analyzing, failed or stopped), the open reading (did not open, offline, a missing part) and the analyzer download while no job is followed. A failed job the page is following is an error notice "Couldn't finish take.wav" with Try again and Delete, since its row may not be on screen. Recordings shows at most three notices, so it does not fold them.
+- **About one item in a list:** in that item's row, failure included (decided for Home's list on 2026-10-24; the Recordings library keeps it).
   - Queued: a chip, and "Waits for 1 other" while another of the page's jobs runs ahead.
   - Uploading or analyzing: a progress bar in the band-scale slot (under the caption on phones) with Cancel.
   - Cancelled: the caption "Not analyzed" with a quiet Analyze.
@@ -41,43 +41,38 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 ## 4. Specific moments
 - **Runtime consent (browser build):**
   - The sheet: "Download the analyzer once?", with facts for Size (the release's size, "42 MB, once"), Kept, Privacy and For. Buttons: "Download and continue" / "Not now". One question at a time: a second surface that needs the analyzer while the sheet or its download is open waits on the same answer.
-  - After consent the sheet becomes a progress notice ("Downloading the analyzer", "5.0 of 42 MB") on the surface that asked, and the waiting job continues once the download ends. Studio analyses automatically; Practice returns to Ready and doesn't start the mic by itself.
+  - After consent the sheet becomes a progress notice ("Downloading the analyzer", "5.0 of 42 MB") on the surface that asked, and the waiting job continues once the download ends. Recordings analyses automatically; Practice returns to Ready and doesn't start the mic by itself.
   - After "Not now", a saved reading shows the warning "This reading opens with the analyzer" with Download and open, and Play and Download for the recording. Deleting it still works from the library. Practice asks again on the next Start. Opening Practice never asks: an exercise list built from saved recordings waits for the download, with free practice until then.
   - If the download fails: "The download stopped at 18 of 42 MB", "Check the connection, then try again.", with Try again (continues the download without asking again) and Not now (as above).
 - **Take recovery:**
   - A warning notice at the top of Practice. Its body is the take: play, a waveform, the duration and a download icon. Actions: Save and analyze / Discard.
   - Discard acts at once with undo. No question first.
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
-  - Home shows a pointer notice with Review it.
 - **Microphone:**
   - A pre-prompt sheet before the browser's prompt, shown while the browser has not decided, then a progress notice, "Waiting for your browser", while the prompt is up. Focus moves to the notice and back to Start when it goes.
   - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Upload a recording instead".
   - No microphone: a warning, a picker reading "No microphone", and Try again on the circle, the same as Denied.
   - Disconnected mid-take: an error notice says what happened and what is kept, and takes focus. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge dims at the last value. A hidden tab ends the take the same way with a warning notice.
   - No voice: a take that heard no voice keeps nothing and ends in a warning, "No voice was heard in this take", with Back to exercises; the circle reads Try again.
-- **Offline (browser build):** "You're offline" appears once, listing what still works (Practice, analyzing, Home, Studio, Settings, backups) and what waits (updates, Read more links). After "Got it", an "Offline" chip stays in the header and reopens the notice. With no runtime downloaded yet, uploads queue as "waits for a connection".
+- **Offline (browser build):** "You're offline" appears once, listing what still works (Practice, analyzing, Recordings, Progress, Settings, backups) and what waits (updates, Read more links). After "Got it", an "Offline" chip stays in the header and reopens the notice. With no runtime downloaded yet, uploads queue as "waits for a connection".
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**
   - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
   - ConfirmSheet for: remove the current runtime, restore a backup (followed by an undo, SETTINGS.md), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; PRACTICE.md decision 11). The take's audio exists nowhere else, so it asks first.
   - Delete lives in an always-visible ⋯ menu: an action sheet on phones, an anchored popover on desktop.
 - **Empty states** sit where the content will be.
-  - Home first visit (Home's copy): "Start with one short recording", with Record a reading / Upload a recording, and the bands drawn with no dot plus "Change profile".
+  - Progress with nothing analyzed: "Your trend starts with your first recording", with Open Practice.
   - Library: one Upload action.
   - Practice history: no button, because Start is already there.
   - Speaker references: say what a reference is for, then one action.
 
 ## 5. Shell
-- **Phone tab bar** (changed from Session 0, per the Session 5 brief): Home · Studio · **centre circle** · Settings. Settings takes the whole right half, since it's the least-visited destination. The phone header keeps the wordmark and the theme toggle only.
-- **The centre circle** (resolves Practice's open item):
-  - On Home, Studio and Settings it reads Practice and opens Practice, ready but not recording.
-  - On Practice the same circle reads Start and starts the take; it is Practice's only Start on a phone, and its accessible name is "Start". While Start is disabled (a take starting, stopping or waiting on its recap), it does nothing.
-  - So a take is two taps from anywhere, in the same spot, and the mic never opens from a page that isn't showing the gauge.
-  - While running, the circle becomes the 72 px Stop in the transport.
-- **Practice one tap away:** from every page, yes — Studio's reading sub-page and Settings sub-pages keep the tab bar. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), or during a recap or interruption (Practice's action bar). First run has no tab bar, and its last step offers Practise live.
+Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spec; this section keeps the rules that touch states).
+- **Phone tab bar:** Practice · Recordings · Progress · Settings, four equal links; the centre circle is gone. The phone header keeps the wordmark and the theme toggle only.
+- **Start lives in Practice.** Practice's transport holds Start, in the page at Idle; from Start until the recap resolves the transport takes the tab bar's place, with the 72 px Stop while running. The microphone opens only from Practice, after Start, so it never opens from a page that isn't showing the gauge.
+- **Practice one tap away:** from every page's tab bar, including Recordings' reading sub-page and Settings sub-pages. It isn't while a sheet is open (one tap on the scrim closes it), while a take runs (you're in Practice), or during a recap or interruption (Practice's action bar). First run has no tab bar, and its last step offers Practise live.
 - **Top bar:** at rest it shows the wordmark and the theme toggle. Scrolled, it collapses to 48 px with the page name on `--surface-1` (a surface step, not a rule). While a take runs, it reduces to the exercise and feedback chips. On a sub-page it shows Back: a chevron with the parent's name, the sub-page's title and at most two trailing actions (DESIGN-SHELL.md §6).
-- **Home's layout** is fixed: Home has no Customize mode (HOME.md, decided 29 Oct 2026).
-- **Desktop:** the header is unchanged from Session 0. The Offline chip sits before the theme toggle.
+- **640 px and wider:** the sidebar replaces the header. It collapses to its icons while a take is in progress, from Start until the recap is saved or discarded, and expands again after. The Offline chip sits in its foot before the theme toggle.
 
 ## 6. Explain sheet: filled examples
 - **Pitch** (externally anchored, first step filled): an uncertain-pitch condition. Actions: Read more, and the Pitch search range setting.
@@ -95,7 +90,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
 - *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). Layout reset is per page with undo. The other confirms are removing the runtime and restoring a backup.
-- *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behaviour now joins Practice's decision to the shell.
+- *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behaviour joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
 
 ## 8. Open items
 - The brand icon file (assets/Brand) couldn't be read from the system. The canvas uses a stand-in drawn from the README's description.

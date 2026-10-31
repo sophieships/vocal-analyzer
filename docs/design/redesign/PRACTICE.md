@@ -16,7 +16,7 @@ Revision 1 (same day) came from the critique pass. Its changes are folded into t
 4. **Band.** The band owns the full width.
 5. **Glance is not dimmed Guide.** Glance hides the number and the pill and dims the trace, the marker and the ticks to 30 %. The zone fill and its edge stay at full strength, so the in/out state reads at a look. To peek, press and hold the gauge on a phone, or hover / hold Space on desktop. Glance's caption reads "Trust your ear. The gauge is here when you want it."
 6. **No countdown; voice starts the clock.** Start arms the take ("Ready when you are"). The first voiced frame starts the clock and the exercise contour. Audio from Start onwards is kept.
-7. **Start and Stop share a place**: the raised centre circle of the phone tab bar. It reads Start on Practice and becomes a 72 px Stop in the transport while running. On desktop, which has no tab bar, the transport holds the circle and stays at the foot of the window, sticky under the gauge. Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
+7. **Start and Stop share a place**: the circle in Practice's transport. At Idle the transport sits in the page under the gauge and the circle reads Start; from Start until the recap resolves the transport is docked, in the tab bar's place on phones and at the foot of the window from 640 px, and the circle is the 72 px Stop while running. (Until 29 Oct 2026 the phone's Start was the tab bar's centre circle; the circle is gone, DESIGN-SHELL.md §6.) Space starts and Esc stops. While a take runs, Space never starts or stops it: held, it is the peek key in Glance, and it does nothing in Guide and Blind. While running, the exercise is a plain label in the header (it can't change mid-take). The feedback chip is the only control up there.
 8. **Time in band while running is a growing duration** ("0:58 inside your band"), never a percentage. It shows in Guide only. In Glance and Blind the transport says "Recording" in that slot. The share in band waits for the recap.
 9. **Landscape phone.** The gauge takes the full height on the left, the readout sits in a top strip, and the transport is a vertical rail on the right with Stop at mid-height. The window is 12 s, and the header is hidden while running.
 10. **Live resonance.** It has no band (#662), no status colour, and never counts toward time in band. It draws as a rolling median with a soft straw spread ribbon, taken only from frames the voicing gate accepts; while the voice is silent the trace has a gap, as the pitch trace does. It says once: "Live resonance is a rougher estimate, so it has no band." In Both on a wide screen (900 px and up), pitch takes two thirds of the width and resonance one third.
@@ -49,13 +49,13 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | Server refused | Open Settings (in the notice); Start is disabled until fixed |
 | Download consent | Download and continue (Practice then returns to Ready; the microphone doesn't start by itself, SYSTEM-STATES.md §4) |
 | Between stages | Start stage N circle |
-| Session complete | Free practice circle; See it on Home is secondary |
+| Session complete | Free practice circle; See it in Recordings is secondary |
 
 ## Additions to the system
 
 - **Icons** (Lucide): lock, check, chevron-down, x, eye, mic-off, plug.
 - **Token**: `--scrim` behind sheets: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light.
-- **Recap and interruption action bar**: two buttons, Discard (secondary) and the recovering action (primary), in place of the tab bar.
+- **Recap and interruption action bar**: two buttons, Discard (secondary) and the recovering action (primary), in place of the tab bar. While a take is in progress, from Start until the recap is saved or discarded, the sidebar on wider screens stays collapsed (DESIGN-SHELL.md §6).
 - **Live gauge parts** (the canvas's names in brackets; README.md lists the shipped classes):
   - The bed, `--gauge-bed`: light theme only (`g-bed`).
   - The edge to reach, `.lg-target`: 4 px, near/out ink (`g-target`).
@@ -89,7 +89,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Listen and rate
   - Numbers shown
   - Discard, asking first
-  - Saved, with the link to Home
+  - Saved, with the link to Recordings
   - No voiced audio
 - **Interruptions:**
   - Tab went inactive
@@ -118,7 +118,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 ## Open for implementation
 
 - The near margin on the live gauge is served by the analyzer per metric (#905), never a client constant. The prototype uses 12 Hz as a stand-in.
-- Resolved: the tab bar's centre circle reads Practice on Home, Studio and Settings and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079).
+- Resolved, then superseded: the tab bar's centre circle read Practice elsewhere and Start on Practice (SYSTEM-STATES.md §5, shipped in #1079); since 29 Oct 2026 the tab bar has four plain links and Start is in Practice's transport at every width (decision 7).
 - Shipped with Idle and Running (#1084, part 1), where the canvas left room:
   - The target line states the pitch band, so it shows while the Metric chip includes pitch; Resonance alone hides it.
   - The exercise picker stays above the recap; the gauge panel gives the recap its place.

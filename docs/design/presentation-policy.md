@@ -12,7 +12,7 @@ and expressiveness targets approach their center. Tracking-only has no target;
 saved overrides do not manufacture one. Target membership uses inclusive edges.
 Outside the band, a value within the metric's near margin of an edge is near and
 further out it is outside; the margins are bounded, so an arbitrarily large
-overshoot is never near. Studio, Home and Practice share the rule and its wording
+overshoot is never near. Recordings, Progress and Practice share the rule and its wording
 ([near-margin.md](near-margin.md)). Progress compares distance to the personal band.
 
 The resolved VoiceGoalProfile is the presentation policy: metric_targets are
@@ -48,8 +48,8 @@ speaking F0 (`docs/validation.md`).
 ## Recording names
 
 Every web surface that names a recording uses one rule, `displayName` in
-`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Studio library
-and Home rows, the reading title, the phone header, the Player, Compare, the row menus, the
+`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Recordings library
+rows, the reading title, the phone header, the Player, Compare, the row menus, the
 "Latest:" link and the failure notices. A practice take is named after its exercise, "Free practice"
 or "Warmup, straw hum", with a comma between an exercise and its variant; labels stored as
 "Practice — free practice" read the same. The exercise library titles carry the comma, so the

@@ -6,20 +6,20 @@ category: getting-started
 
 # Your first result
 
-This page follows Studio's report from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
+This page follows the report in **Recordings** from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
 
 ## Upload or record
 
-- **Upload:** press **Add recording** in the Studio library or **Add recordings** on Home, or drop a file onto the page.
+- **Upload:** press **Add recording** in **Recordings**, or drop a file onto the page.
 - **Record:** in [Practice](/docs/practice), press **Start**, speak, press **Stop**, then choose **Save and analyze**.
 
 In the browser version, your first analysis asks **Download the analyzer once?**, with its size. Press **Download and continue**: a notice shows the download's progress, then the analysis starts by itself. It is a one-time download, and later analyses work without a network. If the download stops, the notice says how far it got; press **Try again** to continue it. Keep the tab open while the notice at the top reads **Analyzing** and the recording's name; its **Cancel** stops the analysis. If the analysis fails, the notice reads **Couldn't finish** and the recording's name, with the reason, **Try again** and **Delete**; the recording is kept and appears in the library as a **Couldn't finish** row with **Try again**.
 
-A short recording takes a few seconds. When it finishes, Studio opens the report.
+A short recording takes a few seconds. When it finishes, the report opens.
 
 ## The reading
 
-The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over." Home uses the same sentence for your latest recording.
+The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over."
 
 - **Inside your band**: the value is between the band's two edges.
 - **At the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
@@ -86,6 +86,6 @@ The last two share a colour, so the legend lists them together as **Experimental
 
 ## Next
 
-- Record again with the same setup and passage, then press **Compare** in the Studio library and pick both takes to hear and compare them. See [Track progress](/docs/progress) for what makes two takes comparable.
+- Record again with the same setup and passage, then press **Compare** in **Recordings** and pick both takes to hear and compare them. See [Track progress](/docs/progress) for what makes two takes comparable.
 - Try [Practice](/docs/practice) for live feedback while you speak.
 - If a number looks wrong, see [Troubleshooting](/docs/troubleshooting).

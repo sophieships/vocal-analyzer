@@ -1,10 +1,12 @@
-# Studio (Session 2) — design decisions
+# Recordings, formerly Studio (Session 2) — design decisions
+
+Since 29 Oct 2026 the page is called Recordings: the sidebar item, the phone tab and the page title read "Recordings", and the routes are `#recordings`. The code and class names (`studio/`, `.va-studio`) and the rest of this file keep the Session 2 name.
 
 Canvas: "Studio redesign" (Design artifact), built on the Session 0 design system (tokens.css and the Design System component stylesheet, copied into the canvas under ds/vocal-analyzer; classes in `README.md`). Revised once against the Session 2 critique checklist (see "Revision 2" at the end).
 
 ## Library
-- Routes: `#studio` is the library, full width at every width. `#studio/<id>` is one reading. Opening Studio never opens the latest recording by itself; a "Latest: …" link at the top of the library opens it.
-- Header: the page title "Library" and a Primary Dense "Add recording" (several files at once; on desktop a drop anywhere on Studio does the same).
+- Routes: `#recordings` is the library, full width at every width. `#recordings/<id>` is one reading (`#studio` and `#analyze` links are rewritten to it, DESIGN-SHELL.md §6). Opening Recordings never opens the latest recording by itself; a "Latest: …" link at the top of the library opens it.
+- Header: the page title "Recordings" (was "Library" until 29 Oct 2026) and a Primary Dense "Add recording" (several files at once; on desktop a drop anywhere on Studio does the same).
 - Grouped by week, newest first, day in each row. Weeks are ISO weeks starting Monday (Sophie, 2026-10-24 on #899). Headings name the week and its dates: "This week 12–18 Oct", "Last week 5–11 Oct" ("27 Oct–2 Nov" across a month). Older recordings group by month: "Earlier September", with the year outside the current year ("Earlier December 2025"). Files still uploading or analyzing lead This week.
 - Search over names (labels and filenames), placeholder "Search names"; one filter: All / Recordings / Practice. Practice holds the takes Practice saved. Transcript words join the search once there is a transcript index, which is out of scope for this wave (#1082).
 - Rows: name (long names wrap), date sentence ("15 Oct, 0:24"; a take Practice saved adds ", practice take"), median pitch in status ink over an inline pitch band-scale, always-visible ⋯ (the action sheet with Delete recording). An entry whose analysis an older version saved in a form Studio can't read reads "22 Apr, older analysis, can't be shown" and has no pitch.
@@ -23,7 +25,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 6. "Everything measured" entry: a card with one sentence counting the take ("18 measurements in four families, two vowel charts, and 3 things this recording couldn't give."; a family or vowel-chart count is a word, the others are numerals; empty parts are left out), Show everything, and a Secondary Dense button per family with its count ("Pitch 3"). A measurement is a cell, so jitter and shimmer sharing a cell count once. Every family starts closed; its button opens it below the card and moves to it, pressed again it closes it, and Show everything opens or closes all of them. Opened families stay open while the same recording re-renders and close when another opens.
 
 ## Phone reading
-- Header: the Header/Phone Back state, "‹ Library" with the recording's name, then Add recording and More (⋯). More opens the action sheet with Re-analyze (while the recording has audio) and Delete recording.
+- Header: the Header/Phone Back state, "‹ Recordings" with the recording's name, then Add recording and More (⋯). More opens the action sheet with Re-analyze (while the recording has audio) and Delete recording.
 - Player strip: 69 px, docked on the tab bar: Play (48 px), the scrub with its times, and 1×. The page's bottom padding is the strip plus the tab bar, so the reading's end scrolls clear of both. The title row then shows only the date and the length, in caption type.
 - Fold target: in the installed app on 390×844 (iPhone 13 Pro), at 100 % and at 125 % text (Safari page zoom at 125 %), the headline, provenance and all three band-scales fit above the docked player. In Safari outside the installed app the page may scroll. Budgets: headline 20 px, the 48 px hero track, the recording name in the header (so the page title is one line), 16 px gutters. The device's fold edges are measured (#1085, iOS 26.1 Simulator): the docked player's top is at 610 px installed at 100 % and 451 px at 125 % (page zoom applies in the installed app), and 546 px in Safari. The fold on a real iPhone in the installed app is an open measurement (#1085, tier c). Heights, measured, Chromium, 390×763, with a four-line headline about three metrics: header 56, then the date (20) straight under it, 8, headline 104, 8, provenance 20, 8, and three hero rows of 121 px 8 apart (label row 28, 2, number 35, 4, the 48 px track, 4 for the edge numbers under it), so the third scale ends at 605, 5 px above the player. At 125 % (measured, Chromium, 312×604, where the headline takes five lines and the provenance two) the second scale ends 101 px under the player and the third 230 px; in Safari (390×699) the third ends 59 px under it and the page scrolls.
 - No timeline on phones in this wave (Sophie, 2026-10-24 on #899): the phrase cards and the transcript carry the reading. The phone timeline below is kept for a later wave.
@@ -35,7 +37,7 @@ Canvas: "Studio redesign" (Design artifact), built on the Session 0 design syste
 - Combined cells span two columns (spread of pitch with band edge numbers, formants, vowel coverage, spectral tilt, sibilant shape, predicted CAPE-V ratings with ± typical error drawn as a span).
 
 ## Compare
-- Person picks both takes (`#studio/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
+- Person picks both takes (`#recordings/<older>/vs/<newer>`). The Figma App file has no Compare frame; this section is the spec.
 - Header: "Compare 9 Oct and 15 Oct" (the takes' names when both fall on one day), which takes the focus, and a Quiet Close from 640 px; on a phone the header's Back reads Library. Leaving Compare returns to the library with focus on Compare.
 - Shared transport: the Player without a title, Re-analyze or More, and a segmented "Hear 9 Oct / Hear 15 Oct" that keeps the relative position and keeps playing only if the take was playing. The newer take is chosen on open. On a phone the Player docks as the strip.
 - "Over the recording": overlay on recording progress 0–100 % (pitch lane with the pitch band, resonance lane); newer at full strength, older in the same hue at opacity 0.45 (`--chart-older-take-alpha`); a line legend in the section header.
@@ -48,14 +50,14 @@ The Figma App file has no frames for these states; this section is the spec. Not
 - Failed (the followed job) = error Notice "Couldn't finish take.wav" with the reason and what is kept; Try again first (omitted when retrying can't help) and Secondary "Delete", which deletes behind the Undo bar. A job the person cancelled reads "Stopped analyzing take.wav" as a warning. Focus moves to the first action when the control that had it went away.
 - The reading did not load = error Notice "Couldn't open s1.wav" with the reason and Try again; offline = offline Notice "You're offline", "s1.wav opens when the connection is back.", Try again.
 - Older analysis (an entry whose analysis an older version saved in a form Studio can't read) = Empty state "Saved by an older version", "This entry's analysis was saved by an older version of Vocal Analyzer, and Studio can't show it." (adding "Its recording wasn't kept." when there is no audio), with "Delete recording", which takes the focus and deletes behind the Undo bar. Comparing it with another take is the app notice "Couldn't open the comparison", "<name> was analyzed by an older version of Vocal Analyzer, and Studio can't show it."
-- Missing id (a link to a recording that isn't saved) = Empty state "This recording isn't in your library", "Its link names a recording that isn't saved here.", with a "Library" action that takes the focus.
+- Missing id (a link to a recording that isn't saved) = Empty state "This recording isn't in your library", "Its link names a recording that isn't saved here.", with a "Recordings" action that takes the focus.
 - Deleting the open recording returns to the library with the Undo bar in its row's place and focus on Undo; when the delete is sent, focus moves to the row now in that place.
 - Warnings after loading are one warning Notice at the top ("Part of this reading is missing", "Two parts of this reading are missing", one line per part), as SYSTEM-STATES.md §2 groups them; this replaces the earlier "in the slot of the missing part".
 - No audio = player says so ("No audio" in place of the times); play, 1× and Re-analyze disabled; reading complete.
 - Low confidence (new) = hollow dot + shaded plausible span on the band-scale, hedged status ("near your band, about 15 Hz under", from the shared status-phrase function in DESIGN.md §4), "Lower confidence" chip, reason in the explain sheet under "In this recording". The reading marks a metric whose `extras.confidence` is `low`; its reasons are the recording-quality warnings whose reason code is in `extras.confidence_reasons`. The plausible span waits for the analyzer to report an interval per metric; until then the dot has no span.
 
 ## Demo data
-- Bands come from the one sample profile in DESIGN.md §7 (feminine: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST), the same as Home.
+- Bands come from the one sample profile in DESIGN.md §7 (feminine: pitch 165–255 Hz, resonance 1175–1300 Hz, expressiveness 3.0–6.0 ST), the same as Progress.
 
 ## Additions to the design system
 - Proposed, not adopted: an ExplainControl variant with a five-step evidence-tier mark inside the pill. The tier strip lives in the explain sheet (DESIGN.md §5).

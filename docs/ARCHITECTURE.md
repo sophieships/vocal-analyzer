@@ -27,7 +27,7 @@ diagram change.
 
 `vocal-analyzer` analyses a voice recording with Parselmouth (Praat), maps the
 measurements onto research-derived reference bands and the user's own targets, and
-renders the result in a web UI (Home, Studio, Practice, Settings) and a CLI. The same
+renders the result in a web UI of four pages and a CLI. The same
 Python engine runs in two places: in a local FastAPI server (the installed app, also used
 by the CLI) and, compiled with Pyodide, in a Web Worker in the browser (the browser
 version, a static site). Either way, recordings and results stay on the user's device.
@@ -296,7 +296,7 @@ Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a
 
 **UI.** Strict TypeScript in `web/app/`, built by Vite from
 `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
-hash routes (`#home`, `#analyze` for Studio, `#practice`, `#settings`) plus a developer
+hash routes (`#practice`, `#recordings`, `#progress`, `#settings`) plus a developer
 benchmark view. Pure logic lives in `*-logic.ts` and `*-math.ts` modules tested without a
 DOM; rendering uses `createElement` and `textContent`, never raw-HTML setters. Styling is
 Tailwind v4, compiled by `make web-build`.
