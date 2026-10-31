@@ -2,10 +2,11 @@
 // are changed and kept as text, the row reads "Edited", and Re-analyze then asks the server to
 // analyze with the edited words. At desktop width an open row takes its own height in the
 // transcript's scrolling window, storing it leaves the transcript where it was on the screen, and
-// the stored row's words keep their width. The installed app runs from this checkout
-// (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2; the
-// browser build cannot edit words yet. The flow does not depend on the engine, so it runs in
-// Chromium only, which also keeps the installed build to one.
+// the stored row's words keep their width; on a phone a stored row comes up above the docked
+// timeline. The installed app runs from this checkout (installed-app.mjs) with SPEECH_REPORT
+// restored as take-1 and a long transcript as take-2; the browser build cannot edit words yet. The
+// flow does not depend on the engine, so it runs in Chromium only, which also keeps the installed
+// build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
 import { SPEECH_REPORT, backupFile } from './seed.mjs';
@@ -92,4 +93,29 @@ test('at desktop width an open row pushes the rows after it down, and storing it
   // as an unedited row's.
   const [edited, plain] = await Promise.all([0, 1].map(n => rows.nth(n).locator('.va-trow__words').boundingBox()));
   expect(Math.abs(edited.width - plain.width)).toBeLessThan(1);
+});
+
+test('on a phone a stored row comes up above the docked timeline', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${app.origin}#recordings/take-2`);
+  const rows = page.locator('.va-trow');
+  await page.locator('#transcript-card').evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  const dock = page.locator('.va-timeline[data-docked]');
+  await expect(dock).toBeVisible();
+  const dockTop = (await dock.boundingBox()).y;
+  // The third row's pencil just above the dock, as a person sees it before tapping.
+  const row = rows.nth(2);
+  const rowTop = (await row.boundingBox()).y;
+  await page.evaluate(by => window.scrollBy({ top: by, behavior: 'instant' }), rowTop - (dockTop - 64));
+
+  await row.getByRole('button', { name: /^Edit words/ }).click();
+  await page.getByRole('dialog', { name: 'Use your words for the analysis?' })
+    .getByRole('button', { name: 'Keep as text' }).click();
+  const words = page.getByRole('textbox', { name: 'Words' });
+  await words.fill('Author of The Danger Trail, Philip Steele, etc.');
+  await words.press('Enter');
+  await expect(row.getByRole('button', { name: 'Show original' })).toBeVisible();
+  await expect(dock).toBeVisible();
+  const stored = await row.boundingBox();
+  expect(stored.y + stored.height).toBeLessThanOrEqual((await dock.boundingBox()).y + 1);
 });
