@@ -21,6 +21,32 @@ async function open(page, origin, hash) {
   await page.waitForLoadState('networkidle');
 }
 
+// Opens the newest reading and taps the pencil of its first phrase, with the transcript at the top
+// of the screen (on a phone, the row in the middle); answers the prompt with `answer`, or leaves it
+// open when null. Returns the row.
+async function editRow(page, origin, answer) {
+  await open(page, origin, '#recordings');
+  const rows = page.locator('.va-library .va-row__main');
+  await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
+  if (!await rows.first().waitFor({ timeout: WAIT }).then(() => true, () => false)) throw new Skip('the library has no recording to open');
+  if (!/#recordings\/./.test(await page.evaluate(() => location.hash))) await rows.first().click();
+  await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle');
+  const row = page.locator('.va-trow[data-kind="phrase"]').first();
+  const pencil = row.getByRole('button', { name: /^Edit words/ });
+  if (!await pencil.count()) throw new Skip('the reading has no phrase with Edit words');
+  await (isPhone(page) ? row : page.locator('#transcript-card'))
+    .evaluate((node, phone) => node.scrollIntoView({ block: phone ? 'center' : 'start', behavior: 'instant' }), isPhone(page));
+  await pencil.click();
+  const prompt = page.getByRole('dialog', { name: 'Use your words for the analysis?' });
+  // The prompt asks once per recording while the page is open, and each scene opens a new page.
+  await prompt.waitFor({ timeout: WAIT });
+  if (answer === null) return row;
+  await prompt.getByRole('button', { name: answer, ...exact }).click();
+  await page.locator('.va-trow.is-editing .va-trow__input').waitFor({ timeout: WAIT });
+  return page.locator('.va-trow.is-editing');
+}
+
 // Settings sections behind a Summary row on a phone and open beside an index elsewhere
 // (web/app/settings-index.ts). The browser-only ones stay hidden in the installed app.
 const SETTINGS_SECTIONS = ['Display', 'Analysis defaults', 'Remote access', 'Layout and setup'];
@@ -102,6 +128,31 @@ export const STATES = [
         await readout.waitFor({ timeout: WAIT });
         if (/Hz|cm/.test(await readout.innerText())) break;
       }
+      return 'viewport';
+    } },
+  // Editing the words (TRANSCRIPT-EDITING.md) on the newest reading's first phrase: the prompt,
+  // the row open, then the row stored with a word added. The prompt is answered "Keep as text", so
+  // nothing is analyzed again; the edit lands in the gallery's copy of the data, and a later width
+  // starts from it (Restore original first, so every width stores the same words).
+  { surface: 'Recordings', name: 'recordings-edit-prompt', title: 'Recordings — Edit words, the prompt on the first pencil tap',
+    async run(page, { origin }) {
+      await editRow(page, origin, null);
+      return 'viewport';
+    } },
+  { surface: 'Recordings', name: 'recordings-edit', title: 'Recordings — Edit words, a row open',
+    async run(page, { origin }) {
+      await editRow(page, origin, 'Keep as text');
+      return 'viewport';
+    } },
+  { surface: 'Recordings', name: 'recordings-edited', title: 'Recordings — an edited row with its chip',
+    async run(page, { origin }) {
+      const row = await editRow(page, origin, 'Keep as text');
+      const restore = row.getByRole('button', { name: 'Restore original', ...exact });
+      if (await restore.count()) await restore.click();
+      const words = row.getByRole('textbox', { name: 'Words', ...exact });
+      await words.fill(`${await words.inputValue()} too`);
+      await words.press('Enter');
+      await page.locator('.va-trow .va-chip', { hasText: 'Edited' }).first().waitFor({ timeout: WAIT });
       return 'viewport';
     } },
   { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',
