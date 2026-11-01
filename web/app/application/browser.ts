@@ -1,6 +1,7 @@
 import catalogData from './catalog.json';
 import { ANALYSIS_MAX_SECONDS, checkAnalysisLength } from './audio-length';
 import { ApplicationError, validate, validateSettings } from './contracts';
+import { catalogDefaults } from './catalog-defaults';
 import type { AnalysisReport, AnalysisSettings, Contracts, ErrorInfo } from './contracts';
 import { analysisTask, inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
@@ -40,13 +41,7 @@ export interface BrowserContext {
 export interface BrowserApplication extends ApplicationOperations {
   dispose(): void;
 }
-const defaults = {
-  config: validate('AppConfig', catalogData.config),
-  profiles: validate('Profiles', catalogData.profiles),
-  preferences: validate('Preferences', catalogData.preferences),
-  // Keyed by goal profile: with no saved sessions the library differs only by the goal's direction.
-  exercises: Object.fromEntries(Object.entries(catalogData.exercises).map(([key, library]) => [key, validate('ExerciseLibrary', library)])),
-};
+const defaults = catalogDefaults;
 const unavailable = (feature: string): never => { throw new ApplicationError('CAPABILITY_UNAVAILABLE', `${feature} is unavailable in this browser.`); };
 const failure = (error: unknown): ErrorInfo => error instanceof ApplicationError
   ? { code: error.code, message: error.message, details: error.details }
