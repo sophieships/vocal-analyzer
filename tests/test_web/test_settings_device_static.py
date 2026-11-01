@@ -109,12 +109,13 @@ def test_browser_settings_names_what_a_restore_adds_and_replaces_before_it_write
         "title": "Restore this backup?",
         "body": "Adds 2 recordings and 1 practice record. "
         "Skips 1 recording already on this device or deleted here. "
-        "Replaces your display choices and your pitch range with the backup's. "
+        "Replaces these with the backup's: your display choices and your pitch range. "
         "Undo takes it back right after.",
         "buttons": ["Cancel", "Restore"],
         "focused": "Cancel",
     }
     assert device["restoreSheets"] == [sheet, sheet]
+    assert device["statusUnderSheet"] == ""
     assert device["declinedStatus"] == "Nothing was restored."
     assert device["restoredAfterDeclining"] == []
 

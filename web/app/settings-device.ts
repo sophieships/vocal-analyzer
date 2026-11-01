@@ -158,6 +158,8 @@ async function restoreBackup(file: File) {
   try {
     operations = await device();
     const plan = await operations.restoreBackup(file, { dryRun: true });
+    // The check is done; the sheet says what it found.
+    status.textContent = "";
     if (!await confirmSheet(DL.restoreConfirm(plan), deviceUi.restoreBtn)) {
       status.textContent = "Nothing was restored.";
       return;

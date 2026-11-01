@@ -161,6 +161,7 @@ async function driveDevice(window, scenario, device, log) {
   out.restoreSheets = [];
   await choose();
   if (doc.querySelector('[role="dialog"]')) {
+    out.statusUnderSheet = backupStatus.textContent;
     answerSheet('Cancel', out.restoreSheets);
     await settle();
     out.declinedStatus = backupStatus.textContent;

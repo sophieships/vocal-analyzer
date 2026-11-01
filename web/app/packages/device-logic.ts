@@ -89,17 +89,19 @@ const REPLACED_NAMES: Record<string, string> = {
   'preferences.display': 'your display choices',
   'preferences.layout': 'your Practice layout',
   'preferences.surface_display': 'your Practice feedback and chant level',
-  'preferences.target_overrides': 'your target bands',
-  'settings.goal_profile': 'your goal',
+  'preferences.target_overrides': 'your bands',
+  'settings.goal_profile': 'your profile',
   'settings.show_classification': 'whether classifications show',
   'settings.pitch_range': 'your pitch range',
   'settings.formant_mode': 'your formant mode',
   'settings.sibilant_method': 'your sibilant analysis',
 };
 
-/** "a, b and c". */
+/** "a, b and c", or "a, b and c, and d" when a part has its own "and". */
 function listed(parts: string[]): string {
-  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  if (parts.length < 2) return parts.join('');
+  const last = parts.length > 2 && parts.some(part => part.includes(' and ')) ? ', and ' : ' and ';
+  return `${parts.slice(0, -1).join(', ')}${last}${parts[parts.length - 1]}`;
 }
 
 function counted(counts: RestoreCounts): string {
@@ -117,15 +119,16 @@ function replacedNames(names: string[]): string {
 }
 
 /** The Confirm sheet before a restore (SETTINGS.md, "Confirm sheet, then undo"): what it adds, skips and replaces. */
-export function restoreConfirm(plan: RestoreSummary): { title: string; body: string; confirmLabel: string; cancelLabel: string; confirmKind: 'primary' } {
+export function restoreConfirm(plan: RestoreSummary): { title: string; body: string; confirmLabel: string; cancelLabel: string } {
   const added = counted(plan.added), skipped = counted(plan.skipped);
   const parts = [
     added ? `Adds ${added}.` : 'Adds nothing new.',
     skipped ? `Skips ${skipped} already on this device or deleted here.` : '',
-    plan.replaced.length ? `Replaces ${replacedNames(plan.replaced)} with the backup's.` : 'Replaces none of your settings.',
+    plan.replaced.length === 1 ? `Replaces ${replacedNames(plan.replaced)} with the backup's.`
+      : plan.replaced.length ? `Replaces these with the backup's: ${replacedNames(plan.replaced)}.` : 'Replaces none of your settings.',
     'Undo takes it back right after.',
   ];
-  return { title: 'Restore this backup?', body: parts.filter(Boolean).join(' '), confirmLabel: 'Restore', cancelLabel: 'Cancel', confirmKind: 'primary' };
+  return { title: 'Restore this backup?', body: parts.filter(Boolean).join(' '), confirmLabel: 'Restore', cancelLabel: 'Cancel' };
 }
 
 /** The status line after a restore. */
