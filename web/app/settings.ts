@@ -166,8 +166,8 @@ function build() {
   ui.authKeyInput = accessKey.input;
   ui.authStatus = accessKey.status;
 
-  // An import can add preferences and settings. Reading them again applies them on every
-  // surface and redraws this page from them.
+  // A restore and its undo replace preferences and settings. Reading them again applies them on
+  // every surface and redraws this page from them.
   const device = buildDeviceSections(function () {
     return prefs.reload().then(load);
   }, refreshSummaries);

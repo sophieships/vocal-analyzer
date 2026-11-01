@@ -55,3 +55,20 @@ test('the status shows the runtime download and clears only its own text', () =>
   listener({ ...progress, state: 'failed', receivedBytes: 0 });
   assert.equal(status.textContent, 'Analysis failed: file is empty');
 });
+
+test('the restore sheet and statuses name each kind once, and say when nothing is added or replaced', () => {
+  const none = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
+  const plan = { dry_run: true, backup_version: 4, added: none, skipped: none, replaced: [] };
+  assert.deepEqual(L.restoreConfirm(plan), {
+    title: 'Restore this backup?', body: 'Adds nothing new. Replaces none of your settings. Undo takes it back right after.',
+    confirmLabel: 'Restore', cancelLabel: 'Cancel', confirmKind: 'primary',
+  });
+  const added = { sessions: 3, unfinished_analyses: 1, practice_records: 0, speaker_references: 2 };
+  assert.equal(L.restoreConfirm({ ...plan, added, skipped: { ...none, practice_records: 2 }, replaced: ['settings.sibilant_method'] }).body,
+    'Adds 3 recordings, 1 recording whose analysis did not finish and 2 speaker references. Skips 2 practice records already on this device or deleted here. '
+    + "Replaces your sibilant analysis with the backup's. Undo takes it back right after.");
+  assert.equal(L.restoreSummary({ ...plan, dry_run: false }), 'Restored the backup; it added nothing new.');
+  assert.equal(L.undoSummary([], { removed: { recordings: 0, practice_records: 0, speaker_references: 0 }, kept: [] }), 'Undid the restore.');
+  assert.equal(L.undoSummary(['preferences.layout', 'settings.formant_mode'], { removed: { recordings: 1, practice_records: 0, speaker_references: 1 }, kept: ['preferences.layout'] }),
+    'Undid the restore. Removed 1 recording and 1 speaker reference. Put back your formant mode. Kept your Practice layout, changed after the restore.');
+});

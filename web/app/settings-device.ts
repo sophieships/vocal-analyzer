@@ -1,10 +1,12 @@
 // The browser build's Settings sections, Storage and backup (storage use, backup export and
-// import, files without a database entry) and Analysis runtime (the downloaded packages).
+// restore, files without a database entry) and Analysis runtime (the downloaded packages).
 import { device } from './application/bootstrap';
 import type { DeviceOperations } from './application/device';
+import type { RestoreSummary } from './storage/restore';
 import * as DL from './packages/device-logic';
 import { button } from './components/button';
 import { confirmSheet } from './components/confirm-sheet';
+import { pendingDeletes } from './pending-deletes';
 import { downloadBlob, el, errorMessage } from './shared/dom-helpers';
 import { createPackageControls } from './packages/controls';
 import { PackageDamagedError } from './packages/installer';
@@ -17,6 +19,7 @@ interface DeviceControls {
   persistBtn: HTMLButtonElement;
   backupStatus: HTMLParagraphElement;
   importInput: HTMLInputElement;
+  restoreBtn: HTMLButtonElement;
   unindexedRow: HTMLDivElement;
   unindexedText: HTMLDivElement;
   unindexedStatus: HTMLParagraphElement;
@@ -25,8 +28,8 @@ interface DeviceControls {
 let deviceUi = {} as DeviceControls;
 let deviceOps: DeviceOperations | null = null;
 
-// Called after an import, to read the imported preferences and settings again.
-let onImported: () => Promise<unknown> = async () => undefined;
+// Called after a restore and its undo, to read the preferences and settings again.
+let onRestored: () => Promise<unknown> = async () => undefined;
 // Called when what the sections' summaries name changed.
 let onChanged: () => void = () => undefined;
 // What the Summary rows name: the last storage reading, and the runtime's unpacked size, or null
@@ -39,8 +42,8 @@ export function deviceState() {
 }
 
 /** Builds the two sections' content; `changed` runs when what their summaries name changes. */
-export function buildDeviceSections(afterImport: () => Promise<unknown>, changed: () => void) {
-  onImported = afterImport;
+export function buildDeviceSections(afterRestore: () => Promise<unknown>, changed: () => void) {
+  onRestored = afterRestore;
   onChanged = changed;
   const action = (label: string, onPress: () => void) => button({ label, kind: "secondary", dense: true, onPress });
   deviceUi.usage = el("p", { class: "va-body", text: "Checking storage use…" });
@@ -56,7 +59,8 @@ export function buildDeviceSections(afterImport: () => Promise<unknown>, changed
   const persistenceSizes = (["persistent", "best-effort", "denied", "unavailable"] as const).map(DL.persistenceText);
   deviceUi.backupStatus = el("p", { class: "va-caption", attrs: { role: "status" } });
   deviceUi.importInput = el("input", { attrs: { type: "file", accept: ".vab", hidden: true, "aria-label": "Backup file" },
-    on: { change: function () { if (this.files && this.files[0]) importBackup(this.files[0]); } } });
+    on: { change: function () { if (this.files && this.files[0]) void restoreBackup(this.files[0]); } } });
+  deviceUi.restoreBtn = action("Restore backup", () => deviceUi.importInput.click());
   deviceUi.unindexedText = el("p", { class: "va-caption" });
   deviceUi.unindexedStatus = el("p", { class: "va-caption", attrs: { role: "status" } });
   deviceUi.unindexedRow = el("div", { class: "va-setting", children: [
@@ -78,11 +82,11 @@ export function buildDeviceSections(afterImport: () => Promise<unknown>, changed
         reserveSpace(deviceUi.persistence, "va-caption", persistenceSizes), deviceUi.persistBtn] })),
     settingRow("Backup",
       "Export saves every recording with its audio and results, your preferences and your practice records in one .vab file. "
-      + "Import adds the recordings from a backup that are not on this device; it never replaces data saved here.",
+      + "Restore adds the recordings and records from a backup that are not on this device and replaces your preferences and settings with the backup's; Undo takes it back right after.",
       el("div", { class: "va-setting__stack", children: [
         el("div", { class: "va-setting__control", children: [
           action("Export backup", exportBackup),
-          action("Import backup", () => deviceUi.importInput.click()),
+          deviceUi.restoreBtn,
         ] }),
         deviceUi.importInput, deviceUi.backupStatus,
       ] })),
@@ -129,7 +133,7 @@ function requestPersistence() {
     .finally(function () { deviceUi.persistBtn.disabled = false; });
 }
 
-// Export and import wait for the store to open rather than using deviceOps, so a click or a
+// Export and restore wait for the store to open rather than using deviceOps, so a click or a
 // file chosen while this browser's storage is still opening is carried out, not dropped.
 function exportBackup() {
   if (!device) return;
@@ -142,19 +146,52 @@ function exportBackup() {
   });
 }
 
-function importBackup(file: File) {
+// Restore (SETTINGS.md, "Confirm sheet, then undo"): a dry run, the Confirm sheet naming what is
+// added and what is replaced, the restore, then the undo bar. The restore is written before the bar
+// shows; Undo calls the restore's undo, and the bar ending or leaving Settings keeps the restore.
+async function restoreBackup(file: File) {
   if (!device) return;
-  deviceUi.backupStatus.textContent = "Importing " + file.name + "…";
+  const status = deviceUi.backupStatus;
+  status.textContent = "Checking " + file.name + "…";
   deviceUi.importInput.value = "";
-  device().then(function (operations) { return operations.importBackup(file); }).then(function (result) {
-    const summary = DL.importSummary(result);
-    deviceUi.backupStatus.textContent = summary;
-    refreshUsage();
-    onImported().catch(function (err) {
-      deviceUi.backupStatus.textContent = summary + " " + DL.importPreferencesUnreadText(errorMessage(err));
-    });
-  }, function (err) {
-    deviceUi.backupStatus.textContent = "Import failed: " + errorMessage(err);
+  let operations: DeviceOperations, result: RestoreSummary;
+  try {
+    operations = await device();
+    const plan = await operations.restoreBackup(file, { dryRun: true });
+    if (!await confirmSheet(DL.restoreConfirm(plan), deviceUi.restoreBtn)) {
+      status.textContent = "Nothing was restored.";
+      return;
+    }
+    status.textContent = "Restoring " + file.name + "…";
+    result = await operations.restoreBackup(file);
+  } catch (err) {
+    status.textContent = "Restore failed: " + errorMessage(err);
+    return;
+  }
+  showRestored(DL.restoreSummary(result));
+  pendingDeletes.defer({
+    keys: ["backup-restore"], label: file.name, undoMessage: "Restored " + file.name,
+    hide() {},
+    commit: () => Promise.resolve(),
+    restore() { void undoRestore(operations, result.replaced); },
+  });
+}
+
+async function undoRestore(operations: DeviceOperations, replaced: string[]) {
+  deviceUi.backupStatus.textContent = "Undoing the restore…";
+  try {
+    showRestored(DL.undoSummary(replaced, await operations.undoRestore()));
+  } catch (err) {
+    deviceUi.backupStatus.textContent = "Undo failed: " + errorMessage(err);
+  }
+}
+
+/** Shows `summary`, then reads the preferences and settings again so every surface uses them. */
+function showRestored(summary: string) {
+  deviceUi.backupStatus.textContent = summary;
+  refreshUsage();
+  onRestored().catch(function (err) {
+    deviceUi.backupStatus.textContent = summary + " " + DL.restoredPreferencesUnreadText(errorMessage(err));
   });
 }
 

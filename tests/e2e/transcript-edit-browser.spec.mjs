@@ -7,7 +7,7 @@
 // The flow does not depend on the engine, so it runs in Chromium only.
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
-import { SPEECH_REPORT, backupFile, importBackup } from './seed.mjs';
+import { SPEECH_REPORT, backupFile, restoreBackup } from './seed.mjs';
 
 // The sessions in the application store (web/app/storage/README.md).
 const storedSessions = page => page.evaluate(async () => {
@@ -30,7 +30,7 @@ test('a row edited and kept as text reads Edited, and Re-analyze analyzes the ed
   const server = await site({ dir });
   try {
     const take = { id: 'take-1', filename: 'take-1.wav', label: null, timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result: SPEECH_REPORT };
-    await importBackup(page, server.url, backupFile([take], { audio: true }));
+    await restoreBackup(page, server.url, backupFile([take], { audio: true }));
     await page.evaluate(() => { location.hash = '#recordings/take-1'; });
     const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
     await agreeToRuntimeDownload(page, row);

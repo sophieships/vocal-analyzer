@@ -1,6 +1,7 @@
 import type { InstallProgress } from './installer';
 import { packageAssets, type PackageManifest } from './manifest';
 import type { StorageUsage } from '../storage/blobs';
+import type { RestoreSummary, RestoreUndo } from '../storage/restore';
 
 // Copy and arithmetic for the browser-only storage, backup and package controls.
 // Sizes use decimal units (1 MB = 1,000,000 bytes), as operating systems report them.
@@ -81,19 +82,76 @@ export function persistenceText(persistence: StorageUsage['persistence']): strin
   }
 }
 
-export function importSummary(result: { imported: number; skipped: number }): string {
-  const recordings = (count: number) => `${count} recording${count === 1 ? '' : 's'}`;
-  const imported = result.imported
-    ? `Imported ${recordings(result.imported)}.`
-    : 'No recordings were imported.';
-  const skipped = result.skipped
-    ? ` Skipped ${recordings(result.skipped)} already on this device or deleted here; data saved on this device was not replaced.`
-    : '';
-  return `${imported}${skipped} Preferences, settings and practice records from the backup were added only where this device had none.`;
+type RestoreCounts = RestoreSummary['added'];
+
+/** Each preference section and setting a restore can replace, as the sheet names it. */
+const REPLACED_NAMES: Record<string, string> = {
+  'preferences.display': 'your display choices',
+  'preferences.layout': 'your Practice layout',
+  'preferences.surface_display': 'your Practice feedback and chant level',
+  'preferences.target_overrides': 'your target bands',
+  'settings.goal_profile': 'your goal',
+  'settings.show_classification': 'whether classifications show',
+  'settings.pitch_range': 'your pitch range',
+  'settings.formant_mode': 'your formant mode',
+  'settings.sibilant_method': 'your sibilant analysis',
+};
+
+/** "a, b and c". */
+function listed(parts: string[]): string {
+  return parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-export function importPreferencesUnreadText(reason: string): string {
-  return `The imported preferences could not be read (${reason}); reload the page to apply them.`;
+function counted(counts: RestoreCounts): string {
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+  return listed([
+    counts.sessions ? plural(counts.sessions, 'recording', 'recordings') : '',
+    counts.unfinished_analyses ? plural(counts.unfinished_analyses, 'recording whose analysis did not finish', 'recordings whose analysis did not finish') : '',
+    counts.practice_records ? plural(counts.practice_records, 'practice record', 'practice records') : '',
+    counts.speaker_references ? plural(counts.speaker_references, 'speaker reference', 'speaker references') : '',
+  ].filter(Boolean));
+}
+
+function replacedNames(names: string[]): string {
+  return listed(names.map(name => REPLACED_NAMES[name] ?? name));
+}
+
+/** The Confirm sheet before a restore (SETTINGS.md, "Confirm sheet, then undo"): what it adds, skips and replaces. */
+export function restoreConfirm(plan: RestoreSummary): { title: string; body: string; confirmLabel: string; cancelLabel: string; confirmKind: 'primary' } {
+  const added = counted(plan.added), skipped = counted(plan.skipped);
+  const parts = [
+    added ? `Adds ${added}.` : 'Adds nothing new.',
+    skipped ? `Skips ${skipped} already on this device or deleted here.` : '',
+    plan.replaced.length ? `Replaces ${replacedNames(plan.replaced)} with the backup's.` : 'Replaces none of your settings.',
+    'Undo takes it back right after.',
+  ];
+  return { title: 'Restore this backup?', body: parts.filter(Boolean).join(' '), confirmLabel: 'Restore', cancelLabel: 'Cancel', confirmKind: 'primary' };
+}
+
+/** The status line after a restore. */
+export function restoreSummary(result: RestoreSummary): string {
+  const added = counted(result.added);
+  return [
+    added ? `Restored ${added}.` : 'Restored the backup; it added nothing new.',
+    result.replaced.length ? `Replaced ${replacedNames(result.replaced)}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
+/** The status line after Undo: what it removed, what it put back and what it kept because it changed after the restore. */
+export function undoSummary(replaced: string[], result: RestoreUndo): string {
+  const removed = counted({ sessions: result.removed.recordings, unfinished_analyses: 0,
+    practice_records: result.removed.practice_records, speaker_references: result.removed.speaker_references });
+  const back = replaced.filter(name => !result.kept.includes(name));
+  return [
+    'Undid the restore.',
+    removed ? `Removed ${removed}.` : '',
+    back.length ? `Put back ${replacedNames(back)}.` : '',
+    result.kept.length ? `Kept ${replacedNames(result.kept)}, changed after the restore.` : '',
+  ].filter(Boolean).join(' ');
+}
+
+export function restoredPreferencesUnreadText(reason: string): string {
+  return `The restored preferences could not be read (${reason}); reload the page to apply them.`;
 }
 
 export function exportSummary(bytes: number): string {

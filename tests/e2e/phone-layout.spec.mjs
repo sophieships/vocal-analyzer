@@ -6,7 +6,7 @@ import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
 import { defineElementNames, pageProblems, placementProblems, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
-import { importBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
+import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 // A Practice take in the tests below needs a fake microphone.
 test.use({ baseURL: process.env.E2E_ORIGIN, launchOptions: fakeMicrophone() });
@@ -180,7 +180,7 @@ test.describe('phone layout of every route', () => {
         ['Pitch band low handle', page.getByRole('slider', { name: 'Pitch band, low edge' })],
         ['Pitch band high field', page.getByRole('spinbutton', { name: 'Pitch band, high edge' })],
         button(page, 'Export backup'),
-        button(page, 'Import backup'),
+        button(page, 'Restore backup'),
       ],
     },
   ];
@@ -198,7 +198,7 @@ test.describe('phone layout of every route', () => {
             await page.evaluate(theme => { localStorage.setItem('va-theme', theme); }, colorScheme);
             await page.reload();
             // Three takes 19 days apart: enough for the Progress trend and its "Hear 1 Sep against 20 Sep" link.
-            await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+            await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
             await route.open(page);
             await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
             await defineElementNames(page);

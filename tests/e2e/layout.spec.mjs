@@ -6,7 +6,7 @@
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
 import { openFoldReading, readingFoldProblems, thirdScaleRevealProblems } from './phone-fold.mjs';
-import { importBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
+import { restoreBackup, reportBackup, silentWav, skipWithoutFileSystem } from './seed.mjs';
 
 // The phone fold is set on a 390 x 844 iPhone 13 Pro (STUDIO.md, "Fold target"). Each
 // case is the CSS viewport #1085 measured in the iOS 26.1 Simulator, the same in all 3 loads. In
@@ -145,7 +145,7 @@ test('at phone width a running analysis shows its status and Cancel, and the hea
 test('at phone width the Progress trend chart labels are at least 11 px', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 375, height: 740 });
-  await importBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+  await restoreBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
   await page.evaluate(() => { location.hash = '#progress'; });
   const chart = page.locator('#progress-view .va-trend-chart');
   await expect(chart).toBeVisible();

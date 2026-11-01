@@ -3,6 +3,7 @@
 import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
 import { agreeToRuntimeDownload } from '../releases.mjs';
+import { confirmRestore } from '../seed.mjs';
 import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, practiceLogRow, recordPlayback, reportNotices, savePracticeTake } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
@@ -31,9 +32,10 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);
     // The file is chosen as soon as Settings shows, which can be before the application's
-    // storage is open; the import waits for it.
+    // storage is open; the restore waits for it.
     await other.getByLabel('Backup file').setInputFiles(backup);
-    await expect(other.getByText(/^Imported 2 recordings\./)).toBeVisible();
+    await confirmRestore(other);
+    await expect(other.getByText(/^Restored 2 recordings\./)).toBeVisible();
     await other.reload();
 
     const take = await practiceLogRow(other);

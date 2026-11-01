@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fakeMicrophone } from './browsers.mjs';
 import { assembleRelease, site } from './releases.mjs';
-import { importBackup, reportBackup } from './seed.mjs';
+import { restoreBackup, reportBackup } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -77,7 +77,7 @@ test('a saved report on a device without the runtime opens only after the user a
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {
     // Recordings imported from a backup, as on a new device.
-    await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
+    await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z']));
     await page.evaluate(() => { location.hash = '#recordings'; });
     const row = name => page.getByRole('region', { name: 'Recordings' }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });
     await row('take-1').click();

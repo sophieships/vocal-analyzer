@@ -6,7 +6,7 @@
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
-import { backupFile, importBackup, skipWithoutFileSystem } from './seed.mjs';
+import { backupFile, restoreBackup, skipWithoutFileSystem } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
@@ -42,7 +42,7 @@ function libraryBackup(count) {
 
 const LIBRARY_SIZE = 24;
 
-const seedLibrary = page => importBackup(page, server.url, libraryBackup(LIBRARY_SIZE));
+const seedLibrary = page => restoreBackup(page, server.url, libraryBackup(LIBRARY_SIZE));
 
 const library = page => page.getByRole('region', { name: 'Recordings' });
 const rowButton = (page, name) => library(page).getByRole('listitem').filter({ hasText: name }).getByRole('button', { name: new RegExp(`^${name.replace('.', '\\.')} `) });

@@ -2,7 +2,7 @@
 // them, their recording files and its preferences when the application opens the store at its
 // current version.
 import { expect, skipFirstRun, test } from './fixtures.mjs';
-import { SPEECH_REPORT, silentWav, skipWithoutFileSystem } from './seed.mjs';
+import { confirmRestore, silentWav, skipWithoutFileSystem, SPEECH_REPORT } from './seed.mjs';
 
 const PROVENANCE = { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] };
 
@@ -49,7 +49,7 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
   expect(await page.evaluate(async () => (await indexedDB.databases()).find(({ name }) => name === 'vocal-analyzer').version)).toBeGreaterThan(1);
 
   // A backup accepts a session only with an audio media type, which the upgrade gives every
-  // version-1 row; importing it elsewhere restores both sessions and the recording file.
+  // version-1 row; restoring it elsewhere adds both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
@@ -62,8 +62,9 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);
     await other.getByLabel('Backup file').setInputFiles(backup);
-    await expect(other.getByText(/^Imported 2 recordings\./)).toBeVisible();
-    // Import stores the recording under a new name. The silent recording is a 44-byte header and
+    await confirmRestore(other);
+    await expect(other.getByText(/^Restored 2 recordings\./)).toBeVisible();
+    // The restore stores the recording under a new name. The silent recording is a 44-byte header and
     // 32,000 bytes of samples.
     expect(await other.evaluate(async () => {
       const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer');

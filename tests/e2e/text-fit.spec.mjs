@@ -8,7 +8,7 @@
 // 90-letter Georgian token, which the transcript rows show.
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
-import { SPEECH_REPORT, backupFile, importBackup, openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
+import { SPEECH_REPORT, backupFile, restoreBackup, openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
 
 const LONG_TOKEN = 'საქართველო'.repeat(9);
 
@@ -165,7 +165,7 @@ test.describe('text fits on every route', () => {
           // cross-origin isolated pages, so the theme is chosen as the theme toggle stores it.
           await page.evaluate(() => { localStorage.setItem('va-theme', 'dark'); });
           await page.reload();
-          await importBackup(page, server.url, libraryBackup());
+          await restoreBackup(page, server.url, libraryBackup());
           // The profile gives the report its pitch band, which the transcript rows read against.
           await chooseFeminineReference(page);
           await route.open(page);
