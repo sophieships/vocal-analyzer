@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import ValidationError
 from starlette.responses import FileResponse, Response
 
+from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.web import (
     analysis_runtime,
@@ -450,7 +451,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             plan = replace(
                 plan,
                 edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
-                edited_taken_at=transcript_api.utc_now(),
+                edited_taken_at=utc_now(),
             )
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)

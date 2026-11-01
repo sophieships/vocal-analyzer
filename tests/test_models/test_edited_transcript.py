@@ -10,6 +10,7 @@ from vocal_analyzer.models.edited_transcript import (
     PlacedWord,
     TimedWord,
     TranscriptConsumer,
+    apply_transcript_edit,
     edit_transcript,
     time_edited_words,
 )
@@ -220,6 +221,83 @@ def test_the_edited_words_become_the_analysis_transcript():
         ("red", 0.2, 1.0),
         ("fox", 1.2, 1.6),
     ]
+
+
+#: A report whose transcript heard "hello" (0.0-0.5 s) and "world" (0.6-1.0 s).
+REPORT = {
+    "transcript": {
+        "segments": [
+            {"text": "hello", "start": 0.0, "end": 0.5},
+            {"text": "world", "start": 0.6, "end": 1.0},
+        ]
+    }
+}
+
+
+def test_a_first_save_times_the_words_against_the_reports_transcript():
+    edited = apply_transcript_edit(
+        None, REPORT, [PlacedWord("hello"), PlacedWord("there")], edited_at="2026-11-01T10:00:00Z"
+    )
+
+    assert edited.edited_at == "2026-11-01T10:00:00Z"
+    assert edited.whisper_words == (TimedWord("hello", 0.0, 0.5), TimedWord("world", 0.6, 1.0))
+    assert edited.words == (
+        EditedWord("hello", 0.0, 0.5, False),
+        EditedWord("there", 0.6, 1.0, True),
+    )
+    assert edited.consumed_by is None
+
+
+def test_a_report_without_a_transcript_offers_its_timelines_aligned_words():
+    report = {"timeline": {"word_segments": [{"text": "hi", "start": 2, "end": 2.5}]}}
+
+    edited = apply_transcript_edit(None, report, [PlacedWord("hey")], edited_at="t")
+
+    assert edited.whisper_words == (TimedWord("hi", 2.0, 2.5),)
+    assert edited.words == (EditedWord("hey", 2.0, 2.5, True),)
+
+
+def test_a_later_save_keeps_the_first_saves_whisper_words_and_consumer():
+    consumer = TranscriptConsumer("1", "rerun-1", "2026-11-01T10:05:00Z")
+    previous = EditedTranscript(
+        edited_at="2026-11-01T10:00:00Z",
+        whisper_words=(TimedWord("hello", 0.0, 0.5), TimedWord("world", 0.6, 1.0)),
+        words=(EditedWord("hello", 0.0, 0.5, False), EditedWord("there", 0.6, 1.0, True)),
+        consumed_by=consumer,
+    )
+    # The report a rerun wrote holds the person's words, not Whisper's.
+    rerun_report = {"transcript": {"segments": [{"text": "there", "start": 0.6, "end": 1.0}]}}
+
+    edited = apply_transcript_edit(
+        previous,
+        rerun_report,
+        [PlacedWord("hello"), PlacedWord("world"), PlacedWord("again")],
+        edited_at="2026-11-01T10:10:00Z",
+    )
+
+    assert edited.whisper_words == previous.whisper_words
+    assert edited.words == (
+        EditedWord("hello", 0.0, 0.5, False),
+        EditedWord("world", 0.6, 1.0, False),
+        EditedWord("again", 1.0, 1.0, True),
+    )
+    assert edited.consumed_by == consumer
+    assert edited.edited_at == "2026-11-01T10:10:00Z"
+
+
+@pytest.mark.parametrize("result", [None, {}, {"transcript": {"segments": []}}])
+def test_without_whisper_words_an_unplaced_word_cannot_be_saved(result):
+    with pytest.raises(ValueError, match="no transcript to edit"):
+        apply_transcript_edit(
+            None, result, [PlacedWord("hello", 1.0, 2.0), PlacedWord("hi")], edited_at="t"
+        )
+
+
+def test_without_whisper_words_words_typed_into_a_row_take_its_span():
+    edited = apply_transcript_edit(None, None, [PlacedWord("hello", 1.0, 2.0)], edited_at="t")
+
+    assert edited.whisper_words == ()
+    assert edited.words == (EditedWord("hello", 1.0, 2.0, True),)
 
 
 def test_the_stored_shape_reads_back():

@@ -1,7 +1,7 @@
 """The person's edited transcript of a saved session: ``PUT /sessions/{id}/transcript``.
 
-A PUT replaces the whole edited transcript. The words are timed against the words Whisper
-gave (``models/edited_transcript.py``): the ones a previous edit kept, or else the report's.
+A PUT replaces the whole edited transcript with what ``apply_transcript_edit``
+(``models/edited_transcript.py``) makes of the words, the rule the browser build runs too.
 A later re-analysis with ``transcript_source=edited`` runs with these words instead of
 Whisper's (``sessions_api.rerun_session``).
 """
@@ -10,9 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import math
-from datetime import UTC, datetime
-from typing import Any
 
 from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -20,8 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from vocal_analyzer.models.edited_transcript import (
     EditedTranscript,
     PlacedWord,
-    TimedWord,
-    edit_transcript,
+    apply_transcript_edit,
+    utc_now,
 )
 from vocal_analyzer.storage.edited_transcripts import (
     load_edited_transcript,
@@ -72,11 +69,6 @@ class TranscriptEdit(BaseModel):
     words: list[TypedWord] = Field(max_length=MAX_EDITED_WORDS)
 
 
-def utc_now() -> str:
-    """The current time as ISO 8601 UTC, the format of ``edited_at`` and ``consumed_by.at``."""
-    return datetime.now(UTC).isoformat()
-
-
 def stored_edited_transcript(store: JobStore, job_id: str) -> EditedTranscript | None:
     """A session's edited transcript; None when it has none or its sidecar is unreadable."""
     try:
@@ -98,43 +90,15 @@ def _invalid(message: str) -> RaisedApiError:
     return RaisedApiError(ApiError(code=CODE_VALIDATION_FAILED, message=message, status=422))
 
 
-def _report_words(result: dict[str, Any] | None) -> tuple[TimedWord, ...]:
-    """The words a report carries: its transcript's, or its timeline's aligned words.
-
-    The same choice as the reading's rows (``web/app/studio/transcript-rows-logic.ts``).
-    """
-    report = result or {}
-    words = (report.get("transcript") or {}).get("segments") or (
-        (report.get("timeline") or {}).get("word_segments") or []
-    )
-    return tuple(
-        TimedWord(word["text"], float(word["start"]), float(word["end"]))
-        for word in words
-        if isinstance(word, dict)
-        and isinstance(word.get("text"), str)
-        and all(
-            isinstance(word.get(key), int | float) and math.isfinite(word[key])
-            for key in ("start", "end")
-        )
-    )
-
-
 def _put_transcript_sync(session_id: str, typed: list[TypedWord]) -> EditedTranscript:
     session = job_records.load_saved_session(session_id)
     store = analysis_runtime._get_job_store()
-    previous = stored_edited_transcript(store, session_id)
-    whisper_words = previous.whisper_words if previous else _report_words(session.result)
-    words = [PlacedWord(word.text, word.start, word.end) for word in typed]
-    # Without Whisper's words, only words placed in a row can be timed.
-    if not whisper_words and not all(word.hint for word in words):
-        raise _invalid("This recording has no transcript to edit.")
     try:
-        edited = edit_transcript(
-            whisper_words,
-            words,
+        edited = apply_transcript_edit(
+            stored_edited_transcript(store, session_id),
+            session.result,
+            [PlacedWord(word.text, word.start, word.end) for word in typed],
             edited_at=utc_now(),
-            # The analysis that used earlier words stays named, so the edits read as newer.
-            consumed_by=previous.consumed_by if previous else None,
         )
     except ValueError as exc:
         raise _invalid(str(exc)) from exc

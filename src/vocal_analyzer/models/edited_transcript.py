@@ -20,7 +20,10 @@ row's span on each), the diff pairs a word only with a Whisper word in that row'
 middle of the gap before the row to the middle of the gap after it, so a phrase said several
 times keeps each saying's times. Forced alignment (#1236) will replace this rule.
 
-This module is in the browser runtime's bundle, so both builds time words with this code.
+A save (``apply_transcript_edit``) times the person's words against the Whisper words of the
+recording's stored edit, or else of its report, and keeps the stored edit's ``consumed_by``.
+This module is in the browser runtime's bundle, so the installed route and the browser worker
+both save edits with this code.
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ import math
 from bisect import bisect_left
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from difflib import SequenceMatcher
 from itertools import pairwise
 from typing import Any, Literal
@@ -228,6 +232,58 @@ def edit_transcript(
         whisper_words=tuple(whisper_words),
         words=time_edited_words(whisper_words, typed),
         consumed_by=consumed_by,
+    )
+
+
+def utc_now() -> str:
+    """The current time as ISO 8601 UTC, the format of ``edited_at`` and ``consumed_by.at``."""
+    return datetime.now(UTC).isoformat()
+
+
+def report_words(result: Mapping[str, Any] | None) -> tuple[TimedWord, ...]:
+    """The words a report carries: its transcript's, or its timeline's aligned words.
+
+    The same choice as the reading's rows (``web/app/studio/transcript-rows-logic.ts``).
+    """
+    report = result or {}
+    words = (report.get("transcript") or {}).get("segments") or (
+        (report.get("timeline") or {}).get("word_segments") or []
+    )
+    return tuple(
+        TimedWord(word["text"], float(word["start"]), float(word["end"]))
+        for word in words
+        if isinstance(word, dict)
+        and isinstance(word.get("text"), str)
+        and all(
+            isinstance(word.get(key), int | float) and math.isfinite(word[key])
+            for key in ("start", "end")
+        )
+    )
+
+
+def apply_transcript_edit(
+    previous: EditedTranscript | None,
+    result: Mapping[str, Any] | None,
+    typed: Sequence[PlacedWord],
+    *,
+    edited_at: str,
+) -> EditedTranscript:
+    """The edited transcript a recording stores when the person saves ``typed``.
+
+    ``previous`` is the recording's stored edit and ``result`` its report. The words are timed
+    against the Whisper words ``previous`` kept, or else the report's (``report_words``), and
+    the edit keeps ``previous``'s ``consumed_by``, so the analysis that used earlier words stays
+    named and the edits read as newer. Raises ``ValueError`` when there are no Whisper words and
+    a word was not typed into a row (it cannot be timed), and as ``time_edited_words`` does.
+    """
+    whisper_words = previous.whisper_words if previous else report_words(result)
+    if not whisper_words and not all(word.hint for word in typed):
+        raise ValueError("This recording has no transcript to edit.")
+    return edit_transcript(
+        whisper_words,
+        typed,
+        edited_at=edited_at,
+        consumed_by=previous.consumed_by if previous else None,
     )
 
 

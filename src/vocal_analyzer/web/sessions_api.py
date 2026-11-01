@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, Form
 from fastapi.responses import JSONResponse
 from starlette.responses import FileResponse, Response
 
+from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
@@ -307,7 +308,7 @@ async def rerun_session(
         plan = replace(
             plan,
             edited_transcript=transcript_api.rerun_transcript_edit(session_id),
-            edited_taken_at=transcript_api.utc_now(),
+            edited_taken_at=utc_now(),
         )
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
