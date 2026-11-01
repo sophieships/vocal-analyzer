@@ -44,3 +44,19 @@ export function mergeSetting(key: string, local: unknown, imported: unknown, pub
   }
   return undefined;
 }
+
+type Row = Record<string, unknown>;
+
+/** The backup's speaker vectors for the sessions in `added` that this device has no vector for. */
+export function addedEmbeddings(local: unknown, backup: unknown, added: Set<string>): Row[] {
+  if ((local !== undefined && !Array.isArray(local)) || !Array.isArray(backup)) return [];
+  const rows = (local ?? []) as Row[];
+  return (backup as Row[]).filter(row => added.has(row?.session_id as string) && !rows.some(existing => existing.session_id === row.session_id));
+}
+
+/** The backup's speaker references whose names no local reference has. */
+export function addedReferences(local: unknown, backup: unknown[]): Array<Row & { name: string }> {
+  if (local !== undefined && !Array.isArray(local)) return [];
+  const names = new Set(((local ?? []) as Row[]).map(row => row?.name));
+  return (backup as Row[]).filter((row): row is Row & { name: string } => typeof row?.name === 'string' && !names.has(row.name));
+}

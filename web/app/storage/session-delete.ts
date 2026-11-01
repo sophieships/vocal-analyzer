@@ -6,13 +6,15 @@ import type { Staging, StoredSession } from './types';
 export const SESSION_DELETE_STORES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'settings'] as const;
 
 /**
- * Deletes session `id` inside `tx`: tombstones the id, removes the session, its summary, its speaker
- * embedding and its jobs, and marks their audio as garbage for the next collection. Returns the row.
+ * Deletes session `id` inside `tx`: tombstones the id at `deletedAt`, removes the session, its summary,
+ * its speaker embedding and its jobs, and marks their audio as garbage for the next collection. Returns
+ * the row. Undoing a restore passes a null `deletedAt`: it leaves no tombstone, so the backup can be
+ * restored again.
  */
-export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedAt: number): Promise<StoredSession | undefined> {
+export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedAt: number | null): Promise<StoredSession | undefined> {
   const sessions = tx.objectStore('sessions');
   const row: StoredSession | undefined = await request(sessions.get(id));
-  await request(tx.objectStore('tombstones').put({ deletedAt }, id));
+  if (deletedAt !== null) await request(tx.objectStore('tombstones').put({ deletedAt }, id));
   await request(sessions.delete(id));
   await request(tx.objectStore('session_summaries').delete(id));
   const settings = tx.objectStore('settings');
