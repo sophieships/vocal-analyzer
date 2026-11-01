@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import { editToAnalyze } from '../../web/app/application/browser-transcript';
-import type { Contracts } from '../../web/app/application/contracts';
+import { ApplicationError, type Contracts } from '../../web/app/application/contracts';
 import type { AnalysisTask, TranscriptEditInput } from '../../web/app/worker/scheduler';
 import { agree, report, setup, terminal } from './browser-application-fixture';
 
@@ -103,6 +103,51 @@ test('a re-analysis with the person\'s words analyses the stored edit and names 
   await assert.rejects(app.getSession(id), { code: 'NOT_FOUND' });
   app.dispose(); context.store.close();
 });
+
+test('an edit saved while the re-analysis runs is carried as it is, newer than the time the analysis took the words', async () => {
+  const { app, id, context } = await editing([first, second]);
+  await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+  const tasks = analysingWords(context);
+  const analyze = context.runtime.analyze;
+  context.runtime.analyze = async task => {
+    await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'friend' }], agree);
+    return analyze(task);
+  };
+
+  const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
+
+  assert.equal(await terminal(app, rerun), 'done');
+  assert.deepEqual(tasks.map(task => task.editedTranscript?.words.map(word => word.text)), [['hello', 'there']]);
+  const carried = (await app.getSession(rerun)).edited_transcript;
+  assert.deepEqual(carried?.words.map(word => word.text), ['hello', 'friend']);
+  assert.equal(carried?.edited_at, '2026-11-01T10:05:00+00:00');
+  assert.equal(carried?.consumed_by?.at, '1970-01-01T00:00:01.000Z');
+  app.dispose(); context.store.close();
+});
+
+for (const [ending, stop] of [
+  ['fails', async (context: Awaited<ReturnType<typeof setup>>['context']) => { context.runtime.analyze = async () => { throw new Error('The analysis stopped.'); }; }],
+  ['is cancelled', async (context: Awaited<ReturnType<typeof setup>>['context']) => {
+    context.runtime.analyze = (_task, _progress, signal) => new Promise((_resolve, reject) =>
+      signal!.addEventListener('abort', () => reject(new ApplicationError('CANCELLED', 'Cancelled')), { once: true }));
+  }],
+] as const) {
+  test(`a re-analysis with the person's words that ${ending} leaves the recording and its edit as they were`, async () => {
+    const { app, id, context } = await editing([first]);
+    const saved = await app.putSessionTranscript(id, [{ text: 'hello' }, { text: 'there' }], agree);
+    await stop(context);
+
+    const { job_id: rerun } = await app.rerunSession(id, {}, 'edited');
+    const ended = terminal(app, rerun);
+    if (ending === 'is cancelled') await app.cancelJob(rerun);
+
+    assert.equal(await ended, 'error');
+    assert.deepEqual((await app.getSession(id)).edited_transcript, saved);
+    assert.equal(saved.consumed_by, null);
+    await assert.rejects(app.getSession(rerun), { code: 'NOT_FOUND' });
+    app.dispose(); context.store.close();
+  });
+}
 
 test('a re-analysis with Whisper\'s words carries the edit unconsumed', async () => {
   const { app, id, context } = await editing([first]);
