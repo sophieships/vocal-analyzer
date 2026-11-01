@@ -100,6 +100,12 @@
   .va-undo[hidden] {
     display: none;
   }
+  /* On a phone the bar at the page's foot sits above the tab bar. */
+  @media (max-width: 639px) {
+    .va-undo:not(.va-undo--row) {
+      bottom: calc(var(--tabbar-h) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+    }
+  }
   /* In a list it stands in the deleted row's place, the row's size and surface. */
   .va-undo--row {
     position: relative;
