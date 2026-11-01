@@ -24,10 +24,13 @@ test('from 640 px the transcript, the timeline and the transport stack in that o
   await showTranscript(page);
   expect(await topOf(page, 'transcript-card')).toBeLessThan(await topOf(page, 'timeline-container'));
   expect(await topOf(page, 'timeline-container')).toBeLessThan(await topOf(page, 'studio-player'));
-  // One row leaves the lanes more than their full 150 + 110 px, so they grow by the most, 1.4:
-  // 20 (the pitch lane's name) + 210 + 36 + 154 + 36 + 28 (words) + 22 (axis).
-  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(506);
-  expect(await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card')).toBeLessThanOrEqual(800);
+  // One row leaves the lanes more than their full 150 + 110 px, so they grow past the canvas's full
+  // 20 (the pitch lane's name) + 150 + 36 + 110 + 36 + 28 (words) + 22 (axis) = 402 px, and the unit
+  // ends at the window's lower edge. Beside the pencil the phrase takes two lines, a 64 px row.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBeGreaterThan(402);
+  const unit = await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card');
+  expect(unit).toBeLessThanOrEqual(800);
+  expect(unit).toBeGreaterThan(797);
 });
 
 test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {

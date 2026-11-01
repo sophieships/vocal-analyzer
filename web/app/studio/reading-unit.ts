@@ -40,7 +40,8 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     const top = (showsTranscript ? parts.transcript : parts.timeline).getBoundingClientRect().top;
     const bottom = parts.player.getBoundingClientRect().bottom;
     const chrome = bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;
-    const layout = unitLayout({ height: window.innerHeight, chrome, rowCount: showsTranscript ? rows.children.length : 0 });
+    const layout = unitLayout({ height: window.innerHeight, chrome, rowCount: showsTranscript ? rows.children.length : 0,
+      rowsHeight: showsTranscript ? rows.scrollHeight : undefined });
     parts.transcript.style.setProperty('--transcript-rows', String(layout.rows));
     parts.transcript.style.setProperty('--transcript-cut', layout.cut ? '0.5' : '0');
     renderer.setLayout(layout.lanes);

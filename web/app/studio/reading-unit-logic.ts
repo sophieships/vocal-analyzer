@@ -4,7 +4,8 @@
  * fill one window height. The window shows ROWS transcript rows; when the unit is taller than the
  * window the gaps between the lanes narrow to TIGHT_GAP, then the lanes shrink to their floors, then
  * the half row goes, then rows, down to MIN_ROWS. Room left over grows the lanes up to MAX_SCALE. A
- * phone docks a compact timeline instead.
+ * scaled lane is rounded down, so the unit never runs past the window. A phone docks a compact
+ * timeline instead.
  */
 
 /** The canvas's fixed parts: the first lane's name above it, the words lane and the time axis. */
@@ -33,12 +34,14 @@ export function canvasHeight(layout: LaneLayout) {
   return (layout.compact ? 0 : LABEL_H) + layout.pitch + layout.gap + layout.resonance + layout.gap + WORDS_H + AXIS_H;
 }
 
-/** The rows window's height: `rows` rows, or every row when fewer; when more follow, the gap before the next and, with `cut`, half of it. */
-export function windowHeight(rows: number, rowCount: number, cut = true) {
-  const shown = Math.min(rows, rowCount);
-  if (shown <= 0) return 0;
-  const height = shown * ROW_PX + (shown - 1) * ROW_GAP_PX;
-  return rowCount > rows ? height + ROW_GAP_PX + (cut ? ROW_PX / 2 : 0) : height;
+/**
+ * The rows window's height: its rows' own height `content`, up to the window's most, `rows` rows of
+ * 56 px with the gap before the next and, with `cut`, half of it. `content` is every row at 56 px
+ * unless measured; a phrase on two lines makes its row taller.
+ */
+export function windowHeight(rows: number, rowCount: number, cut = true, content = rowCount * ROW_PX + (rowCount - 1) * ROW_GAP_PX) {
+  if (rowCount <= 0) return 0;
+  return Math.min(content, (rows + (cut ? 0.5 : 0)) * ROW_PX + rows * ROW_GAP_PX);
 }
 
 export interface UnitInput {
@@ -48,18 +51,20 @@ export interface UnitInput {
   chrome: number;
   /** The transcript's rows; 0 without a transcript. */
   rowCount: number;
+  /** The rows' own height, every row laid out (the list's scrollHeight); rows of 56 px when left out. */
+  rowsHeight?: number;
 }
 /** `cut`: the window shows half of the row after its last when more follow. */
 export interface UnitLayout { rows: number; cut: boolean; lanes: LaneLayout }
 
 /** The rows and the lanes that fit the unit into `height`, or the floors when nothing fits. */
-export function unitLayout({ height, chrome, rowCount }: UnitInput): UnitLayout {
+export function unitLayout({ height, chrome, rowCount, rowsHeight }: UnitInput): UnitLayout {
   const full = DESKTOP_LANES.pitch + DESKTOP_LANES.resonance;
-  const room = (rows: number, gap: number, cut = true) => height - chrome - windowHeight(rows, rowCount, cut)
+  const room = (rows: number, gap: number, cut = true) => height - chrome - windowHeight(rows, rowCount, cut, rowsHeight)
     - canvasHeight({ pitch: 0, resonance: 0, gap, compact: false });
   if (room(ROWS, DESKTOP_LANES.gap) >= full) {
     const scale = Math.min(MAX_SCALE, room(ROWS, DESKTOP_LANES.gap) / full);
-    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, pitch: Math.round(DESKTOP_LANES.pitch * scale), resonance: Math.round(DESKTOP_LANES.resonance * scale) } };
+    return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, pitch: Math.floor(DESKTOP_LANES.pitch * scale), resonance: Math.floor(DESKTOP_LANES.resonance * scale) } };
   }
   // The two gaps give up their room before the lanes do.
   const gaps = room(ROWS, 0);
@@ -77,6 +82,6 @@ export function unitLayout({ height, chrome, rowCount }: UnitInput): UnitLayout 
     else break;
   }
   const scale = room(rows, TIGHT_GAP, cut) / full;
-  return { rows, cut, lanes: { pitch: Math.max(LANE_FLOORS.pitch, Math.round(DESKTOP_LANES.pitch * scale)),
-    resonance: Math.max(LANE_FLOORS.resonance, Math.round(DESKTOP_LANES.resonance * scale)), gap: TIGHT_GAP, compact: false } };
+  return { rows, cut, lanes: { pitch: Math.max(LANE_FLOORS.pitch, Math.floor(DESKTOP_LANES.pitch * scale)),
+    resonance: Math.max(LANE_FLOORS.resonance, Math.floor(DESKTOP_LANES.resonance * scale)), gap: TIGHT_GAP, compact: false } };
 }

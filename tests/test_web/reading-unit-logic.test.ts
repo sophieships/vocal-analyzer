@@ -10,6 +10,10 @@ test('the rows window holds its rows and half of the next when more follow', () 
   assert.equal(windowHeight(7, 7), 7 * 56 + 6 * 4, 'no cut row when every row shows');
   assert.equal(windowHeight(4, 3), 3 * 56 + 2 * 4, 'a short transcript shows all its rows');
   assert.equal(windowHeight(5, 0), 0);
+  // Measured rows: a phrase on two lines makes a 64 px row, which the window shows whole, and
+  // eight such rows fill the window's 448 px, seven rows and half the eighth.
+  assert.equal(windowHeight(7, 1, true, 64), 64);
+  assert.equal(windowHeight(7, 8, true, 8 * 64 + 7 * 4), 448);
 });
 
 // The canvas: the first lane's name (20, none when compact), the lanes and the gaps after each,
@@ -36,9 +40,9 @@ test('a window just short of full height narrows the gaps before it shrinks the 
   // 1052 leaves 300: the gaps at 20 and the lanes whole.
   assert.deepEqual(unitLayout({ height: 1052, chrome: 234, rowCount: 46 }),
     { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 20, compact: false } });
-  // One pixel less and the lanes give it up: 259 / 260 of 150 and 110.
+  // One pixel less and the lanes give it up: 259 / 260 of 150 and 110, 149.4 and 109.6, rounded down.
   assert.deepEqual(unitLayout({ height: 1051, chrome: 234, rowCount: 46 }),
-    { rows: 7, cut: true, lanes: { pitch: 149, resonance: 110, gap: 20, compact: false } });
+    { rows: 7, cut: true, lanes: { pitch: 149, resonance: 109, gap: 20, compact: false } });
 });
 
 // With 20 px gaps the canvas's fixed parts are 110 px. The windows: seven rows and the half row 448,
@@ -47,19 +51,24 @@ test('a window just short of full height narrows the gaps before it shrinks the 
 test('a short window shrinks the lanes to their floors, then drops the half row, then rows, keeping four', () => {
   // 800 - 190 - 110 = 500: five rows and the half leave 172, the floors (100 + 72).
   assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 46 }),
-    { rows: 5, cut: true, lanes: { pitch: 100, resonance: 73, gap: 20, compact: false } });
+    { rows: 5, cut: true, lanes: { pitch: 100, resonance: 72, gap: 20, compact: false } });
   // 950 - 234 - 110 = 606: seven and the half leave 158, under the floors; seven alone leave 186.
   assert.deepEqual(unitLayout({ height: 950, chrome: 234, rowCount: 46 }),
-    { rows: 7, cut: false, lanes: { pitch: 107, resonance: 79, gap: 20, compact: false } });
+    { rows: 7, cut: false, lanes: { pitch: 107, resonance: 78, gap: 20, compact: false } });
   // 800 - 260 - 110 = 430: four and the half leave 162; four alone 190.
   assert.deepEqual(unitLayout({ height: 800, chrome: 260, rowCount: 46 }),
-    { rows: 4, cut: false, lanes: { pitch: 110, resonance: 80, gap: 20, compact: false } });
+    { rows: 4, cut: false, lanes: { pitch: 109, resonance: 80, gap: 20, compact: false } });
   assert.deepEqual(unitLayout({ height: 500, chrome: 190, rowCount: 46 }),
     { rows: 4, cut: false, lanes: { pitch: 100, resonance: 72, gap: 20, compact: false } }, 'nothing fits: four rows on the floors');
 });
 
 test('a short transcript gives its spare height to the lanes', () => {
-  // Three rows take 176 px: 800 - 190 - 176 - 142 = 292 px of lanes, 1.123 times the full height.
+  // Three rows take 176 px: 800 - 190 - 176 - 142 = 292 px of lanes, 1.123 times the full height,
+  // 168.5 and 123.5 px rounded down.
   assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 3 }),
-    { rows: 7, cut: true, lanes: { pitch: 168, resonance: 124, gap: 36, compact: false } });
+    { rows: 7, cut: true, lanes: { pitch: 168, resonance: 123, gap: 36, compact: false } });
+  // The same rows measured at 200 px, one phrase on two lines: 800 - 190 - 200 - 142 = 268 px,
+  // 1.031 times, 154.6 and 113.4 px.
+  assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 3, rowsHeight: 200 }),
+    { rows: 7, cut: true, lanes: { pitch: 154, resonance: 113, gap: 36, compact: false } });
 });
