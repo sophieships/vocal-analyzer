@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from datetime import UTC, datetime
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONFIG = {"goal_profile": "feminine_reference", "whisper_model": "base", "whisper_backend": "auto"}
@@ -105,3 +108,79 @@ def test_an_edited_transcript_becomes_the_report_transcript_and_is_named_in_prov
     assert block["transcript_source"] == "edited"
     assert block["edited_word_count"] == 2
     assert block["method_versions"]["transcript_edit"] == "1"
+
+
+def _edit(**request):
+    return json.loads(_browser_entry().edit_transcript_json(json.dumps(request)))
+
+
+#: A report whose transcript heard "hello" (0.0-0.5 s) and "world" (0.6-1.0 s).
+HELLO_WORLD = {
+    "transcript": {
+        "segments": [
+            {"text": "hello", "start": 0.0, "end": 0.5},
+            {"text": "world", "start": 0.6, "end": 1.0},
+        ]
+    }
+}
+
+
+def test_the_edit_entry_times_the_words_and_stamps_the_save():
+    before = datetime.now(UTC)
+
+    edited = _edit(
+        previous=None,
+        result=HELLO_WORLD,
+        words=[
+            {"text": "hello"},
+            {"text": "there", "start": 0.6, "end": 1.0},
+            {"text": "friend"},
+        ],
+    )
+
+    assert edited["schema"] == 1
+    assert edited["consumed_by"] is None
+    assert edited["whisper_words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    # "world" (0.6-1.0 s) becomes "there friend": 5 of 11 characters, 0.6 + 0.4 * 5/11 = 0.782.
+    assert edited["words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5, "changed": False},
+        {"text": "there", "start": 0.6, "end": 0.782, "changed": True},
+        {"text": "friend", "start": 0.782, "end": 1.0, "changed": True},
+    ]
+    assert before <= datetime.fromisoformat(edited["edited_at"]) <= datetime.now(UTC)
+
+
+def test_the_edit_entry_diffs_against_the_previous_edits_whisper_words():
+    previous = {
+        "schema": 1,
+        "edited_at": "2026-11-01T10:00:00+00:00",
+        "whisper_words": [{"text": "hello", "start": 0.0, "end": 0.5}],
+        "words": [{"text": "goodbye", "start": 0.0, "end": 0.5, "changed": True}],
+        "consumed_by": {
+            "method_version": "1",
+            "job_id": "rerun",
+            "at": "2026-11-01T10:01:00+00:00",
+        },
+    }
+
+    edited = _edit(previous=previous, result=HELLO_WORLD, words=[{"text": "hello"}])
+
+    assert edited["whisper_words"] == [{"text": "hello", "start": 0.0, "end": 0.5}]
+    assert edited["words"] == [{"text": "hello", "start": 0.0, "end": 0.5, "changed": False}]
+    assert edited["consumed_by"] == previous["consumed_by"]
+
+
+@pytest.mark.parametrize(
+    ("result", "words", "message"),
+    [
+        (None, [{"text": "hello"}], "This recording has no transcript to edit."),
+        (HELLO_WORLD, [{"text": "two words"}], "each word must be non-empty text without spaces"),
+    ],
+)
+def test_a_refused_edit_answers_with_the_routes_validation_error(result, words, message):
+    assert _edit(previous=None, result=result, words=words) == {
+        "error": {"code": "validation_failed", "message": message}
+    }
