@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, asVersion3, report, rewriteArchive, saved, session, setup } from './browser-store-fixture';
+import { MemoryBlobs, asVersion3, report, rewriteArchive, saved, session, setup, restoredRecordings } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { BrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 import { practiceRecord } from './practice-record-fixture';
+import { restoreArchive } from '../../web/app/storage/restore';
 
-// ADR 0004: IndexedDB version 5 and the backup importer move a session's provenance from beside its
+// ADR 0004: IndexedDB version 5 and the backup restore move a session's provenance from beside its
 // report into the report's provenance block.
 const MANIFEST = 'b'.repeat(64);
 const APPLICATION = 'c'.repeat(64);
@@ -220,7 +221,7 @@ test('a backup whose session rows keep provenance beside the report imports into
     saved.provenance = { ...legacyProvenance, input_sha256: INPUT, stored_sha256: null, rerun_of: 'first' };
   });
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
   assert.deepEqual((await target.store.getSession('one')).result.provenance, block(INPUT, 'first'));
   assert.deepEqual((await target.store.getSessionRecord('one')).models, MODELS);
   source.store.close(); target.store.close();
@@ -234,7 +235,7 @@ test('a backup session row with malformed provenance is rejected', async () => {
     manifest.sessions[0].provenance = { ...legacyProvenance, input_sha256: 'not-a-hash' };
   });
   const target = await setup();
-  await assert.rejects(target.store.importArchive(archive), { code: 'PROVENANCE_INVALID' });
+  await assert.rejects(restoreArchive(target.store, archive), { code: 'PROVENANCE_INVALID' });
   source.store.close(); target.store.close();
 });
 
@@ -244,7 +245,7 @@ test('a version 3 backup restores the report block, its models and the session i
   await put(source.store, { one: { session: { ...session('one'), has_audio: false, result }, audioId: null, audioType: null, models: MODELS } });
   const archive = await asVersion3(await source.store.exportArchive());
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
   const record = await target.store.getSessionRecord('one');
   assert.deepEqual(record.models, MODELS);
   assert.deepEqual(record.session.result.provenance, block(INPUT, 'first'));
@@ -255,7 +256,7 @@ test('a backup carries a provenance object this build could not convert, and the
   const source = await setup();
   await put(source.store, { early: { ...row('early', report, legacyProvenance), models: MODELS } });
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive()), { imported: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, await source.store.exportArchive()), { added: 1, skipped: 0 });
   const [restored] = await sessionRows(target.store);
   assert.deepEqual(restored.provenance, legacyProvenance);
   assert.deepEqual(restored.models, MODELS);
@@ -270,7 +271,7 @@ test('session rows with malformed or missing models export and import with none'
     bare: plain('bare'),
   });
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive()), { imported: 2, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, await source.store.exportArchive()), { added: 2, skipped: 0 });
   assert.deepEqual((await target.store.getSessionRecord('damaged')).models, []);
   assert.deepEqual((await target.store.getSessionRecord('bare')).models, []);
   source.store.close(); target.store.close();

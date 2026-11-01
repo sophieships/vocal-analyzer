@@ -2,9 +2,10 @@
 // getSession returns it, and a .vab backup carries it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { provenance, rewriteArchive, saved, session, setup } from './browser-store-fixture';
+import { provenance, rewriteArchive, saved, session, setup, restoredRecordings } from './browser-store-fixture';
 import { setup as setupApplication, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 const edited = {
   schema: 1 as const,
@@ -37,7 +38,7 @@ test('a backup carries the edited transcript and refuses a malformed one', async
   const archive = await source.store.exportArchive();
   const target = await setup();
 
-  assert.deepEqual(await target.store.importArchive(archive), { imported: 2, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, archive), { added: 2, skipped: 0 });
 
   assert.deepEqual((await target.store.getSessionRecord('one')).editedTranscript, edited);
   assert.equal((await target.store.getSessionRecord('plain')).editedTranscript, undefined);
@@ -45,7 +46,7 @@ test('a backup carries the edited transcript and refuses a malformed one', async
     manifest.sessions.find((row: { session: { id: string } }) => row.session.id === 'one').editedTranscript.words[0].start = 'soon';
   });
   const empty = await setup();
-  await assert.rejects(empty.store.importArchive(broken), /Invalid EditedTranscript: \/words\/0\/start must be number/);
+  await assert.rejects(restoreArchive(empty.store, broken), /Invalid EditedTranscript: \/words\/0\/start must be number/);
   assert.deepEqual(await empty.store.listSessionIds(), []);
   for (const opened of [source, target, empty]) opened.store.close();
 });

@@ -401,7 +401,7 @@ function applyRoute(route: string, arg: string | null = null) {
     && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
   shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
-  // reloads it, so sessions added there in this tab (a backup import in
+  // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
   if (route === 'recordings' && shownRoute !== null && shownRoute !== 'recordings' && studioLibrary) {
     void studioLibrary.refresh();

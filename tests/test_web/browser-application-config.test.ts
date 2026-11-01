@@ -3,6 +3,7 @@ import test from 'node:test';
 import { setup, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
 import catalog from '../../web/app/application/catalog.json';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 test('the goal profile counts as chosen only once an update names it', async () => {
   const {context} = await setup();
@@ -47,7 +48,7 @@ test('settled configs survive backup export and import before a Settings save', 
     await app.getConfig();
     const backup = await context.store.exportArchive();
     const destination = await setup();
-    await destination.context.store.importArchive(backup);
+    await restoreArchive(destination.context.store, backup);
     const restored = createBrowserApplication(destination.context);
     const config = await restored.getConfig();
     assert.equal(config.goal_profile, legacy ? 'feminine_reference' : 'custom_tracking_only');

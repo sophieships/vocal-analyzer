@@ -89,7 +89,7 @@ def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:
 
 
 def test_saved_recordings_without_the_runtime_ask_at_start_before_downloading_it(flow) -> None:
-    """With recordings on the device (a backup import) and no runtime, opening
+    """With recordings on the device (a backup restore) and no runtime, opening
     Practice asks nothing and offers free practice only; Start asks. "Not now"
     builds nothing; agreeing at Start builds the list from the saved recording
     once the download finishes, and the take starts at the next Start."""

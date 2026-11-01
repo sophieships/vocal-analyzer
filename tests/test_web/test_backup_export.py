@@ -1,4 +1,4 @@
-"""The installed app's backup export reads back through the browser version's importer."""
+"""The installed app's backup export restores into the browser version."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from vocal_analyzer.web.app import create_app
 
 
 @pytest.mark.requires_node
-def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypatch) -> None:
+def test_an_exported_backup_restores_into_the_browser_version(tmp_path, monkeypatch) -> None:
     seed(isolate(monkeypatch, tmp_path))
     with TestClient(create_app()) as client:
         response = client.get("/api/v1/backup")
@@ -30,7 +30,17 @@ def test_an_exported_backup_imports_into_the_browser_version(tmp_path, monkeypat
 
     browser = browser_import(backup)
 
-    assert browser["result"] == {"imported": 2, "skipped": 0}
+    kinds = ("sessions", "unfinished_analyses", "practice_records", "speaker_references")
+    assert browser["restored"] == {
+        "added": dict.fromkeys(kinds, 1),
+        "skipped": dict.fromkeys(kinds, 0),
+        # The seed chose a goal and saved a pitch band and a resonance unit.
+        "replaced": [
+            "preferences.target_overrides",
+            "preferences.display",
+            "settings.goal_profile",
+        ],
+    }
     assert browser["sessions"] == [
         {
             "id": "session1",
@@ -75,7 +85,7 @@ def _export_with(tmp_path, monkeypatch, job_id: str, result: dict | None) -> dic
 
 
 @pytest.mark.requires_node
-def test_a_result_saved_with_residual_h1_imports_into_the_browser_version(
+def test_a_result_saved_with_residual_h1_restores_into_the_browser_version(
     tmp_path, monkeypatch
 ) -> None:
     # Saved before 19 Sep 2026, when residual H1* could be the preferred metric.
@@ -88,7 +98,8 @@ def test_a_result_saved_with_residual_h1_imports_into_the_browser_version(
 
     browser = _export_with(tmp_path, monkeypatch, "legacy", legacy)
 
-    assert browser["result"] == {"imported": 3, "skipped": 0}
+    assert browser["restored"]["added"]["sessions"] == 2
+    assert browser["restored"]["added"]["unfinished_analyses"] == 1
     assert [(s["id"], s["median"]) for s in browser["sessions"]] == [
         ("legacy", 200),
         ("session1", 200),
@@ -96,12 +107,13 @@ def test_a_result_saved_with_residual_h1_imports_into_the_browser_version(
 
 
 @pytest.mark.requires_node
-def test_an_entry_saved_without_an_analysis_imports_into_the_browser_version(
+def test_an_entry_saved_without_an_analysis_restores_into_the_browser_version(
     tmp_path, monkeypatch
 ) -> None:
     browser = _export_with(tmp_path, monkeypatch, "unanalyzed", None)
 
-    assert browser["result"] == {"imported": 3, "skipped": 0}
+    assert browser["restored"]["added"]["sessions"] == 2
+    assert browser["restored"]["added"]["unfinished_analyses"] == 1
     assert [(s["id"], s["has_analysis"], s["median"]) for s in browser["sessions"]] == [
         ("session1", True, 200),
         ("unanalyzed", False, None),

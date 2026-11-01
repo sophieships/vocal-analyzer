@@ -1,4 +1,4 @@
-// Settings' device operations over the browser store: unindexed files and backup import.
+// Settings' device operations over the browser store: unindexed files and backup restore.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
@@ -31,15 +31,24 @@ test('settings device operations download and delete only files that still have 
   rebuilt.close();
 });
 
-test('settings backup import skips recordings already here instead of failing', async () => {
+test('settings backup restore skips recordings already here, checks before it writes, and undoes', async () => {
   const source = await setup();
   for (const id of ['one', 'two']) await saved(source.store, id);
   const target = await setup();
   await saved(target.store, 'one');
   const device = deviceFor(target.store);
-  assert.deepEqual(await device.importBackup(await source.store.exportArchive()), { imported: 1, skipped: 1 });
+  const backup = await source.store.exportArchive();
+  const counts = { sessions: 1, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
+  const none = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
+  const checked = await device.restoreBackup(backup, { dryRun: true });
+  assert.deepEqual(checked, { dry_run: true, backup_version: 4, added: counts, skipped: counts, replaced: [] });
+  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  assert.deepEqual(await device.restoreBackup(backup), { ...checked, dry_run: false });
   assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id).sort(), ['one', 'two']);
+  assert.deepEqual(await device.undoRestore(), { removed: { recordings: 1, practice_records: 0, speaker_references: 0 }, kept: [] });
+  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['one']);
+  await assert.rejects(device.undoRestore(), { code: 'RESTORE_UNDO_UNAVAILABLE' });
   const restored = await setup();
-  assert.deepEqual(await deviceFor(restored.store).importBackup(await device.exportBackup()), { imported: 2, skipped: 0 });
+  assert.deepEqual((await deviceFor(restored.store).restoreBackup(await device.exportBackup())).added, { ...none, sessions: 1 });
   source.store.close(); target.store.close(); restored.store.close();
 });

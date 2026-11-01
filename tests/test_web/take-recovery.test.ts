@@ -8,6 +8,7 @@ import { practiceRecord } from '../../web/app/application/take-records';
 import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';
 import { context, storage } from './take-context-fixture';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 for (const stopped of [false, true]) test(`reload ${stopped ? 'after Stop' : 'mid-take'} saves the context identity and chain attribution`, async t => {
   const factory = new IDBFactory();
@@ -163,7 +164,7 @@ test('recovery accepts the completed session and practice record restored from b
   });
   await claim!.release();
   await source.app.createPracticeRecord(practiceRecord(context(), 3));
-  await target.store.importArchive(await source.store.exportArchive());
+  await restoreArchive(target.store, await source.store.exportArchive());
   assert.equal((await target.store.getSession('restored')).has_audio, true);
   assert.equal((await target.store.listJobs()).length, 0);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());

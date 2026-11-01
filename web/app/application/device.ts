@@ -56,8 +56,6 @@ export interface DeviceOperations {
   restoreBackup(file: Blob, options?: { dryRun?: boolean }): Promise<RestoreSummary>;
   /** Undoes the last restore; a preference section or setting changed since is kept and named in `kept`. */
   undoRestore(): Promise<RestoreUndo>;
-  /** Adds recordings that are not on this device; recordings already here or deleted here are skipped. */
-  importBackup(file: Blob): Promise<{ imported: number; skipped: number }>;
   unindexedFiles(): string[];
   readUnindexedFile(id: string): Promise<Blob>;
   removeUnindexedFiles(ids: string[]): Promise<void>;
@@ -115,7 +113,6 @@ export function createDeviceOperations(options: {
     exportBackup: () => store.exportArchive(),
     restoreBackup: (file, options = {}) => restoreArchive(store, file, { dryRun: options.dryRun, duplicates: 'skip' }),
     undoRestore: () => undoRestore(store),
-    importBackup: file => store.importArchive(file, { duplicates: 'skip' }),
     unindexedFiles: () => [...store.unindexedFiles],
     async readUnindexedFile(id) {
       if (!store.unindexedFiles.includes(id)) throw new ApplicationError('NOT_FOUND', 'This file now belongs to a saved recording or was deleted.');

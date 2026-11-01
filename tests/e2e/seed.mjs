@@ -1,4 +1,4 @@
-// Saved recordings for tests that need a library: a browser backup (web/app/storage/README.md)
+// Saved recordings for tests that need a library: a browser backup (web/app/storage/BACKUP.md)
 // restored in Settings, and the check that the browser can open the application store at all.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';

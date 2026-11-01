@@ -186,7 +186,7 @@ async function routes() {
   assert.ok(libraryPage(doc), "closing shows the library page");
 }
 
-// A session added on another surface in this tab (a backup import in
+// A session added on another surface in this tab (a backup restore in
 // Settings) shows in the library on returning to Studio. Moving between sessions
 // inside Studio does not reload the list.
 async function libraryReloadsOnReturn() {

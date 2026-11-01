@@ -11,6 +11,7 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { createHttpApplication } from '../../web/app/application/http';
 import { request, transaction } from '../../web/app/storage/database';
 import { STORE_NAMES } from '../../web/app/storage/types';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 const provenance = {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []};
 
@@ -67,7 +68,7 @@ test('practice records use independent transactional keys across tabs and surviv
   ]);
   assert.equal((await store.listPracticeRecords()).length, 2);
   const target = await setup();
-  await target.store.importArchive(await store.exportArchive());
+  await restoreArchive(target.store, await store.exportArchive());
   assert.deepEqual(await target.store.listPracticeRecords(), await store.listPracticeRecords());
   await other.deletePracticeRecord('practice-one');
   assert.deepEqual((await store.listPracticeRecords()).map(row => row.id), ['practice-two']);
@@ -83,7 +84,7 @@ test('offset units and unknown legacy context survive reopening and export/impor
   store.close();
   const reopened = await openBrowserStore(options);
   const target = await setup();
-  await target.store.importArchive(await reopened.exportArchive());
+  await restoreArchive(target.store, await reopened.exportArchive());
   for (const source of [reopened, target.store]) {
     const rows = await source.listPracticeRecords();
     assert.deepEqual(rows.map(row => [row.id, row.median_offset, row.error_unit]), [
@@ -121,7 +122,7 @@ for (const {name, fields} of malformedPracticeDetails) test(`practice import rej
     manifest.settings.push({key: 'practice-record:invalid', value: {...practiceRecord('invalid'), ...fields}});
   }, manifest => JSON.stringify(manifest, (_key, value) =>
     typeof value === 'number' && !Number.isFinite(value) ? 'NONFINITE' : value).replaceAll('"NONFINITE"', '1e999'));
-  await assert.rejects(target.store.importArchive(archive), ApplicationError);
+  await assert.rejects(restoreArchive(target.store, archive), ApplicationError);
   const [kept] = await target.store.listPracticeRecords();
   assert.equal(kept.id, 'kept');
   assert.equal(kept.duration_seconds, 5);
@@ -137,7 +138,7 @@ for (const {name, field, fields} of unreadablePracticeDetails) test(`practice im
   const warn = console.warn;
   console.warn = () => {};
   try {
-    await target.store.importArchive(await source.store.exportArchive());
+    await restoreArchive(target.store, await source.store.exportArchive());
   } finally {
     console.warn = warn;
   }
@@ -157,7 +158,7 @@ test('a practice row whose context this build cannot read survives export and im
   const warn = console.warn;
   console.warn = (...args: unknown[]) => { warnings.push(args.join(' ')); };
   try {
-    await target.store.importArchive(await source.store.exportArchive());
+    await restoreArchive(target.store, await source.store.exportArchive());
     assert.deepEqual((await target.store.listPracticeRecords()).map(row => [row.id, row.context]), [['later', null]]);
   } finally {
     console.warn = warn;
@@ -174,7 +175,7 @@ test('a practice record stored with a retention count lists, exports and imports
   assert.deepEqual(listed.map(row => [row.id, row.percent_in_target, row.self_rating, 'retention_dropped_count' in row]),
     [['7ec0bd00-0000-4000-8000-0000000000aa', 61, 4, false]]);
   const target = await setup();
-  await target.store.importArchive(await source.store.exportArchive());
+  await restoreArchive(target.store, await source.store.exportArchive());
   assert.deepEqual((await target.store.listPracticeRecords()).map(row => [row.id, 'retention_dropped_count' in row]),
     [['7ec0bd00-0000-4000-8000-0000000000aa', false]]);
   source.store.close(); target.store.close();
@@ -210,7 +211,7 @@ test('committed practice deletion survives reopen and import; delayed create is 
   store.close();
   const reopened = await openBrowserStore(options);
   try {
-    await reopened.importArchive(backup, {duplicates: 'skip'});
+    await restoreArchive(reopened, backup, {duplicates: 'skip'});
     await assert.rejects(reopened.createPracticeRecord(validate('PracticeRecord', practiceRecord('deleted'))), {status: 409});
     assert.equal((await reopened.listPracticeRecords()).length, 0);
     await reopened.createPracticeRecord(validate('PracticeRecord', practiceRecord('new')));

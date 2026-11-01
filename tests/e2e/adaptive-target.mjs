@@ -37,7 +37,7 @@ export function historyBackup() {
   return backupFile([{ id: 'history-1', filename: 'history-1.wav', label: null, timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result }], { audio: true });
 }
 
-// The body of a browser backup file (web/app/storage/README.md).
+// The body of a browser backup file (web/app/storage/BACKUP.md).
 export function backupBody(buffer) {
   const length = buffer.readUInt32BE(8);
   const { body, sha256 } = JSON.parse(buffer.subarray(12, 12 + length).toString('utf8'));

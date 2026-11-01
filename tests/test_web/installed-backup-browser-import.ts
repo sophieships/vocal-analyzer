@@ -1,12 +1,13 @@
-// Imports the backup file named by argv[2] into a fresh browser store and prints what the store
-// then holds as JSON. tests/test_web/test_backup_export.py runs it on a backup the installed app
+// Restores the backup file named by argv[2] into a fresh browser store and prints what the restore
+// reported and what the store then holds as JSON. tests/test_web/test_backup_export.py runs it on a backup the installed app
 // exported, so the browser version's own reader (web/app/storage/archive-format.ts) judges the file.
 import { readFileSync } from 'node:fs';
 import { setup } from './browser-store-fixture';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 async function main(): Promise<void> {
   const target = await setup();
-  const result = await target.store.importArchive(new Blob([readFileSync(process.argv[2])]));
+  const { added, skipped, replaced } = await restoreArchive(target.store, new Blob([readFileSync(process.argv[2])]));
   const sessions = [];
   const summaries = new Map((await target.store.listSessionSummaries()).map(({ summary }) => [summary.id, summary]));
   for (const id of (await target.store.listSessionIds()).sort()) {
@@ -26,7 +27,7 @@ async function main(): Promise<void> {
   const references = await target.store.getSetting<Array<{ name: string }>>('speaker-references');
   const embeddings = await target.store.getSetting<Array<{ session_id: string }>>('speaker-embeddings');
   process.stdout.write(JSON.stringify({
-    result,
+    restored: { added, skipped, replaced },
     sessions,
     jobs,
     preferences: (await target.store.getPreferences()).value,

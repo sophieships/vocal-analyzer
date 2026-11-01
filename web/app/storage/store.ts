@@ -9,7 +9,7 @@ import { repairSummaries, summaryFor } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
 import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { validateJson } from './archive-format';
-import { exportArchive, importArchive } from './interchange';
+import { exportArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../shared/web-locks';
@@ -396,7 +396,4 @@ export class BrowserStore implements StoreMembers {
     await this.collectGarbage();
   }
   exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
-  importArchive(blob: Blob, options: { duplicates?: 'error' | 'skip' } = {}): Promise<{ imported: number; skipped: number }> {
-    return importArchive(this, blob, options);
-  }
 }
