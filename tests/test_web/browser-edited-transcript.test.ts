@@ -2,8 +2,6 @@
 // getSession returns it, and a .vab backup carries it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { request, transaction } from '../../web/app/storage/database';
-import type { StoredSession } from '../../web/app/storage/types';
 import { provenance, rewriteArchive, saved, session, setup } from './browser-store-fixture';
 import { setup as setupApplication, terminal } from './browser-application-fixture';
 import { createBrowserApplication } from '../../web/app/application/browser';
@@ -16,21 +14,10 @@ const edited = {
   consumed_by: null,
 };
 
-type Store = Awaited<ReturnType<typeof setup>>['store'];
-
-/** Gives saved session `id` the edited transcript above, as a later browser edit will. */
-async function edit(store: Store, id: string): Promise<void> {
-  await transaction(store.database, ['sessions'], 'readwrite', async tx => {
-    const sessions = tx.objectStore('sessions');
-    const row: StoredSession = await request(sessions.get(id));
-    await request(sessions.put({ ...row, editedTranscript: edited }, id));
-  });
-}
-
 test('a completed rerun keeps the edited transcript of the session it replaces', async () => {
   const { store } = await setup();
   await saved(store, 'source');
-  await edit(store, 'source');
+  await store.putEditedTranscript('source', edited);
   await store.createJob({ id: 'rerun', status: 'queued' }, new Blob(['copy']), { ...provenance, rerun_of: 'source' });
   const claim = await store.claimJob('rerun', 'tab-a');
 
@@ -45,7 +32,7 @@ test('a completed rerun keeps the edited transcript of the session it replaces',
 test('a backup carries the edited transcript and refuses a malformed one', async () => {
   const source = await setup();
   await saved(source.store, 'one');
-  await edit(source.store, 'one');
+  await source.store.putEditedTranscript('one', edited);
   await saved(source.store, 'plain');
   const archive = await source.store.exportArchive();
   const target = await setup();
@@ -70,9 +57,17 @@ test('the session the application returns has its edited transcript, or null wit
   const second = await app.startAnalysis(new File(['source'], 'b.wav', { type: 'audio/wav' }), {});
   assert.equal(await terminal(app, first.job_id), 'done');
   assert.equal(await terminal(app, second.job_id), 'done');
-  await edit(context.store, first.job_id);
+  await context.store.putEditedTranscript(first.job_id, edited);
 
   assert.deepEqual((await app.getSession(first.job_id)).edited_transcript, edited);
   assert.equal((await app.getSession(second.job_id)).edited_transcript, null);
   app.dispose(); context.store.close();
+});
+
+test('an edit for a session that is gone is refused and stores nothing', async () => {
+  const { store } = await setup();
+
+  await assert.rejects(store.putEditedTranscript('gone', edited), { code: 'NOT_FOUND' });
+  assert.deepEqual(await store.listSessionIds(), []);
+  store.close();
 });

@@ -1,3 +1,4 @@
+import type { Contracts } from '../application/contracts';
 import { jobRows, request } from './database';
 import type { Staging, StoredSession } from './types';
 
@@ -35,14 +36,20 @@ export async function replaceRerunSource(tx: IDBTransaction, sourceId: string | 
   return deleteSessionRows(tx, sourceId, deletedAt);
 }
 
+/** The re-analysis that ran with the person's words: its method version, job and when it took them. */
+export type EditConsumer = NonNullable<Contracts['EditedTranscript']['consumed_by']>;
+
 /**
  * The fields a completed analysis's session takes from its job and from the session it re-ran:
- * the job's practice record (else the source's) and the source's edited transcript.
+ * the job's practice record (else the source's) and the source's edited transcript, marked as
+ * used by `consumer` when the analysis ran with the edited words (as the installed
+ * `carry_edited_transcript` marks it).
  */
-export function carriedFields(recordId: unknown, replaced: StoredSession | undefined): Pick<StoredSession, 'recordId' | 'editedTranscript'> {
+export function carriedFields(recordId: unknown, replaced: StoredSession | undefined, consumer?: EditConsumer): Pick<StoredSession, 'recordId' | 'editedTranscript'> {
   const record = recordId ?? replaced?.recordId;
+  const edited = replaced?.editedTranscript;
   return {
     ...(typeof record === 'string' ? { recordId: record } : {}),
-    ...(replaced?.editedTranscript ? { editedTranscript: replaced.editedTranscript } : {}),
+    ...(edited ? { editedTranscript: consumer ? { ...edited, consumed_by: consumer } : edited } : {}),
   };
 }
