@@ -4,9 +4,9 @@
 // transcript's scrolling window and takes its own height there, storing it leaves the transcript
 // where it was on the screen, and the stored row's words keep their width; on a phone a stored row
 // comes up above the docked timeline. The installed app runs from this checkout
-// (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2; the
-// browser build cannot edit words yet. The flow does not depend on the engine, so it runs in
-// Chromium only, which also keeps the installed build to one.
+// (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2;
+// transcript-edit-browser.spec.mjs has the browser build's counterpart. The flow does not depend
+// on the engine, so it runs in Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
 import { SPEECH_REPORT, backupFile } from './seed.mjs';
