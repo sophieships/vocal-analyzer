@@ -803,6 +803,15 @@ export type WorkerEvent =
     }
   | {
       generation: number;
+      heapBytes: number;
+      jobId: string;
+      requestId: string;
+      result: EditedTranscript;
+      type: "edit-transcript-result";
+      version: 1;
+    }
+  | {
+      generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
@@ -825,6 +834,7 @@ export type WorkerRequest =
         mediaType?: string;
       };
       config: AppConfigView;
+      editedTranscript?: EditedTranscript;
       filename: string;
       generation: number;
       jobId: string;
@@ -1400,6 +1410,16 @@ export type WorkerRequest =
   | {
       generation: number;
       jobId: string;
+      previous: EditedTranscript | null;
+      requestId: string;
+      result: AnalysisReport | null;
+      type: "edit-transcript";
+      version: 1;
+      words: Words;
+    }
+  | {
+      generation: number;
+      jobId: string;
       requestId: string;
       type: "cancel";
       version: 1;
@@ -1417,6 +1437,10 @@ export type WorkerRequest =
       type: "release";
       version: 1;
     };
+export type End7 = number | null;
+export type Start7 = number | null;
+export type Text4 = string;
+export type Words = TypedWord[];
 
 export interface ApplicationContracts {
   AnalysisReport?: AnalysisReport;
@@ -2811,4 +2835,13 @@ export interface Targets2 {
       low: number;
     } | null;
   };
+}
+/**
+ * One word as the person typed it, with the span in seconds of the row they typed it
+ * into as an optional placement hint (both or neither, start <= end).
+ */
+export interface TypedWord {
+  end?: End7;
+  start?: Start7;
+  text: Text4;
 }

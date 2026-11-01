@@ -44,6 +44,7 @@ from vocal_analyzer.web.preferences import (
     SCHEMA_VERSION,
     Preferences,
 )
+from vocal_analyzer.web.transcript_api import TranscriptEdit
 from vocal_analyzer.web.ui_catalog import SurfaceCatalog
 
 
@@ -366,10 +367,13 @@ def build_schema() -> dict:
         "generation": {"type": "integer", "minimum": 0},
     }
 
+    model("TranscriptEdit", TranscriptEdit)
     definitions.update(worker_definitions(
         obj, array, nullable,
         artifact=artifact, envelope=envelope, report_ref=report_ref, settings=settings,
         sha256=sha256, string=string, number=number,
+        edited_transcript={"$ref": "#/$defs/EditedTranscript"},
+        typed_words=definitions["TranscriptEdit"]["properties"]["words"],
     ))
     definitions["SessionArchive"] = obj(
         {

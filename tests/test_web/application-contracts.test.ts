@@ -106,6 +106,12 @@ test('worker variants fence stale generations and reject malformed input', () =>
   assert.throws(() => parseWorkerRequest({ ...request, version: 2 }), ApplicationError);
   assert.throws(() => parseWorkerRequest({ ...request, generation: -1 }), ApplicationError);
   assert.throws(() => parseWorkerEvent({ ...event, type: 'unknown' }), ApplicationError);
+  const edit = { ...active, version: 1, type: 'edit-transcript', previous: null, result: null,
+    words: [{ text: 'hi' }, { text: 'there', start: 1, end: 2 }] };
+  assert.equal(parseWorkerRequest(edit).type, 'edit-transcript');
+  // A typed word is the PUT body's word: text and an optional row span, nothing the rule decides.
+  assert.throws(() => parseWorkerRequest({ ...edit, words: [{ text: 'hi', changed: true }] }), ApplicationError);
+  assert.throws(() => parseWorkerRequest({ ...request, editedTranscript: { schema: 2 } }), ApplicationError);
 });
 test('HTTP errors preserve auth and unsupported capability semantics', async () => {
   const app = createHttpApplication(
