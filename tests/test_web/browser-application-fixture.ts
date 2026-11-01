@@ -26,7 +26,8 @@ export async function setup(locks: LockManager | null = memoryLocks()) {
   const context: BrowserContext = {store, identity: {id: 'test-runtime', version: '1'}, runtime: {
     async analyze(task) { assert.equal(await task.file.text(), 'source'); return report; },
     async presentReport(value) {return value;}, cancel() {}, dispose() {},
-  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference)};
+  }, exercises: async () => validate('ExerciseLibrary', catalog.exercises.feminine_reference),
+  editTranscript: async () => assert.fail('This test saves no transcript edit.')};
   return {context, options, files, advance: (delta: number) => { now += delta; }};
 }
 export function terminal(app: Pick<BrowserApplication, 'watchJob'>, id: string): Promise<string> {

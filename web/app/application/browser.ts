@@ -10,12 +10,13 @@ import { resolveTargets } from './targets';
 import { audioArtifact } from './operations';
 import { analyzableFile } from './upload-formats';
 import { browserPracticeRecords } from '../adapters/browser-practice-records';
-import type { ApplicationOperations, JobEvent, LiveCapture } from './operations';
+import type { ApplicationOperations, JobEvent, LiveCapture, TranscriptSource } from './operations';
 import { validatePreferencesPatch } from '../storage/preferences';
 import { sha256 } from '../storage/blobs';
 import type { BrowserStore } from '../storage/store';
 import type { AnalysisProvenance } from '../storage/types';
-import type { BrowserAnalysisRuntime, AnalysisTask } from '../worker/scheduler';
+import type { BrowserAnalysisRuntime, AnalysisTask, TranscriptEditInput } from '../worker/scheduler';
+import { editConsumer, editToAnalyze, noEditedTranscript, saveTranscriptEdit } from './browser-transcript';
 
 export interface BrowserContext {
   store: BrowserStore;
@@ -31,6 +32,8 @@ export interface BrowserContext {
   capabilities?: () => Promise<Contracts['AppConfig']['capabilities']>;
   /** Builds the exercise library from saved reports with the analysis runtime, which downloads it when it is not on this device. */
   exercises: (reports: AnalysisReport[], context: Pick<AnalysisTask, 'config' | 'preferences'>) => Promise<Contracts['ExerciseLibrary']>;
+  /** The edited transcript the analysis runtime's Python makes of a save, which downloads the runtime when it is not on this device. */
+  editTranscript: (input: TranscriptEditInput) => Promise<Contracts['EditedTranscript']>;
   references?: Pick<ApplicationOperations, 'listReferences' | 'createReference' | 'deleteReference' | 'similarityTrajectory'>;
   dispose?(): void;
 }
@@ -106,6 +109,9 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         }, () => controller.abort());
       }, 20_000);
       let task = analysisTask(id, claim, ctx.identity);
+      const edited = await editToAnalyze(store, claim.job, claim.provenance.rerun_of);
+      const takenAt = new Date(store.now()).toISOString();
+      if (edited) task.editedTranscript = edited;
       if (ctx.beforeAnalysis) task = await ctx.beforeAnalysis(task, controller.signal);
       const result = validate('AnalysisReport', await runtime.analyze(task, update => { progress.set(id, update); emit(id, {type: 'progress', progress: update}); }, controller.signal));
       const session: Contracts['Session'] = {
@@ -114,7 +120,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
         has_audio: true, result,
       };
       const speakerVectorError = await ctx.saveSpeakerVector?.(session, task) ?? null;
-      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance, speakerVectorError)) await publish(id);
+      const consumer = edited ? editConsumer(id, result, takenAt) : undefined;
+      if (!await store.completeJob(id, generation, owner, session, task.modelProvenance, speakerVectorError, consumer)) await publish(id);
     } catch (error) {
       if (ctx && claim) {
         try { if (!await ctx.store.failJob(id, claim.generation, owner, failure(error))) await publish(id); }
@@ -127,7 +134,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       progress.delete(id);
     }
   }
-  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string, source: AnalysisSource = {}) {
+  async function enqueue(upload: File, settings: AnalysisSettings, mode: 'queued' | 'held' = 'queued', label: string | null = null, recordId?: string, source: AnalysisSource = {}, transcriptSource?: TranscriptSource) {
     validateSettings(settings);
     if (recordId !== undefined) validate('RecordId', recordId);
     const {store, identity, models, requestPersistence} = await contextForUse();
@@ -136,7 +143,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? [], await inputHashes(upload, file, source, sha256));
     const id = crypto.randomUUID();
     const timestamp = new Date().toISOString();
-    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {})}, error: null}, file, provenance);
+    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {}), ...(transcriptSource ? { transcript_source: transcriptSource } : {})}, error: null}, file, provenance);
     // A failed request leaves storage best-effort; the recording is already saved.
     if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
     if (mode === 'queued' && accepted === id) void run(id);
@@ -220,10 +227,17 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     async jobAudio(id) { return audioArtifact(await (await contextForUse()).store.jobAudio(id)); },
     startAnalysis(file, settings, original) { return enqueue(file, settings, 'queued', null, undefined, {original}); },
     finalizeRecording(file, settings, mode, label, recordId) { return enqueue(file, settings, mode === 'hold' ? 'held' : 'queued', label ?? null, recordId); },
-    async rerunSession(id, settings, transcriptSource) {
-      if (transcriptSource === 'edited') unavailable('Re-analyzing with edited words');
-      const ctx = await contextForUse(); const original = await ctx.store.getSession(id); return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}); },
-    async putSessionTranscript() { return unavailable('Editing the transcript'); },
+    // A rerun's job input names its transcript source, as the installed job's does (JOB_CONTEXT_KEYS).
+    async rerunSession(id, settings, transcriptSource = 'whisper') {
+      const ctx = await contextForUse();
+      const {session: original, editedTranscript} = await ctx.store.getSessionRecord(id);
+      if (transcriptSource === 'edited' && !editedTranscript) throw noEditedTranscript();
+      return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}, transcriptSource);
+    },
+    async putSessionTranscript(id, words, runtimeUsable) {
+      const ctx = await contextForUse();
+      return saveTranscriptEdit(ctx.store, ctx.editTranscript, id, words, runtimeUsable);
+    },
     async submitHeldJob(id) {
       const {store} = await contextForUse();
       // A completed analysis restored from a backup keeps only its session; it answers as the server's done job does.

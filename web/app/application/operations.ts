@@ -89,8 +89,12 @@ export interface ApplicationOperations {
   startAnalysis(file: File, settings: AnalysisSettings, original?: File): Promise<Contracts['JobAccepted']>;
   /** `transcriptSource` "edited" analyzes with the session's edited transcript instead of Whisper's words. */
   rerunSession(id: string, settings: AnalysisSettings, transcriptSource?: TranscriptSource): Promise<Contracts['JobAccepted']>;
-  /** Replaces a session's edited transcript with `words`, in order, and returns what was stored. */
-  putSessionTranscript(id: string, words: TypedWord[]): Promise<Contracts['EditedTranscript']>;
+  /**
+   * Replaces a session's edited transcript with `words`, in order, and returns what was stored. The
+   * browser build times the words with the analysis runtime; `runtimeUsable` says whether it may be
+   * used, and false rejects with `CANCELLED` and stores nothing.
+   */
+  putSessionTranscript(id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   getJob(id: string): Promise<Contracts['Job']>;
   hasAnalysis(id: string): Promise<boolean>;
