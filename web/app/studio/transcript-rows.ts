@@ -33,8 +33,8 @@ type EditedTranscript = Contracts['EditedTranscript'];
 
 /** What editing asks of the reading (transcript-edits.ts). */
 export interface EditHooks {
-  /** Before a row opens; resolves once it may (the prompt, the first time). */
-  begin(opener: HTMLElement): Promise<void>;
+  /** Before a row opens: resolves true once it may (the prompt, the first time), false to leave it closed. */
+  begin(opener: HTMLElement): Promise<boolean>;
   /** Stores the whole transcript; the stored edit, or null when storing failed and was reported. */
   commit(words: TypedWord[]): Promise<EditedTranscript | null>;
 }
@@ -178,14 +178,15 @@ export class TranscriptRows {
     const hooks = this._hooks;
     if (!hooks || this._busy) return;
     this._busy = true;
+    let may = false;
     try {
       // One row edits at a time: the open row is stored first, which may regroup the rows.
       if (this._editing && !await this._commit()) return;
-      await hooks.begin(pencil);
+      may = await hooks.begin(pencil);
     } finally {
       this._busy = false;
     }
-    if (this._hooks !== hooks) return;
+    if (!may || this._hooks !== hooks) return;
     const view = this._rowAt((target.start + target.end) / 2);
     if (view) this._open(view);
   }

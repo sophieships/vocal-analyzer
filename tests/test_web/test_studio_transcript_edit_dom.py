@@ -2,7 +2,9 @@
 
 Drives ``tests/web_golden/studio_transcript_edit.mjs``: the transcript rows
 (web/app/studio/transcript-rows.ts) under transcriptEdits (web/app/studio/transcript-edits.ts),
-with a fake store that answers every PUT with "Hi" changed to "Hello", and a fake re-analysis.
+with a fake store that answers every PUT with "Hi" changed to "Hello", a fake re-analysis and a
+fake answer to the analysis runtime's download question. The question itself is
+web/app/runtime-consent.ts, covered by tests/test_web/test_runtime_consent_dom.py.
 The real timing rule is covered by tests/test_models/test_edited_transcript.py and the PUT
 route by tests/test_web/test_transcript_api.py.
 """
@@ -38,7 +40,19 @@ def test_every_row_has_the_pencil_at_rest_no_words_rows_included(
         "Edit words, 2:05\u20132:06",
     ]
     assert [row["chip"] for row in rows] == [None, None, None]
-    assert observed["readOnly"] == {"pencils": 0}
+
+
+def test_the_runtime_is_asked_for_before_the_prompt_and_not_now_leaves_the_row_closed(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["runtimeDeclined"]
+    assert case["declined"] is None
+    assert case["closed"] == {"input": None, "pencils": 3}
+    assert case["prompt"] == PROMPT
+    # Both taps asked with no sheet open: the prompt follows the download's yes.
+    assert case["asks"] == [None, None]
+    assert case["puts"] == 0
+    assert case["input"] == "Hi there"
 
 
 def test_the_pencil_opens_the_row_s_words_in_a_box(observed: dict[str, Any]) -> None:

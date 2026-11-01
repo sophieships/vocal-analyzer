@@ -1,5 +1,5 @@
 // jsdom cases for the question before the analyzer downloads in the Studio: an upload, a re-run,
-// a saved report and a compare open the consent sheet, Not now leaves the page as it was (a
+// a saved report, a compare and a transcript row's pencil open the consent sheet, Not now leaves the page as it was (a
 // saved reading says it opens with the analyzer and keeps Play and Download), and after Download
 // and continue the download's notice stands until the waiting work goes ahead. Driven through
 // the booted shell; studio_app_states.mjs has the Studio's other working and failure states.
@@ -14,7 +14,7 @@ import assert from "node:assert";
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { absentRuntime, consentButton, downloadNotices, readConsent } from "./runtime_consent_fixture.mjs";
-import { sessionPayload } from "./studio_app_fixture.mjs";
+import { RESULT, sessionPayload } from "./studio_app_fixture.mjs";
 import { FakeServer, TWO, boot, chooseFile, drain, hidden, libRow, notices, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -170,10 +170,66 @@ async function compareAsksBeforeRuntimeDownload() {
   assert.deepStrictEqual(notices(doc), []);
 }
 
+// The browser build times edited words with the runtime, so a pencil asks for its download before
+// the reading's prompt. Not now leaves the row closed and the prompt unasked; after Download and
+// continue the download's notice stands with the reading's notices, and once it finishes the
+// prompt asks and the row opens.
+async function pencilAsksBeforeRuntimeDownload() {
+  const words = [{ text: "Hi", start: 0.5, end: 0.9 }, { text: "there", start: 1.0, end: 1.4 }];
+  const result = { ...RESULT, transcript: { full_text: "Hi there", model_name: "small", vowel_formants: [], segments: words } };
+  const stored = { schema: 1, edited_at: "2026-11-01T10:00:00+00:00", consumed_by: null, whisper_words: words,
+    words: [{ ...words[0], text: "Hello", changed: true }, { ...words[1], changed: false }] };
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), result });
+    if (method === "PUT" && path === "/api/v1/sessions/s1/transcript") return jsonResponse(stored);
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  await setHash(window, "recordings/s1");
+  const runtime = absentRuntime();
+  window.vaTestModules.installDevice(runtime.device);
+  const slot = doc.getElementById("studio-notices");
+  const pencil = () => doc.querySelector("#transcript-card .va-trow__edit");
+  const prompt = () => doc.querySelector(".va-confirm .va-sheet__title")?.textContent ?? null;
+  const input = () => doc.querySelector("#transcript-card .va-trow__input");
+
+  pencil().click();
+  await drain();
+  assert.strictEqual(readConsent(doc).title, "Download the analyzer once?", "the pencil asks for the download first");
+  assert.strictEqual(prompt(), null, "the reading's prompt waits for the answer");
+  consentButton(doc, "Not now").click();
+  await drain();
+  assert.strictEqual(readConsent(doc), null);
+  assert.strictEqual(prompt(), null, "Not now asks nothing more");
+  assert.strictEqual(input(), null, "Not now leaves the row closed");
+
+  pencil().click();
+  await drain();
+  consentButton(doc, "Download and continue").click();
+  await drain();
+  assert.deepStrictEqual(downloadNotices(slot), [["progress", "Downloading the analyzer", "0 of 22 MB", []]],
+    "the download's notice stands with the reading's notices");
+  assert.strictEqual(prompt(), null, "the prompt waits for the download");
+  runtime.downloads[0].finish();
+  await drain();
+  assert.deepStrictEqual(downloadNotices(slot), []);
+  assert.strictEqual(prompt(), "Use your words for the analysis?");
+  [...doc.querySelectorAll(".va-confirm button")].find((b) => b.textContent === "Keep as text").click();
+  await drain();
+  assert.strictEqual(input().value, "Hi there", "the row opens after the prompt");
+  input().value = "Hello there";
+  input().dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await drain();
+  assert.deepStrictEqual(server.bodies("PUT", "/api/v1/sessions/s1/transcript").map((body) => body.words.map((word) => word.text)),
+    [["Hello", "there"]]);
+}
+
 const CASES = {
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
   "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
   "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
+  "pencil-asks-before-runtime-download": pencilAsksBeforeRuntimeDownload,
 };
 
 runCase(CASES, process.argv[2]);

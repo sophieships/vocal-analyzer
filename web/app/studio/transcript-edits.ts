@@ -15,6 +15,8 @@ import type { EditHooks, TranscriptRows } from './transcript-rows';
  * `transcript_source=edited` when the reading closes after a stored edit; Re-analyze runs it at
  * once. Declining keeps the words as text; Re-analyze then uses them. Once a re-analysis of the
  * recording starts its rows stay read only, so a second one cannot start from the same words.
+ * In the browser build the analysis runtime times the stored words, so a pencil tap first asks
+ * for its download where it is not installed; "Not now" leaves the row closed and the prompt unasked.
  */
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -29,8 +31,8 @@ const PROMPT = {
 
 interface EditDeps {
   rows: TranscriptRows;
-  /** False in the browser build, which has no way to store an edit yet: the rows stay read only. */
-  editable: boolean;
+  /** Resolves true once the analysis runtime may time the words: at once where it is installed, else after the download the person agreed to. */
+  runtimeAgreed(): Promise<boolean>;
   put(sessionId: string, words: TypedWord[]): Promise<EditedTranscript>;
   /** Re-analyzes with the edited words after the reading closed; the reading stays closed. */
   rerun(sessionId: string): void;
@@ -61,8 +63,9 @@ export function transcriptEdits(deps: EditDeps) {
 
   const hooks = (id: string): EditHooks => ({
     async begin(opener) {
-      if (answers.has(id)) return;
-      answers.set(id, await confirmSheet({ ...PROMPT, confirmKind: 'primary', dialog: true }, opener));
+      if (!await deps.runtimeAgreed()) return false;
+      if (!answers.has(id)) answers.set(id, await confirmSheet({ ...PROMPT, confirmKind: 'primary', dialog: true }, opener));
+      return true;
     },
     async commit(words) {
       const next = await save(id, words);
@@ -91,8 +94,8 @@ export function transcriptEdits(deps: EditDeps) {
       leave();
       sessionId = id;
       edited = next ?? null;
-      deps.rows.setEdit(edited, deps.editable && id !== null ? hooks(id) : null);
-      setReanalyzeWords(deps.editable && hasEdit(edited));
+      deps.rows.setEdit(edited, id !== null ? hooks(id) : null);
+      setReanalyzeWords(hasEdit(edited));
     },
     leave,
     /**
@@ -105,7 +108,7 @@ export function transcriptEdits(deps: EditDeps) {
       sessionId = null;
       stored = false;
       deps.rows.readOnly();
-      return deps.editable && hasEdit(edited) ? 'edited' : 'whisper';
+      return hasEdit(edited) ? 'edited' : 'whisper';
     },
   };
 }

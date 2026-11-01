@@ -68,7 +68,8 @@ const playback = createPlayback({
   problem: (title, detail) => notices.problem(title, detail),
 });
 const {audio, transport} = playback;
-const edits = transcriptEdits({rows: playback.transcript, editable: applicationMode === 'http', problem: notices.problem,
+// The browser build asks for the analyzer's download at the first pencil; its notices go where the reading's do.
+const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => runtimeAgreed(), problem: notices.problem,
   put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
   // A reading closed after an accepted edit stays closed: its re-analysis shows in the library.
   rerun: id => void collectSettingsObject().then(settings => application.rerunSession(id, settings, 'edited'))

@@ -1,5 +1,6 @@
 // jsdom harness for editing the reading's words: the transcript rows (web/app/studio/transcript-rows.ts)
-// driven by transcriptEdits (web/app/studio/transcript-edits.ts) with a fake store and re-analysis.
+// driven by transcriptEdits (web/app/studio/transcript-edits.ts) with a fake store, re-analysis and
+// runtime download question, whose answers are `runtime`, one per pencil tap.
 // Each case mounts a fresh window and reports what the rows, the prompt and the fakes saw;
 // tests/test_web/test_studio_transcript_edit_dom.py asserts on the printed JSON.
 
@@ -32,7 +33,7 @@ const STORED = {
   ],
 };
 
-function mount({ edited = null, editable = true, putFails = false } = {}) {
+function mount({ edited = null, runtime = [], putFails = false } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><section id="card" hidden></section></body></html>',
     { url: "http://localhost/#recordings/s1", runScripts: "dangerously", pretendToBeVisual: true });
   const { window } = dom;
@@ -41,9 +42,14 @@ function mount({ edited = null, editable = true, putFails = false } = {}) {
   window.document.body.appendChild(script);
   const card = window.document.getElementById("card");
   const rows = new window.editModule.TranscriptRows(card);
-  const seen = { puts: [], reruns: [], problems: [] };
+  const seen = { puts: [], reruns: [], problems: [], asks: [] };
   const edits = window.editModule.transcriptEdits({
-    rows, editable,
+    rows,
+    // The download question, before the prompt: true where the runtime is installed.
+    runtimeAgreed: async () => {
+      seen.asks.push(sheetTitle(window));
+      return runtime.length ? runtime.shift() : true;
+    },
     put: async (id, words) => {
       seen.puts.push({ id, words });
       if (putFails) throw new Error("Server unavailable");
@@ -94,9 +100,13 @@ const cases = {
     const { card } = mount();
     return describe(card);
   },
-  async readOnly() {
-    const { card } = mount({ editable: false });
-    return { pencils: pencils(card).length };
+  async runtimeDeclined() {
+    // "Not now" on the download, then "Download and continue" on the next tap.
+    const { window, card, seen } = mount({ runtime: [false, true] });
+    const declined = await openRow(window, card, 0);
+    const closed = { input: card.querySelector(".va-trow__input")?.value ?? null, pencils: pencils(card).length };
+    const prompt = await openRow(window, card, 0);
+    return { declined, closed, prompt, asks: seen.asks, puts: seen.puts.length, input: card.querySelector(".va-trow__input")?.value ?? null };
   },
   async editOpens() {
     const { window, card } = mount();
