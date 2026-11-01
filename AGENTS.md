@@ -58,6 +58,8 @@ needs fixing.
 - Frontend code builds DOM with `createElement`, `textContent` and `setAttribute`
   because rendered strings include user labels and transcripts. Raw-HTML setters such
   as `innerHTML` are not used.
+- A change to `ApplicationOperations` ships in both adapters, or the browser adapter
+  throws `CAPABILITY_UNAVAILABLE` for it and the PR body names the gap and its issue.
 
 ## Design
 
