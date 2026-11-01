@@ -8,6 +8,10 @@ category: reference
 
 Changes that affect what you see or what you can compare, newest first.
 
+## November 2026
+
+- You can correct the transcript's words on a reading: the pencil at the end of a row opens its words, and the first edit asks whether to analyze the recording again with them. In the browser version this works for recordings restored from the installed app's backup, once the analyzer is downloaded ([Correct the words](/docs/first-result#correct-the-words)).
+
 ## October 2026
 
 - The app has four pages: **Practice**, **Recordings**, **Progress** and **Settings**. On a computer or tablet they are a sidebar at the left, which shows only its icons on narrower windows and while a take is in progress; on a phone they are the four tabs at the bottom, and the raised centre button is gone. **Home** is gone: its trend is the **Progress** page, and your recordings and practice takes are listed in **Recordings**, which was called Studio. The app opens on **Practice**, and old links to Home and Studio open the new pages.

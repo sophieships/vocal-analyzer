@@ -56,8 +56,16 @@ The **Timeline** draws your pitch and your formant dispersion across the recordi
 Below it, depending on the take and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch target band. It appears when you have a pitch target.
-- **Transcript** shows the words, in the installed app with transcription.
+- **Transcript** shows the words, one row per phrase, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. You can correct them ([Correct the words](#correct-the-words)).
 - **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
+
+## Correct the words
+
+Each row of the **Transcript** ends with a pencil, **Edit words**. It opens the row's words in a box: change them and press **Enter** or **Done** to keep them, or **Escape** or **Cancel** to leave the row as it was. Words you leave as they were keep their place in the recording; changed words take the time of the words they replace, and words typed into a **No words** row take that row's time.
+
+The first time you edit a recording, the app asks **Use your words for the analysis?** **Re-analyze when I'm done** analyzes the recording again with your words when you close it, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. **Keep as text** keeps your words without analyzing again. An edited row reads **Edited**, with **Show original** for the transcription's words. Once your words differ from the transcription's, **Re-analyze** reads **Re-analyze with your words**.
+
+In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the pencil first asks **Download the analyzer once?**, and **Not now** leaves the row closed.
 
 ## Everything measured
 

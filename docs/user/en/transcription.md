@@ -17,6 +17,8 @@ When transcription is installed, the server transcribes every analysis before me
 - word names at the dips in **Phrase consistency**;
 - the **Word-gated** option for sibilant analysis (Settings → **Analysis defaults**), which measures only inside words whose spelling suggests an /s/ or /z/.
 
+You can correct the words on the reading, and analyze the recording again with them ([Correct the words](/docs/first-result#correct-the-words)).
+
 The words only say where to look in time. Every measurement still comes from the audio, and the transcript is not a pronunciation or accent score. Transcription errors move or remove words. The default install aligns words only; it does not place individual speech sounds.
 
 On the command line, `vocal-analyzer analyze` transcribes only when the sibilant method is `word_gated`. `vocal-analyzer transcribe <file>` prints the transcript with formants for each word.
