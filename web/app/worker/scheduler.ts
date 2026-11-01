@@ -5,6 +5,8 @@ import type { WorkerRequest } from '../application/worker-protocol';
 import type { AnalysisProvenance } from '../storage/types';
 
 type AnalyzeRequest = Extract<WorkerRequest, { type: 'analyze' }>;
+/** What saving the person's words takes: the recording's stored edit and report, and the words. */
+export type TranscriptEditInput = Pick<Extract<WorkerRequest, { type: 'edit-transcript' }>, 'previous' | 'result' | 'words'>;
 
 export interface WorkerPort {
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -32,12 +34,15 @@ export interface AnalysisTask {
   referenceEmbedding?: AnalyzeRequest['referenceEmbedding'];
   speakerUnavailableReason?: string;
   modelProvenance?: AnalysisProvenance['models'];
+  /** A re-analysis with the person's words: the edited transcript the analysis uses instead of Whisper's words. */
+  editedTranscript?: Contracts['EditedTranscript'];
   /** The job's input hashes and runtime identity, which the pipeline writes into the report's provenance block. */
   provenance: AnalyzeRequest['provenance'];
 }
 type PresentationTask = Omit<AnalysisTask, 'file' | 'settings' | 'provenance'> & { report: AnalysisReport };
 type ExercisesTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation' | 'config' | 'preferences'> & { reports: AnalysisReport[] };
-type Result = AnalysisReport | Contracts['ExerciseLibrary'];
+type EditTask = Pick<AnalysisTask, 'jobId' | 'requestId' | 'generation'> & TranscriptEditInput;
+type Result = AnalysisReport | Contracts['ExerciseLibrary'] | Contracts['EditedTranscript'];
 export interface LiveLease {
   /** Exclusive access ends at release. */
   worker: WorkerPort;
@@ -49,7 +54,7 @@ export interface LiveLease {
 }
 type Progress = (progress: Contracts['JobProgress']) => void;
 type Pending = {
-  task: AnalysisTask | PresentationTask | ExercisesTask;
+  task: AnalysisTask | PresentationTask | ExercisesTask | EditTask;
   progress?: Progress;
   resolve: (result: Result) => void;
   reject: (error: unknown) => void;
@@ -90,6 +95,16 @@ export class BrowserAnalysisRuntime {
     const id = crypto.randomUUID();
     return new Promise((resolve, reject) => {
       this.queue.push({ task: { ...context, reports, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['ExerciseLibrary']), reject, detach: () => {} });
+      void this.pump();
+    });
+  }
+
+  /** The edited transcript the Python rule makes of `input.words`; queued behind analyses, after live capture. */
+  editTranscript(input: TranscriptEditInput): Promise<Contracts['EditedTranscript']> {
+    if (this.closed) return Promise.reject(new ApplicationError('WORKER_CLOSED', 'Runtime is closed.'));
+    const id = crypto.randomUUID();
+    return new Promise((resolve, reject) => {
+      this.queue.push({ task: { ...input, jobId: id, requestId: id, generation: 0 }, resolve: result => resolve(result as Contracts['EditedTranscript']), reject, detach: () => {} });
       void this.pump();
     });
   }
@@ -231,8 +246,8 @@ export class BrowserAnalysisRuntime {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
           if (event.type === 'progress') pending.progress?.(event.progress);
-          else if (event.type === 'result' || event.type === 'exercises-result') {
-            const expected = 'reports' in pending.task ? 'exercises-result' : 'result';
+          else if (event.type === 'result' || event.type === 'exercises-result' || event.type === 'edit-transcript-result') {
+            const expected = 'reports' in pending.task ? 'exercises-result' : 'words' in pending.task ? 'edit-transcript-result' : 'result';
             if (event.type !== expected) throw new ApplicationError('CONTRACT_INVALID', 'Worker result does not match the requested operation.');
             if (event.heapBytes > HEAP_RECYCLE_BYTES) this.resetWorker();
             this.finish(event.result);
@@ -268,9 +283,12 @@ export class BrowserAnalysisRuntime {
         ...(pending.task.speakerEmbedding ? { speakerEmbedding: pending.task.speakerEmbedding } : {}),
         ...(pending.task.referenceEmbedding ? { referenceEmbedding: pending.task.referenceEmbedding } : {}),
         ...(pending.task.speakerUnavailableReason ? { speakerUnavailableReason: pending.task.speakerUnavailableReason } : {}),
+        ...(pending.task.editedTranscript ? { editedTranscript: pending.task.editedTranscript } : {}),
       } : 'report' in pending.task
         ? { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'present', report: pending.task.report }
-        : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
+        : 'words' in pending.task
+          ? { ...identity, type: 'edit-transcript', previous: pending.task.previous, result: pending.task.result, words: pending.task.words }
+          : { ...identity, config: pending.task.config, preferences: pending.task.preferences, type: 'exercises', reports: pending.task.reports };
       worker.postMessage({ request: parseWorkerRequest(request), bytes,
         manifestUrl: this.options.manifestUrl, expectedApplicationSha256: this.options.expectedApplicationSha256 }, bytes ? [bytes] : []);
     } catch (error) {

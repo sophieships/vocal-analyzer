@@ -57,19 +57,25 @@ async function handle(data: unknown): Promise<void> {
     const py = await getRuntime(new URL(envelope.manifestUrl, import.meta.url).href, envelope.expectedApplicationSha256 as string | undefined,
       message => notifyProgress(message, 'loading', 0));
     emit({ ...identity, type: 'ready', capabilities: ['analysis', 'wav', 'mp3', 'aiff'] });
-    if (request.type === 'present' || request.type === 'exercises') {
+    if (request.type === 'present' || request.type === 'exercises' || request.type === 'edit-transcript') {
       try {
         const input = request.type === 'present'
           ? { report: request.report, config: request.config, preferences: request.preferences }
-          : { reports: request.reports, config: request.config, preferences: request.preferences };
-        const operation = request.type === 'present' ? 'present_json' : 'exercises_json';
+          : request.type === 'exercises'
+            ? { reports: request.reports, config: request.config, preferences: request.preferences }
+            : { previous: request.previous, result: request.result, words: request.words };
+        const operation = { present: 'present_json', exercises: 'exercises_json', 'edit-transcript': 'edit_transcript_json' }[request.type];
         py.globals.set('_browser_input', JSON.stringify(input));
         const encoded = await py.runPythonAsync(`from browser_entry import ${operation}\n${operation}(_browser_input)`);
         if (typeof encoded !== 'string') throw new ApplicationError('CONTRACT_INVALID', 'Python report must be JSON.');
         const result = JSON.parse(encoded);
-        terminal = request.type === 'present'
-          ? { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [], heapBytes: py._module.HEAP8.length }
-          : { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result), heapBytes: py._module.HEAP8.length };
+        const heapBytes = py._module.HEAP8.length;
+        if (request.type === 'present') terminal = { ...identity, type: 'result', result: validate('AnalysisReport', result.report), artifacts: [], heapBytes };
+        else if (request.type === 'exercises') terminal = { ...identity, type: 'exercises-result', result: validate('ExerciseLibrary', result), heapBytes };
+        else if ('error' in result) {
+          const error = validate('OperationError', result.error);
+          throw new ApplicationError(error.code, error.message);
+        } else terminal = { ...identity, type: 'edit-transcript-result', result: validate('EditedTranscript', result), heapBytes };
       } finally {
         py.globals.delete('_browser_input');
         await py.runPythonAsync('import gc; gc.collect(); None');
@@ -85,7 +91,7 @@ async function handle(data: unknown): Promise<void> {
       envelope.bytes = undefined;
       py.globals.set('_browser_input', JSON.stringify({ path, settings: request.settings, config: request.config, preferences: request.preferences,
         speakerEmbedding: request.speakerEmbedding, referenceEmbedding: request.referenceEmbedding,
-        speakerUnavailableReason: request.speakerUnavailableReason,
+        speakerUnavailableReason: request.speakerUnavailableReason, editedTranscript: request.editedTranscript,
         provenance: { ...request.provenance, runtime: { ...request.provenance.runtime, application_sha256: loadedApplicationSha256() } } }));
       py.globals.set('_browser_progress', progress);
       py.globals.set('_browser_cancelled', () => cancelled);
