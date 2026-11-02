@@ -69,10 +69,12 @@ test('the restore sheet and statuses name each kind once, and say when nothing i
     + "Replaces your sibilant analysis with the backup's. Undo takes it back right after.");
   assert.equal(L.restoreConfirm({ ...plan, added: { ...none, sessions: 22, practice_records: 7 },
     replaced: ['preferences.layout', 'preferences.surface_display', 'settings.goal_profile', 'settings.show_classification'] }).body,
-    "Adds 22 recordings and 7 practice records. Replaces these with the backup's: your Practice layout, your Practice feedback and chant level, "
-    + 'your profile, and whether classifications show. Undo takes it back right after.');
+    "Adds 22 recordings and 7 practice records. Replaces these with the backup's: your Practice layout, your Practice feedback and your profile. "
+    + 'Undo takes it back right after.');
+  assert.equal(L.restoreConfirm({ ...plan, replaced: ['settings.show_classification'] }).body,
+    'Adds nothing new. Replaces none of your settings. Undo takes it back right after.');
   assert.equal(L.restoreSummary({ ...plan, dry_run: false }), 'Restored the backup; it added nothing new.');
   assert.equal(L.undoSummary([], { removed: { recordings: 0, practice_records: 0, speaker_references: 0 }, kept: [] }), 'Undid the restore.');
-  assert.equal(L.undoSummary(['preferences.layout', 'settings.formant_mode'], { removed: { recordings: 1, practice_records: 0, speaker_references: 1 }, kept: ['preferences.layout'] }),
+  assert.equal(L.undoSummary(['preferences.layout', 'settings.formant_mode', 'settings.show_classification'], { removed: { recordings: 1, practice_records: 0, speaker_references: 1 }, kept: ['preferences.layout'] }),
     'Undid the restore. Removed 1 recording and 1 speaker reference. Put back your formant mode. Kept your Practice layout, changed after the restore.');
 });

@@ -38,7 +38,7 @@ Export a backup regularly, and keep it somewhere other than this browser. The fi
 2. Copy the `.vab` file to the new device.
 3. On the new device, open the app at the same web address, go to Settings → **Storage and backup** and choose **Restore backup**, then pick the file. The app checks the file and shows what the restore adds and what it replaces; choose **Restore**.
 
-A restore adds the recordings, practice records and speaker references that aren't already on the device, and skips the ones you deleted there. It never replaces a recording saved on the device. Your preferences and settings on the device (target bands, display choices, Practice layout and feedback, goal, whether classifications show, and analysis defaults) are replaced with the ones in the backup. Right after the restore, **Undo** removes what it added and puts your preferences and settings back; one you changed after the restore stays as you changed it. A backup can be up to 2 GiB. A backup from the installed app restores the same way.
+A restore adds the recordings, practice records and speaker references that aren't already on the device, and skips the ones you deleted there. It never replaces a recording saved on the device. Your preferences and settings on the device (target bands, display choices, Practice layout and feedback, goal, and analysis defaults) are replaced with the ones in the backup. Right after the restore, **Undo** removes what it added and puts your preferences and settings back; one you changed after the restore stays as you changed it. A backup can be up to 2 GiB. A backup from the installed app restores the same way.
 
 ## Delete
 

@@ -84,24 +84,35 @@ export function persistenceText(persistence: StorageUsage['persistence']): strin
 
 type RestoreCounts = RestoreSummary['added'];
 
-/** Each preference section and setting a restore can replace, as the sheet names it. */
-const REPLACED_NAMES: Record<string, string> = {
+/**
+ * Each preference section and setting a restore can replace, as the sheet names it. A name mapped
+ * to null is restored without being named: the browser version has no control for it and shows
+ * nothing it changes (`show_classification` applies to the installed app's command line only).
+ */
+const REPLACED_NAMES: Record<string, string | null> = {
   'preferences.display': 'your display choices',
   'preferences.layout': 'your Practice layout',
-  'preferences.surface_display': 'your Practice feedback and chant level',
+  'preferences.surface_display': 'your Practice feedback',
   'preferences.target_overrides': 'your bands',
   'settings.goal_profile': 'your profile',
-  'settings.show_classification': 'whether classifications show',
+  'settings.show_classification': null,
   'settings.pitch_range': 'your pitch range',
   'settings.formant_mode': 'your formant mode',
   'settings.sibilant_method': 'your sibilant analysis',
 };
 
-/** "a, b and c", or "a, b and c, and d" when a part has its own "and". */
+/** The names of `names` the sheet and statuses show, in order. */
+function shownNames(names: string[]): string[] {
+  return names.flatMap(name => {
+    const shown = REPLACED_NAMES[name];
+    return shown === null ? [] : [shown ?? name];
+  });
+}
+
+/** "a, b and c". */
 function listed(parts: string[]): string {
   if (parts.length < 2) return parts.join('');
-  const last = parts.length > 2 && parts.some(part => part.includes(' and ')) ? ', and ' : ' and ';
-  return `${parts.slice(0, -1).join(', ')}${last}${parts[parts.length - 1]}`;
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
 function counted(counts: RestoreCounts): string {
@@ -114,18 +125,15 @@ function counted(counts: RestoreCounts): string {
   ].filter(Boolean));
 }
 
-function replacedNames(names: string[]): string {
-  return listed(names.map(name => REPLACED_NAMES[name] ?? name));
-}
-
 /** The Confirm sheet before a restore (SETTINGS.md, "Confirm sheet, then undo"): what it adds, skips and replaces. */
 export function restoreConfirm(plan: RestoreSummary): { title: string; body: string; confirmLabel: string; cancelLabel: string } {
   const added = counted(plan.added), skipped = counted(plan.skipped);
+  const replaced = shownNames(plan.replaced);
   const parts = [
     added ? `Adds ${added}.` : 'Adds nothing new.',
     skipped ? `Skips ${skipped} already on this device or deleted here.` : '',
-    plan.replaced.length === 1 ? `Replaces ${replacedNames(plan.replaced)} with the backup's.`
-      : plan.replaced.length ? `Replaces these with the backup's: ${replacedNames(plan.replaced)}.` : 'Replaces none of your settings.',
+    replaced.length === 1 ? `Replaces ${replaced[0]} with the backup's.`
+      : replaced.length ? `Replaces these with the backup's: ${listed(replaced)}.` : 'Replaces none of your settings.',
     'Undo takes it back right after.',
   ];
   return { title: 'Restore this backup?', body: parts.filter(Boolean).join(' '), confirmLabel: 'Restore', cancelLabel: 'Cancel' };
@@ -134,9 +142,10 @@ export function restoreConfirm(plan: RestoreSummary): { title: string; body: str
 /** The status line after a restore. */
 export function restoreSummary(result: RestoreSummary): string {
   const added = counted(result.added);
+  const replaced = shownNames(result.replaced);
   return [
     added ? `Restored ${added}.` : 'Restored the backup; it added nothing new.',
-    result.replaced.length ? `Replaced ${replacedNames(result.replaced)}.` : '',
+    replaced.length ? `Replaced ${listed(replaced)}.` : '',
   ].filter(Boolean).join(' ');
 }
 
@@ -144,12 +153,13 @@ export function restoreSummary(result: RestoreSummary): string {
 export function undoSummary(replaced: string[], result: RestoreUndo): string {
   const removed = counted({ sessions: result.removed.recordings, unfinished_analyses: 0,
     practice_records: result.removed.practice_records, speaker_references: result.removed.speaker_references });
-  const back = replaced.filter(name => !result.kept.includes(name));
+  const back = shownNames(replaced.filter(name => !result.kept.includes(name)));
+  const kept = shownNames(result.kept);
   return [
     'Undid the restore.',
     removed ? `Removed ${removed}.` : '',
-    back.length ? `Put back ${replacedNames(back)}.` : '',
-    result.kept.length ? `Kept ${replacedNames(result.kept)}, changed after the restore.` : '',
+    back.length ? `Put back ${listed(back)}.` : '',
+    kept.length ? `Kept ${listed(kept)}, changed after the restore.` : '',
   ].filter(Boolean).join(' ');
 }
 
