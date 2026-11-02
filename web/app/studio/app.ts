@@ -25,6 +25,7 @@ import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
+import * as bands from './presented-for';
 import {runtimeUsableWithoutAsking} from '../runtime-consent';
 import type {TranscriptSource} from '../application/operations';
 
@@ -94,10 +95,10 @@ let shownName = 'the recording';
 let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
-  const loadToken = studioLoadGeneration + 1;
-  studioLoadGeneration = loadToken;
+  const loadToken = ++studioLoadGeneration;
   if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
   let data;
+  const presented = bands.presentedNow();
   const name = studioLibrary.labelOf(sessionId) || 'this recording';
   const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(sessionId), closeSession));
   if (mainContent.classList.contains('hidden')) reportStandIn.show(readingSkeleton(name));
@@ -110,6 +111,7 @@ async function loadSession(sessionId: string) {
   if (loadToken !== studioLoadGeneration) return; // superseded
 
   currentSessionId = sessionId;
+  bands.noteOpened(presented);
   edits.open(sessionId, data.edited_transcript);
   showRecording(data);
   const result = data.result;
@@ -174,7 +176,7 @@ function closeSession() {
   edits.leave();
   const openId = currentSessionId;
   shownArg = null;
-  studioLoadGeneration = studioLoadGeneration + 1;
+  studioLoadGeneration += 1;
   eventGeneration += 1;
   currentJobId = null;
   currentSessionId = null;
@@ -421,7 +423,8 @@ function applyRoute(route: string, arg: string | null = null) {
       if (arg !== currentSessionId) {
         loadSession(arg);
       } else {
-        studioLoadGeneration = studioLoadGeneration + 1;
+        studioLoadGeneration += 1;
+        bands.presentIfChanged(() => { if (shownArg === arg) loadSession(arg); });
       }
     }
   } else {

@@ -311,6 +311,8 @@ def _run_load_audio_scenario(
         let studioLoadGeneration = 0;
         const studioLibrary = {{setActive() {{}}, labelOf: () => ''}};
         const edits = {{open() {{}}}};
+        // The goal and bands the reading was presented against (presented-for.ts).
+        const bands = {{presentedNow: async () => null, noteOpened() {{}}}};
         function errorMessage(error) {{return error.message;}}
         // The runtime is installed: opening a report asks nothing.
         const reportStandIn = {{show() {{}}, runtimeAgreed: async () => true}};
