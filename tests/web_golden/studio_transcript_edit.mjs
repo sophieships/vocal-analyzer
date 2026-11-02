@@ -42,7 +42,9 @@ function mount({ edited = null, runtime = [], putFails = false } = {}) {
   window.document.body.appendChild(script);
   const card = window.document.getElementById("card");
   const rows = new window.editModule.TranscriptRows(card);
-  const seen = { puts: [], reruns: [], problems: [], asks: [] };
+  const seen = { puts: [], reruns: [], problems: [], asks: [], lanes: [] };
+  // What the timeline's words lane is handed each time the rows render (playback.ts wires it).
+  rows.onRows((shown) => seen.lanes.push(shown.flatMap((row) => row.words.map((word) => word.text)).join(" ")));
   const edits = window.editModule.transcriptEdits({
     rows,
     // The download question, before the prompt: true where the runtime is installed.
@@ -120,7 +122,7 @@ const cases = {
     input.value = "Hello there";
     press(window, input, "Enter");
     await settle();
-    return { puts: seen.puts, reruns: seen.reruns, ...describe(card) };
+    return { puts: seen.puts, reruns: seen.reruns, lanes: [seen.lanes[0], seen.lanes.at(-1)], ...describe(card) };
   },
   async noWordsRowCommits() {
     const { window, card, seen } = mount();

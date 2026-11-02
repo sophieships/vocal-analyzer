@@ -76,9 +76,9 @@ trWords.setData(
   },
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
-  [{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
-     words: [word('the', 0.5, 1.0, true), word('harbour', 1.2, 1.9, false)] }],
 );
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbour', 1.2, 1.9, false)] }]);
 painted.length = 0;
 trWords.setCursorTime(1.5);
 const words = trWords.tracks.words, pitchLane = trWords.tracks.pitch;
@@ -151,6 +151,15 @@ painted.length = 0;
 trWords.setCursorTime(1.5);
 assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [1, 1, 1]);
 
+// New rows (the person stored "harbor" in place of "harbour") repaint the words lane at once.
+painted.length = 0;
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbor', 1.2, 1.9, false)] }]);
+const laneWords = marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
+  .map((m) => m.args[0]);
+assert.deepStrictEqual(laneWords, ['Words', 'the', 'harbor']);
+
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is
 // lit; a no-words stretch is a dash labelled "No words".
@@ -161,12 +170,12 @@ trBlocks.setData(
   { duration: 60, pitch_contour: [[0, 200]], formant_tracks: [], word_segments: [] },
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
-  [
-    { kind: 'phrase', start: 2, end: 12, inBand: 0.5, words: [word('one', 2, 3, false)] },
-    { kind: 'no-words', start: 14, end: 20, inBand: null, words: [] },
-    { kind: 'phrase', start: 30, end: 40, inBand: null, words: [word('two', 30, 31, false)] },
-  ],
 );
+trBlocks.setRows([
+  { kind: 'phrase', start: 2, end: 12, inBand: 0.5, words: [word('one', 2, 3, false)] },
+  { kind: 'no-words', start: 14, end: 20, inBand: null, words: [] },
+  { kind: 'phrase', start: 30, end: 40, inBand: null, words: [word('two', 30, 31, false)] },
+]);
 trBlocks.setZoomMode('full');
 painted.length = 0;
 trBlocks.setCursorTime(35);

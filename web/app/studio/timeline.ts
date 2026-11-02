@@ -66,12 +66,12 @@ export class TimelineRenderer {
     this._setupInteraction();
   }
 
-  /** Loads a recording: its contours, the reference ranges that set the lanes' scale, the person's bands and the transcript rows. */
-  setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null, rows: TranscriptRow[] = []) {
+  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands. The words come through setRows. */
+  setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
     this.targets = targets || null;
-    this.rows = rows;
+    this.rows = [];
     this.duration = data.duration || 0;
     refreshPalette();
     const contours = M.smoothContours(data);
@@ -82,6 +82,17 @@ export class TimelineRenderer {
     this.span = V.spanFor(V.zoomOf(this.span, this.duration), this.duration, this.compact);
     this._updateView();
     this._resize();
+    this.render();
+  }
+
+  /**
+   * The transcript rows the words lane, the caption and the readout read: the rows the transcript
+   * shows, so the person's saved words appear here as soon as they are stored (TRANSCRIPT-EDITING.md).
+   */
+  setRows(rows: TranscriptRow[]) {
+    this.rows = rows;
+    if (!this.data) return;
+    this._notifyView();
     this.render();
   }
 

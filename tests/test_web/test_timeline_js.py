@@ -117,7 +117,8 @@ assert.deepStrictEqual(tr._laneBand({ low: 145, high: 175 }), { low: 145, high: 
 assert.strictEqual(tr._laneBand(null), null);
 assert.strictEqual(tr._laneBand({ low: 145, high: null }), null, 'incomplete target: no shading');
 
-// setData threads targets and the transcript rows through (the real math module is loaded).
+// setData threads targets through and starts the recording with no rows; setRows hands them in
+// (the real math module is loaded).
 tr._resize = function () {};
 tr.render = function () {};
 const rows = [{ kind: 'phrase', start: 0, end: 1, words: [], inBand: 1 }];
@@ -125,13 +126,13 @@ tr.setData(
   { duration: 10, pitch_contour: [], formant_tracks: [] },
   ranges,
   { pitch: { low: 145, high: 175 } },
-  rows
 );
 assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
+tr.setRows(rows);
 assert.strictEqual(tr.rows, rows);
 tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
 assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
-assert.deepStrictEqual(tr.rows, [], 'missing rows normalize to none');
+assert.deepStrictEqual(tr.rows, [], 'a new recording starts with no rows');
 
 // The anti-flicker invariant: the sample grids are built once per span at load
 // (sized to the canvas width), and PANNING NEVER CHANGES THEM — a cursor move

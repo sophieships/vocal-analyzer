@@ -12,7 +12,6 @@ import {seekTimeFromKey} from './scrub-logic';
 import {TimelineRenderer} from './timeline';
 import {renderTimelineSection} from './timeline-section';
 import {TranscriptRows} from './transcript-rows';
-import {transcriptRows} from './transcript-rows-logic';
 import type {AudioArtifact} from '../application/operations';
 import type {AnalysisReport} from '../application/contracts';
 import {errorMessage} from '../shared/dom-helpers';
@@ -71,6 +70,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   });
   timeline.onSeek(seekTo);
   transcript.onSeek(seekTo);
+  transcript.onRows(rows => timeline.setRows(rows));
 
   /**
    * Shows a report's timeline, transcript rows and waveform, and sizes the unit they form. Returns
@@ -82,7 +82,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     hosts.timeline.classList.remove('hidden');
     try {
       if (!result.timeline) throw new Error('No timeline data.');
-      timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {}, transcriptRows(result));
+      timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {});
       renderTimelineSection(hosts.timeline, timeline);
     } catch (err) {
       hosts.timeline.classList.add('hidden');

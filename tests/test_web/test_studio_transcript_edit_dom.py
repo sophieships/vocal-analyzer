@@ -83,6 +83,8 @@ def test_enter_puts_the_whole_transcript_and_the_rows_read_the_stored_words(
     assert case["rows"][0]["chip"] == "Edited"
     assert case["rows"][0]["swap"] == "Show original"
     assert case["caption"] == "2 phrases, plus 1 part with no words. You edited 1."
+    # The timeline's words lane gets the stored words as soon as they are stored.
+    assert case["lanes"] == ["Hi there Moon.", "Hello there Moon."]
 
 
 def test_words_typed_into_a_no_words_row_carry_its_span(observed: dict[str, Any]) -> None:

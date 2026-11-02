@@ -51,6 +51,7 @@ export class TranscriptRows {
   _playing: RowView | null = null;
   _current: HTMLElement | null = null;
   _seek: ((time: number) => void) | null = null;
+  _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
   _edited: EditedTranscript | null = null;
   _hooks: EditHooks | null = null;
@@ -75,6 +76,9 @@ export class TranscriptRows {
     });
   }
 
+  /** Hears the rows each time they render: the report's words, or the person's stored words in their place. */
+  onRows(fn: (rows: T.TranscriptRow[]) => void) { this._onRows = fn; }
+
   /** The person's edited transcript the rows read, and the hooks that make them editable (null: read only). Takes effect at the next setData. */
   setEdit(edited: EditedTranscript | null, hooks: EditHooks | null) {
     this._edited = edited;
@@ -95,6 +99,7 @@ export class TranscriptRows {
   _render() {
     const result = this._result;
     const rows = result ? T.transcriptRows(result, this._edited?.words ?? T.reportWords(result)) : [];
+    this._onRows?.(rows);
     if (!result || !rows.length) { this.clear(); return; }
     this._playing = null;
     this._current = null;
