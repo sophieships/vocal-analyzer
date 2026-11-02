@@ -160,6 +160,14 @@ const laneWords = marks()
   .map((m) => m.args[0]);
 assert.deepStrictEqual(laneWords, ['Words', 'the', 'harbor']);
 
+// The Cursor readout under a pointer that does not move reads the newly stored word.
+const readWords = [];
+trWords.onHover((hover) => readWords.push(hover && hover.readout.word));
+trWords._setHover(trWords._timeToX(1.5));
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbour.', 1.2, 1.9, false)] }]);
+assert.deepStrictEqual(readWords, ['harbor', 'harbour.']);
+
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is
 // lit; a no-words stretch is a dash labelled "No words".

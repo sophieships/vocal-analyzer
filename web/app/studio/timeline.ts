@@ -93,7 +93,9 @@ export class TimelineRenderer {
     this.rows = rows;
     if (!this.data) return;
     this._notifyView();
-    this.render();
+    // A pointer resting on the lanes reads the new words without moving.
+    if (this.hover) this._setHover(this.hover.x);
+    else this.render();
   }
 
   /** Stacks the lanes as the reading's unit sizes them (reading-unit.ts); repaints when it changed or the canvas is new to the screen. */
