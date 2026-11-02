@@ -54,7 +54,8 @@ test('after Remove package, reloading and browsing the library does not download
   await expect(libraryRows(page).getByRole('button', { name: 'Delete cmu-slt-a0001' })).toHaveCount(1);
   await openSettings(page);
   await expect(runtime.getByRole('status')).toHaveText('Ready to install');
-  // The latest recording opens beside the list and asks before downloading the runtime; the
+  // Recordings opened the latest recording before the reload and put it in the URL, so the reload
+  // opens it again. With the runtime removed the reading asks before downloading it, and the
   // question reads the download size from the runtime's manifest. No other runtime file is fetched.
   expect(downloads.filter(url => !url.endsWith('/manifest.json'))).toEqual([]);
   expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
