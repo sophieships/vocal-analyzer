@@ -21,10 +21,10 @@ export function silentWav() {
 
 // A backup file of `sessions` (saved session records), `settings` (stored key and value rows) and
 // `preferences` (sections beside schema_version). With `audio`, every session with `has_audio`
-// keeps the silent recording above.
+// keeps a recording: the silent one above when `audio` is true, or `audio`'s WAV bytes.
 export function backupFile(sessions, { audio = false, settings = [], preferences = {} } = {}) {
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-  const wav = audio ? silentWav().buffer : Buffer.alloc(0);
+  const wav = audio === true ? silentWav().buffer : audio || Buffer.alloc(0);
   const body = JSON.stringify({
     format: 'vocal-analyzer-backup', version: 1,
     sessions: sessions.map(session => ({
