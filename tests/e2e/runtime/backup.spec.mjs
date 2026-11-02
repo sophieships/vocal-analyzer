@@ -35,11 +35,13 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     // storage is open; the restore waits for it.
     await other.getByLabel('Backup file').setInputFiles(backup);
     await confirmRestore(other);
-    await expect(other.getByText(/^Restored 2 recordings\./)).toBeVisible();
+    await expect(other.getByText(/^Restored 2 recordings and 1 practice record\./)).toBeVisible();
     await other.reload();
 
     const take = await practiceLogRow(other);
-    await expect(take.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
+    // The take's date, its time of day because the analyzed recording shares the day, and its length.
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    await expect(take.locator('.va-row__caption')).toHaveText(new RegExp(`^${today}, \\d+:\\d\\d [ap]m, 0:0\\d$`));
     await expect(take.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
 
     await other.evaluate(() => { location.hash = '#recordings'; });

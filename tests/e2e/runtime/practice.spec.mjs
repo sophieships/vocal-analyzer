@@ -10,7 +10,9 @@ test('a Practice take is saved to the practice log and is listed after a reload'
   await savePracticeTake(page);
   await page.reload();
   const row = await practiceLogRow(page);
-  await expect(row.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
+  // A take Practice saved reads like any other row (LIBRARY.md): its date and its length.
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  await expect(row.locator('.va-row__caption')).toHaveText(new RegExp(`^${today}, 0:0\\d$`));
   await expect(row.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
   // The saved analysis makes the row open in Studio.
   await expect(row.locator('button.va-row__main')).toBeVisible();
