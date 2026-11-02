@@ -2,8 +2,9 @@
 
 A restore adds what the data folder lacks and never replaces a recording: a session, an
 unfinished analysis, a practice record or a speaker reference whose id or name is already
-here (or a practice record that was deleted here) is skipped. Preferences and the scalar
-settings (goal, classification display, analysis defaults) are the only things it replaces.
+here (or a recording or practice record that was deleted here) is skipped. Preferences and
+the scalar settings (goal, classification display, analysis defaults) are the only things
+it replaces.
 
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
@@ -25,7 +26,7 @@ from vocal_analyzer.config import UserConfig, load_config, save_config
 from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.speaker import sanitize_name
-from vocal_analyzer.storage import restore_journal
+from vocal_analyzer.storage import deleted_jobs, restore_journal
 from vocal_analyzer.storage.backup_archive import Archive, ArchiveError, copy_artifact
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
@@ -282,8 +283,9 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         row.get("session_id"): row.get("speaker")
         for row in _speaker_rows(settings, "speaker-embeddings")
     }
+    deleted = {job_id for job_id, _at in deleted_jobs.read_rows(store.db_path)}
     for item in recordings:
-        if store.get(item.job.id) is not None:
+        if store.get(item.job.id) is not None or item.job.id in deleted:
             plan.skipped["sessions" if item.job.status == "done" else "unfinished_analyses"] += 1
             continue
         if item.job.status == "done" and item.job.id in speakers:

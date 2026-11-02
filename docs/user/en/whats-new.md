@@ -8,6 +8,10 @@ category: reference
 
 Changes that affect what you see or what you can compare, newest first.
 
+## November 2026
+
+- In the installed app, a backup restore no longer brings back a recording you deleted, or one a re-analysis replaced, as the browser version already did. Recordings deleted before this change are not remembered. Undoing a restore removes what it added without remembering it, so the same backup can add it again.
+
 ## October 2026
 
 - Practice's exercise list and **Today's session** name exercises with a comma, as Recordings does: **Warmup, straw hum**, **Phrase, read a line** and **Carryover, say it like you'd say it**.
