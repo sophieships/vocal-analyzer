@@ -1,7 +1,9 @@
 // Practice while a take runs, on the fixture runtime's stand-in Pyodide loader (release-fixture.mjs)
-// and a fake microphone: ten voiced 200 Hz chunks at -18 dBFS, then silence. The Transport takes the
-// tab bar's place, the readout is 128 px on a desktop and 96 px on a phone, Space on the page starts
-// a take and Esc stops it.
+// and a fake microphone: six seconds of voiced 200 Hz chunks at -18 dBFS, then silence. The Transport
+// takes the tab bar's place, the readout is 128 px on a desktop and 96 px on a phone, Space on the
+// page starts a take and Esc stops it.
+// The pill changes once its state has held for 150 ms between paints. A busy host can hand the
+// worker's first second of chunks to the page in one burst, so the voice lasts well past it.
 // The fixture sends no packets after its voice, so silence mid-take is covered by the jsdom flow
 // cases (tests/web_golden/practice_flow_take_figures_cases.mjs).
 import { expect, test } from './fixtures.mjs';
@@ -12,7 +14,7 @@ import { skipWithoutFileSystem } from './seed.mjs';
 test.use({ launchOptions: fakeMicrophone() });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: 60 })); });
 test.afterAll(async () => { await server?.close(); });
 
 const transport = page => page.locator('#practice-view .va-transport');
@@ -35,7 +37,7 @@ test('on a desktop the transport records with the input level, the readout is 12
   expect(pill.x).toBeGreaterThan(value.x + value.width);
   // -18 dBFS sits 22 dB above the meter's -40 dBFS floor of a 40 dB span.
   await expect(transport(page).locator('.va-transport__fill')).toHaveAttribute('style', 'width: 55%;');
-  // The fixture's second of voice repaints the clock while it lasts; the jsdom flow cases time it.
+  // The fixture's voice repaints the clock while it lasts; the jsdom flow cases time it.
   await expect(transport(page).locator('.va-transport__time')).toHaveText(/^0:0\d$/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();

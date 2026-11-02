@@ -22,18 +22,18 @@ async function write(path, contents) {
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
 // capture and for opening a saved report: the version check, starting a live session with the
 // requested configuration, whose packet calls return no packets (with `voiced`, a voiced 200 Hz
-// frame for each of the first ten calls, so a take has a pitch and its recap offers Save), and
-// presenting a report, which returns it unchanged. With `exercises` (the catalog's exercise
-// libraries by goal profile), it also answers the exercise library with the one for the request's
-// goal profile. With `analysis` (a report), it also saves a transcript edit and analyses
-// (editingAnswers). Any other Python, such as the practice targets, fails. Its WebAssembly memory is
-// one 64 KiB page, well under the size at which the scheduler retires a worker.
+// frame for each of the first ten calls, or as many as it gives, so a take has a pitch and its
+// recap offers Save), and presenting a report, which returns it unchanged. With `exercises` (the
+// catalog's exercise libraries by goal profile), it also answers the exercise library with the one
+// for the request's goal profile. With `analysis` (a report), it also saves a transcript edit and
+// analyses (editingAnswers). Any other Python, such as the practice targets, fails. Its WebAssembly
+// memory is one 64 KiB page, well under the size at which the scheduler retires a worker.
 //
-// A voiced 200 Hz realtime packet for each of the first ten chunks of a session, then none: the
-// take has a pitch, and the page then repaints no more than for an unvoiced take.
-const VOICED_PACKET = `index => {
+// A voiced 200 Hz realtime packet for each of the first `chunks` chunks of a session, then none:
+// the take has a pitch, and the page then repaints no more than for an unvoiced take.
+const voicedPackets = chunks => `index => {
   const t = index * 0.1;
-  return index >= 10 ? [] : [{ schema_version: 'realtime-packet-v2', packet_index: index, timestamp_s: t,
+  return index >= ${chunks} ? [] : [{ schema_version: 'realtime-packet-v2', packet_index: index, timestamp_s: t,
     input: { sample_count: 1600, duration_s: 0.1, rms: 0.1, peak: 0.3, clipping_fraction: 0 },
     frame: { timestamp_s: t, duration_s: 0.1, voiced: true, confidence: 'high', f0_hz: 200, rms_dbfs: -18 } }];
 }`;
@@ -70,7 +70,7 @@ const fakePyodide = (voiced, exercises, analysis) => `export async function load
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
       if (code.includes('BrowserRealtimeSession(')) {
         let index = 0;
-        const packets = ${voiced ? VOICED_PACKET : '() => []'};
+        const packets = ${voiced ? voicedPackets(voiced === true ? 10 : voiced) : '() => []'};
         const accept = Object.assign(() => JSON.stringify(packets(index++)), { destroy() {} });
         const started = [globals.get('_live_config_json'), accept];
         return { get: index => started[index], destroy() {} };
@@ -93,9 +93,9 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and live capture runs;
-// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks,
-// and with `exercises` the runtime answers the exercise library; with `analysis` (a report) it
-// saves transcript edits and analyses (editingAnswers).
+// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks
+// (or as many as a number `voiced` gives), and with `exercises` the runtime answers the exercise
+// library; with `analysis` (a report) it saves transcript edits and analyses (editingAnswers).
 export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false, exercises = false, analysis = null } = {}) {
   const libraries = exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
