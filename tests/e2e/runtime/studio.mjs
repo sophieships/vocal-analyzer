@@ -79,8 +79,8 @@ export async function reportNotices(page) {
 
 export const openSettings = page => page.evaluate(() => { location.hash = '#settings'; });
 
-// The Settings controls of the release's analysis runtime package.
-export const runtimePackage = page => page.locator('[data-package]').filter({ has: page.getByRole('heading', { name: 'Analysis runtime', exact: true }) });
+// The Settings controls of the release's analysis runtime package, the first package row.
+export const runtimePackage = page => page.locator('[data-package]').first();
 
 // Plays the open recording and waits until its playback position has advanced past one second.
 export async function expectPlayback(page) {

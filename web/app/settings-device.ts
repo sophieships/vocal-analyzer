@@ -247,7 +247,7 @@ function renderPackages() {
     while (deviceUi.packages.firstChild) deviceUi.packages.removeChild(deviceUi.packages.firstChild);
     const changed = function () { renderPackages(); refreshUsage(); };
     const runtimeControls = createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
-      expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime",
+      expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime", heading: false,
       installer: operations.packages, onChange: changed });
     const statusRead = [runtimeControls.ready];
     const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
@@ -256,10 +256,6 @@ function renderPackages() {
     deviceUi.packages.appendChild(el("div", { attrs: { "data-package": release.runtimeId }, children: [
       runtimeControls.element,
       el("p", { class: "va-caption", text: DL.runtimeHelp(shown.runtime ?? null) }),
-      el("nav", { class: "va-setting__links", attrs: { "aria-label": "Analysis runtime source code and licenses" }, children: [
-        el("a", { class: "underline underline-offset-2", text: "Source code and licenses", attrs: { href: release.sourcesUrl } }),
-        el("a", { class: "underline underline-offset-2", text: "Notices", attrs: { href: release.noticesUrl } }),
-      ] }),
     ] }));
     // Other packages are offered for removal only: an earlier release's runtime is not used
     // again, and this release publishes no model packages (speaker similarity is not in the

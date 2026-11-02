@@ -130,8 +130,6 @@ async function driveDevice(window, scenario, device, log) {
       .map((p) => p.textContent),
     runtimeHelp: help(RUNTIME_ID),
     modelHelp: help(MODEL_ID),
-    runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
-      .map((a) => [a.textContent, a.getAttribute('href')]),
     unindexedHidden: rowOf('Delete files').hidden,
     unindexedText: rowOf('Delete files').querySelector('.va-caption').textContent,
   };

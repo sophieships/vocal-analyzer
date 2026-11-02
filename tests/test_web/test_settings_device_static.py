@@ -179,7 +179,8 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
 ) -> None:
     device = settings_device["browser_device"]["device"]
     initial = device["initial"]
-    assert initial["packageTitles"] == ["Analysis runtime", "Model package speaker (version 2)"]
+    # The section's heading names the runtime, so only the other package has its own.
+    assert initial["packageTitles"] == ["Model package speaker (version 2)"]
     assert initial["packageStatus"][0] == (
         "Installed · 11 MB download · 25 MB of files on this device"
     )
@@ -188,10 +189,6 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It downloads again the next time you analyze a recording."
     )
     assert "frees 26 MB" in initial["modelHelp"]
-    assert initial["runtimeLinks"] == [
-        ["Source code and licenses", "http://localhost/sources.html"],
-        ["Notices", "http://localhost/runtime/NOTICES.md"],
-    ]
     # Removal while an analysis or live recording holds the runtime says what is using it.
     assert device["inUseStatus"] == (
         "This package is in use by an analysis, a live recording or a download in this tab "
