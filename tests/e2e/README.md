@@ -138,7 +138,7 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
-`installed-app.mjs` starts the installed app from the checkout (`npm run build`, then `uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders). `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
+`installed-app.mjs` starts the installed app from the checkout (`uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders) on the bundle that `global-setup.mjs` builds once per run (`npm run build`); a build in each worker would empty the bundle's folder under another worker's server. `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
 
 `adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
 the first-use offer, a step proposed and discarded, the step saved with its context and the next

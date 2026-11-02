@@ -14,7 +14,7 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { MUTED, fakeMicrophoneArgs } from '../tests/e2e/browsers.mjs';
-import { startInstalledApp } from '../tests/e2e/installed-app.mjs';
+import { buildInstalledFrontend, startInstalledApp } from '../tests/e2e/installed-app.mjs';
 import { STATES, Skip } from './ui-gallery-states.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -185,6 +185,7 @@ async function main() {
     const voice = mic && voiceFrom(mic, resolve(copy, 'microphone.wav'));
     if (voice) log(`microphone plays ${mic} from its first voiced sound`);
     // The data folder holds config.toml and preferences.json too, so it serves as both folders.
+    buildInstalledFrontend();
     app = await startInstalledApp({ dataDir: dataCopy, configDir: dataCopy });
     log(`serving ${app.origin}`);
     browser = await chromium.launch({ args: voice ? fakeMicrophoneArgs(voice) : MUTED.chromium.args });

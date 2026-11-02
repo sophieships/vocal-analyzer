@@ -9,6 +9,7 @@ import { copyFile, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
+import { buildInstalledFrontend } from './installed-app.mjs';
 import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writeRuntimeFixture } from './release-fixture.mjs';
 
 async function assembleRelease(directory, runtime) {
@@ -27,6 +28,8 @@ export default async function globalSetup(config) {
   if (config.metadata.acousticRuntime && !release && !runtime) {
     throw new Error('The acoustic runtime tests need E2E_RUNTIME_DIR (a runtime distribution) or E2E_RELEASE (an assembled release)');
   }
+  // The installed app's specs run in parallel workers, so its bundle is built here, once.
+  if (!config.metadata.acousticRuntime) buildInstalledFrontend();
   const directory = await mkdtemp(resolve(tmpdir(), 'vocal-e2e-'));
   let paths;
   if (!config.metadata.acousticRuntime) paths = await assembleRelease(directory);
