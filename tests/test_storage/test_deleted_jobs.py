@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from vocal_analyzer.cli.migrate_cmd import migrate_storage
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.jobs import Job, JobStore
@@ -49,3 +51,26 @@ def test_an_index_rebuild_keeps_the_record(tmp_path: Path) -> None:
     assert summary.errors == ()
     assert summary.jobs_indexed == 1
     assert _deleted(tmp_path) == ["gone"]
+
+
+def test_a_rebuild_that_cannot_copy_the_old_record_puts_the_database_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = JobStore(tmp_path)
+    _saved(store, "kept")
+    (tmp_path / "history.json").write_text("[]")
+
+    def no_space(files: object) -> None:
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(deleted_jobs, "read_moved_rows", no_space)
+
+    with pytest.raises(OSError):
+        migrate_storage(
+            history_path=tmp_path / "history.json",
+            sessions_root=tmp_path / "sessions",
+            jobs_root=tmp_path,
+            rebuild_index=True,
+        )
+
+    assert JobStore(tmp_path).get("kept") is not None

@@ -190,14 +190,14 @@ def migrate_storage(
     root = jobs_root or history_path.parent
     if rebuild_index and not dry_run:
         backups = _backup_job_db_files(root)
-        # No blob says which recordings the person deleted, so the rebuilt database takes
-        # them from the old one; a missing, unreadable or pre-migration-3 database has none.
-        try:
-            deleted = deleted_jobs.read_moved_rows(backups)
-        except sqlite3.Error:
-            deleted = []
         created_job_dirs: list[Path] = []
         try:
+            # No blob says which recordings the person deleted, so the rebuilt database takes
+            # them from the old one; a missing, unreadable or pre-migration-3 database has none.
+            try:
+                deleted = deleted_jobs.read_moved_rows(backups)
+            except sqlite3.Error:
+                deleted = []
             store: JobStore | None
             try:
                 _unlink_job_db_files(root)
