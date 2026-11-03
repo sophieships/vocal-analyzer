@@ -125,6 +125,9 @@ async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
   // A phone-width context is a touch screen, as a phone is.
   const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce', hasTouch: size.width < 600 });
   const page = await context.newPage();
+  // Chromium ends the page's touch emulation at a full-page capture (pointer: coarse stops matching
+  // and maxTouchPoints reads 0), so a touch screen turns it back on after each one.
+  const touch = size.width < 600 ? await context.newCDPSession(page) : null;
   try {
     for (const state of STATES) {
       if (stopping) return;
@@ -139,6 +142,7 @@ async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
           await scrollThrough(page);
           await page.screenshot({ path: resolve(out, file), fullPage: true });
         }
+        await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
         shots.set(key, { file });
         log(`shot ${file}`);
       } catch (error) {
