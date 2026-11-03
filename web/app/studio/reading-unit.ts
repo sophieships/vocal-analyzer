@@ -66,12 +66,16 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   observer?.observe(parts.transcript);
 
   let pending = false;
-  window.addEventListener('resize', () => {
+  function refit() {
     if (pending) return;
     pending = true;
     requestAnimationFrame(() => { pending = false; fit(); });
-  });
+  }
+  window.addEventListener('resize', refit);
   phoneLayout?.addEventListener('change', fit);
+  // The transcript's header grows after the first fit when the edited words, which load after the
+  // report, bring its controls or a longer caption; the unit fits again so the transport stays on screen.
+  if (typeof ResizeObserver === 'function') new ResizeObserver(refit).observe(parts.transcript);
 
   /** On a phone with the timeline docked and drawn, the band from under the header to the timeline's top; null otherwise. */
   function followBand(): FollowBand | null {

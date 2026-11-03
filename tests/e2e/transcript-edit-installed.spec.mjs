@@ -1,8 +1,8 @@
 // Correcting the reading's words in the installed app (TRANSCRIPT-EDITING.md): a click on a word
 // opens its row with the caret in that word, Escape saves it, the changed word is underlined, and
 // "Re-analyze with your words" in the Transcript header asks the server to analyze with them. At
-// desktop width the open row keeps its place and its words' size, and Enter saves it and opens the
-// next row. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
+// desktop width the open row keeps its place and its words' size, Enter saves it and opens the
+// next row, and the transport stays on screen once the header gains its controls. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
 // screen and keeps the timeline from docking. The installed app runs from this checkout
 // (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2;
 // transcript-edit-browser.spec.mjs has the browser build's counterpart. The flow does not depend
@@ -96,6 +96,11 @@ test('at desktop width an open row keeps its place and size, and Enter saves it 
   await expect(row.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
   await expect(rows.nth(4).locator('.va-trow__time')).toBeFocused();
   expect(Math.abs(await cardTop() - top)).toBeLessThan(1);
+  // The header's new controls take room above the rows; the unit fits again, so with the
+  // transcript at the top of the screen the transport is still on it.
+  await expect(card.getByRole('button', { name: 'Re-analyze with your words' })).toBeVisible();
+  await card.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  await expect(page.locator('.va-player__play')).toBeInViewport({ ratio: 1 });
 });
 
 test.describe('on a touch phone', () => {
