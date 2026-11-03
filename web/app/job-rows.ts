@@ -78,7 +78,7 @@ export function failedState(job: Pick<FailedJob, 'code'>): JobRowState {
   return job.code === 'CANCELLED' ? 'cancelled' : 'failed';
 }
 
-export function failureReason(job: Pick<FailedJob, 'error'>): string {
+function failureReason(job: Pick<FailedJob, 'error'>): string {
   return job.error || 'Analysis failed.';
 }
 
