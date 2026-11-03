@@ -14,6 +14,8 @@ export const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 export const LABEL_FONT = '500 13px ' + FONT;
 export const AXIS_FONT = '12px ' + FONT;
 export const WORD_FONT = '14px ' + FONT;
+/** The least space between two words in the words lane. */
+const WORD_GAP = 8;
 
 export interface Lane { y: number; h: number; label: string }
 export interface View { start: number; end: number }
@@ -28,14 +30,15 @@ export function drawLaneLabel(ctx: CanvasRenderingContext2D, lane: Lane, color: 
   ctx.fillText(lane.label, 0, lane.y);
 }
 
-/** The words lane's name at its left in axis type; returns the x where the words may start. */
-export function drawWordsLabel(ctx: CanvasRenderingContext2D, lane: Lane) {
+/** The words lane's name at its left in axis type, when it ends 12 px before `room` (the first word's x); true when drawn. */
+export function drawWordsLabel(ctx: CanvasRenderingContext2D, lane: Lane, room: number) {
   ctx.font = AXIS_FONT;
+  if (ctx.measureText(lane.label).width + 12 > room) return false;
   ctx.fillStyle = TL.axisText;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   ctx.fillText(lane.label, 0, lane.y + lane.h / 2);
-  return ctx.measureText(lane.label).width + 12;
+  return true;
 }
 
 /** `y` moved onto the device pixel grid so a 1 px line fills whole device pixels. */
@@ -111,33 +114,45 @@ export function drawContour(
 
 /**
  * The words lane at a readable zoom: each word at its start time, a word that sat mostly outside
- * the band in the outside ink, the word being spoken on a --surface-2 box with --text-1 text.
+ * the band in the outside ink, the word being spoken on a --surface-2 box with --text-1 text. Where
+ * two words would overlap the later one is left out, except that the word being spoken is always
+ * drawn and its neighbours give way to it. Returns the left edge of the first word drawn
+ * (Infinity when none is), so the lane's name is drawn only where no word is.
  */
-export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf, reserved = 0) {
+export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf) {
   ctx.font = WORD_FONT;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
   const mid = lane.y + lane.h / 2;
-  let lastEnd = reserved;
+  const placed: Array<{ text: string; x: number; width: number; current: boolean; outside: boolean | null }> = [];
   for (const row of rows) {
     if (row.end < view.start) continue;
     if (row.start > view.end) break;
     for (const word of row.words) {
       if (word.end < view.start || word.start > view.end) continue;
       const x = Math.max(0, xOf(word.start));
-      if (x < lastEnd) continue;
       const width = ctx.measureText(word.text).width;
       if (x + width > w) continue;
-      const current = cursor >= word.start && cursor <= word.end;
-      if (current) {
-        ctx.fillStyle = TL.wordBg;
-        ctx.fillRect(x - 4, lane.y, width + 8, lane.h);
-      }
-      ctx.fillStyle = current ? TL.wordCurrentText : word.outside ? TL.outside : TL.wordText;
-      ctx.fillText(word.text, x, mid);
-      lastEnd = x + width + 8;
+      placed.push({ text: word.text, x, width, current: cursor >= word.start && cursor <= word.end, outside: word.outside });
     }
   }
+  const spoken = placed.find(word => word.current);
+  const clear = (word: { x: number; width: number }) => !spoken || word === spoken
+    || word.x + word.width + WORD_GAP <= spoken.x || word.x >= spoken.x + spoken.width + WORD_GAP;
+  let lastEnd = -Infinity;
+  let first = Infinity;
+  for (const word of placed) {
+    if (!word.current && (word.x < lastEnd || !clear(word))) continue;
+    if (word.current) {
+      ctx.fillStyle = TL.wordBg;
+      ctx.fillRect(word.x - 4, lane.y, word.width + 8, lane.h);
+    }
+    ctx.fillStyle = word.current ? TL.wordCurrentText : word.outside ? TL.outside : TL.wordText;
+    ctx.fillText(word.text, word.x, mid);
+    lastEnd = word.x + word.width + WORD_GAP;
+    first = Math.min(first, word.x);
+  }
+  return first;
 }
 
 /**

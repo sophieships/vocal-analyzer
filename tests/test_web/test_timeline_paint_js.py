@@ -158,7 +158,7 @@ trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
 const laneWords = marks()
   .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
   .map((m) => m.args[0]);
-assert.deepStrictEqual(laneWords, ['Words', 'the', 'harbor']);
+assert.deepStrictEqual(laneWords, ['the', 'harbor', 'Words']);
 
 // The Cursor readout under a pointer that does not move reads the newly stored word.
 const readWords = [];
@@ -167,6 +167,20 @@ trWords._setHover(trWords._timeToX(1.5));
 trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
   words: [word('the', 0.5, 1.0, true), word('harbour.', 1.2, 1.9, false)] }]);
 assert.deepStrictEqual(readWords, ['harbor', 'harbour.']);
+
+// A word at the lane's left edge: the lane's name gives way to it. Where two words would overlap,
+// the word being spoken is drawn and its neighbour left out, whichever comes first.
+const laneTexts = () => marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
+  .map((m) => m.args[0]);
+trWords.setRows([{ kind: 'phrase', start: 0.05, end: 0.9, inBand: 0.5,
+  words: [word('the', 0.05, 0.1, false), word('harbour', 0.12, 0.9, false)] }]);
+painted.length = 0;
+trWords.setCursorTime(0.5);
+assert.deepStrictEqual(laneTexts(), ['harbour'], 'the later word is spoken: the earlier gives way');
+painted.length = 0;
+trWords.setCursorTime(0.07);
+assert.deepStrictEqual(laneTexts(), ['the'], 'the earlier word is spoken: the later gives way');
 
 // A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
 // its bottom part in --status-in-ink for the share inside the band; the phrase being played is

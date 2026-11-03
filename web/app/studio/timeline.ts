@@ -255,9 +255,10 @@ export class TimelineRenderer {
       cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
     const view = { start: this.viewStart, end: this.viewEnd };
     const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
+    let labelled = false;
     if (words) {
-      const reserved = D.drawWordsLabel(ctx, this.tracks.words);
-      D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), reserved);
+      const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+      labelled = D.drawWordsLabel(ctx, this.tracks.words, first);
     } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
     D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
     const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
@@ -267,7 +268,7 @@ export class TimelineRenderer {
       D.drawCursorLine(ctx, x, top, bottom);
       D.clearLabel(ctx, x, { text: this.tracks.pitch.label, y: this.tracks.pitch.y, font: D.LABEL_FONT, color: TL.pitch, baseline: 'top' });
       D.clearLabel(ctx, x, { text: this.tracks.disp.label, y: this.tracks.disp.y, font: D.LABEL_FONT, color: TL.disp, baseline: 'top' });
-      if (words) D.clearLabel(ctx, x, { text: this.tracks.words.label, y: this.tracks.words.y + this.tracks.words.h / 2, font: D.AXIS_FONT, color: TL.axisText, baseline: 'middle' });
+      if (labelled) D.clearLabel(ctx, x, { text: this.tracks.words.label, y: this.tracks.words.y + this.tracks.words.h / 2, font: D.AXIS_FONT, color: TL.axisText, baseline: 'middle' });
     }
   }
 
