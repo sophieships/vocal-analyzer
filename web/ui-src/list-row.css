@@ -143,6 +143,10 @@
     .va-row__value {
       justify-items: start;
     }
+    /* In Select mode they start under the name, right of the checkbox's column. */
+    .va-row:has(> .va-row__main > .va-row__check) > :is(.va-row__value, .va-row__progress, .va-row__retry) {
+      margin-left: calc(24px + var(--space-3));
+    }
     .va-row > .va-row__end {
       grid-row: 1;
       grid-column: 2;

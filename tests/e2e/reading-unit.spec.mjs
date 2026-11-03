@@ -70,3 +70,29 @@ test('the Everything measured card shares the reading column\'s edges with the t
       .toEqual([Math.round(transcript.x), Math.round(transcript.x + transcript.width)]);
   }
 });
+
+// In Select mode the checkbox stands left of the row; the name, the caption and the value with its
+// inline scale start at one edge right of it, wherever the value goes under the name: a phone, and
+// the library rail beside a reading at 1280 px.
+test('in Select mode each recording row keeps one left edge right of its checkbox', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 844 });
+  const library = page.getByRole('region', { name: 'Recordings' });
+  await library.getByRole('button', { name: 'Select', exact: true }).click();
+  const row = library.getByRole('listitem').first();
+  await expect(row.locator('.va-row__check')).toBeVisible();
+  const edges = async () => {
+    const [check, name, value] = await Promise.all(['.va-row__check', '.va-row__name', '.va-row__value']
+      .map(part => row.locator(part).boundingBox()));
+    expect(name.x).toBeGreaterThan(check.x + check.width);
+    return [Math.round(value.x), Math.round(name.x)];
+  };
+  const [rail, railName] = await edges();
+  expect(rail).toBe(railName);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${server.url}#recordings`);
+  await page.reload();
+  await library.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(row.locator('.va-row__check')).toBeVisible();
+  const [phone, phoneName] = await edges();
+  expect(phone).toBe(phoneName);
+});
