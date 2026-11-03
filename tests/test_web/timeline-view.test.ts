@@ -86,6 +86,11 @@ test('the caption names the phrase under the playhead, else the window, else the
   assert.equal(V.caption(rows, 230, { start: 224, end: 236 }, 340, clock, true), '3:44 to 3:56', 'the short form names the window');
 });
 
+test('a caption names one time for a row inside one second', () => {
+  const short: TranscriptRow[] = [{ kind: 'phrase', start: 9.1, end: 9.4, words: [word('Nevertheless,', 9.1, 9.4)], inBand: 1 }];
+  assert.equal(V.caption(short, 9.2, { start: 7.25, end: 11.25 }, 340, clock), 'Phrase 1, 0:09');
+});
+
 test('the readout time shows tenths', () => {
   assert.equal(V.clockTenths(227.44), '3:47.4');
   assert.equal(V.clockTenths(0), '0:00.0');

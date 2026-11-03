@@ -10,6 +10,7 @@
 import type { TargetBandView } from '../application/generated';
 import { bandReading } from '../band-status';
 import { domainFor } from '../components/band-domain';
+import { clockSpan } from '../recordings-format';
 import type { Domain } from '../components/band-domain';
 import type { BandReading } from '../components/status-pill';
 import type { Series } from './timeline-math';
@@ -118,9 +119,9 @@ export function caption(rows: TranscriptRow[], cursor: number, view: View, durat
   if (view.end - view.start >= duration) return 'Whole take, ' + clock(duration);
   if (short) return clock(view.start) + ' to ' + clock(view.end);
   const row = fitted ? shownRow(rows, cursor) : phraseAt(rows, cursor)?.row ?? null;
-  if (row?.kind === 'no-words') return 'No words, ' + clock(row.start) + ' to ' + clock(row.end);
+  if (row?.kind === 'no-words') return 'No words, ' + clockSpan(row.start, row.end, ' to ', clock);
   const phrase = row ? phraseAt(rows, (row.start + row.end) / 2) : null;
-  if (phrase) return 'Phrase ' + phrase.index + ', ' + clock(phrase.row.start) + ' to ' + clock(phrase.row.end);
+  if (phrase) return 'Phrase ' + phrase.index + ', ' + clockSpan(phrase.row.start, phrase.row.end, ' to ', clock);
   return clock(view.start) + ' to ' + clock(view.end);
 }
 

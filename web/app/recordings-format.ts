@@ -9,6 +9,13 @@ export function clock(seconds: number | null | undefined) {
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 
+// A span of two clock times, "3:47–3:52", or the one time when both read the same ("0:09"):
+// a phrase inside one second.
+export function clockSpan(start: number, end: number, joiner = "–", format: (seconds: number) => string | null = clock) {
+  const from = format(start), to = format(end);
+  return from === to ? String(from) : from + joiner + to;
+}
+
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // "7 Jun", day before month (DESIGN-VOICE.md §7), with the year when it differs from today's.

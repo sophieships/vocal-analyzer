@@ -337,7 +337,7 @@ async function transcriptRows() {
     "1 phrase, plus 1 part with no words. Bold words sat mostly outside your band. Click a word to play from it or correct it.");
   const rows = [...card.querySelectorAll(".va-trow")];
   assert.deepStrictEqual(rows.map((row) => [row.dataset.kind, row.querySelector(".va-trow__time").textContent]),
-    [["phrase", "0:00–0:00"], ["no-words", "0:02–0:02"]]);
+    [["phrase", "0:00"], ["no-words", "0:02"]]);
   assert.strictEqual(rows[0].querySelector(".va-trow__pct").textContent, "50 % inside");
   assert.deepStrictEqual([...rows[0].querySelectorAll(".va-trow__word.is-outside")].map((w) => w.textContent), ["moon"]);
   assert.strictEqual(rows[1].querySelector(".va-trow__words").textContent, "No words");

@@ -1,7 +1,7 @@
 import type { AnalysisReport, Contracts } from '../application/contracts';
 import { button } from '../components/button';
 import { sectionHeader } from '../components/section-header';
-import { clock } from '../recordings-format';
+import { clock, clockSpan } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { TranscriptEditing, type EditHooks, type RowView } from './transcript-editing';
 import { TranscriptFollow, typing, type FollowBand } from './transcript-follow';
@@ -132,7 +132,7 @@ export class TranscriptRows {
   }
 
   _rowView(row: T.TranscriptRow, index: number): RowView {
-    const range = clock(row.start) + '–' + clock(row.end);
+    const range = clockSpan(row.start, row.end);
     const time = el('button', { class: 'va-trow__time', text: range,
       attrs: { type: 'button', 'data-start': row.start, 'aria-label': 'Play from ' + clock(row.start) } });
     const pct = row.inBand === null ? null : Math.round(row.inBand * 100);
