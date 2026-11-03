@@ -12,6 +12,12 @@
     margin: 0 auto;
     padding: var(--space-8) var(--space-8) var(--space-14);
   }
+  /* The Metric control's four labels (with Similarity) need 280 px at 100 % text; at the
+     Segmented's 14 px padding they wrap onto a second row on a phone, so on narrow windows the
+     padding narrows to 6 px. */
+  .va-trend .va-seg__btn {
+    padding-inline: clamp(var(--space-1-5), 1.6vw, var(--space-3-5));
+  }
   .va-progress__title {
     color: var(--text-1);
     font: var(--text-page);

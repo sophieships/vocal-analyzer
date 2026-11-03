@@ -164,6 +164,28 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
 
+// With two speaker-similarity points the Metric control offers a fourth option, Similarity
+// (progress/trend.ts). The browser release has no speaker similarity, so the test adds that segment
+// the way trend.ts does; the four segments then sit on one row at both phone widths.
+test('at phone width the Progress Metric control keeps its four segments on one row', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await restoreBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+  await page.evaluate(() => { location.hash = '#progress'; });
+  const metric = page.locator('#progress-view .va-trend').getByRole('group', { name: 'Metric', exact: true });
+  await expect(metric.getByRole('button')).toHaveText(['Pitch', 'Resonance', 'Expressiveness']);
+  await metric.evaluate(group => {
+    const similarity = group.lastElementChild.cloneNode();
+    similarity.textContent = 'Similarity';
+    group.append(similarity);
+  });
+  for (const width of [390, 375]) {
+    await page.setViewportSize({ width, height: 740 });
+    const tops = await metric.getByRole('button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().top));
+    expect(new Set(tops).size, `${width} px`).toBe(1);
+  }
+});
+
 // At desktop width free practice is one column: the exercise's target block sits under the stage
 // at the stage's width, and names the goal band apart from this exercise's target (#954, X04).
 test('at desktop width Practice is one column and names the goal band under the stage beside the exercise target', async ({ page }) => {

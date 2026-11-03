@@ -20,7 +20,7 @@ Carried over from Home unchanged (its code is `web/app/progress/trend.ts` and `t
 - Beside the legend a Quiet "Hear 1 Sep against 14 Oct" opens Compare (`#recordings/<a>/vs/<b>`) of the first and latest recording in range when they are ≥14 days apart; dates are day first, with the year when it is not this year.
 - One recording: a single dot on the lane and "Your trend starts with your next recording." Tracking only: lines, no lane, and the right edge names the lowest and highest value drawn; the axis spans them plus a tenth of their spread.
 - When a metric's measurement method changes, the line breaks there and the trend says "Pitch measurement corrected: …".
-- With two or more speaker-similarity points the Metric control gains a fourth option, Similarity (no band, with its reference named under the chart), so the one place that plots similarity stays.
+- With two or more speaker-similarity points the Metric control gains a fourth option, Similarity (no band, with its reference named under the chart), so the one place that plots similarity stays. On a phone the segments' side padding narrows to 6 px so the four keep one row at 100 % text.
 - The chart is 220 px tall on desktop. On phones it is one column at the gutters.
 
 ## Open
