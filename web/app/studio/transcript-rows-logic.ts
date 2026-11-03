@@ -6,9 +6,10 @@ import type { Series } from './timeline-math';
  * The reading's transcript as rows (STUDIO.md, Reading item 4): one row per phrase of words,
  * and one "No words" row per voiced stretch the transcript left wordless. The words are the
  * report's, or the person's edited words when they edited the transcript; a wordless stretch
- * the person typed words into reads as their phrase. A phrase is a run of
- * words with no gap longer than PHRASE_GAP_SECONDS between one word's end and the next word's
- * start. Against the person's pitch band each phrase reads the share of its voiced frames inside
+ * the person typed words into reads as their phrase. A phrase is a sentence or a breath group:
+ * it ends at a pause longer than ROW_PAUSE_SECONDS, or after a word ending in `.`, `?` or `!`
+ * followed by a pause longer than SENTENCE_PAUSE_SECONDS, and one longer than ROW_MAX_SECONDS or
+ * ROW_MAX_WORDS splits at its best break. Against the person's pitch band each phrase reads the share of its voiced frames inside
  * the band, and each word whether most of its voiced frames sat outside the band; without a
  * band, or without voiced frames, those read null and the rows carry the words alone.
  */
@@ -33,7 +34,18 @@ export interface TranscriptRow {
   inBand: number | null;
 }
 
-export const PHRASE_GAP_SECONDS = 1.0;
+/** A row ends at a pause longer than this, between one word's end and the next word's start. */
+export const ROW_PAUSE_SECONDS = 0.6;
+/** A row also ends after a sentence's last word followed by a pause longer than this. */
+export const SENTENCE_PAUSE_SECONDS = 0.2;
+/** A row longer than either cap splits at its best break. */
+export const ROW_MAX_SECONDS = 10;
+export const ROW_MAX_WORDS = 25;
+/** The fewest words a split leaves on each side, where the row has them. */
+const MIN_SIDE_WORDS = 3;
+// A word's last letter before any closing quote or bracket.
+const SENTENCE_END = /[.?!]["'”’)\]]*$/;
+const CLAUSE_END = /[,;:]["'”’)\]]*$/;
 
 type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
 
@@ -69,15 +81,42 @@ function voicedShare(contour: Series, band: TargetBandView, start: number, end: 
   return voiced ? inside / voiced : null;
 }
 
-function phrasesOf(segments: TimedWord[], gap: number) {
+function endsRow(word: TimedWord, next: TimedWord) {
+  const pause = next.start - word.end;
+  return pause > ROW_PAUSE_SECONDS || (pause > SENTENCE_PAUSE_SECONDS && SENTENCE_END.test(word.text.trim()));
+}
+
+// The break after row[i], ranked: both sides keep MIN_SIDE_WORDS, then a sentence end, then a
+// clause mark, then the longer pause, then the nearer the middle.
+function breakRank(row: TimedWord[], i: number) {
+  const text = row[i].text.trim();
+  const sides = Math.min(i + 1, row.length - i - 1) >= MIN_SIDE_WORDS ? 1 : 0;
+  const mark = SENTENCE_END.test(text) ? 2 : CLAUSE_END.test(text) ? 1 : 0;
+  return [sides, mark, row[i + 1].start - row[i].end, -Math.abs(row.length - 2 * (i + 1))];
+}
+
+function better(a: number[], b: number[]) {
+  for (let k = 0; k < a.length; k++) if (a[k] !== b[k]) return a[k] > b[k];
+  return false;
+}
+
+// A row over ROW_MAX_SECONDS or ROW_MAX_WORDS, split at its best break until each part is under both.
+function split(row: TimedWord[]): TimedWord[][] {
+  if (row.length < 2 || (row.length <= ROW_MAX_WORDS && row[row.length - 1].end - row[0].start <= ROW_MAX_SECONDS)) return [row];
+  let best = 0;
+  for (let i = 1; i < row.length - 1; i++) if (better(breakRank(row, i), breakRank(row, best))) best = i;
+  return [...split(row.slice(0, best + 1)), ...split(row.slice(best + 1))];
+}
+
+function phrasesOf(segments: TimedWord[]) {
   const sorted = segments.filter(s => s && s.text && isFinite(s.start) && isFinite(s.end)).sort((a, b) => a.start - b.start);
   const phrases: TimedWord[][] = [];
   for (const segment of sorted) {
     const current = phrases[phrases.length - 1];
-    if (current && segment.start - current[current.length - 1].end <= gap) current.push(segment);
+    if (current && !endsRow(current[current.length - 1], segment)) current.push(segment);
     else phrases.push([segment]);
   }
-  return phrases;
+  return phrases.flatMap(split);
 }
 
 // The share of the voiced frames between start and end inside the report's pitch band.
@@ -99,9 +138,9 @@ export function rowWords(result: Report, words: TimedWord[]): RowWord[] {
 }
 
 /** The rows of a report's transcript, or of `words` in its place, in time order. */
-export function transcriptRows(result: Report, words: TimedWord[] = reportWords(result), gap = PHRASE_GAP_SECONDS): TranscriptRow[] {
+export function transcriptRows(result: Report, words: TimedWord[] = reportWords(result)): TranscriptRow[] {
   const share = bandShare(result);
-  const rows: TranscriptRow[] = phrasesOf(words, gap).map(phrase => {
+  const rows: TranscriptRow[] = phrasesOf(words).map(phrase => {
     const start = phrase[0].start;
     const end = phrase[phrase.length - 1].end;
     return { kind: 'phrase', start, end, inBand: share(start, end), words: rowWords(result, phrase) };
