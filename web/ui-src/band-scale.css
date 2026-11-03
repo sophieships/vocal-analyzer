@@ -428,6 +428,7 @@
     font-weight: 600;
   }
   .lg-plot {
+    container: lg-plot / inline-size;
     position: relative;
     height: clamp(14rem, 40vh, 26rem);
     background: var(--gauge-bed);
@@ -532,6 +533,13 @@
     height: 12px;
     margin-left: calc(var(--bs-live-dot) / 2 + 10px);
     border: 2.5px solid var(--text-3);
+  }
+  /* Under 34 rem across, the 14 % right of the dot has no room for the ring beside the edge
+     numbers, so the ring sits left of the dot, over the trace it is the median of. */
+  @container lg-plot (max-width: 34rem) {
+    .lg-center {
+      margin-left: calc(-1 * (var(--bs-live-dot) / 2 + 10px));
+    }
   }
   /* A personal reference is neutral: text colour, never a status or metric colour. */
   .lg-ref {

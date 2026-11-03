@@ -67,6 +67,15 @@ test('on a phone the transport replaces the tab bar and the header shows the run
   await expect(pitch(page).locator('.va-status-pill')).toHaveText('inside your band');
   const [value, pill] = await Promise.all(['.lg-value', '.va-status-pill'].map(part => pitch(page).locator(part).boundingBox()));
   expect(pill.y).toBeGreaterThanOrEqual(value.y + value.height);
+  // The hollow median ring keeps out of the band's edge numbers at the plot's right whatever the
+  // median, so it never shares a column with them.
+  const ring = pitch(page).locator('.lg-center');
+  await expect(ring).toBeVisible();
+  const ringBox = await ring.boundingBox();
+  for (const edge of await pitch(page).locator('.lg-edge').all()) {
+    const edgeBox = await edge.boundingBox();
+    expect(ringBox.x + ringBox.width).toBeLessThanOrEqual(edgeBox.x);
+  }
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
 });
