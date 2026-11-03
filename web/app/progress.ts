@@ -118,3 +118,5 @@ queueMicrotask(() => { if (isActive()) activate(); });
 P.subscribe(() => { if (isActive() && state.ready) render(); });
 uploadQueue.subscribe(event => { if (event.type === 'done' && isActive()) void load(); });
 
+// The surface harness (tests/web_golden/surface_render.mjs) opens and reloads the page through this.
+export const progress = { activate, reload: load };
