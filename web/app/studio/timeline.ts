@@ -14,8 +14,8 @@ import type { TranscriptRow } from './transcript-rows-logic';
 
 export type TimelineRanges = NonNullable<AnalysisReport['ranges']>;
 type Sampled = { pitch: Grid; disp: Grid; dispCm: Grid } | null;
-/** What the header shows for the view: the shortcut pressed and the caption. */
-export interface ViewState { zoom: V.Zoom; caption: string; view: V.View }
+/** What the header shows for the view: the shortcut pressed (none after − or + left the Phrase view) and the caption. */
+export interface ViewState { zoom: V.Zoom | null; caption: string; view: V.View }
 /** The pointer over the lanes: where, when, and what the readout says there. */
 export interface Hover { x: number; time: number; readout: V.Readout }
 
@@ -24,8 +24,9 @@ export interface Hover { x: number; time: number; readout: V.Readout }
  * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch and resonance
  * lanes with the person's band as a strip with its edge values, 2 px contours smoothed once at
  * load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
- * one), the time axis and the playhead line. The view is a span of seconds kept around the
- * playhead (timeline-view.ts); contours are resampled onto a fixed grid per span, so a pan only
+ * one), the time axis and the playhead line. At Phrase the view fits the row being played and
+ * turns to the next row as playback reaches it; otherwise it is a span of seconds kept around the
+ * playhead (timeline-view.ts). Contours are resampled onto a fixed grid per span, so a pan only
  * translates points and never re-buckets. The header and the cursor readout are
  * timeline-section.ts; this class reports to them through onView and onHover.
  */
@@ -45,6 +46,8 @@ export class TimelineRenderer {
   viewStart = 0;
   viewEnd = 0;
   span = V.PHRASE_SECONDS;
+  /** Phrase is pressed: the view fits the row being played (the docked phone timeline keeps its 4 s span instead). */
+  phrase = true;
   cursorTime = 0;
   tracks: Record<'pitch' | 'disp' | 'words', D.Lane>;
   totalHeight = 0;
@@ -72,6 +75,7 @@ export class TimelineRenderer {
     this.ranges = ranges;
     this.targets = targets || null;
     this.rows = [];
+    const full = !this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
     const contours = M.smoothContours(data);
@@ -79,7 +83,7 @@ export class TimelineRenderer {
     this.dispersionSeries = contours.dispersion;
     this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
     this.cursorTime = 0;
-    this.span = V.spanFor(V.zoomOf(this.span, this.duration), this.duration, this.compact);
+    this.span = this.phrase ? V.spanFor('phrase', this.duration, this.compact) : full ? this.duration : Math.min(this.span, this.duration);
     this._updateView();
     this._resize();
     this.render();
@@ -92,7 +96,8 @@ export class TimelineRenderer {
   setRows(rows: TranscriptRow[]) {
     this.rows = rows;
     if (!this.data) return;
-    this._notifyView();
+    // The Phrase view fits a row, so new rows can move it.
+    this._updateView();
     // A pointer resting on the lanes reads the new words without moving.
     if (this.hover) this._setHover(this.hover.x);
     else this.render();
@@ -104,8 +109,8 @@ export class TimelineRenderer {
     const wasCompact = this.compact;
     this._layout(layout);
     if (!this.data) return;
-    // The docked timeline's Phrase is narrower; a Phrase view takes the new layout's span.
-    if (wasCompact !== this.compact && V.zoomOf(this.span, this.duration) === 'phrase') {
+    // The docked timeline's Phrase is a 4 s span; the reading's fits the row.
+    if (wasCompact !== this.compact && this.phrase) {
       this.span = V.spanFor('phrase', this.duration, this.compact);
       this._updateView();
     }
@@ -147,22 +152,28 @@ export class TimelineRenderer {
 
   /** The Phrase or Full shortcut. */
   setZoomMode(mode: string) {
-    this._setSpan(V.spanFor(mode === 'full' ? 'full' : 'phrase', this.duration, this.compact));
+    this.phrase = mode !== 'full';
+    this._setSpan(V.spanFor(this.phrase ? 'phrase' : 'full', this.duration, this.compact));
     return this.zoom();
   }
 
-  /** One − (direction −1) or + (1) press. */
+  /** One − (direction −1) or + (1) press: from the view in sight, so the Phrase view stops fitting rows. */
   zoomBy(direction: -1 | 1) {
-    this._setSpan(V.zoomSpan(this.span, direction, this.duration));
+    this.phrase = false;
+    this._setSpan(V.zoomSpan(this.viewEnd - this.viewStart || this.span, direction, this.duration));
     return this.zoom();
   }
 
-  zoom() { return V.zoomOf(this.span, this.duration); }
+  /** The shortcut pressed: Full when the whole recording is in view, else Phrase while fitting rows, else none. */
+  zoom(): V.Zoom | null {
+    if (this.duration > 0 && this.viewEnd - this.viewStart >= this.duration) return 'full';
+    return this.phrase ? 'phrase' : null;
+  }
 
   _setSpan(span: number) {
     this.span = span;
-    this._rebuildSampled();
     this._updateView();
+    this._rebuildSampled();
     this.render();
   }
 
@@ -171,16 +182,22 @@ export class TimelineRenderer {
   onHover(fn: (hover: Hover | null) => void) { this._onHover = fn; }
 
   _updateView() {
-    const view = V.viewFor(this.cursorTime, this.span, this.duration);
+    const fitted = this.phrase && !this.compact;
+    const view = fitted ? V.fitView(this.rows, this.cursorTime, this.duration) : V.viewFor(this.cursorTime, this.span, this.duration);
     this.viewStart = view.start;
     this.viewEnd = view.end;
+    // A fitted view's length changes from row to row; the contour grid follows it.
+    if (fitted && Math.abs(view.end - view.start - this.span) > 1e-9) {
+      this.span = view.end - view.start;
+      this._rebuildSampled();
+    }
     this._notifyView();
   }
 
   _notifyView() {
     if (!this._onView || !this.data) return;
     const view = { start: this.viewStart, end: this.viewEnd };
-    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00', this.compact) });
+    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00', this.compact, this.phrase && !this.compact) });
   }
 
   _resize() {

@@ -1,9 +1,11 @@
 /*
  * The timeline's window, zoom and readings as pure functions (STUDIO.md, Reading item 5), so
- * timeline.ts only keeps state and paints. The view is a span of seconds kept around the
- * playhead; Phrase and Full are shortcuts to a span, and − and + step it by ZOOM_STEP between
- * MIN_SPAN_SECONDS and the whole recording. The caption and the cursor readout read the
- * transcript rows (transcript-rows-logic.ts) and the smoothed contours (timeline-math.ts).
+ * timeline.ts only keeps state and paints. At Phrase the view fits the transcript row being
+ * played (fitView); Full is the whole recording, and − and + step a span kept around the
+ * playhead by ZOOM_STEP between MIN_SPAN_SECONDS and the whole recording. The phone's docked
+ * timeline keeps a MIN_SPAN_SECONDS span around the playhead at Phrase. The caption and the
+ * cursor readout read the transcript rows (transcript-rows-logic.ts) and the smoothed contours
+ * (timeline-math.ts).
  */
 import type { TargetBandView } from '../application/generated';
 import { bandReading } from '../band-status';
@@ -16,8 +18,12 @@ import type { RowWord, TranscriptRow } from './transcript-rows-logic';
 export type Zoom = 'phrase' | 'full';
 export interface View { start: number; end: number }
 
-/** The Phrase shortcut's span. */
+/** The span around the playhead at Phrase when there are no rows to fit, and inside a row too long to fit. */
 export const PHRASE_SECONDS = 12;
+/** A fitted row's view reaches this far past each of its ends. */
+export const FIT_PAD_SECONDS = 0.5;
+/** A row longer than this, with its pads, is not fitted: the view is PHRASE_SECONDS around the playhead, inside the row. */
+export const FIT_MAX_SECONDS = 20;
 /** The narrowest span + reaches, and the Phrase span of a phone's docked timeline: about 95 px per second there. */
 export const MIN_SPAN_SECONDS = 4;
 /** One − or + press widens or narrows the span by this factor. */
@@ -38,16 +44,48 @@ export function zoomSpan(span: number, direction: -1 | 1, duration: number) {
   return Math.max(Math.min(MIN_SPAN_SECONDS, duration), Math.min(duration, next));
 }
 
-/** Which shortcut a span shows as pressed: Full for the whole recording, Phrase for anything narrower. */
-export function zoomOf(span: number, duration: number): Zoom {
-  return span >= duration ? 'full' : 'phrase';
-}
-
 /** The window of `span` seconds around `cursor`: centred on it, clamped to the recording. */
 export function viewFor(cursor: number, span: number, duration: number): View {
   if (!(duration > 0) || span >= duration) return { start: 0, end: Math.max(0, duration || 0) };
   const start = Math.max(0, Math.min(duration - span, cursor - span / 2));
   return { start, end: start + span };
+}
+
+/**
+ * The row Phrase shows for the playhead at `time`: the row under it; just past a row's end, within
+ * its pad, that row still; in a gap, the next row, so the phrase about to be heard is in view; after
+ * the last row, the last. Null without rows.
+ */
+export function shownRow(rows: readonly TranscriptRow[], time: number): TranscriptRow | null {
+  let previous: TranscriptRow | null = null;
+  for (const row of rows) {
+    if (time < row.start) return previous && time <= previous.end + FIT_PAD_SECONDS ? previous : row;
+    if (time <= row.end) return row;
+    previous = row;
+  }
+  return previous;
+}
+
+/**
+ * The Phrase view (STUDIO.md, Reading item 5): the shown row (shownRow) from FIT_PAD_SECONDS before
+ * its start to FIT_PAD_SECONDS after its end, widened about its middle to MIN_SPAN_SECONDS, kept
+ * inside the recording. A row longer than FIT_MAX_SECONDS shows PHRASE_SECONDS around the playhead,
+ * inside the row. Without rows, PHRASE_SECONDS around the playhead.
+ */
+export function fitView(rows: readonly TranscriptRow[], time: number, duration: number): View {
+  const row = shownRow(rows, time);
+  if (!row) return viewFor(time, PHRASE_SECONDS, duration);
+  let start = row.start - FIT_PAD_SECONDS;
+  let end = row.end + FIT_PAD_SECONDS;
+  if (end - start > FIT_MAX_SECONDS) {
+    start = Math.max(start, Math.min(end - PHRASE_SECONDS, time - PHRASE_SECONDS / 2));
+    end = start + PHRASE_SECONDS;
+  } else if (end - start < MIN_SPAN_SECONDS) {
+    const middle = (start + end) / 2;
+    start = middle - MIN_SPAN_SECONDS / 2;
+    end = middle + MIN_SPAN_SECONDS / 2;
+  }
+  return viewFor((start + end) / 2, end - start, duration);
 }
 
 /** The phrase under `time`, numbered from 1 among the rows' phrases in time order; null between phrases. */
@@ -72,12 +110,16 @@ export function wordAt(rows: TranscriptRow[], time: number): RowWord | null {
 }
 
 /**
- * The header's caption: "Whole take, 5:40" at Full; "Phrase 35, 3:47 to 3:52" when the playhead
- * is in a phrase; otherwise the window, "3:46 to 3:53". `short` (the phone) names the window only.
+ * The header's caption: "Whole take, 5:40" at Full; at Phrase the row in view, "Phrase 35, 3:47 to
+ * 3:52" or "No words, 0:30 to 0:48"; zoomed with − and +, the phrase under the playhead, else the
+ * window, "3:46 to 3:53". `short` (the phone) names the window only.
  */
-export function caption(rows: TranscriptRow[], cursor: number, view: View, duration: number, clock: (s: number) => string, short = false) {
+export function caption(rows: TranscriptRow[], cursor: number, view: View, duration: number, clock: (s: number) => string, short = false, fitted = false) {
   if (view.end - view.start >= duration) return 'Whole take, ' + clock(duration);
-  const phrase = short ? null : phraseAt(rows, cursor);
+  if (short) return clock(view.start) + ' to ' + clock(view.end);
+  const row = fitted ? shownRow(rows, cursor) : phraseAt(rows, cursor)?.row ?? null;
+  if (row?.kind === 'no-words') return 'No words, ' + clock(row.start) + ' to ' + clock(row.end);
+  const phrase = row ? phraseAt(rows, (row.start + row.end) / 2) : null;
   if (phrase) return 'Phrase ' + phrase.index + ', ' + clock(phrase.row.start) + ' to ' + clock(phrase.row.end);
   return clock(view.start) + ' to ' + clock(view.end);
 }

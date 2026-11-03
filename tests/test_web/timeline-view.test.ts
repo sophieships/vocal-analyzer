@@ -28,10 +28,34 @@ test('− widens and + narrows the span by 1.5, clamped between 4 s and the reco
   assert.equal(V.zoomSpan(3, 1, 3), 3, 'a 3 s recording never zooms past itself');
 });
 
-test('the shortcut pressed is Full only when the span is the whole recording', () => {
-  assert.equal(V.zoomOf(340, 340), 'full');
-  assert.equal(V.zoomOf(339, 340), 'phrase');
-  assert.equal(V.zoomOf(8, 340), 'phrase');
+test('Phrase shows the row being played, the next row in a gap, the last after the end', () => {
+  assert.equal(V.shownRow(rows, 1.5), rows[0]);
+  assert.equal(V.shownRow(rows, 0), rows[0], 'before the first row: the first row');
+  assert.equal(V.shownRow(rows, 2.3), rows[0], 'within half a second of its end the row stays');
+  assert.equal(V.shownRow(rows, 2.8), rows[1], 'past that, in the gap, the next row');
+  assert.equal(V.shownRow(rows, 100), rows[2]);
+  assert.equal(V.shownRow(rows, 300), rows[2], 'after the last row: the last row');
+  assert.equal(V.shownRow([], 5), null);
+});
+
+test('the Phrase view fits the row with half a second each side, at least 4 s, inside the take', () => {
+  // 227–232.4 → 226.5–232.9
+  const view = V.fitView(rows, 230, 340);
+  assert.ok(Math.abs(view.start - 226.5) < 1e-9 && Math.abs(view.end - 232.9) < 1e-9, JSON.stringify(view));
+  assert.deepEqual(V.fitView(rows, 4, 340), { start: 2.5, end: 6.5 }, 'a 3 s row widens to 4 s about its middle');
+  assert.deepEqual(V.fitView(rows, 0, 340), { start: 0, end: 4 }, 'a row near the start is shifted inside the take');
+  assert.deepEqual(V.fitView(rows, 1, 3), { start: 0, end: 3 }, 'a take shorter than 4 s shows whole');
+});
+
+test('a row too long to fit shows 12 s around the playhead, kept inside the row', () => {
+  const long: TranscriptRow[] = [{ kind: 'phrase', start: 10, end: 70, words: [word('so', 10, 10.4)], inBand: null }];
+  assert.deepEqual(V.fitView(long, 40, 340), { start: 34, end: 46 });
+  assert.deepEqual(V.fitView(long, 10, 340), { start: 9.5, end: 21.5 }, 'at its start the view begins at the pad');
+  assert.deepEqual(V.fitView(long, 70, 340), { start: 58.5, end: 70.5 }, 'at its end the view ends at the pad');
+});
+
+test('without rows the Phrase view is 12 s around the playhead', () => {
+  assert.deepEqual(V.fitView([], 60, 120), { start: 54, end: 66 });
 });
 
 test('the view keeps the playhead centred and clamps at both ends', () => {
@@ -47,6 +71,12 @@ test('phrases are numbered among the phrase rows; a no-words stretch has no numb
   assert.equal(V.phraseAt(rows, 230)?.index, 2, 'the no-words row between them takes no number');
   assert.equal(V.phraseAt(rows, 4), null);
   assert.equal(V.phraseAt(rows, 100), null);
+});
+
+test('a fitted caption names the row in view, numbered among the phrases', () => {
+  assert.equal(V.caption(rows, 230, { start: 226.5, end: 232.9 }, 340, clock, false, true), 'Phrase 2, 3:47 to 3:52');
+  assert.equal(V.caption(rows, 4, { start: 2.5, end: 6.5 }, 340, clock, false, true), 'No words, 0:03 to 0:06');
+  assert.equal(V.caption(rows, 100, { start: 226.5, end: 232.9 }, 340, clock, false, true), 'Phrase 2, 3:47 to 3:52', 'in a gap: the next phrase');
 });
 
 test('the caption names the phrase under the playhead, else the window, else the whole take', () => {

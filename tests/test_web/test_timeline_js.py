@@ -56,7 +56,8 @@ tr.viewStart = 0;
 tr.viewEnd = 100;
 assert.deepStrictEqual(tr._visibleBuckets(0.5, 4), { k0: 0, k1: 3 }, 'clamped to grid');
 
-// The view: Phrase is a 12 s span that follows the playhead; Full spans the whole recording.
+// The view: without transcript rows Phrase is a 12 s span that follows the playhead (with rows it
+// fits the row: timeline-fit.test.ts); Full spans the whole recording.
 tr.duration = 120;
 tr.cursorTime = 60;
 assert.strictEqual(tr.setZoomMode('phrase'), 'phrase');
@@ -74,9 +75,9 @@ assert.strictEqual(tr.setZoomMode('full'), 'full');
 assert.strictEqual(tr.viewStart, 0);
 assert.strictEqual(tr.viewEnd, 120, 'full spans the recording');
 // Zoom out and Zoom in step the span by 1.5 from wherever it is; Full shows pressed only at
-// the whole take.
+// the whole take, and Phrase stops showing pressed so it can be pressed to fit again.
 tr.setZoomMode('phrase');
-assert.strictEqual(tr.zoomBy(1), 'phrase');
+assert.strictEqual(tr.zoomBy(1), null);
 assert.strictEqual(tr.viewEnd - tr.viewStart, 8, 'Zoom in narrows 12 s to 8 s');
 tr.zoomBy(-1); tr.zoomBy(-1);
 assert.strictEqual(tr.viewEnd - tr.viewStart, 18, 'Zoom out widens back past 12 s to 18 s');

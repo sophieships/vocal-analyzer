@@ -206,11 +206,12 @@ assert.deepStrictEqual(blockTexts, ['No words']);
 assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole take, 1:00');
 trBlocks.setZoomMode('phrase');
 assert.deepStrictEqual(blockViews[blockViews.length - 1],
-  { zoom: 'phrase', view: { start: 29, end: 41 }, caption: 'Phrase 2, 0:30 to 0:40' },
-  'at Phrase the caption names the phrase under the playhead');
+  { zoom: 'phrase', view: { start: 29.5, end: 40.5 }, caption: 'Phrase 2, 0:30 to 0:40' },
+  'at Phrase the view fits the phrase under the playhead and the caption names it');
 trBlocks.setCursorTime(16);
-assert.strictEqual(blockViews[blockViews.length - 1].caption, '0:10 to 0:22',
-  'between phrases the caption names the window');
+assert.deepStrictEqual(blockViews[blockViews.length - 1],
+  { zoom: 'phrase', view: { start: 13.5, end: 20.5 }, caption: 'No words, 0:14 to 0:20' },
+  'in a stretch without words the view fits it and the caption names it');
 
 console.log('OK');
 """
