@@ -58,3 +58,15 @@ test('on a phone the play bar reads the time of the total, and the timeline dock
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(timeline).toBeHidden();
 });
+
+test('the Everything measured card shares the reading column\'s edges with the transcript', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 763 }]) {
+    await page.setViewportSize(viewport);
+    const card = page.getByRole('region', { name: 'Everything measured' });
+    await expect(card).toBeVisible();
+    const [measured, transcript] = await Promise.all([card.boundingBox(), page.locator('#transcript-card').boundingBox()]);
+    expect([Math.round(measured.x), Math.round(measured.x + measured.width)])
+      .toEqual([Math.round(transcript.x), Math.round(transcript.x + transcript.width)]);
+  }
+});

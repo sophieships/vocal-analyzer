@@ -380,17 +380,8 @@
        chart or bay, which at large text sizes is wider than a phone. */
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
-    width: 100%;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 1.5rem;
-  }
-  /* Below 14rem across (a 375px phone from ~140% text) the metric bays and vowel charts keep
-     only the page's own gutter, as the report's blocks above them do. */
-  @container studio-main (max-width: 14rem) {
-    .main-content {
-      padding-inline: 0;
-    }
+    /* The reading column's own edges, as the transcript, timeline and player above it have. */
+    padding-block: 1.5rem;
   }
   .vowel-charts-grid {
     display: grid;
