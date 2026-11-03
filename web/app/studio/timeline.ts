@@ -183,7 +183,8 @@ export class TimelineRenderer {
 
   _updateView() {
     const fitted = this.phrase && !this.compact;
-    const view = fitted ? V.fitView(this.rows, this.cursorTime, this.duration) : V.viewFor(this.cursorTime, this.span, this.duration);
+    const centre = this.compact && this.phrase ? V.compactCentre(this.rows, this.cursorTime, this.span) : this.cursorTime;
+    const view = fitted ? V.fitView(this.rows, this.cursorTime, this.duration) : V.viewFor(centre, this.span, this.duration);
     this.viewStart = view.start;
     this.viewEnd = view.end;
     // A fitted view's length changes from row to row; the contour grid follows it.

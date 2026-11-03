@@ -66,6 +66,18 @@ test('the view keeps the playhead centred and clamps at both ends', () => {
   assert.deepEqual(V.viewFor(0, 12, 0), { start: 0, end: 0 });
 });
 
+test('the phone\'s window shows a take that opens on silence from its first row, then follows the playhead', () => {
+  const late: TranscriptRow[] = [{ kind: 'no-words', start: 30, end: 48, words: [], inBand: null }, rows[2]];
+  // Before the first row: the window 29.5-33.5 s, the row's start half a second in.
+  assert.equal(V.compactCentre(late, 0, 4), 31.5);
+  assert.deepEqual(V.viewFor(V.compactCentre(late, 0, 4), 4, 340), { start: 29.5, end: 33.5 });
+  assert.equal(V.compactCentre(late, 31, 4), 31.5);
+  // From 31.5 s on, the playhead is the centre.
+  assert.equal(V.compactCentre(late, 32, 4), 32);
+  assert.equal(V.compactCentre(late, 230, 4), 230);
+  assert.equal(V.compactCentre([], 0, 4), 0);
+});
+
 test('phrases are numbered among the phrase rows; a no-words stretch has no number', () => {
   assert.equal(V.phraseAt(rows, 1.5)?.index, 1);
   assert.equal(V.phraseAt(rows, 230)?.index, 2, 'the no-words row between them takes no number');

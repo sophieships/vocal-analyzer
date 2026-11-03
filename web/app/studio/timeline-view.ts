@@ -53,6 +53,16 @@ export function viewFor(cursor: number, span: number, duration: number): View {
 }
 
 /**
+ * The time the phone's Phrase window centres on: the playhead, except before the first row, where
+ * the window holds the row's start FIT_PAD_SECONDS inside its left edge, so a take that opens on
+ * silence shows its first sound. The window moves with the playhead once it reaches that centre.
+ */
+export function compactCentre(rows: readonly TranscriptRow[], time: number, span: number) {
+  const first = rows[0];
+  return first ? Math.max(time, first.start + span / 2 - FIT_PAD_SECONDS) : time;
+}
+
+/**
  * The row Phrase shows for the playhead at `time`: the row under it; just past a row's end, within
  * its pad, that row still; in a gap, the next row, so the phrase about to be heard is in view; after
  * the last row, the last. Null without rows.
