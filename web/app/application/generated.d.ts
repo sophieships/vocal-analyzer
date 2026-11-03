@@ -187,6 +187,7 @@ export type End3 = number;
 export type Start3 = number;
 export type NonSpeechSpans = NonSpeechSpan[];
 export type End4 = number;
+export type Probability = number | null;
 export type Start4 = number;
 export type Text1 = string;
 export type Segments = TranscriptSegment[];
@@ -2007,13 +2008,17 @@ export interface NonSpeechSpan {
  *
  * This is the engine-level Whisper output. It is expected to grow
  * over time as more Whisper metadata becomes useful (no_speech_prob,
- * language detection, per-word confidence, etc.). The render-safe
+ * language detection, etc.). ``probability`` is Whisper's confidence in
+ * the word, 0..1, to the thousandth; it is None for a word Whisper did not
+ * give (an aligner's or the person's) and for transcripts stored before
+ * Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
  * counterpart used by the Canvas timeline lives in
  * ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
  * stays narrower so the frontend payload shape is stable.
  */
 export interface TranscriptSegment {
   end: End4;
+  probability?: Probability;
   start: Start4;
   text: Text1;
 }

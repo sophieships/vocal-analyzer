@@ -76,15 +76,17 @@ def _require_word_value(word: Mapping[str, Any], key: str) -> Any:
     return value
 
 
-def _optional_metric(segment: Mapping[str, Any], key: str) -> float | None:
-    value = segment.get(key)
+def _optional_metric(
+    payload: Mapping[str, Any], key: str, owner: str = "segment"
+) -> float | None:
+    value = payload.get(key)
     if value is None:
         return None
     try:
         return float(value)
     except (TypeError, ValueError) as e:
         raise TranscriptionPayloadError(
-            f"mlx-whisper segment has a non-numeric {key!r}."
+            f"mlx-whisper {owner} has a non-numeric {key!r}."
         ) from e
 
 
@@ -110,7 +112,14 @@ def _segment_from_payload(segment: object) -> WhisperSegment:
             raise TranscriptionPayloadError(
                 f"mlx-whisper word {text.strip()!r} has non-numeric start/end timing."
             ) from e
-        words.append(WhisperWord(text=text, start=start, end=end))
+        words.append(
+            WhisperWord(
+                text=text,
+                start=start,
+                end=end,
+                probability=_optional_metric(word, "probability", "word"),
+            )
+        )
     return WhisperSegment(
         words=words,
         compression_ratio=_optional_metric(segment, "compression_ratio"),

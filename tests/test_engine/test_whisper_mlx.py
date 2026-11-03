@@ -82,6 +82,53 @@ def test_transcribe_extracts_word_segments():
     )
 
 
+def test_a_words_probability_is_stored_only_when_mlx_reports_it():
+    payload = {
+        "text": " sure maybe",
+        "segments": [
+            {
+                "text": " sure maybe",
+                "words": [
+                    {"word": " sure", "start": 0.0, "end": 0.4, "probability": 0.42},
+                    {"word": " maybe", "start": 0.5, "end": 0.9},
+                ],
+            }
+        ],
+    }
+    mock_module = _make_mock_mlx_whisper(payload)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_mlx._require_mlx_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_mlx_whisper(Path("clip.wav"), "tiny")
+
+    assert [segment.probability for segment in result.segments] == [0.42, None]
+    assert result.to_dict()["segments"] == [
+        {"text": "sure", "start": 0.0, "end": 0.4, "probability": 0.42},
+        {"text": "maybe", "start": 0.5, "end": 0.9},
+    ]
+
+
+def test_a_non_numeric_word_probability_is_a_payload_error():
+    payload = {
+        "text": " hi",
+        "segments": [
+            {
+                "text": " hi",
+                "words": [{"word": " hi", "start": 0.0, "end": 0.2, "probability": "x"}],
+            }
+        ],
+    }
+    mock_module = _make_mock_mlx_whisper(payload)
+
+    with (
+        patch("vocal_analyzer.engine._whisper_mlx._require_mlx_whisper", return_value=mock_module),
+        pytest.raises(TranscriptionPayloadError, match="word has a non-numeric 'probability'"),
+    ):
+        transcribe_mlx_whisper(Path("clip.wav"), "tiny")
+
+
 def test_transcribe_handles_empty_words():
     payload = {"text": "", "segments": []}
     mock_module = _make_mock_mlx_whisper(payload)
