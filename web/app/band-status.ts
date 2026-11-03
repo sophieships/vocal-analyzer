@@ -127,6 +127,6 @@ export function bandStatusText(status: BandStatus, unit: string, approx?: boolea
 }
 
 /** Where a value sat against the band, without a distance: "inside your band", "under your band". */
-export function bandSideText(side: BandSide | null) {
+function bandSideText(side: BandSide | null) {
   return side ? side + " your band" : "inside your band";
 }

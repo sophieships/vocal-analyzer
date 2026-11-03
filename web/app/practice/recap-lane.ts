@@ -14,7 +14,7 @@ const PLOT_H = 100;
 const PX_PER_POINT = 2;
 
 /** How many of the trace's values sit inside, under and over the band. */
-export function bandSides(trace: ReadonlyArray<number | null>, band: L.Band) {
+function bandSides(trace: ReadonlyArray<number | null>, band: L.Band) {
   const sides = { inside: 0, under: 0, over: 0 };
   for (const value of trace) {
     if (value == null) continue;
@@ -73,7 +73,7 @@ const EDGE_CLEAR_PX = 90;
  * label right-aligned (practice-recap.css), so each sits half its width nearer its neighbour than the
  * step assumes; a neighbour within EDGE_CLEAR_PX of either is dropped.
  */
-export function axisTicks(audioS: number, width: number) {
+function axisTicks(audioS: number, width: number) {
   const ticks = timeTicks(0, audioS, width).map(tick => ({ at: tick.time / audioS, label: tick.label, end: tick.time / audioS > 0.95 }));
   const last = ticks[ticks.length - 1];
   return ticks.filter((tick, i) => {
