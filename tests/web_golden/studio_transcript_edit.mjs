@@ -1,8 +1,10 @@
-// jsdom harness for editing the reading's words: the transcript rows (web/app/studio/transcript-rows.ts)
-// driven by transcriptEdits (web/app/studio/transcript-edits.ts) with a fake store, re-analysis and
-// runtime download question, whose answers are `runtime`, one per pencil tap.
-// Each case mounts a fresh window and reports what the rows, the prompt and the fakes saw;
-// tests/test_web/test_studio_transcript_edit_dom.py asserts on the printed JSON.
+// jsdom harness for correcting the reading's words in place: the transcript rows
+// (web/app/studio/transcript-rows.ts, transcript-editing.ts) driven by transcriptEdits
+// (web/app/studio/transcript-edits.ts) with a fake store, re-analysis and runtime download
+// question, whose answers are `runtime`, one per question. A `coarse` mount answers
+// matchMedia('(pointer: coarse)') as a touch screen does. Each case mounts a fresh window and
+// reports what the rows and the fakes saw; tests/test_web/test_studio_transcript_edit_dom.py
+// asserts on the printed JSON.
 
 import { JSDOM } from "jsdom";
 
@@ -33,23 +35,25 @@ const STORED = {
   ],
 };
 
-function mount({ edited = null, runtime = [], putFails = false } = {}) {
+function mount({ edited = null, runtime = [], putFails = false, coarse = false } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><section id="card" hidden></section></body></html>',
     { url: "http://localhost/#recordings/s1", runScripts: "dangerously", pretendToBeVisual: true });
   const { window } = dom;
+  window.matchMedia = (query) => ({ matches: coarse && query === "(pointer: coarse)", media: query, addEventListener() {}, removeEventListener() {} });
   const script = window.document.createElement("script");
   script.textContent = bundle;
   window.document.body.appendChild(script);
   const card = window.document.getElementById("card");
   const rows = new window.editModule.TranscriptRows(card);
-  const seen = { puts: [], reruns: [], problems: [], asks: [], lanes: [] };
+  const seen = { puts: [], reanalyses: 0, problems: [], asks: 0, lanes: [], seeks: [] };
   // What the timeline's words lane is handed each time the rows render (playback.ts wires it).
   rows.onRows((shown) => seen.lanes.push(shown.flatMap((row) => row.words.map((word) => word.text)).join(" ")));
+  rows.onSeek((time, play) => seen.seeks.push([time, play]));
   const edits = window.editModule.transcriptEdits({
     rows,
-    // The download question, before the prompt: true where the runtime is installed.
+    // The download question: true where the runtime is installed.
     runtimeAgreed: async () => {
-      seen.asks.push(sheetTitle(window));
+      seen.asks += 1;
       return runtime.length ? runtime.shift() : true;
     },
     put: async (id, words) => {
@@ -57,7 +61,7 @@ function mount({ edited = null, runtime = [], putFails = false } = {}) {
       if (putFails) throw new Error("Server unavailable");
       return STORED;
     },
-    rerun: (id) => seen.reruns.push(id),
+    reanalyze: () => { seen.reanalyses += 1; },
     problem: (title) => seen.problems.push(title),
   });
   edits.open("s1", edited);
@@ -66,35 +70,45 @@ function mount({ edited = null, runtime = [], putFails = false } = {}) {
 }
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const press = (window, node, key) => node.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
-const pencils = (card) => [...card.querySelectorAll(".va-trow__edit")];
-const sheetTitle = (window) => window.document.querySelector(".va-confirm .va-sheet__title")?.textContent ?? null;
-function sheetButton(window, label) {
-  return [...window.document.querySelectorAll(".va-confirm button")].find((b) => b.textContent === label);
+const input = (card) => card.querySelector(".va-trow__input");
+const control = (card, label) => [...card.querySelectorAll(".va-section-header__controls button")].find((b) => b.textContent === label);
+const wordNode = (card, text) => [...card.querySelectorAll(".va-trow__word")].find((w) => w.textContent === text);
+
+// A press on `node` by `pointer`; the browser's caret lands `offset` characters into the word.
+async function pressAt(window, node, { pointer = "mouse", offset = null } = {}) {
+  const doc = window.document;
+  doc.caretRangeFromPoint = offset === null ? undefined : () => {
+    const range = doc.createRange();
+    range.setStart(node.firstChild, offset);
+    return range;
+  };
+  const down = new window.MouseEvent("pointerdown", { bubbles: true, cancelable: true });
+  Object.defineProperty(down, "pointerType", { value: pointer });
+  node.dispatchEvent(down);
+  node.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  await settle();
+}
+
+function focused(window) {
+  const node = window.document.activeElement;
+  if (!node || node === window.document.body) return null;
+  return node.className + (node.dataset?.start ? "@" + node.dataset.start : "");
 }
 
 function describe(card) {
   return {
     caption: card.querySelector(".va-caption")?.textContent ?? null,
+    controls: [...card.querySelectorAll(".va-section-header__controls button")].filter((b) => !b.hidden).map((b) => b.textContent),
+    editing: card.hasAttribute("data-editing"),
     rows: [...card.querySelectorAll(".va-trow")].map((row) => ({
       text: row.querySelector(".va-trow__words")?.textContent ?? null,
       input: row.querySelector(".va-trow__input")?.value ?? null,
-      was: row.querySelector(".va-trow__was")?.textContent ?? null,
-      chip: row.querySelector(".va-chip")?.textContent ?? null,
-      swap: row.querySelector(".va-trow__swap")?.textContent ?? null,
-      pencil: row.querySelector(".va-trow__edit")?.getAttribute("aria-label") ?? null,
+      changed: [...row.querySelectorAll(".va-trow__word.is-changed")].map((word) => word.textContent),
+      tabindex: row.querySelector(".va-trow__words")?.getAttribute("tabindex") ?? null,
     })),
   };
-}
-
-// Opens row `index` and answers the prompt with `answer` when it shows.
-async function openRow(window, card, index, answer = "Keep as text") {
-  pencils(card)[index].click();
-  await settle();
-  const prompted = sheetTitle(window);
-  if (prompted) sheetButton(window, answer).click();
-  await settle();
-  return prompted;
 }
 
 const cases = {
@@ -102,130 +116,159 @@ const cases = {
     const { card } = mount();
     return describe(card);
   },
-  async runtimeDeclined() {
-    // "Not now" on the download, then "Download and continue" on the next tap.
-    const { window, card, seen } = mount({ runtime: [false, true] });
-    const declined = await openRow(window, card, 0);
-    const closed = { input: card.querySelector(".va-trow__input")?.value ?? null, pencils: pencils(card).length };
-    const prompt = await openRow(window, card, 0);
-    return { declined, closed, prompt, asks: seen.asks, puts: seen.puts.length, input: card.querySelector(".va-trow__input")?.value ?? null };
-  },
-  async editOpens() {
-    const { window, card } = mount();
-    const prompt = await openRow(window, card, 0);
-    return { prompt, ...describe(card), focused: window.document.activeElement?.className ?? null };
-  },
-  async enterCommits() {
+  async clickPlacesCaret() {
     const { window, card, seen } = mount();
-    await openRow(window, card, 0);
-    const input = card.querySelector(".va-trow__input");
-    input.value = "Hello there";
-    press(window, input, "Enter");
+    await pressAt(window, wordNode(card, "there"), { offset: 2 });
+    return { seeks: seen.seeks, asks: seen.asks, caret: input(card).selectionStart, focused: focused(window), ...describe(card) };
+  },
+  async enterSavesAndMovesOn() {
+    const { window, card, seen } = mount();
+    await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+    input(card).value = "Hello there";
+    press(window, input(card), "Enter");
+    const moved = { focused: focused(window), caret: input(card).selectionStart, ...describe(card) };
     await settle();
-    return { puts: seen.puts, reruns: seen.reruns, lanes: [seen.lanes[0], seen.lanes.at(-1)], ...describe(card) };
-  },
-  async noWordsRowCommits() {
-    const { window, card, seen } = mount();
-    await openRow(window, card, 1);
-    card.querySelector(".va-trow__input").value = "la la";
-    press(window, card.querySelector(".va-trow__input"), "Enter");
+    const landed = describe(card);
+    press(window, input(card), "Escape");
     await settle();
-    return { words: seen.puts[0].words };
+    return { puts: seen.puts, moved, landed, left: { focused: focused(window), ...describe(card) }, lanes: [seen.lanes[0], seen.lanes.at(-1)] };
   },
-  async escapeRestores() {
+  async noWordsRowTyped() {
     const { window, card, seen } = mount();
-    await openRow(window, card, 0);
-    const input = card.querySelector(".va-trow__input");
-    input.value = "Goodbye";
-    press(window, input, "Escape");
+    await pressAt(window, card.querySelectorAll(".va-trow__words")[1]);
+    const opened = input(card).value;
+    input(card).value = "la la";
+    press(window, input(card), "Enter");
+    await settle();
+    return { opened, words: seen.puts[0].words, next: input(card)?.value ?? null };
+  },
+  async escapeSaves() {
+    const { window, card, seen } = mount();
+    await pressAt(window, wordNode(card, "Moon."), { offset: 1 });
+    input(card).value = "Noon.";
+    press(window, input(card), "Escape");
+    const focusAfter = focused(window);
+    await settle();
+    return { puts: seen.puts.map((put) => put.words.map((word) => word.text)), focused: focusAfter, input: input(card)?.value ?? null };
+  },
+  async unchangedSavesNothing() {
+    const { window, card, seen } = mount();
+    await pressAt(window, wordNode(card, "Hi"), { offset: 0 });
+    press(window, input(card), "Escape");
     await settle();
     return { puts: seen.puts.length, ...describe(card) };
   },
-  async promptOnce() {
-    const { window, card } = mount();
-    const first = await openRow(window, card, 0);
-    press(window, card.querySelector(".va-trow__input"), "Escape");
-    const second = await openRow(window, card, 2);
-    return { first, second };
+  async runtimeDeclined() {
+    const { window, card, seen } = mount({ runtime: [false, true] });
+    await pressAt(window, wordNode(card, "Hi"), { offset: 1 });
+    const declined = input(card)?.value ?? null;
+    await pressAt(window, wordNode(card, "Hi"), { offset: 1 });
+    const opened = input(card)?.value ?? null;
+    press(window, input(card), "Escape");
+    await pressAt(window, wordNode(card, "Moon."), { offset: 1 });
+    return { declined, opened, asks: seen.asks, puts: seen.puts.length };
   },
-  async acceptedRerunsWhenLeaving() {
-    const { window, card, seen, edits } = mount();
-    await openRow(window, card, 0, "Re-analyze when I'm done");
-    const input = card.querySelector(".va-trow__input");
-    input.value = "Hello there";
-    press(window, input, "Enter");
+  async failedSave() {
+    const { window, card, seen } = mount({ putFails: true });
+    await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+    input(card).value = "Hello there";
+    press(window, input(card), "Escape");
     await settle();
-    const afterDone = [...seen.reruns];
-    await openRow(window, card, 2);
-    card.querySelector(".va-trow__input").value = "Moon!";
-    press(window, card.querySelector(".va-trow__input"), "Enter");
+    const after = describe(card);
+    await pressAt(window, wordNode(card, "Moon."), { offset: 1 });
+    input(card).value = "Noon.";
+    press(window, input(card), "Escape");
     await settle();
-    const afterSecondDone = [...seen.reruns];
-    edits.leave();
-    await settle();
-    return { afterDone, afterSecondDone, puts: seen.puts.length, reruns: seen.reruns };
+    return { problems: seen.problems, after, puts: seen.puts.map((put) => put.words.map((word) => word.text)) };
   },
-  async acceptedThenCancelled() {
-    const { window, card, seen, edits } = mount();
-    await openRow(window, card, 0, "Re-analyze when I'm done");
-    press(window, card.querySelector(".va-trow__input"), "Escape");
-    edits.leave();
-    await settle();
-    return { reruns: seen.reruns };
+  async storedEdit() {
+    const { window, card, seen } = mount({ edited: STORED });
+    const before = describe(card);
+    control(card, "Show Whisper's words").click();
+    const whisper = describe(card);
+    await pressAt(window, wordNode(card, "Hi"), { offset: 1 });
+    const clicked = { seeks: seen.seeks, input: input(card)?.value ?? null };
+    control(card, "Show your words").click();
+    return { before, whisper, clicked, back: describe(card) };
   },
-  async reanalyzeSettles() {
+  async heardPopover() {
+    const { window, card, seen } = mount({ edited: STORED });
+    const heard = () => {
+      const pop = card.querySelector(".va-heard");
+      return pop ? { text: pop.querySelector(".va-heard__text").textContent, restore: !pop.querySelector("button").hidden } : null;
+    };
+    wordNode(card, "Hello").dispatchEvent(new window.MouseEvent("mouseover", { bubbles: true }));
+    const soon = heard();
+    await wait(300);
+    const hovered = heard();
+    wordNode(card, "Hello").dispatchEvent(new window.MouseEvent("mouseout", { bubbles: true, relatedTarget: card }));
+    await wait(250);
+    const away = heard();
+    wordNode(card, "Hello").focus();
+    const focusedWord = heard();
+    press(window, wordNode(card, "Hello"), "Escape");
+    const escaped = { heard: heard(), focused: focused(window) };
+    wordNode(card, "Hello").blur();
+    wordNode(card, "Hello").focus();
+    card.querySelector(".va-heard button").click();
+    await settle();
+    return { soon, hovered, away, focusedWord, escaped, restored: seen.puts.map((put) => put.words.map((word) => word.text)), focused: focused(window) };
+  },
+  async rerunButton() {
+    const consumed = mount({ edited: { ...STORED, consumed_by: { job_id: "j2", method_version: "1", at: "2026-10-31T10:00:00+00:00" } } });
+    const since = mount({ edited: { ...STORED, edited_at: "2026-10-31T11:00:00+00:00", consumed_by: { job_id: "j2", method_version: "1", at: "2026-10-31T10:00:00+00:00" } } });
+    control(since.card, "Re-analyze with your words").click();
+    return { consumed: describe(consumed.card).controls, since: describe(since.card).controls, reanalyses: since.seen.reanalyses };
+  },
+  async settleForReanalysis() {
     const { window, card, seen, edits } = mount();
-    await openRow(window, card, 0, "Re-analyze when I'm done");
-    card.querySelector(".va-trow__input").value = "Hello there";
+    await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+    input(card).value = "Hello there";
     const source = await edits.settle();
-    edits.leave();
-    await settle();
-    return { source, puts: seen.puts.length, reruns: seen.reruns, pencils: pencils(card).length, ...describe(card) };
+    return { source, puts: seen.puts.length, ...describe(card) };
   },
-  async reanalyzeFailedSave() {
+  async settleFailed() {
     const { window, card, edits } = mount({ putFails: true });
-    await openRow(window, card, 0);
-    card.querySelector(".va-trow__input").value = "Hello there";
-    return { source: await edits.settle(), input: card.querySelector(".va-trow__input")?.value ?? null };
+    await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+    input(card).value = "Hello there";
+    return { source: await edits.settle(), ...describe(card) };
+  },
+  async unchangedEdit() {
+    const { card, edits } = mount({ edited: { ...STORED, words: STORED.words.map((w, i) => ({ ...w, text: WHISPER[i].text, changed: false })) } });
+    return { controls: describe(card).controls, source: await edits.settle() };
   },
   async deletedWord() {
     // "there" deleted: no word is changed, and the row ends at "Hi".
     const { card } = mount({ edited: { ...STORED, words: [{ ...STORED.words[0], text: "Hi", changed: false }, STORED.words[2]] } });
     const before = describe(card);
-    card.querySelector(".va-trow__swap").click();
-    return { before, original: describe(card) };
+    control(card, "Show Whisper's words").click();
+    return { before, whisper: describe(card) };
   },
-  async leavingMidEdit() {
+  async leavingSaves() {
     const { window, card, seen, edits } = mount();
-    await openRow(window, card, 0, "Re-analyze when I'm done");
-    card.querySelector(".va-trow__input").value = "Hello there";
+    await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+    input(card).value = "Hello there";
     edits.leave();
     await settle();
-    return { puts: seen.puts.length, reruns: seen.reruns };
+    return { puts: seen.puts.map((put) => put.words.map((word) => word.text)), reanalyses: seen.reanalyses };
   },
-  async failedSaveKeepsRowOpen() {
-    const { window, card, seen } = mount({ putFails: true });
-    await openRow(window, card, 0);
-    card.querySelector(".va-trow__input").value = "Hello there";
-    press(window, card.querySelector(".va-trow__input"), "Enter");
-    await settle();
-    return { problems: seen.problems, ...describe(card) };
-  },
-  async storedEdit() {
-    const { window, card } = mount({ edited: STORED });
+  async touch() {
+    const { window, card, seen } = mount({ coarse: true });
     const before = describe(card);
-    card.querySelector(".va-trow__swap").click();
-    const original = describe(card);
-    card.querySelector(".va-trow__swap").click();
-    const back = describe(card);
-    await openRow(window, card, 0);
+    await pressAt(window, wordNode(card, "Hi"), { pointer: "touch", offset: 1 });
+    const tapped = { seeks: [...seen.seeks], input: input(card)?.value ?? null };
+    control(card, "Edit").click();
+    await settle();
     const editing = describe(card);
-    [...card.querySelectorAll(".va-trow__editor button")].find((b) => b.textContent === "Restore original").click();
-    return { before, original, back, editing, restored: card.querySelector(".va-trow__input").value };
-  },
-  async unchangedEdit() {
-    const { card, edits } = mount({ edited: { ...STORED, words: STORED.words.map((w, i) => ({ ...w, text: WHISPER[i].text, changed: false })) } });
-    return { chips: card.querySelectorAll(".va-chip").length, source: await edits.settle() };
+    await pressAt(window, wordNode(card, "there"), { pointer: "touch", offset: 1 });
+    const opened = { input: input(card)?.value ?? null, caret: input(card)?.selectionStart ?? null, seeks: seen.seeks.length };
+    input(card).value = "Hi where";
+    control(card, "Done").click();
+    await settle();
+    const done = describe(card);
+    await pressAt(window, wordNode(card, "Hello"), { pointer: "touch", offset: 1 });
+    const heard = card.querySelector(".va-heard .va-heard__text")?.textContent ?? null;
+    return { before, tapped, editing, opened, puts: seen.puts.map((put) => put.words.map((word) => word.text)), done, heard, seeks: seen.seeks };
   },
 };
 

@@ -2,31 +2,36 @@ import type { TypedWord } from '../application/operations';
 import type { TimedWord } from './transcript-rows-logic';
 
 /*
- * Editing the reading's words (TRANSCRIPT-EDITING.md): a row's box holds its words as
- * one line, Done sends the whole transcript with the row's words replaced, and "Show original"
- * and "Was:" read Whisper's words in the row's time span.
+ * Editing the reading's words (TRANSCRIPT-EDITING.md): a row being corrected holds its words as
+ * one line, saving sends the whole transcript with the corrected rows' words in place of their
+ * own, and "Whisper heard" and "Show Whisper's words" read Whisper's words in each row's reach.
  */
 
 interface Span { start: number; end: number }
+interface Edit { words: ReadonlyArray<{ changed: boolean }>; whisper_words: readonly unknown[] }
 
 /** The words typed into a row's box, split at whitespace. */
 export function typedWords(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
 
-/** Words as the line a row's box holds. */
+/** Words as the line a row being corrected holds. */
 export function lineOf(words: ReadonlyArray<{ text: string }>): string {
   return words.map(word => word.text).join(' ');
 }
 
 /**
- * The whole transcript as the PUT body: every row's words in order, the words typed into row
- * `index` in place of its own, each word carrying the span of its row. The server reads the span
- * only for words that replace none of Whisper's, such as words typed into a "No words" row.
+ * The whole transcript as the PUT body: every row's words in order, the words typed into a row of
+ * `typed` (by its index) in place of its own, each word carrying the span of its row. The server
+ * reads the span only for words that replace none of Whisper's, such as words typed into a
+ * "No words" row.
  */
-export function transcriptBody(rows: ReadonlyArray<Span & { words: ReadonlyArray<{ text: string }> }>, index: number, text: string): TypedWord[] {
-  return rows.flatMap((row, i) => (i === index ? typedWords(text) : row.words.map(word => word.text))
-    .map(word => ({ text: word, start: row.start, end: row.end })));
+export function transcriptBody(rows: ReadonlyArray<Span & { words: ReadonlyArray<{ text: string }> }>, typed: ReadonlyMap<number, string>): TypedWord[] {
+  return rows.flatMap((row, i) => {
+    const text = typed.get(i);
+    return (text === undefined ? row.words.map(word => word.text) : typedWords(text))
+      .map(word => ({ text: word, start: row.start, end: row.end }));
+  });
 }
 
 /**
@@ -49,7 +54,16 @@ export function originalWords(whisper: readonly TimedWord[], row: Span): TimedWo
 }
 
 /** True when the person's words differ from Whisper's: a word changed or added, or one deleted. */
-export function hasEdit(edited: { words: ReadonlyArray<{ changed: boolean }>; whisper_words: readonly unknown[] } | null | undefined): boolean {
+export function hasEdit(edited: Edit | null | undefined): boolean {
   if (!edited) return false;
   return edited.words.length !== edited.whisper_words.length || edited.words.some(word => word.changed);
+}
+
+/**
+ * True when the saved words differ from the ones the shown analysis used: changed since a
+ * re-analysis with the person's words, or, before one, different from Whisper's.
+ */
+export function analysisStale(edited: (Edit & { edited_at: string; consumed_by: { at: string } | null }) | null | undefined): boolean {
+  if (!edited) return false;
+  return edited.consumed_by ? Date.parse(edited.edited_at) > Date.parse(edited.consumed_by.at) : hasEdit(edited);
 }

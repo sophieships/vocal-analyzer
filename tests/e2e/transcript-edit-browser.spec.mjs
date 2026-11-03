@@ -1,7 +1,7 @@
 // Editing the reading's words in the browser build (TRANSCRIPT-EDITING.md), the counterpart of
 // transcript-edit-installed.spec.mjs: a recording restored from a backup opens once the runtime is
-// downloaded, a row's words are changed and kept as text, the row reads "Edited" after a reload,
-// and Re-analyze analyzes the recording with the edited words. The release's fixture runtime
+// downloaded, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
+// your words" analyzes the recording with the edited words. The release's fixture runtime
 // stands in for the runtime's Python (release-fixture.mjs, `analysis`): it times the words one for
 // one against Whisper's and returns SPEECH_REPORT with the words it was given as its transcript.
 // The flow does not depend on the engine, so it runs in Chromium only.
@@ -23,7 +23,7 @@ const storedSessions = page => page.evaluate(async () => {
   }
 });
 
-test('a row edited and kept as text reads Edited, and Re-analyze analyzes the edited words', async ({ page, browserName }) => {
+test('a corrected word stays underlined after a reload, and Re-analyze with your words analyzes it', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Editing the words works the same in every engine');
   test.setTimeout(120_000);
   const { dir } = await assembleRelease({ pyodide: true, analysis: SPEECH_REPORT });
@@ -35,26 +35,23 @@ test('a row edited and kept as text reads Edited, and Re-analyze analyzes the ed
     const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
     await agreeToRuntimeDownload(page, row);
 
-    await row.getByRole('button', { name: /^Edit words/ }).click();
-    const prompt = page.getByRole('dialog', { name: 'Use your words for the analysis?' });
-    await prompt.getByRole('button', { name: 'Keep as text' }).click();
-    await expect(prompt).toBeHidden();
-    const words = page.getByRole('textbox', { name: 'Words' });
+    await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
+    const words = page.getByRole('textbox', { name: /^Words/ });
     await expect(words).toHaveValue('Author of The Danger Trail, Philip Steels, etc.');
     await words.fill('Author of The Danger Trail, Philip Steele, etc.');
-    await words.press('Enter');
-    const edited = page.locator('.va-trow').filter({ hasText: 'Philip Steele,' });
-    await expect(edited.getByText('Edited', { exact: true })).toBeVisible();
-    await expect(page.locator('#transcript-card .va-caption')).toHaveText('1 phrase. You edited 1.');
+    await words.press('Escape');
+    const changed = page.locator('.va-trow__word.is-changed');
+    await expect(changed).toHaveText(['Steele,']);
+    await expect(page.locator('#transcript-card .va-caption')).toHaveText('1 phrase. You edited 1. Click a word to play from it or correct it.');
 
     // The edit is stored with the recording: it reads the same after a reload.
     await page.reload();
-    await expect(edited.getByText('Edited', { exact: true })).toBeVisible();
-    await expect(edited.getByRole('button', { name: 'Show original' })).toBeVisible();
+    await expect(changed).toHaveText(['Steele,']);
+    const card = page.locator('#transcript-card');
+    await expect(card.getByRole('button', { name: 'Show Whisper\'s words' })).toBeVisible();
 
-    const reanalyze = page.locator('#reanalyze-btn');
-    await expect(reanalyze).toHaveText('Re-analyze with your words');
-    await reanalyze.click();
+    await expect(page.locator('#reanalyze-btn')).toHaveText('Re-analyze');
+    await card.getByRole('button', { name: 'Re-analyze with your words' }).click();
     // The re-analysis replaces take-1 with a new recording analysed with the edited words, which
     // carries the edit marked as used by its job.
     await expect.poll(async () => (await storedSessions(page)).map(row => row.session.id)).not.toEqual(['take-1']);

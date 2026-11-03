@@ -1,28 +1,28 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { hasEdit, lineOf, originalWords, rowReaches, transcriptBody, typedWords } from '../../web/app/studio/transcript-edit-logic';
+import { analysisStale, hasEdit, lineOf, originalWords, rowReaches, transcriptBody, typedWords } from '../../web/app/studio/transcript-edit-logic';
 
 const word = (text: string, start: number, end: number) => ({ text, start, end });
 
-test('a row\'s box splits into words at any run of whitespace', () => {
+test('a row being corrected splits into words at any run of whitespace', () => {
   assert.deepEqual(typedWords('  When the\n sunlight\tstrikes  '), ['When', 'the', 'sunlight', 'strikes']);
   assert.deepEqual(typedWords('   '), []);
   assert.equal(lineOf([{ text: 'We' }, { text: 'will' }]), 'We will');
 });
 
-test('Done sends every row\'s words in order, the open row\'s typed words in place of its own, each with its row\'s span', () => {
+test('a save sends every row\'s words in order, the typed rows\' words in place of their own, each with its row\'s span', () => {
   const rows = [
     { start: 1, end: 2, words: [word('Why', 1, 1.4), word('not?', 1.5, 2)] },
     { start: 30, end: 48, words: [] },
     { start: 60, end: 61, words: [word('Moon.', 60, 61)] },
   ];
-  assert.deepEqual(transcriptBody(rows, 1, 'la la'), [
+  assert.deepEqual(transcriptBody(rows, new Map([[1, 'la la'], [2, 'Noon.']])), [
     { text: 'Why', start: 1, end: 2 }, { text: 'not?', start: 1, end: 2 },
     { text: 'la', start: 30, end: 48 }, { text: 'la', start: 30, end: 48 },
-    { text: 'Moon.', start: 60, end: 61 },
+    { text: 'Noon.', start: 60, end: 61 },
   ]);
   // An emptied row drops its words.
-  assert.deepEqual(transcriptBody(rows, 0, ''), [{ text: 'Moon.', start: 60, end: 61 }]);
+  assert.deepEqual(transcriptBody(rows, new Map([[0, '']])), [{ text: 'Moon.', start: 60, end: 61 }]);
 });
 
 test('Whisper\'s words in a row are the ones whose middle falls inside the row\'s span', () => {
@@ -47,4 +47,18 @@ test('a row reaches from the middle of the gap before it to the middle of the ga
   // "there" (1.5–1.9) deleted: the first row ends at 1.4, and the word's middle, 1.7, is still in its reach.
   const [first] = rowReaches([{ start: 1.0, end: 1.4 }, { start: 30.42, end: 47.98 }]);
   assert.deepEqual(originalWords([{ text: 'Hi', start: 1.0, end: 1.4 }, { text: 'there', start: 1.5, end: 1.9 }], first).map(w => w.text), ['Hi', 'there']);
+});
+
+test('the saved words differ from the analysis\'s until a re-analysis uses them, and again once edited after it', () => {
+  const whisper = [word('a', 0, 1), word('b', 1, 2)];
+  const changed = [{ changed: false }, { changed: true }];
+  const at = '2026-11-02T10:00:00+00:00';
+  // Before any re-analysis with them: stale once they differ from Whisper's.
+  assert.equal(analysisStale(null), false);
+  assert.equal(analysisStale({ whisper_words: whisper, words: [{ changed: false }, { changed: false }], edited_at: at, consumed_by: null }), false);
+  assert.equal(analysisStale({ whisper_words: whisper, words: changed, edited_at: at, consumed_by: null }), true);
+  // The re-analysis at 10:05 used the words saved at 10:00; a save at 10:07 is newer.
+  const consumed_by = { at: '2026-11-02T10:05:00+00:00' };
+  assert.equal(analysisStale({ whisper_words: whisper, words: changed, edited_at: at, consumed_by }), false);
+  assert.equal(analysisStale({ whisper_words: whisper, words: changed, edited_at: '2026-11-02T10:07:00+00:00', consumed_by }), true);
 });
