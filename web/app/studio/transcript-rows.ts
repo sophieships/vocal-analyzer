@@ -28,7 +28,7 @@ import * as T from './transcript-rows-logic';
  */
 
 /** Rows a phone shows before "Show all N rows". */
-export const PHONE_ROWS = 6;
+const PHONE_ROWS = 6;
 
 const EDITING_CAPTION = 'Editing. Change any word; it keeps its place in the recording.';
 

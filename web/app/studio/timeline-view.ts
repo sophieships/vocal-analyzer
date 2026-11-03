@@ -21,17 +21,17 @@ export interface View { start: number; end: number }
 /** The span around the playhead at Phrase when there are no rows to fit, and inside a row too long to fit. */
 export const PHRASE_SECONDS = 12;
 /** A fitted row's view reaches this far past each of its ends. */
-export const FIT_PAD_SECONDS = 0.5;
+const FIT_PAD_SECONDS = 0.5;
 /** A row longer than this, with its pads, is not fitted: the view is PHRASE_SECONDS around the playhead, inside the row. */
-export const FIT_MAX_SECONDS = 20;
+const FIT_MAX_SECONDS = 20;
 /** The narrowest span + reaches, and the Phrase span of a phone's docked timeline: about 95 px per second there. */
 export const MIN_SPAN_SECONDS = 4;
 /** One − or + press widens or narrows the span by this factor. */
-export const ZOOM_STEP = 1.5;
+const ZOOM_STEP = 1.5;
 /** At this many px per second and above the words lane shows words; below it, one block per phrase. */
 export const WORDS_PX_PER_SECOND = 40;
 /** The cursor readout reads a contour frame within this many seconds of the cursor. */
-export const READ_WINDOW_SECONDS = 0.1;
+const READ_WINDOW_SECONDS = 0.1;
 
 /** The span the Phrase or Full shortcut sets for a recording of `duration` seconds; `compact` is the phone's docked timeline. */
 export function spanFor(zoom: Zoom, duration: number, compact = false) {
@@ -100,7 +100,7 @@ export function phraseAt(rows: TranscriptRow[], time: number) {
 }
 
 /** The word under `time` among the rows, or null. */
-export function wordAt(rows: TranscriptRow[], time: number): RowWord | null {
+function wordAt(rows: TranscriptRow[], time: number): RowWord | null {
   for (const row of rows) {
     if (time < row.start) break;
     if (time > row.end) continue;

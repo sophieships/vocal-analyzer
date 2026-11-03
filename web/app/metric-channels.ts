@@ -8,11 +8,6 @@ import type { Contracts } from './application/contracts';
 interface ChannelReading {value: number | null | undefined; unit: string; digits: number; band: M.Range | null}
 export interface Channel {key: string; label: string; unit: string; digits: number; min: number; max: number; target?: string; band?: M.Range}
 
-export function fmt(value: number | null | undefined, digits?: number) {
-  if (value == null || isNaN(value)) return "—";
-  return Number(value).toFixed(digits == null ? 0 : digits);
-}
-
 // ── the standing / progress channels (canonical default per family) ──
 // Units, scales and digits for the headline metrics the server serves.
 export var CHANNEL_DISPLAY: Record<string, Channel> = {

@@ -48,7 +48,6 @@ export interface LiveFrame {
   /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
   atMs?: number;
 }
-export type LivePhase = 'idle' | 'armed' | 'live';
 export interface LiveGauge {
   root: HTMLElement; value: HTMLElement; pill: HTMLElement; plot: HTMLElement;
   domain(): Domain;

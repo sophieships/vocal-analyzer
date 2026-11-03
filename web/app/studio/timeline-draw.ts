@@ -10,10 +10,10 @@ import { STROKE, TL } from './timeline-palette';
 import type { RowWord, TranscriptRow } from './transcript-rows-logic';
 
 /** The canvas text face: the design system's sans (--va-font-sans). */
-export const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
+const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
 export const LABEL_FONT = '500 13px ' + FONT;
 export const AXIS_FONT = '12px ' + FONT;
-export const WORD_FONT = '14px ' + FONT;
+const WORD_FONT = '14px ' + FONT;
 /** The least space between two words in the words lane. */
 const WORD_GAP = 8;
 
