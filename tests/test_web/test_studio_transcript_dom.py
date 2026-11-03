@@ -48,10 +48,23 @@ def test_playback_marks_the_row_and_the_word_being_spoken(observed: dict[str, An
     assert case["after"] == {"playing": [], "current": []}
 
 
-def test_the_time_plays_from_the_phrase_and_a_word_from_itself(observed: dict[str, Any]) -> None:
+def test_the_time_plays_the_phrase_and_a_word_seeks_to_itself(observed: dict[str, Any]) -> None:
     case = observed["seeks"]
-    assert case["seeks"] == [30.42, 124.92]
+    assert case["seeks"] == [[30.42, True], [124.92, False]]
     assert case["label"] == "Play from 0:30"
+
+
+def test_up_and_down_in_the_list_move_to_the_phrase_before_or_after(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["steps"]
+    assert case["afterDown"] == {"seeks": [[30.42, False]], "focused": "0:30\u20130:48"}
+    assert case["afterUp"] == {
+        "seeks": [[30.42, False], [1, False]], "focused": "0:01\u20130:02",
+    }
+    # Past the last row nothing moves, and in a text box the arrows move the caret.
+    assert case["pastLast"] == 2
+    assert case["inText"] == 2
 
 
 def test_the_window_follows_the_spoken_line_until_the_person_scrolls(

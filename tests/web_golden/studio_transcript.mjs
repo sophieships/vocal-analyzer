@@ -108,11 +108,31 @@ const cases = {
     const { card, view } = mount();
     view.setData(REPORT);
     const seeks = [];
-    view.onSeek((time) => seeks.push(time));
+    view.onSeek((time, play) => seeks.push([time, play]));
     card.querySelectorAll(".va-trow__time")[1].click();
     [...card.querySelectorAll(".va-trow__word")].find((w) => w.textContent === "Moon.").click();
     card.querySelector(".va-trow__words--none").click();
     return { seeks, label: card.querySelectorAll(".va-trow__time")[1].getAttribute("aria-label") };
+  },
+  steps() {
+    const { window, card, view } = mount();
+    view.setData(REPORT);
+    const seeks = [];
+    view.onSeek((time, play) => seeks.push([time, play]));
+    const times = [...card.querySelectorAll(".va-trow__time")];
+    const press = (node, key) => node.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    const focused = () => window.document.activeElement.textContent;
+    times[0].focus();
+    press(times[0], "ArrowDown");
+    const afterDown = { seeks: [...seeks], focused: focused() };
+    press(window.document.activeElement, "ArrowUp");
+    const afterUp = { seeks: [...seeks], focused: focused() };
+    press(times[2], "ArrowDown");
+    const pastLast = seeks.length;
+    const box = window.document.createElement("textarea");
+    card.querySelector(".va-trow").appendChild(box);
+    press(box, "ArrowDown");
+    return { afterDown, afterUp, pastLast, inText: seeks.length };
   },
   following() {
     const { window, card, view } = mount();

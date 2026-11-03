@@ -6,7 +6,7 @@ import { sectionHeader } from '../components/section-header';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import * as E from './transcript-edit-logic';
-import { TranscriptFollow, type FollowBand } from './transcript-follow';
+import { TranscriptFollow, typing, type FollowBand } from './transcript-follow';
 import { spokenWord } from './transcript-follow-logic';
 import { rowEditor, type RowEditor } from './transcript-row-editor';
 import * as T from './transcript-rows-logic';
@@ -16,9 +16,10 @@ import * as T from './transcript-rows-logic';
  * Transcript row): the header with its count caption, then one row per phrase: its time range,
  * its share inside the pitch band over a small bar, and its words, the ones that sat mostly
  * outside the band in bold. A wordless voiced stretch is a "No words" row. During playback the
- * row and the word being spoken are marked and followed (transcript-follow.ts); the time plays
- * from the phrase, a word plays from itself. On a phone the rows flow in the page, the first
- * PHONE_ROWS at first, with "Show all N rows"; from 640 px the list scrolls on its own.
+ * row and the word being spoken are marked and followed (transcript-follow.ts); the time plays the
+ * phrase, a word seeks to itself, and with focus in the list ↑ and ↓ move to the phrase before or
+ * after. On a phone the rows flow in the page, the first PHONE_ROWS at first, with "Show all N
+ * rows"; from 640 px the list scrolls on its own.
  *
  * Editing the words (TRANSCRIPT-EDITING.md): with edit hooks every row has the pencil
  * "Edit words", which opens that row's words in a box; one row edits at a time. The rows read
@@ -52,7 +53,8 @@ export class TranscriptRows {
   _rows: RowView[] = [];
   _playing: RowView | null = null;
   _current: HTMLElement | null = null;
-  _seek: ((time: number) => void) | null = null;
+  // A press on a row's time (play: true) or a word, and ↑ or ↓.
+  _seek: ((time: number, play: boolean) => void) | null = null;
   _follow: TranscriptFollow;
   _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
@@ -76,8 +78,9 @@ export class TranscriptRows {
       const word = target.closest<HTMLElement>('.va-trow__word');
       const time = target.closest<HTMLElement>('.va-trow__time');
       const start = parseFloat((word ?? time)?.dataset.start ?? '');
-      if (!isNaN(start)) this._seek?.(start);
+      if (!isNaN(start)) this._seek?.(start, !word);
     });
+    host.addEventListener('keydown', event => this._step(event));
   }
 
   /** Whether the recording is playing: "Follow playback" shows only then. */
@@ -332,6 +335,21 @@ export class TranscriptRows {
     this._follow.track(view?.node ?? null, word ?? view?.node ?? null, view?.row.start ?? 0, follow);
   }
 
+  // ↑ and ↓ with focus in the list move to the phrase before or after the focused one, or the playing one.
+  _step(event: KeyboardEvent) {
+    const down = event.key === 'ArrowDown';
+    if ((!down && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    if (!this._list?.contains(target) || typing(target)) return;
+    event.preventDefault();
+    const from = this._rows.findIndex(view => view.node === target.closest('.va-trow'));
+    const index = from >= 0 ? from : this._playing ? this._rows.indexOf(this._playing) : -1;
+    const next = this._rows[down ? index + 1 : Math.max(0, index - 1)];
+    if (!next) return;
+    this._seek?.(next.row.start, false);
+    next.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
+  }
+
   // Binary search for the row spanning `time`; rows are sorted and do not overlap.
   _rowAt(time: number) {
     const rows = this._rows;
@@ -358,5 +376,6 @@ export class TranscriptRows {
     this._host.hidden = true;
   }
 
-  onSeek(fn: (time: number) => void) { this._seek = fn; }
+  /** Hears a seek from the rows: a word's or a row's start, `play` when the row's time was pressed. */
+  onSeek(fn: (time: number, play: boolean) => void) { this._seek = fn; }
 }

@@ -2,13 +2,14 @@
  * A Studio reading's playback (docs/design/redesign/STUDIO.md, Reading items 1, 4 and 5;
  * RECORDINGS-COMPONENTS.md, Timeline and Play bar): the Timeline section
  * (studio/timeline-section.ts, timeline.ts) and the Player under it (components/player.ts).
- * From 640 px the Player is the transport under the lanes, its scrub the recording's waveform;
+ * From 640 px the Player is the transport under the lanes, its scrub the recording's waveform, and
+ * the reading's has Loop phrase before the speed;
  * below that it is the 44 px play bar above the tab bar, and the Timeline docks above the play
  * bar while the transcript is on screen (studio/reading-unit.ts sets data-docked). The transcript
  * rows above them are in transcript-rows.css.
  */
 @layer components {
-  /* — Player: Play, the elapsed time, the scrub, the total and the speed — */
+  /* — Player: Play, the elapsed time, the scrub, the total, Loop phrase and the speed — */
   .va-player {
     display: grid;
     grid-template-columns: 44px auto minmax(0, 1fr) auto auto;
@@ -48,6 +49,29 @@
   .va-player__total {
     grid-area: total;
     color: var(--text-2);
+  }
+  .va-player:has(.va-player__loop) {
+    grid-template-columns: 44px auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "play now scrub total loop speed";
+  }
+  /* Loop phrase: an Icon button with the line edge, filled in text.1 while the loop is on. */
+  .va-player__loop {
+    grid-area: loop;
+    display: grid;
+    place-items: center;
+    width: var(--target-min);
+    height: var(--target-min);
+    padding: 0;
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    color: var(--text-1);
+    cursor: pointer;
+  }
+  .va-player__loop[aria-pressed="true"] {
+    border-color: var(--text-1);
+    background: var(--text-1);
+    color: var(--surface-0);
   }
   .va-player__speed {
     grid-area: speed;
@@ -109,6 +133,7 @@
     transform: translate(-50%, -50%);
   }
   .va-player__play:disabled,
+  .va-player__loop:disabled,
   .va-player__speed:disabled,
   .va-player__scrub[aria-disabled="true"] {
     opacity: 0.45;
@@ -118,6 +143,7 @@
     pointer-events: none;
   }
   .va-player__play:focus-visible,
+  .va-player__loop:focus-visible,
   .va-player__speed:focus-visible,
   .va-player__scrub:focus-visible {
     outline: none;
@@ -178,6 +204,17 @@
       height: 2px;
       border-radius: 0;
       background: var(--va-line);
+    }
+    .va-player:has(.va-player__loop) {
+      grid-template-columns: 44px auto auto auto minmax(0, 1fr) auto auto;
+      grid-template-areas: "play now of total . loop speed";
+    }
+    .va-player__loop {
+      border: 0;
+      background: none;
+    }
+    .va-player__loop[aria-pressed="true"] {
+      border-radius: var(--radius-pill);
     }
     .va-player__speed {
       min-width: var(--target-min);

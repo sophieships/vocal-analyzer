@@ -75,6 +75,18 @@ def test_transport_only_player_has_no_page_ids(observed: dict[str, Any]) -> None
     assert case["calls"] == ["toggle"]
 
 
+def test_loop_phrase_works_with_audio_and_rows_and_shows_when_it_is_on(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["loop"]
+    assert case["noAudio"] == {"disabled": True, "pressed": "false", "calls": []}
+    assert case["noRows"] == {"disabled": True, "pressed": "false", "calls": []}
+    assert case["on"] == {"disabled": False, "pressed": "true", "calls": ["loop"]}
+    assert case["label"] == "Loop phrase"
+    # Loop phrase sits between the scrub's total and the speed.
+    assert case["buttons"] == ["Play", "Loop phrase", "Playback speed 1\u00d7"]
+
+
 def test_zoom_opens_at_the_timeline_setting(observed: dict[str, Any]) -> None:
     case = observed["zoomFromSetting"]
     assert case["title"] == "Timeline"

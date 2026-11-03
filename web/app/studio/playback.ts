@@ -1,13 +1,14 @@
 /*
  * A reading's playback (STUDIO.md, Reading items 1, 4 and 5): the audio, the Player transport,
  * the timeline and the transcript rows kept to one time, the unit they form on screen
- * (reading-unit.ts) and the page's transport keys (transport-keys.ts). app.ts shows a report's
- * parts through show(), attaches a recording's audio and detaches it when the reading closes or
- * the audio is missing.
+ * (reading-unit.ts), Loop phrase (phrase-loop.ts) and the page's transport keys
+ * (transport-keys.ts). app.ts shows a report's parts through show(), attaches a recording's audio
+ * and detaches it when the reading closes or the audio is missing.
  */
 import {AudioController} from './audio';
 import {player} from '../components/player';
 import {clock} from '../recordings-format';
+import {phraseLoop} from './phrase-loop';
 import {bindReadingUnit} from './reading-unit';
 import {seekTimeFromKey} from './scrub-logic';
 import {bindTransportKeys} from './transport-keys';
@@ -41,8 +42,11 @@ export function createPlayback(hosts: PlaybackHosts) {
     },
     onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
     onSeek: seekTo,
+    onLoop() { loop.toggle(); },
     ids: true,
   });
+  let rows = false;
+  const loop = phraseLoop(audio, on => transport.setLoop(on, rows));
   hosts.player.appendChild(transport.root);
   const canvas = hosts.timeline.querySelector('canvas')!;
   const timeline = new TimelineRenderer(canvas);
@@ -60,25 +64,43 @@ export function createPlayback(hosts: PlaybackHosts) {
     setPlaying(false);
     hosts.problem('Couldn\'t play the recording', errorMessage(err));
   }
-  /** A seek the person made: the transcript follows again. */
+  function play() {
+    if (!audio.playing) audio.play().then(() => setPlaying(true), failed);
+  }
+  /** A seek the person made: the loop moves to the row there and the transcript follows again. */
   function seekTo(time: number) {
+    loop.seeking(time);
     audio.seek(time);
     timeline.setCursorTime(time);
     transcript.update(time, true);
     syncTime();
   }
   audio.onTimeUpdate(time => {
+    // Past the loop's end it seeks to its start, whose own update draws the new time.
+    if (loop.tick(time)) return;
     timeline.setCursorTime(time);
     transcript.update(time);
     syncTime();
   });
   audio.onEnded(() => {
+    if (loop.ended()) {
+      audio.play().catch(failed);
+      return;
+    }
     setPlaying(false);
     syncTime();
   });
   timeline.onSeek(seekTo);
-  transcript.onSeek(seekTo);
-  transcript.onRows(rows => timeline.setRows(rows));
+  transcript.onSeek((time, andPlay) => {
+    seekTo(time);
+    if (andPlay) play();
+  });
+  transcript.onRows(next => {
+    timeline.setRows(next);
+    rows = next.length > 0;
+    loop.setRows(next);
+    transport.setLoop(loop.range !== null, rows);
+  });
   transcript.setFollowBand(() => unit.followBand());
   bindTransportKeys(hosts.isActive, transport.toggle, audio, seekTo);
 
@@ -111,6 +133,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   }
   /** Hides the parts when the reading closes. */
   function hide() {
+    loop.off();
     hosts.player.classList.add('hidden');
     hosts.timeline.classList.add('hidden');
     transcript.clear();
@@ -119,6 +142,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   /** Stops and lets go of the recording's audio; the transport reads "No audio". */
   function detach() {
     audio.pause();
+    loop.off();
     artifact?.release();
     artifact = null;
     transport.setAudio(false);
@@ -127,6 +151,7 @@ export function createPlayback(hosts: PlaybackHosts) {
   /** Loads the recording's audio in place of the one before. A load that fails leaves nothing attached. */
   async function attach(next: AudioArtifact) {
     audio.pause();
+    loop.off();
     transcript.setPlaying(false);
     artifact?.release();
     artifact = next;

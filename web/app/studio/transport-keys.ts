@@ -1,7 +1,8 @@
 import type {AudioController} from './audio';
 
 // Space plays or pauses and the arrow keys seek 5 s within the recording while Studio shows,
-// except in form fields. A seek goes through the reading's seek, so the transcript follows.
+// except in form fields. A seek goes through the reading's seek, so the loop moves and the
+// transcript follows.
 export function bindTransportKeys(isActive: () => boolean, toggle: () => void,
   audio: Pick<AudioController, 'currentTime' | 'duration'>, seek: (time: number) => void) {
   document.addEventListener('keydown', (e) => {

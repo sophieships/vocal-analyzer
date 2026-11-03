@@ -152,6 +152,38 @@ const cases = {
       buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
     };
   },
+  loop() {
+    // The reading's transport with Loop phrase: usable with audio and rows, pressed while on.
+    const { doc, modules } = fresh();
+    const calls = [];
+    const ui = modules.player({
+      clock: (s) => Math.floor(s / 60) + ":" + String(Math.round(s) % 60).padStart(2, "0"),
+      keyTime: () => null,
+      onToggle: () => calls.push("toggle"),
+      onSpeed: () => calls.push("speed"),
+      onSeek: (s) => calls.push("seek " + s),
+      onLoop: () => calls.push("loop"),
+      ids: true,
+    });
+    doc.body.appendChild(ui.root);
+    const button = ui.root.querySelector("#loop-btn");
+    const state = () => ({ disabled: button.disabled, pressed: button.getAttribute("aria-pressed") });
+    ui.setLoop(false, true);
+    button.click();
+    const noAudio = { ...state(), calls: [...calls] };
+    ui.setAudio(true);
+    ui.setLoop(false, false);
+    button.click();
+    const noRows = { ...state(), calls: [...calls] };
+    ui.setLoop(false, true);
+    button.click();
+    ui.setLoop(true, true);
+    return {
+      noAudio, noRows, on: { ...state(), calls },
+      label: button.getAttribute("aria-label"),
+      buttons: [...ui.root.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") || b.textContent),
+    };
+  },
   zoomFromSetting() {
     const { doc, modules } = fresh();
     modules.prefs.get = () => ({ display: { default_timeline_zoom: "full" } });
