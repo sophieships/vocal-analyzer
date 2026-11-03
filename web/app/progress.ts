@@ -118,4 +118,3 @@ queueMicrotask(() => { if (isActive()) activate(); });
 P.subscribe(() => { if (isActive() && state.ready) render(); });
 uploadQueue.subscribe(event => { if (event.type === 'done' && isActive()) void load(); });
 
-export const progress = { activate, reload: load };
