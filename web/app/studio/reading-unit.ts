@@ -3,11 +3,16 @@
  * numbers). From 640 px the transcript window, the timeline and the transport under it are sized
  * together to one window height. On a phone the timeline docks above the play bar while the
  * transcript is in the top half of the screen (brief answer 2), so the first screen keeps the
- * name, the headline and the three numbers.
+ * name, the headline and the three numbers; while it is docked the page follows playback in the
+ * band between the header and the docked timeline (followBand).
  */
 import { phoneLayout } from '../phone-layout';
 import { PHONE_LANES, ROWS, unitLayout } from './reading-unit-logic';
 import type { TimelineRenderer } from './timeline';
+import type { FollowBand } from './transcript-follow';
+
+/** The phone's header (tokens.css, --header-h-phone). */
+const HEADER_PX = 56;
 
 export interface UnitParts {
   transcript: HTMLElement;
@@ -56,7 +61,7 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   // Docked while the transcript reaches into the band from under the header to the middle of the
   // screen; the docked timeline covers the lower half, which the transcript scrolls up out of.
   const observer = typeof IntersectionObserver === 'function'
-    ? new IntersectionObserver(entries => setDocked(entries[entries.length - 1].isIntersecting), { rootMargin: '-56px 0px -50% 0px' })
+    ? new IntersectionObserver(entries => setDocked(entries[entries.length - 1].isIntersecting), { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
     : null;
   observer?.observe(parts.transcript);
 
@@ -68,5 +73,12 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
   });
   phoneLayout?.addEventListener('change', fit);
 
-  return { fit };
+  /** On a phone with the timeline docked and drawn, the band from under the header to the timeline's top; null otherwise. */
+  function followBand(): FollowBand | null {
+    if (!phone() || !parts.timeline.hasAttribute('data-docked')) return null;
+    const dock = parts.timeline.getBoundingClientRect();
+    return dock.height > 0 ? { top: HEADER_PX, bottom: dock.top } : null;
+  }
+
+  return { fit, followBand };
 }
