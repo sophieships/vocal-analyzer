@@ -261,13 +261,27 @@
     .va-trow__input {
       grid-area: words;
     }
-    /* Touch editing keeps the header, with Done, under the app's header. */
+    /* Touch editing keeps the header under the app's header as one bar across the screen: the
+       title with Done beside it, no caption, an edge below. */
     .va-transcript[data-editing] > .va-section-header {
       position: sticky;
       top: var(--header-h-phone);
       z-index: 4;
-      padding-block: var(--space-2);
+      align-items: center;
+      margin-inline: calc(-1 * var(--gutter));
+      padding: var(--space-2) var(--gutter);
       background: var(--surface-0);
+      box-shadow: 0 1px 0 var(--va-line);
+    }
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__text {
+      flex: 1 1 auto;
+    }
+    .va-transcript[data-editing] > .va-section-header .va-caption {
+      display: none;
+    }
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__controls {
+      flex: 0 1 auto;
+      justify-content: flex-end;
     }
     /* The open row needs the room the docked timeline would cover. */
     :root:has(.va-trow.is-editing) .va-timeline[data-docked],

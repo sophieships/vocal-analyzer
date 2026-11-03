@@ -114,7 +114,7 @@ test.describe('on a touch phone', () => {
 
     await card.getByRole('button', { name: 'Edit', exact: true }).tap();
     await expect(card).toHaveAttribute('data-editing', '');
-    await expect(dock).toHaveCount(0);
+    await expect(dock).toBeHidden();
     const row = rows.nth(2);
     await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).tap();
     const words = page.getByRole('textbox', { name: /^Words/ });

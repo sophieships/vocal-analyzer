@@ -175,7 +175,8 @@ export class TranscriptEditing {
 
   /** The Transcript header's controls, as editing stands. */
   controls(): HTMLElement[] {
-    this._swap.hidden = !E.hasEdit(this._drawn);
+    // While touch editing the person types their own words, so Whisper's stay out of the way.
+    this._swap.hidden = !E.hasEdit(this._drawn) || this._touchEditing;
     this._swap.lastChild!.textContent = this._whisper ? 'Show your words' : 'Show Whisper\'s words';
     this._rerun.hidden = !this._hooks || !E.analysisStale(this._edited);
     this._toggle.hidden = !this._hooks || !coarse();
