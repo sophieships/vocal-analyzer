@@ -6,6 +6,7 @@
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, site } from './releases.mjs';
 import { hiddenUnderTabBar } from './phone-shell.mjs';
+import { setTextSize } from './phone-page.mjs';
 import { backupFile, restoreBackup, skipWithoutFileSystem } from './seed.mjs';
 
 let server;
@@ -172,7 +173,7 @@ for (const [width, height] of [[375, 667], [390, 844]]) {
       await expect(library(page).locator('.va-week__heading').filter({ hasNotText: /week/ }).first()).toBeVisible();
       const problems = [];
       for (const textSize of [100, 125, 200]) {
-        if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
+        if (textSize !== 100) await setTextSize(page, textSize);
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
         const overflow = await horizontalOverflow(page);
         if (overflow) problems.push(`${textSize}% text: the page scrolls ${overflow} px sideways`);

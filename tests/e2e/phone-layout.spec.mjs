@@ -4,7 +4,7 @@
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
-import { defineElementNames, pageProblems, placementProblems, unreachedControls } from './phone-page.mjs';
+import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
@@ -202,7 +202,7 @@ test.describe('phone layout of every route', () => {
             await defineElementNames(page);
             const problems = [];
             for (const textSize of route.textSizes) {
-              if (textSize !== 100) await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
+              if (textSize !== 100) await setTextSize(page, textSize);
               const at = `${textSize}% text:`;
               await scrollToTop(page, route.shell);
               for (const problem of await shellControlProblems(page)) problems.push(`${at} ${problem}`);
