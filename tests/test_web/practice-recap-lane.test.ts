@@ -45,11 +45,25 @@ test('a four-second take on 400 px marks every second, the last at the right end
   assert.deepEqual(spans.map(span => span.hasAttribute('data-end')), [false, false, false, false, true]);
 });
 
-test('a 5:40 take marks every 30 s on a 1034 px plot and every minute on a 358 px one', () => {
+test('an 8 s take on 1000 px drops the half-second next to each end-aligned label', () => {
+  // Half-second ticks fall 62.5 px apart. "0:00.0" is left-aligned and "0:08.0" right-aligned, so the
+  // ticks at 62.5 px from either end would sit half a label nearer them than 60 px; the ticks at
+  // 125 px from either end are the first ones kept.
+  const lane = recapLane(repeat(200, 80), band, 8, 1000)!;
+  assert.deepEqual(axisOf(lane), ['0:00.0', '0:01.0', '0:01.5', '0:02.0', '0:02.5', '0:03.0', '0:03.5', '0:04.0',
+    '0:04.5', '0:05.0', '0:05.5', '0:06.0', '0:06.5', '0:07.0', '0:08.0']);
+  const spans = [...lane.querySelectorAll<HTMLElement>('.va-recap__lane-axis span')];
+  assert.deepEqual([spans[0].style.left, spans[1].style.left, spans[13].style.left, spans[14].style.left], ['0%', '12.5%', '87.5%', '100%']);
+  assert.equal(spans[14].hasAttribute('data-end'), true);
+});
+
+test('a 5:40 take marks every 30 s on a 1034 px plot and every minute after the first on a 358 px one', () => {
   const trace = repeat(200, 3400);
+  // 1034 px: 30 s ticks 91.2 px apart, so the neighbours of "0:00" and the right-aligned "5:30" stay.
   assert.deepEqual(axisOf(recapLane(trace, band, 340, 1034)!),
     ['0:00', '0:30', '1:00', '1:30', '2:00', '2:30', '3:00', '3:30', '4:00', '4:30', '5:00', '5:30']);
-  assert.deepEqual(axisOf(recapLane(trace, band, 340, 358)!), ['0:00', '1:00', '2:00', '3:00', '4:00', '5:00']);
+  // 358 px: minute ticks 63.2 px apart; "1:00" sits under 90 px from the left-aligned "0:00".
+  assert.deepEqual(axisOf(recapLane(trace, band, 340, 358)!), ['0:00', '2:00', '3:00', '4:00', '5:00']);
 });
 
 test('a long trace thins to one point per 2 px, each the median of its run, a silent run a gap', () => {

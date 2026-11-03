@@ -64,6 +64,25 @@ export function laneDomain(values: number[], band: L.Band | null) {
   return { min: low - pad, max: high + pad };
 }
 
+/** Ticks closer than this to an end-aligned label are dropped: 60 px between label centres plus half a label at most 60 px wide. */
+const EDGE_CLEAR_PX = 90;
+
+/**
+ * The time axis under a `width`-pixel plot of `audioS` seconds: each tick's fraction of the width,
+ * its label and whether it is the right-aligned end label. The first label is left-aligned and an end
+ * label right-aligned (practice-recap.css), so each sits half its width nearer its neighbour than the
+ * step assumes; a neighbour within EDGE_CLEAR_PX of either is dropped.
+ */
+export function axisTicks(audioS: number, width: number) {
+  const ticks = timeTicks(0, audioS, width).map(tick => ({ at: tick.time / audioS, label: tick.label, end: tick.time / audioS > 0.95 }));
+  const last = ticks[ticks.length - 1];
+  return ticks.filter((tick, i) => {
+    if (i === 0 || tick === last) return true;
+    if (tick.at * width < EDGE_CLEAR_PX) return false;
+    return !(last?.end && (last.at - tick.at) * width < EDGE_CLEAR_PX);
+  });
+}
+
 const percent = (fraction: number) => Math.round(fraction * 10000) / 100 + '%';
 
 /**
@@ -86,10 +105,9 @@ export function recapLane(trace: ReadonlyArray<number | null>, band: L.Band | nu
   }
   svg.append(svgEl('path', { class: 'va-recap__lane-trace', d: L.tracePath(lanePoints(trace, width), min, max, width, PLOT_H) }));
   const axis = el('div', { class: 'va-recap__lane-axis', attrs: { 'aria-hidden': 'true' } });
-  for (const tick of timeTicks(0, audioS, width)) {
-    const at = tick.time / audioS;
-    const label = el('span', { style: 'left:' + percent(at), text: tick.label });
-    if (at > 0.95) label.setAttribute('data-end', '');
+  for (const tick of axisTicks(audioS, width)) {
+    const label = el('span', { style: 'left:' + percent(tick.at), text: tick.label });
+    if (tick.end) label.setAttribute('data-end', '');
     axis.append(label);
   }
   const sentence = laneSentence(trace, band);
