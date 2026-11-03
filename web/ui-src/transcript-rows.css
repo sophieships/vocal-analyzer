@@ -239,6 +239,30 @@
     .va-transcript__all {
       display: none;
     }
+    /* The header's controls sit together at the end of the title's line and the caption runs under
+       both, so the controls take no line of the reading's unit. */
+    .va-transcript > .va-section-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "title controls" "caption caption";
+      align-items: center;
+      gap: var(--space-1) var(--space-4);
+    }
+    .va-transcript > .va-section-header > .va-section-header__text {
+      display: contents;
+    }
+    .va-transcript > .va-section-header .va-section {
+      grid-area: title;
+    }
+    .va-transcript > .va-section-header .va-caption {
+      grid-area: caption;
+    }
+    .va-transcript > .va-section-header > .va-section-header__controls {
+      grid-area: controls;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
   }
   @media (max-width: 639px) {
     .va-trow {
