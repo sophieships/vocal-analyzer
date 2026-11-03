@@ -1,10 +1,11 @@
 """A recording's edited transcript: the stored shape and the word diff that times the words.
 
 The installed app and the browser version store one shape (``schema`` 1). ``whisper_words``
-keeps the words Whisper gave, for "Show original"; ``words`` holds the person's words, each
-timed by ``time_edited_words``; ``consumed_by`` names the re-analysis that ran with the words,
-or is null. Edits are newer than that analysis when ``edited_at`` is later than
-``consumed_by.at``.
+keeps the words Whisper gave, for "Show original", each with Whisper's ``probability`` (0..1)
+when the report it came from stored one; ``words`` holds the person's words, each timed by
+``time_edited_words`` and without a probability; ``consumed_by`` names the re-analysis that
+ran with the words, or is null. Edits are newer than that analysis when ``edited_at`` is later
+than ``consumed_by.at``.
 
 The timing rule: a word the person left as Whisper wrote it keeps Whisper's start and end and
 ``changed`` false. A run of changed words (replaced, inserted or deleted, found by a word-level
@@ -21,9 +22,9 @@ middle of the gap before the row to the middle of the gap after it, so a phrase 
 times keeps each saying's times. Forced alignment (#1236) will replace this rule.
 
 A save (``apply_transcript_edit``) times the person's words against the Whisper words of the
-recording's stored edit, or else of its report, and keeps the stored edit's ``consumed_by``.
-This module is in the browser runtime's bundle, so the installed route and the browser worker
-both save edits with this code.
+recording's stored edit, or else of its report (the client never sends them), and keeps the
+stored edit's ``consumed_by``. This module is in the browser runtime's bundle, so the installed
+route and the browser worker both save edits with this code.
 """
 
 from __future__ import annotations
@@ -37,7 +38,11 @@ from difflib import SequenceMatcher
 from itertools import pairwise
 from typing import Any, Literal
 
-from vocal_analyzer.models.transcription import TranscriptResult, TranscriptSegment
+from vocal_analyzer.models.transcription import (
+    TranscriptResult,
+    TranscriptSegment,
+    WordProbability,
+)
 
 EDITED_TRANSCRIPT_SCHEMA: Literal[1] = 1
 #: ``TranscriptResult.model_name`` of a transcript built from the person's words.
@@ -53,6 +58,13 @@ class TimedWord:
     text: str
     start: float
     end: float
+
+
+@dataclass(frozen=True)
+class WhisperTimedWord(TimedWord):
+    """One word Whisper gave; ``probability`` is Whisper's, or None when the report had none."""
+
+    probability: WordProbability | None = None
 
 
 @dataclass(frozen=True)
@@ -91,7 +103,7 @@ class EditedTranscript:
     """The stored edited transcript of one recording (see the module docstring)."""
 
     edited_at: str
-    whisper_words: tuple[TimedWord, ...]
+    whisper_words: tuple[WhisperTimedWord, ...]
     words: tuple[EditedWord, ...]
     consumed_by: TranscriptConsumer | None = None
     schema: Literal[1] = EDITED_TRANSCRIPT_SCHEMA
@@ -118,7 +130,7 @@ class EditedTranscript:
         return {
             "schema": self.schema,
             "edited_at": self.edited_at,
-            "whisper_words": [_timed_dict(word) for word in self.whisper_words],
+            "whisper_words": [_whisper_dict(word) for word in self.whisper_words],
             "words": [{**_timed_dict(word), "changed": word.changed} for word in self.words],
             "consumed_by": None
             if self.consumed_by is None
@@ -152,8 +164,7 @@ class EditedTranscript:
         return cls(
             edited_at=_text(data.get("edited_at"), "edited_at"),
             whisper_words=tuple(
-                _timed(item, "whisper_words")
-                for item in _items(data.get("whisper_words"), "whisper_words")
+                _whisper_word(item) for item in _items(data.get("whisper_words"), "whisper_words")
             ),
             words=tuple(words),
             consumed_by=consumer,
@@ -219,7 +230,7 @@ def _diff_keys(
 
 
 def edit_transcript(
-    whisper_words: Sequence[TimedWord],
+    whisper_words: Sequence[WhisperTimedWord],
     typed: Sequence[str | PlacedWord],
     *,
     edited_at: str,
@@ -240,8 +251,9 @@ def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
 
-def report_words(result: Mapping[str, Any] | None) -> tuple[TimedWord, ...]:
-    """The words a report carries: its transcript's, or its timeline's aligned words.
+def report_words(result: Mapping[str, Any] | None) -> tuple[WhisperTimedWord, ...]:
+    """The words a report carries: its transcript's, or its timeline's aligned words, each
+    with the ``probability`` the report stored for it (a timeline word has none).
 
     The same choice as the reading's rows (``web/app/studio/transcript-rows-logic.ts``).
     """
@@ -250,7 +262,9 @@ def report_words(result: Mapping[str, Any] | None) -> tuple[TimedWord, ...]:
         (report.get("timeline") or {}).get("word_segments") or []
     )
     return tuple(
-        TimedWord(word["text"], float(word["start"]), float(word["end"]))
+        WhisperTimedWord(
+            word["text"], float(word["start"]), float(word["end"]), _probability(word)
+        )
         for word in words
         if isinstance(word, dict)
         and isinstance(word.get("text"), str)
@@ -354,6 +368,28 @@ def _spread(texts: Sequence[str], start: float, end: float) -> list[EditedWord]:
 
 def _timed_dict(word: TimedWord) -> dict[str, Any]:
     return {"text": word.text, "start": word.start, "end": word.end}
+
+
+def _whisper_dict(word: WhisperTimedWord) -> dict[str, Any]:
+    data = _timed_dict(word)
+    if word.probability is not None:
+        data["probability"] = word.probability
+    return data
+
+
+def _probability(item: Mapping[str, Any]) -> float | None:
+    """A word's stored probability; None when it is absent or not a number in 0..1."""
+    value = item.get("probability")
+    if isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value <= 1:
+        return float(value)
+    return None
+
+
+def _whisper_word(item: Mapping[str, Any]) -> WhisperTimedWord:
+    word = _timed(item, "whisper_words")
+    if item.get("probability") is not None and _probability(item) is None:
+        raise ValueError("edited transcript whisper_words probability must be a number in 0..1")
+    return WhisperTimedWord(word.text, word.start, word.end, _probability(item))
 
 
 def _text(value: object, field: str) -> str:

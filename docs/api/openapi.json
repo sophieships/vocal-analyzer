@@ -658,7 +658,7 @@
           },
           "whisper_words": {
             "items": {
-              "$ref": "#/components/schemas/TimedWord"
+              "$ref": "#/components/schemas/WhisperTimedWord"
             },
             "title": "Whisper Words",
             "type": "array"
@@ -3160,30 +3160,6 @@
         "title": "TargetOverrideDTO",
         "type": "object"
       },
-      "TimedWord": {
-        "description": "One word and its time span in seconds.",
-        "properties": {
-          "end": {
-            "title": "End",
-            "type": "number"
-          },
-          "start": {
-            "title": "Start",
-            "type": "number"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "text",
-          "start",
-          "end"
-        ],
-        "title": "TimedWord",
-        "type": "object"
-      },
       "TranscriptConsumer": {
         "description": "The re-analysis that ran with the edited words: its method version, job and the time\nit took the words (ISO 8601 UTC).",
         "properties": {
@@ -3302,6 +3278,43 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "WhisperTimedWord": {
+        "description": "One word Whisper gave; ``probability`` is Whisper's, or None when the report had none.",
+        "properties": {
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "WhisperTimedWord",
         "type": "object"
       }
     }
@@ -5786,7 +5799,7 @@
     },
     "/api/v1/sessions/{session_id}/transcript": {
       "put": {
-        "description": "Replace a saved session's edited transcript with ``words`` and return what was stored.\n\nUnchanged words keep Whisper's timing and ignore hints; changed runs share the time of the\nWhisper words they replace by character count. A word typed into a \"No words\" row carries\nthat row's start and end; the reading may send its row's span on every word, and only\ninserted words (ones replacing no Whisper word) read it: they share the span by character\ncount, clamped to the gap between the Whisper words around them. When every word carries a\nspan, a word counts as unchanged only against a Whisper word in its row's reach, so a phrase\nsaid several times keeps each saying's times. Inserted words without a span take a\nzero-length span after the word before them. A recording without Whisper words\ntakes an edit whose every word carries a span. 404 for an unknown session; 422 for a\nmalformed body or span, a word with spaces, or a session with no Whisper words and an\nunplaced word.",
+        "description": "Replace a saved session's edited transcript with ``words`` and return what was stored.\n\nUnchanged words keep Whisper's timing and ignore hints; changed runs share the time of the\nWhisper words they replace by character count. A word typed into a \"No words\" row carries\nthat row's start and end; the reading may send its row's span on every word, and only\ninserted words (ones replacing no Whisper word) read it: they share the span by character\ncount, clamped to the gap between the Whisper words around them. When every word carries a\nspan, a word counts as unchanged only against a Whisper word in its row's reach, so a phrase\nsaid several times keeps each saying's times. Inserted words without a span take a\nzero-length span after the word before them. A recording without Whisper words\ntakes an edit whose every word carries a span. 404 for an unknown session; 422 for a\nmalformed body or span, a word with spaces, or a session with no Whisper words and an\nunplaced word. The body is the stored shape (``EditedTranscript.to_dict``), which leaves\nout a Whisper word's unknown probability.",
         "operationId": "put_session_transcript_api_v1_sessions__session_id__transcript_put",
         "parameters": [
           {

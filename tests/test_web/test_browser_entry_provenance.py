@@ -173,6 +173,25 @@ def test_the_edit_entry_diffs_against_the_previous_edits_whisper_words():
     assert edited["consumed_by"] == previous["consumed_by"]
 
 
+def test_the_edit_entry_keeps_whispers_probabilities():
+    report = {
+        "transcript": {
+            "segments": [
+                {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+                {"text": "world", "start": 0.6, "end": 1.0},
+            ]
+        }
+    }
+
+    edited = _edit(previous=None, result=report, words=[{"text": "hello"}, {"text": "word"}])
+
+    assert edited["whisper_words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    assert all("probability" not in word for word in edited["words"])
+
+
 @pytest.mark.parametrize(
     ("result", "words", "message"),
     [

@@ -2108,6 +2108,7 @@ export interface EditedTranscript {
   schema: 1;
   whisper_words: {
     end: number;
+    probability?: number;
     start: number;
     text: string;
   }[];

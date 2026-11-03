@@ -12,6 +12,7 @@ import asyncio
 import logging
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vocal_analyzer.models.edited_transcript import (
@@ -115,7 +116,7 @@ def _put_transcript_sync(session_id: str, typed: list[TypedWord]) -> EditedTrans
         404: {"model": ApiErrorEnvelope},
     },
 )
-async def put_session_transcript(session_id: str, edit: TranscriptEdit) -> EditedTranscript:
+async def put_session_transcript(session_id: str, edit: TranscriptEdit) -> JSONResponse:
     """Replace a saved session's edited transcript with ``words`` and return what was stored.
 
     Unchanged words keep Whisper's timing and ignore hints; changed runs share the time of the
@@ -128,6 +129,8 @@ async def put_session_transcript(session_id: str, edit: TranscriptEdit) -> Edite
     zero-length span after the word before them. A recording without Whisper words
     takes an edit whose every word carries a span. 404 for an unknown session; 422 for a
     malformed body or span, a word with spaces, or a session with no Whisper words and an
-    unplaced word.
+    unplaced word. The body is the stored shape (``EditedTranscript.to_dict``), which leaves
+    out a Whisper word's unknown probability.
     """
-    return await asyncio.to_thread(_put_transcript_sync, session_id, edit.words)
+    edited = await asyncio.to_thread(_put_transcript_sync, session_id, edit.words)
+    return JSONResponse(edited.to_dict())

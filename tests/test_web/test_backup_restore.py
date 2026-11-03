@@ -26,7 +26,7 @@ from tests.test_web.installed_backup_fixture import (
 )
 from tests.test_web.installed_backup_fixture import REPORT as BASE_REPORT
 from vocal_analyzer.config import persist_config_update
-from vocal_analyzer.models.edited_transcript import TimedWord, edit_transcript
+from vocal_analyzer.models.edited_transcript import WhisperTimedWord, edit_transcript
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import list_enrollments, save_enrollment
@@ -65,7 +65,7 @@ def _seed_other_computer(installed: InstalledData) -> None:
         store,
         "session2",
         edit_transcript(
-            [TimedWord("good", 0.0, 0.4), TimedWord("evening", 0.4, 1.0)],
+            [WhisperTimedWord("good", 0.0, 0.4), WhisperTimedWord("evening", 0.4, 1.0)],
             ["good", "night"],
             edited_at="2026-10-02T10:05:00+00:00",
         ),

@@ -102,6 +102,25 @@ test("a report's transcript words take Whisper's probability in 0..1 or none", (
       ApplicationError,
     );
 });
+test("an edited transcript's Whisper words take a probability in 0..1 or none", () => {
+  const edit = (whisper_words: object[]) => ({
+    schema: 1,
+    edited_at: '2026-11-02T09:00:00Z',
+    whisper_words,
+    words: [{ text: 'hi', start: 0, end: 0.5, changed: false }],
+    consumed_by: null,
+  });
+  const words = [
+    { text: 'hi', start: 0, end: 0.5, probability: 0.42 },
+    { text: 'there', start: 0.5, end: 1 },
+  ];
+  const checked = validate('EditedTranscript', edit(words));
+  assert.deepEqual(checked.whisper_words.map(word => word.probability), [0.42, undefined]);
+  assert.throws(
+    () => validate('EditedTranscript', edit([{ text: 'hi', start: 0, end: 0.5, probability: 2 }])),
+    ApplicationError,
+  );
+});
 test('worker variants fence stale generations and reject malformed input', () => {
   const active = { requestId: 'req', jobId: 'job', generation: 2 };
   const request = {
