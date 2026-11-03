@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { analysisStale, hasEdit, lineOf, originalWords, rowReaches, transcriptBody, typedWords } from '../../web/app/studio/transcript-edit-logic';
+import { analysisStale, editedWords, hasEdit, lineOf, originalWords, rowReaches, transcriptBody, typedWords } from '../../web/app/studio/transcript-edit-logic';
 
 const word = (text: string, start: number, end: number) => ({ text, start, end });
 
@@ -61,4 +61,22 @@ test('the saved words differ from the analysis\'s until a re-analysis uses them,
   const consumed_by = { at: '2026-11-02T10:05:00+00:00' };
   assert.equal(analysisStale({ whisper_words: whisper, words: changed, edited_at: at, consumed_by }), false);
   assert.equal(analysisStale({ whisper_words: whisper, words: changed, edited_at: '2026-11-02T10:07:00+00:00', consumed_by }), true);
+});
+
+test('a word the person left as Whisper wrote it carries Whisper\'s probability, found by its text and times', () => {
+  const whisper_words = [
+    { text: ' Hi', start: 1, end: 1.4, probability: 0.3 },
+    { text: ' there', start: 1.5, end: 1.9, probability: 0.42 },
+    { text: ' moon', start: 2, end: 2.5 },
+  ];
+  const words = [
+    { text: 'Hello', start: 1, end: 1.4, changed: true },
+    { text: 'there', start: 1.5, end: 1.9, changed: false },
+    { text: 'moon', start: 2, end: 2.5, changed: false },
+  ];
+  assert.deepEqual(editedWords({ words, whisper_words }), [
+    { text: 'Hello', start: 1, end: 1.4, changed: true },
+    { text: 'there', start: 1.5, end: 1.9, changed: false, probability: 0.42 },
+    { text: 'moon', start: 2, end: 2.5, changed: false },
+  ]);
 });

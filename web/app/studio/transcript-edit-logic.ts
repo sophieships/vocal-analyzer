@@ -53,6 +53,21 @@ export function originalWords(whisper: readonly TimedWord[], row: Span): TimedWo
   });
 }
 
+// A word as Whisper's and the person's words both hold it: its text and its times.
+const wordKey = (word: TimedWord) => String(word.text).trim() + '\u0000' + word.start + '\u0000' + word.end;
+
+/**
+ * The person's words as the rows read them: each word they left as Whisper wrote it carries
+ * Whisper's probability for it, found by its text and times, which such a word keeps.
+ */
+export function editedWords(edited: { words: readonly TimedWord[]; whisper_words: readonly TimedWord[] }): TimedWord[] {
+  const heard = new Map(edited.whisper_words.map(word => [wordKey(word), word.probability]));
+  return edited.words.map(word => {
+    const probability = word.changed ? undefined : heard.get(wordKey(word));
+    return probability === undefined ? word : { ...word, probability };
+  });
+}
+
 /** True when the person's words differ from Whisper's: a word changed or added, or one deleted. */
 export function hasEdit(edited: Edit | null | undefined): boolean {
   if (!edited) return false;

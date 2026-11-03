@@ -41,6 +41,16 @@ def test_at_rest_every_row_s_words_take_the_caret_and_the_caption_says_how(
     assert [row["tabindex"] for row in case["rows"]] == ["0", "0", "0"]
 
 
+def test_words_whisper_was_unsure_of_are_marked_until_the_person_changes_them(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["unsureWords"]
+    wavy = " Wavy underlines mark words Whisper was unsure of."
+    assert case["whisper"] == {"words": ["Hi", "there"], "caption": COUNT + wavy + HINT}
+    # "Hello" replaced "Hi"; "there" is still Whisper's.
+    assert case["edited"] == {"words": ["there"], "caption": COUNT + " You edited 1." + wavy + HINT}
+
+
 def test_a_click_on_a_word_plays_from_it_and_opens_the_row_at_the_clicked_letter(
     observed: dict[str, Any],
 ) -> None:
