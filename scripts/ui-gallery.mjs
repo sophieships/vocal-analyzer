@@ -122,7 +122,8 @@ ${sections}
 }
 
 async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
-  const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce' });
+  // A phone-width context is a touch screen, as a phone is.
+  const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce', hasTouch: size.width < 600 });
   const page = await context.newPage();
   try {
     for (const state of STATES) {
