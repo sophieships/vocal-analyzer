@@ -7,10 +7,10 @@
  * once the person scrolls away from it, "Follow playback" sits at the edge nearest it
  * (transcript-follow.ts). From 640 px the list is a window of seven rows and a cut eighth that
  * scrolls on its own; on a phone the rows flow in the page, six at first, with "Show all N rows".
- * After the words, an
- * edited row has the "Edited" chip and "Show original", and every row of an editable reading the
- * pencil "Edit words"; a row in edit mode is raised and holds its words in a box, "Was:" with
- * Whisper's words, Restore original, Cancel and Done (TRANSCRIPT-EDITING.md).
+ * Editable words take the text cursor; the row being corrected is raised with its words as text
+ * in the same type (transcript-editing.ts). A word the person changed has a dotted underline and,
+ * under it, the "Whisper heard" popover. On a touch screen, "Edit" draws every row's words as a
+ * field and keeps the header on screen (TRANSCRIPT-EDITING.md).
  */
 @layer components {
   .va-transcript {
@@ -36,8 +36,9 @@
     list-style: none;
   }
   .va-trow {
+    position: relative;
     display: grid;
-    grid-template-columns: 6.25rem 7rem minmax(0, 1fr) auto;
+    grid-template-columns: 6.25rem 7rem minmax(0, 1fr);
     align-items: center;
     column-gap: var(--space-4);
     min-height: 56px;
@@ -116,64 +117,79 @@
     background: var(--surface-2);
     box-decoration-break: clone;
   }
-  .va-trow__aside {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
+  .va-trow__words[tabindex],
+  .va-trow__words[tabindex] .va-trow__word {
+    cursor: text;
   }
-  .va-trow__edit {
-    border: 1px solid var(--line-2);
-    color: var(--text-1);
+  .va-trow__words[tabindex] {
+    border-radius: var(--va-radius-xs);
   }
-  .va-trow.is-editing {
-    align-items: start;
-    padding-block: var(--space-3);
-    background: var(--surface-1);
-  }
-  .va-trow.is-editing .va-trow__time,
-  .va-trow.is-editing .va-trow__share {
-    align-self: center;
-  }
-  .va-trow__editor {
-    grid-column: 3 / -1;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: var(--space-2) var(--space-4);
-  }
-  .va-trow__input {
-    grid-column: 1 / -1;
-    box-sizing: border-box;
-    width: 100%;
-    min-height: var(--control-h);
-    padding: var(--space-2-5) var(--space-3-5);
-    border: 1.5px solid var(--text-2);
-    border-radius: var(--radius-control);
-    background: var(--surface-0);
-    color: var(--text-1);
-    font: var(--text-body);
-    resize: none;
-    field-sizing: content;
-  }
-  .va-trow__input:focus-visible {
+  .va-trow__words[tabindex]:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
   }
-  .va-trow__was {
+  .va-trow__word.is-changed {
+    text-decoration: underline dotted var(--text-2) 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .va-trow__word.is-changed:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow.is-editing {
+    background: var(--surface-1);
+    box-shadow: var(--shadow-focus);
+  }
+  /* The row's words as text, in their own type and place. */
+  .va-trow__input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-1);
+    font: var(--text-body);
+    overflow: hidden;
+    resize: none;
+    field-sizing: content;
+  }
+  .va-trow__input:focus {
+    outline: none;
+  }
+  .va-heard {
+    position: absolute;
+    z-index: 3;
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    width: max-content;
+    max-width: min(22rem, 100%);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-raise);
+  }
+  .va-heard__text {
     margin: 0;
     color: var(--text-2);
     font: var(--text-caption);
     overflow-wrap: anywhere;
   }
-  .va-trow__restore {
-    justify-self: end;
+  /* Touch editing: every row's words read as a field; the open one has the stronger edge. */
+  .va-transcript[data-editing] .va-trow__words,
+  .va-transcript[data-editing] .va-trow__input {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface-0);
+    box-shadow: inset 0 0 0 1px var(--va-line);
   }
-  .va-trow__edit-actions {
-    grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: end;
-    gap: var(--space-2);
+  .va-transcript[data-editing] .va-trow__input {
+    box-shadow: inset 0 0 0 1.5px var(--text-2);
+  }
+  .va-transcript[data-editing] .va-trow.is-editing {
+    box-shadow: none;
   }
   .va-transcript__all {
     justify-content: center;
@@ -213,48 +229,15 @@
       max-height: calc((var(--transcript-rows, 7) + var(--transcript-cut, 0.5)) * 56px + var(--transcript-rows, 7) * var(--space-1));
       overflow-y: auto;
       overscroll-behavior: contain;
-      container: transcript-rows / inline-size;
     }
     .va-transcript__all {
       display: none;
     }
-    /* In a transcript narrower than the frames' 900 px row (the reading at 1280 px), the chip
-       and Show original go under an edited row's words, which keep the column's width; the
-       pencil keeps the row's right edge. */
-    @container transcript-rows (max-width: 50rem) {
-      .va-trow:has(.va-trow__swap) {
-        grid-template-columns: 6.25rem 7rem auto minmax(0, 1fr) auto;
-        grid-template-areas: "time share words words edit" "time share chip swap edit";
-        row-gap: var(--space-1);
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__aside {
-        display: contents;
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__time {
-        grid-area: time;
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__share {
-        grid-area: share;
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__words {
-        grid-area: words;
-      }
-      .va-trow:has(.va-trow__swap) .va-chip {
-        grid-area: chip;
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__swap {
-        grid-area: swap;
-        justify-self: start;
-      }
-      .va-trow:has(.va-trow__swap) .va-trow__edit {
-        grid-area: edit;
-      }
-    }
   }
   @media (max-width: 639px) {
     .va-trow {
-      grid-template-columns: auto auto minmax(0, 1fr) auto;
-      grid-template-areas: "time share chip edit" "words words words edit" "swap swap swap edit";
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "time share" "words words";
       row-gap: var(--space-1);
       column-gap: var(--space-3);
       min-height: 70px;
@@ -275,40 +258,34 @@
     .va-trow__words {
       grid-area: words;
     }
-    /* On a phone the chip follows the share, Show original sits under the words and the pencil
-       keeps the row's right edge. */
-    .va-trow__aside {
-      display: contents;
+    .va-trow__input {
+      grid-area: words;
     }
-    .va-trow__aside .va-chip {
-      grid-area: chip;
-      justify-self: start;
+    /* Touch editing keeps the header under the app's header as one bar across the screen: the
+       title with Done beside it, no caption, an edge below. */
+    .va-transcript[data-editing] > .va-section-header {
+      position: sticky;
+      top: var(--header-h-phone);
+      z-index: 4;
+      align-items: center;
+      margin-inline: calc(-1 * var(--gutter));
+      padding: var(--space-2) var(--gutter);
+      background: var(--surface-0);
+      box-shadow: 0 1px 0 var(--va-line);
     }
-    .va-trow__swap {
-      grid-area: swap;
-      justify-self: start;
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__text {
+      flex: 1 1 auto;
     }
-    .va-trow__edit {
-      grid-area: edit;
-      align-self: start;
+    .va-transcript[data-editing] > .va-section-header .va-caption {
+      display: none;
     }
-    .va-trow__editor {
-      grid-column: 1 / -1;
-    }
-    .va-trow__was {
-      grid-column: 1 / -1;
-    }
-    .va-trow__restore {
-      justify-self: start;
-    }
-    .va-trow__edit-actions {
-      grid-column: 2;
-    }
-    .va-trow__editor:not(:has(.va-trow__restore)) .va-trow__edit-actions {
-      grid-column: 1 / -1;
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__controls {
+      flex: 0 1 auto;
+      justify-content: flex-end;
     }
     /* The open row needs the room the docked timeline would cover. */
-    :root:has(.va-trow.is-editing) .va-timeline[data-docked] {
+    :root:has(.va-trow.is-editing) .va-timeline[data-docked],
+    :root:has(.va-transcript[data-editing]) .va-timeline[data-docked] {
       display: none;
     }
     .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {

@@ -29,14 +29,13 @@ test('Re-analyze with your words analyzes the recording with the edited words', 
   const row = page.locator('.va-trow').filter({ hasText: 'Philip Steels,' });
   await agreeToRuntimeDownload(page, row);
 
-  await row.getByRole('button', { name: /^Edit words/ }).click();
-  await page.getByRole('dialog', { name: 'Use your words for the analysis?' }).getByRole('button', { name: 'Keep as text' }).click();
-  const words = page.getByRole('textbox', { name: 'Words' });
+  await row.locator('.va-trow__word').getByText('Steels,', { exact: true }).click();
+  const words = page.getByRole('textbox', { name: /^Words/ });
   await words.fill('Author of The Danger Trail, Philip Steele, etc.');
-  await words.press('Enter');
-  await expect(page.locator('.va-trow').filter({ hasText: 'Philip Steele,' }).getByText('Edited', { exact: true })).toBeVisible();
+  await words.press('Escape');
+  await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
 
-  await page.locator('#reanalyze-btn').click();
+  await page.locator('#transcript-card').getByRole('button', { name: 'Re-analyze with your words' }).click();
   await expect.poll(async () => (await storedSessions(page)).map(row => row.session.id), { timeout: 240_000 }).not.toEqual(['take-1']);
   const [rerun, ...others] = await storedSessions(page);
   expect(others).toEqual([]);

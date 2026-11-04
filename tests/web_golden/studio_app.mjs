@@ -334,7 +334,7 @@ async function transcriptRows() {
   const card = doc.getElementById("transcript-card");
   assert.strictEqual(card.hidden, false, "the transcript renders for a result with words");
   assert.strictEqual(card.querySelector(".va-caption").textContent,
-    "1 phrase, plus 1 part with no words. Bold words sat mostly outside your band.");
+    "1 phrase, plus 1 part with no words. Bold words sat mostly outside your band. Click a word to play from it or correct it.");
   const rows = [...card.querySelectorAll(".va-trow")];
   assert.deepStrictEqual(rows.map((row) => [row.dataset.kind, row.querySelector(".va-trow__time").textContent]),
     [["phrase", "0:00–0:00"], ["no-words", "0:02–0:02"]]);

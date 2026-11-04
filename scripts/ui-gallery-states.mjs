@@ -21,10 +21,10 @@ async function open(page, origin, hash) {
   await page.waitForLoadState('networkidle');
 }
 
-// Opens the newest reading and taps the pencil of its first phrase, with the transcript at the top
-// of the screen (on a phone, the row in the middle); answers the prompt with `answer`, or leaves it
-// open when null. Returns the row.
-async function editRow(page, origin, answer) {
+// Opens the newest reading with the transcript at the top of the screen (on a phone, its first
+// phrase in the middle) and opens that phrase's words for editing: a click on its last word, after
+// Edit on a phone. Returns the row.
+async function editRow(page, origin) {
   await open(page, origin, '#recordings');
   const rows = page.locator('.va-library .va-row__main');
   await page.getByRole('heading', { name: 'Recordings', level: 1 }).waitFor({ timeout: WAIT });
@@ -33,18 +33,30 @@ async function editRow(page, origin, answer) {
   await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
   await page.waitForLoadState('networkidle');
   const row = page.locator('.va-trow[data-kind="phrase"]').first();
-  const pencil = row.getByRole('button', { name: /^Edit words/ });
-  if (!await pencil.count()) throw new Skip('the reading has no phrase with Edit words');
+  if (!await row.count()) throw new Skip('the reading has no phrase');
   await (isPhone(page) ? row : page.locator('#transcript-card'))
     .evaluate((node, phone) => node.scrollIntoView({ block: phone ? 'center' : 'start', behavior: 'instant' }), isPhone(page));
-  await pencil.click();
-  const prompt = page.getByRole('dialog', { name: 'Use your words for the analysis?' });
-  // The prompt asks once per recording while the page is open, and each scene opens a new page.
-  await prompt.waitFor({ timeout: WAIT });
-  if (answer === null) return row;
-  await prompt.getByRole('button', { name: answer, ...exact }).click();
-  await page.locator('.va-trow.is-editing .va-trow__input').waitFor({ timeout: WAIT });
-  return page.locator('.va-trow.is-editing');
+  if (isPhone(page)) await page.locator('#transcript-card').getByRole('button', { name: 'Edit', ...exact }).tap();
+  const word = row.locator('.va-trow__word').last();
+  await (isPhone(page) ? word.tap() : word.click());
+  await row.locator('.va-trow__input').waitFor({ timeout: WAIT });
+  return row;
+}
+
+// The open row's words with " too" at the end, once: an earlier width stored the same words.
+async function addToo(row) {
+  const words = row.locator('.va-trow__input');
+  await words.fill(`${(await words.inputValue()).replace(/ too$/, '')} too`);
+  return words;
+}
+
+// Saves the open row, Escape on a desktop and Done on a phone, and returns its underlined word.
+async function saveRow(page, words) {
+  if (isPhone(page)) await page.locator('#transcript-card').getByRole('button', { name: 'Done', ...exact }).tap();
+  else await words.press('Escape');
+  const changed = page.locator('.va-trow__word.is-changed').first();
+  await changed.waitFor({ timeout: WAIT });
+  return changed;
 }
 
 // Settings sections behind a Summary row on a phone and open beside an index elsewhere
@@ -130,32 +142,25 @@ export const STATES = [
       }
       return 'viewport';
     } },
-  // Editing the words (TRANSCRIPT-EDITING.md) on the newest reading's first phrase: the prompt,
-  // the row open, then the row stored with a word added. The prompt is answered "Keep as text", so
-  // nothing is analyzed again; the edit lands in the gallery's copy of the data, and a later width
-  // starts from it (Restore original first, so every width stores the same words).
-  { surface: 'Recordings', name: 'recordings-edit-prompt', title: 'Recordings — Edit words, the prompt on the first pencil tap',
+  // Correcting the words (TRANSCRIPT-EDITING.md) on the newest reading's first phrase: the row
+  // open with a word added, the row saved with that word underlined, and what Whisper heard. The
+  // edit lands in the gallery's copy of the data and nothing is analyzed again; every width stores
+  // the same words.
+  { surface: 'Recordings', name: 'recordings-edit', title: 'Recordings — correcting the words, a row open',
     async run(page, { origin }) {
-      await editRow(page, origin, null);
+      await addToo(await editRow(page, origin));
       return 'viewport';
     } },
-  { surface: 'Recordings', name: 'recordings-edit', title: 'Recordings — Edit words, a row open',
+  { surface: 'Recordings', name: 'recordings-edited', title: 'Recordings — corrected words underlined',
     async run(page, { origin }) {
-      // A word typed in, so the row shows "Was:" and Restore original at every width (an earlier
-      // width's recordings-edited scene stored the same word).
-      const words = (await editRow(page, origin, 'Keep as text')).getByRole('textbox', { name: 'Words', ...exact });
-      await words.fill(`${(await words.inputValue()).replace(/ too$/, '')} too`);
+      await saveRow(page, await addToo(await editRow(page, origin)));
       return 'viewport';
     } },
-  { surface: 'Recordings', name: 'recordings-edited', title: 'Recordings — an edited row with its chip',
+  { surface: 'Recordings', name: 'recordings-edit-heard', title: 'Recordings — what Whisper heard, on a corrected word',
     async run(page, { origin }) {
-      const row = await editRow(page, origin, 'Keep as text');
-      const restore = row.getByRole('button', { name: 'Restore original', ...exact });
-      if (await restore.count()) await restore.click();
-      const words = row.getByRole('textbox', { name: 'Words', ...exact });
-      await words.fill(`${await words.inputValue()} too`);
-      await words.press('Enter');
-      await page.locator('.va-trow .va-chip', { hasText: 'Edited' }).first().waitFor({ timeout: WAIT });
+      const changed = await saveRow(page, await addToo(await editRow(page, origin)));
+      await (isPhone(page) ? changed.tap() : changed.hover());
+      await page.locator('.va-heard').waitFor({ timeout: WAIT });
       return 'viewport';
     } },
   { surface: 'Recordings', name: 'recordings-select', title: 'Recordings — Select, two selected',

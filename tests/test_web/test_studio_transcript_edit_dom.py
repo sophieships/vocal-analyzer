@@ -1,12 +1,13 @@
-"""Editing the reading's words, rendered in jsdom.
+"""Correcting the reading's words in place, rendered in jsdom.
 
 Drives ``tests/web_golden/studio_transcript_edit.mjs``: the transcript rows
-(web/app/studio/transcript-rows.ts) under transcriptEdits (web/app/studio/transcript-edits.ts),
-with a fake store that answers every PUT with "Hi" changed to "Hello", a fake re-analysis and a
-fake answer to the analysis runtime's download question. The question itself is
-web/app/runtime-consent.ts, covered by tests/test_web/test_runtime_consent_dom.py.
-The real timing rule is covered by tests/test_models/test_edited_transcript.py and the PUT
-route by tests/test_web/test_transcript_api.py.
+(web/app/studio/transcript-rows.ts, transcript-editing.ts) under transcriptEdits
+(web/app/studio/transcript-edits.ts), with a fake store that answers every PUT with "Hi" changed
+to "Hello", a fake re-analysis and a fake answer to the analysis runtime's download question.
+The question itself is web/app/runtime-consent.ts, covered by
+tests/test_web/test_runtime_consent_dom.py. The real timing rule is covered by
+tests/test_models/test_edited_transcript.py and the PUT route by
+tests/test_web/test_transcript_api.py.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ import pytest
 
 from tests.test_web.practice_flow_harness import run_harness
 
-PROMPT = "Use your words for the analysis?"
-EDITING = "Editing. Change any word; it keeps its place in the recording."
+COUNT = "2 phrases, plus 1 part with no words."
+HINT = " Click a word to play from it or correct it."
 
 
 @pytest.fixture(scope="module")
@@ -30,137 +31,203 @@ def _texts(case: dict[str, Any]) -> list[str | None]:
     return [row["text"] for row in case["rows"]]
 
 
-def test_every_row_has_the_pencil_at_rest_no_words_rows_included(
+def test_at_rest_every_row_s_words_take_the_caret_and_the_caption_says_how(
     observed: dict[str, Any],
 ) -> None:
-    rows = observed["atRest"]["rows"]
-    assert [row["pencil"] for row in rows] == [
-        "Edit words, 0:01\u20130:02",
-        "Edit words, 0:30\u20130:48",
-        "Edit words, 2:05\u20132:06",
-    ]
-    assert [row["chip"] for row in rows] == [None, None, None]
+    case = observed["atRest"]
+    assert case["caption"] == COUNT + HINT
+    # Nothing is edited: no header controls.
+    assert case["controls"] == []
+    assert [row["tabindex"] for row in case["rows"]] == ["0", "0", "0"]
 
 
-def test_the_runtime_is_asked_for_before_the_prompt_and_not_now_leaves_the_row_closed(
+def test_a_click_on_a_word_plays_from_it_and_opens_the_row_at_the_clicked_letter(
     observed: dict[str, Any],
 ) -> None:
-    case = observed["runtimeDeclined"]
-    assert case["declined"] is None
-    assert case["closed"] == {"input": None, "pencils": 3}
-    assert case["prompt"] == PROMPT
-    # Both taps asked with no sheet open: the prompt follows the download's yes.
-    assert case["asks"] == [None, None]
-    assert case["puts"] == 0
-    assert case["input"] == "Hi there"
-
-
-def test_the_pencil_opens_the_row_s_words_in_a_box(observed: dict[str, Any]) -> None:
-    case = observed["editOpens"]
-    assert case["prompt"] == PROMPT
-    assert case["caption"] == EDITING
+    case = observed["clickPlacesCaret"]
+    # "there" starts at 1.5 s and the press does not start playback.
+    assert case["seeks"] == [[1.5, False]]
     assert case["rows"][0]["input"] == "Hi there"
-    assert case["rows"][0]["pencil"] is None
+    # Two letters into "there": "Hi " is 3 characters.
+    assert case["caret"] == 5
     assert case["focused"] == "va-trow__input"
+    # No prompt: the one question is the runtime's, answered at once where it is installed.
+    assert case["asks"] == 1
 
 
-def test_enter_puts_the_whole_transcript_and_the_rows_read_the_stored_words(
+def test_enter_saves_the_whole_transcript_and_moves_to_the_start_of_the_next_row(
     observed: dict[str, Any],
 ) -> None:
-    case = observed["enterCommits"]
+    case = observed["enterSavesAndMovesOn"]
     assert case["puts"] == [
         {
             "id": "s1",
             "words": [
-                {"text": "Hello", "start": 1.0, "end": 1.9},
-                {"text": "there", "start": 1.0, "end": 1.9},
+                {"text": "Hello", "start": 1, "end": 1.9},
+                {"text": "there", "start": 1, "end": 1.9},
                 {"text": "Moon.", "start": 124.9, "end": 126.3},
             ],
         }
     ]
-    assert case["reruns"] == []
-    assert _texts(case) == ["Hello there", "No words", "Moon."]
-    assert case["rows"][0]["chip"] == "Edited"
-    assert case["rows"][0]["swap"] == "Show original"
-    assert case["caption"] == "2 phrases, plus 1 part with no words. You edited 1."
-    # The timeline's words lane gets the stored words as soon as they are stored.
-    assert case["lanes"] == ["Hi there Moon.", "Hello there Moon."]
+    moved = case["moved"]
+    assert moved["rows"][0]["text"] == "Hello there"
+    assert moved["rows"][1]["input"] == ""
+    assert moved["caret"] == 0
+    # The save landing while the next row is open leaves the rows as they are.
+    assert case["landed"]["rows"][1]["input"] == ""
+    assert case["landed"]["controls"] == []
+
+
+def test_once_nothing_is_open_the_rows_read_the_stored_words_with_the_change_underlined(
+    observed: dict[str, Any],
+) -> None:
+    left = observed["enterSavesAndMovesOn"]["left"]
+    assert _texts(left) == ["Hello there", "No words", "Moon."]
+    assert left["rows"][0]["changed"] == ["Hello"]
+    assert left["caption"] == COUNT + " You edited 1." + HINT
+    assert left["controls"] == ["Show Whisper's words", "Re-analyze with your words"]
+    # Escape left the "No words" row and its time keeps the focus after the rows draw again.
+    assert left["focused"] == "va-trow__time@30.42"
+    assert observed["enterSavesAndMovesOn"]["lanes"] == ["Hi there Moon.", "Hello there Moon."]
 
 
 def test_words_typed_into_a_no_words_row_carry_its_span(observed: dict[str, Any]) -> None:
-    words = observed["noWordsRowCommits"]["words"]
-    assert words[2:4] == [
+    case = observed["noWordsRowTyped"]
+    assert case["opened"] == ""
+    assert case["words"][2:4] == [
         {"text": "la", "start": 30.42, "end": 47.98},
         {"text": "la", "start": 30.42, "end": 47.98},
     ]
+    assert case["next"] == "Moon."
 
 
-def test_escape_restores_the_row_without_storing(observed: dict[str, Any]) -> None:
-    case = observed["escapeRestores"]
+def test_escape_saves_the_row_and_leaves_focus_on_its_time(observed: dict[str, Any]) -> None:
+    case = observed["escapeSaves"]
+    assert case["puts"] == [["Hi", "there", "Noon."]]
+    assert case["focused"] == "va-trow__time@124.9"
+    assert case["input"] is None
+
+
+def test_leaving_a_row_whose_words_did_not_change_saves_nothing(observed: dict[str, Any]) -> None:
+    case = observed["unchangedSavesNothing"]
     assert case["puts"] == 0
     assert _texts(case) == ["Hi there", "No words", "Moon."]
-    assert case["caption"] == "2 phrases, plus 1 part with no words."
 
 
-def test_the_prompt_shows_on_the_first_pencil_tap_only(observed: dict[str, Any]) -> None:
-    assert observed["promptOnce"] == {"first": PROMPT, "second": None}
-
-
-def test_accepting_re_analyzes_once_when_the_reading_closes_after_an_edit(
+def test_not_now_on_the_runtime_download_leaves_the_words_and_asks_again_next_time(
     observed: dict[str, Any],
 ) -> None:
-    # Two rows stored, each with Done: one re-analysis, when the reading closes.
-    assert observed["acceptedRerunsWhenLeaving"] == {
-        "afterDone": [],
-        "afterSecondDone": [],
-        "puts": 2,
-        "reruns": ["s1"],
-    }
-    assert observed["acceptedThenCancelled"] == {"reruns": []}
-    assert observed["leavingMidEdit"] == {"puts": 1, "reruns": ["s1"]}
+    case = observed["runtimeDeclined"]
+    assert case["declined"] is None
+    assert case["opened"] == "Hi there"
+    # Once agreed, the next row opens without asking.
+    assert case["asks"] == 2
+    assert case["puts"] == 0
 
 
-def test_re_analyze_stores_the_open_row_and_leaves_the_rows_read_only(
+def test_a_failed_save_reports_keeps_the_typed_words_and_the_next_save_carries_them(
     observed: dict[str, Any],
 ) -> None:
-    case = observed["reanalyzeSettles"]
+    case = observed["failedSave"]
+    assert case["problems"] == ["Couldn't save your words", "Couldn't save your words"]
+    assert _texts(case["after"]) == ["Hello there", "No words", "Moon."]
+    assert case["puts"] == [["Hello", "there", "Moon."], ["Hello", "there", "Noon."]]
+
+
+def test_show_whisper_s_words_swaps_every_row_and_back(observed: dict[str, Any]) -> None:
+    case = observed["storedEdit"]
+    assert case["before"]["rows"][0]["changed"] == ["Hello"]
+    whisper = case["whisper"]
+    assert _texts(whisper) == ["Hi there", "No words", "Moon."]
+    assert whisper["controls"] == ["Show your words", "Re-analyze with your words"]
+    assert whisper["caption"] == COUNT + " You edited 1. Showing Whisper's words."
+    # Whisper's words play from a click and do not open.
+    assert [row["tabindex"] for row in whisper["rows"]] == [None, None, None]
+    assert case["clicked"] == {"seeks": [[1, False]], "input": None}
+    assert _texts(case["back"]) == ["Hello there", "No words", "Moon."]
+
+
+def test_a_changed_word_shows_what_whisper_heard_and_restores_the_phrase(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["heardPopover"]
+    shown = {"text": "Whisper heard: Hi there", "restore": True}
+    # Pointing waits a moment, then shows; pointing away closes it.
+    assert case["soon"] is None
+    assert case["hovered"] == shown
+    assert case["away"] is None
+    assert case["focusedWord"] == shown
+    assert case["escaped"] == {"heard": None, "focused": "va-trow__word is-changed@1"}
+    assert case["restored"] == [["Hi", "there", "Moon."]]
+    assert case["focused"] == "va-trow__time@1"
+
+
+def test_re_analyze_with_your_words_shows_while_the_analysis_used_other_words(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["rerunButton"]
+    assert case["consumed"] == ["Show Whisper's words"]
+    assert case["since"] == ["Show Whisper's words", "Re-analyze with your words"]
+    assert case["reanalyses"] == 1
+
+
+def test_a_re_analysis_saves_the_open_row_and_leaves_the_words_read_only(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["settleForReanalysis"]
     assert case["source"] == "edited"
     assert case["puts"] == 1
-    # The re-analysis Re-analyze started is the batch's one: closing the reading adds none.
-    assert case["reruns"] == []
-    assert case["pencils"] == 0
+    assert case["caption"] == COUNT + " You edited 1."
+    assert case["controls"] == ["Show Whisper's words"]
+    assert [row["tabindex"] for row in case["rows"]] == [None, None, None]
+
+
+def test_a_re_analysis_waits_when_the_open_row_could_not_be_saved(observed: dict[str, Any]) -> None:
+    case = observed["settleFailed"]
+    assert case["source"] is None
     assert _texts(case) == ["Hello there", "No words", "Moon."]
-    assert observed["reanalyzeFailedSave"] == {"source": None, "input": "Hello there"}
+    assert case["rows"][0]["tabindex"] == "0"
 
 
-def test_a_deleted_word_marks_its_row_edited(observed: dict[str, Any]) -> None:
+def test_an_edit_equal_to_whisper_s_words_shows_no_controls_and_re_analyzes_with_whisper(
+    observed: dict[str, Any],
+) -> None:
+    assert observed["unchangedEdit"] == {"controls": [], "source": "whisper"}
+
+
+def test_a_deleted_word_counts_as_an_edit(observed: dict[str, Any]) -> None:
     case = observed["deletedWord"]
     assert _texts(case["before"]) == ["Hi", "No words", "Moon."]
-    assert case["before"]["rows"][0]["chip"] == "Edited"
-    assert case["before"]["caption"] == "2 phrases, plus 1 part with no words. You edited 1."
-    assert _texts(case["original"]) == ["Hi there", "No words", "Moon."]
+    assert case["before"]["caption"] == COUNT + " You edited 1." + HINT
+    assert _texts(case["whisper"]) == ["Hi there", "No words", "Moon."]
 
 
-def test_a_failed_save_reports_and_keeps_the_row_open(observed: dict[str, Any]) -> None:
-    case = observed["failedSaveKeepsRowOpen"]
-    assert case["problems"] == ["Couldn't save your words"]
-    assert case["rows"][0]["input"] == "Hello there"
-    assert case["caption"] == EDITING
-
-
-def test_show_original_swaps_an_edited_row_to_whisper_s_words_and_back(
+def test_leaving_the_reading_saves_the_open_row_and_never_re_analyzes(
     observed: dict[str, Any],
 ) -> None:
-    case = observed["storedEdit"]
-    assert _texts(case["before"]) == ["Hello there", "No words", "Moon."]
-    assert _texts(case["original"]) == ["Hi there", "No words", "Moon."]
-    assert case["original"]["rows"][0]["swap"] == "Show your words"
-    assert _texts(case["back"]) == ["Hello there", "No words", "Moon."]
-    assert case["editing"]["rows"][0]["was"] == "Was: Hi there"
-    assert case["restored"] == "Hi there"
+    assert observed["leavingSaves"] == {"puts": [["Hello", "there", "Moon."]], "reanalyses": 0}
 
 
-def test_an_edit_equal_to_whisper_s_words_has_no_chip_and_re_analyzes_with_whisper(
+def test_on_a_touch_screen_a_tap_plays_until_edit_and_done_ends_editing(
     observed: dict[str, Any],
 ) -> None:
-    assert observed["unchangedEdit"] == {"chips": 0, "source": "whisper"}
+    case = observed["touch"]
+    assert case["before"]["controls"] == ["Edit"]
+    assert case["before"]["caption"] == COUNT
+    assert case["tapped"] == {"seeks": [[1, False]], "input": None}
+    editing = case["editing"]
+    assert editing["editing"] is True
+    assert editing["controls"] == ["Done"]
+    assert editing["caption"] == COUNT + " Tap the words to correct them."
+    # While editing a tap places the caret and plays nothing: "Hi " and one letter of "there".
+    assert case["opened"] == {"input": "Hi there", "caret": 4, "seeks": 1}
+    assert case["puts"] == [["Hi", "where", "Moon."]]
+    assert case["done"]["editing"] is False
+    assert case["done"]["controls"] == [
+        "Show Whisper's words",
+        "Re-analyze with your words",
+        "Edit",
+    ]
+    # Outside editing, a tap on a changed word plays from it and shows what Whisper heard.
+    assert case["heard"] == "Whisper heard: Hi there"
+    assert case["seeks"] == [[1, False], [1, False]]

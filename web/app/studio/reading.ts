@@ -59,8 +59,6 @@ let handlers: ReadingHandlers | null = null;
 let backConfig: HeaderBack | null = null;
 // Re-analyze needs the recording's audio; until the audio loads both buttons stay disabled.
 let reanalyzeEnabled = false;
-// With an edited transcript, Re-analyze runs with the person's words and says so.
-let reanalyzeLabel = 'Re-analyze';
 const reanalyzeButtons: HTMLButtonElement[] = [];
 
 function onReading() {
@@ -139,7 +137,7 @@ function head(recording: Recording | null) {
 
 /** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. */
 function actions(inHead: boolean) {
-  const reanalyze = button({ label: reanalyzeLabel, kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
+  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
   reanalyze.prepend(icon('rotate-ccw', 20));
   if (inHead) reanalyze.id = 'reanalyze-btn';
   reanalyzeButtons.push(reanalyze);
@@ -155,12 +153,6 @@ export function setReanalyze(enabled: boolean) {
   for (const node of reanalyzeButtons) node.disabled = !enabled;
 }
 export function canReanalyze() { return reanalyzeEnabled; }
-
-/** Re-analyze reads "Re-analyze with your words" while it would analyze with the edited transcript. */
-export function setReanalyzeWords(edited: boolean) {
-  reanalyzeLabel = edited ? 'Re-analyze with your words' : 'Re-analyze';
-  for (const node of reanalyzeButtons) node.lastChild!.textContent = reanalyzeLabel;
-}
 
 function setBack(recording: Recording | null) {
   // The frames' phone header is Back alone; the page keeps the name.

@@ -1,57 +1,54 @@
-import { button } from '../components/button';
-import { icon } from '../components/icons';
 import { el } from '../shared/dom-helpers';
 
 /*
- * A transcript row in edit mode (RECORDINGS-COMPONENTS.md, Transcript row, editing): the row's
- * words in a box, then "Was:" with Whisper's words and Restore original when they differ, then
- * Cancel and Done. Enter or Done commits; Escape or Cancel leaves the row as it was.
+ * A transcript row being corrected (TRANSCRIPT-EDITING.md; RECORDINGS-COMPONENTS.md, Transcript
+ * row): its words as one line of text in place of the row's words, in the same type, with no
+ * buttons. Enter saves the row and moves on to the next; Escape saves it and leaves; so does focus
+ * leaving the text. ⌘Z undoes inside the row.
  */
 
 interface EditorProps {
   /** The row's words as one line. */
   text: string;
-  /** Whisper's words in the row's span, when they differ from the row's. */
-  was: string | null;
-  done(): void;
-  cancel(): void;
+  /** The accessible name, with the row's times. */
+  label: string;
+  next(): void;
+  leave(): void;
+  blur(): void;
 }
 
-export interface RowEditor { node: HTMLElement; input: HTMLTextAreaElement; setBusy(busy: boolean): void }
+// Browsers without `field-sizing` grow the text to its lines by hand.
+const sizesItself = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
 
-export function rowEditor(props: EditorProps): RowEditor {
-  const input = el('textarea', { class: 'va-trow__input', attrs: { rows: 1, 'aria-label': 'Words', spellcheck: 'true' } });
+export function rowEditor(props: EditorProps): { input: HTMLTextAreaElement; place(caret: number): void } {
+  const input = el('textarea', { class: 'va-trow__input', attrs: { rows: 1, 'aria-label': props.label, spellcheck: 'true' } });
   input.value = props.text;
+  const fit = () => {
+    if (sizesItself) return;
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  };
+  input.addEventListener('input', fit);
   input.addEventListener('keydown', event => {
     if (event.isComposing) return;
-    if (event.key === 'Enter' && !event.shiftKey) {
+    if (event.key === 'Enter') {
       event.preventDefault();
-      props.done();
+      props.next();
     } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      props.cancel();
+      props.leave();
     }
   });
-  const restore = props.was === null ? null : button({ label: 'Restore original', kind: 'quiet', dense: true, onPress: () => {
-    input.value = props.was!;
-    input.focus();
-  } });
-  restore?.prepend(icon('rotate-ccw', 18));
-  restore?.classList.add('va-trow__restore');
-  const cancel = button({ label: 'Cancel', kind: 'quiet', dense: true, onPress: props.cancel });
-  const done = button({ label: 'Done', kind: 'primary', dense: true, onPress: props.done });
-  const node = el('div', { class: 'va-trow__editor', children: [
-    input,
-    props.was === null ? null : el('p', { class: 'va-trow__was', text: 'Was: ' + (props.was || 'no words') }),
-    restore,
-    el('div', { class: 'va-trow__edit-actions', children: [cancel, done] }),
-  ] });
+  input.addEventListener('blur', () => props.blur());
   return {
-    node, input,
-    setBusy(busy) {
-      done.disabled = busy;
-      input.readOnly = busy;
+    input,
+    /** Focuses the text with the caret `caret` characters in; call once it is in the page. */
+    place(caret: number) {
+      fit();
+      input.focus({ preventScroll: true });
+      const at = Math.min(caret, input.value.length);
+      input.setSelectionRange(at, at);
     },
   };
 }
