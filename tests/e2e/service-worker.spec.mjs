@@ -93,6 +93,15 @@ test('only the Pyodide worker may evaluate generated code', async ({ page }) => 
   }), probe)).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
 });
 
+test('the speaker worker cannot evaluate generated code', async ({ page }) => {
+  await openInstalledApplication(page);
+  expect(await page.evaluate(url => new Promise((resolve, reject) => {
+    const probe = new Worker(url, { type: 'module' });
+    probe.onmessage = event => resolve(event.data);
+    probe.onerror = event => reject(new Error(event.message));
+  }), '/assets/speaker-worker/pyodide-policy-probe.js')).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
+});
+
 test('the first visit installs the application shell without the speaker-similarity runtime', async ({ page }) => {
   await openInstalledApplication(page);
   const cached = await page.evaluate(async () => {

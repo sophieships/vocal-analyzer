@@ -75,11 +75,16 @@ if (root) {
   await entry.body.cancel();
   const pyodideWorkers = delivery.files.filter(file => file.path.startsWith('assets/pyodide-worker/'));
   assert.ok(pyodideWorkers.length, 'Release has no Pyodide worker');
-  for (const file of pyodideWorkers) {
+  const speakerWorkers = delivery.files.filter(file => file.path.startsWith('assets/speaker-worker/'));
+  assert.ok(speakerWorkers.length, 'Release has no speaker worker');
+  for (const [file, scriptPolicy, name] of [
+    ...pyodideWorkers.map(file => [file, "script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';", 'Pyodide']),
+    ...speakerWorkers.map(file => [file, "script-src 'self' blob: 'wasm-unsafe-eval';", 'speaker']),
+  ]) {
     const worker = await response(`/${file.path}`);
     const policy = worker.headers.get('content-security-policy') || '';
     assert.doesNotMatch(policy, /,/, `${file.path}: more than one Content-Security-Policy`);
-    assert.match(policy, /script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';/, `${file.path}: Pyodide worker policy`);
+    assert.ok(policy.includes(scriptPolicy), `${file.path}: ${name} worker policy`);
     await worker.body.cancel();
   }
   for (const path of ['/api/v1/sessions', '/no-such-page']) {

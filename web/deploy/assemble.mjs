@@ -19,6 +19,10 @@ const output = resolve(values.output);
 // vite.config.ts emits every worker that loads Pyodide here; only these scripts may evaluate code.
 const PYODIDE_WORKERS = 'assets/pyodide-worker';
 const PYODIDE_WORKER_POLICY = "default-src 'self'; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'self'";
+// vite.config.ts emits the speaker worker here. ONNX Runtime imports the package's verified
+// runtime module from a blob: URL (inference/speaker.worker.ts); it evaluates no generated code.
+const SPEAKER_WORKERS = 'assets/speaker-worker';
+const SPEAKER_WORKER_POLICY = "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'self'";
 async function runtimeChecksums(directory) {
   const checksums = new Map();
   for (const line of (await readFile(resolve(directory, 'SHA256SUMS'), 'utf8')).trim().split('\n')) {
@@ -54,6 +58,7 @@ if (applicationMode !== 'browser') {
   throw new Error(`App build uses application mode ${JSON.stringify(applicationMode)}; build it with VITE_APPLICATION_MODE=browser`);
 }
 if (!appFiles.some(file => file.path.startsWith(`${PYODIDE_WORKERS}/`))) throw new Error(`App build has no Pyodide worker in ${PYODIDE_WORKERS}/`);
+if (!appFiles.some(file => file.path.startsWith(`${SPEAKER_WORKERS}/`))) throw new Error(`App build has no speaker worker in ${SPEAKER_WORKERS}/`);
 for (const file of appFiles) {
   if (isDeploymentPath(file.path)) {
     throw new Error(`App build contains reserved deployment path: ${file.path}`);
@@ -157,10 +162,11 @@ tar -xzf corresponding-source.tar.gz</pre><h2>Licenses</h2><h3>Acoustic runtime<
 await writeFile(resolve(output, 'revoked-releases.json'), `${JSON.stringify({ schema_version: 1, shellVersions: [...revoked].sort() }, null, 2)}\n`);
 await writeFile(resolve(output, 'sources.js'), "document.getElementById('origin').textContent = location.origin;\n");
 await writeFile(resolve(output, '404.html'), `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Page not found</title><h1>Page not found</h1><p>There is no page at this address. <a href="/">Open Vocal Analyzer</a> · <a href="/sources">Source and licenses</a></p></html>\n`);
-// Only the Pyodide worker imports blob: modules (runtime.ts loads the verified Pyodide loader
-// that way) and evaluates generated JavaScript (the pinned Emscripten glue). A worker's policy comes from its own response. Pages removes the page policy for those scripts
-// (`! Content-Security-Policy`) before setting theirs; a repeated header would otherwise be
-// appended, and the browser enforces both policies.
+// Only the Pyodide worker evaluates generated JavaScript (the pinned Emscripten glue). It and the
+// speaker worker import blob: modules: runtime.ts loads the verified Pyodide loader that way, and
+// ONNX Runtime the speaker package's runtime module. A worker's policy comes from its own
+// response. Pages removes the page policy for those scripts (`! Content-Security-Policy`) before
+// setting theirs; a repeated header would otherwise be appended, and the browser enforces both.
 await writeFile(resolve(output, '_headers'), `/*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'
   Cross-Origin-Opener-Policy: same-origin
@@ -200,6 +206,9 @@ await writeFile(resolve(output, '_headers'), `/*
 /${PYODIDE_WORKERS}/*
   ! Content-Security-Policy
   Content-Security-Policy: ${PYODIDE_WORKER_POLICY}
+/${SPEAKER_WORKERS}/*
+  ! Content-Security-Policy
+  Content-Security-Policy: ${SPEAKER_WORKER_POLICY}
 /*.wasm
   Content-Type: application/wasm
 /${runtimeBase}/NOTICES.md

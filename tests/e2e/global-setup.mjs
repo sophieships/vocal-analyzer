@@ -15,7 +15,9 @@ import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writ
 async function assembleRelease(directory, runtime) {
   const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
   buildBrowserApp(paths.app);
-  await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, 'assets/pyodide-worker/pyodide-policy-probe.js'));
+  for (const worker of ['pyodide-worker', 'speaker-worker']) {
+    await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, `assets/${worker}/pyodide-policy-probe.js`));
+  }
   if (!runtime) await writeRuntimeFixture(paths.runtime);
   buildBrowserDocs(paths.docs);
   const assembled = assemble(paths);

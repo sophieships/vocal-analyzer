@@ -166,3 +166,14 @@ test('a Pages preview of the release serves notices and sources, and 404 for unk
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('assembly rejects an application without a speaker worker', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  try {
+    const paths = await fixtures(directory);
+    await rm(resolve(paths.app, 'assets/speaker-worker'), { recursive: true });
+    const rejected = assemble(paths);
+    assert.notEqual(rejected.status, 0);
+    assert.match(rejected.stderr, /App build has no speaker worker in assets\/speaker-worker\//);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});

@@ -166,6 +166,7 @@ export async function writeDocsFixture(docs) {
 export async function writeAppFixture(app, { applicationMode = 'browser' } = {}) {
   await write(resolve(app, 'index.html'), '<!doctype html><title>App</title>');
   await write(resolve(app, 'assets/pyodide-worker/acoustic.worker.js'), 'postMessage("ready");');
+  await write(resolve(app, 'assets/speaker-worker/speaker.worker.js'), 'postMessage("ready");');
   await write(resolve(app, 'licenses/fixture-LICENSE.txt'), APP_LICENSE);
   await write(resolve(app, 'shell-manifest.json'), JSON.stringify({ version: 'build-version', applicationMode, files: ['/index.html'] }));
 }
