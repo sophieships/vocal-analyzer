@@ -48,7 +48,7 @@ On a phone, Settings is the right-hand tab of the tab bar (Practice · Recording
 ## Display
 - Lead: "How results look. None of these change a measurement or your bands." On a phone it opens in place from its Summary row and holds the same controls as on a desktop.
 - **Resonance unit** is a Segmented control [Hz | cm] ("Both show the same measurement, where more hertz, or fewer centimetres, sounds brighter."); **Timeline opens at** [Phrase | Full recording] ("How much of a recording the timeline shows first."); both save to `display` in the preferences.
-- **Appearance** [System | Dark | Light] ("System follows your device's light or dark setting.") writes the header theme toggle's store (`theme.ts`, this browser's `localStorage`): System forgets the saved theme and follows the device as it changes, and the header toggle saves Dark or Light, which Appearance then shows.
+- **Appearance** [System | Dark | Light] ("System follows your device's light or dark setting.") writes the header theme toggle's store (`theme.ts`, this browser's `localStorage`): System forgets the saved theme and follows the device as it changes, and the header toggle saves Dark or Light, or System when it switches to the device's own theme, which Appearance then shows.
 - Each control saves on commit with its status beside it; a failed save puts the control back and says what is still in effect ("Studio is still off for this page.", "Resonance still shows in Hz.").
 
 ## Storage and backup (browser version)

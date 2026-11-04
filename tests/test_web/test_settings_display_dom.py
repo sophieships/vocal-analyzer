@@ -31,6 +31,7 @@ _DOM_SCENARIOS = {
         "steps": [
             {"segment": "Light", "of": "Appearance", "snap": "light"},
             {"headerToggle": True, "snap": "toggled"},
+            {"headerToggle": True, "snap": "toggled_again"},
             {"segment": "System", "of": "Appearance"},
         ],
     },
@@ -69,8 +70,12 @@ def test_appearance_writes_the_header_toggles_store_and_follows_the_toggle(
     assert light["display"]["appearance"] == "Light"
     assert light["saves"]["Appearance"] == SAVED_STATUS
     assert light["theme"] == {"stored": "light", "shown": "light"}
+    # jsdom has no matchMedia, so the device reads dark: switching to dark follows the device.
     toggled = rendered["snaps"]["toggled"]
-    assert toggled["display"]["appearance"] == "Dark"
-    assert toggled["theme"] == {"stored": "dark", "shown": "dark"}
+    assert toggled["display"]["appearance"] == "System"
+    assert toggled["theme"] == {"stored": None, "shown": "dark"}
+    toggled_again = rendered["snaps"]["toggled_again"]
+    assert toggled_again["display"]["appearance"] == "Light"
+    assert toggled_again["theme"] == {"stored": "light", "shown": "light"}
     assert rendered["display"]["appearance"] == "System"
     assert rendered["theme"] == {"stored": None, "shown": "dark"}
