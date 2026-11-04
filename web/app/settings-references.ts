@@ -14,7 +14,7 @@ interface ReferenceControls {
 const referenceUi = {} as ReferenceControls;
 
 // Speaker references: the enrolled voices speaker similarity compares an analysis against.
-// Installed app only, inside Analysis defaults. Enrolling and deleting apply at once.
+// Inside Analysis defaults, in both builds. Enrolling and deleting apply at once.
 export function buildReferencesSection(): HTMLElement {
   referenceUi.list = el("ul", { attrs: { id: "reference-list", "aria-label": "Enrolled references" } });
   referenceUi.name = el("input", { class: "sel", attrs: {
@@ -28,11 +28,11 @@ export function buildReferencesSection(): HTMLElement {
       el("button", { class: "va-btn va-btn--secondary va-btn--dense", text: "Enroll", attrs: { type: "submit" } }),
     ] });
   referenceUi.status = el("p", { class: "va-caption", attrs: { id: "reference-status", role: "status" } });
-  return el("div", { class: "va-settings__group", attrs: { "data-native-settings": "", hidden: true }, children: [
+  return el("div", { class: "va-settings__group", children: [
     el("h3", { class: "va-setting__label", text: "Speaker references" }),
     el("p", { class: "va-caption", text:
-      "A reference is an enrolled recording of a voice. Speaker similarity compares an analysis against it when "
-      + "the analysis names it, with --speaker-reference on the command line. Enrolling and deleting apply immediately." }),
+      "A reference is an enrolled recording of a voice, which speaker similarity can compare your recordings against. "
+      + "Enrolling needs the speaker similarity model. Enrolling and deleting apply immediately." }),
     referenceUi.list,
     settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
     referenceUi.status,
