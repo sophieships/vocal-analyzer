@@ -21,7 +21,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.models.transcription import TranscriptResult, check_word_intervals
 
 __all__ = [
     "DEFAULT_BACKEND",
@@ -111,6 +111,9 @@ def transcribe_audio(
             while keeping download size reasonable (~150 MB).
         language: The analysis language tag (``alignment_language``), e.g. ``en``;
             None lets Whisper detect the language.
+
+    Raises TranscriptionPayloadError when a backend's words are not recording-relative
+    intervals (``check_word_intervals``).
     """
     if model_name not in SUPPORTED_MODELS:
         raise ValueError(
@@ -120,5 +123,11 @@ def transcribe_audio(
     resolved_backend = resolve_whisper_backend(backend)
     code = whisper_language(language)
     if resolved_backend == "mlx":
-        return transcribe_mlx_whisper(audio_path, model_name, language=code)
-    return transcribe_faster_whisper(audio_path, model_name, language=code)
+        result = transcribe_mlx_whisper(audio_path, model_name, language=code)
+    else:
+        result = transcribe_faster_whisper(audio_path, model_name, language=code)
+    try:
+        check_word_intervals(result.segments)
+    except ValueError as error:
+        raise TranscriptionPayloadError(f"{resolved_backend} returned {error}") from error
+    return result
