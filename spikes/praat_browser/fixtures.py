@@ -119,6 +119,11 @@ def write_fixtures(output: Path, fixtures: Path) -> list[dict]:
     for case_id, filename, settings in [
         ("speech-fixed-pitch", speech_path.name, {"adaptive_pitch": False}),
         ("speech-fixed-ceiling", speech_path.name, {"optimize_formant_ceiling": False}),
+        (
+            "speech-max-formant-no-preprocess",
+            speech_path.name,
+            {"max_formant_hz": 5000.0, "preprocess": False},
+        ),
         ("speech-whole-recording", speech_path.name, {"formant_mode": "whole"}),
         ("speech-per-vowel", speech_path.name, {"formant_mode": "per_vowel"}),
         (
