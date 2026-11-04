@@ -250,6 +250,7 @@ export class TranscriptRows {
     this._current = null;
     this._host.replaceChildren();
     this._host.hidden = true;
+    this.editing.cleared();
   }
 
   /** Hears a seek from the rows: a word's or a row's start, `play` when the row's time was pressed. */

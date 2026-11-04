@@ -1,6 +1,6 @@
 // Correcting the reading's words in the installed app (TRANSCRIPT-EDITING.md): a click on a word
 // opens its row with the caret in that word, Escape saves it, the changed word is underlined, and
-// "Re-analyze with your words" in the Transcript header asks the server to analyze with them. At
+// "Re-analyze with your words" in the Transcript header, which hides the head's Re-analyze, asks the server to analyze with them. At
 // desktop width the open row keeps its place and its words' size, Enter saves it and opens the
 // next row, and the transport stays on screen once the header gains its controls; a seek on the
 // timeline scrolls the window to the phrase there. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
@@ -59,8 +59,10 @@ test('a word clicked and corrected is underlined, and Re-analyze with your words
   await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
   await expect(page.locator('#transcript-card .va-caption')).toHaveText('1 phrase. You edited 1. Click a word to play from it or correct it.');
 
-  await expect(page.locator('#reanalyze-btn')).toHaveText('Re-analyze');
+  // One button per action: the head's Re-analyze goes while the header offers its own.
   const rerunButton = page.locator('#transcript-card').getByRole('button', { name: 'Re-analyze with your words' });
+  await expect(rerunButton).toBeVisible();
+  await expect(page.locator('#reanalyze-btn')).toBeHidden();
   await expect(rerunButton).toBeEnabled();
   const rerun = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/v1/sessions/take-1/jobs'));
   await rerunButton.click();
@@ -155,5 +157,10 @@ test.describe('on a touch phone', () => {
     await expect(card).not.toHaveAttribute('data-editing', '');
     await expect(row.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
     await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+    // The pair at the end of the page keeps All measurements alone while the header offers Re-analyze.
+    await expect(card.getByRole('button', { name: 'Re-analyze with your words' })).toBeVisible();
+    const end = page.locator('#studio-end');
+    await expect(end.getByRole('button', { name: 'All measurements' })).toBeVisible();
+    await expect(end.getByRole('button', { name: 'Re-analyze' })).toBeHidden();
   });
 });

@@ -73,6 +73,7 @@ const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => r
   put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
   reanalyze: () => void reanalyzeOpen(),
 });
+playback.transcript.editing.onRerun(shown => studio.hideReanalyze(shown));
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     playback.release();
