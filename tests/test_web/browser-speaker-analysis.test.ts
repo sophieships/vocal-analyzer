@@ -1,44 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { report, setup, terminal } from './browser-application-fixture';
-import { createBrowserApplication, type BrowserContext } from '../../web/app/application/browser';
-import { BrowserSpeakerInference } from '../../web/app/inference/speaker';
-import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../../web/app/inference/speaker-analysis';
-import { BrowserSpeakerHistory } from '../../web/app/inference/speaker-history';
+import { setup, terminal } from './browser-application-fixture';
+import { createBrowserApplication } from '../../web/app/application/browser';
+import { recomputeFailedSpeakerVectors } from '../../web/app/inference/speaker-analysis';
 import { SPEAKER_IDENTITY } from '../../web/app/inference/speaker-identity';
-import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
-import { embedding, FakeWorker, manifest, withWorkerGlobal } from './speaker-fixture';
+import { withSpeaker, withWorkerGlobal } from './speaker-fixture';
 
-/** Speaker hooks over the real scheduler's live reservations; `hold` keeps each speaker model inference running until released. */
-function withSpeaker(context: BrowserContext, hold = false, saveFails: {error: Error | null} = {error: null}) {
-  const acoustic = new BrowserAnalysisRuntime({manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    createWorker: () => new FakeWorker(worker => setImmediate(() => worker.reply({kind: 'speaker-features', frames: 1, features: new Float32Array(80)})))});
-  const held: Array<() => void> = [];
-  let reservations = 0;
-  const speaker = new BrowserSpeakerInference({
-    manifestUrl: 'https://test.invalid/runtime/manifest.json',
-    runtime: {reserveLive: signal => { reservations += 1; return acoustic.reserveLive(signal); }},
-    packages: {
-      async status() { return {manifest}; },
-      async acquire() { return {manifest: manifest as any, readAsset: async () => new Uint8Array([1]), release() {}}; },
-      async remove() {},
-    },
-    createWorker: () => new FakeWorker(worker => {
-      const reply = () => worker.reply({type: 'complete', embedding});
-      if (hold) held.push(reply); else setImmediate(reply);
-    }),
-  });
-  const analyzed: string[] = [];
-  context.runtime.analyze = async task => {
-    if (task.speakerEmbedding) analyzed.push(task.jobId);
-    return report;
-  };
-  const history = new BrowserSpeakerHistory(context.store, speaker);
-  const saveSession = history.saveSession.bind(history);
-  history.saveSession = async session => { if (saveFails.error) throw saveFails.error; return saveSession(session); };
-  Object.assign(context, speakerAnalysisHooks(speaker, history));
-  return {analyzed, held, speaker, history, reservations: () => reservations, dispose: () => acoustic.dispose()};
-}
 async function until(condition: () => boolean) {
   for (let turn = 0; turn < 1000 && !condition(); turn++) await new Promise(resolve => setImmediate(resolve));
   assert.ok(condition());

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import sqlite3
-from pathlib import Path
 
 from vocal_analyzer.engine.analyzer import SpeakerEmbeddingData
 from vocal_analyzer.engine.audio import (
@@ -88,10 +87,11 @@ def recompute_speaker_vector(store: JobStore, job_id: str) -> bool:
     job = store.read_job_blob(job_id, include_result=False)
     if job is None or job.status != "done" or job.speaker_vector_error is None:
         return False
-    if not job.audio_path or not Path(job.audio_path).is_file():
+    audio = store.resolve_audio_path(job_id, job.audio_path)
+    if audio is None:
         return False
     try:
-        sound = load_audio(Path(job.audio_path))
+        sound = load_audio(audio)
         # The analysis embeds the preprocessed sound, gated on the source rate.
         embedding, reason = try_compute_speaker_embedding(
             preprocess_audio(sound), int(sound.sampling_frequency),
