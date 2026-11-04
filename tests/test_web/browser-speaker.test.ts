@@ -168,3 +168,16 @@ test('a missing or corrupt installed model marks speaker inference failed', () =
     assert.equal((await inference.capability()).state, 'failed');
   }
 }));
+
+test('inference without an installed model says to install it and leaves the model installable', () => withWorkerGlobal(async () => {
+  const { inference, packages, order } = setup();
+  const status = packages.status;
+  packages.status = async () => null;
+  await assert.rejects(inference.infer(new File(['audio'], 'test.wav')), {
+    code: 'MODEL_NOT_INSTALLED', message: 'The speaker similarity model is not installed. Install it in Settings, under Analysis runtime.',
+  });
+  assert.deepEqual(order, []);
+  assert.equal((await inference.capability()).state, 'uninstalled');
+  packages.status = status;
+  assert.equal((await inference.capability()).state, 'available');
+}));
