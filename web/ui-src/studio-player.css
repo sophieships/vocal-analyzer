@@ -24,6 +24,30 @@
   #studio-player {
     padding-bottom: var(--space-6);
   }
+  /* From 640 px the transport sticks to the window's foot while its place is below the edge, within
+     the reading's column, so Play is on the first screen even when the head alone is taller than
+     the window. Pinned (reading-unit.ts sets data-pinned) it sits on surface.1 under a line edge,
+     8 px above Play; the band above it is drawn outside its box so pinning moves nothing. */
+  @media (min-width: 640px) {
+    #studio-player {
+      position: sticky;
+      bottom: -1px;
+      z-index: 30;
+    }
+    #studio-player[data-pinned] {
+      background: var(--surface-1);
+    }
+    #studio-player[data-pinned]::before {
+      content: "";
+      position: absolute;
+      inset: calc(-1 * var(--space-2)) 0 100%;
+      border-top: 1px solid var(--va-line);
+      background: var(--surface-1);
+    }
+    #studio-player[data-pinned] .va-player__knob {
+      box-shadow: 0 0 0 3px var(--surface-1);
+    }
+  }
   .va-player__play {
     grid-area: play;
     position: relative;
