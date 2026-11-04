@@ -47,14 +47,16 @@ interface CandidateWord { text: string; start: number; end: number; confidence: 
 /** The candidate runtime's raw output as the shared transcript. Its timing gate is stricter
  * than the shared interval rule: each word has positive length, ends within `duration` and
  * starts no earlier than the previous word ended. The runtime gives no word confidence, so
- * every word's probability is left out (unknown). */
+ * every word's probability is left out (unknown). A word after the first that the runtime wrote
+ * without a leading space joins the word before it, as in the installed app's
+ * engine/transcript_cleanup.py `kept_words`. */
 export function validateTranscription(value: unknown, duration: number): Transcript {
   const result = value as { text?: unknown; language?: unknown; words?: CandidateWord[] } | null;
   if (!result || typeof result.text !== 'string' || result.language !== 'en' || !Array.isArray(result.words)) {
     throw new TranscriptionFailure('invalid_output', 'Invalid structured Whisper result.');
   }
   let previousEnd = 0;
-  const segments = result.words.map((word) => {
+  const segments = result.words.map((word, i) => {
     if (!word || typeof word.text !== 'string' || !word.text.trim() ||
         !Number.isFinite(word.start) || !Number.isFinite(word.end) ||
         word.start < previousEnd || word.end <= word.start || word.end > duration ||
@@ -63,7 +65,8 @@ export function validateTranscription(value: unknown, duration: number): Transcr
         `Whisper timing quality gate failed at ${JSON.stringify(word)} (previous end ${previousEnd}, duration ${duration}).`);
     }
     previousEnd = word.end;
-    return { text: word.text.trim(), start: word.start, end: word.end };
+    return { text: word.text.trim(), start: word.start, end: word.end,
+      ...(i && !/^\s/.test(word.text) ? { joins_previous: true } : {}) };
   });
   return validate('Transcript', {
     full_text: result.text.trim(),

@@ -24,6 +24,20 @@ test("the candidate's words become the shared transcript with its method identit
   assert.equal(BROWSER_ALIGNMENT_CAPABILITY.state, 'unavailable');
 });
 
+test('a candidate word without a leading space joins the word before it', () => {
+  const result = validateTranscription({ text: ' P.D., was', language: 'en', words: [
+    { text: ' P', start: 0.1, end: 0.3, confidence: null },
+    { text: '.D.,', start: 0.3, end: 0.6, confidence: null },
+    { text: ' was', start: 0.6, end: 0.9, confidence: null },
+  ] }, 1);
+  assert.equal(result.full_text, 'P.D., was');
+  assert.deepEqual(result.segments, [
+    { text: 'P', start: 0.1, end: 0.3 },
+    { text: '.D.,', start: 0.3, end: 0.6, joins_previous: true },
+    { text: 'was', start: 0.6, end: 0.9 },
+  ]);
+});
+
 test('a transcript stored before backends recorded language and method version still validates', () => {
   const stored = { full_text: 'hi', segments: [{ text: 'hi', start: 0, end: 0.2 }],
     model_name: 'small', backend_name: 'faster-whisper', vowel_formants: [], non_speech_spans: [] };

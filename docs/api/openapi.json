@@ -680,7 +680,7 @@
         "type": "object"
       },
       "EditedWord": {
-        "description": "One of the person's words; ``changed`` is true when Whisper did not write it there.",
+        "description": "One of the person's words; ``changed`` is true when Whisper did not write it there, and\n``joins_previous`` when it is a Whisper word kept as written that joins the word before it.",
         "properties": {
           "changed": {
             "title": "Changed",
@@ -689,6 +689,11 @@
           "end": {
             "title": "End",
             "type": "number"
+          },
+          "joins_previous": {
+            "default": false,
+            "title": "Joins Previous",
+            "type": "boolean"
           },
           "start": {
             "title": "Start",
@@ -3281,11 +3286,16 @@
         "type": "object"
       },
       "WhisperTimedWord": {
-        "description": "One word Whisper gave; ``probability`` is Whisper's, or None when the report had none.",
+        "description": "One word Whisper gave; ``probability`` is Whisper's, or None when the report had none,\nand ``joins_previous`` is the report's (``TranscriptSegment``).",
         "properties": {
           "end": {
             "title": "End",
             "type": "number"
+          },
+          "joins_previous": {
+            "default": false,
+            "title": "Joins Previous",
+            "type": "boolean"
           },
           "probability": {
             "anyOf": [

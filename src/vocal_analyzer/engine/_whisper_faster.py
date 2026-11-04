@@ -33,7 +33,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.models.transcription import TranscriptResult, joined_text
 
 _DEFAULT_DEVICE = "cpu"
 _DEFAULT_COMPUTE_TYPE = "int8"
@@ -216,11 +216,13 @@ def transcribe_faster_whisper(
             no_speech_threshold=NO_SPEECH_THRESHOLD,
         )
         segments = kept_words(
-            [_segment_from_payload(segment) for segment in segments_iter], language,
+            [_segment_from_payload(segment) for segment in segments_iter],
+            language,
+            info.language,
         )
 
     return TranscriptResult(
-        full_text=" ".join(segment.text for segment in segments),
+        full_text=joined_text(segments),
         segments=segments,
         model_name=model_name,
         vowel_formants=[],

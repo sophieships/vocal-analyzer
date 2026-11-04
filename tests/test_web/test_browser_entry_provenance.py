@@ -173,6 +173,27 @@ def test_the_edit_entry_diffs_against_the_previous_edits_whisper_words():
     assert edited["consumed_by"] == previous["consumed_by"]
 
 
+def test_the_edit_entry_keeps_a_word_that_joins_the_word_before_it():
+    report = {
+        "transcript": {
+            "segments": [
+                {"text": "P", "start": 0.6, "end": 0.8},
+                {"text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True},
+            ]
+        }
+    }
+
+    edited = _edit(previous=None, result=report, words=[{"text": "P.D.,"}])
+
+    assert edited["whisper_words"][1] == {
+        "text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True,
+    }
+    assert edited["words"] == [
+        {"text": "P", "start": 0.6, "end": 0.8, "changed": False},
+        {"text": ".D.,", "start": 0.8, "end": 1.2, "changed": False, "joins_previous": True},
+    ]
+
+
 def test_the_edit_entry_keeps_whispers_probabilities():
     report = {
         "transcript": {

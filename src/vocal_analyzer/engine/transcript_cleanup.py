@@ -48,6 +48,9 @@ _LANGUAGE_SCRIPTS: Final[dict[str, str]] = {
     "ka": "GEORGIAN",
     "hy": "ARMENIAN",
 }
+# The languages Whisper splits into words without spaces (whisper's split_tokens_on_unicode):
+# none of their words joins the one before it.
+_UNSPACED_LANGUAGES: Final = frozenset(("ja", "lo", "my", "th", "yue", "zh"))
 # IPA and phonetic letters carry LATIN names ("LATIN LETTER GLOTTAL STOP", U+0294), but no
 # Latin-script language spells a word with them.
 _PHONETIC_RANGES: Final = ((0x0250, 0x02AF), (0x1D00, 0x1DBF))
@@ -116,13 +119,24 @@ def clean_word(text: str, language: str | None) -> str | None:
 
 
 def kept_words(
-    segments: Iterable[WhisperSegment], language: str | None,
+    segments: Iterable[WhisperSegment],
+    language: str | None,
+    detected_language: str | None = None,
 ) -> list[TranscriptSegment]:
     """The words of the segments that are not hallucinated, cleaned, timings to 1 ms and
-    probabilities to 0.001."""
+    probabilities to 0.001.
+
+    Whisper starts a new word with a space; a kept word written without one joins the word
+    before it when that word, the one Whisper gave just before it, was kept too. In a language
+    Whisper writes without spaces (``language``, or else the ``detected_language`` Whisper
+    reported) no word joins.
+    """
     words: list[TranscriptSegment] = []
+    spaced = (language or detected_language) not in _UNSPACED_LANGUAGES
+    previous_kept = False
     for segment in segments:
         if is_hallucinated(segment):
+            previous_kept = False
             continue
         for word in segment.words:
             text = clean_word(word.text, language)
@@ -134,8 +148,10 @@ def kept_words(
                         end=round(word.end, 3),
                         probability=None if word.probability is None
                         else round(word.probability, 3),
+                        joins_previous=spaced and previous_kept and not word.text[:1].isspace(),
                     )
                 )
+            previous_kept = text is not None
     return words
 
 

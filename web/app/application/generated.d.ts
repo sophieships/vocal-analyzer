@@ -189,6 +189,7 @@ export type End3 = number;
 export type Start3 = number;
 export type NonSpeechSpans = NonSpeechSpan[];
 export type End4 = number;
+export type JoinsPrevious = boolean;
 export type Probability = number | null;
 export type Start4 = number;
 export type Text1 = string;
@@ -2024,13 +2025,17 @@ export interface NonSpeechSpan {
  * language detection, etc.). ``probability`` is Whisper's confidence in
  * the word, 0..1, to the thousandth; it is None for a word Whisper did not
  * give (an aligner's or the person's) and for transcripts stored before
- * Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
+ * Whisper's probability was kept, and ``to_dict`` leaves it out then. ``joins_previous`` is
+ * true for a word Whisper wrote without a leading space, so it continues the word before it
+ * ("P" then ".D.," reads "P.D.,"); ``to_dict`` writes it only when true, and a transcript
+ * stored before 4 Nov 2026 reads every word as a new one. The render-safe
  * counterpart used by the Canvas timeline lives in
  * ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
  * stays narrower so the frontend payload shape is stable.
  */
 export interface TranscriptSegment {
   end: End4;
+  joins_previous?: JoinsPrevious;
   probability?: Probability;
   start: Start4;
   text: Text1;
@@ -2121,6 +2126,7 @@ export interface EditedTranscript {
   schema: 1;
   whisper_words: {
     end: number;
+    joins_previous?: boolean;
     probability?: number;
     start: number;
     text: string;
@@ -2128,6 +2134,7 @@ export interface EditedTranscript {
   words: {
     changed: boolean;
     end: number;
+    joins_previous?: boolean;
     start: number;
     text: string;
   }[];
