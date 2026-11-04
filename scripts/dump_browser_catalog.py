@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from vocal_analyzer.config import UserConfig
+from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
 from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
@@ -50,6 +51,7 @@ def browser_catalog() -> dict:
         "preferences": Preferences().to_dict(),
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
+        "transcription_method_versions": dict(TRANSCRIPTION_METHOD_VERSIONS),
         "near_margins": dict(NEAR_MARGINS_ST),
         "pitch_anchor_bounds_hz": [MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ],
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},

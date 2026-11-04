@@ -417,6 +417,7 @@ def build_schema() -> dict:
                 "Preferences",
                 "PreferencesPatch",
                 "AnalysisReport",
+                "Transcript",
                 "RealtimeConfig",
                 "RealtimeStart",
                 "RealtimePacket",

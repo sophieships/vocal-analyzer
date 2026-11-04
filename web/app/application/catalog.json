@@ -4864,5 +4864,10 @@
     "f0",
     "formant_dispersion",
     "pitch_expressiveness"
-  ]
+  ],
+  "transcription_method_versions": {
+    "faster-whisper": "1",
+    "mlx": "1",
+    "whisper.cpp": "1"
+  }
 }
