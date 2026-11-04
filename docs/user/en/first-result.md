@@ -51,7 +51,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. The play bar sits under the timeline; on a wider screen, until you scroll down to it, it stays at the bottom of the window, so **Play** is on the first screen. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 
@@ -65,7 +65,7 @@ Click a word in the **Transcript** and type: the playhead moves to the word and 
 
 A word the transcription was unsure of has a wavy underline: those are the words most likely to need correcting. Recordings transcribed before November 2026 show none until you re-analyze them. A word you changed is underlined with dots instead. Point at it, or tap it, to see what the transcription heard there, with **Restore this phrase** to put those words back. **Show Whisper's words** shows the transcription's words in every row.
 
-Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. **Re-analyze** at the top of the reading does the same.
+Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. While it shows, it takes the place of **Re-analyze** at the top of the reading, which returns once an analysis has used your words.
 
 In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
 
@@ -91,7 +91,7 @@ The last two share a colour, so the legend lists them together as **Experimental
 
 **Not measured** lists measurements the app can't produce for this take, each with its reason:
 
-- **Speaker similarity — not part of the browser version yet**, in the browser version.
+- **Speaker similarity — speaker model not installed**, in the browser version until you install the model under Settings → **Analysis runtime** ([Speaker similarity](/docs/speaker-similarity)).
 - **PVQD perception — model trained on other measurement methods**, on a take analyzed between the voice-quality method change and the retrained model. Press **Re-analyze** in the player bar to get a rating.
 
 ## Next

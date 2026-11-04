@@ -12,9 +12,10 @@ import { registerPackageWorker } from '../packages/register';
 import { BrowserSpeakerInference } from '../inference/speaker';
 import { recomputeFailedSpeakerVectors, speakerAnalysisHooks } from '../inference/speaker-analysis';
 import { BrowserSpeakerHistory } from '../inference/speaker-history';
+import { SPEAKER_PACKAGE_ID } from '../inference/speaker-identity';
 import { showReleaseLinks } from './release-links';
 import { storageUsage } from '../storage/blobs';
-import { createDeviceOperations, type DeviceOperations } from './device';
+import { createDeviceOperations, type DeviceOperations, type SpeakerPackageRelease } from './device';
 
 interface BrowserRelease {
   schema_version: 1;
@@ -24,6 +25,21 @@ interface BrowserRelease {
   runtimeId: string;
   noticesUrl: string;
   sourcesUrl: string;
+  speakerPackage?: SpeakerPackageRelease;
+}
+// The speaker package the release publishes (web/deploy/assemble.mjs), when it is the one this
+// application's speaker inference pins; Settings offers no other.
+function speakerPackageDescriptor(value: unknown): SpeakerPackageRelease | undefined {
+  if (value === undefined) return undefined;
+  const entry = (value && typeof value === 'object' ? value : {}) as Partial<SpeakerPackageRelease>;
+  if (typeof entry.packageId !== 'string' || typeof entry.manifestUrl !== 'string' || !/^[a-f0-9]{64}$/.test(entry.manifestSha256 ?? '')
+    || !Number.isSafeInteger(entry.downloadBytes) || (entry.downloadBytes as number) < 0) {
+    throw new ApplicationError('RELEASE_INVALID', 'The speaker package metadata is invalid.');
+  }
+  const manifestUrl = new URL(entry.manifestUrl, location.href);
+  if (manifestUrl.origin !== location.origin) throw new ApplicationError('RELEASE_INVALID', 'The speaker package must be hosted on this origin.');
+  if (entry.packageId !== SPEAKER_PACKAGE_ID) return undefined;
+  return {...entry, manifestUrl: manifestUrl.href} as SpeakerPackageRelease;
 }
 function releaseDescriptor(value: unknown): BrowserRelease {
   if (!value || typeof value !== 'object') throw new ApplicationError('RELEASE_INVALID', 'Browser release metadata is missing.');
@@ -37,7 +53,8 @@ function releaseDescriptor(value: unknown): BrowserRelease {
   if ([runtimeManifestUrl, noticesUrl, sourcesUrl].some(url => url.origin !== location.origin)) {
     throw new ApplicationError('RELEASE_INVALID', 'The acoustic runtime and its source must be hosted on this origin.');
   }
-  return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href} as BrowserRelease;
+  return {...entry, runtimeManifestUrl: runtimeManifestUrl.href, noticesUrl: noticesUrl.href, sourcesUrl: sourcesUrl.href,
+    speakerPackage: speakerPackageDescriptor(entry.speakerPackage)} as BrowserRelease;
 }
 
 export async function openBrowserContext(finalize: (file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string) => Promise<{job_id: string}>): Promise<BrowserContext & {device: DeviceOperations}> {
@@ -177,7 +194,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     device: createDeviceOperations({store, packages, release, watchRuntimeDownload: listener => {
       downloadListeners.add(listener);
       return () => downloadListeners.delete(listener);
-    }, downloadRuntime: async () => { (await acquireRuntime()).release(); }}),
+    }, downloadRuntime: async () => { (await acquireRuntime()).release(); }, speaker}),
     dispose: () => {store.close(); takes.close();},
   };
 }

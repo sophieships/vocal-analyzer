@@ -49,6 +49,13 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "device": {"grant": True, "prefs_read_fails": True},
     },
+    # The same, with the release's speaker model installed beforehand.
+    "browser_device_speaker_installed": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "whisper_backend": "auto",
+        "device": {"grant": True, "speaker_installed": True},
+    },
     # The same, but the browser refuses persistent storage.
     "browser_device_denied": {
         "environment": "browser",
@@ -179,8 +186,11 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
 ) -> None:
     device = settings_device["browser_device"]["device"]
     initial = device["initial"]
-    # The section's heading names the runtime, so only the other package has its own.
-    assert initial["packageTitles"] == ["Model package speaker (version 2)"]
+    # The section's heading names the runtime, so only the other packages have their own.
+    assert initial["packageTitles"] == [
+        "Speaker similarity model",
+        "Model package speaker (version 2)",
+    ]
     assert initial["packageStatus"][0] == (
         "Installed · 11 MB download · 25 MB of files on this device"
     )
@@ -196,7 +206,7 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
     )
     assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
-    # This release publishes no model packages, so an installed one can only be removed.
+    # A model package this release does not publish can only be removed.
     assert device["modelButtons"] == ["Remove package"]
     assert device["modelEntryPresent"] is False
     assert settings_device["browser_device"]["deviceLog"]["removedPackages"] == [
@@ -205,6 +215,44 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "speaker@2",
     ]
 
+
+
+def test_browser_settings_offers_the_releases_speaker_model_with_its_download_size(
+    settings_device: dict[str, dict],
+) -> None:
+    initial = settings_device["browser_device"]["device"]["initial"]
+    assert initial["speakerStatus"] == "Ready to install"
+    assert initial["speakerButtons"] == ["Install"]
+    assert initial["speakerHelp"] == (
+        "Adds speaker similarity to each new analysis: how alike your voice sounds across "
+        "recordings, to a speaker-recognition model. Installing it downloads 39 MB once."
+    )
+
+
+def test_browser_settings_removes_the_installed_speaker_model_through_speaker_inference(
+    settings_device: dict[str, dict],
+) -> None:
+    rendered = settings_device["browser_device_speaker_installed"]
+    device = rendered["device"]
+    assert device["initial"]["speakerStatus"] == (
+        "Installed · 39 MB download · 39 MB of files on this device"
+    )
+    assert device["initial"]["speakerButtons"] == ["Remove package"]
+    assert device["initial"]["speakerHelp"].endswith(
+        "Removing it keeps your results and references; "
+        "analyses go without it until you install it again."
+    )
+    # Speaker inference removes it, so a running inference stops before its files go.
+    assert rendered["deviceLog"]["removedSpeakerModels"] == 1
+    assert "wespeaker@3" not in rendered["deviceLog"]["removedPackages"]
+    assert device["afterSpeakerRemoval"] == {
+        "help": (
+            "Adds speaker similarity to each new analysis: how alike your voice sounds across "
+            "recordings, to a speaker-recognition model. Installing it downloads 39 MB once."
+        ),
+        "status": "Ready to install",
+        "buttons": ["Install"],
+    }
 
 def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confirmation(
     settings_device: dict[str, dict],

@@ -118,8 +118,10 @@ one thread, after the acoustic worker computes the shared features. The
 browser release publishes the package under `/models/<manifest-sha256>/` and
 names it in `release.json` as `speakerPackage`
 ([browser release](../deploy/browser-pages-release.md#assemble-a-release)).
-Settings does not install it yet, so the browser app reports speaker
-similarity as not available.
+Settings → Analysis runtime installs and removes it with the shared package
+controls (`web/app/settings-device.ts`); removal goes through
+`BrowserSpeakerInference.remove`, which stops a running inference first.
+Until it is installed, a browser analysis records `model_not_installed`.
 
 Build the package from the pinned local model and `npm ci` dependencies:
 
