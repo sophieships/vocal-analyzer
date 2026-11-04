@@ -225,11 +225,14 @@ assert.ok(
 const dispTexts = drawn
   .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
   .map(([, a]) => a[0]);
-// The playhead at 0:00 crosses the lane's name, which is drawn again after it.
-assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz', 'Resonance'],
+// The lane's name and edge numbers are drawn once, over the contour and the playhead.
+assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz'],
   'without a band the right edge names the highest and lowest value');
+// The only fills in the lane are the patches under its name and numbers; a band strip spans
+// the canvas.
+const inDisp = (y) => y >= disp.y && y < disp.y + disp.h;
 assert.strictEqual(
-  drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= disp.y && a[1] < disp.y + disp.h).length,
+  drawn.filter(([n, a]) => n === 'fillRect' && inDisp(a[1]) && a[2] === trDisp.width).length,
   0,
   'the resonance lane shades no band'
 );

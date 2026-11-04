@@ -247,45 +247,42 @@ export class TimelineRenderer {
     const grids = this.sampled;
     const cm = resonanceUnit() === 'vtl_cm';
     const dispBand = this._laneBand(this.targets?.resonance);
-    this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
+    const labels = this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
       this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
     // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
-    this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
+    labels.push(...this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
       cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
       cm && dispBand ? { low: SL.vtlCm(dispBand.high)!, high: SL.vtlCm(dispBand.low)! } : dispBand,
-      cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
+      cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz'));
     const view = { start: this.viewStart, end: this.viewEnd };
     const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
-    let labelled = false;
     if (words) {
       const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
-      labelled = D.drawWordsLabel(ctx, this.tracks.words, first);
+      const name = D.wordsLabel(ctx, this.tracks.words, first);
+      if (name) labels.push(name);
     } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
     D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
     const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
     if (this.hover) D.drawPointerLine(ctx, this.hover.x, top, bottom);
-    if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) {
-      const x = this._timeToX(this.cursorTime);
-      D.drawCursorLine(ctx, x, top, bottom);
-      D.clearLabel(ctx, x, { text: this.tracks.pitch.label, y: this.tracks.pitch.y, font: D.LABEL_FONT, color: TL.pitch, baseline: 'top' });
-      D.clearLabel(ctx, x, { text: this.tracks.disp.label, y: this.tracks.disp.y, font: D.LABEL_FONT, color: TL.disp, baseline: 'top' });
-      if (labelled) D.clearLabel(ctx, x, { text: this.tracks.words.label, y: this.tracks.words.y + this.tracks.words.h / 2, font: D.AXIS_FONT, color: TL.axisText, baseline: 'middle' });
-    }
+    if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) D.drawCursorLine(ctx, this._timeToX(this.cursorTime), top, bottom);
+    for (const label of labels) D.drawLabel(ctx, label);
   }
 
   // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge.
+  // Returns the lane's name and edge numbers, which render() draws over everything else.
   _drawLane(lane: D.Lane, grid: Grid | null, color: string, extent: number[],
     band: { low: number; high: number } | null, label: (value: number) => string) {
     const ctx = this.ctx, w = this.width;
-    D.drawLaneLabel(ctx, lane, color);
+    const labels = [D.laneLabel(lane, color)];
     const domain = V.laneDomain(band, extent);
-    if (!domain) return;
+    if (!domain) return labels;
     const yOf = (v: number) => lane.y + lane.h - Math.min(1, Math.max(0, (v - domain.min) / (domain.max - domain.min))) * lane.h;
-    if (band) D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) }, this.dpr);
-    else D.drawExtentValues(ctx, w, lane, { high: label(extent[1]), low: label(extent[0]) });
-    if (!grid || !(grid.step > 0) || !grid.values.length) return;
+    labels.push(...(band ? D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) }, this.dpr)
+      : D.extentLabels(w, lane, { high: label(extent[1]), low: label(extent[0]) })));
+    if (!grid || !(grid.step > 0) || !grid.values.length) return labels;
     const vis = this._visibleBuckets(grid.step, grid.values.length);
     D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), yOf, color);
+    return labels;
   }
 
   _setHover(x: number | null) {
