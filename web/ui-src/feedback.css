@@ -207,7 +207,6 @@
     gap: var(--space-2);
     font: var(--text-section);
   }
-  .va-sheet__caption,
   .va-sheet__body {
     color: var(--text-2);
     font: var(--text-body);
@@ -266,42 +265,6 @@
     .va-sheet--dialog .va-confirm__actions .va-btn {
       flex: 0 0 auto;
     }
-  }
-
-  /* — ⋯ action sheet — */
-  .va-menu {
-    display: grid;
-  }
-  .va-menu-item {
-    display: flex;
-    align-items: center;
-    gap: var(--space-4);
-    min-height: 52px;
-    padding: 0 var(--space-2);
-    border-radius: var(--radius-control);
-    color: var(--text-1);
-    font: 500 1rem / 1.3 var(--va-font-sans);
-    text-align: left;
-  }
-  .va-menu-item .va-icon {
-    color: var(--text-2);
-  }
-  .va-menu-item:hover:not(:disabled) {
-    background: var(--surface-2);
-  }
-  .va-menu-item:disabled {
-    color: var(--text-3);
-  }
-  .va-menu-item__text {
-    display: grid;
-  }
-  .va-menu-item__note {
-    color: var(--text-2);
-    font: var(--text-caption);
-  }
-  .va-menu-item:focus-visible {
-    outline: none;
-    box-shadow: var(--shadow-focus);
   }
 
   /* — Explain sheet and the Evidence tier — */

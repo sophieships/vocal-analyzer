@@ -1,3 +1,4 @@
+import type {ApplicationOperations} from '../application/operations';
 import type {PendingDeletes} from '../pending-deletes';
 import {errorMessage} from '../shared/dom-helpers';
 
@@ -5,10 +6,12 @@ import {errorMessage} from '../shared/dom-helpers';
  * Deleting recordings from Studio. The Recordings list asks first (the delete prompt) and then
  * sends the delete at once; the reading's own Delete acts at once behind the 8 s Undo bar
  * (pending-deletes.ts). Both close the reading or the comparison that shows the recording.
+ * A Practice take goes with its practice record and the record's take-log rows (#1275).
  */
 
 interface DeleteHost {
-  application: {deleteSession(id: string): Promise<unknown>};
+  application: Pick<ApplicationOperations, 'deleteSession' | 'listPracticeRecords' | 'deletePracticeRecord'>;
+  forgetTake(recordId: string): Promise<void>;
   pendingDeletes: PendingDeletes;
   library: {
     labelOf(id: string): string | null;
@@ -39,12 +42,29 @@ export function createSessionDeletes(host: DeleteHost) {
     library.removeLocal(sessionId);
   }
 
+  // The practice record linked to each analysis, read before anything is deleted: the link is
+  // the analysis's, so it is gone once the analysis is.
+  const linkedRecords = () => host.application.listPracticeRecords().then(list =>
+    new Map(list.items.flatMap(record => record.session_id ? [[record.session_id, record.id] as const] : [])));
+
+  // The record goes first, so a failed analysis delete leaves a row to try again from, never a
+  // record that no list shows.
+  async function remove(sessionId: string, records: Promise<Map<string, string>>) {
+    const recordId = (await records).get(sessionId);
+    if (recordId) {
+      await host.application.deletePracticeRecord(recordId);
+      await host.forgetTake(recordId);
+    }
+    await host.application.deleteSession(sessionId);
+  }
+
   return {
     /** The list's deletes, already confirmed: sent now, each failure its own notice, then the list reloads. */
     async now(sessionIds: string[]) {
       const labels = sessionIds.map(id => library.labelOf(id) || 'recording');
       sessionIds.forEach(hide);
-      const results = await Promise.allSettled(sessionIds.map(id => host.application.deleteSession(id)));
+      const records = linkedRecords();
+      const results = await Promise.allSettled(sessionIds.map(id => remove(id, records)));
       results.forEach((result, at) => {
         if (result.status === 'rejected') {
           console.warn('Session delete failed:', result.reason);
@@ -65,7 +85,7 @@ export function createSessionDeletes(host: DeleteHost) {
           hide(sessionId);
           pendingDeletes.focusUndo();
         },
-        commit: () => host.application.deleteSession(sessionId).then(() => undefined),
+        commit: () => remove(sessionId, linkedRecords()),
         restore() {
           void library.refresh().then(() => {
             if (wasOpen) host.openSession(sessionId);

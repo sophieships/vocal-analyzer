@@ -9,6 +9,7 @@ interface ReferenceControls {
   form: HTMLFormElement;
   name: HTMLInputElement;
   file: HTMLInputElement;
+  fileName: HTMLSpanElement;
   status: HTMLParagraphElement;
 }
 const referenceUi = {} as ReferenceControls;
@@ -20,11 +21,17 @@ export function buildReferencesSection(): HTMLElement {
   referenceUi.name = el("input", { class: "sel", attrs: {
     id: "reference-name", name: "name", type: "text", maxlength: 64, autocomplete: "off",
     placeholder: "Name", "aria-label": "Reference name" } });
-  referenceUi.file = el("input", { class: "text-sm", attrs: {
-    id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio" } });
+  // The native input stays labelled in the DOM, visually hidden; the button opens its picker.
+  referenceUi.file = el("input", { class: "sr-only", attrs: {
+    id: "reference-file", name: "file", type: "file", accept: "audio/*", "aria-label": "Reference audio", tabindex: -1 },
+    on: { change: showChosenFile } });
+  referenceUi.fileName = el("span", { class: "va-caption", attrs: { id: "reference-file-name" } });
+  const choose = button({ label: "Choose audio file", kind: "secondary", dense: true, onPress: () => referenceUi.file.click() });
+  choose.setAttribute("aria-describedby", "reference-file-name");
   referenceUi.form = el("form", { class: "va-setting__stack",
     attrs: { id: "reference-form" }, on: { submit: enrollReference }, children: [
-      referenceUi.name, referenceUi.file,
+      referenceUi.name,
+      el("div", { class: "va-setting__control", children: [referenceUi.file, choose, referenceUi.fileName] }),
       el("button", { class: "va-btn va-btn--secondary va-btn--dense", text: "Enroll", attrs: { type: "submit" } }),
     ] });
   referenceUi.status = el("p", { class: "va-caption", attrs: { id: "reference-status", role: "status" } });
@@ -37,6 +44,10 @@ export function buildReferencesSection(): HTMLElement {
     settingRow("Enroll a reference", "Name it and choose an audio file of the voice.", referenceUi.form),
     referenceUi.status,
   ] });
+}
+
+function showChosenFile() {
+  referenceUi.fileName.textContent = referenceUi.file.files?.[0]?.name ?? "";
 }
 
 function setReferenceStatus(message: string, isError = false) {
@@ -85,6 +96,7 @@ async function enrollReference(event: SubmitEvent) {
   try {
     await application.createReference(referenceUi.name.value, file);
     referenceUi.form.reset();
+    showChosenFile();
     setReferenceStatus("Reference enrolled.");
     await refreshReferences();
   } catch (err) {

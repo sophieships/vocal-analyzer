@@ -30,3 +30,10 @@ test('the recap places resonance by canonical Hz and only then shows VTL cm', ()
   assert.deepEqual(read(cm), { value: '15.9 cm', cue: null, pill: 'inside your band', status: 'in', dot: '50%', overflow: null });
   assert.deepEqual([...cm.querySelectorAll('.bs-edge')].map(edge => edge.textContent), ['17.5 cm', '14.6 cm']);
 });
+
+test('a recap pitch under its scale reads one status, without "below the scale"', () => {
+  const margins = { pitch: 1, resonance: 0.5 };
+  // 170-190 is 20 wide: 150-210 (near 160.5-201.3 lies inside). 120 Hz clamps to 0 % and is 170 - 120 = 50 Hz under.
+  const [pitch] = recapScales({ medianPitch: 120, medianDispersion: null, pitchBand: { low: 170, high: 190 }, resonanceBand: null, margins, resonanceUnit: 'dispersion_hz' });
+  assert.deepEqual(read(pitch), { value: '120 Hz', cue: null, pill: '50 Hz under your band', status: 'out', dot: '0%', overflow: 'under' });
+});

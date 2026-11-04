@@ -116,7 +116,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   // take held its frozen ones). startTake() re-freezes right after this runs.
   run.takeGeneration++;
   state.take = null;
-  run.takeSegmentMachine = null;
+  run.takeSegmentMachine = run.takeExposure = null;
   if (run.sequenceControls) run.sequenceControls.hidden = true;
   state.feedbackMode = savedFeedbackMode(P.get());
   surface.fading.applyFeedbackMode();
@@ -138,7 +138,7 @@ export function confirmPracticeDownload(ui: PracticeUI) {
 export function persistExposure(surface: PracticeSurface) {
   const { state, run } = surface;
   if (!state.take) return;
-  if (run.takeSegmentMachine) copyExposure(state.take, run.takeSegmentMachine);
+  if (run.takeExposure) copyExposure(state.take, run.takeExposure);
   if (run.takeWriter) {
     void run.takeWriter.update({ context: state.take }).catch(error => surface.setStatus(errorMessage(error)));
   }

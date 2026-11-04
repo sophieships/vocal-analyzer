@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.engine.transcript_cleanup import (
     COMPRESSION_RATIO_THRESHOLD,
     LOGPROB_THRESHOLD,
@@ -204,7 +205,7 @@ def transcribe_faster_whisper(
     # decoder work per step with no measurable transcript-quality gain
     # on this pipeline's fixtures.
     with cached.transcribe_lock:
-        segments_iter, _info = cached.model.transcribe(
+        segments_iter, info = cached.model.transcribe(
             str(audio_path),
             word_timestamps=True,
             beam_size=1,
@@ -224,4 +225,6 @@ def transcribe_faster_whisper(
         model_name=model_name,
         vowel_formants=[],
         backend_name="faster-whisper",
+        language=language or info.language,
+        method_version=TRANSCRIPTION_METHOD_VERSIONS["faster-whisper"],
     )

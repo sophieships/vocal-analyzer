@@ -1,5 +1,6 @@
 import { validate, type Contracts } from '../application/contracts';
 import { definitionDigest, effectiveGoalFingerprint } from '../application/targets';
+import type { SegmentSequenceView } from '../application/generated';
 import type { SegmentOptions } from './segments-logic';
 import { createSegmentMachine } from './segments-logic';
 import { chainFields } from './chain-position';
@@ -34,9 +35,15 @@ export async function createTakeContext(exercise: Exercise | null, profile: Cont
   });
 }
 
+// A take without a sequence, free practice included, records its feedback exposure on one implicit
+// segment that covers the take.
+const WHOLE_TAKE: SegmentSequenceView = { id: 'take', title: 'Take', start: 'first', end: 'stop', segments: [{ id: 'take', advance: 'manual' }] };
+
+/** The take's sequence and its machine, and `exposure`: the machine that records feedback exposure. */
 export function segmentMachine(exercise: Exercise | null, options: SegmentOptions, sequenceId?: string) {
   const sequence = exercise?.sequences?.find(item => item.id === sequenceId) ?? exercise?.sequences?.[0];
-  return { sequence, machine: sequence ? createSegmentMachine(sequence, { ...options, duration_s: exercise!.duration_s }) : null };
+  const machine = sequence ? createSegmentMachine(sequence, { ...options, duration_s: exercise!.duration_s }) : null;
+  return { sequence, machine, exposure: machine ?? createSegmentMachine(WHOLE_TAKE, { savedMode: options.savedMode }) };
 }
 
 export function copyExposure(context: TakeContext, machine: SegmentMachine) {
@@ -60,7 +67,17 @@ export function contextKey(ctx: TakeContext) {
       ctx.score_method.tolerance_unit, ctx.score_method.contour_version, ctx.score_method.separation_policy],
     ctx.target.goal_fingerprint,
     ctx.target.anchor_hz === null ? null : Math.round(ctx.target.anchor_hz * 10), ctx.supplied.text_ids,
-    ctx.feedback.intervals.map(row => `${row.segment_id}|${row.mode}`).sort(),
-    ctx.feedback.intervals.length ? null : ctx.feedback.saved_mode,
+    ...exposureKey(ctx.feedback),
   ]);
+}
+
+/**
+ * The exposure two takes must share. A record without intervals compares by its saved mode; a
+ * whole-take record in one mode compares as that mode too, so a take without a sequence stays
+ * comparable with the ones saved before its intervals were recorded.
+ */
+function exposureKey({ intervals, saved_mode }: TakeContext['feedback']) {
+  if (!intervals.length) return [[], saved_mode];
+  if (intervals.every(row => row.sequence_id === WHOLE_TAKE.id && row.mode === intervals[0].mode)) return [[], intervals[0].mode];
+  return [intervals.map(row => `${row.segment_id}|${row.mode}`).sort(), null];
 }

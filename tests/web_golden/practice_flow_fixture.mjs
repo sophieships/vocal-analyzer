@@ -135,6 +135,8 @@ export async function boot(options = {}) {
     // where live capture waits for a running analysis.
     getCapabilities: () => Promise.resolve({
       environment: options.environment || "http", analysis: true, live: true, cancel: false, optional: {},
+      ...(options.environment === "browser"
+        ? { analysisMaxSeconds: 120, liveMaxSeconds: 120 } : { analysisMaxSeconds: null, liveMaxSeconds: 600 }),
     }),
     // The fake server applies a PATCH to its stored preferences, which later
     // GETs answer from.

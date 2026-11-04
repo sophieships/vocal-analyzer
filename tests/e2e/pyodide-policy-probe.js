@@ -1,5 +1,5 @@
-// Copied into the Pyodide worker directory of the test release. Run as a worker or as a page
-// module, it reports what the Content-Security-Policy there allows of the steps that
+// Copied into the Pyodide and speaker worker directories of the test release. Run as a worker or
+// as a page module, it reports what the Content-Security-Policy there allows of the steps that
 // web/app/worker/runtime.ts and the Pyodide loader take.
 function evaluates() {
   try {

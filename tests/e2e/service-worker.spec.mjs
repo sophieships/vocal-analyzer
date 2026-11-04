@@ -93,6 +93,35 @@ test('only the Pyodide worker may evaluate generated code', async ({ page }) => 
   }), probe)).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
 });
 
+test('the speaker worker cannot evaluate generated code', async ({ page }) => {
+  await openInstalledApplication(page);
+  expect(await page.evaluate(url => new Promise((resolve, reject) => {
+    const probe = new Worker(url, { type: 'module' });
+    probe.onmessage = event => resolve(event.data);
+    probe.onerror = event => reject(new Error(event.message));
+  }), '/assets/speaker-worker/pyodide-policy-probe.js')).toEqual({ eval: false, blobModule: expect.stringMatching(/^refused/), webAssembly: true });
+});
+
+test('the speaker worker runs ONNX Runtime from the published speaker package', async ({ page }) => {
+  await openInstalledApplication(page);
+  const { speakerPackage } = await release();
+  const delivery = JSON.parse(await readFile(releaseFile('delivery.json'), 'utf8'));
+  const worker = '/' + delivery.files.find(file => /^assets\/speaker-worker\/speaker\.worker-[^/]+\.js$/.test(file.path)).path;
+  // The worker imports the package's ONNX Runtime module from a blob: URL and compiles its WebAssembly.
+  const result = await page.evaluate(async ({ worker, base }) => {
+    const read = async name => new Uint8Array(await (await fetch(`${base}/${name}`)).arrayBuffer());
+    const [model, wasm, module] = await Promise.all(['voxceleb_resnet34_LM.onnx', 'ort-wasm-simd-threaded.wasm', 'ort-wasm-simd-threaded.mjs'].map(read));
+    const frames = 20;
+    return new Promise((resolve, reject) => {
+      const speaker = new Worker(worker, { type: 'module' });
+      speaker.onmessage = ({ data }) => resolve({ type: data.type, message: data.message, values: data.embedding?.embedding.length });
+      speaker.onerror = event => reject(new Error(event.message));
+      speaker.postMessage({ model, wasm, module, frames, features: new Float32Array(frames * 80).fill(0.5) });
+    });
+  }, { worker, base: speakerPackage.manifestUrl.replace(/\/manifest\.json$/, '') });
+  expect(result).toEqual({ type: 'complete', values: 256 });
+});
+
 test('the first visit installs the application shell without the speaker-similarity runtime', async ({ page }) => {
   await openInstalledApplication(page);
   const cached = await page.evaluate(async () => {

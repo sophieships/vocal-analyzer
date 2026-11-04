@@ -1,10 +1,12 @@
 import type { TakeWriter } from './application/take-log';
 import { pcm16 } from './application/wav';
-import { maxRecordingSamples, resolveLiveSettings } from './worker/live-capture';
+import { resolveLiveSettings } from './worker/live-capture';
+import { liveLimitMessage } from './application/audio-length';
 import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import type { LiveCapture, LiveEvent } from './application/operations';
 import microphoneWorkletUrl from './mic-capture-worklet.ts?worker&url';
+import { audioConstructor, detectSupport, microphoneError, openMicrophone } from './microphone-access';
 
 export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'discarding';
 /**
@@ -13,10 +15,6 @@ export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'disc
  * its permission ending, capture falling behind, the live analysis stopping.
  */
 export interface Interruption { message: string; cause: 'tab-hidden' | 'failure' }
-/** The browser refused the microphone (`denied`) or has none to give (`missing`). */
-export class MicrophoneError extends Error {
-  constructor(readonly problem: 'denied' | 'missing', message: string) { super(message); }
-}
 export interface RealtimeCallbacks {
   onPacket?(packet: Contracts['RealtimePacket']): void;
   onStarted?(config: Contracts['RealtimeConfig']): void;
@@ -48,58 +46,8 @@ export interface RealtimeController {
   getState(): RealtimeState;
 }
 const DEFAULT_METRICS: NonNullable<Contracts['RealtimeConfig']['enabled_metrics']> = ['levels', 'pitch', 'rolling_pitch', 'sibilants', 'quality'];
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
-function audioConstructor(): typeof AudioContext | undefined {
-  return globalThis.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-}
-export function detectSupport(): { ok: boolean; reason?: string } {
-  if (!window.isSecureContext && !LOCAL_HOSTS.has(window.location.hostname)) return { ok: false, reason: 'Microphone capture requires a secure context.' };
-  if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'This browser does not expose microphone capture.' };
-  if (!audioConstructor()) return { ok: false, reason: 'This browser does not support AudioContext.' };
-  if (!globalThis.AudioWorkletNode) return { ok: false, reason: 'This browser does not support AudioWorklet.' };
-  return { ok: true };
-}
-/** getUserMedia's refusals, by the names browsers give them, as the problem Practice shows; null for any other error. */
-export function microphoneError(error: unknown): MicrophoneError | null {
-  if (!(error instanceof Error)) return null;
-  if (error.name === 'NotAllowedError' || error.name === 'PermissionDeniedError') return new MicrophoneError('denied', 'Microphone permission was denied.');
-  if (error.name === 'NotFoundError' || error.name === 'DevicesNotFoundError') return new MicrophoneError('missing', 'No microphone was found.');
-  return null;
-}
 function errorMessage(error: unknown): string {
   return microphoneError(error)?.message ?? (error instanceof Error ? error.message : 'Failed to start microphone capture.');
-}
-/** Opens the microphone unprocessed (live analysis needs the raw signal), on `deviceId` when the person chose one. */
-export function openMicrophone(deviceId?: string): Promise<MediaStream> {
-  return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false,
-    ...(deviceId ? { deviceId: { ideal: deviceId } } : {}) } });
-}
-/** The site's microphone permission, or `prompt` where the browser cannot say without asking. */
-export async function microphonePermission(): Promise<PermissionState> {
-  const status = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).catch(() => null);
-  return status?.state ?? 'prompt';
-}
-/**
- * Follows the level of an open microphone, 0 to 1 on the same scale as the take's level meter
- * (-40 to 0 dBFS), once per frame. The returned function stops it and releases the microphone.
- */
-export function followLevel(stream: MediaStream, onLevel: (level: number) => void): () => void {
-  const context = new (audioConstructor()!)();
-  const analyser = context.createAnalyser();
-  analyser.fftSize = 1024;
-  context.createMediaStreamSource(stream).connect(analyser);
-  const samples = new Float32Array(analyser.fftSize);
-  let frame = requestAnimationFrame(function read() {
-    analyser.getFloatTimeDomainData(samples);
-    const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
-    onLevel(rms > 0 ? Math.max(0, Math.min(1, (20 * Math.log10(rms) + 40) / 40)) : 0);
-    frame = requestAnimationFrame(read);
-  });
-  return () => {
-    cancelAnimationFrame(frame);
-    stream.getTracks().forEach(track => track.stop());
-    void context.close().catch(error => console.warn('Failed to close the microphone level:', error));
-  };
 }
 class CaptureCancelledError extends Error {
   readonly realtimeCancelled = true;
@@ -117,6 +65,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let capture: LiveCapture | undefined;
   let generation = 0;
   let receivedFrames = 0;
+  // The runtime's liveMaxSeconds as captured frames; a take stops when it reaches them.
+  let maxFrames = Number.MAX_SAFE_INTEGER;
+  let liveMaxSeconds: number | null = null;
   let sampleRate = 1;
   let packetSeconds = 0.02;
   let clockWarning = false;
@@ -240,11 +191,15 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         !('sampleRate' in data) || data.sampleRate !== context?.sampleRate) { interrupted('Microphone recording lost samples.'); return; }
     try {
       if (!capture?.isOpen()) throw new Error('Realtime connection was lost while streaming audio.');
-      take?.append(pcm16(new Float32Array(data.buffer)).buffer);
-      capture.sendAudio(data.buffer);
-      receivedFrames += data.buffer.byteLength / 4; expectedSequence++;
+      // The part of a packet past the live limit is dropped, and the take ends below.
+      const frames = Math.min(data.buffer.byteLength / 4, maxFrames - receivedFrames);
+      const kept = frames * 4 === data.buffer.byteLength ? data.buffer : data.buffer.slice(0, frames * 4);
+      take?.append(pcm16(new Float32Array(kept)).buffer);
+      capture.sendAudio(kept);
+      receivedFrames += frames; expectedSequence++;
       worklet?.port.postMessage({ type: 'ack', sequence: data.sequence });
       if (receivedFrames > 0 && context?.state === 'running') audioReady?.();
+      if (receivedFrames >= maxFrames) interrupted(liveLimitMessage(liveMaxSeconds!));
     } catch (error) { interrupted(errorMessage(error)); }
   }
   return {
@@ -253,7 +208,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       if (state !== 'idle') throw new Error('Realtime capture is already running.');
       const support = detectSupport(); if (!support.ok) throw new Error(support.reason);
       take = options.take;
-      const token = ++generation; state = 'starting'; receivedFrames = 0; expectedSequence = 0; clockWarning = false;
+      const token = ++generation; state = 'starting'; receivedFrames = 0; maxFrames = Number.MAX_SAFE_INTEGER; expectedSequence = 0; clockWarning = false;
       const cancelled = new Promise<never>((_, reject) => { rejectStart = reject; });
       const wait = <T>(pending: Promise<T>): Promise<T> => Promise.race([pending, cancelled]);
       callbacks.onStatus?.('Requesting microphone...');
@@ -276,10 +231,11 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           pitch_ceiling_hz: 600, enabled_metrics: DEFAULT_METRICS, rolling_window_s: 2,
           packet_duration_s: packetDurationMs / 1000, ...options.config,
           sample_rate_hz: Math.round(context.sampleRate), channel_count: 1 };
+        ({ liveMaxSeconds } = await wait(application.getCapabilities()));
+        maxFrames = liveMaxSeconds === null ? Number.MAX_SAFE_INTEGER : Math.floor(liveMaxSeconds * sampleRate);
         if (take) {
-          const capabilities = await wait(application.getCapabilities());
           await wait(take.update({
-            sampleRate, maxSamples: capabilities.analysisMaxSeconds === null ? Number.MAX_SAFE_INTEGER : maxRecordingSamples(sampleRate),
+            sampleRate, maxSamples: maxFrames,
             settings: { ...resolveLiveSettings(config), exercise: config.exercise },
           }));
         }

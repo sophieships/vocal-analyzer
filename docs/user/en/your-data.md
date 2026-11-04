@@ -42,7 +42,7 @@ A restore adds the recordings, practice records and speaker references that aren
 
 ## Delete
 
-- **One recording or practice take:** **⋯** on its row in **Recordings**, then **Delete recording**. Deleting removes its analysis and audio.
+- **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
 - **The analysis runtime:** remove it under Settings → **Analysis runtime** to free space; the app downloads it again for your next analysis.
 - **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
 
