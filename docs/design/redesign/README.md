@@ -43,7 +43,6 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
-| ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
 | BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-title` (the label and its ExplainControl, when it has one), `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot` (`data-confidence="low"`: hollow; `.bs-dot--older`: Compare's older take at `--chart-older-take-alpha`), `.bs-edge` (`.bs-edge--low`), `.bs-overflow`; a low-confidence value adds the neutral Chip "Lower confidence" |
 | BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |

@@ -1,12 +1,11 @@
 // Render tests for the feedback components in web/app/components/: the Notice, the Undo bar,
-// the bottom sheet with its Confirm, action and Explain sheets, the Evidence tier, and the
+// the bottom sheet with its Confirm and Explain sheets, the Evidence tier, and the
 // length-cap Warning notice.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { evidence } from '../../web/app/application/catalog.json';
-import { openActionSheet } from '../../web/app/components/action-sheet';
 import { confirmSheet } from '../../web/app/components/confirm-sheet';
 import { openExplainSheet } from '../../web/app/components/explain-sheet';
 import { notice } from '../../web/app/components/notice';
@@ -121,35 +120,6 @@ test('Tab and Shift+Tab stay inside an open sheet', () => {
   assert.equal(doc.activeElement!.textContent, 'Keep it', 'Tab from the last control wraps to the first');
   press('Tab', true);
   assert.equal(doc.activeElement!.textContent, 'Delete now', 'Shift+Tab from the first wraps to the last');
-  press('Escape');
-});
-
-test('choosing an action sheet item closes the sheet, returns focus, then runs the item', () => {
-  const from = opener();
-  const chosen: string[] = [];
-  openActionSheet({ title: 'reading-week-3.wav', caption: 'Oct 15 · 0:03', opener: from, items: [
-    { label: 'Delete recording', icon: 'trash-2', onSelect: () => chosen.push(doc.activeElement === from ? 'focus back' : 'focus lost') },
-  ] });
-  const sheet = dialog()!;
-  assert.equal(sheet.querySelector('h2')!.textContent, 'reading-week-3.wav');
-  assert.equal(sheet.querySelector('.va-sheet__caption')!.textContent, 'Oct 15 · 0:03');
-  assert.equal(doc.activeElement!.textContent, 'Delete recording');
-  (doc.activeElement as HTMLElement).click();
-  assert.equal(dialog(), null);
-  assert.deepEqual(chosen, ['focus back']);
-});
-
-test('an unavailable action sheet item is disabled, says why, and runs nothing', () => {
-  const chosen: string[] = [];
-  openActionSheet({ title: 'reading-week-3.wav', opener: opener(), items: [
-    { label: 'Delete recording', icon: 'trash-2', unavailable: 'needs the server', onSelect: () => chosen.push('deleted') },
-  ] });
-  const item = dialog()!.querySelector<HTMLButtonElement>('.va-menu-item')!;
-  assert.equal(item.disabled, true);
-  assert.equal(item.textContent, 'Delete recordingneeds the server');
-  assert.equal(item.querySelector('.va-menu-item__note')!.textContent, 'needs the server');
-  item.click();
-  assert.deepEqual(chosen, []);
   press('Escape');
 });
 
