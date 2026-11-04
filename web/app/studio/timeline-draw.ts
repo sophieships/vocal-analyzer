@@ -5,6 +5,7 @@
  * playhead line. Colours come from timeline-palette.ts; nothing here reads state.
  */
 import { strokeBandLaneEdges } from '../components/band-lane';
+import type { Overflow } from '../components/band-domain';
 import type { Grid } from './timeline-math';
 import { STROKE, TL } from './timeline-palette';
 import type { RowWord, TranscriptRow } from './transcript-rows-logic';
@@ -68,11 +69,13 @@ function axisLabel(text: string, x: number, y: number, baseline: 'top' | 'bottom
 
 /**
  * A smoothed contour from a fixed grid: the visible buckets (padded one each side by the caller)
- * are translated and joined with quadratic curves, clipped to the lane.
+ * are translated and joined with quadratic curves, clipped to the lane. Where two or more buckets
+ * in a row lie beyond the lane's axis on the same side, `at` holds them at its edge and that
+ * stretch is a straight dashed line, 4 px dashes 4 px apart, from the first to the last of them.
  */
 export function drawContour(
   ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid, k0: number, k1: number,
-  xOf: XOf, yOf: (value: number) => number, color: string,
+  xOf: XOf, at: (value: number) => { y: number; overflow: Overflow }, color: string,
 ) {
   ctx.save();
   ctx.beginPath();
@@ -83,15 +86,27 @@ export function drawContour(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.beginPath();
-  let prev: { x: number; y: number } | null = null;
+  const dashed: Array<{ x0: number; x1: number; y: number }> = [];
+  let prev: { x: number; y: number; overflow: Overflow } | null = null;
   for (let k = k0; k <= k1; k++) {
     const v = grid.values[k];
     if (v == null) { prev = null; continue; }
-    const x = xOf((k + 0.5) * grid.step), y = yOf(v);
-    if (!prev) ctx.moveTo(x, y);
+    const x = xOf((k + 0.5) * grid.step), { y, overflow } = at(v);
+    const run = dashed[dashed.length - 1];
+    if (prev && overflow && prev.overflow === overflow) {
+      // Beyond the axis on the side the last bucket was: the dashed stretch reaches here.
+      if (run && run.x1 === prev.x) run.x1 = x;
+      else { ctx.lineTo(prev.x, prev.y); dashed.push({ x0: prev.x, x1: x, y }); }
+      ctx.moveTo(x, y);
+    } else if (!prev) ctx.moveTo(x, y);
     else ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + x) / 2, (prev.y + y) / 2);
-    prev = { x, y };
+    prev = { x, y, overflow };
   }
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  for (const run of dashed) { ctx.moveTo(run.x0, run.y); ctx.lineTo(run.x1, run.y); }
   ctx.stroke();
   ctx.restore();
 }

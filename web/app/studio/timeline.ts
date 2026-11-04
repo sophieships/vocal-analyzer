@@ -1,4 +1,5 @@
 import type { AnalysisReport } from '../application/contracts';
+import { place } from '../components/band-domain';
 import type { TimelineData, TargetBandView } from '../application/generated';
 import { prefs, resonanceUnit } from '../prefs';
 import { clock } from '../recordings-format';
@@ -268,7 +269,7 @@ export class TimelineRenderer {
     for (const label of labels) D.drawLabel(ctx, label);
   }
 
-  // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge.
+  // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge, dashed.
   // Returns the lane's name and edge numbers, which render() draws over everything else.
   _drawLane(lane: D.Lane, grid: Grid | null, color: string, extent: number[],
     band: { low: number; high: number } | null, label: (value: number) => string) {
@@ -276,12 +277,12 @@ export class TimelineRenderer {
     const labels = [D.laneLabel(lane, color)];
     const domain = V.laneDomain(band, extent);
     if (!domain) return labels;
-    const yOf = (v: number) => lane.y + lane.h - Math.min(1, Math.max(0, (v - domain.min) / (domain.max - domain.min))) * lane.h;
-    labels.push(...(band ? D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) }, this.dpr)
+    const at = (v: number) => { const p = place(v, domain); return { y: lane.y + lane.h - p.fraction * lane.h, overflow: p.overflow }; };
+    labels.push(...(band ? D.drawBandStrip(ctx, w, at(band.high).y, at(band.low).y, { high: label(band.high), low: label(band.low) }, this.dpr)
       : D.extentLabels(w, lane, { high: label(extent[1]), low: label(extent[0]) })));
     if (!grid || !(grid.step > 0) || !grid.values.length) return labels;
     const vis = this._visibleBuckets(grid.step, grid.values.length);
-    D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), yOf, color);
+    D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), at, color);
     return labels;
   }
 
