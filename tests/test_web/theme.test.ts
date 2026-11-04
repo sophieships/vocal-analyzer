@@ -47,15 +47,41 @@ test('a chosen theme is saved and stays when the device changes', () => {
   assert.equal(html.getAttribute('data-theme'), 'light');
 });
 
-test('the header toggle saves the theme that Appearance then reads', () => {
-  theme.setAppearance('light');
-  const seen: string[] = [];
-  const listener = () => seen.push(theme.appearance());
+function pressToggleTwice() {
+  const seen: Array<{ appearance: string; stored: string | null; shown: string | null }> = [];
+  const listener = () => seen.push({
+    appearance: theme.appearance(), stored: localStorage.getItem('va-theme'), shown: html.getAttribute('data-theme'),
+  });
   dom.window.addEventListener('va-theme-change', listener);
   theme.toggle();
+  theme.toggle();
   dom.window.removeEventListener('va-theme-change', listener);
-  assert.equal(theme.appearance(), 'dark');
-  assert.deepEqual(seen, ['dark']);
+  return seen;
+}
+
+test('on a dark device the toggle saves Light from System, and the second press follows the device again', () => {
+  theme.setAppearance('system');
+  assert.deepEqual(pressToggleTwice(), [
+    { appearance: 'light', stored: 'light', shown: 'light' },
+    { appearance: 'system', stored: null, shown: 'dark' },
+  ]);
+});
+
+test('on a light device the toggle saves Dark from System, and the second press follows the device again', () => {
+  deviceTurns(true);
+  theme.setAppearance('system');
+  assert.deepEqual(pressToggleTwice(), [
+    { appearance: 'dark', stored: 'dark', shown: 'dark' },
+    { appearance: 'system', stored: null, shown: 'light' },
+  ]);
+  deviceTurns(false);
+});
+
+test('from a saved theme that matches the device, the toggle saves the other one', () => {
+  theme.setAppearance('dark');
+  theme.toggle();
+  assert.equal(localStorage.getItem('va-theme'), 'light');
+  assert.equal(theme.appearance(), 'light');
 });
 
 test('System forgets the saved theme and shows the device\'s', () => {

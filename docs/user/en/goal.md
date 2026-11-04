@@ -41,4 +41,4 @@ Changing your goal or your bands never re-measures a recording. An older report 
 
 **Timeline opens at**, under **Display**, sets whether the report's **Timeline** first shows a **Phrase** (the transcript row being played) or the **Full recording**.
 
-**Appearance**, under **Display**, is **System**, **Dark** or **Light**. **System** follows your device's light or dark setting. The theme button in the header switches between dark and light and saves that choice, which **Appearance** then shows. The choice is kept in this browser.
+**Appearance**, under **Display**, is **System**, **Dark** or **Light**. **System** follows your device's light or dark setting. The theme button in the header switches between dark and light. Switching to the theme your device already uses goes back to **System**; switching away from it saves **Dark** or **Light**. **Appearance** shows the result. The choice is kept in this browser.

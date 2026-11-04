@@ -16,9 +16,8 @@ export function appearance(): Appearance {
   return "system";
 }
 
-export function preferred(): Theme {
-  var saved = appearance();
-  if (saved !== "system") return saved;
+/** The device's own setting: light when it asks for light, otherwise dark. */
+function deviceTheme(): Theme {
   try {
     if (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) {
       return "light";
@@ -27,6 +26,11 @@ export function preferred(): Theme {
     /* matchMedia may be unavailable; fall through */
   }
   return "dark";
+}
+
+export function preferred(): Theme {
+  var saved = appearance();
+  return saved !== "system" ? saved : deviceTheme();
 }
 
 export function apply(theme: Theme) {
@@ -68,8 +72,11 @@ export function get(): Theme {
   return document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
 }
 
+/** The header toggle switches between dark and light; a switch to the device's own theme follows
+ * the system again, so two presses from System end on System (Sophie, #1300). */
 export function toggle() {
-  return set(get() === "dark" ? "light" : "dark");
+  const next: Theme = get() === "dark" ? "light" : "dark";
+  return next === deviceTheme() ? setAppearance("system") : set(next);
 }
 
 export const theme = {get, set, toggle, appearance, setAppearance};
