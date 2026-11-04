@@ -18,6 +18,8 @@ RUNTIME = {
     "application_sha256": "c" * 64,
 }
 
+UNHASHED = {"input_sha256": None, "stored_sha256": None, "rerun_of": None, "runtime": RUNTIME}
+
 
 def _browser_entry():
     spec = importlib.util.spec_from_file_location(
@@ -203,3 +205,22 @@ def test_a_refused_edit_answers_with_the_routes_validation_error(result, words, 
     assert _edit(previous=None, result=result, words=words) == {
         "error": {"code": "validation_failed", "message": message}
     }
+
+
+def test_the_block_records_a_fixed_formant_ceiling_and_no_preprocessing(tmp_path, sine_200hz):
+    report = _analyze(
+        tmp_path, sine_200hz, settings={"max_formant_hz": 5000, "preprocess": False},
+        provenance=UNHASHED,
+    )
+
+    settings = report["provenance"]["analysis_settings"]
+    assert (settings["max_formant_hz"], settings["preprocess"]) == (5000, False)
+    assert report["analysis_settings"] == settings
+    assert report["analysis"]["formants"]["whole_recording"]["formant_ceiling_hz"] == 5000.0
+
+
+def test_the_block_records_the_default_ceiling_choice_and_preprocessing(tmp_path, sine_200hz):
+    report = _analyze(tmp_path, sine_200hz, provenance=UNHASHED)
+    settings = report["provenance"]["analysis_settings"]
+
+    assert (settings["max_formant_hz"], settings["preprocess"]) == (None, True)

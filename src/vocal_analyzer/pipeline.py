@@ -391,10 +391,15 @@ def analysis_settings_payload(
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
 ) -> dict[str, object]:
-    """Record resolved analysis inputs using the submission field names."""
+    """Record resolved analysis inputs using the submission field names.
+
+    ``max_formant_hz`` is null when the analyzer chooses the formant ceiling itself.
+    """
     return {
         "pitch_floor": config.pitch_floor,
         "pitch_ceiling": config.pitch_ceiling,
+        "max_formant_hz": config.max_formant,
+        "preprocess": config.preprocess,
         "formant_mode": config.formant_mode,
         "adaptive_pitch": config.adaptive_pitch,
         "optimize_formant_ceiling": config.optimize_formant_ceiling,
@@ -415,9 +420,11 @@ def resolve_analysis_config(
     """Resolve validated application settings against an explicit profile default."""
     fields = (
         "pitch_floor", "pitch_ceiling", "formant_mode", "adaptive_pitch",
-        "optimize_formant_ceiling", "sibilant_method", "speaker_similarity_method",
+        "optimize_formant_ceiling", "preprocess", "sibilant_method", "speaker_similarity_method",
     )
     values = {key: settings[key] for key in fields if settings.get(key) is not None}
+    if settings.get("max_formant_hz") is not None:
+        values["max_formant"] = settings["max_formant_hz"]
     values["goal_profile"] = settings.get("goal_profile") or default_goal_profile
     reference = settings.get("speaker_reference")
     if reference is not None:

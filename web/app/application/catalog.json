@@ -226,10 +226,12 @@
       "backend": "auto",
       "formant_mode": "both",
       "goal_profile": "custom_tracking_only",
+      "max_formant_hz": null,
       "model": "small",
       "optimize_formant_ceiling": true,
       "pitch_ceiling": 600.0,
       "pitch_floor": 75.0,
+      "preprocess": true,
       "sibilant_method": "energy",
       "speaker_reference": null,
       "speaker_similarity_method": "off"

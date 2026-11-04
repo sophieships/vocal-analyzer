@@ -5,6 +5,7 @@ import test from 'node:test';
 import defaults from '../../web/app/application/catalog.json';
 import { ApplicationError, validate, validateSettings } from '../../web/app/application/contracts';
 import { createHttpApplication } from '../../web/app/application/http';
+import { report } from './analysis-report-fixture';
 import {
   isCurrentEvent,
   parseWorkerEvent,
@@ -23,38 +24,6 @@ function environment(fetcher: typeof fetch = async () => new Response('{}')) {
     authError: (status: number) => (status === 403 ? 'Update your access key in Settings.' : null),
   };
 }
-/** A report with nullable scientific values. */
-const report = {
-  analysis: {
-    audio_info: {
-      duration_seconds: 1,
-      sample_rate: 16000,
-      num_channels: 1,
-      file_path: 'voice.wav',
-    },
-    pitch: {
-      mean: 200,
-      median: 200,
-      min: 180,
-      max: 220,
-      std_dev: 10,
-      range: 40,
-      percentage_voiced: 1,
-    },
-    formants: {},
-    harmonicity: { mean_hnr_db: null },
-    spectral_tilt: null,
-  },
-  timeline: {
-    duration: 1,
-    pitch_contour: [[0, null]],
-    formant_tracks: [[0, null, null, null]],
-    intensity_contour: [],
-    waveform_samples: [],
-    waveform_sample_rate: 4000,
-  },
-  metrics: [{ key: 'f0', label: 'Pitch', category: 'primary', value: null }],
-};
 test('invalid settings and versions fail while nullable scientific values survive', () => {
   assert.equal(validate('AnalysisReport', report).analysis.harmonicity.mean_hnr_db, null);
   assert.throws(

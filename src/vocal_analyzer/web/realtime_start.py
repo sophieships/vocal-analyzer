@@ -17,6 +17,8 @@ _FINAL_ANALYSIS_KEYS: Final[frozenset[str]] = frozenset(
         "goal_profile",
         "pitch_floor",
         "pitch_ceiling",
+        "max_formant_hz",
+        "preprocess",
         "formant_mode",
         "adaptive_pitch",
         "optimize_formant_ceiling",
@@ -94,6 +96,8 @@ def settings_from_start_message(payload: Mapping[str, Any]) -> AnalysisSettings:
         for key in (
             "pitch_floor",
             "pitch_ceiling",
+            "max_formant_hz",
+            "preprocess",
             "formant_mode",
             "adaptive_pitch",
             "optimize_formant_ceiling",

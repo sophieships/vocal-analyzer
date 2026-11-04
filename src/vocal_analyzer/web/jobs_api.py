@@ -57,6 +57,8 @@ logger = logging.getLogger(__name__)
 def _analysis_settings_form(
     pitch_floor: float | None = Form(default=None),
     pitch_ceiling: float | None = Form(default=None),
+    max_formant_hz: float | None = Form(default=None),
+    preprocess: str | None = Form(default=None),
     formant_mode: str | None = Form(default=None),
     adaptive_pitch: str | None = Form(default=None),
     optimize_formant_ceiling: str | None = Form(default=None),
@@ -87,6 +89,8 @@ def _analysis_settings_form(
     raw: dict[str, object | None] = {
         "pitch_floor": pitch_floor,
         "pitch_ceiling": pitch_ceiling,
+        "max_formant_hz": max_formant_hz,
+        "preprocess": preprocess,
         "formant_mode": formant_mode,
         "adaptive_pitch": adaptive_pitch,
         "optimize_formant_ceiling": optimize_formant_ceiling,
