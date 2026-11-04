@@ -6,7 +6,8 @@
 import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
-import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { MicrophoneError } from '../microphone-access';
+import { realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
 import { exerciseName } from '../recordings-format';
 import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
