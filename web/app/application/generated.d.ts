@@ -182,6 +182,8 @@ export type WaveformSamples = number[];
 export type WordSegments1 = WordSegment[];
 export type BackendName1 = string | null;
 export type FullText = string;
+export type Language1 = string | null;
+export type MethodVersion = string | null;
 export type ModelName1 = string;
 export type End3 = number;
 export type Start3 = number;
@@ -1987,10 +1989,20 @@ export interface TimelineData {
 }
 /**
  * Complete transcription result with optional per-segment formants.
+ *
+ * The one transcript shape every transcription backend produces: the installed app's
+ * faster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables
+ * until #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the
+ * backend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;
+ * ``language`` is the Whisper language code they were decoded in. ``backend_name`` is None
+ * for the person's edited words; ``language`` and ``method_version`` are None for those and
+ * for a transcript stored before 4 Nov 2026, and ``to_dict`` leaves them out then.
  */
 export interface TranscriptResult {
   backend_name?: BackendName1;
   full_text: FullText;
+  language?: Language1;
+  method_version?: MethodVersion;
   model_name: ModelName1;
   non_speech_spans?: NonSpeechSpans;
   segments: Segments;
