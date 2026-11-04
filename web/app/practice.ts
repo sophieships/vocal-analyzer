@@ -7,19 +7,18 @@ import { buildRecap } from './practice/recap-panel';
 import { createFeedbackFading, savedFeedbackMode } from './practice/feedback-fading';
 import { createLibraryLoader } from './practice/library-loader';
 import type { PracticeState, PracticeUI } from './practice/types';
-import { applyResonanceUnit, loadReferenceRanges, loadTarget, pitchRamp, pitchReading, renderTargetAside, resonanceUnit, takeBands } from './practice/goal-bands';
+import { applyResonanceUnit, loadTarget, pitchReading, renderGoalBand, resonanceUnit, takeBands } from './practice/goal-bands';
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
 import { finishSession, loadPracticeRecords } from './practice/take-finish';
 import { freezeTake, start } from './practice/take-start';
 import { clearSessionPanel, persistExposure, segmentAction, setStartLabel, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
-import { buildGaugePanel, rebuildGauges, renderReferenceNote, syncGaugePicker } from './practice/gauge-panel';
+import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gauge-panel';
 import { buildSequenceControls, buildSessionControls, buildTransportControls } from './practice/transport-bar';
 import { buildHero } from './practice/cockpit';
 import { takeKeys } from './practice/practice-controls';
 import { setPeek } from './practice/glance-peek';
-import { genderPrefs } from './gender-prefs';
 import { createTakeFigures } from './practice/take-figures';
 import { watchSavedAnalysis } from './practice/saved-analysis';
 import { createMicrophone } from './practice/microphone';
@@ -29,6 +28,7 @@ import { el } from './shared/dom-helpers';
 import { runtimeUsableWithoutAsking } from './runtime-consent';
 import { pageOutline } from './page-outline';
 import { phoneLayout } from './phone-layout';
+import { parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
 import { advanceStage, applyActiveStage, effectiveStageKind, updateExerciseInfo } from './practice/session-ladder';
 
@@ -46,7 +46,6 @@ var state: PracticeState = {
   targetLoadFailed: false,
   targetLoaded: false,
   resonanceTarget: null, // {low, high} dispersion band, or null (profile targets nothing)
-  pitchReferences: null,
   take: null, takeDefinition: null, takeResonanceTarget: null, takeTargetLoadFailed: false,
   segmentCursors: new Map(), libraryProfile: null,
   targets: { targets: {}, target_directions: {}, near_margins: {} },
@@ -61,6 +60,7 @@ var state: PracticeState = {
   dispersionSamples: [],
   trace: [],
   resonanceTrace: [],
+  takeTrace: [],
   live: null,
   heldJobId: null,
   startMs: 0,
@@ -108,7 +108,7 @@ const readouts = createLiveReadouts(state);
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields).
 var GAUGE_DEFS = createGaugeDefs({
-  state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchRamp: () => pitchRamp(state), pitchDisplay: readouts.pitchDisplay, dispersionDisplay: readouts.dispersionDisplay,
+  state, takeBands: () => takeBands(state), pitchReading: value => pitchReading(state, value), pitchDisplay: readouts.pitchDisplay, dispersionDisplay: readouts.dispersionDisplay,
   exercise: () => state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null,
 });
 const surface: PracticeSurface = {
@@ -135,19 +135,19 @@ function build() {
   buildSessionControls(surface);
   buildGaugePanel(surface);
   ui.recapPanel = buildRecap(ui, decision);
-  // After a save, where the take went: the practice log lives on Home.
+  // After a save, where the take went: the saved take is a recording.
   ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
   ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
     ui.savedNoteText,
-    el("a", { class: "edit-pencil", text: "View it on Home →", attrs: { href: "#home" } }),
+    el("a", { class: "edit-pencil", text: "See it in Recordings →", attrs: { href: "#recordings" } }),
   ] });
   main.append(ui.storageNotice, buildHero(surface));
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
     recapHeadline: ui.recapHeadline, recapNumbers: ui.recapNumbers,
-    recapAfterNumbers: ui.recapAfterNumbers, recapDecision: ui.recapDecision, asideFooter: el("div"), main,
+    recapAfterNumbers: ui.recapAfterNumbers, recapDecision: ui.recapDecision, asideFooter: el("div", { class: "va-practice__extras-slot" }), main,
   };
-  main.querySelector("aside")!.appendChild(surface.slots.asideFooter);
+  ui.extras.appendChild(surface.slots.asideFooter);
   view.append(main, ui.transport.root);
 
   buildSequenceControls(surface);
@@ -163,7 +163,7 @@ function loadProfileName(): Promise<boolean> {
   return application.getConfig().then(function (cfg) {
     var goalChanged = state.goalProfile !== undefined && cfg.goal_profile !== state.goalProfile;
     state.goalProfile = cfg.goal_profile;
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     if (goalChanged) reloadExercisesAfterTake();
     if (state.ready && isActive()) showLoader(false);
     return goalChanged;
@@ -196,7 +196,6 @@ function showLoader(on: boolean) {
 
 function activate() {
   if (!ui.gaugesRow) build();
-  void genderPrefs.ready();
   P.load().then(() => registry.call('onActivate', P.get()!, state), error => {
     console.warn("Practice module activation skipped: preferences could not load.", error);
   });
@@ -209,9 +208,8 @@ function activate() {
     updateBands(state);
     loadTarget(surface);
     loadProfileName().then(function (goalChanged) { if (!goalChanged) void reloadExercisesAfterTake(true); });
-    if (!state.pitchReferences) loadReferenceRanges(state).then(() => renderReferenceNote(state, ui));
     loadPracticeRecords(state);
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     return;
   }
   // First visit: hold the loader until prefs (which gauges to show, applied by
@@ -226,16 +224,15 @@ function activate() {
     if (revealed) return;
     revealed = true;
     updateBands(state); // draw the real band arc on the prefs-resolved gauges
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
     state.ready = true;
     if (isActive()) showLoader(false);
   }
   var prefs = P.load();
-  Promise.allSettled([prefs, loadTarget(surface), loadProfileName(),
-    loadReferenceRanges(state).then(() => renderReferenceNote(state, ui))]).then(reveal);
+  Promise.allSettled([prefs, loadTarget(surface), loadProfileName()]).then(reveal);
   setTimeout(reveal, 4000);
 }
-function isActive() { return (window.location.hash || "").replace(/^#/, "") === "practice"; }
+function isActive() { return parseRoute().route === "practice"; }
 window.addEventListener("hashchange", function () {
   if (isActive()) { activate(); return; }
   // Navigating away mid-take used to leave the microphone hot with no
@@ -268,7 +265,7 @@ takeKeys({ active: () => isActive() && !!ui.transport, taking: () => state.runni
 // wherever it changes — boot load, this surface's picker, or another tab.
 if (P && P.subscribe) {
   P.subscribe(function (prefs) {
-    renderTargetAside(state, ui); // override edits change the band's provenance line
+    renderGoalBand(state, ui); // override edits change the band's provenance line
     // Follow the saved feedback mode (this surface's control, boot, or another tab).
     if (!state.take) state.feedbackMode = savedFeedbackMode(prefs);
     applyFeedbackMode();
@@ -288,13 +285,6 @@ if (P && P.subscribe) {
     rebuildGauges(surface);
   });
 }
-// The target line names the profile, and the gauge draws the reference ranges with their honesty
-// line, only while Practice's gender coding is on.
-genderPrefs.subscribe(() => {
-  renderTargetAside(state, ui);
-  updateBands(state);
-  renderReferenceNote(state, ui);
-});
 if (isActive()) activate();
 
 export const practice = { activate: activate };
@@ -309,7 +299,7 @@ export const practiceTestHooks = {
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
   watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
-  renderTargetAside: () => renderTargetAside(state, ui),
+  renderGoalBand: () => renderGoalBand(state, ui),
   freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
   state: state,

@@ -125,7 +125,21 @@ def _migration_2(conn: sqlite3.Connection) -> None:
             conn.execute("UPDATE jobs SET record_id = ? WHERE id = ?", (record_id, job_id))
 
 
-MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (_migration_1, _migration_2)
+def _migration_3(conn: sqlite3.Connection) -> None:
+    """Keep the ids of the recordings the person deleted (``storage/deleted_jobs.py``).
+
+    The table starts empty: a delete from before it left no record to fill it from.
+    """
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS deleted_jobs (id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL)"
+    )
+
+
+MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
+    _migration_1,
+    _migration_2,
+    _migration_3,
+)
 
 
 Migration = Callable[[sqlite3.Connection], None]

@@ -1,4 +1,4 @@
-// The Practice drivers of the Home / Practice render harness (home_render.mjs):
+// The Practice drivers of the Progress / Practice render harness (surface_render.mjs):
 // seed a take's state for the post-Stop recap, or drive realtime packets
 // through the live path. Both read practiceTestHooks, which practice.ts
 // exports and tests/web_golden/app-entry.ts re-exports.
@@ -35,6 +35,9 @@ export async function renderPracticeSummary(window, seed) {
     ? seed.pitchScoredSeconds
     : (seed.voicedSeconds || 0);
   state.inTargetS = seed.inTargetSeconds || 0;
+  // Pitch through the take: one slot per packet across the take's length.
+  state.takeTrace = seed.takeTrace || seed.pitchSamples || [];
+  state.audioS = seed.durationSeconds || 0;
   state.heldJobId = seed.heldJobId || null;
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};
@@ -101,7 +104,7 @@ export async function drivePracticePackets(window, seed) {
       if ("target" in seed.midStream) state.target = seed.midStream.target;
       if ("resonanceTarget" in seed.midStream) state.resonanceTarget = seed.midStream.resonanceTarget;
       if ("targetLoadFailed" in seed.midStream) state.targetLoadFailed = seed.midStream.targetLoadFailed;
-      if (typeof hooks.renderTargetAside === "function") hooks.renderTargetAside();
+      if (typeof hooks.renderGoalBand === "function") hooks.renderGoalBand();
     }
     hooks.handlePacket(packet);
   });

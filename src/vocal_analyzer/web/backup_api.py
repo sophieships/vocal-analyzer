@@ -6,7 +6,7 @@ document, and the settings the browser keeps under these keys: ``app-config`` (t
 ``/config`` payload), ``speaker-references``, ``speaker-embeddings`` (the vectors of the
 exported sessions) and one ``practice-record:<id>`` per practice record, stored with
 ``session_id`` null as the browser stores it; a session names its practice record in
-``recordId``.
+``recordId`` and carries its edited transcript, when it has one, in ``editedTranscript``.
 
 One backup operation runs at a time. The file is written under the data root's staging folder
 and removed when the response ends, whether the download finished or the client went away;
@@ -52,7 +52,7 @@ from vocal_analyzer.storage.jobs import Job, JobReadError, JobStore
 from vocal_analyzer.storage.practice_db import PracticeHistoryUnreadableError
 from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.storage.session_embeddings import load_session_embedding
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web import analysis_runtime, transcript_api
 from vocal_analyzer.web.api import config_view_response, profile_view
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
 from vocal_analyzer.web.backup_restore import (
@@ -170,6 +170,7 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
     for job in _all_jobs(store, status="done", label_set=True):
         audio = recording(job)
         record_id = job.input.get("record_id")
+        edited = transcript_api.stored_edited_transcript(store, job.id)
         # A session saved without an analysis (as some moved from the old history file were)
         # has no report to carry, so its row names none.
         result_id = None
@@ -192,6 +193,7 @@ def _backup_contents(store: JobStore) -> tuple[dict[str, Any], list[ArtifactSour
                 "audioType": audio[1] if audio else None,
                 "models": [],
                 **({"recordId": record_id} if record_id else {}),
+                **({"editedTranscript": edited.to_dict()} if edited else {}),
             }
         )
         try:
@@ -400,7 +402,7 @@ async def restore_backup(
 ) -> dict[str, Any]:
     """Restore a ``.vab`` backup from either build. It adds the sessions, unfinished
     analyses, practice records and speaker references this app does not have, skips the
-    ones it has, and replaces preferences and the goal, gender-coding and analysis settings.
+    ones it has, and replaces preferences and the goal, show_classification and analysis settings.
     ``dry_run`` reports the same without changing anything. A backup from a newer version
     is refused with 422 ``archive_version_unsupported``, an invalid one with 422
     ``archive_invalid``; either way nothing changes."""

@@ -11,7 +11,7 @@
      reads in or out from the zone, never from a figure. A peek (data-peek: a press and hold, or Space
      held) restores the rest, as hovering with a mouse does, and the tallies keep running. The
      selector picks the outermost parts that do not hold .lg-zone: the trace, marker, guide, edge
-     numbers, ramp, foot and contour strip. filter: opacity() multiplies with the trace and guide
+     numbers, foot and contour strip. filter: opacity() multiplies with the trace and guide
      opacities. */
   :is(.gauge-zone, .gauge-zone :has(.lg-zone)) > :not(.lg-zone, :has(.lg-zone)) {
     transition: filter var(--dur-fill) ease;
@@ -46,10 +46,15 @@
   .va-practice[data-fb="blind"] :is(.gauge-zone, .cue-card) {
     display: none !important;
   }
+  /* The Blind block sits centred in the stage at up to 560 px; from 640 px the panel centres it
+     in the height the gauges take (practice-layout.css), on a phone it starts at the top. */
   .va-blind {
     display: none;
     flex-direction: column;
     gap: 0.75rem;
+    width: 100%;
+    max-width: 35rem;
+    margin-inline: auto;
     padding-block: 1.5rem;
   }
   .va-practice[data-fb="blind"] .va-blind {

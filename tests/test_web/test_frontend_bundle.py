@@ -63,6 +63,15 @@ def test_edited_source_file_makes_the_bundle_stale(copied_build: tuple[Path, Pat
         check_frontend_bundle(bundle, checkout)
 
 
+def test_edited_stylesheet_source_makes_the_bundle_stale(copied_build: tuple[Path, Path]) -> None:
+    """The CSS bundle is compiled from web/ui-src during the build."""
+    bundle, checkout = copied_build
+    edited = checkout / "web/ui-src/input.css"
+    edited.write_text(edited.read_text() + "\n.edited { color: red; }\n")
+    with pytest.raises(FrontendBundleError, match=r"out of date: web/ui-src/input\.css changed"):
+        check_frontend_bundle(bundle, checkout)
+
+
 def test_added_and_removed_source_files_make_the_bundle_stale(
     copied_build: tuple[Path, Path],
 ) -> None:

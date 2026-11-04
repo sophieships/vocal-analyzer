@@ -1,11 +1,12 @@
 """Node-driven unit tests for the timeline's pure logic.
 
 Covers the load-bearing pieces the DOM golden boots but doesn't assert: the
-per-frame formant-dispersion derivation, the fixed-grid sample caches that
-keep long recordings cheap AND phrase-mode panning flicker-free (panning must
-translate precomputed points, never re-bucket them), and the view/axis/band
-helpers. Instantiates TimelineRenderer with canvas/window stubs (no jsdom),
-loading the real timeline-math.ts alongside. Skips without node.
+fixed-grid sample cache that keeps long recordings cheap AND panning
+flicker-free (a pan translates precomputed points, never re-buckets them), the
+span view the Phrase/Full shortcuts and the Zoom out/in buttons set, and the
+lane/band/axis helpers. The palette's colour helpers are
+test_timeline_palette_helpers_js.py. Instantiates TimelineRenderer with canvas/window
+stubs (no jsdom), loading the real timeline-math.ts alongside. Skips without node.
 """
 
 from __future__ import annotations
@@ -30,8 +31,9 @@ global.window = {
 };
 const { TimelineRenderer } = require(require("path").resolve(p));
 const palette = require(process.cwd() + "/web/app/studio/timeline-palette.ts");
-const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
-const originalEffective = genderPrefs.effective;
+const { prefs } = require(process.cwd() + "/web/app/prefs.ts");
+const { PHRASE_SECONDS, MIN_SPAN_SECONDS } = require(
+  process.cwd() + "/web/app/studio/timeline-view.ts");
 
 function noop() {}
 // 9px monospace: about 5.4 px per character.
@@ -54,32 +56,41 @@ tr.viewStart = 0;
 tr.viewEnd = 100;
 assert.deepStrictEqual(tr._visibleBuckets(0.5, 4), { k0: 0, k1: 3 }, 'clamped to grid');
 
-// _updateView: Phrase follows the playhead; Full spans the whole recording.
+// The view: without transcript rows Phrase is a 12 s span that follows the playhead (with rows it
+// fits the row: timeline-fit.test.ts); Full spans the whole recording.
 tr.duration = 120;
 tr.cursorTime = 60;
-tr.zoomMode = 'phrase';
-tr._updateView();
-assert.strictEqual(tr.viewEnd - tr.viewStart, tr.PHRASE_SECONDS, 'phrase window width');
+assert.strictEqual(tr.setZoomMode('phrase'), 'phrase');
+assert.strictEqual(tr.viewEnd - tr.viewStart, PHRASE_SECONDS, 'phrase window width');
 assert.ok(tr.viewStart < 60 && tr.viewEnd > 60, 'phrase window contains the cursor');
-// Phrase window clamps at the start and end of the recording (runs every
+// The window clamps at the start and end of the recording (this runs every
 // frame during playback, so the clamp is load-bearing).
-tr.cursorTime = 0;
-tr._updateView();
+tr.setCursorTime(0);
 assert.strictEqual(tr.viewStart, 0, 'clamp at start: no negative viewStart');
-assert.strictEqual(tr.viewEnd, tr.PHRASE_SECONDS, 'clamp at start: full window');
-tr.cursorTime = 120;
-tr._updateView();
+assert.strictEqual(tr.viewEnd, PHRASE_SECONDS, 'clamp at start: full window');
+tr.setCursorTime(120);
 assert.strictEqual(tr.viewEnd, 120, 'clamp at end: no overscroll past duration');
-assert.strictEqual(tr.viewStart, 120 - tr.PHRASE_SECONDS, 'clamp at end: full window');
-tr.zoomMode = 'full';
-tr._updateView();
+assert.strictEqual(tr.viewStart, 120 - PHRASE_SECONDS, 'clamp at end: full window');
+assert.strictEqual(tr.setZoomMode('full'), 'full');
 assert.strictEqual(tr.viewStart, 0);
 assert.strictEqual(tr.viewEnd, 120, 'full spans the recording');
-// Short recordings ignore phrase windowing.
+// Zoom out and Zoom in step the span by 1.5 from wherever it is; Full shows pressed only at
+// the whole take, and Phrase stops showing pressed so it can be pressed to fit again.
+tr.setZoomMode('phrase');
+assert.strictEqual(tr.zoomBy(1), null);
+assert.strictEqual(tr.viewEnd - tr.viewStart, 8, 'Zoom in narrows 12 s to 8 s');
+tr.zoomBy(-1); tr.zoomBy(-1);
+assert.strictEqual(tr.viewEnd - tr.viewStart, 18, 'Zoom out widens back past 12 s to 18 s');
+for (let i = 0; i < 10; i++) tr.zoomBy(1);
+assert.strictEqual(tr.viewEnd - tr.viewStart, MIN_SPAN_SECONDS, 'Zoom in stops at 4 s');
+let zoom = 'phrase';
+for (let i = 0; i < 20; i++) zoom = tr.zoomBy(-1);
+assert.strictEqual(zoom, 'full', 'Zoom out reaches the whole take');
+assert.deepStrictEqual([tr.viewStart, tr.viewEnd], [0, 120]);
+// Short recordings ignore the Phrase span.
 tr.duration = 5;
-tr.zoomMode = 'phrase';
-tr._updateView();
-assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even in phrase mode');
+tr.setZoomMode('phrase');
+assert.strictEqual(tr.viewEnd, 5, 'short recording shows in full even at Phrase');
 
 // layoutAxisLabels: first (priority) label wins, later colliding labels hide
 // (UX review V1 — the 165/155 stack). Gridlines are unaffected; only `show`
@@ -100,39 +111,32 @@ assert.deepStrictEqual(
 assert.deepStrictEqual(layout([], identity, 11), [], 'empty ticks -> empty layout');
 assert.deepStrictEqual(layout(null, identity, 11), [], 'null ticks -> empty layout');
 
-// _laneBand: the user's resolved target band wins (Settings overrides and
-// non-feminine profiles must move the shading); the feminine reference band
-// is only the fallback for payloads that predate `targets`.
+// _laneBand: only the person's resolved band shades a lane (Settings overrides and
+// non-feminine profiles move the shading); the reference bands set the scale alone.
 const ranges = { feminine: { low: 165, high: 255 }, masculine: { low: 90 } };
-assert.deepStrictEqual(
-  tr._laneBand(ranges, { low: 145, high: 175 }),
-  { low: 145, high: 175, name: 'target' }
-);
-assert.deepStrictEqual(
-  tr._laneBand(ranges, null),
-  null
-);
-assert.deepStrictEqual(
-  tr._laneBand(ranges, { low: 145, high: null }),
-  null,
-  'incomplete target has no shading'
-);
-assert.strictEqual(tr._laneBand(null, null), null, 'nothing to shade');
+assert.deepStrictEqual(tr._laneBand({ low: 145, high: 175 }), { low: 145, high: 175 });
+assert.strictEqual(tr._laneBand(null), null);
+assert.strictEqual(tr._laneBand({ low: 145, high: null }), null, 'incomplete target: no shading');
 
-// setData threads targets through (the real math module is loaded).
+// setData threads targets through and starts the recording with no rows; setRows hands them in
+// (the real math module is loaded).
 tr._resize = function () {};
 tr.render = function () {};
+const rows = [{ kind: 'phrase', start: 0, end: 1, words: [], inBand: 1 }];
 tr.setData(
   { duration: 10, pitch_contour: [], formant_tracks: [] },
   ranges,
-  { pitch: { low: 145, high: 175 } }
+  { pitch: { low: 145, high: 175 } },
 );
 assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
+tr.setRows(rows);
+assert.strictEqual(tr.rows, rows);
 tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
 assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
+assert.deepStrictEqual(tr.rows, [], 'a new recording starts with no rows');
 
-// The anti-flicker invariant: sample grids are built once per mode at load
-// (sized to the plot width), and PANNING NEVER CHANGES THEM — a cursor move
+// The anti-flicker invariant: the sample grids are built once per span at load
+// (sized to the canvas width), and PANNING NEVER CHANGES THEM — a cursor move
 // slides the view window only. Re-bucketing per frame against the sliding
 // window is what made phrase mode shimmer.
 const canvas2 = {
@@ -147,19 +151,16 @@ tr2.setData(
     duration: 60,
     pitch_contour: Array.from({ length: 120 }, (_, i) => [i / 2, 150 + (i % 7)]),
     formant_tracks: [[0, 400, 1500, 2400], [30, 450, 1500, 2500]],
-    waveform_samples: Array.from({ length: 6000 }, (_, i) => Math.sin(i / 7)),
-    waveform_sample_rate: 100,
   },
   ranges
 );
-assert.ok(tr2.sampled && tr2.sampled.phrase && tr2.sampled.full, 'per-mode grids at load');
-const buckets = Math.max(2, Math.floor((400 - tr2.plotX0) / 3.5));
+assert.ok(tr2.sampled && tr2.sampled.pitch && tr2.sampled.disp && tr2.sampled.dispCm,
+  'the grids at load');
+const buckets = Math.max(2, Math.floor(400 / 3.5));
 assert.ok(
-  Math.abs(tr2.sampled.phrase.pitch.step - tr2.PHRASE_SECONDS / buckets) < 1e-12,
-  'phrase grid step comes from the phrase span, not the current view'
+  Math.abs(tr2.sampled.pitch.step - PHRASE_SECONDS / buckets) < 1e-12,
+  'the grid step comes from the span, not the current view'
 );
-assert.ok(Math.abs(tr2.sampled.full.pitch.step - 60 / buckets) < 1e-12, 'full grid spans the file');
-assert.ok(tr2.sampled.phrase.wave.mins.length > 0, 'waveform envelope built');
 const framesBefore = JSON.stringify(tr2.sampled);
 tr2.setCursorTime(20.0);
 const viewAt20 = [tr2.viewStart, tr2.viewEnd];
@@ -170,12 +171,20 @@ assert.notDeepStrictEqual([tr2.viewStart, tr2.viewEnd], viewAt20, 'pan moves the
 canvas2.getBoundingClientRect = () => ({ width: 800, height: 0, left: 0, top: 0 });
 tr2._resize();
 assert.notStrictEqual(JSON.stringify(tr2.sampled), framesBefore, 'resize re-samples');
+// A zoom rebuilds too: the grid follows the span.
+const framesAt12 = JSON.stringify(tr2.sampled);
+tr2.zoomBy(1);
+const buckets800 = Math.max(2, Math.floor(800 / 3.5));
+assert.ok(Math.abs(tr2.sampled.pitch.step - 8 / buckets800) < 1e-12, 'the grid follows the span');
+tr2.setZoomMode('full');
+assert.ok(Math.abs(tr2.sampled.pitch.step - 60 / buckets800) < 1e-12, 'Full grid spans the file');
+tr2.setZoomMode('phrase');
+assert.strictEqual(JSON.stringify(tr2.sampled), framesAt12, 'the same span rebuilds the same grid');
 
-// The resonance lane paints: its contour rides the dispersion range's scale and
-// its axis reads as neutral round numbers, because the reference bands set the
-// scale only and never judge this estimator (#520). Render into a recording
-// context (gender coding resolves ON here — no resolver is installed) and read
-// back what landed in the lane.
+// The resonance lane paints: its contour rides the dispersion range's scale and,
+// without a resonance band, the lane writes no numbers, because the reference
+// bands set the scale only and never judge this estimator (#520). Render into a
+// recording context and read back what landed in the lane.
 const drawn = [];
 const recordingCtx = new Proxy({}, {
   get: (_t, name) => (name === 'measureText'
@@ -205,27 +214,34 @@ trDisp.setData(
     formant_dispersion: dispRange }
 );
 const disp = trDisp.tracks.disp;
-const pad = (dispRange.feminine.high - dispRange.masculine.low) * 0.08;
-const scaleLo = dispRange.masculine.low - pad, scaleHi = dispRange.feminine.high + pad;
-const dispY = disp.y + disp.h - ((1000 - scaleLo) / (scaleHi - scaleLo)) * disp.h;
+// Without a band the axis is the values drawn plus a tenth of their spread; a constant
+// 1000 Hz has no spread, so the axis is 999..1001 Hz and the contour sits mid-lane.
+const dispY = disp.y + disp.h / 2;
 const contourYs = drawn.filter(([n]) => n === 'quadraticCurveTo').map(([, a]) => a[3]);
 assert.ok(
   contourYs.filter((y) => Math.abs(y - dispY) < 1e-9).length > 1,
-  'the resonance lane strokes its contour on the dispersion range scale'
+  'without a band the resonance lane scales to the values drawn'
 );
-const dispLabels = drawn
-  .filter(([n, a]) => n === 'fillText' && a[1] === trDisp.plotX0 - 4
-    && a[2] >= disp.y && a[2] <= disp.y + disp.h)
-  .map(([, a]) => Number(a[0]));
-assert.deepStrictEqual(
-  dispLabels.sort((a, b) => a - b),
-  [800, 900, 1000, 1100, 1200, 1300],
-  'the resonance axis is labelled with round numbers, not the band edges'
-);
+const dispTexts = drawn
+  .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
+  .map(([, a]) => a[0]);
+// The playhead at 0:00 crosses the lane's name, which is drawn again after it.
+assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz', 'Resonance'],
+  'without a band the right edge names the highest and lowest value');
 assert.strictEqual(
   drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= disp.y && a[1] < disp.y + disp.h).length,
   0,
   'the resonance lane shades no band'
+);
+// With a resonance band the lane shades it and writes its edges at the right edge.
+drawn.length = 0;
+trDisp.targets = { resonance: { low: 1175, high: 1300 } };
+trDisp.render();
+assert.deepStrictEqual(
+  drawn.filter(([n, a]) => n === 'fillText' && a[1] === 396
+    && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20).map(([, a]) => a[0]),
+  ['1300 Hz', '1175 Hz'],
+  'the resonance band edges in Hz'
 );
 
 // A voice outside the reference bands stays on its own lanes: the resonance
@@ -290,7 +306,7 @@ function timeLabelsFor(duration, width) {
   const labels = [];
   for (const [name, args] of calls) {
     if (name === '=textAlign') align = args[0];
-    if (name === 'fillText' && args[2] === r.totalHeight - 1) {
+    if (name === 'fillText' && args[2] === r.totalHeight - 2) {
       const wText = measureText(args[0]).width;
       const left = align === 'center' ? args[1] - wText / 2
         : align === 'right' ? args[1] - wText : args[1];
@@ -313,60 +329,6 @@ for (const [duration, width] of [[4, 330], [1.6, 900], [4.4, 330]]) {
     );
   }
 }
-
-// _codingOn: the axis follows the shared gender-coding resolver. Unknown
-// (resolver absent or /config unanswered) stays ON so the reference-edge ticks
-// hold; an explicit off flips to neutral round-number ticks (#351).
-assert.strictEqual(tr._codingOn(), true, 'no resolver -> on (legacy)');
-genderPrefs.effective = () => false;
-assert.strictEqual(tr._codingOn(), false, 'resolver off -> off');
-genderPrefs.effective = () => null;
-assert.strictEqual(tr._codingOn(), true, 'resolver unknown -> on');
-genderPrefs.effective = () => true;
-assert.strictEqual(tr._codingOn(), true, 'resolver on -> on');
-genderPrefs.effective = originalEffective;
-
-// hexToRgba: hex tokens (short + long) convert; anything else returns null so
-// refreshPalette keeps the fallback instead of feeding canvas a bad colour.
-const hexToRgba = palette.hexToRgba;
-assert.strictEqual(hexToRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)');
-assert.strictEqual(hexToRgba(' #fff ', 1), 'rgba(255,255,255,1)');
-assert.strictEqual(hexToRgba('color-mix(in srgb, red, blue)', 1), null);
-assert.strictEqual(hexToRgba('', 1), null);
-assert.strictEqual(hexToRgba(null, 1), null);
-
-// parseRgb: getComputedStyle normalizes any colour to rgb()/rgba(); this parses
-// that back to components (comma or space/slash form). Non-rgb strings -> null.
-const parseRgb = palette.parseRgb;
-assert.deepStrictEqual(parseRgb('rgb(63, 216, 164)'), { r: 63, g: 216, b: 164, a: 1 });
-assert.deepStrictEqual(parseRgb('rgba(10, 20, 30, 0.5)'), { r: 10, g: 20, b: 30, a: 0.5 });
-assert.deepStrictEqual(
-  parseRgb('rgb(63 216 164 / 0.4)'), { r: 63, g: 216, b: 164, a: 0.4 }, 'space/slash form'
-);
-assert.strictEqual(parseRgb('#3fd8a4'), null, 'hex is not an rgb() string');
-assert.strictEqual(parseRgb('oklch(0.7 0.1 200)'), null, 'unnormalized -> null');
-assert.strictEqual(parseRgb(''), null);
-
-// resolveTokenRgba: hex fast path composes the alpha; empty is null; a non-hex
-// token with no DOM to normalize against is null (the getComputedStyle wiring
-// only runs in a browser — here document is still undefined).
-const resolveTokenRgba = palette.resolveTokenRgba;
-assert.strictEqual(resolveTokenRgba('#3FD8A4', 0.4), 'rgba(63,216,164,0.4)', 'hex fast path');
-assert.strictEqual(resolveTokenRgba('', 0.4), null, 'empty -> null');
-assert.strictEqual(resolveTokenRgba('oklch(0.7 0.1 200)', 0.4), null, 'no DOM -> null');
-
-// refreshPalette: resolves solid entries from the live tokens; a derived
-// translucent entry whose token is unreadable keeps its dark fallback.
-const TL = palette.TL;
-const fallbackBand = TL.band;
-global.document = { documentElement: {} };
-global.window.getComputedStyle = () => ({
-  getPropertyValue: (name) => ({ '--surface-0': '#f2f1f6', '--text-3': '#66636f' }[name] || ''),
-});
-palette.refreshPalette();
-assert.strictEqual(TL.bg, '#f2f1f6', 'solid token resolved from the theme');
-assert.strictEqual(TL.wave, 'rgba(102,99,111,0.5)', 'derived token resolved with alpha');
-assert.strictEqual(TL.band, fallbackBand, 'missing token keeps the fallback');
 
 // The resize handler rAF-gates a burst of `resize` events into ONE
 // _resize()+render(). A drag-resize fires resize dozens of times/sec and each
@@ -409,11 +371,11 @@ assert.strictEqual(renderCalls, 1, 'the frame repaints exactly once');
 resizeHandler();
 assert.strictEqual(rafCbs.length, 2, 'a later resize re-arms a fresh frame');
 
-// A gender-coding flip repaints the canvas WITHOUT re-analyzing (#351): the
-// renderer subscribes to gender-prefs.ts at construction and calls render() on
-// notify (render() is cheap — no re-bucket). Capture that subscriber by
-// replacing genderPrefs.subscribe, then fire it.
-let genderCb = null;
+// A preferences change (a resonance-unit flip) repaints the canvas WITHOUT
+// re-analyzing: the renderer subscribes to prefs.ts at construction and calls
+// render() on notify (render() is cheap — no re-bucket). Capture that
+// subscriber by replacing prefs.subscribe, then fire it.
+let prefsCb = null;
 const prevWindowG = global.window;
 global.window = {
   devicePixelRatio: 1,
@@ -421,25 +383,25 @@ global.window = {
   addEventListener: noop,
 
 };
-const originalSubscribe = genderPrefs.subscribe;
-genderPrefs.subscribe = (fn) => { genderCb = fn; };
-const trGender = new TimelineRenderer({
+const originalSubscribe = prefs.subscribe;
+prefs.subscribe = (fn) => { prefsCb = fn; };
+const trPrefs = new TimelineRenderer({
   getContext: () => ctxStub,
   getBoundingClientRect: () => ({ width: 0, height: 0, left: 0, top: 0 }),
   addEventListener: noop,
   style: {},
 });
 global.window = prevWindowG;
-genderPrefs.subscribe = originalSubscribe;
-assert.strictEqual(typeof genderCb, 'function', 'renderer subscribes to gender-coding changes');
-let genderRenders = 0;
-trGender.render = () => { genderRenders += 1; };
-trGender.data = null;
-genderCb();
-assert.strictEqual(genderRenders, 0, 'a gender flip before any take loads does not paint');
-trGender.data = { duration: 1 };
-genderCb();
-assert.strictEqual(genderRenders, 1, 'a gender-coding flip repaints the loaded take');
+prefs.subscribe = originalSubscribe;
+assert.strictEqual(typeof prefsCb, 'function', 'renderer subscribes to preference changes');
+let prefsRenders = 0;
+trPrefs.render = () => { prefsRenders += 1; };
+trPrefs.data = null;
+prefsCb();
+assert.strictEqual(prefsRenders, 0, 'a preference change before any take loads does not paint');
+trPrefs.data = { duration: 1 };
+prefsCb();
+assert.strictEqual(prefsRenders, 1, 'a preference change repaints the loaded take');
 
 console.log('OK');
 """

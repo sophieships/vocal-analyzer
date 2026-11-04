@@ -11,7 +11,7 @@ interface SummaryRowProps {
 
 export interface SummaryRow {
   root: HTMLElement;
-  /** The section's current values in plain words ("Gender coding on, except in Studio."). */
+  /** The section's current values in plain words ("Resonance in Hz."). */
   setSummary(text: string): void;
   /** True on a phone, where the row opens in place; otherwise the section is always open. */
   setCollapsible(collapsible: boolean): void;

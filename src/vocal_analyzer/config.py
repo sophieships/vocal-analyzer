@@ -81,11 +81,10 @@ class UserConfig:
     # key), so Practice can ask before it shows the default profile's target.
     goal_profile_chosen: bool = False
     goal_profile_origin: GoalProfileOrigin | None = None
-    # Whether reference-band classification (the "gender coding" overlay) is
-    # shown. On by default, opt-out — turning it off is exactly the existing
-    # CUSTOM_TRACKING_ONLY behavior (empty classify_metrics), formalized as a
-    # switch the redesign's Settings surface flips. Shared scalar, so it lives
-    # in config.toml alongside goal_profile rather than in preferences.json.
+    # Whether the CLI output and the summary prose name the reference-band
+    # classification. On by default, opt-out — turning it off is exactly the
+    # existing CUSTOM_TRACKING_ONLY behavior (empty classify_metrics). Web
+    # payloads carry the classification data whatever this says.
     show_classification: bool = True
     # Days an errored analysis job survives before the web retention sweep
     # deletes it and its audio (#342). 0 disables the sweep entirely; negative

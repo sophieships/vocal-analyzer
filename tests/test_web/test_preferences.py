@@ -23,90 +23,90 @@ from vocal_analyzer.web.preferences_patch import apply_patch, persist_preference
 
 
 def test_surface_display_rejects_unknown_mode() -> None:
-    with pytest.raises(ValueError, match="gender_coding"):
-        SurfaceDisplayPrefs(gender_coding="sometimes")
+    with pytest.raises(ValueError, match="feedback_mode"):
+        SurfaceDisplayPrefs(feedback_mode="sometimes")
 
 
-def test_legacy_surface_display_without_feedback_mode_defaults_to_guide() -> None:
-    """A surface_display written before feedback_mode existed still loads, with
-    the mode defaulting to guide (today's always-on gauges)."""
+def test_stored_surface_display_from_an_older_build_loads() -> None:
+    """A surface_display written by an older build, with a gender_coding key and
+    no feedback_mode, loads with the mode defaulting to guide."""
     prefs = preferences_from_dict(
-        {"surface_display": {"practice": {"gender_coding": "on"}}}
+        {"surface_display": {"practice": {"gender_coding": "on", "chant_level": 3}}}
     )
-    assert prefs.surface_display["practice"].gender_coding == "on"
-    assert prefs.surface_display["practice"].feedback_mode == "guide"
+    assert prefs.surface_display["practice"] == SurfaceDisplayPrefs(
+        feedback_mode="guide", chant_level=3
+    )
+    assert prefs.to_dict()["surface_display"] == {
+        "practice": {"feedback_mode": "guide", "chant_level": 3, "tour_seen": False}
+    }
 
 
 def test_parse_drops_unknown_surface_and_heals_bad_fields_per_field() -> None:
     """An unknown surface is dropped whole; a known surface with one corrupt
-    field keeps its valid fields (per-field tolerance) — a hand-edited
-    feedback_mode must not silently cost the surface's saved gender_coding."""
+    field keeps its valid fields (per-field tolerance)."""
     prefs = preferences_from_dict(
         {
             "surface_display": {
-                "studio": {"gender_coding": "on"},
-                "cockpit": {"gender_coding": "off"},
-                "home": {"gender_coding": "upside-down"},
-                "practice": {"gender_coding": "on", "feedback_mode": "whisper"},
+                "studio": {"chant_level": 2},
+                "cockpit": {"chant_level": 2},
+                "home": {"chant_level": 9},
+                "practice": {"chant_level": 3, "feedback_mode": "whisper"},
             }
         }
     )
     assert dict(prefs.surface_display) == {
-        "studio": SurfaceDisplayPrefs(gender_coding="on"),
+        "studio": SurfaceDisplayPrefs(chant_level=2),
         # The corrupt field healed to its default; the entry survives.
-        "home": SurfaceDisplayPrefs(gender_coding="inherit"),
-        # The corrupt feedback_mode healed; the valid gender_coding survives.
-        "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="guide"),
+        "home": SurfaceDisplayPrefs(chant_level=1),
+        # The corrupt feedback_mode healed; the valid chant_level survives.
+        "practice": SurfaceDisplayPrefs(chant_level=3, feedback_mode="guide"),
     }
 
 
 def test_apply_patch_merges_surface_display_per_surface() -> None:
     current = Preferences(
         surface_display={
-            "studio": SurfaceDisplayPrefs(gender_coding="off"),
-            "home": SurfaceDisplayPrefs(gender_coding="on"),
+            "studio": SurfaceDisplayPrefs(feedback_mode="blind"),
+            "home": SurfaceDisplayPrefs(feedback_mode="glance"),
         }
     )
 
     patched = apply_patch(
         current,
         surface_display={
-            "studio": SurfaceDisplayPrefs(gender_coding="on"),  # replace
-            "home": None,  # clear back to inherit
+            "studio": SurfaceDisplayPrefs(feedback_mode="glance"),  # replace
+            "home": None,  # clear back to defaults
         },
     )
 
-    assert patched.surface_display["studio"].gender_coding == "on"
+    assert patched.surface_display["studio"].feedback_mode == "glance"
     assert "home" not in patched.surface_display
     # Omitting the section leaves it untouched.
     assert apply_patch(current).surface_display == current.surface_display
 
 
 def test_apply_patch_merges_surface_display_per_field() -> None:
-    """A plain-mapping patch sets only the fields it names: a gender-coding
-    patch keeps the stored feedback_mode and vice versa — the clobber the
-    whole-object PATCH used to allow."""
+    """A plain-mapping patch sets only the fields it names: a chant-level
+    patch keeps the stored feedback_mode and vice versa."""
     current = Preferences(
         surface_display={
-            "practice": SurfaceDisplayPrefs(gender_coding="on", feedback_mode="blind"),
+            "practice": SurfaceDisplayPrefs(chant_level=3, feedback_mode="blind"),
         }
     )
 
-    gender_only = apply_patch(
-        current, surface_display={"practice": {"gender_coding": "inherit"}}
-    )
-    assert gender_only.surface_display["practice"].gender_coding == "inherit"
-    assert gender_only.surface_display["practice"].feedback_mode == "blind"
+    level_only = apply_patch(current, surface_display={"practice": {"chant_level": 2}})
+    assert level_only.surface_display["practice"].chant_level == 2
+    assert level_only.surface_display["practice"].feedback_mode == "blind"
 
     mode_only = apply_patch(
         current, surface_display={"practice": {"feedback_mode": "glance"}}
     )
-    assert mode_only.surface_display["practice"].gender_coding == "on"
+    assert mode_only.surface_display["practice"].chant_level == 3
     assert mode_only.surface_display["practice"].feedback_mode == "glance"
 
     # A field patch for a surface with no stored entry starts from defaults.
-    fresh = apply_patch(Preferences(), surface_display={"home": {"gender_coding": "off"}})
-    assert fresh.surface_display["home"].gender_coding == "off"
+    fresh = apply_patch(Preferences(), surface_display={"home": {"tour_seen": True}})
+    assert fresh.surface_display["home"].tour_seen is True
     assert fresh.surface_display["home"].feedback_mode == "guide"
 
     # Unknown field names fail loudly (the API's DTO already blocks them).
@@ -126,7 +126,7 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     prefs = Preferences(
         target_overrides={"pitch": TargetOverride(low=145.0, high=175.0, anchor=160.0)},
-        layout={"home": (LayoutBlock(id="strip", type="standing_strip"),)},
+        layout={"practice": (LayoutBlock(id="ring", type="ring", fields=("f0",)),)},
         display=DisplayPrefs(resonance_unit="vtl_cm", default_timeline_zoom="full"),
     )
 
@@ -135,7 +135,7 @@ def test_save_and_load_roundtrip(tmp_path: Path) -> None:
 
     assert loaded.target_overrides["pitch"].low == 145.0
     assert loaded.target_overrides["pitch"].anchor == 160.0
-    assert loaded.layout["home"][0].id == "strip"
+    assert loaded.layout["practice"][0].id == "ring"
     assert loaded.display.resonance_unit == "vtl_cm"
     assert loaded.display.default_timeline_zoom == "full"
 
@@ -172,11 +172,13 @@ def test_save_preferences_interrupted_leaves_previous_file_readable(
 def test_layout_block_fields_roundtrip(tmp_path: Path) -> None:
     path = tmp_path / "preferences.json"
     prefs = Preferences(
-        layout={"studio": (LayoutBlock(id="bay", type="patch_bay", fields=("f0", "vtl_cm")),)}
+        layout={
+            "practice": (LayoutBlock(id="ring", type="ring", fields=("f0", "formant_dispersion")),)
+        }
     )
     save_preferences(prefs, path)
     loaded = load_preferences(path)
-    assert loaded.layout["studio"][0].fields == ("f0", "vtl_cm")
+    assert loaded.layout["practice"][0].fields == ("f0", "formant_dispersion")
 
 
 def test_load_malformed_json_returns_defaults(tmp_path: Path) -> None:
@@ -256,55 +258,49 @@ def test_invalid_target_override_is_dropped_not_fatal() -> None:
     assert prefs.target_overrides["resonance"].high == 1300.0
 
 
-def test_unknown_layout_surface_is_dropped() -> None:
+def test_home_studio_and_unknown_layout_surfaces_are_dropped() -> None:
+    """No page has a layout editor, so Home and Studio layouts saved by an older build load
+    without them."""
     prefs = preferences_from_dict(
         {
             "layout": {
                 "home": [{"id": "x", "type": "hero"}],
+                "studio": [{"id": "transcript", "type": "transcript"}],
                 "bogus": [{"id": "y", "type": "hero"}],
+                "practice": [{"id": "ring", "type": "ring", "fields": ["f0"]}],
             }
         }
     )
-    assert "home" in prefs.layout
-    assert "bogus" not in prefs.layout
+    ring = LayoutBlock(id="ring", type="ring", fields=("f0",))
+    assert dict(prefs.layout) == {"practice": (ring,)}
+
+
+def test_a_saved_studio_layout_loads_and_saves_without_it(tmp_path: Path) -> None:
+    path = tmp_path / "preferences.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": SCHEMA_VERSION,
+                "layout": {
+                    "studio": [{"id": "bay", "type": "patch_bay", "fields": ["f0"]}],
+                    "practice": [{"id": "ring", "type": "ring", "fields": ["formant_dispersion"]}],
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    save_preferences(load_preferences(path), path)
+
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["layout"] == {
+        "practice": [{"id": "ring", "type": "ring", "fields": ["formant_dispersion"]}]
+    }
 
 
 def test_invalid_display_falls_back_to_defaults() -> None:
     prefs = preferences_from_dict({"display": {"resonance_unit": "furlongs"}})
     assert prefs.display == DisplayPrefs()
-
-
-def test_load_strips_retired_recent_practice_block_any_version() -> None:
-    """The recent_practice block type briefly existed (a v2 build appended it
-    to saved Home layouts) before being retired — practice rows render inside
-    the recordings list now. Any document carrying it must shed it on load,
-    regardless of stamped version, or future layout saves would 422 against
-    the catalog."""
-    for version in (1, 2):
-        prefs = preferences_from_dict(
-            {
-                "schema_version": version,
-                "layout": {
-                    "home": [
-                        {"id": "hero", "type": "hero"},
-                        {"id": "practice", "type": "recent_practice"},
-                        {"id": "recordings", "type": "recordings"},
-                    ]
-                },
-            }
-        )
-
-        home_types = [block.type for block in prefs.layout["home"]]
-        assert home_types == ["hero", "recordings"], f"v{version}"
-        assert prefs.schema_version == SCHEMA_VERSION
-
-
-def test_load_strip_can_empty_a_home_layout_back_to_defaults() -> None:
-    """A saved Home holding only the retired block falls back to the default
-    layout (empty parsed layouts are dropped, and reconcile fills defaults)."""
-    prefs = preferences_from_dict({"layout": {"home": [{"id": "p", "type": "recent_practice"}]}})
-
-    assert "home" not in prefs.layout
 
 
 def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
@@ -320,34 +316,29 @@ def test_migrate_warns_on_a_newer_schema_version(caplog) -> None:
 
 
 def test_strip_does_not_mutate_the_callers_document() -> None:
-    """preferences_from_dict takes a shallow copy, so the retired-block strip
+    """preferences_from_dict takes a shallow copy, so the unknown-block strip
     must replace the nested layout dict, not write into the caller's."""
     document = {
         "layout": {
-            "home": [
-                {"id": "hero", "type": "hero"},
-                {"id": "practice", "type": "recent_practice"},
+            "practice": [
+                {"id": "ring", "type": "ring"},
+                {"id": "gone", "type": "removed_block_type"},
             ]
         }
     }
 
     preferences_from_dict(document)
 
-    assert [b["type"] for b in document["layout"]["home"]] == ["hero", "recent_practice"]
+    assert [b["type"] for b in document["layout"]["practice"]] == ["ring", "removed_block_type"]
     assert "schema_version" not in document
 
 
 def test_apply_patch_replaces_layout_per_surface() -> None:
-    base = Preferences(
-        layout={
-            "home": (LayoutBlock(id="a", type="t"),),
-            "studio": (LayoutBlock(id="b", type="t"),),
-        }
-    )
-    merged = apply_patch(base, layout={"home": (LayoutBlock(id="c", type="t"),)})
-    assert merged.layout["home"][0].id == "c"
-    # studio untouched
-    assert merged.layout["studio"][0].id == "b"
+    base = Preferences(layout={"practice": (LayoutBlock(id="a", type="t"),)})
+    merged = apply_patch(base, layout={"practice": (LayoutBlock(id="c", type="t"),)})
+    assert merged.layout["practice"][0].id == "c"
+    # A patch that names no surface leaves the saved one in place.
+    assert apply_patch(base, layout={}).layout["practice"][0].id == "a"
 
 
 def test_apply_patch_leaves_omitted_sections_untouched() -> None:
@@ -364,18 +355,6 @@ def test_apply_patch_leaves_omitted_sections_untouched() -> None:
 @pytest.mark.parametrize(
     ("surface", "field_block", "valid_field", "sibling"),
     [
-        (
-            "home",
-            {"id": "strip", "type": "standing_strip", "fields": ["f0", "retired_field"]},
-            "f0",
-            {"id": "hero", "type": "hero"},
-        ),
-        (
-            "studio",
-            {"id": "bay", "type": "patch_bay", "fields": ["f0", "retired_field"]},
-            "f0",
-            {"id": "transcript", "type": "transcript"},
-        ),
         (
             "practice",
             {"id": "ring", "type": "ring", "fields": ["f0", "retired_field"]},
@@ -475,11 +454,11 @@ def test_parse_drops_non_object_layout_block_with_log(caplog) -> None:
         prefs = preferences_from_dict(
             {
                 "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
-                "layout": {"home": [{"id": "ok", "type": "hero"}, "not-an-object", None]},
+                "layout": {"practice": [{"id": "ok", "type": "ring"}, "not-an-object", None]},
             }
         )
     # The valid block survives; the malformed entries are dropped and logged.
-    assert [b.id for b in prefs.layout["home"]] == ["ok"]
+    assert [b.id for b in prefs.layout["practice"]] == ["ok"]
     assert "malformed layout block" in caplog.text.lower()
 
 
@@ -487,7 +466,7 @@ def test_parse_drops_block_with_empty_id_in_valid_surface() -> None:
     prefs = preferences_from_dict(
         {
             "schema_version": SCHEMA_VERSION,  # isolate parsing from migration
-            "layout": {"home": [{"id": "", "type": "hero"}, {"id": "ok", "type": "upload"}]},
+            "layout": {"practice": [{"id": "", "type": "ring"}, {"id": "ok", "type": "cue"}]},
         }
     )
-    assert [b.id for b in prefs.layout["home"]] == ["ok"]
+    assert [b.id for b in prefs.layout["practice"]] == ["ok"]

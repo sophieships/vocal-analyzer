@@ -1,8 +1,8 @@
 /*
- * The recap's ear-first gate (S10–S12): the Rating, "Skip to the numbers", and the line that
- * replaces them once the numbers show ("Your ear: 4 of 5. … Change"). The numbers are built and put
- * in the page only when a rating or Skip reveals them, once per take; Change re-rates the take
- * with the numbers in view.
+ * The recap's ear-first gate (S10–S12): the Rating and, until the numbers show, the note that the
+ * ear goes first and "Skip to the numbers". The numbers are built and put in the page under the
+ * Rating only when a rating or Skip reveals them, once per take. The Rating stays with its choice
+ * raised and the ear's history as its caption; choosing again re-rates the take.
  */
 import type { PracticeRecordCreate2 } from '../application/generated';
 import { button } from '../components/button';
@@ -27,33 +27,16 @@ export function createRecapRating(host: RecapRatingHost) {
   let shown = false;
   let render = () => {};
   let writing: Promise<void> | null = null;
+  const caption = 'Go with your first impression after listening.';
   const ratingControl = rating({ question: "How close did that sound to the voice you're building?",
-    caption: 'Go with your first impression after listening.', low: 'Far from it', high: 'Very close',
-    onRate: value => void choose(value).catch(() => {}) });
+    caption, low: 'Far from it', high: 'Very close', onRate: value => void choose(value).catch(() => {}) });
   const skip = button({ label: 'Skip to the numbers', kind: 'quiet', onPress: () => void choose(null).catch(() => {}) });
   // A failed rating write reports here, beside the rating; an alert, so it is announced.
   let ratingError = el('p', { class: 'va-recap__error', attrs: { role: 'alert', hidden: '' } });
   ui.skipRatingBtn = skip;
   ui.ratingRadios = ratingControl.radios;
-  ui.ratingBlock = el('div', { class: 'va-recap__rate', children: [
-    ratingControl.root,
-    el('p', { class: 'va-caption', text: "Your ear goes first. The numbers follow once you've rated." }),
-    skip,
-    ratingError,
-  ] });
-  const earText = el('p', { class: 'va-recap__ear-text', attrs: { tabindex: '-1' } });
-  const change = button({ label: 'Change', kind: 'quiet', dense: true, onPress: () => {
-    earLine.replaceWith(ratingControl.root);
-    ratingControl.set(state.selfRating);
-    ratingControl.focus();
-  } });
-  const earLine = el('div', { class: 'va-recap__ear', children: [earText, change] });
-
-  function showEar() {
-    earText.textContent = state.selfRating === null ? 'You skipped the rating.'
-      : 'Your ear: ' + state.selfRating + ' of 5.' + earHistory(state);
-    change.textContent = state.selfRating === null ? 'Rate it' : 'Change';
-  }
+  const gate = el('p', { class: 'va-caption', text: "Your ear goes first. The numbers follow once you've rated." });
+  ui.ratingBlock = el('div', { class: 'va-recap__rate', children: [ratingControl.root, gate, skip, ratingError] });
 
   function showError(error: unknown) {
     const shownError = ratingError.cloneNode(false) as HTMLParagraphElement;
@@ -64,8 +47,9 @@ export function createRecapRating(host: RecapRatingHost) {
   }
 
   // Write the rating to the take log row first, so a Save, its retry and recovery after a reload
-  // all send it; then reveal the numbers, or after Change, show the new rating in the line. A
-  // failed write keeps the numbers out and gives the rating back for another try.
+  // all send it; then reveal the numbers under the Rating the first time. A failed write keeps the
+  // numbers out and gives the rating back for another try. Disabling the radios for the write
+  // drops their focus, so a rating hands it back to the chosen value; Skip hands it to the numbers.
   function choose(value: number | null, focus = true): Promise<void> {
     if (writing) return writing;
     ratingError.hidden = true;
@@ -75,16 +59,16 @@ export function createRecapRating(host: RecapRatingHost) {
       .then(() => {
         state.selfRating = value;
         ratingControl.setDisabled(false);
-        showEar();
+        ratingControl.setCaption(value === null ? caption : earHistory(state) ?? caption);
         if (!shown) {
           shown = true;
+          gate.remove();
+          skip.remove();
+          ui.ratingBlock.after(ui.numbersBlock);
           render();
-          ui.numbersBlock.prepend(earLine);
-          ui.ratingBlock.replaceWith(ui.numbersBlock);
-          ui.recapIntro.hidden = true;
           host.revealed();
-        } else ratingControl.root.replaceWith(earLine);
-        if (focus) earText.focus();
+        }
+        if (focus) (value === null ? ui.numbersBlock : ratingControl).focus();
       }, error => {
         ratingControl.setDisabled(false);
         ratingControl.set(state.selfRating);
@@ -103,14 +87,14 @@ export function createRecapRating(host: RecapRatingHost) {
       state.selfRating = null;
       ratingControl.set(null);
       ratingControl.setDisabled(false);
+      ratingControl.setCaption(caption);
       ratingError.hidden = true;
-      if (!ui.ratingBlock.contains(ratingControl.root)) ui.ratingBlock.prepend(ratingControl.root);
-      if (ui.numbersBlock.isConnected) ui.numbersBlock.replaceWith(ui.ratingBlock);
-      earLine.remove();
-      ui.recapIntro.hidden = false;
+      ui.ratingBlock.replaceChildren(ratingControl.root, gate, skip, ratingError);
+      ui.numbersBlock.remove();
       ui.recapScales.replaceChildren();
       ui.summaryStats.replaceChildren();
       ui.recapDelta.replaceChildren();
+      ui.recapLane.replaceChildren();
     },
     /** Reveals the numbers with no rating unless one was given, as Save before rating does; rejects when the write fails. */
     ensureShown: () => (shown ? writing ?? Promise.resolve() : choose(state.selfRating, false)),

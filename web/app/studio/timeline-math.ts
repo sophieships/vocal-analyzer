@@ -203,17 +203,6 @@ export function niceTicks(lo: number | null, hi: number | null, count: number) {
 // 165 beats a crowding 155). With it OFF, both are neutral round numbers
 // (niceTicks) so the Hz axis never leaks the gender bands. `lo`/`hi` are the
 // lane's padded value range.
-export function axisTicks(range: ReferenceRange | null | undefined, lo: number, hi: number, codingOn: boolean) {
-  if (codingOn && range && range.masculine && range.androgynous && range.feminine) {
-    return {
-      ticks: [range.masculine.low, range.androgynous.low, range.feminine.low, range.feminine.high],
-      labelOrder: [range.feminine.low, range.feminine.high, range.masculine.low, range.androgynous.low],
-    };
-  }
-  var t = niceTicks(lo, hi, 4);
-  return { ticks: t, labelOrder: t.slice() };
-}
-
 // [min, max] of a series' non-null values; [] when it has none.
 export function seriesExtent(series: Series | null): number[] {
   var lo = Infinity, hi = -Infinity;

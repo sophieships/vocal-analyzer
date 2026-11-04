@@ -1,10 +1,10 @@
-"""UI catalog — the contract that makes drag-and-drop layout editing safe.
+"""UI catalog — the legal saved layouts per surface.
 
-``GET /api/v1/ui/catalog`` enumerates, per surface: the legal block types, which
-are user-**addable**, which are **singletons** (at most one), which accept
+The catalog enumerates, per surface: the legal block types, which are
+user-**addable**, which are **singletons** (at most one), which accept
 **fields** and the legal field ids for them, and the per-surface **cap**. The
-frontend never invents ids; the backend validates every layout PATCH against
-this catalog (``validate_layout``), so a draggable UI can never persist garbage.
+browser build reads it from ``catalog.json`` (``scripts/dump_browser_catalog.py``),
+and the backend validates every layout PATCH against it (``validate_layout``).
 
 Block types are derived from a small per-surface declaration here; the legal
 field ids come from the metric registry's family taxonomy, so "what can sit in a
@@ -64,40 +64,6 @@ class SurfaceCatalog:
 # Metric-bearing blocks accept any known field by default (empty allowed_fields).
 # These per-surface declarations are the block vocabulary the surface renderers
 # implement; surface PRs extend them as blocks are built.
-_HOME_BLOCKS = (
-    BlockType("hero", "Headline and standings"),
-    BlockType("progress_chart", "Trend", accepts_fields=True),
-    BlockType("suggested_focus", "What to do next"),
-    BlockType("recordings", "Recordings library"),
-    # Saved layouts may carry block types this catalog no longer offers; sanitation drops them.
-    # The headline carries the standings now, so Home leaves a saved standing strip out.
-    BlockType("standing_strip", "Standing strip (channels)", accepts_fields=True),
-    BlockType("upload", "Upload dropzone"),
-    BlockType("this_month", "This month (sessions · days in a row · practiced)"),
-    BlockType(
-        "metric_channel",
-        "Extra metric",
-        addable=True,
-        singleton=False,
-        accepts_fields=True,
-    ),
-)
-
-_STUDIO_BLOCKS = (
-    BlockType("transport", "Transport"),
-    BlockType("timeline", "Timeline"),
-    BlockType("transcript", "Transcript"),
-    BlockType(
-        "patch_bay",
-        "Metric patch bay",
-        addable=True,
-        singleton=False,
-        accepts_fields=True,
-    ),
-    BlockType("vowel_charts", "Vowel space / per-vowel"),
-    BlockType("evidence_legend", "Evidence legend"),
-)
-
 # Listed in render order; these mirror the data-block sections practice.ts emits.
 # The ring is the surface's gauge bay: its fields choose which live gauges
 # render (pitch, resonance-as-dispersion, or both), restricted to the metric
@@ -123,8 +89,6 @@ _PRACTICE_BLOCKS = (
 )
 
 _SURFACES: dict[str, SurfaceCatalog] = {
-    "home": SurfaceCatalog("home", max_blocks=10, block_types=_HOME_BLOCKS),
-    "studio": SurfaceCatalog("studio", max_blocks=14, block_types=_STUDIO_BLOCKS),
     "practice": SurfaceCatalog("practice", max_blocks=8, block_types=_PRACTICE_BLOCKS),
 }
 
@@ -145,7 +109,7 @@ def get_surface_catalog(surface: str) -> SurfaceCatalog | None:
 
 
 def build_ui_catalog() -> dict[str, object]:
-    """Serialize the full catalog for ``GET /api/v1/ui/catalog``."""
+    """Serialize the full catalog for the browser build's ``catalog.json``."""
     return {
         "fields": catalog_metric_fields(),
         "surfaces": [

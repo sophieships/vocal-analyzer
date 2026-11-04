@@ -31,18 +31,12 @@ _DOM_SCENARIOS = {
         "target_overrides": {"pitch": {"low": 170}, "resonance": {"low": 1400, "high": 1200}},
     },
     "custom_band": {"capabilities": _MLX, "target_overrides": _CUSTOM_PITCH},
-    "coding_off_custom": {
-        "capabilities": _MLX,
-        "show_classification": False,
-        "target_overrides": _CUSTOM_PITCH,
-    },
     "narrow_band": {"capabilities": _MLX, "target_overrides": {"pitch": {"low": 200, "high": 210}}},
     "tracking_only": {
         "capabilities": _MLX,
         "goal_profile": "custom_tracking_only",
         "last": LAST_HEADLINES,
     },
-    "gender_off": {"capabilities": _MLX, "steps": [{"gender": True}]},
     "band_typed": {
         "capabilities": _MLX,
         "steps": [{"field": "Pitch band, low edge", "value": "150"}],
@@ -71,7 +65,7 @@ _DOM_SCENARIOS = {
             {"press": "Reset to profile", "snap": "pending"},
             {"press": "Undo", "snap": "undone"},
             {"press": "Reset to profile"},
-            {"route": "#home"},
+            {"route": "#progress"},
         ],
     },
     "band_edit_during_reset_bar": {
@@ -151,9 +145,7 @@ def test_a_profile_switch_saves_at_once_and_keeps_custom_bands(
     assert rendered["saves"]["profile"] == SAVED_STATUS
     assert rendered["profile"]["checked"] == ["Masculine reference"]
     assert rendered["editors"]["pitch"]["fields"] == ["150", "255"]
-    assert (
-        rendered["editors"]["pitch"]["caption"] == "Custom, from your masculine reference profile."
-    )
+    assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
     assert rendered["editors"]["resonance"]["fields"] == ["990", "1100"]
     assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
 
@@ -198,7 +190,7 @@ def test_each_band_editor_shows_its_band_caption_and_the_last_recording(
         "handles": ["165 Hz", "255 Hz"],
         "fields": ["165", "255"],
         "fieldError": None,
-        "caption": "From your feminine reference profile.",
+        "caption": "From your reference profile.",
         "last": "Your last recording, 150 Hz, sits 15 Hz under your band.",
         "note": None,
         "profileOutline": False,
@@ -216,25 +208,11 @@ def test_a_custom_band_shows_its_provenance_the_profile_outline_and_reset(
     settings_page: dict[str, dict],
 ) -> None:
     pitch = settings_page["custom_band"]["editors"]["pitch"]
-    assert pitch["caption"] == "Custom, from your feminine reference profile."
+    assert pitch["caption"] == "Custom, from your reference profile."
     assert pitch["profileOutline"] is True
     assert pitch["reset"] == "Reset to profile"
-
-
-def test_with_gender_coding_off_the_caption_names_no_gender(
-    settings_page: dict[str, dict],
-) -> None:
-    assert (
-        settings_page["coding_off_custom"]["editors"]["pitch"]["caption"]
-        == "Custom, from your reference profile."
-    )
-    assert (
-        settings_page["coding_off_custom"]["editors"]["resonance"]["caption"]
-        == "From your reference profile."
-    )
-    assert (
-        settings_page["gender_off"]["editors"]["pitch"]["caption"] == "From your reference profile."
-    )
+    resonance = settings_page["custom_band"]["editors"]["resonance"]
+    assert resonance["caption"] == "From your reference profile."
 
 
 def test_a_saved_bound_replaces_the_profiles_and_an_inverted_override_is_ignored(
@@ -252,9 +230,7 @@ def test_a_band_typed_into_a_field_saves_to_target_overrides(
     assert _target_patches(rendered) == [{"pitch": {"low": 150, "high": 255}}]
     assert rendered["storedPreferences"]["target_overrides"] == {"pitch": {"low": 150, "high": 255}}
     assert rendered["saves"]["pitch"] == SAVED_STATUS
-    assert (
-        rendered["editors"]["pitch"]["caption"] == "Custom, from your feminine reference profile."
-    )
+    assert rendered["editors"]["pitch"]["caption"] == "Custom, from your reference profile."
 
 
 def test_a_band_that_fails_to_save_goes_back_and_says_what_is_in_effect(

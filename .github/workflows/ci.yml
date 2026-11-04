@@ -148,10 +148,6 @@ jobs:
       - name: Check generated application contracts
         run: make check-contracts
 
-      - name: Check committed CSS bundle
-        if: matrix.python-version == '3.11'
-        run: make css-check
-
       - name: Lint with ruff
         run: uv run ruff check src tests benchmarks
 

@@ -1092,6 +1092,103 @@
       },
       "type": "object"
     },
+    "EditedTranscript": {
+      "properties": {
+        "consumed_by": {
+          "anyOf": [
+            {
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "method_version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "method_version",
+                "job_id",
+                "at"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edited_at": {
+          "type": "string"
+        },
+        "schema": {
+          "const": 1
+        },
+        "whisper_words": {
+          "items": {
+            "properties": {
+              "end": {
+                "type": "number"
+              },
+              "probability": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "words": {
+          "items": {
+            "properties": {
+              "changed": {
+                "type": "boolean"
+              },
+              "end": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end",
+              "changed"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "edited_at",
+        "whisper_words",
+        "words",
+        "consumed_by"
+      ],
+      "type": "object"
+    },
     "EvidenceCatalog": {
       "properties": {
         "metrics": {
@@ -3796,8 +3893,6 @@
           },
           "propertyNames": {
             "enum": [
-              "home",
-              "studio",
               "practice"
             ]
           },
@@ -5116,6 +5211,10 @@
         "analysis_settings": {
           "$ref": "#/$defs/AnalysisSettings"
         },
+        "edited_word_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "input_sha256": {
           "anyOf": [
             {
@@ -5279,6 +5378,9 @@
               "type": "null"
             }
           ]
+        },
+        "transcript_source": {
+          "const": "edited"
         }
       },
       "required": [
@@ -5754,6 +5856,16 @@
     },
     "Session": {
       "properties": {
+        "edited_transcript": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditedTranscript"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "filename": {
           "anyOf": [
             {
@@ -6300,16 +6412,6 @@
           "title": "Feedback Mode",
           "type": "string"
         },
-        "gender_coding": {
-          "default": "inherit",
-          "enum": [
-            "inherit",
-            "on",
-            "off"
-          ],
-          "title": "Gender Coding",
-          "type": "string"
-        },
         "tour_seen": {
           "default": false,
           "title": "Tour Seen",
@@ -6320,7 +6422,7 @@
       "type": "object"
     },
     "SurfaceDisplayPrefs": {
-      "description": "Display overrides scoped to one surface (currently gender coding only).\n\nComplements the global ``DisplayPrefs``: the global object holds app-wide\ndisplay choices, this one holds the per-surface exceptions. ``inherit``\nmeans \"no exception here \u2014 follow the global default\".",
+      "description": "Display state scoped to one surface: Practice's feedback mode, chant level and tour.\n\nComplements the global ``DisplayPrefs``, which holds app-wide display choices.",
       "properties": {
         "chant_level": {
           "default": 1,
@@ -6337,16 +6439,6 @@
             "blind"
           ],
           "title": "Feedback Mode",
-          "type": "string"
-        },
-        "gender_coding": {
-          "default": "inherit",
-          "enum": [
-            "inherit",
-            "on",
-            "off"
-          ],
-          "title": "Gender Coding",
           "type": "string"
         },
         "tour_seen": {
@@ -7270,12 +7362,45 @@
       "title": "TranscriptResult",
       "type": "object"
     },
+    "TranscriptEdit": {
+      "additionalProperties": false,
+      "description": "The person's words for the whole recording, in order, one word per item.",
+      "properties": {
+        "words": {
+          "items": {
+            "$ref": "#/$defs/TypedWord"
+          },
+          "maxItems": 20000,
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "title": "TranscriptEdit",
+      "type": "object"
+    },
     "TranscriptSegment": {
-      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, per-word confidence, etc.). The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
+      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
       "properties": {
         "end": {
           "title": "End",
           "type": "number"
+        },
+        "probability": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probability"
         },
         "start": {
           "title": "Start",
@@ -7292,6 +7417,45 @@
         "end"
       ],
       "title": "TranscriptSegment",
+      "type": "object"
+    },
+    "TypedWord": {
+      "additionalProperties": false,
+      "description": "One word as the person typed it, with the span in seconds of the row they typed it\ninto as an optional placement hint (both or neither, start <= end).",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TypedWord",
       "type": "object"
     },
     "VoiceQualityPerceptionResult": {
@@ -7955,6 +8119,46 @@
               "minimum": 0,
               "type": "integer"
             },
+            "heapBytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/EditedTranscript"
+            },
+            "type": {
+              "const": "edit-transcript-result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result",
+            "heapBytes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "jobId": {
               "minLength": 1,
               "type": "string"
@@ -8049,6 +8253,9 @@
             },
             "config": {
               "$ref": "#/$defs/AppConfig"
+            },
+            "editedTranscript": {
+              "$ref": "#/$defs/EditedTranscript"
             },
             "filename": {
               "type": "string"
@@ -8301,6 +8508,68 @@
               "minLength": 1,
               "type": "string"
             },
+            "previous": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EditedTranscript"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnalysisReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "edit-transcript"
+            },
+            "version": {
+              "const": 1
+            },
+            "words": {
+              "items": {
+                "$ref": "#/$defs/TypedWord"
+              },
+              "maxItems": 20000,
+              "title": "Words",
+              "type": "array"
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "previous",
+            "result",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
             "requestId": {
               "minLength": 1,
               "type": "string"
@@ -8413,6 +8682,9 @@
     },
     "DocsLinks": {
       "$ref": "#/$defs/DocsLinks"
+    },
+    "EditedTranscript": {
+      "$ref": "#/$defs/EditedTranscript"
     },
     "EvidenceCatalog": {
       "$ref": "#/$defs/EvidenceCatalog"

@@ -25,12 +25,12 @@ test('a saved report is presented under the current bands after a target overrid
   await expect(resonance.getByRole('spinbutton', { name: 'Resonance band, low edge' })).toHaveValue('1300');
   await expect(resonance.getByRole('status')).toHaveText('Saved');
 
-  await page.evaluate(() => { location.hash = '#studio'; });
-  await libraryRows(page).filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
+  await page.evaluate(() => { location.hash = '#recordings'; });
+  await libraryRows(page).filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();
   await expect(await reportNotices(page)).toHaveCount(0);
   const top = page.locator('#studio-top');
   const line = top.locator('[data-block="report-profile"]');
-  await expect(line).toHaveText('Bands from your feminine reference profile. Edit bands');
+  await expect(line).toHaveText('Bands from your reference profile. Edit bands');
   await expect(line.getByRole('button')).toHaveCount(0);
   // The resonance scale draws the band the report is presented against: the current one.
   const edges = top.locator('.va-band-scale[data-metric="resonance"] .bs-edge');

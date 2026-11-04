@@ -1,0 +1,325 @@
+/*
+ * The reading's transcript rows (docs/design/redesign/STUDIO.md, Reading item 4;
+ * RECORDINGS-COMPONENTS.md, Transcript row), built by web/app/studio/transcript-rows.ts: the
+ * section header with its count caption, then a row per phrase: its time range, its share inside
+ * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
+ * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2;
+ * once the person scrolls away from it, "Follow playback" sits at the edge nearest it
+ * (transcript-follow.ts). From 640 px the list is a window of seven rows and a cut eighth that
+ * scrolls on its own; on a phone the rows flow in the page, six at first, with "Show all N rows".
+ * Editable words take the text cursor; the row being corrected is raised with its words as text
+ * in the same type (transcript-editing.ts). A word the person changed has a dotted underline and,
+ * under it, the "Whisper heard" popover; a word Whisper was unsure of has a wavy one. On a touch
+ * screen, "Edit" draws every row's words as a field and keeps the header on screen
+ * (TRANSCRIPT-EDITING.md).
+ */
+@layer components {
+  .va-transcript {
+    position: relative;
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) 0;
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-transcript__rows {
+    position: relative;
+    display: grid;
+    /* Each row as tall as its content: in the scrolling window an auto row would shrink to the
+       56 px minimum, and an open row or a phrase on two lines would run over the next. */
+    grid-auto-rows: max-content;
+    /* The window scrolls itself. Anchored to a row inside it, the page would scroll by the
+       difference when an open row closes. */
+    overflow-anchor: none;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .va-trow {
+    position: relative;
+    display: grid;
+    grid-template-columns: 6.25rem 7rem minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+  }
+  .va-trow.is-playing {
+    background: var(--surface-1);
+  }
+  /* The time plays from the phrase; its hit area reaches 44 px inside the row. */
+  .va-trow__time {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: var(--va-radius-xs);
+    background: none;
+    color: var(--text-2);
+    font: var(--text-caption);
+    font-variant-numeric: var(--font-numeric);
+    text-align: left;
+    cursor: pointer;
+  }
+  .va-trow__time::after {
+    content: "";
+    position: absolute;
+    inset: calc((1.45em - var(--target-min)) / 2) 0;
+  }
+  .va-trow__time:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow__share {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .va-trow__pct {
+    color: var(--text-1);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-trow__bar {
+    display: block;
+    width: 80px;
+    height: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--line-2);
+    overflow: hidden;
+  }
+  .va-trow__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--status-in-ink);
+  }
+  /* A word with no break opportunity, longer than the column, wraps inside the column. */
+  .va-trow__words {
+    margin: 0;
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .va-trow__words--none {
+    color: var(--text-2);
+  }
+  .va-trow__word {
+    border-radius: var(--va-radius-xs);
+    cursor: pointer;
+  }
+  .va-trow__word.is-outside {
+    color: var(--status-out-ink);
+    font-weight: 600;
+  }
+  .va-trow__word.is-current {
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0 var(--space-1);
+    background: var(--surface-2);
+    box-decoration-break: clone;
+  }
+  .va-trow__words[tabindex],
+  .va-trow__words[tabindex] .va-trow__word {
+    cursor: text;
+  }
+  .va-trow__words[tabindex] {
+    border-radius: var(--va-radius-xs);
+  }
+  .va-trow__words[tabindex]:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  /* A word Whisper was unsure of: a quieter wavy line, so the person knows where to look. */
+  .va-trow__word.is-unsure {
+    text-decoration: underline wavy var(--text-3) 1px;
+    text-underline-offset: 0.25em;
+  }
+  .va-trow__word.is-changed {
+    text-decoration: underline dotted var(--text-2) 1.5px;
+    text-underline-offset: 0.25em;
+  }
+  .va-trow__word.is-changed:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow.is-editing {
+    background: var(--surface-1);
+    box-shadow: var(--shadow-focus);
+  }
+  /* The row's words as text, in their own type and place. */
+  .va-trow__input {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-1);
+    font: var(--text-body);
+    overflow: hidden;
+    resize: none;
+    field-sizing: content;
+  }
+  .va-trow__input:focus {
+    outline: none;
+  }
+  .va-heard {
+    position: absolute;
+    z-index: 3;
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    width: max-content;
+    max-width: min(22rem, 100%);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--va-line);
+    border-radius: var(--radius-control);
+    background: var(--surface-1);
+    box-shadow: var(--shadow-raise);
+  }
+  .va-heard__text {
+    margin: 0;
+    color: var(--text-2);
+    font: var(--text-caption);
+    overflow-wrap: anywhere;
+  }
+  /* Touch editing: every row's words read as a field; the open one has the stronger edge. */
+  .va-transcript[data-editing] .va-trow__words,
+  .va-transcript[data-editing] .va-trow__input {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--surface-0);
+    box-shadow: inset 0 0 0 1px var(--va-line);
+  }
+  .va-transcript[data-editing] .va-trow__input {
+    box-shadow: inset 0 0 0 1.5px var(--text-2);
+  }
+  .va-transcript[data-editing] .va-trow.is-editing {
+    box-shadow: none;
+  }
+  .va-transcript__all {
+    justify-content: center;
+  }
+  /* "Follow playback": centred over the edge of the window, its top set by the script; on a phone,
+     fixed in the band of the page that follows, above the docked timeline. */
+  .va-transcript .va-transcript__follow {
+    position: absolute;
+    left: 50%;
+    z-index: 2;
+    gap: var(--space-1-5);
+    padding-inline: var(--space-3-5);
+    border-radius: var(--radius-pill);
+    box-shadow: var(--shadow-raise);
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+  .va-transcript .va-transcript__follow[hidden] {
+    display: none;
+  }
+  .va-transcript .va-transcript__follow[data-page] {
+    position: fixed;
+    z-index: 38;
+  }
+  .va-transcript__follow-time {
+    color: var(--text-2);
+    font-variant-numeric: var(--font-numeric);
+  }
+  @media (min-width: 640px) {
+    .va-transcript {
+      gap: var(--space-2);
+    }
+    /* The window: seven rows and half of the eighth, cut at the edge so more rows are seen to
+       follow; they scroll inside it, never the page. On a short window the reading's unit
+       (reading-unit.ts) drops rows, never going under four, and the half row last. */
+    .va-transcript__rows {
+      max-height: calc((var(--transcript-rows, 7) + var(--transcript-cut, 0.5)) * 56px + var(--transcript-rows, 7) * var(--space-1));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .va-transcript__all {
+      display: none;
+    }
+    /* The header's controls sit together at the end of the title's line and the caption runs under
+       both, so the controls take no line of the reading's unit. */
+    .va-transcript > .va-section-header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "title controls" "caption caption";
+      align-items: center;
+      gap: var(--space-1) var(--space-4);
+    }
+    .va-transcript > .va-section-header > .va-section-header__text {
+      display: contents;
+    }
+    .va-transcript > .va-section-header .va-section {
+      grid-area: title;
+    }
+    .va-transcript > .va-section-header .va-caption {
+      grid-area: caption;
+    }
+    .va-transcript > .va-section-header > .va-section-header__controls {
+      grid-area: controls;
+      flex-wrap: nowrap;
+      align-items: center;
+      justify-content: flex-end;
+    }
+  }
+  @media (max-width: 639px) {
+    .va-trow {
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-areas: "time share" "words words";
+      row-gap: var(--space-1);
+      column-gap: var(--space-3);
+      min-height: 70px;
+      padding: var(--space-3);
+    }
+    .va-trow__time {
+      grid-area: time;
+    }
+    .va-trow__share {
+      grid-area: share;
+      grid-auto-flow: column;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .va-trow__bar {
+      width: 56px;
+    }
+    .va-trow__words {
+      grid-area: words;
+    }
+    .va-trow__input {
+      grid-area: words;
+    }
+    /* Touch editing keeps the header under the app's header as one bar across the screen: the
+       title with Done beside it, no caption, an edge below. */
+    .va-transcript[data-editing] > .va-section-header {
+      position: sticky;
+      top: var(--header-h-phone);
+      z-index: 4;
+      align-items: center;
+      margin-inline: calc(-1 * var(--gutter));
+      padding: var(--space-2) var(--gutter);
+      background: var(--surface-0);
+      box-shadow: 0 1px 0 var(--va-line);
+    }
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__text {
+      flex: 1 1 auto;
+    }
+    .va-transcript[data-editing] > .va-section-header .va-caption {
+      display: none;
+    }
+    .va-transcript[data-editing] > .va-section-header > .va-section-header__controls {
+      flex: 0 1 auto;
+      justify-content: flex-end;
+    }
+    /* The open row needs the room the docked timeline would cover. */
+    :root:has(.va-trow.is-editing) .va-timeline[data-docked],
+    :root:has(.va-transcript[data-editing]) .va-timeline[data-docked] {
+      display: none;
+    }
+    .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
+      display: none;
+    }
+  }
+}

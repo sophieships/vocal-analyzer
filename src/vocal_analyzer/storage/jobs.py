@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
-from vocal_analyzer.storage import atomic
+from vocal_analyzer.storage import atomic, deleted_jobs
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.delete_intent import (
     DELETE_INTENT_FILENAME,
@@ -39,7 +39,7 @@ from vocal_analyzer.storage.job_trash import (
     remove_job_dir,
     remove_trash,
 )
-from vocal_analyzer.storage.legacy_history import legacy_history_ids
+from vocal_analyzer.storage.legacy_history import legacy_session_dir, settle_legacy_history
 from vocal_analyzer.storage.migrations import migrate_jobs_db
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 from vocal_analyzer.storage.session_embeddings import SESSION_EMBEDDING_FILENAME
@@ -49,11 +49,6 @@ SCHEMA_VERSION = "2"
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
-
-# ``.delete-intent`` is touched inside a job directory by delete() before its
-# row commit, so a rowless directory is reclaimed only with positive evidence
-# that a delete produced it (a lost index has no markers and is therefore
-# never swept).
 
 
 def _dir_entries(directory: Path) -> tuple[Path, ...]:
@@ -452,26 +447,7 @@ class JobStore:
         happens before any filesystem work (see :meth:`delete`), so the
         directory is only touched for a job this call actually deleted.
         """
-        job_dir = self._job_dir(job_id)
-        mark_delete_intent(job_dir)
-        try:
-            with self._transaction() as conn:
-                deleted = conn.execute(
-                    "DELETE FROM jobs WHERE id = ? AND status = ?",
-                    (job_id, status),
-                ).rowcount
-                if deleted:
-                    receipt = self.deletion_receipt(job_id)
-                    atomic_write_text(receipt, "deleted")
-        except BaseException:
-            clear_delete_intent(job_dir)
-            raise
-        if deleted == 0:
-            clear_delete_intent(job_dir)
-            return False
-        self._remove_job_dir(job_dir)
-        self._remove_legacy_session_dir(job_id)
-        return True
+        return self._delete_row_first(job_id, " AND status = ?", (status,))
 
     def get(self, job_id: str) -> Job | None:
         # The index row is the source of truth for existence: a directory
@@ -783,8 +759,9 @@ class JobStore:
             next_cursor = encode_cursor(last.created_at, last.id)
         return items, next_cursor
 
-    def delete(self, job_id: str) -> bool:
-        """Delete a job's index row, then reclaim its directory.
+    def delete(self, job_id: str, *, remember: bool = False) -> bool:
+        """Delete a job's index row (with ``remember``, keep its id in
+        ``deleted_jobs``), then reclaim its directory.
 
         The row delete commits before any filesystem work, so a crash or a
         failed ``rmtree`` leaves at most a directory with no index row —
@@ -792,14 +769,21 @@ class JobStore:
         reclaimed by :meth:`sweep_orphan_job_dirs`. A database failure leaves
         the job fully intact.
         """
+        return self._delete_row_first(job_id, "", (), remember)
+
+    def _delete_row_first(
+        self, job_id: str, condition: str, params: tuple[str, ...], remember: bool = False
+    ) -> bool:
         job_dir = self._job_dir(job_id)
         mark_delete_intent(job_dir)
         try:
             with self._transaction() as conn:
                 deleted = conn.execute(
-                    "DELETE FROM jobs WHERE id = ?", (job_id,)
+                    f"DELETE FROM jobs WHERE id = ?{condition}", (job_id, *params)
                 ).rowcount
                 if deleted:
+                    if remember:
+                        deleted_jobs.remember(conn, job_id)
                     receipt = self.deletion_receipt(job_id)
                     atomic_write_text(receipt, "deleted")
         except BaseException:
@@ -812,22 +796,33 @@ class JobStore:
             clear_delete_intent(job_dir)
             return False
         self._remove_job_dir(job_dir)
-        self._remove_legacy_session_dir(job_id)
+        if legacy_dir := legacy_session_dir(self.root, job_id):
+            self._remove_job_dir(legacy_dir)
+        self.settle_legacy_history()
         return True
 
     def deletion_receipt(self, job_id: str) -> Path:
         return self.root / "deleted-jobs" / job_id
 
-    def _remove_legacy_session_dir(self, job_id: str) -> None:
-        """Reclaim a migrated session's audio under ``sessions/<id>/``.
+    def settle_legacy_history(self) -> set[str] | None:
+        """Run :func:`settle_legacy_history`; None when it failed.
 
-        Sessions imported by ``migrate`` keep their audio there rather than in
-        the job directory, so deleting the job has to remove both. The parent
-        check keeps a crafted id from resolving outside ``sessions/``.
+        Deletes call it after their row commit: a row a failure leaves behind
+        has a receipt, so ``migrate --rebuild-index`` skips it.
         """
-        legacy_dir = self.root / "sessions" / job_id
-        if legacy_dir.resolve().parent == (self.root / "sessions").resolve():
-            self._remove_job_dir(legacy_dir)
+        try:
+            with self._transaction() as conn:
+                return settle_legacy_history(
+                    self.root / "history.json",
+                    is_live=lambda job_id: conn.execute(
+                        "SELECT 1 FROM jobs WHERE id = ?", (job_id,)
+                    ).fetchone()
+                    is not None,
+                    is_deleted=lambda job_id: self.deletion_receipt(job_id).exists(),
+                )
+        except (OSError, ValueError, sqlite3.Error):
+            logger.warning("Could not settle history.json.", exc_info=True)
+            return None
 
     def _remove_job_dir(self, job_dir: Path) -> None:
         remove_job_dir(job_dir, self._row_exists)
@@ -868,8 +863,8 @@ class JobStore:
           decisions need those rows.
         - ``deleted-jobs/<id>`` receipts once nothing is left that
           ``migrate --rebuild-index`` could re-index under that id: no
-          ``jobs/<id>`` directory and no ``history.json`` row. Receipts are
-          kept while ``history.json`` cannot be read.
+          ``jobs/<id>`` directory and no ``history.json`` row (after
+          :meth:`settle_legacy_history`, which keeps them all if it fails).
 
         The scan runs inside one IMMEDIATE transaction so it cannot
         interleave with an in-flight write transaction; removals happen after
@@ -877,7 +872,7 @@ class JobStore:
         recreation is handed its directory back.
         """
         legacy_queue = self.jobs_dir / LEGACY_TOMBSTONE_DIRNAME
-        history_ids = legacy_history_ids(self.root / "history.json")
+        history_ids = self.settle_legacy_history()
         with self._transaction() as conn:
             try:
                 entries = tuple(self.jobs_dir.iterdir())

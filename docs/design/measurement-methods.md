@@ -121,6 +121,11 @@ remained 44 of 81. Raw evidence:
 - Anchors: `<agent notes>` and `<agent notes>`.
 - Holdout renders: `<agent notes>` and `<agent notes>`.
 
+Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.
+It is a stored field and has no method version: no measurement reads it, and timings
+and the words kept are unchanged. Transcripts stored earlier have no `probability`, and
+a word an aligner or the person gave has none.
+
 ## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same

@@ -3,6 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Annotated
+
+from annotated_types import Ge, Le
+
+#: Whisper's probability for a word, 0..1.
+WordProbability = Annotated[float, Ge(0), Le(1)]
 
 
 @dataclass
@@ -11,7 +17,10 @@ class TranscriptSegment:
 
     This is the engine-level Whisper output. It is expected to grow
     over time as more Whisper metadata becomes useful (no_speech_prob,
-    language detection, per-word confidence, etc.). The render-safe
+    language detection, etc.). ``probability`` is Whisper's confidence in
+    the word, 0..1, to the thousandth; it is None for a word Whisper did not
+    give (an aligner's or the person's) and for transcripts stored before
+    Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
     counterpart used by the Canvas timeline lives in
     ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
     stays narrower so the frontend payload shape is stable.
@@ -20,13 +29,13 @@ class TranscriptSegment:
     text: str
     start: float  # seconds
     end: float  # seconds
+    probability: WordProbability | None = None
 
     def to_dict(self) -> dict:
-        return {
-            "text": self.text,
-            "start": self.start,
-            "end": self.end,
-        }
+        data = {"text": self.text, "start": self.start, "end": self.end}
+        if self.probability is not None:
+            data["probability"] = self.probability
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> TranscriptSegment:
@@ -34,6 +43,7 @@ class TranscriptSegment:
             text=data["text"],
             start=data["start"],
             end=data["end"],
+            probability=data.get("probability"),
         )
 
 

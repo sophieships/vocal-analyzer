@@ -1,16 +1,13 @@
 import { ApplicationError, validate } from '../application/contracts';
-import { validatePreferences } from './preferences';
 import { jobRows, request, transaction } from './database';
 import { sha256 } from './blobs';
-import { EMBEDDINGS_KEY, REFERENCES_KEY, mergePreferences, mergeSetting } from './import-merge';
+import { EMBEDDINGS_KEY } from './import-merge';
 import { currentSessionRow } from './session-provenance';
-import type { LegacySessionRow } from './session-provenance';
-import { RECORD_KEY_PREFIX, summaryOf, tombstoneKey, validateProvenance } from './types';
-import type { BrowserStore, PreferencesSnapshot, StoredJob, StoredSession } from './types';
-import { ARCHIVE_LIMITS, MAGIC, RESULT_MEDIA_TYPE, invalid, readArchive, validateJson } from './archive-format';
+import { validateProvenance } from './types';
+import type { BrowserStore, PreferencesSnapshot, StoredSession } from './types';
+import { ARCHIVE_LIMITS, MAGIC, RESULT_MEDIA_TYPE, invalid, validateJson } from './archive-format';
 import type { ArchivedJob, ArchivedSession, Artifact, Manifest } from './archive-format';
 
-const NOT_ANALYZED = { code: 'NOT_ANALYZED', message: 'Restored from a backup before its analysis finished. The recording is saved and can be analyzed.' };
 export async function exportArchive(store: BrowserStore, ids?: string[]): Promise<Blob> {
   const snapshot = await transaction(store.database, ['sessions', 'jobs', 'preferences', 'settings'], 'readonly', async tx => {
     const sessions: StoredSession[] = await request(tx.objectStore('sessions').getAll());
@@ -81,85 +78,3 @@ export async function exportArchive(store: BrowserStore, ids?: string[]): Promis
   return archive;
 }
 
-
-export async function importArchive(
-  store: BrowserStore, blob: Blob, options: { duplicates?: 'error' | 'skip' },
-): Promise<{ imported: number; skipped: number }> {
-  const { manifest, artifacts } = await readArchive(blob);
-  const before = await store.getPreferences();
-  const staged = new Map<string, string>();
-  let published = false;
-  try {
-    for (const [id, artifact] of artifacts) staged.set(id, await store.stageBlob(artifact));
-    const result = await transaction(store.database, ['sessions', 'session_summaries', 'jobs', 'tombstones', 'practice_tombstones', 'staging', 'preferences', 'settings'], 'readwrite', async tx => {
-      const sessions = tx.objectStore('sessions');
-      const jobs = await jobRows(tx.objectStore('jobs'));
-      const reserved = new Set(jobs.map(row => row.sessionId));
-      const jobIds = new Set(jobs.map(row => row.job.id));
-      let skipped = 0;
-      /** Whether this device can take a recording with this identity; throws unless duplicates are skipped. */
-      const acceptable = async (sessionId: string, jobId?: string): Promise<boolean> => {
-        if (await request(tx.objectStore('tombstones').get(sessionId))) {
-          if (options.duplicates === 'skip') { skipped++; return false; }
-          throw new ApplicationError('SESSION_DELETED', 'Backup includes a deleted recording. Import into a fresh profile to restore it.');
-        }
-        if (reserved.has(sessionId) || (jobId !== undefined && jobIds.has(jobId)) || await request(sessions.get(sessionId))) {
-          if (options.duplicates === 'skip') { skipped++; return false; }
-          throw new ApplicationError('ARCHIVE_DUPLICATE', 'Backup contains recordings already saved here. Choose skip duplicates to continue.');
-        }
-        return true;
-      };
-      const accepted: LegacySessionRow[] = [];
-      for (const row of manifest.sessions) if (await acceptable(row.session.id)) accepted.push(row);
-      const acceptedJobs: ArchivedJob[] = [];
-      for (const row of manifest.jobs!) if (await acceptable(row.sessionId, row.job.id)) acceptedJobs.push(row);
-      const preferences = tx.objectStore('preferences');
-      const current: PreferencesSnapshot | undefined = await request(preferences.get('current'));
-      if ((current?.revision ?? 0) !== before.revision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed during import. Retry the import.', 409);
-      const used = new Set([...accepted, ...acceptedJobs].map(row => row.audioId).filter((id): id is string => !!id));
-      await store.publishStaged(tx, [...used].map(id => staged.get(id)!));
-      for (const row of accepted) {
-        await request(sessions.add({ ...currentSessionRow(row, 'reject'), audioId: row.audioId ? staged.get(row.audioId)! : null }, row.session.id));
-        await request(tx.objectStore('session_summaries').put(summaryOf(row.session), row.session.id));
-      }
-      // No analysis runs for a restored job. One that was queued, running or held comes back as an
-      // error, which Studio's library shows as a Couldn't finish row with Try again; take recovery looks for held
-      // jobs only at startup, so a held one would stay hidden until a reload.
-      for (const row of acceptedJobs) {
-        const job = row.job.status === 'error' ? row.job : { ...row.job, status: 'error' as const, error: NOT_ANALYZED };
-        await request(tx.objectStore('jobs').add({ ...row, job, audioId: staged.get(row.audioId)!, generation: 0, owner: null, leaseUntil: 0 } satisfies StoredJob, job.id));
-      }
-      const merged = validatePreferences(mergePreferences(before.value, manifest.preferences));
-      if (JSON.stringify(merged) !== JSON.stringify(before.value)) {
-        await request(preferences.put({ revision: before.revision + 1, value: merged } satisfies PreferencesSnapshot, 'current'));
-      }
-      const settings = tx.objectStore('settings');
-      const published = new Set(accepted.map(row => row.session.id));
-      const tombstones = tx.objectStore('tombstones');
-      for (const setting of manifest.settings) {
-        let imported = setting.value;
-        if (setting.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)
-          && await request(tx.objectStore('practice_tombstones').get((imported as { id: string }).id))) continue;
-        if (setting.key === REFERENCES_KEY && Array.isArray(imported)) {
-          const retained = [];
-          for (const row of imported) {
-            if (typeof row?.name !== 'string' || !await request(tombstones.get(tombstoneKey.speakerReference(row)))) retained.push(row);
-          }
-          imported = retained;
-        }
-        const value = mergeSetting(setting.key, await request(settings.get(setting.key)), imported, published);
-        if (value !== undefined) await request(settings.put(value, setting.key));
-      }
-      for (const [original, id] of staged) {
-        if (!used.has(original)) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
-      }
-      return { imported: accepted.length + acceptedJobs.length, skipped };
-    });
-    published = true;
-    store.changed({ kind: 'sessions' }); store.changed({ kind: 'jobs' }); store.changed({ kind: 'preferences' }); store.changed({ kind: 'settings' });
-    return { imported: result.imported, skipped: result.skipped };
-  } catch (error) {
-    if (!published) await store.discardStaged([...staged.values()]);
-    throw error;
-  }
-}

@@ -1,0 +1,91 @@
+// Practice's transport and Take settings on the 29 Oct 2026 frames (PRACTICE-SCREENS.md): the
+// transport says each state at its left end, Settings opens Take settings, and a take started
+// into silence waits with "Ready when you are". The release's fixture runtime has the stand-in
+// Pyodide loader (release-fixture.mjs) and the fake microphone is silent, so the take stays armed.
+import { expect, test } from './fixtures.mjs';
+import { fakeMicrophone } from './browsers.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { skipWithoutFileSystem } from './seed.mjs';
+
+test.use({ launchOptions: fakeMicrophone() });
+
+let server;
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
+test.afterAll(async () => { await server?.close(); });
+
+const transport = page => page.locator('#practice-view .va-transport');
+const title = page => transport(page).locator('.va-transport__title');
+const caption = page => transport(page).locator('.va-transport__caption');
+
+async function openPractice(page) {
+  await skipWithoutFileSystem(page, server.url);
+  await page.goto(`${server.url}#practice`);
+  await chooseFeminineReference(page);
+  await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeEnabled();
+}
+
+async function startIntoSilence(page) {
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
+}
+
+test('on a desktop the transport reads Ready, Take settings holds the three sections, and a silent take waits', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openPractice(page);
+  await expect(title(page)).toHaveText('Ready');
+  await expect(caption(page)).toHaveText('Press Start or Space.');
+  await expect(transport(page).locator('.va-transport__label')).toHaveText('Start');
+
+  const sheet = await openTakeSettings(page);
+  for (const group of ['Feedback', 'Show']) await expect(sheet.getByRole('group', { name: group })).toBeVisible();
+  await expect(sheet.getByRole('combobox', { name: 'Microphone' })).toBeVisible();
+  await expect(sheet.getByText('Guide shows the number, your band and the trace while you speak. You can change this during a take.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toBeHidden();
+  await chooseTakeSetting(page, 'Feedback', 'Glance');
+  await expect(page.getByText('Trust your ear. The gauge is here when you want it.', { exact: true })).toBeVisible();
+
+  await startIntoSilence(page);
+  await expect(title(page)).toHaveText('Ready when you are');
+  await expect(caption(page)).toHaveText('The clock starts when you speak.');
+  await expect(transport(page).locator('.va-transport__word')).toHaveText('Listening');
+  // Armed, the gauge shows its empty plot with the band's edges and no reading.
+  const pitch = page.locator('#practice-view .va-gauge[data-metric="pitch"]');
+  await expect(pitch).toHaveAttribute('data-phase', 'armed');
+  await expect(pitch.locator('.lg-plot')).toBeVisible();
+  await expect(pitch.locator('.va-band-line__edit')).toBeHidden();
+  // Settings stays on a desktop during the take; Show and Microphone wait for it to end.
+  const during = await openTakeSettings(page);
+  await expect(during.getByRole('group', { name: 'Feedback' }).getByRole('button', { name: 'Blind', exact: true })).toBeEnabled();
+  await expect(during.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Both', exact: true })).toBeDisabled();
+  await expect(during.getByRole('combobox', { name: 'Microphone' })).toBeDisabled();
+  await during.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(transport(page)).not.toHaveAttribute('data-running');
+});
+
+test('on a phone the transport sits on the first screen with Settings beside Start, and the docked bar says 0:00 while it waits', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPractice(page);
+  await expect(title(page)).toHaveText('Ready');
+  const start = await page.getByRole('button', { name: 'Start', exact: true }).boundingBox();
+  const tabbar = await page.locator('.va-tabbar').boundingBox();
+  expect(start.y + start.height).toBeLessThanOrEqual(tabbar.y);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const settings = page.getByRole('button', { name: 'Take settings', exact: true });
+  await expect(settings).toBeVisible();
+  expect((await settings.boundingBox()).x).toBeGreaterThan(start.x + start.width);
+
+  await startIntoSilence(page);
+  await expect(title(page)).toHaveText('0:00');
+  await expect(caption(page)).toHaveText('Ready when you are');
+  await expect(settings).toBeHidden();
+  await expect(page.locator('.va-tabbar')).toBeHidden();
+  const stop = await page.getByRole('button', { name: 'Stop', exact: true }).boundingBox();
+  expect(stop.y + stop.height).toBeLessThanOrEqual(844);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await expect(transport(page)).not.toHaveAttribute('data-running');
+});

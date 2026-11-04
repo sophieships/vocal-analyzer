@@ -42,7 +42,7 @@ Computed from the formulas above.
 | Band | Width | Near under | Near over |
 |---|---|---|---|
 | Pitch feminine 165–255 Hz | 7.54 ST | 155.74–165 Hz | 255–270.16 Hz |
-| Pitch androgynous 155–165 Hz | 1.08 ST | 146.3–155 Hz | 165–174.8 Hz |
+| Pitch androgynous 145–175 Hz | 3.26 ST | 136.9–145 Hz | 175–185.4 Hz |
 | Pitch masculine 90–155 Hz | 9.41 ST | 84.9–90 Hz | 155–164.2 Hz |
 | Resonance feminine 1175–1300 Hz | 1.75 ST | 1141.6–1175 Hz | 1300–1338.1 Hz |
 | Resonance androgynous 1100–1175 Hz | 1.14 ST | 1068.7–1100 Hz | 1175–1209.4 Hz |
@@ -50,7 +50,8 @@ Computed from the formulas above.
 | Expressiveness 3–6 ST | 3 ST | 2.5–3 ST | 6–6.5 ST |
 
 A 145–175 Hz pitch band reads 137 Hz near and 136 Hz outside, 185 Hz near and 186 Hz
-outside.
+outside; a custom 150–160 Hz band reads 142 Hz near and 141 Hz outside, 169 Hz near and
+170 Hz outside.
 
 ## Why these margins
 
@@ -66,8 +67,7 @@ outside.
 - **Pitch perception.** 1 ST is about three times the direct-comparison F0 JND for voices
   (about 2 %, Smith & Patterson 2005) and at or below the JND with natural variation in
   the stimuli (1.2–2.1 ST, Gaudrain & Başkent 2015), so listeners would not reliably
-  separate a near value from the band edge in running speech. 1.5 ST would make each
-  androgynous near zone wider than the 10 Hz band.
+  separate a near value from the band edge in running speech.
 - **Resonance perception.** The vocal-tract-length JND is about 7 % (Smith & Patterson
   2005), wider than the androgynous band, so a JND-sized margin would span the gap
   between reference bands. 0.5 ST (2.9 %) is above the codec noise with the ceiling

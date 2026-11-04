@@ -26,8 +26,6 @@ export interface BandScaleProps {
   fallback: Domain;
   /** The text for a canonical value; by default whole Hz or tenths of a semitone, with the unit. */
   format?: (value: number) => string;
-  /** Reference ranges under the rail, at Standing and Hero sizes; never for expressiveness. Words show at Hero. */
-  underlay?: Array<Range & { label: string }>;
   /** The Explain control, beside the label. */
   explain?: HTMLElement;
   /** Low confidence: a hollow dot and the "Lower confidence" chip. */
@@ -49,13 +47,6 @@ export function bandScale(props: BandScaleProps): HTMLElement {
   const format = props.format ?? ((v: number) => (unit === 'Hz' ? Math.round(v) : v.toFixed(1)) + ' ' + unit);
   const overflow = value === null ? null : place(value, domain).overflow;
   const track = el('div', { class: 'bs-track', attrs: { 'aria-hidden': 'true' } });
-  if (props.underlay && size !== 'inline' && metric !== 'expressiveness') {
-    track.append(el('div', { class: 'bs-underlay', children: props.underlay.map(range => {
-      const step = span('bs-ref', at(range.low), at(range.high));
-      if (size === 'hero') step.textContent = range.label;
-      return step;
-    }) }));
-  }
   track.append(el('span', { class: 'bs-rail' }));
   if (band) {
     const lozenge = span('bs-band', at(band.low), at(band.high));

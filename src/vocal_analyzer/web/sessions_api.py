@@ -9,12 +9,13 @@ import shutil
 import sqlite3
 import uuid
 from dataclasses import replace
-from typing import Annotated, Final
+from typing import Annotated, Final, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Form
 from fastapi.responses import JSONResponse
 from starlette.responses import FileResponse, Response
 
+from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
 from vocal_analyzer.storage.jobs import Job
@@ -27,6 +28,7 @@ from vocal_analyzer.web import (
     jobs_api,
     results_view,
     similarity_trajectory,
+    transcript_api,
 )
 from vocal_analyzer.web.audio_policy import (
     AUDIO_RESPONSE_CONTENT,
@@ -126,7 +128,7 @@ def _list_sessions_sync(limit: int, cursor: str | None) -> JSONResponse:
                 "has_analysis": session.has_analysis,
             }
         )
-    # Current target bands and near margins (resolved profile) so Home's
+    # Current target bands and near margins (resolved profile) so Progress's
     # standing strip, trend chart and band status need no second round trip.
     profile = results_view._current_effective_profile()
     return JSONResponse(
@@ -213,6 +215,7 @@ async def get_session(session_id: str) -> JSONResponse:
 def _get_session_sync(session_id: str) -> JSONResponse:
     """Synchronous body of ``get_session`` (runs off the event loop)."""
     job = job_records.load_saved_session(session_id)
+    edited = transcript_api.stored_edited_transcript(analysis_runtime._get_job_store(), job.id)
 
     return JSONResponse(
         {
@@ -222,6 +225,7 @@ def _get_session_sync(session_id: str) -> JSONResponse:
             "filename": job.filename,
             "result": results_view._result_with_live_metrics(job.result, job.id),
             "has_audio": _job_has_audio(job),
+            "edited_transcript": None if edited is None else edited.to_dict(),
         }
     )
 
@@ -279,8 +283,13 @@ async def head_session_audio(session_id: str) -> Response:
 async def rerun_session(
     session_id: str,
     settings: Annotated[AnalysisSettings, Depends(jobs_api._analysis_settings_form)],
+    transcript_source: Annotated[Literal["whisper", "edited"], Form()] = "whisper",
 ) -> JSONResponse:
-    """Re-run analysis on a stored session's audio with new settings."""
+    """Re-run analysis on a stored session's audio with new settings.
+
+    ``transcript_source=edited`` analyses with the session's edited transcript instead of
+    running Whisper; 422 when the session has none.
+    """
     try:
         plan = analysis_runtime._plan_analysis(settings)
     except ValueError as exc:
@@ -295,6 +304,12 @@ async def rerun_session(
     session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
+    if transcript_source == "edited":
+        plan = replace(
+            plan,
+            edited_transcript=transcript_api.rerun_transcript_edit(session_id),
+            edited_taken_at=utc_now(),
+        )
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
@@ -311,9 +326,11 @@ async def rerun_session(
                     **settings.model_dump(mode="json", exclude_none=True),
                     "rerun_of": plan.rerun_of,
                     "input_sha256": plan.input_sha256,
+                    "transcript_source": transcript_source,
                 },
                 audio_path=store.stored_audio_path(rerun_audio),
                 filename=original_filename,
+                label=session.label,
             )
         )
     except Exception as exc:
@@ -368,7 +385,7 @@ async def delete_session(session_id: str) -> Response:
         raise job_records.session_not_found_error()
 
     try:
-        analysis_runtime._get_job_store().delete(session.id)
+        analysis_runtime._get_job_store().delete(session.id, remember=True)
     except DeleteIntentError as exc:
         # The delete stopped before its row commit: the session is intact.
         logger.exception(

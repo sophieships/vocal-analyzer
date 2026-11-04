@@ -54,6 +54,19 @@ output carry a top-level `provenance` object beside `analysis`:
   copies the stored session's hash. When the analysed bytes differ from the input (browser FLAC/M4A
   decode, an over-length trim), `stored_sha256` carries the hash of the analysed file; otherwise it is
   null. The two runtimes therefore agree on `input_sha256` for the same file.
+  Amended 2026-10-30: a completed rerun replaces its source session. When the rerun finishes, the
+  source session is deleted and the rerun's session takes over its label and practice-record link; a
+  failed or cancelled rerun leaves the source as it was. `rerun_of` stays as provenance and may name a
+  session that no longer exists.
+  Amended 2026-10-31: a session's edited transcript lives beside its report, in
+  `jobs/<id>/edited-transcript.json` on the installed side (`storage/edited_transcripts.py`) and in the
+  session row's `editedTranscript` in the browser; the report blob keeps schema `"2"`. A rerun with
+  `transcript_source=edited` analyses those words instead of running Whisper, and its block adds
+  `transcript_source: "edited"`, `edited_word_count` (the words Whisper did not write there) and
+  `method_versions.transcript_edit`; a report analysed with Whisper's words has neither field. The
+  completed rerun takes the source's edited transcript over with the source, and sets its
+  `consumed_by` to `{method_version, job_id, at}` when the rerun used it, `at` being when the rerun
+  read the words; an edit saved after that reads as newer than the analysis.
 - `runtime`: installed `{kind: "installed", package_version, revision, revision_source}`. A wheel or
   sdist built from a checkout gets the revision written into `vocal_analyzer/_build.py` by
   `scripts/hatch_build.py` (which stamps nothing today); the Docker builder has no `.git`

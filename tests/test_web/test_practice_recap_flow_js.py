@@ -39,26 +39,26 @@ def test_stop_is_single_shot_and_the_recap_duration_freezes_at_the_click(flow) -
 
 def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow) -> None:
     """The recap replaces the gauges and holds one decision (Start stays
-    disabled until Save or Discard). It plays back the held take, asks for the
-    rating and keeps every number from the take out of the page: what is left
-    with a unit is the target line and the gauge's band edges and scale."""
+    disabled until Save or Discard). The transport names the take, says it is
+    not saved yet and holds Discard and Save. The recap plays back the held
+    take, asks for the rating and keeps every number from the take out of the
+    page: what is left with a unit is the target line and the gauge's band edges."""
     case = flow["stop_and_recap"]
     recap = case["recap"]
     assert recap["recapShown"] is True
     assert recap["gaugesShown"] is False
     assert recap["startDisabled"] is True
     assert recap["selectDisabled"] is False
-    assert recap["status"] == "Stopped."
+    assert recap["transportTitle"] == "Free practice take, 0:30"
+    assert recap["status"] == "Not saved yet."
     assert recap["stats"] == []
     assert recap["recapDelta"] is None
     assert case["numbersInPage"] is False
-    assert case["numbersInView"] == ["165\u2013255 Hz", "255 Hz", "165 Hz", "75 Hz to 345 Hz"]
-    assert case["intro"] == ["Listen back first", "Hear it before you see anything about it."]
+    assert case["numbersInView"] == ["165\u2013255 Hz"]
     assert case["playLabel"] == "Play the take"
     assert case["audioCalls"] == [["job-1"]]
     assert case["audioSrc"] == "blob:job-1"
     assert case["question"] == "How close did that sound to the voice you're building?"
-    assert case["questionCaption"] == "Go with your first impression after listening."
     # The scale's ends describe closeness to the user's own goal, not a gender.
     assert case["radios"] == [
         "1 of 5, Far from it",
@@ -68,52 +68,65 @@ def test_stop_opens_the_recap_to_listen_and_rate_with_no_number_in_the_page(flow
         "5 of 5, Very close",
     ]
     assert case["ends"] == ["Far from it", "Very close"]
-    assert case["revealNote"] == "Your ear goes first. The numbers follow once you've rated."
+    assert case["rating"] == {
+        "caption": "Go with your first impression after listening.",
+        "checked": [False] * 5,
+        "gate": "Your ear goes first. The numbers follow once you've rated.",
+        "skipShown": True,
+    }
     assert case["skip"] == "Skip to the numbers"
     # Play is the only filled control: Discard and Save are both Secondary until the rating.
     assert case["actions"] == [
         ["Discard", "va-btn va-btn--secondary"],
         ["Save and analyze", "va-btn va-btn--secondary"],
     ]
-    assert case["readOrder"] == ["listen", "rate", "actions"]
+    assert case["actionsInTransport"] is True
+    assert case["transportRecap"] is True
+    assert case["readOrder"] == ["listen", "rate"]
 
 
-def test_a_rating_shows_the_numbers_with_the_ear_first_and_the_comparisons(flow) -> None:
-    """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the band,
-    after three comparable takes rated 3, 3 and 4 that averaged 61 % in the band."""
+def test_a_rating_shows_the_numbers_under_the_rating_with_the_pitch_comparison(flow) -> None:
+    """A 1:24 take with 52 s of voice, 17 of 25 scored seconds inside the
+    165-255 Hz band and 8 above it, after three comparable takes rated 3, 3 and
+    4, the newest at a 280 Hz median. The Rating keeps the 4 and its caption
+    turns to the ear's history; the pitch moved into the band since that take."""
     case = flow["rating_reveals_the_numbers"]
     before = case["before"]
     assert before["recap"]["headline"] == "Free practice take, 1:24"
     assert before["numbersInPage"] is False
     assert before["recap"]["stats"] == []
     after = case["after"]
-    assert after["ear"] == "Your ear: 4 of 5. You heard your last three takes as 3, 3 and 4."
-    assert after["earAction"] == "Change"
-    assert after["focused"] is True
-    assert after["introShown"] is False
-    assert after["ratingInPage"] is False
-    assert after["readOrder"] == ["listen", "numbers", "actions"]
+    assert after["rating"] == {
+        "caption": "You heard your last three takes as 3, 3 and 4.",
+        "checked": [False, False, False, True, False],
+        "gate": None,
+        "skipShown": False,
+    }
+    assert after["focused"] == "4 of 5"
+    assert after["readOrder"] == ["listen", "rate", "numbers"]
     assert after["recap"]["stats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Goal band, 165\u2013255 Hz",
-        "Time in your band 68 % of voiced time",
-        "Resonance 1190 Hz live estimate, no band",
-        "Voiced time 0:52 of 1:24",
+        "Pitch 200 Hz inside your band",
+        "The median of the take, measured against your band, 165\u2013255 Hz.",
+        "Time in your band 68 % of 0:52 voiced time",
+        "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == "7 points more time in your band than your recent 61 %"
+    assert after["recap"]["recapDelta"] == "Into your band since last time"
+    # 17 of the 25 values with a pitch are inside the band, the other 8 over it.
+    assert after["lane"] == {
+        "heading": "Pitch through the take",
+        "sentence": "Inside your band about half the time, over it for the rest.",
+        "edges": ["255 Hz", "165 Hz"],
+    }
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
 
 
-def test_change_rates_the_take_again_with_the_numbers_in_view_and_save_keeps_the_new_rating(
-    flow,
-) -> None:
+def test_another_choice_rates_the_take_again_and_save_keeps_the_new_rating(flow) -> None:
     case = flow["rating_reveals_the_numbers"]
-    assert case["changing"] == {
-        "checked": [False, False, False, True, False],
-        "numbersInPage": True,
-        "focused": True,
-    }
-    assert case["changed"] == "Your ear: 5 of 5. You heard your last three takes as 3, 3 and 4."
+    changed = case["changed"]
+    assert changed["rating"]["checked"] == [False, False, False, False, True]
+    assert changed["rating"]["caption"] == "You heard your last three takes as 3, 3 and 4."
+    assert changed["focused"] == "5 of 5"
+    assert changed["readOrder"] == ["listen", "rate", "numbers"]
     assert case["record"]["self_rating"] == 5
     assert case["record"]["percent_in_target"] == 68
     assert case["record"]["duration_seconds"] == 84
@@ -123,18 +136,22 @@ def test_change_rates_the_take_again_with_the_numbers_in_view_and_save_keeps_the
 def test_skip_shows_the_numbers_and_saves_the_take_unrated(flow) -> None:
     case = flow["skip_reveals_the_numbers_unrated"]
     after = case["after"]
-    assert after["ear"] == "You skipped the rating."
-    assert after["earAction"] == "Rate it"
-    assert after["numbersInPage"] is True
+    assert after["rating"] == {
+        "caption": "Go with your first impression after listening.",
+        "checked": [False] * 5,
+        "gate": None,
+        "skipShown": False,
+    }
+    assert after["focused"] == "numbers"
+    assert after["readOrder"] == ["listen", "rate", "numbers"]
     assert after["recap"]["stats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Goal band, 165\u2013255 Hz",
-        "Time in your band 100 % of voiced time",
-        "Voiced time 0:04 of 0:30",
+        "Pitch 200 Hz inside your band",
+        "The median of the take, measured against your band, 165\u2013255 Hz.",
+        "Time in your band 100 % of 0:04 voiced time",
+        "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
-    assert after["recap"]["recapDelta"] == (
-        "This one's your first for this exercise. Future takes will compare against it."
-    )
+    assert after["recap"]["recapDelta"] == "Your first take with this band."
+    assert after["lane"]["sentence"] == "Inside your band for most of the take."
     assert after["recap"]["primaryAction"] == ["Save and analyze"]
     assert case["record"]["self_rating"] is None
 
@@ -174,11 +191,12 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert record["duration_seconds"] == 30
     saved = case["saved"]
     assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
-    assert case["link"] == {"text": "View it on Home →", "href": "#home"}
+    assert case["link"] == {"text": "See it in Recordings →", "href": "#recordings"}
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False
-    assert saved["transportTime"] == ""
+    assert saved["transportTime"] is None
+    assert saved["transportTitle"] == "Ready"
 
 
 def test_save_and_discard_lock_together_while_a_save_is_in_flight(flow) -> None:
@@ -194,7 +212,7 @@ def test_a_linked_save_follows_the_analysis_and_refreshes_the_lists(flow) -> Non
     case = flow["save_linked"]
     assert case["watched"] == ["job-1"]
     assert case["noteAfterDone"] == "Saved — the full analysis is ready. "
-    assert case["refreshes"] == {"home": 1, "studio": 1}
+    assert case["refreshes"] == {"studio": 1}
 
 
 def test_the_saved_note_follows_the_analysis_job_events(flow) -> None:
@@ -220,7 +238,7 @@ def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
     browser = flow["save_follows_analysis"]["browser"]
     assert browser["waiting"] == "Requesting microphone…" + wait
     assert browser["clientHint"] == "Requesting microphone..." + wait
-    assert browser["started"] == "Listening…"
+    assert browser["started"] == "The clock starts when you speak."
     assert browser["afterDoneStart"] == "Requesting microphone…"
     assert flow["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
     native = flow["save_follows_analysis"]["http"]
@@ -310,7 +328,7 @@ def test_save_records_the_exercise_as_it_was_when_the_take_stopped(flow) -> None
     must not relabel the take. The record carries the exercise title, id and
     the on-contour adherence (3 of the 4 gate-accepted frames)."""
     record = flow["save_records_the_take_as_practiced"]["record"]
-    assert record["exercise"] == "Warmup — straw hum"
+    assert record["exercise"] == "Warmup, straw hum"
     assert record["exercise_id"] == "sovte-warmup"
     assert record["exercise_adherence"] == 75
 
@@ -326,7 +344,8 @@ def test_discard_deletes_the_held_take_and_clears_the_panel(flow) -> None:
     assert after["recapShown"] is False
     assert after["gaugesShown"] is True
     assert after["startDisabled"] is False
-    assert after["transportTime"] == ""
+    assert after["transportTime"] is None
+    assert after["transportTitle"] == "Ready"
 
 
 def test_the_recap_holds_a_lock_on_its_held_take_until_the_next_recap(flow) -> None:

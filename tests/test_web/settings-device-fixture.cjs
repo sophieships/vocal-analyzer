@@ -12,8 +12,10 @@ const RUNTIME_ID = 'runtime-1';
 const MODEL_ID = 'speaker@2';
 
 // Browser-only storage operations with in-memory state; `log` records what Settings asked for.
-// `importPreferences` stands for the preferences a backup import writes to storage.
-function fakeDevice(window, spec, log, importPreferences) {
+// `writeResonanceUnit(unit)` stands for the preferences a restore and its undo write to storage;
+// it returns the unit it replaced.
+function fakeDevice(window, spec, log, writeResonanceUnit) {
+  let before = null;
   const installed = new Map([
     [RUNTIME_ID, { id: RUNTIME_ID, manifestUrl: '/packages/runtime-1/manifest.json', manifest: {
       schema_version: 1, runtime_id: RUNTIME_ID,
@@ -53,11 +55,23 @@ function fakeDevice(window, spec, log, importPreferences) {
         persistence: request ? (spec.grant ? 'persistent' : 'denied') : 'best-effort' };
     },
     exportBackup: async () => new window.Blob(['backup bytes']),
-    importBackup: async (file) => {
+    // Adds 2 recordings and 1 practice record, skips 1 recording, and replaces the display
+    // choices and the pitch range; the undo keeps the pitch range, changed after the restore.
+    restoreBackup: async (file, options = {}) => {
       if (spec.import_fails) throw new window.Error('the file is not a backup');
-      log.imported.push(file.name);
-      importPreferences();
-      return { imported: 2, skipped: 1 };
+      if (!options.dryRun) {
+        log.imported.push(file.name);
+        before = writeResonanceUnit('vtl_cm');
+      }
+      return { dry_run: !!options.dryRun, backup_version: 4,
+        added: { sessions: 2, unfinished_analyses: 0, practice_records: 1, speaker_references: 0 },
+        skipped: { sessions: 1, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 },
+        replaced: ['preferences.display', 'settings.pitch_range'] };
+    },
+    undoRestore: async () => {
+      log.undone.push(log.imported[log.imported.length - 1]);
+      writeResonanceUnit(before);
+      return { removed: { recordings: 2, practice_records: 1, speaker_references: 0 }, kept: ['settings.pitch_range'] };
     },
     unindexedFiles: () => [...unindexed],
     readUnindexedFile: async (id) =>
@@ -95,10 +109,10 @@ async function driveDevice(window, scenario, device, log) {
     out.downloads.push(link.download);
     event.preventDefault();
   }, true);
-  // Answers the Confirm sheet the delete opens, and records what it asked.
-  const answerSheet = (choice) => {
+  // Answers the open Confirm sheet, and records what it asked in `asked`.
+  const answerSheet = (choice, asked = out.confirms) => {
     const sheet = doc.querySelector('[role="dialog"]');
-    out.confirms.push({
+    asked.push({
       title: sheet.querySelector('h2').textContent,
       body: sheet.querySelector('p').textContent,
       buttons: Array.from(sheet.querySelectorAll('button'), (b) => b.textContent),
@@ -116,8 +130,6 @@ async function driveDevice(window, scenario, device, log) {
       .map((p) => p.textContent),
     runtimeHelp: help(RUNTIME_ID),
     modelHelp: help(MODEL_ID),
-    runtimeLinks: Array.from(entry(RUNTIME_ID).querySelectorAll('nav a'))
-      .map((a) => [a.textContent, a.getAttribute('href')]),
     unindexedHidden: rowOf('Delete files').hidden,
     unindexedText: rowOf('Delete files').querySelector('.va-caption').textContent,
   };
@@ -133,20 +145,41 @@ async function driveDevice(window, scenario, device, log) {
   out.exportDownloads = [...out.downloads];
 
   const input = doc.querySelector('input[type=file][accept=".vab"]');
-  const backup = new window.File(['vab'], 'old-phone.vab');
-  Object.defineProperty(input, 'files', { configurable: true, value: [backup] });
-  const readsBeforeImport = log.preferenceReads;
-  input.dispatchEvent(new window.Event('change', { bubbles: true }));
-  await settle(24);
-  out.importStatus = backupStatus.textContent;
-  out.afterImport = {
-    preferenceReads: log.preferenceReads - readsBeforeImport,
+  const choose = async () => {
+    Object.defineProperty(input, 'files', { configurable: true, value: [new window.File(['vab'], 'old-phone.vab')] });
+    input.dispatchEvent(new window.Event('change', { bubbles: true }));
+    await settle(24);
+  };
+  const preferencesShown = (reads) => ({
+    preferenceReads: log.preferenceReads - reads,
     sharedResonanceUnit: window.fixture.prefs.get().display.resonance_unit,
     shownResonanceUnit: doc.querySelector('.va-seg[aria-label="Resonance unit"] [aria-pressed="true"]').textContent,
     shownTimelineZoom: doc.querySelector('.va-seg[aria-label="Timeline opens at"] [aria-pressed="true"]').textContent,
-    sharedGenderDefault: window.fixture.genderPrefs.globalDefault(),
-    genderSwitch: doc.querySelector('.va-settings-display [role="switch"]').getAttribute('aria-checked'),
-  };
+  });
+  out.restoreSheets = [];
+  await choose();
+  if (doc.querySelector('[role="dialog"]')) {
+    out.statusUnderSheet = backupStatus.textContent;
+    answerSheet('Cancel', out.restoreSheets);
+    await settle();
+    out.declinedStatus = backupStatus.textContent;
+    out.restoredAfterDeclining = [...log.imported];
+    await choose();
+  }
+  const readsBeforeRestore = log.preferenceReads;
+  if (doc.querySelector('[role="dialog"]')) answerSheet('Restore', out.restoreSheets);
+  await settle(24);
+  out.importStatus = backupStatus.textContent;
+  out.afterImport = preferencesShown(readsBeforeRestore);
+  const bar = doc.querySelector('.va-undo');
+  out.undoBar = bar && !bar.hidden ? bar.firstChild.textContent : null;
+  if (out.undoBar) {
+    const readsBeforeUndo = log.preferenceReads;
+    button(bar, 'Undo').click();
+    await settle(24);
+    out.undoStatus = backupStatus.textContent;
+    out.afterUndo = preferencesShown(readsBeforeUndo);
+  }
 
   button(entry(RUNTIME_ID), 'Remove package').click();
   await settle();
@@ -181,9 +214,10 @@ async function driveDevice(window, scenario, device, log) {
   return out;
 }
 
-// Chooses a backup while this browser's storage is still opening, then lets it open.
+// Chooses a backup while this browser's storage is still opening, lets it open, and restores it.
 async function importBeforeStoreOpens(window, openStore, log) {
-  const input = window.document.querySelector('input[type=file][accept=".vab"]');
+  const doc = window.document;
+  const input = doc.querySelector('input[type=file][accept=".vab"]');
   const status = input.parentElement.querySelector('p[role=status]');
   Object.defineProperty(input, 'files', { configurable: true,
     value: [new window.File(['vab'], 'old-phone.vab')] });
@@ -191,7 +225,9 @@ async function importBeforeStoreOpens(window, openStore, log) {
   await settle();
   const beforeOpen = { status: status.textContent, imported: [...log.imported] };
   openStore();
-  await waitFor(() => status.textContent.startsWith('Imported'));
+  await waitFor(() => doc.querySelector('[role="dialog"]'));
+  Array.from(doc.querySelectorAll('[role="dialog"] button')).find((b) => b.textContent === 'Restore').click();
+  await waitFor(() => status.textContent.startsWith('Restored'));
   return { beforeOpen, afterOpen: { status: status.textContent, imported: [...log.imported] } };
 }
 

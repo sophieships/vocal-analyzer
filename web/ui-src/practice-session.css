@@ -168,20 +168,6 @@
   [aria-current="step"] .va-session-sheet__state {
     color: var(--text-1);
   }
-  .va-session-sheet__feedback {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin-top: var(--space-1);
-  }
-  .va-session-sheet__feedback .va-seg {
-    flex: 1;
-  }
-  .va-session-sheet__label {
-    color: var(--text-2);
-    font: var(--text-label);
-  }
   .va-session-sheet > .va-btn {
     width: 100%;
     margin-top: var(--space-2);

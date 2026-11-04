@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 SurfaceDisplayPatch = Mapping[str, SurfaceDisplayPrefs | Mapping[str, str | int | bool] | None]
-SURFACE_DISPLAY_FIELDS = frozenset({"gender_coding", "feedback_mode", "chant_level", "tour_seen"})
+SURFACE_DISPLAY_FIELDS = frozenset({"feedback_mode", "chant_level", "tour_seen"})
 _DISPLAY_FIELDS = frozenset({"resonance_unit", "default_timeline_zoom"})
 
 
@@ -47,7 +47,7 @@ def apply_patch(
       ``DisplayPrefs`` replaces the entry wholesale.
     - ``surface_display``: per-surface, per-FIELD merge — a surface mapped to
       ``None`` clears its whole entry; a plain mapping sets only the fields it
-      names and keeps the surface's other stored fields (so a gender-coding
+      names and keeps the surface's other stored fields (so a chant-level
       patch can never silently reset a saved feedback mode, or vice versa); a
       full ``SurfaceDisplayPrefs`` replaces the entry wholesale.
 

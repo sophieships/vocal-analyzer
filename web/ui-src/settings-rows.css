@@ -5,9 +5,9 @@
  * Home still use, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
  */
 @layer components {
+  /* The page takes the content area's full width (Sophie, 1 Nov 2026); from 1600 px the sections
+     sit in two columns under Profile and bands. */
   .va-settings {
-    max-width: 1040px;
-    margin-inline: auto;
     padding: var(--space-8) var(--space-6) var(--space-14);
   }
   .va-settings__head {
@@ -35,46 +35,9 @@
     gap: var(--space-2);
     padding-block: var(--space-2) var(--space-4);
   }
-  /* Profile and bands beside "How it reads on Home" (desktop); the preview is dropped on a phone. */
-  .va-settings-profile__columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: var(--space-6);
-    align-items: start;
-  }
-  .va-settings-profile__columns:has(> .va-settings-profile__home:empty) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .va-settings-home,
-  .va-settings-display,
-  .va-settings-preview,
-  .va-settings-display__head {
+  .va-settings-display {
     display: grid;
     gap: var(--space-3);
-  }
-  .va-settings-home .va-standings {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* Display: the gender-coding preview, the page rows and their "Follow the setting above". */
-  .va-settings-preview {
-    padding: var(--space-4);
-    border-radius: var(--radius-control);
-    background: var(--surface-2);
-  }
-  .va-settings-preview__words {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-  }
-  .va-settings-display__head {
-    gap: var(--space-1);
-    padding-top: var(--space-2);
-  }
-  .va-settings-display__follow {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 var(--space-3);
   }
   .set-label {
     font-weight: 600;
@@ -139,6 +102,16 @@
   }
   .va-settings__more {
     display: none;
+  }
+  @media (min-width: 1600px) {
+    .va-settings__sections {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: var(--space-10);
+    }
+    .va-settings__sections > .va-settings-profile {
+      grid-column: 1 / -1;
+    }
   }
   .va-summary {
     display: grid;
@@ -230,12 +203,6 @@
     }
     .va-settings__sections > .va-settings-profile {
       padding-bottom: 0;
-    }
-    .va-settings-profile__columns {
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .va-settings-profile__home {
-      display: none;
     }
   }
 }

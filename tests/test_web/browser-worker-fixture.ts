@@ -44,3 +44,18 @@ export function setup() {
   } });
   return { runtime, workers };
 }
+
+/** acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. */
+export async function bundledWorker(): Promise<string> {
+  const { build } = await import('esbuild');
+  const bundled = await build({
+    entryPoints: ['web/app/worker/acoustic.worker.ts'], bundle: true, write: false,
+    format: 'iife', logLevel: 'silent', plugins: [{
+      name: 'runtime-test', setup(builder) {
+        builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
+        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);' }));
+      },
+    }],
+  });
+  return bundled.outputFiles[0].text;
+}

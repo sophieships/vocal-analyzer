@@ -6,6 +6,7 @@ import { MemoryBlobs, provenance, report, saved, setup } from './browser-store-f
 import { openBrowserStore } from '../../web/app/storage/store';
 import { request, transaction } from '../../web/app/storage/database';
 import { validate } from '../../web/app/application/contracts';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 const headlinedSession = (id: string, timestamp: string, f0: number) => ({
   id, filename: `${id}.wav`, label: null, timestamp, has_audio: true,
@@ -160,7 +161,7 @@ test('completion and import write session summaries and deletion removes them', 
   await store.completeJob('one', claim.generation, 'tab-a', headlinedSession('one', '2026-09-22T00:00:00Z', 190));
   assert.deepEqual((await store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
   const target = await setup();
-  await target.store.importArchive(await store.exportArchive());
+  await restoreArchive(target.store, await store.exportArchive());
   assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary), [listedSummary('one', '2026-09-22T00:00:00Z', 190)]);
   await store.deleteSession('one');
   assert.deepEqual(await store.listSessionSummaries(), []);

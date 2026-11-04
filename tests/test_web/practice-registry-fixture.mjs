@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bootAppShell, installClock } from '../web_golden/app-shell.mjs';
 import { bootBodyKey, defaultBootBodies, jsonResponse } from '../web_golden/boot-fetch.mjs';
-import { chooseOption } from '../web_golden/practice-chips.mjs';
+import { chooseSetting } from '../web_golden/practice-take-settings.mjs';
 import { validate } from '../../web/app/application/contracts.ts';
 
 export const drain = async () => { for (let i = 0; i < 20; i++) await new Promise(setImmediate); };
@@ -35,10 +35,12 @@ process.on('exit', () => {
 // `blockStorage` makes every IndexedDB open throw, as a browser that blocks site storage does.
 export async function boot(t, locks, { blockStorage = false } = {}) {
   const bodies = defaultBootBodies();
-  bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
+  bodies.exercises = JSON.parse(readFileSync(new URL('../fixtures/web/surfaces/practice_guided_ladder.json', import.meta.url))).fetch.exercises;
   const clock = { now: 100_000 };
   let phone;
-  const dom = await bootAppShell({ beforeParse(window) {
+  // Boot on Recordings: Practice builds its surface when its route first shows, after the test has
+  // registered its modules; `activate()` opens it.
+  const dom = await bootAppShell({ url: 'http://localhost/index.html#recordings', beforeParse(window) {
     installClock(window, () => clock.now);
     if (locks) Object.defineProperty(window.navigator, 'locks', {value: locks});
     if (blockStorage) window.indexedDB = { open() { throw new window.DOMException('blocked', 'SecurityError'); } };
@@ -104,7 +106,6 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     },
     watchJob: () => ({ close() {} }),
   });
-  M.home.reload = () => {};
   M.studioLibrary.refresh = () => {};
   const click = async node => { node.click(); await drain(); };
   return {
@@ -117,7 +118,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     },
     expectModuleError(id) { expectedModuleErrors.push(id); },
     async activate() { M.practice.activate(); await drain(); },
-    chooseMetric: label => chooseOption(window, hooks.ui.metricChip, label, click),
+    chooseMetric: label => chooseSetting(window, 'Show', label, click),
     async pick(id) {
       hooks.ui.exerciseSelect.value = id;
       hooks.ui.exerciseSelect.dispatchEvent(new window.Event('change'));

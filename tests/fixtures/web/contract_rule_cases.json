@@ -60,11 +60,11 @@
       "valid": false
     },
     {
-      "name": "unknown gender coding",
+      "name": "unknown display field",
       "patch": {
         "surface_display": {
           "studio": {
-            "gender_coding": "sometimes"
+            "volume": "loud"
           }
         }
       },
@@ -75,7 +75,7 @@
       "patch": {
         "surface_display": {
           "cockpit": {
-            "gender_coding": "on"
+            "feedback_mode": "blind"
           }
         }
       },
@@ -147,26 +147,20 @@
       "valid": false
     },
     {
-      "name": "legal studio layout",
+      "name": "legal practice layout",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
-              "id": "transcript",
-              "type": "transcript"
+              "id": "summary",
+              "type": "summary"
             },
             {
-              "id": "bay",
-              "type": "patch_bay",
+              "id": "ring",
+              "type": "ring",
               "fields": [
+                "f0",
                 "formant_dispersion"
-              ]
-            },
-            {
-              "id": "bay2",
-              "type": "patch_bay",
-              "fields": [
-                "f0"
               ]
             }
           ]
@@ -209,7 +203,7 @@
       "name": "unknown block type",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "x",
               "type": "not_a_real_block"
@@ -223,14 +217,14 @@
       "name": "duplicate block id",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "x",
-              "type": "patch_bay"
+              "type": "cue"
             },
             {
               "id": "x",
-              "type": "patch_bay"
+              "type": "summary"
             }
           ]
         }
@@ -241,14 +235,14 @@
       "name": "singleton twice",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "a",
-              "type": "transcript"
+              "type": "cue"
             },
             {
               "id": "b",
-              "type": "transcript"
+              "type": "cue"
             }
           ]
         }
@@ -259,10 +253,10 @@
       "name": "fields on a block without fields",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "t",
-              "type": "transport",
+              "type": "trace",
               "fields": [
                 "f0"
               ]
@@ -293,10 +287,10 @@
       "name": "unknown metric field",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
-              "id": "bay",
-              "type": "patch_bay",
+              "id": "ring",
+              "type": "ring",
               "fields": [
                 "not_a_metric"
               ]
@@ -310,83 +304,42 @@
       "name": "more blocks than the surface allows",
       "patch": {
         "layout": {
-          "home": [
+          "practice": [
             {
-              "id": "c0",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "exercise_select",
+              "type": "exercise_select"
             },
             {
-              "id": "c1",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "session_plan",
+              "type": "session_plan"
             },
             {
-              "id": "c2",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "ring",
+              "type": "ring"
             },
             {
-              "id": "c3",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "exercise_contour",
+              "type": "exercise_contour"
             },
             {
-              "id": "c4",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "cue",
+              "type": "cue"
             },
             {
-              "id": "c5",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "target_band",
+              "type": "target_band"
             },
             {
-              "id": "c6",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "trace",
+              "type": "trace"
             },
             {
-              "id": "c7",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "summary",
+              "type": "summary"
             },
             {
-              "id": "c8",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "c9",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
-            },
-            {
-              "id": "c10",
-              "type": "metric_channel",
-              "fields": [
-                "f0"
-              ]
+              "id": "ring2",
+              "type": "ring"
             }
           ]
         }
@@ -397,9 +350,23 @@
       "name": "empty block id",
       "patch": {
         "layout": {
-          "studio": [
+          "practice": [
             {
               "id": "",
+              "type": "summary"
+            }
+          ]
+        }
+      },
+      "valid": false
+    },
+    {
+      "name": "studio layout surface",
+      "patch": {
+        "layout": {
+          "studio": [
+            {
+              "id": "transcript",
               "type": "transcript"
             }
           ]

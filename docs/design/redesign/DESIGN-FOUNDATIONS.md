@@ -43,7 +43,6 @@ Dark ("night ink") and light ("morning paper") are peers with their own values. 
 | metric.pitch | #72C9EC | sky — ink and line | 9.9 | 9.1 | 7.9 |
 | metric.resonance | #E5C062 | straw — ink and line | 10.6 | 9.7 | 8.5 |
 | metric.expressiveness | #DE93C7 | plum — ink and line | 8.0 | 7.3 | 6.4 |
-| ref.1 / ref.2 / ref.3 | white at 6 % / 11 % / 17 % | reference-range underlay | | | |
 | band.lane | white at 9 % | the band on charts | | | |
 
 ### 2.2 Light
@@ -66,7 +65,6 @@ Dark ("night ink") and light ("morning paper") are peers with their own values. 
 | metric.pitch.ink / line | #0A6C90 / #1A83AB | line: 3.8 / 4.3 / 3.5, and 3.1 on status.in.fill (the live zone) | 5.3 | 5.9 | 4.8 |
 | metric.resonance.ink / line | #785700 / #A47A05 | line: 3.5 / 3.9 / 3.2 | 5.9 | 6.6 | 5.4 |
 | metric.expressiveness.ink / line | #973C7C / #BB4F9B | line: 4.0 / 4.5 / 3.6 | 5.7 | 6.5 | 5.2 |
-| ref.1 / ref.2 / ref.3 | #1B1A21 at 5 % / 10 % / 16 % | reference-range underlay | | | |
 | band.lane | #1B1A21 at 7 % | the band on charts | | | |
 
 Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line is ≥ 3 : 1. Fills (`*.fill`) are only ever behind their own ink or behind text.1.
@@ -82,14 +80,14 @@ Every body and label pair is ≥ 4.5 : 1 on all three surfaces; every chart line
   |---|---|---|
   | A measured metric | the reading's number, its chart line and dot, the live trace and marker | the metric hue (sky, straw, plum) |
   | Relation to the band | band-scale fill and connector, status word, delta, status chips | sage / stone / dusk, always with a word or a position |
-  | Instruction | a prescribed contour or syllable line, a target band, the current prompt and step | text.1–text.3, ref.*, band.lane |
-  | Reference | reference-range underlay, band edge numbers, axes | ref.*, text.3, line |
+  | Instruction | a prescribed contour or syllable line, a target band, the current prompt and step | text.1–text.3, band.lane |
+  | Reference | band edge numbers, axes | text.3, line |
   | Progress | progress bars, the on-contour or step count, the undo life line | accent (ink) or text.1 |
   | Action | buttons, links, the circles, focus | accent (ink) |
   | Error | error notices and field errors | error.* |
 
   A prescribed shape fills sage only while the voice is inside it (PRACTICE.md); before and between takes it is neutral. Inside is never colour alone: the lozenge fills and the status word says "inside", or the marker sits within the zone.
-- **Reference ranges** are one neutral at three opacities, ordered along the scale, with the words *masculine · androgynous · feminine* beside them. No hue is attached to any end. They draw for pitch and resonance only: expressiveness gets no reference underlay, because its ranges are not gendered. They draw only when gender coding is on. Practice's live gauge follows the Gender coding setting unless Practice sets its own (SETTINGS.md), and its ramp shows the words only before a take, because a word at the bottom of a live gauge is not what a nervous person needs while speaking.
+- **Reference ranges** are drawn on no surface until the help sheet describes them (2026-10-29 UI review, Phase 0); the web payloads still carry them. No hue is attached to either end of them.
 - **Hue is never the only carrier.** Inside = filled lozenge; outside = connector whose length is the distance; practice vs reading on charts = dashed vs solid; A vs B in compare = full vs the same hue at opacity 0.45.
 - **No hairlines between sections.** `line` is for control edges and chart baselines. Separation is surface steps and space.
 - **Card or page.** A card (surface.1, radius 16) is for a thing the person acts on as a unit, or one of many of its kind: list rows, notices, sheets, the Next card, settings groups, chips. Readings sit directly on the page: the three standings on Home are one instrument in one row (three stacked on a phone), as are the trend chart, the Studio hero reading, the timeline and the live gauge. Never a card for decoration, and never a card inside a card.

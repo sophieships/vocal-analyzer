@@ -26,7 +26,9 @@ from tests.test_web.installed_backup_fixture import (
 )
 from tests.test_web.installed_backup_fixture import REPORT as BASE_REPORT
 from vocal_analyzer.config import persist_config_update
+from vocal_analyzer.models.edited_transcript import WhisperTimedWord, edit_transcript
 from vocal_analyzer.storage import restore_journal
+from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import list_enrollments, save_enrollment
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
@@ -44,7 +46,8 @@ BROWSER_EXPORT = REPO / "tests" / "test_web" / "browser-backup-export.ts"
 
 
 def _seed_other_computer(installed: InstalledData) -> None:
-    """The base data plus session2 (800 bytes, rec-2, a speaker vector), failed analysis
+    """The base data plus session2 (800 bytes, rec-2, a speaker vector, "evening" edited to
+    "night"), failed analysis
     failed2 (300 bytes), practice record rec-2 and reference "coach", with a 170-260 Hz pitch
     band, resonance in Hz, the masculine profile and gender coding off."""
     seed(installed)
@@ -57,6 +60,15 @@ def _seed_other_computer(installed: InstalledData) -> None:
     )
     save_session_embedding(
         store.session_embedding_path("session2"), SessionEmbedding(embedding=VECTOR, **SPEAKER)
+    )
+    save_edited_transcript(
+        store,
+        "session2",
+        edit_transcript(
+            [WhisperTimedWord("good", 0.0, 0.4), WhisperTimedWord("evening", 0.4, 1.0)],
+            ["good", "night"],
+            edited_at="2026-10-02T10:05:00+00:00",
+        ),
     )
     failed = Job.new(id="failed2", input={}, filename="later.wav").with_updates(
         status="error", phase="error", error={"code": "analysis_failed", "message": "Too short"}
@@ -173,6 +185,11 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         audio = installed.store.resolve_audio_path("session2", session.audio_path)
         assert audio.read_bytes() == b"\x03" * 800
         assert installed.store.session_embedding_path("session2").is_file()
+        edited = client.get("/api/v1/sessions/session2").json()["edited_transcript"]
+        assert [(w["text"], w["start"], w["end"], w["changed"]) for w in edited["words"]] == [
+            ("good", 0.0, 0.4, False),
+            ("night", 0.4, 1.0, True),
+        ]
         assert client.get("/api/v1/sessions/session2").status_code == 200
         failed = installed.store.get("failed2")
         assert (failed.status, failed.error) == (
@@ -200,6 +217,22 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         assert client.post("/api/v1/backup/restore/undo").json()["code"] == (
             "restore_undo_unavailable"
         )
+
+
+def test_a_recording_deleted_here_stays_deleted_and_one_undo_removed_comes_back(setup) -> None:
+    """Undo removes what the restore added without recording it, so the backup can add it
+    again; a recording the person deleted on this computer is skipped."""
+    backup, installed, _here = setup
+    with TestClient(create_app()) as client:
+        assert restore(client, backup).json()["added"]["sessions"] == 1
+        assert client.post("/api/v1/backup/restore/undo").status_code == 200
+        assert restore(client, backup).json()["added"]["sessions"] == 1
+        assert client.delete("/api/v1/sessions/session2").status_code == 204
+
+        again = restore(client, backup).json()
+
+        assert (again["added"]["sessions"], again["skipped"]["sessions"]) == (0, 2)
+        assert installed.store.get("session2") is None
 
 
 def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
@@ -267,6 +300,25 @@ def test_a_session_whose_report_is_missing_or_doubled_is_refused_and_changes_not
             response = restore(client, _rewrite(backup, change))
             assert response.status_code == 422
             assert response.json()["code"] == "archive_invalid"
+        assert _state(here) == before
+
+
+def test_a_session_whose_edited_transcript_is_unreadable_is_refused_and_changes_nothing(
+    setup,
+) -> None:
+    backup, _, here = setup
+
+    def unreadable_edit(manifest: dict) -> None:
+        for row in manifest["sessions"]:
+            if row["session"]["id"] == "session2":
+                row["editedTranscript"]["words"][0]["start"] = "soon"
+
+    with TestClient(create_app()) as client:
+        before = _state(here)
+        response = restore(client, _rewrite(backup, unreadable_edit))
+        assert response.status_code == 422
+        assert response.json()["code"] == "archive_invalid"
+        assert "session2" in response.json()["message"]
         assert _state(here) == before
 
 

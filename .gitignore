@@ -104,13 +104,11 @@ benchmarks/perf/fixtures/*.aiff
 # Mismatch artifact written by the DOM golden harness on failure
 tests/fixtures/web/*_actual.html
 
-# Front-end dependencies and generated Vite output are ignored. Tailwind CSS
-# remains committed; these rules override the broad ignores above.
+# Front-end dependencies and generated Vite and Tailwind output are ignored;
+# these rules override the broad ignores above.
 node_modules/
 !package.json
 !package-lock.json
-!src/vocal_analyzer/web/static/dist/
-!src/vocal_analyzer/web/static/dist/*.css
 
 /src/vocal_analyzer/web/docs/
 

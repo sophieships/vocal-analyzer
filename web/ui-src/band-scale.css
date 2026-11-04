@@ -12,7 +12,6 @@
     --bs-band: var(--bs-standing-band);
     --bs-dot: var(--bs-standing-dot);
     --bs-ring: var(--bs-standing-ring);
-    --bs-ref: var(--bs-standing-ref);
     --bs-hue: var(--metric-pitch-ink);
     display: grid;
     gap: var(--space-1);
@@ -34,7 +33,6 @@
     --bs-band: var(--bs-hero-band);
     --bs-dot: var(--bs-hero-dot);
     --bs-ring: var(--bs-hero-ring);
-    --bs-ref: var(--bs-hero-ref);
   }
   .va-band-scale[data-metric="resonance"] {
     --bs-hue: var(--metric-resonance-ink);
@@ -74,30 +72,6 @@
     right: 0;
     height: var(--bs-rail);
     background: var(--surface-2);
-  }
-  .bs-underlay {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: calc(50% + var(--bs-rail) / 2);
-    height: var(--bs-ref);
-  }
-  .bs-ref {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    background: var(--ref-1);
-    color: var(--text-3);
-    font-size: 11px;
-    line-height: 1;
-    padding-top: calc(var(--bs-ref) + 2px);
-    white-space: nowrap;
-  }
-  .bs-ref:nth-child(2) {
-    background: var(--ref-2);
-  }
-  .bs-ref:nth-child(3) {
-    background: var(--ref-3);
   }
   .bs-band {
     height: var(--bs-band);
@@ -296,30 +270,143 @@
     --lg-hue: var(--metric-resonance-ink);
     --lg-line: var(--metric-resonance-line);
   }
+  /* The name row: the metric's name in its hue and the Explain control. */
+  .lg-name {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .lg-name__label {
+    color: var(--lg-hue);
+    font: 500 0.8125rem / 1.3 var(--va-font-sans);
+  }
+  /* The number with its unit, then the pill: under the number on a phone, beside it on its
+     baseline from 640 px. */
   .va-gauge__readout {
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-2);
+  }
+  @media (min-width: 640px) {
+    .va-gauge__readout {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1) var(--space-6);
+    }
+  }
+  .lg-number {
+    display: inline-flex;
     flex-wrap: wrap;
     align-items: baseline;
-    justify-content: center;
     gap: var(--space-1) var(--space-2);
   }
   /* The live readout (PRACTICE.md decision 3): 96 px on a phone, 128 px wider, in the metric hue
-     with tabular figures. Resonance beside pitch reads smaller, under its name. */
-  .lg-value {
+     with tabular figures. Resonance beside pitch reads smaller, under its name. The placeholder
+     "– – –" takes the number's place and size until the first voiced frame, so nothing moves when
+     the number arrives; resonance's placeholder is smaller still. */
+  .lg-value,
+  .lg-placeholder {
     color: var(--lg-hue);
     font: 700 96px / 1 var(--va-font-sans);
     font-variant-numeric: tabular-nums;
   }
   @media (min-width: 640px) {
-    .lg-value {
+    .lg-value,
+    .lg-placeholder {
       font-size: 128px;
     }
   }
   .va-gauge[data-metric="resonance"] .lg-value {
     font-size: 3rem;
   }
-  .va-gauge[data-idle] :is(.lg-value, .lg-unit) {
+  .va-gauge[data-metric="resonance"] .lg-placeholder {
+    font-size: 1.5rem;
+  }
+  /* The placeholder draws three thin dashes: a regular weight, the gaps a little tighter than
+     the font's spaces. Its line box is the number's (the same size and line height). */
+  .lg-placeholder {
+    font-weight: 400;
+    letter-spacing: -0.08em;
+  }
+  .va-gauge[data-metric="pitch"] .lg-unit {
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  @media (min-width: 640px) {
+    .va-gauge[data-metric="pitch"] .lg-unit {
+      font-size: 2rem;
+    }
+  }
+  .va-gauge[data-phase="live"] .lg-unit {
+    color: var(--lg-hue);
+  }
+  /* Idle: the placeholder in text.3 at 55 %, no pill, no plot. Armed dims it further and draws
+     the empty plot. Live shows the number and the pill. The pitch number needs no label, so the
+     pitch name row gives way while live. */
+  .va-gauge:not([data-phase="live"]) .lg-number {
+    color: var(--text-3);
+    opacity: 0.55;
+  }
+  .va-gauge:not([data-phase="live"]) .lg-placeholder {
+    color: inherit;
+  }
+  .va-gauge[data-phase="armed"] .lg-number {
+    opacity: 0.35;
+  }
+  .va-gauge:not([data-phase="live"]) :is(.lg-value, .lg-overflow, .va-status-pill),
+  .va-gauge[data-phase="live"] .lg-placeholder,
+  .va-gauge[data-phase="idle"] .lg-plot,
+  .va-gauge[data-metric="pitch"][data-phase="live"] .lg-name,
+  .va-gauge .va-status-pill:empty {
     display: none;
+  }
+  /* The host's notes show in the phases their data-when lists. */
+  .va-gauge[data-phase="idle"] .lg-note:not([data-when~="idle"]),
+  .va-gauge[data-phase="armed"] .lg-note:not([data-when~="armed"]),
+  .va-gauge[data-phase="live"] .lg-note:not([data-when~="live"]) {
+    display: none;
+  }
+  .lg-note {
+    color: var(--text-2);
+    font-size: 0.9375rem;
+  }
+  /* A note has a wide and a narrow form where a phone says it in one line. */
+  @media (min-width: 640px) {
+    .lg-note--narrow {
+      display: none;
+    }
+  }
+  @media (max-width: 639px) {
+    .lg-note--wide {
+      display: none;
+    }
+    /* Resonance on a phone: at rest one line, "Resonance – – – Hz live estimate, no band"; from
+       Start the row "Resonance 1004 Hz ?", the plot, then the note. */
+    .va-gauge[data-metric="resonance"] .lg-name {
+      display: contents;
+    }
+    .va-gauge[data-metric="resonance"][data-phase="idle"] {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-1) var(--space-2);
+    }
+    .va-gauge[data-metric="resonance"][data-phase="idle"] .va-explain {
+      display: none;
+    }
+    .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) {
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-areas: "name readout explain" "plot plot plot" "note note note";
+      align-items: center;
+      column-gap: var(--space-3);
+    }
+    .va-gauge[data-metric="resonance"] .lg-name__label { grid-area: name; }
+    .va-gauge[data-metric="resonance"] .va-gauge__readout { grid-area: readout; }
+    .va-gauge[data-metric="resonance"] .va-explain { grid-area: explain; justify-self: start; }
+    .va-gauge[data-metric="resonance"] .lg-plot { grid-area: plot; }
+    .va-gauge[data-metric="resonance"] .lg-note { grid-area: note; }
   }
   /* Silence mid-take keeps the last number and pill at 40 %, never a 0, and hollows the marker. */
   .lg-value,
@@ -333,22 +420,15 @@
     background: transparent;
   }
   .lg-unit,
-  .lg-overflow,
-  .va-gauge__foot {
+  .lg-overflow {
     font-size: 0.8125rem;
   }
   .lg-overflow {
     color: var(--text-1);
     font-weight: 600;
   }
-  .va-gauge__foot {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-2);
-    color: var(--text-3);
-    font-variant-numeric: tabular-nums;
-  }
   .lg-plot {
+    container: lg-plot / inline-size;
     position: relative;
     height: clamp(14rem, 40vh, 26rem);
     background: var(--gauge-bed);
@@ -397,17 +477,18 @@
   .lg-target[data-status="near"] {
     background: var(--status-near-ink);
   }
+  /* The band's edge numbers sit at the right inside the zone: the high edge under its line, the
+     low edge over its line. */
   .lg-edge {
     position: absolute;
-    left: var(--space-2);
-    padding-inline: var(--space-1);
+    right: var(--space-2);
+    padding: var(--space-1);
     color: var(--text-3);
     font-size: 0.75rem;
     font-variant-numeric: tabular-nums;
-    transform: translateY(-100%);
   }
   .lg-edge + .lg-edge {
-    transform: none;
+    transform: translateY(-100%);
   }
   .lg-spread {
     background: color-mix(in srgb, var(--lg-line) 22%, transparent);
@@ -453,37 +534,12 @@
     margin-left: calc(var(--bs-live-dot) / 2 + 10px);
     border: 2.5px solid var(--text-3);
   }
-  /* The reference ranges (PRACTICE.md decision 4): an 8 px ramp at the left edge in one neutral at
-     three opacities, low to high, with each range's word at the right before a take. */
-  .lg-ramp-step {
-    position: absolute;
-    left: 0;
-    right: 0;
-  }
-  .lg-ramp-step::before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 8px;
-    background: var(--ref-1);
-  }
-  .lg-ramp-step:nth-child(2)::before {
-    background: var(--ref-2);
-  }
-  .lg-ramp-step:nth-child(3)::before {
-    background: var(--ref-3);
-  }
-  .lg-ramp-label {
-    position: absolute;
-    top: 50%;
-    right: var(--space-2);
-    transform: translateY(-50%);
-    color: var(--text-3);
-    font-size: 0.75rem;
-    white-space: nowrap;
-  }
-  .va-gauge[data-ramp] .lg-edge {
-    left: calc(8px + var(--space-2));
+  /* Under 34 rem across, the 14 % right of the dot has no room for the ring beside the edge
+     numbers, so the ring sits left of the dot, over the trace it is the median of. */
+  @container lg-plot (max-width: 34rem) {
+    .lg-center {
+      margin-left: calc(-1 * (var(--bs-live-dot) / 2 + 10px));
+    }
   }
   /* A personal reference is neutral: text colour, never a status or metric colour. */
   .lg-ref {

@@ -1,18 +1,21 @@
 /*
- * The recap's numbers (S12): the median pitch as a Standing, the stat cells and the comparisons.
- * They are worked out at Stop and built only when the rating or Skip reveals them; until then
- * none of them is in the page (#932).
+ * The recap's numbers (S12; PRACTICE-SCREENS.md §Recap): the pitch Standing with its comparison and
+ * the band it was read against, the stat cells, and Pitch through the take. They are worked out at
+ * Stop and built only when the rating or Skip reveals them; until then none of them is in the page
+ * (#932).
  */
 import { delta } from '../components/delta';
+import { PLACEHOLDER } from '../components/live-gauge';
 import { statCell } from '../components/stat-cell';
 import type * as L from '../practice-logic';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { STEPPING_KINDS, anchorSource } from './adaptive-target';
 import { recapDeltas } from './recap-comparison';
+import { recapLane } from './recap-lane';
 import { recapScales } from './recap-scales';
-import { resonanceText } from './resonance-unit';
-import { bandText } from './target-line';
+import { resonanceUnitLabel } from './resonance-unit';
+import { bandText } from './band-line';
 import type { Exercise, PracticeState, PracticeUI, Recap } from './types';
 
 const percent = (value: number) => Math.round(value) + ' %';
@@ -30,34 +33,42 @@ function exerciseCell(recap: Recap, exercise: Exercise) {
   };
 }
 
-/** Where the band the take was scored on came from, in the glossary's interface copy (#954). */
-function targetSource(state: PracticeState, exercise: Exercise | null, band: L.Band | null) {
-  if (!band) return null;
-  const range = bandText(band);
-  if (!exercise) return 'Goal band, ' + range;
-  const anchor = state.take?.target.anchor_hz;
-  const from = exercise.metric === 'pitch_hz' && anchor != null && STEPPING_KINDS.includes(exercise.kind)
-    ? '. ' + anchorSource(state.take!.target.anchor_source, anchor) : '';
-  return "This exercise's target, about " + range + from;
+/** Under the Standing: the band the take was read against and where it came from (#954), or why there is none. */
+function standingCaption(state: PracticeState, exercise: Exercise | null, band: L.Band | null, loadFailed: boolean) {
+  if (band) {
+    const range = bandText(band);
+    if (!exercise) return 'The median of the take, measured against your band, ' + range + '.';
+    const anchor = state.take?.target.anchor_hz;
+    const from = exercise.metric === 'pitch_hz' && anchor != null && STEPPING_KINDS.includes(exercise.kind)
+      ? '. ' + anchorSource(state.take!.target.anchor_source, anchor) : '';
+    return "This exercise's target, about " + range + from;
+  }
+  if (exercise && exercise.scoring_enabled === false) return 'This exercise is not scored, so the numbers above stand on their own.';
+  return loadFailed ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band. The medians still stand."
+    : "No pitch band is targeted, so there's no time in your band to compare.";
 }
 
 export function recapNumbers(ui: PracticeUI, state: PracticeState, recap: Recap, takeExercise: Exercise | null,
   loadFailed: boolean, durationS: number, bands: { target: L.Band | null; resonanceTarget: L.Band | null }) {
   const summary = recap.summary;
   const resonanceBand = takeExercise?.metric === 'formant_dispersion_hz' ? bands.resonanceTarget : null;
+  const voiced = clock(state.voicedS) ?? '0:00';
+  const { takeTrace, audioS } = state;
   return function render() {
-    const cells: HTMLElement[] = [];
-    if (summary.percentInTarget != null) cells.push(statCell({ label: 'Time in your band', value: percent(summary.percentInTarget), caption: 'of voiced time' }));
+    const cells = [summary.percentInTarget != null
+      ? statCell({ label: 'Time in your band', value: percent(summary.percentInTarget), caption: 'of ' + voiced + ' voiced time' })
+      : statCell({ label: 'Voiced time', value: voiced, caption: 'of ' + (clock(durationS) ?? '0:00') })];
     const exercise = takeExercise && (recap.exerciseAdherence != null || recap.exerciseReason) ? exerciseCell(recap, takeExercise) : null;
     if (exercise) cells.push(exercise.cell);
-    // Live resonance has no band outside a resonance exercise, so it is a stat cell, never a scale (#662).
-    if (!resonanceBand && summary.medianDispersion != null) cells.push(statCell({ label: 'Resonance', metric: 'resonance',
-      value: resonanceText(summary.medianDispersion, state.resonanceUnit), caption: 'live estimate, no band' }));
-    cells.push(statCell({ label: 'Voiced time', value: clock(state.voicedS) ?? '0:00', caption: 'of ' + (clock(durationS) ?? '0:00') }));
-    const source = targetSource(state, takeExercise, takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target);
+    // Live resonance has no band outside a resonance exercise; the saved analysis measures it (#662).
+    if (!resonanceBand) cells.push(statCell({ label: 'Resonance', metric: 'resonance', placeholder: true,
+      value: PLACEHOLDER + ' ' + resonanceUnitLabel(state.resonanceUnit), caption: 'Measured when you save and analyze.' }));
+    ui.recapDelta.replaceChildren(...recapDeltas(state, bands.target, exercise?.where ?? 'on the contour').map(delta));
+    const caption = standingCaption(state, takeExercise, takeExercise?.metric === 'formant_dispersion_hz' ? resonanceBand : bands.target, loadFailed);
     ui.recapScales.replaceChildren(...recapScales({ ...summary, pitchBand: bands.target, margins: state.targets.near_margins,
-      resonanceBand, resonanceUnit: state.resonanceUnit }), ...(source ? [el('p', { class: 'va-caption', text: source })] : []));
+      resonanceBand, resonanceUnit: state.resonanceUnit }), ui.recapDelta, el('p', { class: 'va-caption', text: caption }));
     ui.summaryStats.replaceChildren(...cells);
-    ui.recapDelta.replaceChildren(...recapDeltas(state, takeExercise, loadFailed, exercise?.where ?? 'on the contour').map(delta));
+    const lane = recapLane(takeTrace, bands.target, audioS, ui.numbersBlock.clientWidth || 640);
+    ui.recapLane.replaceChildren(...(lane ? [lane] : []));
   };
 }

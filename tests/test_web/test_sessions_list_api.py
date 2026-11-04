@@ -35,7 +35,7 @@ def test_sessions_endpoint(client):
             "method_versions": {"f0": "1", "formant_dispersion": "1", "pitch_expressiveness": "1"},
         }
     ]
-    # The current target bands accompany the list for Home's strip/chart.
+    # The current target bands accompany the list for the Progress trend.
     assert set(payload["targets"]) == {"pitch", "resonance", "expressiveness"}
 
 

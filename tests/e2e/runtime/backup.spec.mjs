@@ -3,6 +3,7 @@
 import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { fakeMicrophone } from '../browsers.mjs';
 import { agreeToRuntimeDownload } from '../releases.mjs';
+import { confirmRestore } from '../seed.mjs';
 import { SPEECH_WAV, analyze, expectPlayback, expectSpeechMedian, libraryRows, medianPitch, openSettings, practiceLogRow, recordPlayback, reportNotices, savePracticeTake } from './studio.mjs';
 
 test.use({ launchOptions: fakeMicrophone(SPEECH_WAV) });
@@ -31,21 +32,24 @@ test('a backup restores saved sessions, their reports and recordings, the settin
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);
     // The file is chosen as soon as Settings shows, which can be before the application's
-    // storage is open; the import waits for it.
+    // storage is open; the restore waits for it.
     await other.getByLabel('Backup file').setInputFiles(backup);
-    await expect(other.getByText(/^Imported 2 recordings\./)).toBeVisible();
+    await confirmRestore(other);
+    await expect(other.getByText(/^Restored 2 recordings and 1 practice record\./)).toBeVisible();
     await other.reload();
 
     const take = await practiceLogRow(other);
-    await expect(take.locator('.va-row__caption')).toHaveText(/^Practice: today, \d+:\d\d/);
+    // The take's date, its time of day because the analyzed recording shares the day, and its length.
+    const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    await expect(take.locator('.va-row__caption')).toHaveText(new RegExp(`^${today}, \\d+:\\d\\d [ap]m, 0:0\\d$`));
     await expect(take.locator('.va-row__num')).toHaveText(/^\d+ Hz$/);
 
-    await other.evaluate(() => { location.hash = '#studio'; });
+    await other.evaluate(() => { location.hash = '#recordings'; });
     const rows = libraryRows(other);
     await expect(rows).toHaveCount(2);
-    await rows.filter({ hasText: 'cmu-slt-a0001.wav' }).getByRole('button', { name: /^cmu-slt-a0001\.wav / }).click();
+    await rows.filter({ hasText: 'cmu-slt-a0001' }).getByRole('button', { name: /^cmu-slt-a0001 / }).click();
     // The new profile has no runtime, and showing the report needs it.
-    await agreeToRuntimeDownload(other, other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001.wav' }));
+    await agreeToRuntimeDownload(other, other.locator('#studio-top .va-reading__title').filter({ hasText: 'cmu-slt-a0001' }));
     await expect(await reportNotices(other)).toHaveCount(0);
     expect(await medianPitch(other)).toBe(median);
     // The restored resonance unit: the report reads resonance as vocal tract length.

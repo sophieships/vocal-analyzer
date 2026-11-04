@@ -1,13 +1,13 @@
 // A backup moves from the browser version to the installed app and back. The browser exports a
 // saved recording; the installed app previews and restores that file through its API and exports
-// its own backup, which a new browser profile imports. Undo then removes the restored recording.
+// its own backup, which a new browser profile restores. Undo then removes the restored recording.
 //
 // The installed app runs from this checkout (installed-app.mjs). The file format does not depend
 // on the engine, so the test runs in Chromium only, which also keeps that build to one.
 import { readFile } from 'node:fs/promises';
 import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import { importBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
+import { confirmRestore, reportBackup, restoreBackup, skipWithoutFileSystem } from './seed.mjs';
 
 const NOTHING = { sessions: 0, unfinished_analyses: 0, practice_records: 0, speaker_references: 0 };
 let app;
@@ -24,7 +24,7 @@ test.afterAll(async () => { await app?.close(); });
 
 test('a backup goes from the browser version to the installed app and back', async ({ page, browser, request }) => {
   await skipWithoutFileSystem(page, process.env.E2E_ORIGIN);
-  await importBackup(page, process.env.E2E_ORIGIN, reportBackup(['2026-10-01T10:00:00.000Z']));
+  await restoreBackup(page, process.env.E2E_ORIGIN, reportBackup(['2026-10-01T10:00:00.000Z']));
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
   const saved = test.info().outputPath('browser.vab');
@@ -54,7 +54,8 @@ test('a backup goes from the browser version to the installed app and back', asy
   const fresh = await context.newPage();
   await fresh.goto(`${process.env.E2E_ORIGIN}#settings`);
   await fresh.getByLabel('Backup file').setInputFiles({ name: 'installed.vab', mimeType: 'application/octet-stream', buffer: await fromInstalled.body() });
-  await expect(fresh.getByText(/^Imported 1 recording\./)).toBeVisible();
+  await confirmRestore(fresh);
+  await expect(fresh.getByText(/^Restored 1 recording\./)).toBeVisible();
   await context.close();
 
   const undone = await request.post(`${installed}/api/v1/backup/restore/undo`);

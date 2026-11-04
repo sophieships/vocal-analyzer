@@ -1,27 +1,39 @@
-// The hash routes: each route name and the id of the view it shows.
+// The hash routes: each route name and the id of the view it shows. The app opens on Practice.
 export const ROUTES: Record<string, string> = {
-  home: 'home-view',
-  studio: 'analyzer-view',
   practice: 'practice-view',
+  recordings: 'analyzer-view',
+  progress: 'progress-view',
   settings: 'settings-view',
   benchmarks: 'benchmark-view',
 };
-const DEFAULT_ROUTE = 'home';
-// Studio's routes were #analyze and #analyze/<id>; old links and bookmarks still open Studio.
-const LEGACY_STUDIO = /^#analyze(?=\/|$)/;
+const DEFAULT_ROUTE = 'practice';
+// Old links and bookmarks still open: #analyze and #studio (with their argument) are Recordings,
+// and #home, whose page is gone, is Practice. A URL with no hash is Practice too, so the address
+// always names the page and every view's own route check agrees with the router.
+const LEGACY_ROUTES: Array<[pattern: RegExp, route: string]> = [
+  [/^#(?:analyze|studio)(?=\/|$)/, '#recordings'],
+  [/^#home(?:\/.*)?$/, '#practice'],
+  [/^#?$/, '#practice'],
+];
 
-// Rewrites an #analyze link to its #studio route in place, so Back never returns to the old hash.
+function currentRoute(hash: string): string {
+  for (const [pattern, route] of LEGACY_ROUTES) if (pattern.test(hash)) return hash.replace(pattern, route);
+  return hash;
+}
+
+// Rewrites a legacy or empty link to its current route in place, so Back never returns to it.
 // It runs when this module loads and before the views' own hashchange listeners, which register
-// after it; parseRoute reads #analyze as #studio for any listener registered earlier.
+// after it; parseRoute reads a legacy hash as its current route for any listener registered earlier.
 function redirectLegacyRoute(): void {
   const hash = window.location.hash || '';
-  if (LEGACY_STUDIO.test(hash)) window.history.replaceState(null, '', hash.replace(LEGACY_STUDIO, '#studio'));
+  const current = currentRoute(hash);
+  if (current !== hash) window.history.replaceState(null, '', current);
 }
 redirectLegacyRoute();
 window.addEventListener('hashchange', redirectLegacyRoute);
 
 export function parseRoute() {
-  const raw = (window.location.hash || '').replace(LEGACY_STUDIO, '#studio').replace(/^#/, '');
+  const raw = currentRoute(window.location.hash || '').replace(/^#/, '');
   const slash = raw.indexOf('/');
   const name = slash === -1 ? raw : raw.slice(0, slash);
   const arg = slash === -1 ? null : raw.slice(slash + 1);

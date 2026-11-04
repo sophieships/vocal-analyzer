@@ -7,13 +7,14 @@ import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
 import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { exerciseName } from '../recordings-format';
 import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
 import { errorMessage, recordingDownloadButton } from '../shared/dom-helpers';
 import type { TakeWriter } from '../application/take-log';
 import { app } from '../studio/app';
 import { savedFeedbackMode } from './feedback-fading';
-import { renderTargetAside } from './goal-bands';
+import { renderGoalBand } from './goal-bands';
 import { handlePacket } from './live-feed';
 import { updateBands } from './live-gauges';
 import { closeInterruption } from './interruptions';
@@ -51,7 +52,7 @@ export async function freezeTake(surface: PracticeSurface) {
   state.take = context;
   surface.fading.applyFeedbackMode();
   updateBands(state);
-  renderTargetAside(state, ui);
+  renderGoalBand(state, ui);
 }
 
 // The first take on a device downloads the analysis runtime, so Start asks first.
@@ -96,6 +97,9 @@ function startTake(surface: PracticeSurface) {
   // take must never inherit one (onStarted would refuse to arm it).
   state.cancelStartup = false;
   syncTransport(surface);
+  // On a phone Start sits at the end of the page; the take runs with the gauge on the first
+  // screen (#678), so the page goes back to the top.
+  if (window.matchMedia?.("(max-width: 639px)").matches) window.scrollTo({ top: 0 });
   // Lock the exercise pick with the button: the startup window (mic
   // permission + WS handshake) is seconds long, and a pick landing inside
   // it would relabel a take the server armed for the old exercise.
@@ -146,7 +150,9 @@ function takeCallbacks(surface: PracticeSurface, startup: Startup): RealtimeCall
     // covers both, so `starting` survives for the terminals to read).
     onStarted: function () {
       if (state.client !== startup.client || state.cancelStartup) return;
-      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; surface.setStatus("Listening…"); void surface.microphone.refresh();
+      state.running = true; state.starting = false; state.finishing = false; state.startMs = Date.now(); syncTransport(surface); ui.exerciseSelect.disabled = true; void surface.microphone.refresh();
+      // The gauges wait for a voice: the empty plot with its edges, no number yet.
+      state.gauges.forEach(g => g.renderIdle(true));
     },
     // Stop finalizes the WAV into a held job (finalize: hold declared at
     // start) — Save submits its analysis, Discard deletes it. The recap
@@ -217,7 +223,7 @@ function armTake(surface: PracticeSurface, startup: Startup, freezing: Promise<v
     const log = await practiceTakeLog();
     if (takeLogInMemory()) { ui.storageNotice.textContent = SITE_STORAGE_BLOCKED; ui.storageNotice.hidden = false; }
     startup.writer = await log.open(state.take!, { sampleRate: 48000, maxSamples: Number.MAX_SAFE_INTEGER,
-      settings: { exercise: state.takeDefinition }, label: state.takeDefinition?.title ?? null }, error => startup.client.interrupt(error));
+      settings: { exercise: state.takeDefinition }, label: exerciseName(state.takeDefinition?.title) }, error => startup.client.interrupt(error));
     if (state.client !== startup.client || state.cancelStartup) { cancelStart(surface, startup); return; }
     run.takeWriter = startup.writer;
     setupExerciseContour(state, ui);
@@ -238,10 +244,7 @@ function armTake(surface: PracticeSurface, startup: Startup, freezing: Promise<v
     config.enabled_metrics = PRACTICE_METRICS;
     // Hold the finalized WAV for the Save decision instead of auto-running
     // analysis; the label pre-names the eventual session after the exercise.
-    var finalize = {
-      mode: "hold" as const,
-      label: exercise ? "Practice — " + exercise.title : "Practice — free practice",
-    };
+    var finalize = { mode: "hold" as const, label: exerciseName(exercise?.title) };
     surface.setStatus(startupStatus("Requesting microphone…"));
     return startup.client.start({ config: config, finalize: finalize, take: run.takeWriter!, deviceId: surface.microphone.deviceId() });
   }).catch(function (err) {

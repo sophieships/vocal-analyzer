@@ -42,7 +42,8 @@ The policy in `<agent notes>` §4, points 1–8, with these concrete changes:
    key and number; the digests the tests pin are of the redacted files. The `.vab` substitutes contain
    fixture audio only and may be committed as they are; a real backup from Sophie is never committed.
 6. `history.json` stays readable through `migrate` only (the import step) and is otherwise dead to the
-   product; `_legacy_history_ids` (`jobs.py:1108`) is the one other reader and keeps that role.
+   product; `JobStore.settle_legacy_history` is the one other reader: it drops deleted sessions' rows and
+   retires the file once every row has a live job (#1195).
 
 ## Alternatives considered
 

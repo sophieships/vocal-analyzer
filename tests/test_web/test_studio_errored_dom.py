@@ -1,7 +1,7 @@
 """Behavioral DOM test for the Studio library's failed rows (#348).
 
-An analysis that errors server-side used to be invisible: Home's inflight map is
-page-session-only and the Studio done-list excludes it. studio-library.ts renders
+An analysis that errors server-side used to be invisible: the page's inflight map is
+page-session-only and the done-list excludes it. studio-library.ts renders
 each errored job as a failed row in its week ("Couldn't finish" chip and the
 failure reason), with Try again and a ⋯ Delete recording. This drives
 studio-library.ts in jsdom through render → retry → delete and asserts the

@@ -24,8 +24,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_web.home_practice_harness import render_all
 from tests.test_web.practice_flow_harness import run_harness
+from tests.test_web.surface_harness import render_all
 from vocal_analyzer import pipeline
 from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.jobs import JobStore
@@ -71,7 +71,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(job_maintenance, "_last_watchdog_sweep_monotonic", None)
     # Hermetic config + prefs: the analysis/read paths resolve the effective
     # profile via load_config()/load_preferences(), so without these the suite
-    # reads the developer's real files — toggling gender coding in the app
+    # reads the developer's real files — changing a setting in the app
     # broke three upload tests. Tests that need their own path re-monkeypatch.
     monkeypatch.setattr(
         "vocal_analyzer.config.get_config_path",
@@ -122,5 +122,5 @@ def feminine_goal(tmp_path):
 
 @pytest.fixture(scope="session")
 def rendered_scenarios() -> dict[str, str]:
-    """Every home_practice scenario's serialized DOM, rendered once per session."""
+    """Every surfaces scenario's serialized DOM, rendered once per session."""
     return render_all()

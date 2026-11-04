@@ -6,13 +6,9 @@ import * as S from '../../web/app/settings-summaries';
 const FRESH = { pitch_floor: 75, pitch_ceiling: 600, formant_mode: 'both', sibilant_method: 'energy' } as const;
 const LABELS = { formant_mode: 'Whole recording', sibilant_method: 'Off' };
 
-test('display names gender coding, the pages that differ from it, and the resonance unit', () => {
-  assert.equal(S.displaySummary(true, { home: 'inherit', studio: 'off', practice: 'inherit' }, 'dispersion_hz'),
-    'Gender coding on, except in Studio. Resonance in Hz.');
-  assert.equal(S.displaySummary(false, { home: 'on', studio: 'off', practice: 'on' }, 'vtl_cm'),
-    'Gender coding off, except in Home and Practice. Resonance in cm.');
-  assert.equal(S.displaySummary(true, { home: 'off', studio: 'off', practice: 'off' }, 'dispersion_hz'),
-    'Gender coding on, except in Home, Studio and Practice. Resonance in Hz.');
+test('display names the resonance unit', () => {
+  assert.equal(S.displaySummary('dispersion_hz'), 'Resonance in Hz.');
+  assert.equal(S.displaySummary('vtl_cm'), 'Resonance in cm.');
 });
 
 test('analysis defaults read as standard until one differs, then name each that does', () => {
@@ -47,9 +43,8 @@ test('remote access says whether a key is saved here and whether the server asks
   assert.equal(S.remoteSummary(false, null), 'No access key on this device.');
 });
 
-test('layout names the pages with their own order', () => {
+test('layout says whether Practice keeps its own order', () => {
   assert.equal(S.layoutSummary(undefined), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ home: [], studio: [], practice: [] }), 'Every page uses its standard layout.');
-  assert.equal(S.layoutSummary({ studio: [{}] }), 'Studio uses your own order.');
-  assert.equal(S.layoutSummary({ home: [{}], practice: [{}] }), 'Home and Practice use your own order.');
+  assert.equal(S.layoutSummary({ practice: [] }), 'Every page uses its standard layout.');
+  assert.equal(S.layoutSummary({ practice: [{}] }), 'Practice uses your own order.');
 });

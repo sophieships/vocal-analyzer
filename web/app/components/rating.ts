@@ -32,9 +32,10 @@ export function rating(props: RatingProps) {
     radios.push(radio);
     options.append(el('label', { class: 'va-rating__option', children: [radio, el('span', { text: String(value), attrs: { 'aria-hidden': 'true' } })] }));
   }
+  const caption = el('p', { class: 'va-rating__caption', text: props.caption, attrs: { id: captionId } });
   const root = el('div', { class: 'va-rating', attrs: { role: 'radiogroup', 'aria-labelledby': questionId, 'aria-describedby': captionId }, children: [
     el('h3', { class: 'va-rating__question', text: props.question, attrs: { id: questionId } }),
-    el('p', { class: 'va-rating__caption', text: props.caption, attrs: { id: captionId } }),
+    caption,
     options,
     el('div', { class: 'va-rating__ends', attrs: { 'aria-hidden': 'true' }, children: [el('span', { text: props.low }), el('span', { text: props.high })] }),
   ] });
@@ -58,6 +59,7 @@ export function rating(props: RatingProps) {
       radios.forEach(radio => { radio.checked = Number(radio.value) === value; });
     },
     setDisabled(disabled: boolean) { radios.forEach(radio => { radio.disabled = disabled; }); },
+    setCaption(text: string) { caption.textContent = text; },
     /** Focuses the chosen value, or the first. */
     focus() { (checked() ?? radios[0]).focus(); },
   };

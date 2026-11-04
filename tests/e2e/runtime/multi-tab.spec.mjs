@@ -22,10 +22,10 @@ test('a tab cannot remove the runtime while another tab analyzes with it, and bo
   await runtime.getByRole('button', { name: 'Remove package' }).click();
   await expect(runtime.getByRole('status')).toHaveText(/^This package is in use by an analysis, a live recording or a download in this tab or another Vocal Analyzer tab\./);
   // The other tab shows Studio while the analysis runs, and lists the session when it is saved.
-  await other.evaluate(() => { location.hash = '#studio'; });
+  await other.evaluate(() => { location.hash = '#recordings'; });
   await expect(libraryRows(other)).toHaveCount(1);
   await expect(libraryRows(analyzing)).toHaveCount(2, { timeout: 240_000 });
   await expect.poll(() => packageUnused(other, runtimeId)).toBe(true);
   await expect(libraryRows(other)).toHaveCount(2);
-  await expect(libraryRows(other).filter({ hasText: 'repeated-speech.wav' })).toContainText(/\d+ Hz/);
+  await expect(libraryRows(other).filter({ hasText: 'repeated-speech' })).toContainText(/\d+ Hz/);
 });

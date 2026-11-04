@@ -9,13 +9,19 @@
  * pill, the zone and the edge to reach change only after a state has held for 150 ms, and while
  * the voice is silent the number and the pill stay, dimmed (PRACTICE.md decision 3). The number
  * changes at a readable rate: at most every 200 ms, and only for a move of 2 or more in the
- * canonical unit. With gender coding on, the reference ranges draw as an 8 px ramp at the left
- * edge (decision 4).
+ * canonical unit.
+ * It has three phases (data-phase): idle shows the name row and the placeholder "– – –" with no
+ * pill and no plot; armed (a take started, nothing heard yet) adds the empty plot with its edge
+ * numbers; live shows the number, the pill and the trace. The host's notes say in data-when which
+ * phases show them.
  */
 import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
 import { drawReference, referenceNodes, type ReferenceMark } from './personal-reference';
 import { setStatusPill, statusPill, type BandReading, type Range } from './status-pill';
+
+/** What a gauge or a figure shows before it has a value. */
+export const PLACEHOLDER = '– – –';
 
 export interface LiveScale {
   band: Range | null;
@@ -24,8 +30,6 @@ export interface LiveScale {
   /** A moving contour's prescribed points plus tolerance; the gauge then draws no zone. */
   contour: Range | null;
   fallback: Domain;
-  /** The reference ranges, low to high, drawn as the ramp at the left edge; null draws none. */
-  ramp?: Array<Range & { label: string }> | null;
 }
 export interface LiveFrame {
   /** The paced number; null while nothing has been heard. */
@@ -39,8 +43,6 @@ export interface LiveFrame {
   spread?: Range | null;
   /** The trace as an SVG path in the plot's 0–100 box, from the host's trace samples. */
   trace: string;
-  /** What the trace covers: "last 8 s", or the elapsed time captured for a contour. */
-  window: string;
   /** A moving contour's tolerance ribbon and dashed centre line in the plot's 0–100 box; inside while the voice is on it. */
   ribbon?: { area: string; centre: string; inside: boolean } | null;
   /** The frame's time in ms, for the 150 ms state hold; Date.now() when left out. */
@@ -52,8 +54,9 @@ export interface LiveGauge {
   setScale(scale: LiveScale): void;
   render(frame: LiveFrame): void;
   /** A silent frame mid-take: the trace moves on, the number and the pill hold, dimmed. */
-  unvoiced(frame: Pick<LiveFrame, 'trace' | 'window'>): void;
-  idle(label: string): void;
+  unvoiced(frame: Pick<LiveFrame, 'trace'>): void;
+  /** No number to show: at rest, or `armed` once a take has started and waits for a voice. */
+  idle(state: { armed: boolean }): void;
   /** Where "now" sits across the plot, in percent. */
   nowX(): number;
   setReference(mark: ReferenceMark): void;
@@ -92,8 +95,15 @@ function stateHold(holdMs: number) {
   };
 }
 
-/** `numeral` writes a canonical value (Hz) in the unit on show, and `unit` names that unit. */
-export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (value: number) => string; unit: () => string }): LiveGauge {
+/**
+ * `numeral` writes a canonical value (Hz) in the unit on show, and `unit` names that unit. The name
+ * row carries the metric's name and `explain`; `notes` are the lines under the readout, each with
+ * a `data-when` listing the phases it shows in.
+ */
+export function liveGauge(props: {
+  metric: 'pitch' | 'resonance'; numeral: (value: number) => string; unit: () => string;
+  explain?: HTMLElement | null; notes?: HTMLElement[];
+}): LiveGauge {
   const format = (v: number) => props.numeral(v) + ' ' + props.unit();
   let domain: Domain = { min: 0, max: 1 };
   let scale: LiveScale | null = null;
@@ -108,7 +118,6 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   const target = el('div', { class: 'lg-target', attrs: { hidden: '' } });
   const spread = el('div', { class: 'lg-spread', attrs: { hidden: '' } });
   const reference = referenceNodes();
-  const ramp = el('div', { class: 'lg-ramp', attrs: { hidden: '' } });
   // The number on show and when it last changed (the readout's rate).
   let number: number | null = null;
   let numberAtMs = 0;
@@ -121,20 +130,26 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
   const marker = el('div', { class: 'lg-marker', attrs: { hidden: '' } });
   const center = el('div', { class: 'lg-center', attrs: { hidden: '' } });
   const plot = el('div', { class: 'lg-plot', attrs: { 'aria-hidden': 'true' }, children: [
-    zone, ramp, ...edges, target, spread, reference.spread, reference.line,
+    zone, ...edges, target, spread, reference.spread, reference.line,
     traceBox,
     guide, center, marker, reference.label,
   ] });
-  const value = el('span', { class: 'lg-value', text: '—' });
+  const value = el('span', { class: 'lg-value' });
   const unitLabel = el('span', { class: 'lg-unit', text: props.unit() });
   const overflow = el('span', { class: 'lg-overflow', attrs: { hidden: '' } });
   const pill = statusPill({ state: 'none', side: null, text: '', near: null });
-  const windowLabel = el('span', { class: 'lg-window' });
-  const range = el('span', { class: 'lg-range' });
-  const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none' }, children: [
-    el('div', { class: 'va-gauge__readout', children: [value, unitLabel, overflow, pill] }),
+  const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none', 'data-phase': 'idle' }, children: [
+    el('p', { class: 'lg-name', children: [
+      el('span', { class: 'lg-name__label', text: props.metric === 'pitch' ? 'Pitch' : 'Resonance' }), props.explain ?? null,
+    ] }),
+    el('div', { class: 'va-gauge__readout', children: [
+      el('span', { class: 'lg-number', children: [
+        el('span', { class: 'lg-placeholder', text: PLACEHOLDER, attrs: { 'aria-hidden': 'true' } }), value, unitLabel, overflow,
+      ] }),
+      pill,
+    ] }),
+    ...(props.notes ?? []),
     plot,
-    el('div', { class: 'va-gauge__foot', children: [windowLabel, range] }),
   ] });
 
   function drawBand() {
@@ -143,21 +158,9 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
     edges.forEach((edge, i) => {
       const at = band ? (i ? band.low : band.high) : null;
       show(edge, at !== null);
-      if (at !== null) { setTop(edge, top(at)); setText(edge, format(at)); }
+      if (at !== null) { setTop(edge, top(at)); setText(edge, props.numeral(at)); }
     });
     if (band) setTop(zone, top(band.high), span(band));
-  }
-
-  /** One step per reference range, clipped to the domain, with its word. */
-  function drawRamp() {
-    const steps = scale?.ramp ?? [];
-    show(ramp, steps.length > 0);
-    root.toggleAttribute('data-ramp', steps.length > 0);
-    ramp.replaceChildren(...steps.map(step => {
-      const node = el('span', { class: 'lg-ramp-step', children: [el('span', { class: 'lg-ramp-label', text: step.label })] });
-      setTop(node, top(step.high), span(step));
-      return node;
-    }));
   }
 
   return {
@@ -169,10 +172,8 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       now = next.contour ? 62 : 86;
       root.style.setProperty('--lg-now', now + '%');
       domain = domainFor(next.band, { near: next.near, contour: next.contour, fallback: next.fallback });
-      setText(range, format(domain.min) + ' to ' + format(domain.max));
       setText(unitLabel, props.unit());
       drawBand();
-      drawRamp();
       drawReference(reference, mark, domain, format);
     },
     render(frame) {
@@ -182,14 +183,15 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       const inside = reading.state === 'in' && !!scale?.band && !scale.contour;
       setAttr(root, 'data-status', reading.state);
       setAttr(root, 'data-voiced', 'true');
-      root.removeAttribute('data-idle');
       if (inside !== zone.hasAttribute('data-inside')) zone.toggleAttribute('data-inside', inside);
       if (frame.value !== null && (number === null
         || (atMs - numberAtMs >= NUMBER_MIN_MS && Math.abs(frame.value - number) >= NUMBER_MIN_MOVE))) {
         number = frame.value;
         numberAtMs = atMs;
       }
-      setText(value, number === null ? '—' : props.numeral(number));
+      // The gauge goes live with its first number; until then it stays idle or armed.
+      if (number !== null) setAttr(root, 'data-phase', 'live');
+      setText(value, number === null ? '' : props.numeral(number));
       setText(unitLabel, props.unit());
       const over = number === null ? null : place(number, domain).overflow;
       show(overflow, !!over);
@@ -218,28 +220,24 @@ export function liveGauge(props: { metric: 'pitch' | 'resonance'; numeral: (valu
       show(center, median !== null);
       if (median !== null) setTop(center, top(median));
       setAttr(trace, 'd', frame.trace);
-      setText(windowLabel, frame.window);
     },
     unvoiced(frame) {
       setAttr(root, 'data-voiced', 'false');
       setAttr(trace, 'd', frame.trace);
-      setText(windowLabel, frame.window);
     },
-    idle(label) {
+    idle({ armed }) {
       hold.reset();
       number = null;
-      shown = { state: 'none', side: null, text: label, near: null };
+      shown = { state: 'none', side: null, text: '', near: null };
       setAttr(root, 'data-status', 'none');
       setAttr(root, 'data-voiced', 'true');
-      // Idle shows no number: the pill carries the hint ("Ready").
-      root.setAttribute('data-idle', '');
+      setAttr(root, 'data-phase', armed ? 'armed' : 'idle');
       zone.removeAttribute('data-inside');
-      setText(value, '—');
+      setText(value, '');
       show(overflow, false);
-      setStatusPill(pill, { state: 'none', side: null, text: label, near: null });
+      setStatusPill(pill, shown);
       for (const node of [target, spread, marker, guide, center]) show(node, false);
       for (const path of [trace, ribbonArea, ribbonCentre]) setAttr(path, 'd', '');
-      setText(windowLabel, '');
     },
     setReference(next) {
       mark = next;

@@ -1,14 +1,12 @@
 import './shell';
-import { home } from './home';
 import './practice/pitch-target';
 import './practice/vowel-chains';
 import './practice/resonance-snapshot';
 import './practice';
+import './progress';
 import './settings';
 import { startFirstRun } from './first-run';
-import { app } from './studio/app';
+import './studio/app';
 import './take-recovery';
 
-// Studio reloads Home's lists when an analysis it followed finishes.
-app.setHomeHandlers({ reload: () => home.reload() });
 void startFirstRun();

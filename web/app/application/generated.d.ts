@@ -187,6 +187,7 @@ export type End3 = number;
 export type Start3 = number;
 export type NonSpeechSpans = NonSpeechSpan[];
 export type End4 = number;
+export type Probability = number | null;
 export type Start4 = number;
 export type Text1 = string;
 export type Segments = TranscriptSegment[];
@@ -476,7 +477,6 @@ export type Id6 = string;
 export type Type1 = string;
 export type ChantLevel = number;
 export type FeedbackMode3 = "guide" | "glance" | "blind";
-export type GenderCoding = "inherit" | "on" | "off";
 export type TourSeen = boolean;
 export type Anchor = number | null;
 export type High = number | null;
@@ -495,7 +495,6 @@ export type SurfaceDisplay1 = {
 } | null;
 export type ChantLevel1 = number;
 export type FeedbackMode4 = "guide" | "glance" | "blind";
-export type GenderCoding1 = "inherit" | "on" | "off";
 export type TourSeen1 = boolean;
 export type TargetOverrides1 = {
   [k: string]: TargetOverrideDTO | null;
@@ -805,6 +804,15 @@ export type WorkerEvent =
     }
   | {
       generation: number;
+      heapBytes: number;
+      jobId: string;
+      requestId: string;
+      result: EditedTranscript;
+      type: "edit-transcript-result";
+      version: 1;
+    }
+  | {
+      generation: number;
       jobId: string;
       requestId: string;
       type: "cancelled";
@@ -827,6 +835,7 @@ export type WorkerRequest =
         mediaType?: string;
       };
       config: AppConfigView;
+      editedTranscript?: EditedTranscript;
       filename: string;
       generation: number;
       jobId: string;
@@ -1402,6 +1411,16 @@ export type WorkerRequest =
   | {
       generation: number;
       jobId: string;
+      previous: EditedTranscript | null;
+      requestId: string;
+      result: AnalysisReport | null;
+      type: "edit-transcript";
+      version: 1;
+      words: Words;
+    }
+  | {
+      generation: number;
+      jobId: string;
       requestId: string;
       type: "cancel";
       version: 1;
@@ -1419,6 +1438,10 @@ export type WorkerRequest =
       type: "release";
       version: 1;
     };
+export type End7 = number | null;
+export type Start7 = number | null;
+export type Text4 = string;
+export type Words = TypedWord[];
 
 export interface ApplicationContracts {
   AnalysisReport?: AnalysisReport;
@@ -1430,6 +1453,7 @@ export interface ApplicationContracts {
   Catalog?: Catalog;
   ConfigUpdate?: ConfigUpdate;
   DocsLinks?: DocsLinks;
+  EditedTranscript?: EditedTranscript;
   EvidenceCatalog?: EvidenceCatalog;
   ExerciseLibrary?: ExerciseLibraryView;
   Job?: Job;
@@ -1907,6 +1931,7 @@ export interface Extras {
 }
 export interface ReportProvenance {
   analysis_settings: AnalysisSettings;
+  edited_word_count?: number;
   input_sha256: string | null;
   method_versions: {
     [k: string]: string;
@@ -1944,6 +1969,7 @@ export interface ReportProvenance {
         runtime_manifest_sha256: string;
       };
   stored_sha256: string | null;
+  transcript_source?: "edited";
 }
 /**
  * Frame-by-frame contour data for the web timeline visualization.
@@ -1982,13 +2008,17 @@ export interface NonSpeechSpan {
  *
  * This is the engine-level Whisper output. It is expected to grow
  * over time as more Whisper metadata becomes useful (no_speech_prob,
- * language detection, per-word confidence, etc.). The render-safe
+ * language detection, etc.). ``probability`` is Whisper's confidence in
+ * the word, 0..1, to the thousandth; it is None for a word Whisper did not
+ * give (an aligner's or the person's) and for transcripts stored before
+ * Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
  * counterpart used by the Canvas timeline lives in
  * ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
  * stays narrower so the frontend payload shape is stable.
  */
 export interface TranscriptSegment {
   end: End4;
+  probability?: Probability;
   start: Start4;
   text: Text1;
 }
@@ -2067,6 +2097,27 @@ export interface ConfigUpdate {
 }
 export interface DocsLinks {
   [k: string]: string;
+}
+export interface EditedTranscript {
+  consumed_by: {
+    at: string;
+    job_id: string;
+    method_version: string;
+  } | null;
+  edited_at: string;
+  schema: 1;
+  whisper_words: {
+    end: number;
+    probability?: number;
+    start: number;
+    text: string;
+  }[];
+  words: {
+    changed: boolean;
+    end: number;
+    start: number;
+    text: string;
+  }[];
 }
 export interface EvidenceCatalog {
   metrics?:
@@ -2375,16 +2426,13 @@ export interface SurfaceDisplay {
   [k: string]: SurfaceDisplayPrefs;
 }
 /**
- * Display overrides scoped to one surface (currently gender coding only).
+ * Display state scoped to one surface: Practice's feedback mode, chant level and tour.
  *
- * Complements the global ``DisplayPrefs``: the global object holds app-wide
- * display choices, this one holds the per-surface exceptions. ``inherit``
- * means "no exception here — follow the global default".
+ * Complements the global ``DisplayPrefs``, which holds app-wide display choices.
  */
 export interface SurfaceDisplayPrefs {
   chant_level?: ChantLevel;
   feedback_mode?: FeedbackMode3;
-  gender_coding?: GenderCoding;
   tour_seen?: TourSeen;
 }
 export interface TargetOverrides {
@@ -2427,7 +2475,6 @@ export interface LayoutBlockDTO {
 export interface SurfaceDisplayDTO {
   chant_level?: ChantLevel1;
   feedback_mode?: FeedbackMode4;
-  gender_coding?: GenderCoding1;
   tour_seen?: TourSeen1;
 }
 export interface TargetOverrideDTO {
@@ -2698,6 +2745,7 @@ export interface ReferenceView1 {
   name: Name1;
 }
 export interface Session {
+  edited_transcript?: EditedTranscript | null;
   filename: string | null;
   has_audio: boolean;
   id: string;
@@ -2793,4 +2841,13 @@ export interface Targets2 {
       low: number;
     } | null;
   };
+}
+/**
+ * One word as the person typed it, with the span in seconds of the row they typed it
+ * into as an optional placement hint (both or neither, start <= end).
+ */
+export interface TypedWord {
+  end?: End7;
+  start?: Start7;
+  text: Text4;
 }

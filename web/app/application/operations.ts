@@ -35,6 +35,10 @@ export interface LiveCapture extends Subscription {
   stop(): void;
   discard(): void;
 }
+export type TranscriptSource = 'whisper' | 'edited';
+/** One word as the person typed it, with the span in seconds of the row they typed it into. */
+export interface TypedWord { text: string; start?: number; end?: number }
+
 export interface ApplicationOperations {
   getTargets(): Promise<Contracts['Targets']>;
   /**
@@ -61,7 +65,6 @@ export interface ApplicationOperations {
   getBenchmarkPerformance(): Promise<Contracts['BenchmarkPayload']>;
   getBenchmarkTolerances(): Promise<Contracts['BenchmarkPayload']>;
   compareBenchmarks(metric: string, runIds: string[], entryId?: string): Promise<Contracts['BenchmarkPayload']>;
-  getCatalog(): Promise<Contracts['Catalog']>;
   getConfig(): Promise<Contracts['AppConfig']>;
   updateConfig(update: Contracts['ConfigUpdate']): Promise<Contracts['AppConfig']>;
   getCapabilities(): Promise<{
@@ -84,7 +87,14 @@ export interface ApplicationOperations {
   finalizeRecording(file: File, settings: AnalysisSettings, mode: 'hold' | 'analyze', label?: string, recordId?: string): Promise<Contracts['JobAccepted']>;
   /** `original` is the file the person chose when `file` is cut from it; the browser records its SHA-256 as the analysis input. */
   startAnalysis(file: File, settings: AnalysisSettings, original?: File): Promise<Contracts['JobAccepted']>;
-  rerunSession(id: string, settings: AnalysisSettings): Promise<Contracts['JobAccepted']>;
+  /** `transcriptSource` "edited" analyzes with the session's edited transcript instead of Whisper's words. */
+  rerunSession(id: string, settings: AnalysisSettings, transcriptSource?: TranscriptSource): Promise<Contracts['JobAccepted']>;
+  /**
+   * Replaces a session's edited transcript with `words`, in order, and returns what was stored. The
+   * browser build times the words with the analysis runtime; `runtimeUsable` says whether it may be
+   * used, and false rejects with `CANCELLED` and stores nothing.
+   */
+  putSessionTranscript(id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
   getJob(id: string): Promise<Contracts['Job']>;
   hasAnalysis(id: string): Promise<boolean>;

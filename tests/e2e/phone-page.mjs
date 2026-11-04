@@ -2,6 +2,16 @@
 // where an action rests, and which controls Tab never reaches. Each problem names the element with
 // `window.e2eName`, which defineElementNames installs.
 
+// Sets the root text size, as a reader's browser setting does. Chromium keeps a container query's
+// rem result until the container changes size, so the viewport moves by a pixel and back: the
+// page then lays out as one loaded at that size.
+export async function setTextSize(page, textSize) {
+  await page.addStyleTag({ content: `:root { font-size: ${textSize}% !important; }` });
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
+  await page.setViewportSize(viewport);
+}
+
 // Gives the page `e2eName`, which names an element in a problem: its tag, id and accessible
 // label or text.
 export const defineElementNames = page => page.evaluate(() => {

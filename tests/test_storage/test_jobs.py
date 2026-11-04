@@ -726,8 +726,8 @@ def test_sweep_collects_receipts_of_rejected_uploads(tmp_path: Path) -> None:
 def test_sweep_keeps_receipts_that_stop_a_rebuild_resurrecting_deleted_jobs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A receipt stays while migrate --rebuild-index could still re-index the
-    id: from a job.json left on disk, or from a history.json row."""
+    """A receipt stays while migrate --rebuild-index could re-index the id from
+    a job.json left on disk; deletes drop history.json rows."""
     from vocal_analyzer.cli.migrate_cmd import migrate_storage
 
     history_path = tmp_path / "history.json"

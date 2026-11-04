@@ -14,7 +14,7 @@
 // recorded calls; tests/test_web/test_practice_flow_js.py asserts on it.
 //
 // Sibling to practice_recap_flow.mjs (the recap Stop opens, Save and Discard),
-// home_render.mjs (Home/Practice DOM rendered from seeded state) and
+// surface_render.mjs (Progress/Practice DOM rendered from seeded state) and
 // practice_watcher.mjs (the saved-analysis SSE watcher).
 
 
@@ -25,6 +25,7 @@ import {
   runCases,
   deferred,
   drain,
+  bandLine,
   boot,
   voiced,
   exerciseScore,
@@ -138,7 +139,7 @@ const CASES = {
     await ctx.startTake();
     await ctx.sing([200, 200, 200, 200]);
     ctx.clock.now += 12_000;
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     const stops = ctx.client.stops;
     ctx.client.cb.onStopped("job-4");
     await drain();
@@ -156,7 +157,7 @@ const CASES = {
     for (const [name, deliver] of Object.entries(terminals)) {
       const ctx = await boot();
       await ctx.click(ctx.ui.transportBtn);
-      await ctx.navigate("home");
+      await ctx.navigate("progress");
       const stops = ctx.client.stops;
       ctx.client.cb.onStarted({}); // a started ack racing the stop
       await drain();
@@ -178,7 +179,7 @@ const CASES = {
     ctx.startResults.push(firstStart.promise);
     await ctx.click(ctx.ui.transportBtn);
     const first = ctx.client;
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     first.cb.onStopped(null);
     await drain();
     await ctx.navigate("practice");
@@ -209,17 +210,17 @@ const CASES = {
       loaderLabel: loader.getAttribute("aria-label"),
       mainShown: shown(ctx.ui.main),
       transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(ctx.ui.targetLine.value),
+      targetText: text(bandLine(ctx.ui, "value")),
     };
     targets.resolve(defaultBootBodies().sessions);
     await drain();
     const revealed = {
       loaderShown: shown(loader), mainShown: shown(ctx.ui.main), transportShown: shown(ctx.ui.transportBtn),
-      targetText: text(ctx.ui.targetLine.value),
+      targetText: text(bandLine(ctx.ui, "value")),
     };
     // A warm revisit reveals at once even while its refresh is pending.
     ctx.M.application.getTargets = () => new Promise(() => {});
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     return {
       holding, revealed,
@@ -239,7 +240,7 @@ const CASES = {
     const ctx = await boot();
     const loaded = snapshot(ctx);
     ctx.M.application.getTargets = () => Promise.reject(new Error("HTTP 500"));
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     return { loaded, after: snapshot(ctx), warnings: warnLogs(ctx) };
   },
@@ -252,7 +253,7 @@ const CASES = {
     await ctx.click(ctx.ui.saveBtn);
     const record = lastRecord(ctx);
     return {
-      after, gauge, recap: { recapDelta: text(ctx.ui.recapDelta) },
+      after, gauge, recap: snapshot(ctx),
       record: { target_low: record.target_low, target_high: record.target_high,
         percent_in_target: record.percent_in_target },
     };
@@ -264,7 +265,7 @@ const CASES = {
     // and resolves with a moved band mid-take.
     const refresh = deferred();
     ctx.M.application.getTargets = () => refresh.promise;
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     await ctx.startTake();
     const sessions = defaultBootBodies().sessions;
@@ -290,7 +291,7 @@ const CASES = {
     const sessions = defaultBootBodies().sessions;
     sessions.targets.pitch = { low: 300, high: 400 };
     ctx.M.application.getTargets = () => Promise.resolve(sessions);
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     const midTake = snapshot(ctx).targetText;
     ctx.client.cb.onError("Microphone disconnected.");
@@ -311,10 +312,10 @@ const CASES = {
     });
     const options = () => Array.from(ctx.ui.exerciseSelect.options).map((o) => o.value);
     const afterFailure = options();
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     const afterRetry = options();
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     await ctx.navigate("practice");
     return { afterFailure, afterRetry, attempts: attempt, warnings: warnLogs(ctx) };
   },
@@ -324,7 +325,7 @@ const CASES = {
     bodies.exercises.items[2].summary = "Read the line, lifting into the last word.";
     const ctx = await boot({ bodies });
     const free = { title: text(ctx.ui.exerciseTitle), copy: text(ctx.ui.exerciseCopy),
-      cueShown: shown(ctx.ui.cueCard) };
+      cueShown: shown(ctx.ui.cueCard), copyInPicker: ctx.ui.exercisePicker.contains(ctx.ui.exerciseCopy) };
     const contourShown = {};
     for (const id of ["sovte-warmup", "resonance-target", "carryover-prompt", "phrase-read"]) {
       await ctx.pick(id);

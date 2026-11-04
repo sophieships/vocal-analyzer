@@ -154,7 +154,6 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
           encodeURIComponent(runIds.join(',')) + (entryId ? '&entry_id=' + segment(entryId) : ''),
         'BenchmarkPayload',
       ),
-    getCatalog: () => json('/ui/catalog', 'Catalog'),
     getConfig: () => json('/config', 'AppConfig', { cache: 'no-store' }),
     updateConfig: (update) =>
       json('/config', 'AppConfig', body(validate('ConfigUpdate', update), 'PUT')),
@@ -216,11 +215,14 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     },
     startAnalysis: (file, settings) =>
       json('/jobs', 'JobAccepted', { method: 'POST', body: form(settings, file) }),
-    rerunSession: (id, settings) =>
-      json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', {
-        method: 'POST',
-        body: form(settings),
-      }),
+    rerunSession(id, settings, transcriptSource) {
+      const data = form(settings);
+      // Whisper's words are the server's default, so only an edited source is sent.
+      if (transcriptSource === 'edited') data.set('transcript_source', transcriptSource);
+      return json('/sessions/' + segment(id) + '/jobs', 'JobAccepted', { method: 'POST', body: data });
+    },
+    putSessionTranscript: (id, words) =>
+      json('/sessions/' + segment(id) + '/transcript', 'EditedTranscript', body({ words }, 'PUT')),
     submitHeldJob: (id) =>
       json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),

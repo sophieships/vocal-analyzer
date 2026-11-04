@@ -65,7 +65,7 @@ test('the offline notice opens once when the connection drops, and Got it, the c
   assert.equal(header.nextElementSibling!.contains(shown()), true, 'it sits right after the header');
   assert.equal(shown()!.getAttribute('role'), 'status');
   assert.deepEqual([...shown()!.querySelectorAll('li')].map(li => li.textContent), [
-    'Still works: Practice, analyzing, Home, Studio, Settings and backups.',
+    'Still works: Practice, analyzing, Recordings, Progress, Settings and backups.',
     'Waits for a connection: updates and Read more links.',
   ]);
   shown()!.querySelector('button')!.click();

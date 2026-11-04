@@ -1,7 +1,7 @@
 """Web-only structured user preferences (`preferences.json`).
 
 A companion to ``config.py``. Where ``config.toml`` holds engine/CLI-shared
-*scalars* (whisper model, goal profile, the gender-coding toggle), this file
+*scalars* (whisper model, goal profile, show_classification), this file
 holds the redesign's *structured* presentation prefs: editable target-band
 overrides, per-surface layout descriptors, and display preferences (resonance
 unit, default timeline zoom). TOML is poor at the arrays-of-objects that layout
@@ -32,7 +32,7 @@ from vocal_analyzer.storage.atomic import (
     atomic_write_text,
 )
 from vocal_analyzer.storage.paths import config_dir_override
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES, LayoutBlock
 from vocal_analyzer.web.ui_catalog import sanitize_layout
 
 logger = logging.getLogger(__name__)
@@ -51,14 +51,6 @@ TIMELINE_ZOOMS: tuple[TimelineZoom, ...] = get_args(TimelineZoom)
 DEFAULT_RESONANCE_UNIT: ResonanceUnit = "dispersion_hz"
 # decision #11: Phrase is the default; Full is a toggle
 DEFAULT_TIMELINE_ZOOM: TimelineZoom = "phrase"
-
-# Per-surface gender-coding override: "inherit" follows the global
-# config.toml show_classification default; "on"/"off" pin that surface until
-# the user changes the global default again (Settings resets overrides so a
-# global change visibly applies everywhere).
-GenderCoding = Literal["inherit", "on", "off"]
-GENDER_CODING_MODES: tuple[GenderCoding, ...] = get_args(GenderCoding)
-DEFAULT_GENDER_CODING: GenderCoding = "inherit"
 
 # Self-controlled feedback fading on the Practice surface: "guide" shows the
 # live gauges, "glance" dims them (hover-to-peek), "blind" hides them for an
@@ -143,23 +135,16 @@ class DisplayPrefs:
 
 @dataclass(frozen=True)
 class SurfaceDisplayPrefs:
-    """Display overrides scoped to one surface (currently gender coding only).
+    """Display state scoped to one surface: Practice's feedback mode, chant level and tour.
 
-    Complements the global ``DisplayPrefs``: the global object holds app-wide
-    display choices, this one holds the per-surface exceptions. ``inherit``
-    means "no exception here — follow the global default".
+    Complements the global ``DisplayPrefs``, which holds app-wide display choices.
     """
 
-    gender_coding: GenderCoding = DEFAULT_GENDER_CODING
     feedback_mode: FeedbackMode = DEFAULT_FEEDBACK_MODE
     chant_level: int = 1
     tour_seen: bool = False
 
     def __post_init__(self) -> None:
-        if self.gender_coding not in GENDER_CODING_MODES:
-            raise ValueError(
-                f"gender_coding must be one of {GENDER_CODING_MODES}, got {self.gender_coding!r}."
-            )
         if self.feedback_mode not in FEEDBACK_MODES:
             raise ValueError(
                 f"feedback_mode must be one of {FEEDBACK_MODES}, got {self.feedback_mode!r}."
@@ -175,7 +160,6 @@ class SurfaceDisplayPrefs:
 
     def to_dict(self) -> dict[str, str | int | bool]:
         return {
-            "gender_coding": self.gender_coding,
             "feedback_mode": self.feedback_mode,
             "chant_level": self.chant_level,
             "tour_seen": self.tour_seen,
@@ -298,19 +282,11 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
         return {}
     parsed: dict[str, SurfaceDisplayPrefs] = {}
     for surface, payload in raw.items():
-        if surface not in LAYOUT_SURFACES or not isinstance(payload, dict):
+        if surface not in DISPLAY_SURFACES or not isinstance(payload, dict):
             logger.warning("Ignoring surface display prefs for unknown surface %r.", surface)
             continue
         # Per-field tolerance: one corrupt field falls back to its own default
-        # (logged) without taking the surface's other, valid field down with it
-        # — a hand-edited feedback_mode must not silently clear a saved
-        # gender_coding on the next load + save.
-        gender_coding = payload.get("gender_coding", DEFAULT_GENDER_CODING)
-        if gender_coding not in GENDER_CODING_MODES:
-            logger.warning(
-                "Ignoring invalid gender_coding %r for surface %r.", gender_coding, surface
-            )
-            gender_coding = DEFAULT_GENDER_CODING
+        # (logged) without taking the surface's other, valid fields down with it.
         feedback_mode = payload.get("feedback_mode", DEFAULT_FEEDBACK_MODE)
         if feedback_mode not in FEEDBACK_MODES:
             logger.warning(
@@ -326,7 +302,6 @@ def _parse_surface_display(raw: object) -> dict[str, SurfaceDisplayPrefs]:
             logger.warning("Ignoring invalid tour_seen %r for surface %r.", tour_seen, surface)
             tour_seen = False
         parsed[surface] = SurfaceDisplayPrefs(
-            gender_coding=gender_coding,
             feedback_mode=feedback_mode,
             chant_level=chant_level,
             tour_seen=tour_seen,

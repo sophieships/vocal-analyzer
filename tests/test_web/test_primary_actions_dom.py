@@ -1,7 +1,7 @@
-"""One primary action per screen, read from the Home and Practice render harness.
+"""One primary action per screen, read from the Progress and Practice render harness.
 
-Each test renders a scenario through ``tests/web_golden/home_render.mjs`` (see
-``test_home_practice_dom.py``) and collects every shown control styled as primary
+Each test renders a scenario through ``tests/web_golden/surface_render.mjs`` (see
+``test_practice_recap_dom.py``) and collects every shown control styled as primary
 (``btn-amber`` or ``va-btn--primary``), leaving out controls inside a hidden ancestor.
 """
 
@@ -11,9 +11,9 @@ from html.parser import HTMLParser
 
 import pytest
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.surface_harness import scenario_dom
 
-pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+pytestmark = pytest.mark.xdist_group(name="surface_dom")
 
 
 _VOID = {
@@ -68,16 +68,6 @@ def _primary_actions(dom: str) -> list[str]:
     parser = _PrimaryActions()
     parser.feed(dom)
     return parser.labels
-
-
-@pytest.mark.parametrize(
-    "scenario", ["home_populated.json", "home_linked.json", "home_capped.json"]
-)
-def test_home_offers_one_primary_action(rendered_scenarios: dict[str, str], scenario: str) -> None:
-    """The Next card's Start practice is Home's one primary action; the list's Add recordings
-    is secondary."""
-    dom = scenario_dom(rendered_scenarios, scenario)
-    assert _primary_actions(dom) == ["Start practice"]
 
 
 def test_practice_recap_makes_save_the_only_primary_action(

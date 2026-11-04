@@ -1,4 +1,4 @@
-// The fetch stub of the Home / Practice scenario harness (home_render.mjs):
+// The fetch stub of the Progress / Practice scenario harness (surface_render.mjs):
 // scenario routes first, then the boot routes from boot-fetch.mjs.
 
 import { bootBodyKey, jsonResponse } from "./boot-fetch.mjs";
@@ -53,11 +53,6 @@ export function makeFetchStub(bodies, controls) {
       );
     }
     const key = bootBodyKey(url);
-    if (key === "preferences" && controls.delayPreferencesPastSafety) {
-      return new Promise((resolvePreferences) => {
-        controls.resolvePreferences = () => resolvePreferences(jsonResponse(bodies[key]));
-      });
-    }
     if (key) return jsonResponse(bodies[key]);
     throw new Error(
       `harness fetch stub has no route for ${url}. ` +

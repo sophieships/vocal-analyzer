@@ -17,7 +17,7 @@ inside the band, ``test_practice_targets_js.py`` the target bands and
 ``test_practice_recap_flow_js.py`` covers the recap Stop opens and
 its Save and Discard; ``test_practice_interruptions_js.py`` the microphone's
 states and a take that ended early or heard no voice;
-``test_home_practice_dom.py`` renders the recap and live cockpit from seeded
+``test_practice_recap_dom.py`` renders the recap and live cockpit from seeded
 state; ``test_practice_watcher_js.py`` covers the saved-analysis watcher's
 reconnect and probe outcomes.
 """
@@ -42,12 +42,12 @@ def test_start_sends_the_full_exercise_definition_and_holds_the_take(flow) -> No
     picked = flow["start_request_for_picked_exercise"]
     assert picked["exercise"]["id"] == "phrase-read"
     assert picked["exercise"]["targets"], "the definition's target contour must travel"
-    assert picked["finalize"] == {"mode": "hold", "label": "Practice — Phrase — read a line"}
+    assert picked["finalize"] == {"mode": "hold", "label": "Phrase, read a line"}
     assert picked["metrics"] == ["levels", "pitch", "resonance"]
 
     free = flow["start_request_for_free_practice"]
     assert free["hasExercise"] is False
-    assert free["finalize"] == {"mode": "hold", "label": "Practice — free practice"}
+    assert free["finalize"] == {"mode": "hold", "label": "Free practice"}
     assert free["metrics"] == ["levels", "pitch", "resonance"]
 
 
@@ -76,19 +76,20 @@ def test_a_double_tap_on_start_does_not_stop_the_take(flow) -> None:
     click stops the take."""
     case = flow["double_tap_on_start"]
     assert case["afterSecondTap"]["stops"] == 0
-    assert case["afterSecondTap"]["status"] == "Listening…"
+    assert case["afterSecondTap"]["status"] == "The clock starts when you speak."
     assert case["afterSecondTap"]["stopDisabled"] is False
     assert case["laterStops"] == 1
 
 
 def test_practice_owns_its_status_and_transport_once_running(flow) -> None:
-    """Pre-start transport hints show in the status line; once the take runs,
-    the client's Studio-preview wording no longer replaces "Listening…". The
-    transport reads as running only once the take starts."""
+    """Pre-start transport hints show in the transport's caption; once the take
+    runs, the client's Studio-preview wording no longer replaces "The clock
+    starts when you speak.". The transport reads as running only once the take
+    starts."""
     case = flow["startup_window"]
     assert case["preAckStatus"] == "Requesting microphone permission…"
-    assert case["running"]["status"] == "Listening…"
-    assert case["statusAfterClientHint"] == "Listening…"
+    assert case["running"]["status"] == "The clock starts when you speak."
+    assert case["statusAfterClientHint"] == "The clock starts when you speak."
     assert case["idle"]["transportRunning"] is False
     assert case["starting"]["transportRunning"] is False
     assert case["running"]["transportRunning"] is True
@@ -170,7 +171,7 @@ def test_leaving_during_startup_cancels_on_every_terminal(flow) -> None:
     job is deleted."""
     for name, case in flow["leave_during_startup_cancels"].items():
         assert case["stops"] == 1, name
-        assert case["afterAck"]["status"] != "Listening…", name
+        assert case["afterAck"]["status"] != "The clock starts when you speak.", name
         assert case["afterAck"]["stopDisabled"] is True, name
         after = case["after"]
         assert after["status"] == "Practice take cancelled.", name
@@ -186,7 +187,7 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
     its Stop still reaches its own client."""
     case = flow["stale_client_cannot_reset_a_newer_take"]
     after = case["afterStale"]
-    assert after["status"] == "Listening…"
+    assert after["status"] == "The clock starts when you speak."
     assert after["stopDisabled"] is False
     assert after["recapShown"] is False
     assert case["deletes"] == []
@@ -200,6 +201,11 @@ def test_an_abandoned_clients_late_terminals_cannot_touch_a_newer_take(flow) -> 
 def test_the_feedback_mode_persists_only_its_own_field(flow) -> None:
     case = flow["feedback_mode_persists_per_field"]
     assert case["label"] == "Feedback"
+    assert case["guideNote"] == (
+        "Guide shows the number, your band and the trace while you speak. "
+        "You can change this during a take."
+    )
+    assert case["blindNote"] == "Blind hides the gauge. You listen; the numbers wait for the recap."
     assert case["dataFb"] == "blind"
     assert case["pressed"] == "true"
     assert case["patches"] == [{"surface_display": {"practice": {"feedback_mode": "blind"}}}]
@@ -228,15 +234,16 @@ def test_a_failed_exercise_list_retries_on_the_next_visit(flow) -> None:
     assert any("free practice only until it loads" in w for w in case["warnings"])
 
 
-def test_the_rail_describes_the_selected_exercise(flow) -> None:
+def test_the_picker_describes_the_selected_exercise_under_its_title(flow) -> None:
     case = flow["rail_describes_the_selected_exercise"]
     assert case["free"] == {
         "title": "Free practice",
-        "copy": "Speak naturally inside your target band — no script, no set exercise.",
+        "copy": "Speak naturally inside your band. No script, no set exercise.",
         "cueShown": False,
+        "copyInPicker": True,
     }
     assert case["picked"] == {
-        "title": "Phrase — read a line",
+        "title": "Phrase, read a line",
         "copy": "Read the line, lifting into the last word.",
         "cue": "Read it warmly.",
         "cueShown": True,
@@ -279,16 +286,20 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
     )
     opened = case["opened"]
     assert opened["name"] == "Bright & steady"
-    assert opened["paragraphs"] == ["Bright & steady", "Today's session, 4 stages, about 9 minutes"]
+    assert opened["paragraphs"] == [
+        "Bright & steady",
+        "Today's session, 4 stages, about 9 minutes",
+        "Feedback comes from Take settings, the same for every stage. "
+        "A carryover stage is always Blind.",
+    ]
     assert opened["rows"] == [
-        ["1", "Warmup — straw hum", "Warmup, 2 min", "Now"],
+        ["1", "Warmup, straw hum", "Warmup, 2 min", "Now"],
         ["2", "Resonance Target", "Drill, 3 min", ""],
-        ["3", "Phrase — read a line", "Phrase, 2 min", ""],
-        ["4", "Carryover — say it like you'd say it", "Carryover, 2 min, gauges off", ""],
+        ["3", "Phrase, read a line", "Phrase, 2 min", ""],
+        ["4", "Carryover, say it like you'd say it", "Carryover, 2 min, gauges off", ""],
     ]
     assert opened["current"] == ["step", None, None, None]
     assert opened["disabled"] == [False] * 5
-    assert opened["feedback"] == [["Guide", "true"], ["Glance", "false"], ["Blind", "false"]]
     second = case["second"]
     assert (second["steps"], second["caption"], second["exercise"], second["sheetClosed"]) == (
         ["upcoming", "current", "upcoming", "upcoming"],
@@ -314,7 +325,6 @@ def test_the_session_header_and_sheet_move_between_stages_exit_and_drop_to_free(
         "Carryover, 2 min, gauges off",
     )
     assert carryover["lock"] == ["Blind for this stage", "note"]
-    assert case["carryoverFeedback"] == "Blind for this stage"
     divergent = case["divergentPick"]
     assert (divergent["selectShown"], divergent["sessionShown"], divergent["exercise"]) == (
         True,
@@ -333,14 +343,14 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     case = flow["guided_ladder_take_lifecycle"]
     running = case["running"]
     assert running["header"] == {
-        "line": ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"],
+        "line": ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"],
         "steps": ["current", "upcoming", "upcoming", "upcoming"],
     }
     assert running["slot"] is True
-    assert running["slotLine"] == ["1 of 4: Warmup — straw hum", "Warmup, 0:48 of 2:00"]
+    assert running["slotLine"] == ["1 of 4: Warmup, straw hum", "Warmup, 0:48 of 2:00"]
     note = "The stages and free practice open again once this take is saved or discarded."
     assert (running["rows"], running["free"], running["note"]) == (True, True, note)
-    assert running["labelAfterLockedClick"] == "Warmup — straw hum"
+    assert running["labelAfterLockedClick"] == "Warmup, straw hum"
     assert case["recapLocked"] == {
         "rows": True,
         "free": True,
@@ -348,8 +358,8 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
         "saveHintShown": True,
         "header": ["Today's session", "0 of 4 done"],
     }
-    assert case["labelAfterLockedClick"] == "Warmup — straw hum"
-    assert case["labelAfterRecapPick"] == "Warmup — straw hum"
+    assert case["labelAfterLockedClick"] == "Warmup, straw hum"
+    assert case["labelAfterRecapPick"] == "Warmup, straw hum"
     assert case["record"]["stage_kind"] == "warmup"
     assert case["record"]["plan_id"] == "guided-bright"
     assert case["record"]["exercise_id"] == "sovte-warmup"
@@ -361,7 +371,7 @@ def test_the_guided_ladder_locks_during_a_take_and_advances_on_resolution(flow) 
     assert case["emptySaveShown"] is False
     assert case["afterEmptyDiscard"] == "Resonance Target"
     assert case["afterRealDiscard"] == "Resonance Target"
-    assert case["afterSaveAfterDiscards"] == "Phrase — read a line"
+    assert case["afterSaveAfterDiscards"] == "Phrase, read a line"
     assert case["completeContext"].startswith("Session complete: every stage is done.")
     assert case["completeHeader"] == {
         "line": ["Today's session", "All 4 stages done"],

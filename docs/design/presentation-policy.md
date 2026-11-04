@@ -12,22 +12,22 @@ and expressiveness targets approach their center. Tracking-only has no target;
 saved overrides do not manufacture one. Target membership uses inclusive edges.
 Outside the band, a value within the metric's near margin of an edge is near and
 further out it is outside; the margins are bounded, so an arbitrarily large
-overshoot is never near. Studio, Home and Practice share the rule and its wording
+overshoot is never near. Recordings, Progress and Practice share the rule and its wording
 ([near-margin.md](near-margin.md)). Progress compares distance to the personal band.
 
 The resolved VoiceGoalProfile is the presentation policy: metric_targets are
 reference ranges, target_bands and target_directions describe personal goals,
 and classify_metrics controls reference-label display. The registry, prose,
-Compare, and practice consume this same policy. Web JSON retains reference
-classification for client-side per-surface coding preferences; prose honors the
-global display setting. CLI output honors that setting throughout.
+Compare, and practice consume this same policy. Web JSON carries the reference
+classification and the reference ranges, and no web surface draws them; prose and
+CLI output honor the global `show_classification` setting.
 
 A saved report is presented under the current goal profile and band overrides, like
 every other surface, in both runtimes; the profile snapshot stored with it
 (`provenance.profile`, ADR 0004) stays in the record (ADR 0010).
 
 At 152 Hz with a feminine-reference personal target of 150–220 Hz, target_state
-is `in` while reference classification remains `masculine` (when coding is on).
+is `in` while reference classification remains `masculine`.
 #517's example contradicted its own requirement that target overrides never change
 reference classification; this design follows the requirement, and was agreed in
 #517 before it was implemented.
@@ -44,3 +44,19 @@ F1–F3 are dispersion's inputs and appear as detail. There is no 0–100 resona
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).
+
+## Recording names
+
+Every web surface that names a recording uses one rule, `displayName` in
+`web/app/recordings-format.ts` (Phase 0 of the 29 Oct 2026 UI overhaul): the Recordings library
+rows, the reading title, the phone header, the Player, Compare, the row menus, the
+"Latest:" link and the failure notices. A practice take is named after its exercise, "Free practice"
+or "Warmup, straw hum", with a comma between an exercise and its variant; labels stored as
+"Practice — free practice" read the same. The exercise library titles carry the comma, so the
+Practice picker and session plan show the same names; takes saved under the older
+em-dash titles ("Warmup — straw hum") read with a comma. An uploaded file is its file name
+without the audio extension ("2026.05.28.read_aloud"); since an upload is labelled with its file name, any
+name loses an audio extension. A saved live-microphone session, whose file is always
+`realtime-session.wav`, is "Live session". The date ("28 Oct", with the year outside this
+year) and the length (m:ss, `recordingWhen`) sit beside the name, never inside it. Stored
+labels are unchanged; this is a display rule.

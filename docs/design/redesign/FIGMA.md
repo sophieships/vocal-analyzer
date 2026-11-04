@@ -18,12 +18,16 @@ Source of truth: the spec in `docs/design/redesign/` and the token file [`src/vo
 - **Explorations and Archive pages** inside the App file. Try new ideas on Explorations, then move what's chosen onto the surface page. Move superseded screens to Archive instead of deleting them.
 - **Add new files only when a new kind of work starts**, for example "Vocal Analyzer — Marketing site" or "Vocal Analyzer — Research". Name every file "Vocal Analyzer — <purpose>".
 
+## The 29 Oct 2026 overhaul frames
+
+The Phase 1 frames for the UI overhaul (sidebar and four-tab shell, Recordings with Select mode, the reading, Practice, the "?" sheet, Compare, the Progress and Settings wireframes) sit on the App file's Explorations page in a column of sections named "29 Oct — …", with a "29 Oct — read me" frame ([134:43234](App file, node 134:43234)) listing them. The 28 Oct sections beside them are the earlier pass and stay for comparison. The surface pages below still show the Session 0–5 screens; a surface's page is redrawn when its code ships.
+
 ## What's in the App file (18 Oct 2026)
 
 All Sections are "Ready for review". Each holds the screen in Dark and its Light copy.
 
 - **Home:** phone history, phone first visit, desktop history.
-- **Studio:** phone library, phone reading, desktop reading (rail, transport card, hero band-scales, timeline, phrase cards, transcript, Everything measured).
+- **Studio:** phone library, phone reading, desktop reading (rail, transport card, hero band-scales, timeline, transcript rows, Everything measured).
 - **Practice:** phone idle, running Guide, Glance, Blind, recap listen and rate, recap numbers; desktop running (pitch and resonance).
 - **Settings & first run:** first run steps 1, 2 and 4; Settings phone and desktop.
 - **System states:** analyzer download consent, analysis lifecycle, take recovery, microphone blocked, offline, deleted with undo, ⋯ action sheet, explain sheet.

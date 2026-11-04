@@ -11,3 +11,13 @@ The engineering skills speak in five canonical triage roles. This table maps eac
 | `wontfix` | `wontfix` | Will not be actioned |
 
 When a skill names a role, apply the label from the second column. `needs-decision` is the one label for anything blocked on Sophie, whichever role the skill meant.
+
+## Confidence labels
+
+An issue can carry one confidence label beside its triage label. It says how sure the filer is that the work is worth doing as written.
+
+| Label | Meaning |
+| --- | --- |
+| `confidence:high` | Strong evidence for benefit and a bounded implementation approach |
+| `confidence:medium` | Useful work with unresolved design, product or validation choices |
+| `confidence:low` | Investigation only; value of the proposed abstraction is unproven |

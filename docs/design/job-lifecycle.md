@@ -56,8 +56,12 @@ delete writes before its row commit. A delete that cannot write the marker
 fails before the commit and leaves the job intact; the sessions API reports it
 as `session_delete_failed`.
 
-Migration prefers existing job blobs over legacy history rows and retires
-`history.json` to `history.json.retired` only after a successful index rebuild.
+Migration prefers existing job blobs over legacy history rows. Deleting a
+session drops its `history.json` row after the row commit, so a failure leaves
+a row whose receipt keeps rebuilds from importing it. The job store renames
+`history.json` to `history.json.retired` once every row it holds has a live
+job: after a delete, in the startup sweep, after `migrate` and after a
+successful index rebuild; rows of deleted sessions are dropped first.
 Deletion receipts survive index loss and incomplete directory cleanup, so
 later rebuilds cannot reimport deleted legacy sessions. Deletion reclaims both
 the managed job directory and the legacy `sessions/<id>` directory. Audio

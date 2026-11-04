@@ -14,7 +14,7 @@ import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { button } from './components/button';
 import { confirmSheet } from './components/confirm-sheet';
 import { notice } from './components/notice';
-import { clock, dateLabel } from './recordings-format';
+import { clock, dateLabel, timeLabel } from './recordings-format';
 
 /** One offered take and what its row's buttons do. */
 export interface RecoverableTake {
@@ -27,7 +27,7 @@ export interface RecoverableTake {
 
 function describe(take: { startedAt: string | null; label: string | null; durationSeconds: number | null }, ending: string): string {
   const when = dateLabel(take.startedAt);
-  const time = take.startedAt ? new Date(take.startedAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : null;
+  const time = timeLabel(take.startedAt);
   const length = clock(take.durationSeconds);
   return "A live take" + (take.label ? " (" + take.label + ")" : "")
     + (when ? " from " + when + (time ? ", " + time : "") : "")

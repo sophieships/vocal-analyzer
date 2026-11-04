@@ -8,9 +8,6 @@ import { factList } from './components/fact-list';
 import { radioGroup } from './components/radio-option';
 import { startChoice } from './components/start-choice';
 import type { Range } from './components/status-pill';
-import { switchControl } from './components/switch';
-import { GENDER_CODING_CAPTION } from './gender-prefs';
-import { referenceRanges } from './home/headline';
 import { profileOption } from './settings-logic';
 import { METRICS } from './settings-metrics';
 import { el } from './shared/dom-helpers';
@@ -21,13 +18,9 @@ export interface StepContext {
   profiles: Profile[];
   /** The chosen profile's key, or '' while nothing is chosen. */
   choice: string;
-  /** Gender coding, the default every page follows unless set on its own. */
-  coding: boolean;
   choose(key: string): void;
-  /** Saves gender coding; a rejection puts the switch back. */
-  setCoding(on: boolean): Promise<void>;
-  /** Leaves first run for Practice, ready and not recording, or for Studio's upload picker. */
-  start(route: 'practice' | 'studio'): void;
+  /** Leaves first run for Practice, ready and not recording, or for Recordings' upload picker. */
+  start(route: 'practice' | 'recordings'): void;
 }
 
 export interface Step {
@@ -54,10 +47,10 @@ export function chooseStep(ctx: StepContext): Step {
 }
 
 // A recording's pitch against the band, as a Standing band-scale with its caption under it.
-function example(value: number, band: Range | null, caption: string, underlay: Array<Range & { label: string }> | undefined): Node[] {
+function example(value: number, band: Range | null, caption: string): Node[] {
   return [
     bandScale({
-      metric: 'pitch', size: 'standing', label: 'Pitch', value, band, unit: 'Hz', fallback: METRICS[0].scale, underlay,
+      metric: 'pitch', size: 'standing', label: 'Pitch', value, band, unit: 'Hz', fallback: METRICS[0].scale,
       reading: bandReading('pitch', value, band, 'Hz', { noBand: 'No band' }),
     }),
     el('p', { class: 'va-caption', text: caption }),
@@ -67,30 +60,21 @@ function example(value: number, band: Range | null, caption: string, underlay: A
 /** Two recordings against the chosen profile's pitch band, or one rail and dot for tracking only. */
 export function bandStep(ctx: StepContext): Step {
   const band = chosenBand(ctx);
-  const examples = el('div', { class: 'va-first-run__examples' });
-  const draw = (coding: boolean) => {
-    const underlay = coding ? referenceRanges(ctx.profiles).pitch : undefined;
-    examples.replaceChildren(...(band ? [
-      ...example(Math.round((band.low + band.high) / 2), band, 'Inside your band: the band fills in.', underlay),
-      ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far. A distance, not a score.`, underlay),
-    ] : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.', underlay)));
-  };
-  draw(ctx.coding);
-  const coding = el('div', { class: 'va-card va-first-run__coding', children: [
-    switchControl({ label: 'Gender coding', checked: ctx.coding, onChange: on => ctx.setCoding(on).then(() => draw(on)) }),
-    el('p', { class: 'va-caption', text: GENDER_CODING_CAPTION }),
-  ] });
+  const examples = el('div', { class: 'va-first-run__examples', children: band ? [
+    ...example(Math.round((band.low + band.high) / 2), band, 'Inside your band: the band fills in.'),
+    ...example(band.low - UNDER_BY_HZ, band, `${UNDER_BY_HZ} Hz under your band: a line shows how far. A distance, not a score.`),
+  ] : example(TRACKING_EXAMPLE_HZ, null, 'No band: the dot shows where a recording sits.') });
   if (!band) {
     return { heading: 'How your numbers read', body: [
       el('p', { class: 'va-body', text: 'Every measurement sits on a scale. Tracking only draws no band, so each recording is a dot '
-        + 'on the rail, and Home shows how your numbers move over time.' }),
-      examples, coding,
+        + 'on the rail, and Progress shows how your numbers move over time.' }),
+      examples,
     ] };
   }
   return { heading: 'How your band reads', body: [
     el('p', { class: 'va-body', text: 'Every measurement sits on a scale with your band on it. Here are two recordings against the '
       + `pitch band of the ${chosenProfile(ctx)!.display_name.toLowerCase()} you chose.` }),
-    examples, coding,
+    examples,
   ] };
 }
 
@@ -106,8 +90,8 @@ export function startStep(ctx: StepContext): Step {
     el('p', { class: 'va-body', text: 'Either works, and you can do the other any time.' }),
     startChoice({ icon: 'mic', title: 'Practise live', onPress: () => ctx.start('practice'),
       caption: live + ' Uses your microphone; nothing is kept unless you save it.' }),
-    startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('studio'),
-      caption: 'Read a short passage into any recorder app, then add the file. Studio gives you the full reading.' }),
+    startChoice({ icon: 'upload', title: 'Analyze a recording', onPress: () => ctx.start('recordings'),
+      caption: 'Read a short passage into any recorder app, then add the file. Recordings gives you the full reading.' }),
     el('p', { class: 'va-caption', text: 'You can run this setup again from Settings.' }),
   ] };
 }

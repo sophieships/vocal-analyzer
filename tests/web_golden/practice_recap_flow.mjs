@@ -45,17 +45,42 @@ function numbersInView(ctx) {
   return found;
 }
 
-function buttonNamed(ctx, name) {
-  return Array.from(ctx.ui.recapPanel.querySelectorAll("button")).find((node) => text(node) === name);
-}
-
 // The recap's blocks in the order they sit in the page; a block outside the page is left out.
 function readOrder(ctx) {
   const { ui } = ctx;
-  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock], ["actions", ui.summaryActions]]
+  return [["listen", ui.recapPlayer.root], ["rate", ui.ratingBlock], ["numbers", ui.numbersBlock]]
     .filter(([, node]) => ui.recapPanel.contains(node))
     .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & 4 ? -1 : 1))
     .map(([name]) => name);
+}
+
+// What holds the focus: a rating value ("3 of 5"), the numbers, or another element's text.
+function focused(ctx) {
+  const active = ctx.window.document.activeElement;
+  if (active === ctx.ui.numbersBlock) return "numbers";
+  return active.getAttribute("aria-label")?.split(",")[0] ?? text(active);
+}
+
+// The Rating as it reads now: its caption, the chosen value, and the note and Skip under it.
+function ratingNow(ctx) {
+  const { ui } = ctx;
+  return {
+    caption: text(ui.ratingBlock.querySelector(".va-rating__caption")),
+    checked: ui.ratingRadios.map((radio) => radio.checked),
+    gate: text(ui.ratingBlock.querySelector(":scope > .va-caption")),
+    skipShown: ui.skipRatingBtn.isConnected,
+  };
+}
+
+// Pitch through the take: its heading, sentence and band edges, or null when it is not drawn.
+function lane(ctx) {
+  const block = ctx.ui.recapLane.querySelector(".va-recap__lane");
+  if (!block) return null;
+  return {
+    heading: text(block.querySelector("h2")),
+    sentence: text(block.querySelector(".va-caption")),
+    edges: Array.from(block.querySelectorAll(".va-recap__lane-edge")).map(text),
+  };
 }
 
 // The recap between Stop and the rating.
@@ -64,18 +89,18 @@ function beforeRating(ctx) {
   const rating = ui.ratingBlock.querySelector('[role="radiogroup"]');
   return {
     recap: snapshot(ctx),
-    intro: [text(ui.recapIntro.querySelector("h2")), text(ui.recapIntro.querySelector("p"))],
     playLabel: ui.recapPlayer.root.querySelector(".va-take-player__play").getAttribute("aria-label"),
     audioCalls: ctx.callsOf("jobAudio"),
     audioSrc: ui.recapPlayer.audio.getAttribute("src"),
     waveformBars: ui.recapPlayer.root.querySelectorAll(".va-waveform__bar").length,
     question: text(ctx.window.document.getElementById(rating.getAttribute("aria-labelledby"))),
-    questionCaption: text(ctx.window.document.getElementById(rating.getAttribute("aria-describedby"))),
     radios: ui.ratingRadios.map((radio) => radio.getAttribute("aria-label")),
     ends: Array.from(ui.ratingBlock.querySelectorAll(".va-rating__ends > *")).map(text),
-    revealNote: text(ui.ratingBlock.querySelector(".va-recap__rate > p")),
+    rating: ratingNow(ctx),
     skip: text(ui.skipRatingBtn),
     actions: Array.from(ui.summaryActions.querySelectorAll("button")).map((node) => [text(node), node.className]),
+    actionsInTransport: ui.transport.root.contains(ui.summaryActions),
+    transportRecap: ui.transport.root.hasAttribute("data-recap"),
     numbersInPage: ui.numbersBlock.isConnected,
     numbersInView: numbersInView(ctx),
     readOrder: readOrder(ctx),
@@ -84,16 +109,12 @@ function beforeRating(ctx) {
 
 // The recap once the rating or Skip has shown its numbers.
 function afterReveal(ctx) {
-  const { ui } = ctx;
   return {
     recap: snapshot(ctx),
-    ear: text(ui.numbersBlock.querySelector(".va-recap__ear-text")),
-    earAction: text(ui.numbersBlock.querySelector(".va-recap__ear button")),
-    focused: ctx.window.document.activeElement === ui.numbersBlock.querySelector(".va-recap__ear-text"),
-    introShown: !ui.recapIntro.hidden && ui.recapIntro.isConnected,
-    ratingInPage: ui.ratingBlock.isConnected,
-    numbersInPage: ui.numbersBlock.isConnected,
+    rating: ratingNow(ctx),
+    focused: focused(ctx),
     readOrder: readOrder(ctx),
+    lane: lane(ctx),
   };
 }
 
@@ -123,16 +144,16 @@ const CASES = {
     return { finishing, stops: ctx.client.stops, ...beforeRating(ctx) };
   },
 
-  // A rated take: three earlier comparable takes rated 3, 3 and 4 averaging 61 % in the band, then
-  // a 1:24 take with 52 s of voice, 17 of its 25 scored seconds at 200 Hz inside the 165–255 Hz
-  // band and 8 at 300 Hz above it, all at 1190 Hz live resonance.
+  // A rated take: three earlier comparable takes rated 3, 3 and 4, the newest at a 280 Hz median
+  // above the 165–255 Hz band, then a 1:24 take with 52 s of voice, 17 of its 25 scored seconds at
+  // 200 Hz inside the band and 8 at 300 Hz above it, all at 1190 Hz live resonance.
   async rating_reveals_the_numbers() {
     const ctx = await boot();
     await ctx.startTake();
-    const earlier = (id, percent, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
-      duration_seconds: 60, percent_in_target: percent, exercise_adherence: null, self_rating: rating,
+    const earlier = (id, median, rating) => ({ id, timestamp: "2026-01-14T10:00:00Z", exercise: null, exercise_id: null,
+      duration_seconds: 60, percent_in_target: 50, median_pitch_hz: median, exercise_adherence: null, self_rating: rating,
       context: structuredClone(ctx.state.take) });
-    ctx.state.practiceRecords = [earlier("r3", 67, 4), earlier("r2", 61, 3), earlier("r1", 55, 3)];
+    ctx.state.practiceRecords = [earlier("r3", 280, 4), earlier("r2", 150, 3), earlier("r1", 200, 3)];
     await singRatedTake(ctx);
     ctx.clock.now += 84_000;
     await ctx.click(ctx.ui.transportBtn);
@@ -141,13 +162,10 @@ const CASES = {
     const before = beforeRating(ctx);
     await ctx.click(ctx.ui.ratingRadios[3]);
     const after = afterReveal(ctx);
-    await ctx.click(buttonNamed(ctx, "Change"));
-    const changing = { checked: ctx.ui.ratingRadios.map((radio) => radio.checked), numbersInPage: ctx.ui.numbersBlock.isConnected,
-      focused: ctx.window.document.activeElement === ctx.ui.ratingRadios[3] };
     await ctx.click(ctx.ui.ratingRadios[4]);
-    const changed = text(ctx.ui.numbersBlock.querySelector(".va-recap__ear-text"));
+    const changed = afterReveal(ctx);
     await ctx.click(ctx.ui.saveBtn);
-    return { before, after, changing, changed, record: lastRecord(ctx), submitted: ctx.callsOf("submitHeldJob") };
+    return { before, after, changed, record: lastRecord(ctx), submitted: ctx.callsOf("submitHeldJob") };
   },
 
   async skip_reveals_the_numbers_unrated() {

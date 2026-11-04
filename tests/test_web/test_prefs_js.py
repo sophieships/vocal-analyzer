@@ -44,27 +44,27 @@ const silent = { surface_display: { practice: { feedback_mode: 'silent' } } };
 
   const surfaces = makeStore({ operations: {
     getPreferences: async () => ({ ...loaded, surface_display: {
-      practice: { gender_coding: 'off', feedback_mode: 'blind', chant_level: 2 },
-      studio: { gender_coding: 'on' },
+      practice: { feedback_mode: 'blind', chant_level: 2 },
+      studio: { tour_seen: false },
     } }),
     patchPreferences: async (body) => {
       assert.deepStrictEqual(body, { surface_display: {
-        practice: { tour_seen: true, chant_level: 3 }, studio: { gender_coding: 'inherit' },
+        practice: { tour_seen: true, chant_level: 3 }, studio: { tour_seen: true },
       } });
       throw new Error('refused');
     },
   } });
   await surfaces.load();
   const patch = patchSurfaceDisplays(surfaces, {
-    practice: { tour_seen: true, chant_level: 3 }, studio: { gender_coding: 'inherit' },
+    practice: { tour_seen: true, chant_level: 3 }, studio: { tour_seen: true },
   });
   assert.deepStrictEqual(surfaces.get().surface_display, {
-    practice: { gender_coding: 'off', feedback_mode: 'blind', chant_level: 3, tour_seen: true },
-    studio: { gender_coding: 'inherit' },
+    practice: { feedback_mode: 'blind', chant_level: 3, tour_seen: true },
+    studio: { tour_seen: true },
   });
   await assert.rejects(patch, /refused/);
   assert.strictEqual(surfaces.get().surface_display.practice.chant_level, 2);
-  assert.strictEqual(surfaces.get().surface_display.studio.gender_coding, 'on');
+  assert.strictEqual(surfaces.get().surface_display.studio.tour_seen, false);
 
   // load() caches and notifies
   const seen = [];

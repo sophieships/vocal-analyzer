@@ -44,7 +44,7 @@ def test_practice_ring_accepts_only_realtime_gauge_fields() -> None:
 
 def test_practice_render_blocks_are_in_catalog() -> None:
     """Every data-block the Practice surface renders must be a catalog-known block, so
-    the Customize affordance (PR 9) can never reference a block the catalog lacks."""
+    a saved Practice layout can never reference a block the catalog lacks."""
     rendered = {
         block
         for source in PRACTICE_SOURCES
@@ -53,39 +53,3 @@ def test_practice_render_blocks_are_in_catalog() -> None:
     assert rendered, "expected the Practice sources to tag their sections with data-block"
     missing = rendered - _catalog_block_types("practice")
     assert not missing, f"practice blocks missing from catalog: {sorted(missing)}"
-
-
-def test_every_home_catalog_block_has_a_renderer() -> None:
-    """Every home catalog block type must have a registered renderer in home.ts,
-    so the catalog can't offer (or reconcile can't keep) an unrenderable block."""
-    home_js = Path("web/app/home.ts").read_text()
-    registered = set(re.findall(r'registerBlock\("(\w+)"', home_js))
-    assert registered, "expected home.ts to register block renderers"
-    # Retired types stay in the catalog so saved layouts validate; Home drops them on load.
-    retired = re.search(r"RETIRED_HOME_BLOCKS = \[([^\]]*)\]", home_js)
-    assert retired is not None, "expected home.ts to list its retired block types"
-    retired_types = set(re.findall(r'"(\w+)"', retired.group(1)))
-    orphans = _catalog_block_types("home") - registered - retired_types
-    assert not orphans, f"home catalog blocks with no renderer: {sorted(orphans)}"
-
-
-def test_default_home_layout_validates_against_the_catalog() -> None:
-    """Mirror of the practice-layout test: validate home.ts's
-    DEFAULT_HOME_LAYOUT literal as a whole layout — ids, fields, cap,
-    singletons — not just types-in-catalog, so a drifted default can't make
-    reconcile/PATCH paths fail for users with no saved layout."""
-    home_js = Path("web/app/home.ts").read_text()
-    layout = re.search(
-        r"DEFAULT_HOME_LAYOUT(?:\s*:\s*D\.Block\[\])?\s*=\s*\[(.*?)\];", home_js, re.S
-    )
-    assert layout is not None, "could not find DEFAULT_HOME_LAYOUT in home.ts"
-    entries = re.findall(
-        r'\{\s*id:\s*"(\w+)",\s*type:\s*"(\w+)"(?:,\s*fields:\s*\[([^\]]*)\])?\s*\}',
-        layout.group(1),
-    )
-    assert len(entries) >= 4, "could not parse the DEFAULT_HOME_LAYOUT entries"
-    blocks = [
-        LayoutBlock(id=bid, type=btype, fields=tuple(re.findall(r'"(\w+)"', fields or "")))
-        for bid, btype, fields in entries
-    ]
-    assert validate_layout("home", blocks) == []

@@ -149,130 +149,6 @@
             "accepts_fields": false,
             "addable": false,
             "allowed_fields": [],
-            "label": "Headline and standings",
-            "singleton": true,
-            "type": "hero"
-          },
-          {
-            "accepts_fields": true,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Trend",
-            "singleton": true,
-            "type": "progress_chart"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "What to do next",
-            "singleton": true,
-            "type": "suggested_focus"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Recordings library",
-            "singleton": true,
-            "type": "recordings"
-          },
-          {
-            "accepts_fields": true,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Standing strip (channels)",
-            "singleton": true,
-            "type": "standing_strip"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Upload dropzone",
-            "singleton": true,
-            "type": "upload"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "This month (sessions \u00b7 days in a row \u00b7 practiced)",
-            "singleton": true,
-            "type": "this_month"
-          },
-          {
-            "accepts_fields": true,
-            "addable": true,
-            "allowed_fields": [],
-            "label": "Extra metric",
-            "singleton": false,
-            "type": "metric_channel"
-          }
-        ],
-        "max_blocks": 10,
-        "surface": "home"
-      },
-      {
-        "block_types": [
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Transport",
-            "singleton": true,
-            "type": "transport"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Timeline",
-            "singleton": true,
-            "type": "timeline"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Transcript",
-            "singleton": true,
-            "type": "transcript"
-          },
-          {
-            "accepts_fields": true,
-            "addable": true,
-            "allowed_fields": [],
-            "label": "Metric patch bay",
-            "singleton": false,
-            "type": "patch_bay"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Vowel space / per-vowel",
-            "singleton": true,
-            "type": "vowel_charts"
-          },
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
-            "label": "Evidence legend",
-            "singleton": true,
-            "type": "evidence_legend"
-          }
-        ],
-        "max_blocks": 14,
-        "surface": "studio"
-      },
-      {
-        "block_types": [
-          {
-            "accepts_fields": false,
-            "addable": false,
-            "allowed_fields": [],
             "label": "Exercise selector",
             "singleton": true,
             "type": "exercise_select"
@@ -678,7 +554,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -1628,7 +1504,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -1655,7 +1531,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -1678,7 +1554,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -1690,13 +1566,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Balanced & steady"
@@ -1727,7 +1603,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -2677,7 +2553,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -2704,7 +2580,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -2727,7 +2603,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -2739,13 +2615,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Balanced & steady"
@@ -2776,7 +2652,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -3726,7 +3602,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -3753,7 +3629,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -3776,7 +3652,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -3788,13 +3664,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Lift & steady"
@@ -3825,7 +3701,7 @@
               "value": 180.0
             }
           ],
-          "title": "Warmup \u2014 straw hum",
+          "title": "Warmup, straw hum",
           "tolerance": 290.0,
           "tolerance_unit": "cents"
         },
@@ -4775,7 +4651,7 @@
               "value": 200.0
             }
           ],
-          "title": "Phrase \u2014 read a line",
+          "title": "Phrase, read a line",
           "tolerance": 175.0,
           "tolerance_unit": "cents"
         },
@@ -4802,7 +4678,7 @@
               "value": 180.0
             }
           ],
-          "title": "Carryover \u2014 say it like you'd say it",
+          "title": "Carryover, say it like you'd say it",
           "tolerance": 230.0,
           "tolerance_unit": "cents"
         }
@@ -4825,7 +4701,7 @@
             "duration_s": 120.0,
             "exercise_id": "sovte-warmup",
             "stage_kind": "warmup",
-            "title": "Warmup \u2014 straw hum"
+            "title": "Warmup, straw hum"
           },
           {
             "duration_s": 180.0,
@@ -4837,13 +4713,13 @@
             "duration_s": 120.0,
             "exercise_id": "phrase-read",
             "stage_kind": "phrase",
-            "title": "Phrase \u2014 read a line"
+            "title": "Phrase, read a line"
           },
           {
             "duration_s": 120.0,
             "exercise_id": "carryover-prompt",
             "stage_kind": "carryover",
-            "title": "Carryover \u2014 say it like you'd say it"
+            "title": "Carryover, say it like you'd say it"
           }
         ],
         "title": "Settle & steady"

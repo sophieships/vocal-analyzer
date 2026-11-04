@@ -1,7 +1,8 @@
 /*
- * List row (DESIGN-COMPONENTS.md §5), built by web/app/components/list-row.ts for Home and the
- * Studio library. A list of rows (.va-rows) is the container: rows put the value and its inline
- * scale beside the name, and under it when the list is narrow (a phone at large text).
+ * Recording row (RECORDINGS-COMPONENTS.md), built by web/app/components/list-row.ts for the
+ * Recordings library. A list of rows (.va-rows) is the container: rows put the value and its
+ * inline scale beside the name, and under it when the list is narrow (a phone at large text). In
+ * Select mode the row is a checkbox; the open recording's row carries a 2 px outline.
  */
 @layer components {
   .va-rows {
@@ -24,15 +25,22 @@
   }
   .va-row__main {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: center;
-    gap: 0 var(--space-3);
     min-height: var(--target-min);
     text-align: left;
     color: inherit;
   }
-  .va-row__main > :not(.va-row__pick) {
+  /* In Select mode the checkbox takes a column of its own; without it the text starts at the edge. */
+  .va-row__main:has(> .va-row__check) {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 var(--space-3);
+  }
+  .va-row__main:has(> .va-row__check) > :not(.va-row__check) {
     grid-column: 2;
+  }
+  .va-row:has(> .va-row__main[aria-current="page"]) {
+    box-shadow: inset 0 0 0 2px var(--text-3);
   }
   .va-row__main:focus-visible {
     outline: none;
@@ -54,20 +62,29 @@
   .va-row__reason {
     flex-basis: 100%;
   }
-  .va-row__pick {
+  /* — Checkbox, 24 px: `line` edge, filled in ink with the check when selected — */
+  .va-row__check {
     grid-row: span 2;
     display: grid;
     place-items: center;
     width: 24px;
     height: 24px;
     border: 2px solid var(--text-3);
-    border-radius: var(--radius-pill);
-    font: 600 0.8125rem / 1 var(--va-font-sans);
+    border-radius: var(--va-radius-xs);
+    color: var(--surface-0);
   }
-  .va-row__main[aria-pressed="true"] .va-row__pick {
-    border-color: var(--accent-fill);
-    background: var(--accent-fill);
-    color: var(--accent-on);
+  .va-row__main[aria-checked="true"] .va-row__check {
+    border-color: var(--text-1);
+    background: var(--text-1);
+  }
+  /* The trash: a 44 px icon button without an edge, in text.2 until pressed. */
+  .va-row__delete {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-2);
+  }
+  .va-row__delete[disabled] {
+    opacity: 0.45;
   }
   .va-row__value {
     display: grid;
@@ -125,6 +142,10 @@
     }
     .va-row__value {
       justify-items: start;
+    }
+    /* In Select mode they start under the name, right of the checkbox's column. */
+    .va-row:has(> .va-row__main > .va-row__check) > :is(.va-row__value, .va-row__progress, .va-row__retry) {
+      margin-left: calc(24px + var(--space-3));
     }
     .va-row > .va-row__end {
       grid-row: 1;

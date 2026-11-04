@@ -188,13 +188,10 @@ MASCULINE_REFERENCE = VoiceGoalProfile(
     ),
 )
 
-# The androgynous pitch target is wider than the androgynous classification
-# bin (155-165 Hz), which is only the gap between typical adult male and
-# female speaking pitch. 145-175 Hz is the range clinical guidance most often
-# gives as gender-neutral (Davies, Papp & Antoni 2015; ASHA Practice Portal),
-# a convention without a listener test behind it. A 10 Hz band is also
-# narrower than one speaker's sentence-to-sentence spread (4-6 Hz SD in the
-# benchmark baseline), so it could not be hit reliably.
+# The androgynous pitch target is the androgynous reference range itself:
+# 145-175 Hz, the range clinical guidance most often gives as gender-neutral
+# (Davies, Papp & Antoni 2015; ASHA Practice Portal), a convention without a
+# listener test behind it.
 ANDROGYNOUS_REFERENCE = VoiceGoalProfile(
     key="androgynous_reference",
     display_name="Androgynous reference",

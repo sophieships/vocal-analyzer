@@ -1,0 +1,25 @@
+{
+  "_comment": "practice_recap_earfirst.json after Skip rating shows the numbers.",
+  "view": "practice",
+  "fetch": {
+    "practiceRecords": {
+      "deleted_ids": [],
+      "items": [
+        { "id": "r1", "timestamp": "2026-07-01T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 60, "exercise": "Pitch Glide", "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "median_pitch_hz": 150, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null, "context": {"record_id":"aaaaaaaa-0000-4000-8000-000000000001","started_at":"2026-07-01T00:00:00Z","exercise":{"id":"pitch-glide","schema_version":"exercise-definition-v2","definition_digest":"999c5ba46bf49c77"},"score_method":{"score_version":"exercise-score-v3","error_unit":"hz","tolerance":15,"tolerance_unit":"hz","contour_version":"exercise-definition-v2","separation_policy":null},"target":{"anchor_hz":200,"anchor_source":null,"anchor_source_record_id":null,"goal_low_hz":165,"goal_high_hz":255,"goal_direction":null,"goal_fingerprint":"34be9f4d45c26b78"},"supplied":{"sequence_id":null,"start_segment_id":null,"text_ids":null,"chain_vowel":null,"chain_index":null,"chain_step":null},"feedback":{"saved_mode":"guide","intervals":[],"excluded_frames":0}} },
+        { "id": "r2", "timestamp": "2026-07-02T00:00:00+00:00", "duration_seconds": 40, "percent_in_target": 80, "exercise": "Pitch Glide", "exercise_id": null, "exercise_adherence": null, "dispersion_estimator": null, "median_pitch_hz": null, "median_dispersion_hz": null, "target_low": null, "target_high": null, "session_id": null, "self_rating": null, "feedback_mode": null, "stage_kind": null, "plan_id": null, "context": {"record_id":"aaaaaaaa-0000-4000-8000-000000000001","started_at":"2026-07-01T00:00:00Z","exercise":{"id":"pitch-glide","schema_version":"exercise-definition-v2","definition_digest":"999c5ba46bf49c77"},"score_method":{"score_version":"exercise-score-v3","error_unit":"hz","tolerance":15,"tolerance_unit":"hz","contour_version":"exercise-definition-v2","separation_policy":null},"target":{"anchor_hz":200,"anchor_source":null,"anchor_source_record_id":null,"goal_low_hz":165,"goal_high_hz":255,"goal_direction":null,"goal_fingerprint":"34be9f4d45c26b78"},"supplied":{"sequence_id":null,"start_segment_id":null,"text_ids":null,"chain_vowel":null,"chain_index":null,"chain_step":null},"feedback":{"saved_mode":"guide","intervals":[],"excluded_frames":0}} }
+      ]
+    }
+  },
+  "practice": {
+    "reveal": true,
+    "target": { "low": 165, "high": 255 },
+    "durationSeconds": 45,
+    "voicedSeconds": 30,
+    "heldJobId": "held-abc123",
+    "exercise": "pitch-glide",
+    "exercisesById": {
+      "pitch-glide": {"id": "pitch-glide", "title": "Pitch Glide", "stage_kind": "drill", "schema_version": "exercise-definition-v2", "metric": "pitch_hz", "tolerance": 15, "targets": [{"time_s": 0, "value": 180}, {"time_s": 10, "value": 240}]}
+    },
+    "pitchSamples": [190, 195, 188, 192, 200]
+  }
+}

@@ -1,15 +1,14 @@
 import * as L from './studio-logic';
 import {el} from '../shared/dom-helpers';
 import {prefs as P, resonanceUnit} from '../prefs';
-import {genderPrefs as G} from '../gender-prefs';
 import * as vowels from './vowel-charts';
 import type {AnalysisReport, DocsLinks} from '../application/generated';
 import type {Metric, Targets, Ranges, StudioReport, Tolerances, NearMargins} from './types';
 import {button} from '../components/button';
-import {clearReading, metricExplain, renderReading, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
+import {canReanalyze, clearReading, metricExplain, renderReading, setReanalyze, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
 /*
  * Studio results renderer. From one analysis result it renders the reading's top into
- * #studio-top (reading.ts: headline, hero band-scales, reference ranges) and, into #studio-bays,
+ * #studio-top (reading.ts: headline, hero band-scales) and, into #studio-bays,
  * the "Everything measured" card whose family buttons open that family's metric cells, the
  * vowel charts (vowel-charts.ts) or the metrics this recording could not give.
  *
@@ -293,33 +292,17 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
   }
 
   // ── public entry point ─────────────────────────────────────────────────────
-  // Effective gender coding for this surface: the shared resolver
-  // (per-surface override → global config) when it has an answer; the legacy
-  // payload inference otherwise, so an unreachable /config degrades to the
-  // pre-toggle behavior instead of guessing.
-  function codingOnFor(metrics: Metric[]) {
-    var resolved = G.effective("studio");
-    return resolved == null ? L.genderCodingOn(metrics) : resolved;
-  }
-
-  // The last result and the coding state and unit it was rendered with, so the Reference ranges
-  // switch, a Settings change on another surface or the arrival of the guide's links re-render it.
+  // The last result and the unit it was rendered with, so a Settings change on another surface
+  // or the arrival of the guide's links re-render it.
   var lastResult: StudioReport | null = null;
-  var lastCodingOn: boolean | null = null;
   var lastResonanceUnit: string | null = null;
   // The open recording's name and date, from the session the reading was loaded from.
   var recording: Recording | null = null;
 
-  G.subscribe(function () {
-    if (!lastResult) return;
-    if (codingOnFor(lastResult.metrics || []) === lastCodingOn) return;
-    renderStudio(lastResult);
-  });
-
   // A resonance-unit flip (Settings display pref) re-renders this take live so
   // the hero scale swaps between dispersion Hz and VTL cm without a reload. Guard
   // on the unit changing so the shared prefs notification (which also fires
-  // for unrelated prefs and gender-coding flips) can't loop or double-render.
+  // for unrelated prefs) can't loop or double-render.
   P.subscribe(function () {
     if (!lastResult) return;
     if (resonanceUnit() === lastResonanceUnit) return;
@@ -346,12 +329,11 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
   export function renderStudio(input: AnalysisReport) {
     const result = input as StudioReport;
     lastResult = result;
-    lastCodingOn = codingOnFor(result.metrics || []);
     lastResonanceUnit = resonanceUnit();
     const top = document.getElementById("studio-top");
     if (top) {
-      renderReading(top, {
-        result: result, recording: recording, codingOn: lastCodingOn,
+      renderReading(top, document.getElementById("studio-end"), {
+        result: result, recording: recording,
         resonanceUnit: lastResonanceUnit, docsLinks: docsLinks,
       });
     }
@@ -362,11 +344,10 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
 
   export function clearStudio() {
     lastResult = null;
-    lastCodingOn = null;
     lastResonanceUnit = null;
     recording = null;
     openFamilies = {};
-    clearReading(document.getElementById("studio-top"));
+    clearReading(document.getElementById("studio-top"), document.getElementById("studio-end"));
     clear(document.getElementById("studio-bays"));
     vowels.clear();
   }
@@ -384,9 +365,18 @@ import {clearReading, metricExplain, renderReading, setReadingHandlers, type Rec
   function setRecording(next: Recording | null) { recording = next; }
 
   let onStatus: ((title: string, caption: string) => void) | undefined;
-  function setHandlers(next: ReadingHandlers & { status(title: string, caption: string): void }) {
+  function setHandlers(next: Omit<ReadingHandlers, 'measurements'> & { status(title: string, caption: string): void }) {
     onStatus = next.status;
-    setReadingHandlers(next);
+    setReadingHandlers({ ...next, measurements: revealMeasured });
   }
 
-  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording };
+  /** All measurements: scrolls the "Everything measured" card into view and moves the focus to its title. */
+  function revealMeasured() {
+    const title = document.getElementById("studio-measured-title");
+    if (!title) return;
+    title.setAttribute("tabindex", "-1");
+    title.closest(".va-measured")?.scrollIntoView({ block: "start", behavior: "smooth" });
+    title.focus({ preventScroll: true });
+  }
+
+  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording, setReanalyze, canReanalyze };

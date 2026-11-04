@@ -24,7 +24,7 @@ When speaker similarity is installed, each session also stores a speaker embeddi
 
 ## Back up and move
 
-With the server running, open `http://127.0.0.1:8642/api/v1/backup` in your browser (use your own port if you changed it). It downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`, the same kind of file the browser version's **Export backup** makes. It holds every saved session with its recording and result, every recording whose analysis failed, was cancelled or hadn't finished, your preferences (bands, layouts and display settings), your goal, gender coding and analysis defaults, your speaker references and the sessions' speaker embeddings, and your practice records. It doesn't hold the Whisper model choice, the access key or downloaded models. The browser version imports the file with **Import backup**, and another installed app restores it as described below. A backup can be up to 2 GiB, and each recording or result in it up to 128 MiB.
+With the server running, open `http://127.0.0.1:8642/api/v1/backup` in your browser (use your own port if you changed it). It downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`, the same kind of file the browser version's **Export backup** makes. It holds every saved session with its recording and result, every recording whose analysis failed, was cancelled or hadn't finished, your preferences (bands, layouts and display settings), your goal, the `show_classification` setting and analysis defaults, your speaker references and the sessions' speaker embeddings, and your practice records. It doesn't hold the Whisper model choice, the access key or downloaded models. The browser version restores the file with **Restore backup**, and another installed app restores it as described below. A backup can be up to 2 GiB, and each recording or result in it up to 128 MiB.
 
 The file contains recordings of your voice, so treat it as private. The server writes it into `backup-staging` in the data folder first, so the data folder's disk needs room for a second copy of your recordings; the copy is removed when the download ends or stops. One backup or restore runs at a time; a second request while one runs gets an error asking you to try again.
 
@@ -39,7 +39,7 @@ curl -F file=@vocal-analyzer-backup-2026-10-28.vab http://127.0.0.1:8642/api/v1/
 
 Both answer with the number of sessions, unfinished analyses, practice records and speaker references the restore adds (`added`) and skips because they are already here (`skipped`), and the preferences and settings it replaces (`replaced`). The first changes nothing.
 
-A restore never replaces a recording. It adds the sessions, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, gender coding and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
+A restore never replaces a recording. It adds the sessions, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here, and a recording you deleted here or replaced by re-analyzing it. A recording deleted before November 2026 is not remembered, so a backup can still bring it back. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, the `show_classification` setting and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
 
 To undo the last restore, which removes what it added and puts your preferences and settings back:
 
@@ -55,10 +55,10 @@ To copy everything instead, including `config.toml`, copy the data and config fo
 
 ## What deletes data
 
-- **One session:** the × beside it in Studio's library deletes its result and its audio.
+- **One session:** **⋯** on its row in **Recordings**, then **Delete recording**, deletes its result and its audio. A session saved by a version older than the library also has a row in `history.json` in the data folder, and the delete removes that row too. Once every row left there belongs to a session in the library, the app renames the file to `history.json.retired`.
 - **A speaker reference:** delete it under Settings → **Analysis defaults** → **Speaker references**. Sessions already analysed against it are kept.
 - **Failed analyses** are deleted with their audio after 14 days. `errored_job_retention_days` changes this, and `0` turns it off ([Command line](/docs/cli#the-config-file)).
-- **A practice record:** the delete control on its row in Home's **Recordings**. Practice records are kept until you delete them.
+- **A practice record:** **⋯** on its row in **Recordings**, then **Delete recording**. Practice records are kept until you delete them.
 - **A Practice take you haven't saved or discarded** is deleted after 30 minutes, and when the server restarts.
 - **Everything:** delete the folders, or in Docker run `docker compose down -v`, which deletes all three volumes, including the downloaded models.
 

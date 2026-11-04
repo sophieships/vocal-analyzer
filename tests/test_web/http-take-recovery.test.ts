@@ -30,7 +30,7 @@ test('installed app: saving a recovered take whose record was deleted leaves no 
   const writer = await log.open(context(), { sampleRate: 8000, maxSamples: 80000, settings: {}, label: null }, assert.fail);
   writer.append(new ArrayBuffer(48000));
   await writer.close();
-  // The take's record was saved, then deleted on Home, before the recovered take is saved.
+  // The take's record was saved, then deleted in Recordings, before the recovered take is saved.
   await app.createPracticeRecord(practiceRecord(context(), 3));
   await app.deletePracticeRecord('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c');
   requests.length = 0;

@@ -1,4 +1,4 @@
-"""What the Studio timeline paints: the word lane, the playhead and the band lane.
+"""What the Studio timeline paints: the words lane, the playhead, the band strip and the readout.
 
 Drives TimelineRenderer against a recording canvas context (no jsdom) and reads
 the colours and widths each mark was drawn with. With no stylesheet the palette
@@ -22,18 +22,10 @@ global.window = {
   devicePixelRatio: 1, addEventListener: function () {},
 };
 const { TimelineRenderer } = require(process.cwd() + "/web/app/studio/timeline.ts");
-const { genderPrefs } = require(process.cwd() + "/web/app/gender-prefs.ts");
-const originalEffective = genderPrefs.effective;
+const { TL } = require(process.cwd() + "/web/app/studio/timeline-palette.ts");
 
 function noop() {}
 const measureText = (text) => ({ width: String(text).length * 6 });
-
-// The word lane, the playhead and the band lane as painted. The playhead at
-// 1.5 s sits in "harbour" (1.2-1.9 s): that word's box is the background with
-// --accent-fill at 22 % over it and its text in --text-1; "the" keeps the
-// --surface-2 box and --text-2 text. The playhead is a 2 px --text-1 line.
-// With gender coding off the pitch lane still shades the person's band.
-genderPrefs.effective = () => false;
 const painted = [];
 const paintCtx = new Proxy({}, {
   get: (_t, name) => (name === 'measureText'
@@ -41,69 +33,199 @@ const paintCtx = new Proxy({}, {
     : (...args) => { painted.push([name, args]); }),
   set: (_t, name, value) => { painted.push(['=' + name, [value]]); return true; },
 });
-const trWords = new TimelineRenderer({
-  getContext: () => paintCtx,
-  getBoundingClientRect: () => ({ width: 800, height: 0, left: 0, top: 0 }),
-  addEventListener: noop,
-  style: {},
-});
+function renderer(width) {
+  return new TimelineRenderer({
+    getContext: () => paintCtx,
+    getBoundingClientRect: () => ({ width, height: 0, left: 0, top: 0 }),
+    addEventListener: noop,
+    style: {},
+  });
+}
+const pitchRange = {
+  masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 },
+};
+const word = (text, start, end, outside) => ({ text, start, end, outside });
+// Each paint as (name, args) with the fill, stroke and width current at that point.
+function marks() {
+  let fill = null, stroke = null, width = null, align = null;
+  const out = [];
+  for (const [name, args] of painted) {
+    if (name === '=fillStyle') fill = args[0];
+    else if (name === '=strokeStyle') stroke = args[0];
+    else if (name === '=lineWidth') width = args[0];
+    else if (name === '=textAlign') align = args[0];
+    else out.push({ name, args, fill, stroke, width, align });
+  }
+  return out;
+}
+
+// A 4 s take on an 800 px canvas: 200 px per second, so the words lane shows the words. The
+// playhead at 1.5 s sits in "harbour" (1.2-1.9 s): that word gets a --surface-2 box and --text-1
+// text; "the", mostly outside the band, is in --status-out-ink. The playhead is a 2 px --text-1
+// line from the top of the pitch lane to the bottom of the words lane. The pitch lane shades the
+// band in --band-lane and writes its edges at the right edge.
+const trWords = renderer(800);
+const views = [];
+trWords.onView((state) => views.push(state));
 trWords.setData(
   {
     duration: 4,
     pitch_contour: Array.from({ length: 80 }, (_, i) => [i / 20, 200]),
     formant_tracks: [],
-    word_segments: [
-      { text: 'the', start: 0.5, end: 1.0 },
-      { text: 'harbour', start: 1.2, end: 1.9 },
-    ],
+    word_segments: [],
   },
-  {
-    pitch: {
-      masculine: { low: 90 },
-      androgynous: { low: 155 },
-      feminine: { low: 165, high: 255 },
-    },
-  },
-  { pitch: { low: 165, high: 255 } }
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
 );
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbour', 1.2, 1.9, false)] }]);
 painted.length = 0;
 trWords.setCursorTime(1.5);
-let fill = null;
-let strokeColour = null;
-let width = null;
-const textFills = {};
-const wordBoxes = [];
-const playheadStrokes = [];
-const pitchLaneFills = [];
-const pitchLane = trWords.tracks.pitch;
-const inPitchLane = (y) => y > pitchLane.y && y < pitchLane.y + pitchLane.h;
-for (const [name, args] of painted) {
-  if (name === '=fillStyle') fill = args[0];
-  if (name === '=strokeStyle') strokeColour = args[0];
-  if (name === '=lineWidth') width = args[0];
-  if (name === 'fillText') textFills[args[0]] = fill;
-  if (name === 'fillRect' && args[1] === trWords.tracks.words.y) {
-    wordBoxes.push([Math.round(args[0]), fill]);
-  }
-  if (name === 'fillRect' && inPitchLane(args[1])) pitchLaneFills.push(fill);
-  if (name === 'lineTo' && args[1] === trWords.totalHeight) {
-    playheadStrokes.push([strokeColour, width]);
-  }
-}
+const words = trWords.tracks.words, pitchLane = trWords.tracks.pitch;
+const inPitchLane = (y) => y >= pitchLane.y && y < pitchLane.y + pitchLane.h;
 const xOf = (t) => Math.round(trWords._timeToX(t));
-assert.deepStrictEqual(wordBoxes, [
-  [xOf(0.5), '#28272f'],
-  [xOf(1.2), '#141319'],
-  [xOf(1.2), 'rgba(241,239,244,0.22)'],
-], 'the current word sits on --accent-fill at 22 % over the background');
+const all = marks();
+assert.deepStrictEqual(
+  all.filter((m) => m.name === 'fillRect' && m.args[1] === words.y)
+    .map((m) => [Math.round(m.args[0]), m.fill]),
+  [[xOf(1.2) - 4, '#28272f']],
+  'the current word alone sits on a --surface-2 box');
+const textFills = Object.fromEntries(
+  all.filter((m) => m.name === 'fillText').map((m) => [m.args[0], m.fill]));
 assert.strictEqual(textFills.harbour, '#f1eff4', 'the current word is in --text-1');
-assert.strictEqual(textFills.the, '#b4b1bc', 'other words are in --text-2');
-assert.deepStrictEqual(playheadStrokes, [['#f1eff4', 2]], 'the playhead is a 2 px --text-1 line');
-assert.ok(
-  pitchLaneFills.includes('rgba(255,255,255,0.09)'),
-  `with gender coding off the pitch lane still shades the band in --band-lane: ${pitchLaneFills}`
+assert.strictEqual(textFills.the, '#a7abdd', 'a word mostly outside the band: --status-out-ink');
+assert.deepStrictEqual(
+  all.filter((m) => m.name === 'lineTo' && m.args[1] === words.y + words.h)
+    .map((m) => [m.stroke, m.width, m.args[0]]),
+  [['#f1eff4', 2, trWords._timeToX(1.5)]],
+  'the playhead is a 2 px --text-1 line down to the words lane');
+const bandFill = 'rgba(255,255,255,0.09)';
+assert.ok(all.some((m) => m.name === 'fillRect' && inPitchLane(m.args[1]) && m.fill === bandFill),
+  'the pitch lane shades the band in --band-lane');
+assert.deepStrictEqual(
+  all.filter((m) => m.name === 'fillText' && m.args[1] === 796)
+    .map((m) => [m.args[0], m.align, m.fill]),
+  [['255 Hz', 'right', '#948f9c'], ['165 Hz', 'right', '#948f9c']],
+  'the band edges are written right-aligned at the right edge in --text-3');
+assert.strictEqual(all.filter((m) => m.name === 'fillText' && m.args[0] === 'Pitch')[0].fill,
+  TL.pitch, 'the lane label takes the pitch hue');
+assert.deepStrictEqual(views[views.length - 1],
+  { zoom: 'full', view: { start: 0, end: 4 }, caption: 'Whole take, 0:04' },
+  'a take shorter than the Phrase span shows whole');
+
+// The pointer over the lanes: the readout at that time, and nothing once it leaves.
+const hovers = [];
+trWords.onHover((h) => hovers.push(h));
+trWords._setHover(trWords._timeToX(1.5));
+assert.deepStrictEqual(hovers[0].readout,
+  { time: '0:01.5', word: 'harbour', resonance: null,
+    pitch: { text: '200 Hz', status: 'inside your band', state: 'in' } });
+assert.strictEqual(hovers[0].x, trWords._timeToX(1.5));
+trWords._setHover(null);
+assert.strictEqual(hovers[1], null, 'leaving clears the readout');
+
+// The pointer at 1 s (x 200) draws a 1 px --text-2 line on the pixel grid down to the words lane,
+// beside the playhead at 1.5 s (x 300); leaving repaints without it.
+const lines = () => marks().filter((m) => m.name === 'lineTo' && m.args[1] === words.y + words.h)
+  .map((m) => [m.stroke, m.width, m.args[0]]);
+painted.length = 0;
+trWords._setHover(200);
+assert.deepStrictEqual(lines(), [['#b4b1bc', 1, 200.5], ['#f1eff4', 2, 300]],
+  'a hairline at the pointer, then the playhead');
+painted.length = 0;
+trWords._setHover(null);
+assert.deepStrictEqual(lines(), [['#f1eff4', 2, 300]], 'the pointer line goes with the pointer');
+
+// The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each is drawn
+// again over a --surface-0 patch. At 1.5 s it crosses none, and each name is drawn once.
+const labelPaints = (name) => marks()
+  .filter((m) => m.name === 'fillText' && m.args[0] === name).length;
+painted.length = 0;
+trWords.setCursorTime(0);
+assert.deepStrictEqual(
+  marks().filter((m) => m.name === 'fillRect' && m.args[0] === 0 && m.args[1] === pitchLane.y - 1)
+    .map((m) => [m.fill, m.args[2], m.args[3]]),
+  [['#141319', 32, 16]], 'a --surface-0 patch under the pitch lane name');
+assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [2, 2, 2]);
+painted.length = 0;
+trWords.setCursorTime(1.5);
+assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [1, 1, 1]);
+
+// New rows (the person stored "harbor" in place of "harbour") repaint the words lane at once.
+painted.length = 0;
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbor', 1.2, 1.9, false)] }]);
+const laneWords = marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
+  .map((m) => m.args[0]);
+assert.deepStrictEqual(laneWords, ['the', 'harbor', 'Words']);
+
+// The Cursor readout under a pointer that does not move reads the newly stored word.
+const readWords = [];
+trWords.onHover((hover) => readWords.push(hover && hover.readout.word));
+trWords._setHover(trWords._timeToX(1.5));
+trWords.setRows([{ kind: 'phrase', start: 0.5, end: 1.9, inBand: 0.5,
+  words: [word('the', 0.5, 1.0, true), word('harbour.', 1.2, 1.9, false)] }]);
+assert.deepStrictEqual(readWords, ['harbor', 'harbour.']);
+
+// A word at the lane's left edge: the lane's name gives way to it. Where two words would overlap,
+// the word being spoken is drawn and its neighbour left out, whichever comes first.
+const laneTexts = () => marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h)
+  .map((m) => m.args[0]);
+trWords.setRows([{ kind: 'phrase', start: 0.05, end: 0.9, inBand: 0.5,
+  words: [word('the', 0.05, 0.1, false), word('harbour', 0.12, 0.9, false)] }]);
+painted.length = 0;
+trWords.setCursorTime(0.5);
+assert.deepStrictEqual(laneTexts(), ['harbour'], 'the later word is spoken: the earlier gives way');
+painted.length = 0;
+trWords.setCursorTime(0.07);
+assert.deepStrictEqual(laneTexts(), ['the'], 'the earlier word is spoken: the later gives way');
+
+// A 60 s take at Full on 800 px: 13 px per second, so the words lane shows one block per phrase,
+// its bottom part in --status-in-ink for the share inside the band; the phrase being played is
+// lit; a no-words stretch is a dash labelled "No words".
+const trBlocks = renderer(800);
+const blockViews = [];
+trBlocks.onView((state) => blockViews.push(state));
+trBlocks.setData(
+  { duration: 60, pitch_contour: [[0, 200]], formant_tracks: [], word_segments: [] },
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
 );
-genderPrefs.effective = originalEffective;
+trBlocks.setRows([
+  { kind: 'phrase', start: 2, end: 12, inBand: 0.5, words: [word('one', 2, 3, false)] },
+  { kind: 'no-words', start: 14, end: 20, inBand: null, words: [] },
+  { kind: 'phrase', start: 30, end: 40, inBand: null, words: [word('two', 30, 31, false)] },
+]);
+trBlocks.setZoomMode('full');
+painted.length = 0;
+trBlocks.setCursorTime(35);
+const lane = trBlocks.tracks.words;
+const bx = (t) => trBlocks._timeToX(t);
+const inLane = (y) => y >= lane.y && y < lane.y + lane.h;
+const blocks = marks().filter((m) => m.name === 'fillRect' && inLane(m.args[1]))
+  .map((m) => [m.args[0], m.args[1] - lane.y, m.args[2], m.args[3], m.fill]);
+assert.deepStrictEqual(blocks, [
+  [bx(2), 0, bx(12) - bx(2), lane.h, '#28272f'],
+  [bx(2), lane.h / 2, bx(12) - bx(2), lane.h / 2, '#8fd0ab'],
+  [bx(14), lane.h / 2 - 1.5, bx(20) - bx(14), 3, '#948f9c'],
+  [bx(30), 0, bx(40) - bx(30), lane.h, '#28272f'],
+  [bx(30), 0, bx(40) - bx(30), lane.h, 'rgba(241,239,244,0.22)'],
+], 'phrase blocks with their in-band share, the no-words dash and the lit current phrase');
+const blockTexts = marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > lane.y - 20 && m.args[2] < lane.y + lane.h)
+  .map((m) => m.args[0]);
+assert.deepStrictEqual(blockTexts, ['No words']);
+assert.deepStrictEqual(blockViews[blockViews.length - 1].caption, 'Whole take, 1:00');
+trBlocks.setZoomMode('phrase');
+assert.deepStrictEqual(blockViews[blockViews.length - 1],
+  { zoom: 'phrase', view: { start: 29.5, end: 40.5 }, caption: 'Phrase 2, 0:30 to 0:40' },
+  'at Phrase the view fits the phrase under the playhead and the caption names it');
+trBlocks.setCursorTime(16);
+assert.deepStrictEqual(blockViews[blockViews.length - 1],
+  { zoom: 'phrase', view: { start: 13.5, end: 20.5 }, caption: 'No words, 0:14 to 0:20' },
+  'in a stretch without words the view fits it and the caption names it');
 
 console.log('OK');
 """

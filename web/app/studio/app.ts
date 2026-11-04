@@ -1,23 +1,12 @@
-import {SyncTranscript} from './transcript';
-import {AudioController} from './audio';
-import {bindTransportKeys} from './transport-keys';
-import {TimelineRenderer} from './timeline';
-import {renderTimelineHead} from './timeline-head';
+import {createPlayback} from './playback';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
 import {compare} from './compare';
-import type {CompareSide} from './types';
-import * as phraseCards from './phrase-consistency';
-import {seekTimeFromKey} from './scrub-logic';
 import * as compareLogic from './compare-logic';
-import {openRecordingMenu, recordingOf} from './reading';
-import {player} from '../components/player';
-import {clock} from '../recordings-format';
+import {recordingOf} from './reading';
 import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
 import {shell} from '../shell';
-import {analyzed, sessionModel} from './session-model';
 import {prefs} from '../prefs';
-import {genderPrefs} from '../gender-prefs';
 import {BenchmarkDashboard} from '../benchmarks';
 import {jobEvents, type JobHandlers} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
@@ -26,16 +15,18 @@ import {application, applicationMode, device} from '../application/bootstrap';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices';
 import {createReportStandIn} from './report-stand-in';
+import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
-import {confirmRuntimeDownload} from '../runtime-consent';
-import {startAnalysisWithinCap} from '../application/audio-length';
-import {lengthCapAsk} from '../length-cap-notice';
-import {retryFailedJob, uploadQueue} from '../upload-queue';
-import {isUploadableAudio} from '../application/upload-formats';
-import {bindFileIntake} from './file-intake';
+import {retryFailedJob} from '../upload-queue';
+import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
-import type {AudioArtifact} from '../application/operations';
 import {pendingDeletes} from '../pending-deletes';
+import {createSessionDeletes} from './session-deletes';
+import {showLegacyGoalNotice} from '../goal-notice';
+import {transcriptEdits} from './transcript-edits';
+import * as bands from './presented-for';
+import {runtimeUsableWithoutAsking} from '../runtime-consent';
+import type {TranscriptSource} from '../application/operations';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -43,9 +34,6 @@ function element<T extends HTMLElement>(id: string): T {
   return found as T;
 }
 let studioLoadGeneration = 0;
-// Home's callbacks: main.ts passes them in before the boot route runs.
-interface HomeHandlers {reload(): void}
-let homeHandlers: HomeHandlers = {reload() {}};
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
  * and summary together.
@@ -53,10 +41,9 @@ let homeHandlers: HomeHandlers = {reload() {}};
 
 
 const noticeSlot = element<HTMLElement>('studio-notices');
-const askAboutLength = lengthCapAsk(node => noticeSlot.prepend(node));
 const notices = studioNotices(noticeSlot, {
   retry: (jobId, name) => { void retryErroredJob(jobId, name); },
-  remove: (jobId, name) => deleteSession(jobId, {errored: true, name}),
+  remove: (jobId, name) => deletes.deferred(jobId, {errored: true, name}),
   async cancel() {
     if (!currentJobId) return;
     notices.setCancelBusy(true);
@@ -72,46 +59,30 @@ if (device) {
     // Surfaces that use the application report a storage or release failure themselves.
     error => console.warn('Runtime download status unavailable', error));
 }
-const playerHost = element<HTMLElement>('studio-player');
-const timelineContainer = element<HTMLElement>('timeline-container');
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
 
-const audio = new AudioController();
-const transport = player({
-  clock: seconds => clock(seconds) ?? '0:00',
-  keyTime: seekTimeFromKey,
-  onToggle() {
-    audio.toggle().then(playing => {
-      transport.setPlaying(playing);
-    }, err => {
-      transport.setPlaying(false);
-      notices.problem('Couldn\'t play the recording', errorMessage(err));
-    });
-  },
-  onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
-  onSeek: seekTo,
-  onReanalyze: reanalyzeOpen,
-  onMore(opener) { openRecordingMenu(opener, false); },
-  ids: true,
+const playback = createPlayback({
+  player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
+  problem: (title, detail) => notices.problem(title, detail), isActive: isAnalyzerActive,
 });
-playerHost.appendChild(transport.root);
-let currentAudioArtifact: AudioArtifact | null = null;
+const {audio, transport} = playback;
+// The browser build asks for the analyzer's download at the first edit; its notices go where the reading's do.
+const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => runtimeAgreed(), problem: notices.problem,
+  put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
+  reanalyze: () => void reanalyzeOpen(),
+});
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
-    currentAudioArtifact?.release();
-    for (const artifact of compareArtifacts) artifact.release();
+    playback.release();
+    comparison.releaseAudio();
     if ('dispose' in application && typeof application.dispose === 'function') application.dispose();
   }
 });
-const timeline = new TimelineRenderer(element<HTMLCanvasElement>('timeline-canvas'));
-const transcript = new SyncTranscript(element<HTMLElement>('transcript-card'));
 
 let currentJobId: string | null = null;
 let currentSessionId: string | null = null;
-let compareState: {aId: string; bId: string} | null = null;
-let compareArtifacts: AudioArtifact[] = [];
 let loadedResultId: string | null = null;
 let eventGeneration = 0;
 
@@ -121,10 +92,10 @@ let shownName = 'the recording';
 let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
-  const loadToken = studioLoadGeneration + 1;
-  studioLoadGeneration = loadToken;
+  const loadToken = ++studioLoadGeneration;
   if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
   let data;
+  const presented = bands.presentedNow();
   const name = studioLibrary.labelOf(sessionId) || 'this recording';
   const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(sessionId), closeSession));
   if (mainContent.classList.contains('hidden')) reportStandIn.show(readingSkeleton(name));
@@ -137,10 +108,12 @@ async function loadSession(sessionId: string) {
   if (loadToken !== studioLoadGeneration) return; // superseded
 
   currentSessionId = sessionId;
+  bands.noteOpened(presented);
+  edits.open(sessionId, data.edited_transcript);
   showRecording(data);
   const result = data.result;
   if (!result) {
-    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deleteSession(sessionId, {name})));
+    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deletes.deferred(sessionId, {name})));
     return;
   }
   reportStandIn.show(null);
@@ -149,14 +122,11 @@ async function loadSession(sessionId: string) {
   notices.done();
   await renderResultPayload(result);
   loadedResultId = sessionId;
-  transport.setReanalyze(true);
+  studio.setReanalyze(true);
 
   if (data.has_audio === false) {
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
-    transport.setReanalyze(false);
-    transport.setAudio(false);
+    playback.detach();
+    studio.setReanalyze(false);
     return;
   }
   try {
@@ -165,36 +135,29 @@ async function loadSession(sessionId: string) {
       artifact.release();
       return;
     }
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = artifact;
-    await audio.load(artifact.url);
-    transport.setAudio(true);
+    await playback.attach(artifact);
   } catch (err) {
-    transport.setAudio(false);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
 }
 
-function reanalyzeOpen() {
+async function reanalyzeOpen() {
   const sourceId = currentSessionId || loadedResultId;
-  if (sourceId) void rerunSession(sourceId);
+  const words = sourceId && await edits.settle();
+  if (sourceId && words) void rerunSession(sourceId, undefined, words);
 }
 
 // `then` replaces opening the finished result (Compare opens the pair again).
-async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
+async function rerunSession(sessionId: string, then?: (jobId: string) => void, transcriptSource?: TranscriptSource) {
   if (!await runtimeAgreed()) return;
   const name = studioLibrary.labelOf(sessionId) || shownName;
   // The reading, or the compare, stays on screen and playable while it is analyzed again.
   notices.follow(name, jobProgressText({phase: 'queued'}), {verb: 'Re-analyzing', cancellable});
-  transport.setReanalyze(false);
+  studio.setReanalyze(false);
   eventGeneration += 1;
 
   try {
-    const data = await application.rerunSession(sessionId, await collectSettingsObject());
+    const data = await application.rerunSession(sessionId, await collectSettingsObject(), transcriptSource);
 
     currentJobId = data.job_id;
     currentSessionId = null;
@@ -202,64 +165,29 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void) {
   } catch (err) {
     notices.done();
     notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
-    transport.setReanalyze(true);
+    studio.setReanalyze(true);
   }
 }
 
 function closeSession() {
+  edits.leave();
   const openId = currentSessionId;
   shownArg = null;
-  studioLoadGeneration = studioLoadGeneration + 1;
+  studioLoadGeneration += 1;
   eventGeneration += 1;
   currentJobId = null;
   currentSessionId = null;
-  audio.pause();
-  currentAudioArtifact?.release();
-  currentAudioArtifact = null;
+  playback.detach();
   notices.done();
   notices.clearReading();
   hideResults();
   showLibraryPage(true, openId);
-  if (window.location.hash.replace(/^#/, '').indexOf('studio/') === 0) {
-    window.history.replaceState(null, '', '#studio');
+  if (window.location.hash.replace(/^#/, '').indexOf('recordings/') === 0) {
+    window.history.replaceState(null, '', '#recordings');
   }
 }
 
-// The delete is deferred behind the undo bar (pending-deletes.ts), which stands
-// in the row's place; the open reading closes, and the delete is sent when the
-// bar expires. Undo brings the row back and reopens the reading.
-function deleteSession(sessionId: string, opts?: {errored?: boolean; name?: string}) {
-  const wasOpen = currentSessionId === sessionId;
-  const label = studioLibrary.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');
-  pendingDeletes.defer({
-    keys: ['session:' + sessionId],
-    label,
-    inRow: studioLibrary.undoInRow(sessionId),
-    hide() {
-      if (wasOpen) closeSession();
-      if (compare.involves(sessionId)) {
-        exitCompare();
-        closeSession();
-      }
-      studioLibrary.removeLocal(sessionId);
-      pendingDeletes.focusUndo();
-    },
-    commit: () => application.deleteSession(sessionId),
-    restore() {
-      void studioLibrary.refresh().then(() => {
-        if (wasOpen) openSession(sessionId);
-        pendingDeletes.focusRowAt(studioLibrary.rows(), studioLibrary.indexOf(sessionId));
-      });
-    },
-    committed() { studioLibrary.refresh(); },
-    failed(err) {
-      console.warn('Session delete failed:', err);
-      notices.problem('Couldn\'t delete ' + label, errorMessage(err));
-    },
-  });
-}
-
-// Try again on a failed job, through the retry path Home shares (upload-queue.ts).
+// Try again on a failed job, through the shared retry path (upload-queue.ts).
 async function retryErroredJob(jobId: string, known = 'the recording') {
   let outcome;
   const name = studioLibrary.labelOf(jobId) || known;
@@ -293,16 +221,17 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onDelete: (sessionId, opts) => deleteSession(sessionId, opts),
-    onRetry: (jobId) => retryErroredJob(jobId),
-    onRetryBatch: (jobs) => {
-      uploadQueue.tryAgain(jobs, () => runtimeAgreed()).catch((error) => {
-        notices.problem('Couldn\'t try again', errorMessage(error));
-      });
+    onOpenLatest: (sessionId) => {
+      window.history.replaceState(null, '', '#recordings/' + sessionId);
+      applyRoute('recordings', sessionId); // replaceState fires no hashchange
     },
+    onDelete: (sessionIds) => void deletes.now(sessionIds),
+    onReanalyze: (sessionId) => void rerunSession(sessionId),
+    onRetry: (jobId) => retryErroredJob(jobId),
+    onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
       const target = compareLogic.compareArg(aId, bId);
-      leaveLibrary(target.slice('studio/'.length));
+      leaveLibrary(target.slice('recordings/'.length));
       window.location.hash = target;
     },
     onUpload: () => triggerUpload(),
@@ -313,72 +242,34 @@ if (studioLibrary) {
 }
 
 
-const triggerUpload = bindFileIntake({
-  button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay'), onFiles: handleFiles,
-}).open;
+const intake = studioIntake({
+  parts: {button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay')},
+  notices, noticeSlot, cancellable, shownRoute: () => shownRoute, navigate, closeSession,
+  clearReading() { hideResults(); eventGeneration += 1; },
+  follow(jobId) { currentJobId = jobId; subscribeToJob(jobId, {generation: eventGeneration}); },
+});
+const {runtimeAgreed, open: triggerUpload} = intake;
 
-// The first analysis on a device downloads the analysis runtime, so an upload,
-// a re-run or a retry asks first. False when the user declined or the check failed.
-async function runtimeAgreed(place = (notice: HTMLElement) => { noticeSlot.prepend(notice); }) {
-  try {
-    return await confirmRuntimeDownload(place);
-  } catch (err) {
-    notices.problem('Couldn\'t check the analyzer', errorMessage(err));
-    return false;
-  }
-}
-
+const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
-  current: loadToken => loadToken === studioLoadGeneration,
-  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.labelOf(sessionId) || 'recording'})});
-
-// One audio file opens its report when it finishes. Two or more go through the upload
-// queue Home uses: each is a row in the library, and the library shows the
-// batch's summary when the last one finishes. The open report stays open.
-function handleFiles(files: File[]) {
-  const uploadable = files.filter(isUploadableAudio);
-  if (uploadable.length <= 1) { void handleFile(uploadable[0] || files[0]); return; }
-  const skipped = files.length - uploadable.length;
-  if (shownRoute !== 'analyze') navigate('analyze');
-  if (skipped) {
-    notices.warn(`${skipped} of ${files.length} files skipped`, 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.');
-  }
-  void uploadQueue.upload(uploadable, () => runtimeAgreed());
-}
-
-async function handleFile(file: File) {
-  if (!isUploadableAudio(file)) {
-    notices.warn((file?.name || 'This file') + ' can\'t be analyzed', 'Use WAV, MP3, AIFF, M4A or FLAC.');
-    return;
-  }
-
-  // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
-  if (shownRoute !== 'studio') navigate('studio');
-  if (!await runtimeAgreed()) return;
-
-  // An upload replaces the open recording, so the route drops its session first.
-  closeSession();
-  navigate('studio');
-
-  notices.follow(file.name, 'Saving the recording…', {cancellable: false});
-  hideResults();
-  eventGeneration += 1;
-
-  try {
-    const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), askAboutLength);
-    if (!data) {
-      notices.done();
-      return;
-    }
-    currentJobId = data.job_id;
-    notices.follow(file.name, jobProgressText({phase: 'queued'}), {cancellable});
-    subscribeToJob(data.job_id, { generation: eventGeneration });
-  } catch (err) {
-    notices.done();
-    notices.problem('Couldn\'t save ' + file.name, errorMessage(err));
-  }
-}
-
+  current: isCurrentLoad,
+  recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
+const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
+  newLoad: () => studioLoadGeneration += 1,
+  leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },
+  showLibrary() { hideResults(); showLibraryPage(true); },
+  close() {
+    window.history.replaceState(null, '', '#recordings');
+    applyRoute('recordings', null); // replaceState fires no hashchange
+    studioLibrary.leaveCompare();
+  },
+  rerun: (sessionId, then) => void rerunSession(sessionId, then),
+});
+const deletes = createSessionDeletes({
+  application, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
+  isOpen: (sessionId) => currentSessionId === sessionId,
+  compareInvolves: (sessionId) => compare.involves(sessionId), exitCompare: () => comparison.exit(),
+});
 
 function isEventCurrent(jobId: string, eventState: {generation: number}) {
   return currentJobId === jobId && eventState.generation === eventGeneration;
@@ -386,7 +277,7 @@ function isEventCurrent(jobId: string, eventState: {generation: number}) {
 
 function stopJobEvents() {
   currentJobId = null;
-  transport.setReanalyze(loadedResultId !== null);
+  studio.setReanalyze(loadedResultId !== null);
 }
 
 function subscribeToJob(jobId: string, eventState: {generation: number}, then: (jobId: string) => unknown = loadResults) {
@@ -402,7 +293,6 @@ function subscribeToJob(jobId: string, eventState: {generation: number}, then: (
     onDone: async () => {
       watcher?.close();
       studioLibrary.refresh();
-      homeHandlers.reload();
       if (!isEventCurrent(jobId, eventState)) return;
       stopJobEvents();
       notices.done();
@@ -436,26 +326,11 @@ function setSummaryFallbackState(message: string) {
 }
 
 export async function renderResultPayload(result: AnalysisReport) {
-  playerHost.classList.remove('hidden');
-  timelineContainer.classList.remove('hidden');
   mainContent.classList.remove('hidden');
   showLibraryPage(false);
-  if (genderPrefs) await genderPrefs.ready();
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
   const renderWarnings: string[] = [];
-
-  let timelineRendered = false;
-  try {
-    if (!result.timeline) throw new Error('No timeline data.');
-    timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {});
-    timelineRendered = true;
-  } catch (err) {
-    timelineContainer.classList.add('hidden');
-    renderWarnings.push('Timeline unavailable: ' + errorMessage(err));
-  }
-  if (timelineRendered) renderTimelineHead(element('timeline-head'), zoom => timeline.setZoomMode(zoom));
-
   try {
     studio.render(result);
     if (focusBackAfterRender) {
@@ -467,21 +342,7 @@ export async function renderResultPayload(result: AnalysisReport) {
     renderWarnings.push('Summary unavailable: ' + errorMessage(err));
   }
 
-  try {
-    transcript.setData(result.transcript);
-  } catch (err) {
-    transcript.clear();
-    renderWarnings.push('Transcript unavailable: ' + errorMessage(err));
-  }
-
-  try {
-    phraseCards.render(result);
-  } catch (err) {
-    phraseCards.clear();
-    renderWarnings.push('Phrase cards unavailable: ' + errorMessage(err));
-  }
-
-  syncTime();
+  renderWarnings.push(...playback.show(result));
 
   if (result.transcript_status && result.transcript_status.message) {
     renderWarnings.push(String(result.transcript_status.message));
@@ -493,7 +354,6 @@ export async function renderResultPayload(result: AnalysisReport) {
 function showRecording(data: Parameters<typeof recordingOf>[0]) {
   const recording = recordingOf(data);
   shownName = recording.name;
-  transport.setRecording(recording);
   studio.setRecording(recording);
 }
 
@@ -508,56 +368,21 @@ async function loadResults(jobId: string) {
     return;
   }
 
+  edits.open(jobId, null);
   showRecording(data);
   await renderResultPayload(data.result);
   loadedResultId = jobId;
-  transport.setReanalyze(true);
+  studio.setReanalyze(true);
 
   try {
-    const artifact = await application.jobAudio(jobId);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = artifact;
-    await audio.load(artifact.url);
-    transport.setAudio(true);
+    await playback.attach(await application.jobAudio(jobId));
   } catch (err) {
-    transport.setAudio(false);
-    audio.pause();
-    currentAudioArtifact?.release();
-    currentAudioArtifact = null;
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
 }
 
 
-function seekTo(time: number) {
-  audio.seek(time);
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  syncTime();
-}
-
-audio.onTimeUpdate((time) => {
-  timeline.setCursorTime(time);
-  transcript.update(time);
-  syncTime();
-});
-
-audio.onEnded(() => {
-  transport.setPlaying(false);
-  syncTime();
-});
-
-timeline.onSeek(seekTo);
-transcript.onSeek(seekTo);
-
-function syncTime() {
-  transport.setTime(audio.currentTime, audio.duration);
-}
-
-
 const analyzerView = element<HTMLElement>('analyzer-view');
-const homeCustomizeBtn = element<HTMLButtonElement>('home-customize-btn');
 
 function currentRoute() {
   return parseRoute().route;
@@ -571,37 +396,36 @@ let shownArg: string | null = null;
 function applyRoute(route: string, arg: string | null = null) {
   // #studio is the library and never shows a reading on its own (#900): arriving there closes
   // the reading an argument opened (Back) or one left open when another surface was shown.
-  const leavingReport = route === 'studio' && !arg
+  const leavingReport = route === 'recordings' && !arg
     && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
-  shownArg = route === 'studio' ? arg : null;
+  shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
-  // reloads it, so sessions added there in this tab (a backup import in
-  // Settings, a Practice save, a Home upload) appear without a page reload.
-  if (route === 'studio' && shownRoute !== null && shownRoute !== 'studio' && studioLibrary) {
+  // reloads it, so sessions added there in this tab (a backup restore in
+  // Settings, a Practice save) appear without a page reload.
+  if (route === 'recordings' && shownRoute !== null && shownRoute !== 'recordings' && studioLibrary) {
     void studioLibrary.refresh();
   }
   shownRoute = route;
+  if (route === 'recordings') showLegacyGoalNotice(dashboard, document.getElementById('studio-library'));
   Object.keys(ROUTES).forEach((name) => {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  if (homeCustomizeBtn) {
-    homeCustomizeBtn.classList.toggle('hidden', route !== 'home');
-  }
-  if (route === 'studio' && arg) {
+  if (route === 'recordings' && arg) {
     const cmp = compareLogic.parseCompareArg(arg);
     if (cmp) {
-      openCompare(cmp.aId, cmp.bId);
+      void comparison.open(cmp.aId, cmp.bId);
     } else {
-      exitCompare();
+      comparison.exit();
       if (arg !== currentSessionId) {
         loadSession(arg);
       } else {
-        studioLoadGeneration = studioLoadGeneration + 1;
+        studioLoadGeneration += 1;
+        bands.presentIfChanged(() => { if (shownArg === arg) loadSession(arg); });
       }
     }
   } else {
-    const toreDown = exitCompare();
+    const toreDown = comparison.exit();
     if (leavingReport) {
       closeSession();
     } else if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
@@ -635,99 +459,21 @@ if (prefs && typeof prefs.load === 'function') {
 }
 
 function openSession(sessionId: string) {
-  const target = 'studio/' + sessionId;
+  const target = 'recordings/' + sessionId;
   if (window.location.hash.replace(/^#/, '') === target) {
-    applyRoute('studio', sessionId); // hash unchanged — no hashchange will fire
+    applyRoute('recordings', sessionId); // hash unchanged — no hashchange will fire
   } else {
     window.location.hash = target; // triggers hashchange -> applyRoute
   }
 }
 
 
-function exitCompare() {
-  const wasActive = !!compareState || compare.isActive();
-  if (wasActive) {
-    studioLoadGeneration = studioLoadGeneration + 1;
-  }
-  compareState = null;
-  compare.clear();
-  for (const artifact of compareArtifacts) artifact.release();
-  compareArtifacts = [];
-  return wasActive;
-}
-
-async function openCompare(aId: string, bId: string) {
-  if (compareState && compareState.aId === aId && compareState.bId === bId
-    && compare.isActive()) {
-    return;
-  }
-  exitCompare();
-  const loadToken = studioLoadGeneration + 1;
-  studioLoadGeneration = loadToken;
-  currentJobId = null;
-  currentSessionId = null;
-  audio.pause();
-  hideResults();
-  if (!await reportStandIn.runtimeAgreed(loadToken, () => openCompare(aId, bId))) return;
-  compareState = { aId, bId };
-  reportStandIn.show(readingSkeleton('the comparison'));
-
-  let a;
-  let b;
-  try {
-    [a, b] = await Promise.all([application.getSession(aId), application.getSession(bId)]);
-  } catch (err) {
-    if (loadToken !== studioLoadGeneration) return; // superseded
-    compareState = null;
-    hideResults();
-    showLibraryPage(true);
-    notices.problem('Couldn\'t open the comparison', errorMessage(err));
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) return; // superseded
-  if (!analyzed(a) || !analyzed(b)) {
-    compareState = null;
-    hideResults();
-    showLibraryPage(true);
-    notices.olderComparison(recordingOf(analyzed(a) ? b : a).name);
-    return;
-  }
-  const resolved = await Promise.allSettled([a.has_audio ? application.sessionAudio(aId) : null, b.has_audio ? application.sessionAudio(bId) : null]);
-  const failed = resolved.find(result => result.status === 'rejected');
-  const artifacts = resolved.map(result => result.status === 'fulfilled' ? result.value : null);
-  if (failed) {
-    for (const artifact of artifacts) artifact?.release();
-    if (loadToken === studioLoadGeneration) {compareState = null; hideResults(); showLibraryPage(true); notices.problem('Couldn\'t load the audio', errorMessage(failed.reason));}
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) {for (const artifact of artifacts) artifact?.release(); return;}
-  compareArtifacts = artifacts.filter((artifact): artifact is AudioArtifact => artifact !== null);
-  reportStandIn.show(null);
-  const targets = b.result.targets || a.result.targets;
-  compare.render({
-    a: sessionModel(aId, a, artifacts[0]),
-    b: sessionModel(bId, b, artifacts[1]),
-    targets, margins: b.result.near_margins || a.result.near_margins,
-    onClose: () => {
-      window.history.replaceState(null, '', '#studio');
-      applyRoute('studio', null); // replaceState fires no hashchange
-      studioLibrary.focusCompare();
-    },
-    onReanalyze: id => void rerunSession(id, jobId => {
-      if (compare.isActive()) window.location.hash = compareLogic.compareArg(jobId, id === aId ? bId : aId);
-    }),
-  });
-}
-
 export const app = {
   getRealtimeConfig,
   openSession,
-  setHomeHandlers(handlers: HomeHandlers) { homeHandlers = handlers; },
 };
 
-studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, upload: triggerUpload,
-  remove() { if (currentSessionId) deleteSession(currentSessionId); },
-  reanalyze: reanalyzeOpen, canReanalyze: transport.canReanalyze});
+studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, reanalyze: reanalyzeOpen});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
 });
@@ -736,8 +482,6 @@ application.getDocsLinks().then(studio.setDocsLinks, (err) => {
 function isAnalyzerActive() {
   return !analyzerView || !analyzerView.classList.contains('hidden');
 }
-
-bindTransportKeys(isAnalyzerActive, transport.toggle, audio);
 
 
 /** Shows the library page, or with false the reading page. */
@@ -769,15 +513,12 @@ function setStudioPage(page: 'library' | 'report', sessionId: string | null = nu
 }
 
 function hideResults() {
-  playerHost.classList.add('hidden');
-  timelineContainer.classList.add('hidden');
+  playback.hide();
   mainContent.classList.add('hidden');
   loadedResultId = null;
   reportStandIn.show(null);
-  transport.setReanalyze(false);
+  studio.setReanalyze(false);
   studio.clear();
-  phraseCards.clear();
-  transcript.clear();
 }
 
 

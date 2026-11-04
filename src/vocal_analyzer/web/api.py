@@ -42,7 +42,7 @@ from vocal_analyzer.web.errors import (
     ApiErrorEnvelope,
     RaisedApiError,
 )
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES, LayoutBlock
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LayoutBlock
 from vocal_analyzer.web.preferences import (
     PreferencesConflictError,
     TargetOverride,
@@ -50,7 +50,7 @@ from vocal_analyzer.web.preferences import (
     preferences_etag,
 )
 from vocal_analyzer.web.preferences_patch import SURFACE_DISPLAY_FIELDS, persist_preferences_patch
-from vocal_analyzer.web.ui_catalog import build_ui_catalog, validate_layout
+from vocal_analyzer.web.ui_catalog import validate_layout
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -94,8 +94,8 @@ async def auth_check() -> JSONResponse:
     return JSONResponse({"ok": True})
 
 
-# Intentionally untyped response maps in #398: docs-links, evidence-status,
-# and ui/catalog have dynamic keys and would require RootModel plus nested DTOs
+# Intentionally untyped response maps in #398: docs-links and evidence-status
+# have dynamic keys and would require RootModel plus nested DTOs
 # that duplicate their builders. Preferences are also intentionally untyped:
 # their serializers conditionally omit None and empty values, which a plain
 # response model cannot preserve. See the route-local note below.
@@ -350,7 +350,7 @@ async def update_preferences(
         if patch.surface_display is not None:
             # Same surface-key gate as layout: the store would tolerantly drop
             # an unknown surface on load, but a PATCH must fail loudly.
-            unknown = sorted(set(patch.surface_display) - set(LAYOUT_SURFACES))
+            unknown = sorted(set(patch.surface_display) - set(DISPLAY_SURFACES))
             if unknown:
                 raise RaisedApiError(
                     ApiError(
@@ -410,16 +410,6 @@ async def update_preferences(
             ),
         ) from exc
     return JSONResponse(updated.to_dict(), headers={"ETag": preferences_etag(updated)})
-
-
-@router.get("/ui/catalog")
-async def get_ui_catalog() -> JSONResponse:
-    """Enumerate surfaces → legal block types / fields / caps for layout editing.
-
-    The frontend reads this to drive the "Customize" mode (add/swap/reorder) and
-    never invents ids; every layout PATCH is validated against the same catalog.
-    """
-    return JSONResponse(build_ui_catalog())
 
 
 @router.get("/profiles", response_model=ProfilesView)

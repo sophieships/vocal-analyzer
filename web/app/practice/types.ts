@@ -4,13 +4,12 @@ import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
-import type { BandReading, Range } from '../components/status-pill';
+import type { BandReading } from '../components/status-pill';
 import type { transport } from '../components/transport';
-import type { ActionCircleConfig } from '../components/action-circle';
 import type { takePlayer } from '../components/take-player';
 import type { choiceChip, runningHeader } from './practice-controls';
 import type { sessionHeader } from './session-header';
-import type { targetLine } from './target-line';
+import type { bandLine } from './band-line';
 
 export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
@@ -34,8 +33,12 @@ export interface Gauge {
   def: GaugeDefinition; view: LiveGauge;
   hz: HTMLElement; pill: HTMLElement; live: HTMLParagraphElement; root: HTMLDivElement;
   format: {numeral(value: number | null | undefined): string; unit(): string};
+  /** The pitch gauge's band line; null on resonance. */
+  bandLine: ReturnType<typeof bandLine> | null;
   _lastReadout: string; _lastReadoutMs: number;
-  updateBand(): void; renderIdle(label: string): void; render(options: GaugeOptions): void;
+  updateBand(): void; render(options: GaugeOptions): void;
+  /** No number to show: at rest, or armed once a take has started and waits for a voice. */
+  renderIdle(armed: boolean): void;
 }
 export interface PracticeState {
   ready: boolean; running: boolean; starting: boolean; cancelStartup: boolean; finishing: boolean;
@@ -47,6 +50,8 @@ export interface PracticeState {
   libraryProfile: Contracts['ExerciseLibrary']['profile'] | null; targets: Contracts['Targets'];
   resonanceUnit: string; exercise: string; exercisesById: Record<string, Exercise>; exercisesLoaded: boolean; exercisesLoading: boolean; exercisesStale: boolean; exercisesKeepPlan: boolean;
   pitchSamples: number[]; dispersionSamples: number[]; trace: Array<number | null>; resonanceTrace: Array<number | null>;
+  /** The whole take's scored pitch, one slot per packet with null for a gap, for the recap's lane. */
+  takeTrace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
   heldJobId: string | null; startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
@@ -60,32 +65,40 @@ export interface PracticeState {
     nowS?: number; onPath?: boolean};
   selfRating: number | null; practiceRecords: Contracts['PracticeRecordList']['items']; practiceRecordsFailed: boolean;
   goalProfile?: string; lastSummary?: Recap | null;
-  /** The reference profiles' pitch ranges, low to high, once loaded: the live gauge's ramp. */
-  pitchReferences: Array<Range & { label: string }> | null;
 }
+/** The Take settings sheet's sections, built once by take-settings.ts and moved into the sheet. */
+export interface TakeSettingsSections {
+  feedback: HTMLElement;
+  show: HTMLElement;
+  microphone: HTMLElement;
+  mark: HTMLElement;
+}
+
 export interface PracticeUI {
   transportBtn: HTMLButtonElement;
+  /** The transport's caption, where the take's messages show (practice.ts setStatus). */
   status: HTMLParagraphElement;
-  /** The transport: the time, the time inside the band, the start and stop circle and the level. */
+  /** The transport: the state or the time, the start and stop circle, the level and Settings. */
   transport: ReturnType<typeof transport>;
   /** The Running header's content: the exercise and the feedback chip. */
   runningHeader: ReturnType<typeof runningHeader>;
   feedbackChip: ReturnType<typeof choiceChip>;
-  metricChip: ReturnType<typeof choiceChip>;
-  /** The phone tab bar's circle on Practice: Start, or Try again. */
-  startCircle: ActionCircleConfig;
+  /** Take settings' sections, built once and adopted by the sheet on each open. */
+  takeSettings: TakeSettingsSections;
+  /** Take settings' Show choice: Pitch, Resonance or Both. */
+  gaugeChoice: HTMLElement;
+  /** The line under the Feedback choice for the chosen mode, and the locked chip a stage forcing Blind shows in its place. */
+  feedbackNote: HTMLParagraphElement;
+  feedbackLock: HTMLElement;
   /** The top of the content column, where the take's interruption notices go. */
   noticeSlot: HTMLDivElement;
-  targetLine: ReturnType<typeof targetLine>;
   exercisePicker: HTMLDivElement;
-  /** The status line and the sequence controls under the gauge. */
+  /** The sequence controls under the gauge. */
   takeRow: HTMLDivElement;
   /** Glance's caption above the dimmed gauge. */
   glanceCaption: HTMLParagraphElement;
   /** Glance's "Hold to peek" button. */
   peekButton: HTMLButtonElement;
-  /** The honesty line under the gauge on Idle while the reference ranges draw. */
-  referenceNote: HTMLParagraphElement;
   listenForLabel: HTMLParagraphElement;
   listenFor: HTMLParagraphElement;
   /** Says that Practice keeps its takes in memory because the browser blocks site storage. */
@@ -105,7 +118,6 @@ export interface PracticeUI {
   blindCard: HTMLDivElement;
   cueText: HTMLParagraphElement;
   cueCard: HTMLDivElement;
-  gaugeControls: HTMLElement;
   gaugePanel: HTMLDivElement;
   savedNoteText: HTMLSpanElement;
   savedNote: HTMLParagraphElement;
@@ -121,9 +133,10 @@ export interface PracticeUI {
   /** The active stage's kind and length under the picker's title: "Drill, 2 min". */
   stageCaption: HTMLParagraphElement;
   sessionContext: HTMLParagraphElement;
-  /** The recap's first line: "Pitch Glide take, 1:24". */
+  /** The blocks under the stage: the session context and the exercise modules' blocks. */
+  extras: HTMLDivElement;
+  /** The recap's first line on a phone: "Pitch Glide take, 1:24". */
   summaryHeadline: HTMLParagraphElement;
-  recapIntro: HTMLDivElement;
   recapPlayer: ReturnType<typeof takePlayer>;
   ratingBlock: HTMLDivElement;
   recapScales: HTMLDivElement;
@@ -141,6 +154,8 @@ export interface PracticeUI {
   recapHeadline: HTMLDivElement;
   recapNumbers: HTMLDivElement;
   recapAfterNumbers: HTMLDivElement;
+  /** Pitch through the take, at the end of the numbers. */
+  recapLane: HTMLDivElement;
   recapDecision: HTMLDivElement;
   main: HTMLElement;
   feedbackButtons: Record<string, HTMLButtonElement>;

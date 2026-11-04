@@ -37,13 +37,14 @@ from vocal_analyzer.web.dto.profile import ProfilesView
 from vocal_analyzer.web.dto.reference import ReferenceList, ReferenceView
 from vocal_analyzer.web.dto.similarity_trajectory import SimilarityTrajectoryView
 from vocal_analyzer.web.dto.take_context import RecordId, TakeContextView
-from vocal_analyzer.web.layout_types import LAYOUT_SURFACES
+from vocal_analyzer.web.layout_types import DISPLAY_SURFACES, LAYOUT_SURFACES
 from vocal_analyzer.web.preferences import (
     CHANT_LEVEL_MAX,
     CHANT_LEVEL_MIN,
     SCHEMA_VERSION,
     Preferences,
 )
+from vocal_analyzer.web.transcript_api import TranscriptEdit
 from vocal_analyzer.web.ui_catalog import SurfaceCatalog
 
 
@@ -153,9 +154,9 @@ def build_schema() -> dict:
     model("Preferences", Preferences)
     definitions["Preferences"]["properties"]["schema_version"] = {"const": SCHEMA_VERSION}
     definitions["Preferences"]["required"] = ["schema_version"]
-    for section in ("layout", "surface_display"):
+    for section, surfaces in (("layout", LAYOUT_SURFACES), ("surface_display", DISPLAY_SURFACES)):
         definitions["Preferences"]["properties"][section]["propertyNames"] = {
-            "enum": list(LAYOUT_SURFACES)
+            "enum": list(surfaces)
         }
     definitions["SurfaceDisplayPrefs"]["properties"]["chant_level"] |= {
         "minimum": CHANT_LEVEL_MIN,
@@ -199,6 +200,9 @@ def build_schema() -> dict:
                 })},
             }),
             "rerun_of": string,
+            # Present only on a report analysed with the person's edited transcript.
+            "transcript_source": {"const": "edited"},
+            "edited_word_count": {"type": "integer", "minimum": 0},
         },
         [
             "method_versions", "analysis_settings", "input_sha256",
@@ -283,16 +287,36 @@ def build_schema() -> dict:
         },
         ["id", "status"],
     )
-    definitions["Session"] = obj(
+    # models/edited_transcript.py: the person's words, timed against Whisper's.
+    word = {"text": string, "start": number, "end": number}
+    definitions["EditedTranscript"] = obj(
         {
-            "id": string,
-            "label": nullable(string),
-            "filename": nullable(string),
-            "timestamp": string,
-            # Null for an entry saved without an analysis.
-            "result": nullable(report_ref),
-            "has_audio": boolean,
+            "schema": {"const": 1},
+            "edited_at": string,
+            "whisper_words": array(
+                obj(
+                    {**word, "probability": {"type": "number", "minimum": 0, "maximum": 1}},
+                    list(word),
+                )
+            ),
+            "words": array(obj({**word, "changed": boolean})),
+            "consumed_by": nullable(
+                obj({"method_version": string, "job_id": string, "at": string})
+            ),
         }
+    )
+    session_fields = {
+        "id": string,
+        "label": nullable(string),
+        "filename": nullable(string),
+        "timestamp": string,
+        # Null for an entry saved without an analysis.
+        "result": nullable(report_ref),
+        "has_audio": boolean,
+    }
+    definitions["Session"] = obj(
+        {**session_fields, "edited_transcript": nullable({"$ref": "#/$defs/EditedTranscript"})},
+        list(session_fields),
     )
     definitions["SessionSummary"] = obj(
         {
@@ -348,10 +372,13 @@ def build_schema() -> dict:
         "generation": {"type": "integer", "minimum": 0},
     }
 
+    model("TranscriptEdit", TranscriptEdit)
     definitions.update(worker_definitions(
         obj, array, nullable,
         artifact=artifact, envelope=envelope, report_ref=report_ref, settings=settings,
         sha256=sha256, string=string, number=number,
+        edited_transcript={"$ref": "#/$defs/EditedTranscript"},
+        typed_words=definitions["TranscriptEdit"]["properties"]["words"],
     ))
     definitions["SessionArchive"] = obj(
         {
@@ -398,6 +425,7 @@ def build_schema() -> dict:
                 "OperationError",
                 "Job",
                 "Session",
+                "EditedTranscript",
                 "SessionList",
                 "Catalog",
                 "WorkerRequest",

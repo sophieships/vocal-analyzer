@@ -1,7 +1,6 @@
 import * as L from './settings-logic';
 import { el } from './shared/dom-helpers';
 import { prefs } from './prefs';
-import { genderPrefs } from './gender-prefs';
 import { application } from './application/bootstrap';
 import { accessKeyRow, loadAuthStatus } from './settings-access-key';
 import { buildReferencesSection, refreshReferences } from './settings-references';
@@ -24,6 +23,7 @@ import { select } from './components/select';
 import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
+import { parseRoute } from './studio/routes';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -166,10 +166,10 @@ function build() {
   ui.authKeyInput = accessKey.input;
   ui.authStatus = accessKey.status;
 
-  // An import can add preferences and settings. Reading them again applies them on every
-  // surface and redraws this page from them.
+  // A restore and its undo replace preferences and settings. Reading them again applies them on
+  // every surface and redraws this page from them.
   const device = buildDeviceSections(function () {
-    return Promise.all([prefs.reload(), genderPrefs.reloadGlobal()]).then(load);
+    return prefs.reload().then(load);
   }, refreshSummaries);
 
   const section = (id: string, title: string, content: Node[], build?: 'native' | 'browser') => {
@@ -182,7 +182,7 @@ function build() {
     section("display", "Display", buildDisplaySection(refreshSummaries)),
     section("analysis", "Analysis defaults", [
       el("p", { class: "va-caption", text:
-        "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
+        "Used by every new analysis and re-analysis from Recordings and Practice. "
         + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
       settingRow("Pitch range",
         "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
@@ -206,7 +206,7 @@ function build() {
     section("layout", "Layout and setup", [
       buildReminderSection(),
       settingRow("Per-surface panel layout",
-        "Home, Studio, and Practice each remember their own panel order, hidden panels, and added blocks. Use Customize on a surface to rearrange panels.",
+        "Practice remembers which live gauges it shows. Reset puts it back to the standard gauges.",
         button({ label: "Reset all layouts", kind: "secondary", dense: true, onPress: resetLayouts }), status.layouts.root),
     ]),
   ];
@@ -228,7 +228,7 @@ function refreshSummaries() {
   const online = navigator.onLine;
   const shown = deviceState();
   const labels = { formant_mode: optionLabel(FORMANT_MODES)(state.analysis.formant_mode), sibilant_method: optionLabel(SIBILANT_METHODS)(state.analysis.sibilant_method) };
-  rows.display.setSummary(S.displaySummary(display.coding, display.pages, display.resonanceUnit));
+  rows.display.setSummary(S.displaySummary(display.resonanceUnit));
   rows.analysis.setSummary(S.analysisSummary(state.analysis, analysisDefaults({}), key => labels[key]));
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
   rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
@@ -252,7 +252,7 @@ function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
 
 function resetLayouts() {
   status.layouts.saving();
-  prefs.patch({ layout: { home: [], studio: [], practice: [] } }).then(function () {
+  prefs.patch({ layout: { practice: [] } }).then(function () {
     status.layouts.saved();
     refreshSummaries();
   }).catch(function (err) {
@@ -326,7 +326,7 @@ function load() {
       console.warn("Settings: /config capabilities is malformed; treating every backend as available.");
     }
     state.capabilities = cfg.capabilities || null;
-    loadDisplay(cfg.show_classification !== false, pr);
+    loadDisplay(pr);
     populateOptions(ui.whisperModelSelect, state.supportedWhisperModels);
     // Word-gated needs transcription: the browser build has none, and an installed app
     // may lack every Whisper backend. A saved Word-gated default stays selectable.
@@ -342,10 +342,9 @@ function load() {
     if (state.environment === "http") {
       loadAuthStatus(ui.authKeyInput, ui.authStatus).then(required => { state.authRequired = required; refreshSummaries(); });
     }
-    const display = displayState();
     return Promise.all([deviceLoaded, loadProfileSection({
       profiles: prof.profiles || [], profileKey: cfg.goal_profile || PROFILE_FALLBACK, chosen: cfg.goal_profile_chosen,
-      overrides: pr.target_overrides || {}, coding: display.coding, homeCoding: display.homeCoding, resonanceUnit: display.resonanceUnit,
+      overrides: pr.target_overrides || {}, resonanceUnit: displayState().resonanceUnit,
     })]);
   }).catch(function (err) {
     console.warn("Settings load failed", err);
@@ -359,7 +358,7 @@ function activate() {
   const main = view.querySelector("main")!;
   load().then(function () { ui.outline.remove(); main.hidden = false; });
 }
-function isActive() { return (window.location.hash || "").replace(/^#/, "") === "settings"; }
+function isActive() { return parseRoute().route === "settings"; }
 window.addEventListener("hashchange", function () { if (isActive()) activate(); });
 if (isActive()) activate();
 

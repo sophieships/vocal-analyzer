@@ -1,9 +1,10 @@
 /*
- * A Studio reading at #studio/<id> (docs/design/redesign/STUDIO.md, Reading), built by
- * web/app/studio/reading.ts and studio.ts: the title row, the headline, the provenance, the three
- * hero band-scales, the Reference ranges switch and the "Everything measured" card with the
- * families it opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky
- * 330 px rail with a 24 px gap and a 766 px reading; below that the reading is its own page.
+ * A Studio reading at #recordings/<id> (docs/design/redesign/STUDIO.md, Reading), built by
+ * web/app/studio/reading.ts and studio.ts: the head with its actions, the headline, the
+ * provenance, the three hero band-scales and the "Everything measured" card with the families it
+ * opens. Desktop (1024 px and up) keeps the library beside the reading as a sticky 330 px rail
+ * with a 40 px gap, and the reading takes the rest of the width; below that the reading is its
+ * own page.
  */
 @layer components {
   .va-reading {
@@ -13,13 +14,40 @@
     color: var(--text-1);
     font-family: var(--va-font-sans);
   }
-  .va-reading__title {
-    font: 600 16px/1.4 var(--va-font-sans);
+  /* The head: the name with the date and the length beside it, and the actions at the end. */
+  .va-reading__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3) var(--space-4);
   }
-  .va-reading__sep,
+  .va-reading__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+    font: 600 28px/1.2 var(--va-font-sans);
+  }
   .va-reading__when {
+    display: inline-flex;
+    gap: var(--space-3);
     color: var(--text-2);
-    font-weight: 400;
+    font: var(--text-body);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-reading__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .va-reading__actions .va-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .va-reading__end {
+    display: none;
   }
   .va-reading__headline {
     font: var(--text-section);
@@ -31,10 +59,6 @@
   .va-reading__heroes {
     display: grid;
     gap: var(--space-4);
-  }
-  .va-reading__references {
-    display: grid;
-    gap: var(--space-2);
   }
   .va-reading__quality {
     color: var(--text-2);
@@ -76,9 +100,8 @@
   /* Phone (#900 item 7, STUDIO.md "Phone reading"): the name is in the header, so the title row
      shows the date as a caption, straight under the header. The date, the headline, the
      provenance and the three hero rows stand 8 px apart, so all three scales end above the docked
-     player; the Reference ranges switch and the quality notes stand 16 px. A hero scale draws the
-     Standing geometry in its 48 px track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge
-     numbers; the reference words are in the honesty line, not under the scale. */
+     player; the quality notes stand 16 px. A hero scale draws the Standing geometry in its 48 px
+     track (DESIGN-COMPONENTS.md §4) with the hero's 14 px edge numbers. */
   @media (max-width: 639px) {
     .va-reading {
       gap: var(--space-2);
@@ -87,23 +110,33 @@
     .va-reading__heroes {
       gap: var(--space-2);
     }
-    .va-reading__references,
     .va-reading__quality {
       margin-top: var(--space-2);
     }
+    /* The name at 22 px, with the date and the length on their own line under it. */
+    .va-reading__head {
+      padding-top: var(--space-2);
+    }
     .va-reading__title {
-      font: var(--text-caption);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-1);
+      font: 600 22px/1.2 var(--va-font-sans);
     }
-    .va-reading__name {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-    .va-reading__sep {
+    /* The actions sit at the end of the page, stacked, each the row's full width. */
+    .va-reading__actions[data-place="head"] {
       display: none;
+    }
+    .va-reading__end:not(:empty) {
+      display: block;
+      padding: var(--space-6) 0 var(--space-4);
+    }
+    .va-reading__actions[data-place="end"] {
+      flex-direction: column;
+    }
+    .va-reading__actions[data-place="end"] .va-btn {
+      width: 100%;
+      justify-content: center;
     }
     .va-reading .va-band-scale[data-size="hero"] {
       --bs-h: var(--bs-standing-h);
@@ -111,7 +144,6 @@
       --bs-band: var(--bs-standing-band);
       --bs-dot: var(--bs-standing-dot);
       --bs-ring: var(--bs-standing-ring);
-      --bs-ref: var(--bs-standing-ref);
     }
     .va-reading .va-band-scale[data-size="hero"] .bs-head {
       row-gap: var(--space-0-5);
@@ -123,10 +155,6 @@
        is that line, the 14 px numbers at the scale's 1.3 line height. */
     .va-reading .va-band-scale[data-size="hero"] .bs-track {
       margin-bottom: calc(var(--bs-band) / 2 + var(--space-0-5) + 1.4em - var(--bs-h) / 2);
-    }
-    .va-reading .va-band-scale[data-size="hero"] .bs-ref {
-      padding-top: 0;
-      font-size: 0;
     }
   }
 
@@ -176,10 +204,10 @@
   @media (min-width: 1024px) {
     #analyzer-view .dashboard[data-studio-page="report"] {
       display: grid;
-      grid-template-columns: 330px minmax(0, 766px);
-      justify-content: center;
+      grid-template-columns: 330px minmax(0, 1fr);
       align-items: start;
-      column-gap: var(--space-6);
+      column-gap: var(--space-10);
+      max-width: none;
     }
     #analyzer-view .dashboard[data-studio-page="report"] .va-studio-notices {
       grid-area: 1 / 2;

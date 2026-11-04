@@ -4,7 +4,6 @@
  */
 import { application } from '../application/bootstrap';
 import * as L from '../practice-logic';
-import { clock } from '../recordings-format';
 import * as SP from '../session-plan-logic';
 import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
@@ -15,11 +14,13 @@ import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { persistExposure, resetTransport, showRecap, syncTransport } from './transport';
+import { takeLine } from './transport-status';
 import type { Exercise, PracticeState, Recap } from './types';
 
 // A take that ended without Stop shows its interruption before the recap; one that heard no
-// voice ends without a recap. `status` is the status line's message once the take has ended.
-export async function finishSession(surface: PracticeSurface, interruption?: TakeInterruption, status = "Stopped.") {
+// voice ends without a recap. `status` is a message for the status line once the take has ended,
+// in place of the recap's "Not saved yet.".
+export async function finishSession(surface: PracticeSurface, interruption?: TakeInterruption, status = "") {
   const { state, run } = surface;
   run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), surface.fading.forcedFeedback()) || "guide";
   state.finishing = true;
@@ -141,7 +142,7 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
 function fillRecap(surface: PracticeSurface, recap: Recap, takeExercise: Exercise | null, durationS: number,
   stageKind: ReturnType<typeof activeStageKind>) {
   const { state, ui } = surface;
-  ui.summaryHeadline.textContent = (recap.exerciseTitle ?? "Free practice") + " take, " + (clock(durationS) ?? "0:00");
+  ui.summaryHeadline.textContent = takeLine(recap);
   surface.decision.resetRatingGate(recapNumbers(ui, state, recap, takeExercise || null, takeLoadFailed(state), durationS, takeBands(state)));
   var quality = L.takeQuality({
     durationS: durationS,

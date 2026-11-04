@@ -2,9 +2,8 @@
 
 The pure helpers live in studio-logic.ts and are node-tested in
 test_studio_logic_js.py. These tests render a take under jsdom and read the
-reading's headline, hero scales and provenance, drive the Reference ranges
-switch (a real dispatched click), the "Everything measured" card, the .reveal
-entrance settling, and the resonance-unit preference.
+reading's headline, hero scales and provenance, drive the "Everything measured"
+card, the .reveal entrance settling, and the resonance-unit preference.
 """
 
 from __future__ import annotations
@@ -102,9 +101,9 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
     The take is 200 Hz against 165-255 Hz, 1315 Hz against 1175-1300 Hz (15 Hz over, within the
     1-semitone near margin) and 2.0 ST against 3.0-6.0 ST (1 ST under, past the 0.5 ST margin).
     """
-    on = studio_runs["reading"]["viewOn"]
+    on = studio_runs["reading"]["view"]
 
-    assert on["title"] == "Harbour reading · 15 Oct, 0:24"
+    assert on["title"] == "Harbour reading 15 Oct 0:24"
     assert on["headline"] == (
         "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over; "
         "your expressiveness sat 1 ST under your band."
@@ -119,39 +118,8 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
         "Explain Formant dispersion",
         "Explain Expressiveness",
     ]
+    assert on["provenance"] == "Bands from your reference profile. Edit bands"
     assert on["editBands"] == "#settings"
-
-
-def test_reference_ranges_switch_writes_the_studio_override_and_hides_the_overlay(
-    studio_runs: dict,
-) -> None:
-    """With gender coding on, the provenance names the profile, pitch and resonance carry the
-    masculine / androgynous / feminine underlay and the caption explains it. Turning the switch
-    off writes Studio's override; the re-render names no profile, draws no underlay, drops the
-    caption and keeps the focus on the switch. The headline and the user's bands stay."""
-    out = studio_runs["reading"]
-    on, off = out["viewOn"], out["viewOff"]
-
-    assert on["provenance"] == "Bands from your feminine reference profile. Edit bands"
-    assert on["switchChecked"] == "true"
-    assert [h["underlay"] for h in on["heroes"]] == [
-        ["masculine", "androgynous", "feminine"],
-        ["masculine", "androgynous", "feminine"],
-        [],
-    ]
-    assert on["caption"] == (
-        "Reference ranges, shaded light to dark: masculine, androgynous, feminine. "
-        "An overlay you turned on, not a verdict."
-    )
-
-    assert out["calls"] == [["studio", "off"]]
-    assert off["provenance"] == "Bands from your reference profile. Edit bands"
-    assert off["switchChecked"] == "false"
-    assert [h["underlay"] for h in off["heroes"]] == [[], [], []]
-    assert off["caption"] is None
-    assert off["headline"] == on["headline"]
-    assert [h["edges"] for h in off["heroes"]] == [h["edges"] for h in on["heroes"]]
-    assert out["focusKept"] is True
 
 
 def test_low_confidence_metric_reads_about_with_a_hollow_dot_and_its_reason(
@@ -215,7 +183,7 @@ def test_resonance_unit_pref_flips_the_headline_and_guards_the_rerender(
     1200 Hz shows as 14.6 cm under vtl_cm. A live unit flip (a Settings display
     change, delivered via the shared prefs notification) re-renders the take
     so the headline swaps to 1200 Hz — but the lastResonanceUnit guard must
-    stop the SAME shared notification (fired for unrelated prefs / gender flips)
+    stop the SAME shared notification (fired for unrelated prefs)
     from looping or double-rendering: a same-unit notify leaves the rendered
     subtree untouched.
     """

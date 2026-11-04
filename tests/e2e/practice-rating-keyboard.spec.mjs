@@ -23,7 +23,7 @@ async function stopATake(page) {
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
-  const listening = page.getByText('Listening…');
+  const listening = page.getByRole('button', { name: 'Stop', exact: true });
   await startAfterRuntimeDownload(page, listening);
   await expect(listening).toBeVisible();
   // A take shorter than one second of audio is not kept.
@@ -60,7 +60,6 @@ const readValues = (values, names) => values.filter(value => names.some(name => 
 
 // The recap's numbers, which are in the page only once the take is rated or the rating skipped.
 const numbers = page => page.locator('.va-recap__numbers');
-const earLine = page => page.locator('.va-recap__ear-text');
 
 // Each rating radio's name; the end radios carry the scale's end words.
 const ratingName = n => ({ 1: '1 of 5, Far from it', 5: '5 of 5, Very close' })[n] ?? `${n} of 5`;
@@ -131,8 +130,10 @@ test('arrow keys move the rating through all five with a visible focus ring, sho
     expect(ring, `focus ring on rating ${n}`).toEqual({ style: 'solid', width: '2px' });
   }
   await page.keyboard.press('Tab');
-  await expect(earLine(page)).toHaveText(/^Your ear: 5 of 5\./);
   await expect(numbers(page)).toBeVisible();
+  // The Rating stays with the choice, which takes the focus back from Skip, gone with the reveal.
+  await expect(group.getByRole('radio', { name: ratingName(5), exact: true })).toBeChecked();
+  await expect(group.getByRole('radio', { name: ratingName(5), exact: true })).toBeFocused();
 });
 
 // The scale's end words are drawn under the options, outside the radios, so the end radios carry
@@ -148,7 +149,7 @@ test('the first and last ratings are named with the ends of the scale', async ({
 
 for (const action of ['Enter on a rating', 'Skip to the numbers']) test(`${action} shows the numbers, and only then are they in the page and read`, async ({ page, browserName }) => {
   const group = await stopATake(page);
-  await expect(page.getByText(/ take, \d+:\d\d$/)).toBeVisible();
+  await expect(page.getByText(/ take, \d+:\d\d$/).filter({ visible: true })).toBeVisible();
   expect(await takeValues(page)).toEqual([]);
   await tabIntoRating(page, group);
   if (action === 'Enter on a rating') {
@@ -161,9 +162,9 @@ for (const action of ['Enter on a rating', 'Skip to the numbers']) test(`${actio
     await expect(skip).toBeFocused();
     await page.keyboard.press('Enter');
   }
-  await expect(earLine(page)).toBeFocused();
-  await expect(earLine(page)).toHaveText(action === 'Skip to the numbers' ? 'You skipped the rating.' : /^Your ear: 2 of 5\./);
-  await expect(group).toHaveCount(0);
+  // A rating keeps the focus on the choice; Skip, gone with the reveal, hands it to the numbers.
+  await expect(action === 'Skip to the numbers' ? numbers(page) : group.getByRole('radio', { name: ratingName(2), exact: true })).toBeFocused();
+  await expect(group).toBeVisible();
   await expect(page.getByText('Time in your band', { exact: true })).toBeVisible();
   const values = await takeValues(page);
   expect(values.length).toBeGreaterThan(0);

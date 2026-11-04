@@ -73,44 +73,44 @@ def test_patch_preferences_persists_surface_display_override(client, tmp_path, m
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     resp = client.patch(
         "/api/v1/preferences",
-        json={"surface_display": {"studio": {"gender_coding": "off"}}},
+        json={"surface_display": {"practice": {"feedback_mode": "blind"}}},
     )
     assert resp.status_code == 200
-    assert resp.json()["surface_display"]["studio"]["gender_coding"] == "off"
-    assert load_preferences(path).surface_display["studio"].gender_coding == "off"
+    assert resp.json()["surface_display"]["practice"]["feedback_mode"] == "blind"
+    assert load_preferences(path).surface_display["practice"].feedback_mode == "blind"
 
 
 def test_patch_preferences_surface_display_merges_per_field(client, tmp_path, monkeypatch):
     """A PATCH that names one surface_display field must not reset the others:
-    gender-coding writes (gender-prefs.ts) and feedback-mode writes
-    (practice.ts) are independent controls that share the storage object."""
+    chant-level writes and feedback-mode writes are independent controls that
+    share the storage object."""
 
     path = tmp_path / "preferences.json"
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     # Seed both fields on the practice surface.
     client.patch(
         "/api/v1/preferences",
-        json={"surface_display": {"practice": {"gender_coding": "on", "feedback_mode": "blind"}}},
+        json={"surface_display": {"practice": {"chant_level": 3, "feedback_mode": "blind"}}},
     )
-    # A gender-coding-only patch keeps the stored feedback_mode…
+    # A chant-level-only patch keeps the stored feedback_mode…
     resp = client.patch(
         "/api/v1/preferences",
-        json={"surface_display": {"practice": {"gender_coding": "inherit"}}},
+        json={"surface_display": {"practice": {"chant_level": 2}}},
     )
     assert resp.status_code == 200
     practice = resp.json()["surface_display"]["practice"]
-    assert practice["gender_coding"] == "inherit"
+    assert practice["chant_level"] == 2
     assert practice["feedback_mode"] == "blind"
-    # …and a feedback-mode-only patch keeps the stored gender_coding.
+    # …and a feedback-mode-only patch keeps the stored chant_level.
     resp = client.patch(
         "/api/v1/preferences",
         json={"surface_display": {"practice": {"feedback_mode": "glance"}}},
     )
     practice = resp.json()["surface_display"]["practice"]
-    assert practice["gender_coding"] == "inherit"
+    assert practice["chant_level"] == 2
     assert practice["feedback_mode"] == "glance"
     stored = load_preferences(path).surface_display["practice"]
-    assert stored.gender_coding == "inherit"
+    assert stored.chant_level == 2
     assert stored.feedback_mode == "glance"
 
 
@@ -119,19 +119,11 @@ def test_patch_preferences_clears_surface_display_with_null(client, tmp_path, mo
     monkeypatch.setattr("vocal_analyzer.web.preferences.get_preferences_path", lambda: path)
     client.patch(
         "/api/v1/preferences",
-        json={"surface_display": {"home": {"gender_coding": "on"}}},
+        json={"surface_display": {"home": {"tour_seen": True}}},
     )
     resp = client.patch("/api/v1/preferences", json={"surface_display": {"home": None}})
     assert resp.status_code == 200
     assert "home" not in resp.json()["surface_display"]
-
-
-def test_ui_catalog_endpoint_lists_surfaces(client):
-    resp = client.get("/api/v1/ui/catalog")
-    assert resp.status_code == 200
-    body = resp.json()
-    assert {s["surface"] for s in body["surfaces"]} == {"home", "studio", "practice"}
-    assert any(f["key"] == "formant_dispersion" for f in body["fields"])
 
 
 def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
@@ -143,15 +135,15 @@ def test_patch_preferences_accepts_legal_layout(client, tmp_path, monkeypatch):
         "/api/v1/preferences",
         json={
             "layout": {
-                "studio": [
-                    {"id": "transcript", "type": "transcript"},
-                    {"id": "bay", "type": "patch_bay", "fields": ["formant_dispersion"]},
+                "practice": [
+                    {"id": "summary", "type": "summary"},
+                    {"id": "ring", "type": "ring", "fields": ["formant_dispersion"]},
                 ]
             }
         },
     )
     assert resp.status_code == 200
-    assert resp.json()["layout"]["studio"][1]["type"] == "patch_bay"
+    assert resp.json()["layout"]["practice"][1]["type"] == "ring"
 
 
 def test_patch_preferences_persists_display(client, tmp_path, monkeypatch):

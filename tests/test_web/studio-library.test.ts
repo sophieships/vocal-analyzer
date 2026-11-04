@@ -5,7 +5,8 @@ import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import '../web_golden/worker-url.mjs';
 import { createBrowserApplication } from '../../web/app/application/browser';
-import { comparePair, groupByWeek, latestLink, matchesSearch, passesFilter, rowCaption } from '../../web/app/studio/studio-library-logic';
+import { captionPieces, comparePair, deletePrompt, groupByWeek, latestId, matchesSearch, passesFilter, sharedDays } from '../../web/app/studio/studio-library-logic';
+import { timeLabel } from '../../web/app/recordings-format';
 import { validate } from '../../web/app/application/contracts';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import type { ApplicationOperations } from '../../web/app/application/operations';
@@ -15,7 +16,7 @@ import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
-const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#studio' });
+const { window } = new JSDOM('<body><div id="studio-library"></div></body>', { url: 'https://app.test/#recordings' });
 Object.assign(globalThis, { window, document: window.document });
 // The application and the library read the page when they load, so they load after it exists.
 const page = async () => ({
@@ -139,16 +140,16 @@ test('an analysis that fails in another tab shows as a Couldn\'t finish row, and
 
 // Week headings: local dates, so the tests read the same in every time zone.
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12).getTime();
-const headings = (groups: Array<{ name: string; range: string; items: number[] }>) => groups.map(g => [g.name + ' ' + g.range, g.items.length]);
+const headings = (groups: Array<{ name: string; range: string; items: number[] }>) => groups.map(g => [[g.name, g.range].filter(Boolean).join(' '), g.items.length]);
 
-test('weeks start on Monday, and a week across a month boundary names both months', () => {
+test('weeks start on Monday, a week across a month boundary names both months, and older months are named alone', () => {
   const now = new Date(2026, 10, 4, 9); // Wednesday 4 Nov 2026
   const times = [at(2026, 11, 2), at(2026, 11, 1), at(2026, 10, 26), at(2026, 10, 25), at(2026, 10, 3), at(2026, 9, 30)];
   assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
     ['This week 2–8 Nov', 1],
     ['Last week 26 Oct–1 Nov', 2],
-    ['Earlier October', 2],
-    ['Earlier September', 1],
+    ['October', 2],
+    ['September', 1],
   ]);
 });
 
@@ -158,8 +159,8 @@ test('across a year boundary the weeks cross into the new year and older months 
   assert.deepEqual(headings(groupByWeek(times, t => t, now)), [
     ['This week 28 Dec–3 Jan', 2],
     ['Last week 21–27 Dec', 1],
-    ['Earlier December 2026', 1],
-    ['Earlier November 2026', 1],
+    ['December 2026', 1],
+    ['November 2026', 1],
   ]);
 });
 
@@ -184,36 +185,58 @@ test('name search matches labels and filenames in any case, and an empty search 
   assert.equal(matchesSearch({ filename: 'realtime-session.wav' }, 'live'), true);
 });
 
-test('the Latest link opens the newest recording whatever order the list came in', () => {
+test('the desktop list opens the newest recording whatever order the list came in', () => {
   const sessions = [
     { id: 'older', label: 'Intonation Arc', timestamp: new Date(2026, 9, 8, 12).toISOString() },
     { id: 'newest', label: 'Harbour reading', timestamp: new Date(2026, 9, 15, 12).toISOString() },
     { id: 'middle', filename: 'reading-week-6.wav', timestamp: new Date(2026, 9, 12, 12).toISOString() },
   ];
-  const link = latestLink(sessions);
-  assert.equal(link!.href, '#studio/newest');
-  assert.match(link!.text, /^Latest: Harbour reading, 15 Oct/);
-  assert.equal(latestLink([]), null);
+  assert.equal(latestId(sessions), 'newest');
+  assert.equal(latestId([]), null);
 });
 
-test('a row caption is a sentence, and Compare names the two picks older first', () => {
+test('a row caption is date and length, with the time of day only when another recording shares the day', () => {
   const take = { timestamp: new Date(2026, 9, 14, 12).toISOString(), duration_seconds: 65 };
-  assert.match(rowCaption(take, true), /^14 Oct( 2026)?, 1:05, practice take$/);
-  assert.match(rowCaption(take, false), /^14 Oct( 2026)?, 1:05$/);
+  assert.deepEqual(captionPieces(take, false), ['14 Oct', '1:05']);
+  assert.deepEqual(captionPieces(take, true), ['14 Oct', '12:00 pm', '1:05']);
+  assert.deepEqual(captionPieces({ timestamp: new Date(2026, 9, 14, 0, 7).toISOString() }, true), ['14 Oct', '12:07 am']);
+  assert.equal(timeLabel(new Date(2026, 9, 14, 19, 42).toISOString()), '7:42 pm');
+  const shared = sharedDays([
+    { id: 'a', timestamp: new Date(2026, 9, 15, 19).toISOString() },
+    { id: 'b', timestamp: new Date(2026, 9, 15, 8).toISOString() },
+    { id: 'c', timestamp: new Date(2026, 9, 14, 8).toISOString() },
+  ]);
+  assert.deepEqual([...shared].sort(), ['a', 'b']);
+});
+
+test('Compare takes exactly two selections, older first', () => {
   const sessions = [
     { id: 'a', timestamp: new Date(2026, 9, 15, 12).toISOString() },
     { id: 'b', timestamp: new Date(2026, 9, 9, 12).toISOString() },
+    { id: 'c', timestamp: new Date(2026, 9, 1, 12).toISOString() },
   ];
-  const pair = comparePair(['a', 'b'], sessions);
-  assert.deepEqual([pair!.aId, pair!.bId], ['b', 'a']);
-  assert.match(pair!.text, /^Compare 9 Oct( 2026)? and 15 Oct( 2026)?$/);
+  assert.deepEqual(comparePair(['a', 'b'], sessions), { aId: 'b', bId: 'a' });
   assert.equal(comparePair(['a'], sessions), null);
-  // Two takes on one day are told apart by name, older first.
-  const sameDay = [
-    { id: 'a', filename: 'evening.wav', timestamp: new Date(2026, 9, 15, 19).toISOString() },
-    { id: 'b', filename: 'morning.wav', timestamp: new Date(2026, 9, 15, 8).toISOString() },
-  ];
-  assert.equal(comparePair(['a', 'b'], sameDay)!.text, 'Compare morning.wav and evening.wav');
+  assert.equal(comparePair(['a', 'b', 'c'], sessions), null);
+});
+
+test('the delete prompt names one recording, or counts them in words with the months they span', () => {
+  const now = new Date(2026, 9, 28, 12);
+  const one = deletePrompt([{ name: 'Free practice', pieces: ['17 Jul', '7:42 pm', '4:11'], timestamp: new Date(2026, 6, 17, 19, 42).toISOString() }], now);
+  assert.deepEqual(one, { title: 'Delete this recording?',
+    body: 'Free practice, 17 Jul, 7:42 pm, 4:11. Its audio and its reading are deleted. This can\'t be undone.' });
+  const failed = deletePrompt([{ name: 'take.wav', pieces: [], failed: true }], now);
+  assert.deepEqual(failed, { title: 'Delete this recording?', body: 'take.wav. Its file and its failed analysis are deleted. This can\'t be undone.' });
+  const july = Array.from({ length: 7 }, (_, i) => ({ name: 't' + i, pieces: [], timestamp: new Date(2026, 6, 3 + i, 12).toISOString() }));
+  assert.deepEqual(deletePrompt(july, now), { title: 'Delete 7 recordings?',
+    body: 'Seven recordings from July. Their audio and their readings are deleted. This can\'t be undone.' });
+  const span = [{ name: 'a', pieces: [], timestamp: new Date(2026, 6, 3, 12).toISOString() }, { name: 'b', pieces: [], timestamp: new Date(2026, 9, 28, 12).toISOString() }];
+  assert.deepEqual(deletePrompt(span, now).body, 'Two recordings from 3 Jul to 28 Oct. Their audio and their readings are deleted. This can\'t be undone.');
+  const lastYear = [{ name: 'a', pieces: [], timestamp: new Date(2025, 11, 3, 12).toISOString() }, { name: 'b', pieces: [], timestamp: new Date(2025, 11, 28, 12).toISOString() }];
+  assert.equal(deletePrompt(lastYear, now).title, 'Delete 2 recordings?');
+  assert.match(deletePrompt(lastYear, now).body, /^Two recordings from December 2025\. /);
+  const many = Array.from({ length: 13 }, (_, i) => ({ name: 't' + i, pieces: [], timestamp: new Date(2026, 9, 1 + i, 12).toISOString() }));
+  assert.match(deletePrompt(many, now).body, /^13 recordings from October\. /);
 });
 
 test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its label and, where the page can stop it, a Cancel', async () => {
@@ -226,7 +249,7 @@ test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its 
   assert.equal(row.querySelector('.va-row__pct')!.textContent, '38 %');
   assert.equal(row.querySelector<HTMLElement>('.va-row__bar > i')!.style.width, '38%');
   const cancel = row.querySelector('button')!;
-  assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour.wav');
+  assert.equal(cancel.getAttribute('aria-label'), 'Cancel analyzing harbour');
   cancel.click();
   assert.deepEqual(cancelled, ['job-7']);
   assert.equal(jobRow('job-7', entry, ctx).querySelector('button'), null, 'no Cancel without a way to stop it');

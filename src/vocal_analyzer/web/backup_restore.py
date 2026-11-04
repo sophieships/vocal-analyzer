@@ -2,8 +2,9 @@
 
 A restore adds what the data folder lacks and never replaces a recording: a session, an
 unfinished analysis, a practice record or a speaker reference whose id or name is already
-here (or a practice record that was deleted here) is skipped. Preferences and the scalar
-settings (goal, gender coding, analysis defaults) are the only things it replaces.
+here (or a recording or practice record that was deleted here) is skipped. Preferences and
+the scalar settings (goal, classification display, analysis defaults) are the only things
+it replaces.
 
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
@@ -22,11 +23,12 @@ from typing import Any, cast
 
 from vocal_analyzer import config as config_file
 from vocal_analyzer.config import UserConfig, load_config, save_config
-from vocal_analyzer.models.profiles import BUILTIN_PROFILES
+from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.results import AnalysisResult
 from vocal_analyzer.models.speaker import sanitize_name
-from vocal_analyzer.storage import restore_journal
+from vocal_analyzer.storage import deleted_jobs, restore_journal
 from vocal_analyzer.storage.backup_archive import Archive, ArchiveError, copy_artifact
+from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import (
     delete_enrollment,
     list_enrollments,
@@ -37,6 +39,7 @@ from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web import preferences as preferences_file
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
+from vocal_analyzer.web.backup_config import restored_config
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -76,6 +79,7 @@ class _Recording:
     artifact: str | None
     suffix: str
     speaker: SessionEmbedding | None = None
+    edited: EditedTranscript | None = None
 
 
 @dataclass
@@ -141,7 +145,7 @@ def _session(archive: Archive, row: object) -> _Recording:
         raise _bad(f"Session {job_id} in the backup has no time.")
     # The browser keeps unnamed sessions; here a session is a job with a label.
     label = label.strip() if label and label.strip() else filename or "Restored recording"
-    # A session saved without an analysis has a null result, and Studio says so.
+    # A session saved without an analysis has a null result, and Recordings says so.
     audio_listed = session.get("has_audio") is isinstance(artifact, str)
     if not audio_listed or (result is not None and not isinstance(result, dict)):
         raise _bad(f"Session {job_id} in the backup is invalid.")
@@ -150,6 +154,12 @@ def _session(archive: Archive, row: object) -> _Recording:
             AnalysisResult.from_dict(result["analysis"])
     except (KeyError, TypeError, ValueError) as exc:
         raise _bad(f"Session {job_id} in the backup has an unreadable result.") from exc
+    try:
+        edited = None if row.get("editedTranscript") is None else EditedTranscript.from_dict(
+            row["editedTranscript"]
+        )
+    except ValueError as exc:
+        raise _bad(f"Session {job_id} in the backup has an unreadable edited transcript.") from exc
     job = Job(
         id=job_id,
         kind="analyze",
@@ -164,8 +174,8 @@ def _session(archive: Archive, row: object) -> _Recording:
         filename=filename,
     )
     if not isinstance(artifact, str):
-        return _Recording(job, None, "")
-    return _Recording(job, artifact, _suffix(archive, artifact, filename))
+        return _Recording(job, None, "", edited=edited)
+    return _Recording(job, artifact, _suffix(archive, artifact, filename), edited=edited)
 
 
 def _unfinished(archive: Archive, row: object, now: str) -> _Recording:
@@ -225,45 +235,6 @@ def _speaker(value: object, what: str) -> SessionEmbedding:
         raise _bad(f"The backup has an unreadable speaker vector for {what}.") from exc
 
 
-def _config(current: UserConfig, value: object) -> tuple[UserConfig, list[str]]:
-    """The scalar settings with the backup's values put in where this build accepts them."""
-    if not isinstance(value, dict):
-        return current, []
-    config, changed = current, []
-
-    def attempt(name: str, **fields: Any) -> None:
-        nonlocal config
-        try:
-            candidate = replace(config, **fields)
-        except (TypeError, ValueError):
-            logger.info("Backup restore keeps %s: this build does not accept %r.", name, fields)
-            return
-        if candidate != config:
-            config = candidate
-            changed.append(name)
-
-    profile = value.get("goal_profile")
-    if value.get("goal_profile_chosen") is True and profile in BUILTIN_PROFILES:
-        origin = value.get("goal_profile_origin")
-        attempt(
-            "goal_profile",
-            goal_profile=profile,
-            goal_profile_chosen=True,
-            goal_profile_origin=origin,
-        )
-    if isinstance(value.get("show_classification"), bool):
-        attempt("show_classification", show_classification=value["show_classification"])
-    analysis = value.get("analysis_settings")
-    if isinstance(analysis, dict):
-        floor, ceiling = analysis.get("pitch_floor"), analysis.get("pitch_ceiling")
-        if isinstance(floor, int | float) and isinstance(ceiling, int | float):
-            attempt("pitch_range", pitch_floor=float(floor), pitch_ceiling=float(ceiling))
-        for name in ("formant_mode", "sibilant_method"):
-            if isinstance(analysis.get(name), str):
-                attempt(name, **{name: analysis[name]})
-    return config, changed
-
-
 def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
     """Check every row of ``archive`` and work out the restore; raises ``ArchiveError``."""
     manifest, plan = archive.manifest, RestorePlan(archive)
@@ -282,8 +253,9 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
         row.get("session_id"): row.get("speaker")
         for row in _speaker_rows(settings, "speaker-embeddings")
     }
+    deleted = {job_id for job_id, _at in deleted_jobs.read_rows(store.db_path)}
     for item in recordings:
-        if store.get(item.job.id) is not None:
+        if store.get(item.job.id) is not None or item.job.id in deleted:
             plan.skipped["sessions" if item.job.status == "done" else "unfinished_analyses"] += 1
             continue
         if item.job.status == "done" and item.job.id in speakers:
@@ -331,7 +303,7 @@ def plan_restore(archive: Archive, store: JobStore) -> RestorePlan:
     ]
     plan.preferences = backup_prefs if plan.replaced else None
     current = load_config()
-    config, changed = _config(current, settings.get("app-config"))
+    config, changed = restored_config(current, settings.get("app-config"))
     plan.config = config if changed else None
     plan.replaced += [f"settings.{name}" for name in changed]
     return plan
@@ -348,6 +320,8 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
             copy_artifact(plan.archive, item.artifact, audio)
         if item.speaker is not None:
             save_session_embedding(store.session_embedding_path(job.id), item.speaker)
+        if item.edited is not None:
+            save_edited_transcript(store, job.id, item.edited)
     add_restored_practice_records(plan.practice)
     for row in plan.references:
         vector: SessionEmbedding = row["speaker"]

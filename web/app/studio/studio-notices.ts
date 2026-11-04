@@ -92,7 +92,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
     warn(title: string, caption: string) {
       put('app', notice({kind: 'warning', title, caption, actions: [{label: 'Dismiss', kind: 'quiet', onPress: () => put('app', null)}]}));
     },
-    /** Follows a job: "Analyzing take.wav" (or `verb`), its step as the caption, and Cancel where this page can stop it. */
+    /** Follows a job: "Analyzing take" (or `verb`), its step as the caption, and Cancel where this page can stop it. */
     follow(name: string, caption: string, options: {verb?: string; cancellable: boolean}) {
       const node = notice({kind: 'progress', title: (options.verb ?? 'Analyzing') + ' ' + name, caption,
         actions: options.cancellable ? [{label: 'Cancel', kind: 'quiet', onPress: actions.cancel}] : []});
@@ -133,7 +133,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       if (error instanceof ApplicationError && error.status === 404) {
         put('reading', null);
         const node = emptyState({title: 'This recording isn\'t in your library', body: 'Its link names a recording that isn\'t saved here.',
-          action: {label: 'Library', onPress: library}});
+          action: {label: 'Recordings', onPress: library}});
         queueMicrotask(() => focusIfLost(focusTarget(node)));
         return node;
       }

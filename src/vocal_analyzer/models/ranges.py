@@ -62,10 +62,11 @@ class Range:
 class MetricRanges:
     """Reference bands for a single acoustic metric.
 
-    Ranges are ordered: masculine < androgynous < feminine.
-    Values below masculine.low or above feminine.high are assigned to
-    the nearest band. These bands are reference overlays used for
-    descriptive interpretation, not clinical classification of the
+    The three ranges may overlap (the androgynous pitch range sits across
+    the masculine and feminine edges). Classification uses the androgynous
+    range as the middle bin: below it is masculine, inside it androgynous,
+    at or above its top feminine. These bands are reference overlays used
+    for descriptive interpretation, not clinical classification of the
     speaker.
     """
 
@@ -97,7 +98,7 @@ class MetricRanges:
             )
         if value < self.androgynous.low:
             return "masculine"
-        elif value < self.feminine.low:
+        elif value < self.androgynous.high:
             return "androgynous"
         else:
             return "feminine"
@@ -119,14 +120,16 @@ class MetricRanges:
 # --- Fundamental Frequency (F0) ---
 # Male typical: ~90-155 Hz (avg ~120 Hz)
 # Female typical: ~165-255 Hz (avg ~210 Hz)
-# Both are adult speaking-pitch production ranges. The androgynous bin
-# is the gap between them, not a measured range of androgynous
-# perception. Profile target bands are set separately in ``profiles.py``.
+# Both are adult speaking-pitch production ranges. The androgynous range
+# is the 145-175 Hz gender-neutral range clinical guidance most often gives
+# (Davies, Papp & Antoni 2015), a convention without a listener test behind
+# it; it overlaps both production ranges. Profile target bands are set
+# separately in ``profiles.py``.
 PITCH_RANGES = MetricRanges(
     metric_name="Fundamental Frequency (F0)",
     unit="Hz",
     masculine=Range("Masculine", 90, 155),
-    androgynous=Range("Androgynous", 155, 165),
+    androgynous=Range("Androgynous", 145, 175),
     feminine=Range("Feminine", 165, 255),
 )
 

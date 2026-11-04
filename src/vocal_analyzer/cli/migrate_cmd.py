@@ -12,6 +12,7 @@ import typer
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
+from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
 from vocal_analyzer.storage.job_trash import TRASH_SUFFIX_RE
 from vocal_analyzer.storage.jobs import (
@@ -186,11 +187,17 @@ def migrate_storage(
                 tmp.replace(path)
 
     jobs_indexed = 0
+    root = jobs_root or history_path.parent
     if rebuild_index and not dry_run:
-        root = jobs_root or history_path.parent
         backups = _backup_job_db_files(root)
         created_job_dirs: list[Path] = []
         try:
+            # No blob says which recordings the person deleted, so the rebuilt database takes
+            # them from the old one; a missing, unreadable or pre-migration-3 database has none.
+            try:
+                deleted = deleted_jobs.read_moved_rows(backups)
+            except sqlite3.Error:
+                deleted = []
             store: JobStore | None
             try:
                 _unlink_job_db_files(root)
@@ -217,6 +224,7 @@ def migrate_storage(
                             f"{cleanup_exc}"
                         )
             if store is not None:
+                deleted_jobs.write_rows(store.db_path, deleted)
                 indexed_ids: set[str] = set()
                 for row in history_rows:
                     session_id = row.get("id")
@@ -325,8 +333,10 @@ def migrate_storage(
             _report_restore_failures(failures, errors)
         elif backups:
             _drop_job_db_backups(backups)
-        if store is not None and not errors and history_path.exists():
-            history_path.replace(history_path.with_suffix(".json.retired"))
+        if store is not None and not errors:
+            store.settle_legacy_history()
+    elif not dry_run and not errors and (root / "jobs.db").exists():
+        JobStore(root).settle_legacy_history()
 
     return MigrationSummary(
         history_upgraded=history_upgraded,

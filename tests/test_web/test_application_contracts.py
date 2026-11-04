@@ -38,7 +38,6 @@ def test_http_operations_accept_actual_api_payloads(client, tmp_path, monkeypatc
     job_id = test_api._upload_with_analysis(client)
     paths = [
         "/config",
-        "/ui/catalog",
         "/profiles",
         "/preferences",
         "/targets",

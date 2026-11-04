@@ -16,14 +16,14 @@ A moment counts as within the target when your pitch is no more than the toleran
 
 | Exercise | Tolerance |
 |---|---|
-| **Warmup — straw hum** | ±290 cents |
+| **Warmup, straw hum** | ±290 cents |
 | **Constant Pitch** | ±115 cents |
 | **Pitch Glide** | ±175 cents |
 | **Pitch Stair** | ±155 cents |
 | **Chant** | ±95 cents |
 | **Intonation Arc** | ±155 cents |
-| **Phrase — read a line** | ±175 cents |
-| **Carryover — say it like you'd say it** | ±230 cents |
+| **Phrase, read a line** | ±175 cents |
+| **Carryover, say it like you'd say it** | ±230 cents |
 
 At 180 Hz each tolerance is as wide as the hertz tolerance the exercise used before. **Resonance Target** is not scored.
 
@@ -44,7 +44,7 @@ A centred median on its own is not a good take: a voice that sat a semitone and 
 
 **Constant Pitch** and **Chant** ask you to hold one note, the target. The target starts at an anchor: your recordings' median pitch, a fixed 180 Hz before you have recordings, or a practice anchor you saved. Beside the exercise, Practice shows your goal band under **Goal band** (**Not targeted** on tracking only) and the exercise's own note under **This exercise's target**, for example **180 Hz ±95 cents · about 170–190 Hz**, with the anchor it came from: **Anchor from your recordings (150 Hz)**, **Default anchor (180 Hz)** or **Saved practice anchor (185.3 Hz)**. Your goal band is the pitch band from [Set your goal](/docs/goal); during a take both stay as they were when it started.
 
-After a take with a saved or recording-derived anchor, the recap offers **Keep today's target** before you rate the take, and once you rate it or skip the rating, it says where the next take's target will be: for example **Next take: target steps up to 185.3 Hz when you save**, or **Next take: target stays at 180 Hz (you kept today's target)**. The first take after the target stepped names both, for example **New target: 185.3 Hz (was 180.0 Hz). This is the first take at this target.**, and compares only with takes at the same target. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
+After a take with a saved or recording-derived anchor, the recap offers **Keep today's target** before you rate the take, and once you rate it or skip the rating, it says where the next take's target will be: for example **Next take: target steps up to 185.3 Hz when you save**, or **Next take: target stays at 180 Hz (you kept today's target)**. The recap compares a take only with takes at the same target. A take counts only when it had at least 2 seconds of scored voicing, the scored moments cover at least 4/5 of the time from the first to the last of them, and the recording was not mostly silence or clipped.
 
 - The target moves half a semitone (50 cents) toward your goal band when your median was within 75 cents of the target and at least 4 in 5 scored moments were within the tolerance.
 - It moves half a semitone back when your median was more than 75 cents off on the side away from your goal band and at least 4 in 5 scored moments were too.

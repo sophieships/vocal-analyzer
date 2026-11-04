@@ -30,7 +30,6 @@ _SCENARIOS = {
     "phone_changed": {
         "phone": True,
         "capabilities": TRANSCRIPTION_MLX_MISSING,
-        "show_classification": False,
         "resonance_unit": "vtl_cm",
         "analysis_settings": {
             "pitch_floor": 90.0,
@@ -38,7 +37,7 @@ _SCENARIOS = {
             "formant_mode": "whole",
             "sibilant_method": "off",
         },
-        "layout": {"home": [{"type": "trend"}], "practice": [{"type": "log"}]},
+        "layout": {"practice": [{"type": "log"}]},
         "steps": [
             {"snap": "loaded"},
             {"open": "Layout and setup"},
@@ -108,7 +107,7 @@ def test_on_a_phone_each_section_opens_in_place_from_its_summary_row(
     rendered = more["phone_server"]
     closed = rendered["snaps"]["closed"]["summaries"]
     assert closed == {
-        "Display": "Gender coding on, except in Studio. Resonance in Hz.",
+        "Display": "Resonance in Hz.",
         "Analysis defaults": "Standard for new recordings.",
         "Storage and backup": "Checking storage use…",
         "Analysis runtime": "Checking the downloaded packages…",
@@ -153,12 +152,11 @@ def test_the_summaries_name_changed_values_and_follow_a_layout_reset(
 ) -> None:
     rendered = more["phone_changed"]
     loaded = rendered["snaps"]["loaded"]["summaries"]
-    # Studio's saved "off" matches the global setting, so it is no exception.
-    assert loaded["Display"] == "Gender coding off. Resonance in cm."
+    assert loaded["Display"] == "Resonance in cm."
     assert loaded["Analysis defaults"] == (
         "Pitch range 90\u2013450 Hz. Formant mode Whole recording. Sibilant analysis Off."
     )
-    assert loaded["Layout and setup"] == "Home and Practice use your own order."
+    assert loaded["Layout and setup"] == "Practice uses your own order."
     assert rendered["summaries"]["Layout and setup"] == "Every page uses its standard layout."
 
 

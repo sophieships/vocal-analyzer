@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { saved, setup } from './browser-store-fixture';
 import { savedInitial } from '../../web/app/practice/adaptive-target';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 test('the step context of a saved anchor survives a backup export and import', async () => {
   const source = await setup();
@@ -14,7 +15,7 @@ test('the step context of a saved anchor survives a backup export and import', a
   await source.store.patchPreferences({ target_overrides: { pitch: { low: 165, high: 255, anchor: 154.4, step_context: stepContext } } },
     before.revision);
   const target = await setup();
-  await target.store.importArchive(await source.store.exportArchive());
+  await restoreArchive(target.store, await source.store.exportArchive());
 
   const pitch = (await target.store.getPreferences()).value.target_overrides!.pitch!;
   assert.equal(pitch.anchor, 154.4);

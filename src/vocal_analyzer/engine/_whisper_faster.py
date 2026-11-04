@@ -167,7 +167,14 @@ def _segment_from_payload(segment: Any) -> WhisperSegment:
                 "timing. This can happen on very short utterances; the "
                 "per-word formant pipeline requires both to be present."
             )
-        words.append(WhisperWord(text=word.word, start=float(word.start), end=float(word.end)))
+        words.append(
+            WhisperWord(
+                text=word.word,
+                start=float(word.start),
+                end=float(word.end),
+                probability=_metric(word, "probability"),
+            )
+        )
     return WhisperSegment(
         words=words,
         compression_ratio=_metric(segment, "compression_ratio"),

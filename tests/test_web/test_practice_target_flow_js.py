@@ -35,7 +35,10 @@ def test_a_tracking_only_profile_never_scores_against_a_phantom_band(flow) -> No
     assert case["idle"]["targetText"] == "Not targeted"
     assert case["gauge"]["edgesHidden"] is True
     assert case["recap"]["headline"] == "Free practice take, 0:30"
-    assert case["recap"]["recapDelta"].startswith("No pitch band is targeted")
+    # No band, so no pitch comparison; the Standing's caption says why.
+    assert case["recap"]["recapDelta"] is None
+    no_band = "No pitch band is targeted, so there's no time in your band to compare."
+    assert no_band in case["recap"]["stats"]
     assert case["record"] == {
         "target_low": None,
         "target_high": None,

@@ -1,14 +1,13 @@
 import { el, setText } from '../shared/dom-helpers';
 import { brandMark } from './brand-mark';
 import { chip } from './chip';
-import { markCurrent } from './current-link';
 import { icon } from './icons';
 import { iconButton } from './button';
 
 export type HeaderState = 'rest' | 'scrolled' | 'back' | 'running';
 
 export interface HeaderBack {
-  /** The back button's visible text, e.g. "Library"; it is also named "Back to <label>". */
+  /** The back button's visible text, e.g. "Recordings"; it is also named "Back to <label>". */
   label: string;
   /** The title slot beside it, e.g. the open recording's name. */
   title: string;
@@ -17,13 +16,9 @@ export interface HeaderBack {
   actions?: HTMLElement[];
 }
 
-const NAV: Array<[route: string, text: string]> = [['home', 'Home'], ['studio', 'Studio'], ['practice', 'Practice']];
-
-// Header/Desktop and Header/Phone in one element. CSS shows the nav and Settings on desktop;
-// on phones `data-state` picks Rest (wordmark), Scrolled (page name), Back (back button and a
-// title) or Running (the slot a running take fills).
+// Header/Phone: `data-state` picks Rest (wordmark), Scrolled (page name), Back (back button and a
+// title) or Running (the slot a running take fills). From 640 px the sidebar replaces it.
 export function header(options: { onToggleTheme: () => void; onOffline: () => void }) {
-  const links = NAV.map(([route, text]) => el('a', { class: 'va-nav__link', text, attrs: { href: '#' + route, 'data-route': route } }));
   const backText = el('span', { class: 'va-header__back-text' });
   const back = el('button', { class: 'va-btn va-header__back', attrs: { type: 'button', hidden: true },
     children: [icon('chevron-left'), backText] });
@@ -37,14 +32,12 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
   const root = el('header', { class: 'va-header', attrs: { 'data-state': 'rest' }, children: [
     el('div', { class: 'va-header__inner', children: [
       el('div', { class: 'va-header__left', children: [
-        el('a', { class: 'va-header__brand', attrs: { href: '#home' }, children: [
+        el('a', { class: 'va-header__brand', attrs: { href: '#practice' }, children: [
           brandMark(28), el('span', { class: 'va-wordmark', text: 'Vocal Analyzer' })] }),
         back, title,
       ] }),
-      el('nav', { class: 'va-nav', attrs: { 'aria-label': 'Main' }, children: links }),
       slot,
-      el('div', { class: 'va-header__right', children: [
-        actions, offline, themeToggle, iconButton('settings', 'Settings', '#settings')] }),
+      el('div', { class: 'va-header__right', children: [actions, offline, themeToggle] }),
     ] }),
   ] });
   let onBack: (() => void) | null = null;
@@ -52,7 +45,6 @@ export function header(options: { onToggleTheme: () => void; onOffline: () => vo
 
   return {
     root,
-    setCurrent(route: string) { markCurrent(links, route); },
     setState(state: HeaderState, pageName = '') {
       root.dataset.state = state;
       title.hidden = state !== 'scrolled' && state !== 'back';

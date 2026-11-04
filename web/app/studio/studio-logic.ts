@@ -354,13 +354,6 @@ function leadStatus(
 export function fmtHz(v: number) { return Math.round(v) + " Hz"; }
 export function fmtBand(band: Band) { return Math.round(band.low) + "–" + Math.round(band.high) + " Hz"; }
 
-export function genderCodingOn(metrics: Metric[] | undefined) {
-    return !!(
-      byKey(metrics, "f0")?.classification ||
-      byKey(metrics, "formant_dispersion")?.classification
-    );
-  }
-
   // Evidence info ({cls, label}) for a metric's tier, or null.
 export function evidenceInfo(metric: Metric) {
     var status = metric.extras && metric.extras.evidence_status;

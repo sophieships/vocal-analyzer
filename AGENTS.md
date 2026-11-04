@@ -14,8 +14,7 @@ needs fixing.
 - pytest isolates its own data directories. Any other process that must not touch the
   user's real sessions (a script, an ad-hoc server, a subagent) needs
   `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` pointed at a temp directory.
-- The CSS bundle is committed. After editing `web/ui-src/`, run `make css` and commit
-  the rebuilt bundle.
+- `make web-build` compiles the CSS bundle from `web/ui-src/`; it is a build output and never committed.
 - A benchmark suite runs for several minutes; start it in the background and resume on
   its completion notification.
 
@@ -51,14 +50,16 @@ needs fixing.
 - Each metric family has one canonical default field, and every surface shows it
   (`docs/design/presentation-policy.md`). Resonance is formant dispersion in Hz;
   vocal-tract length in cm is a display unit, never a 0–100 score.
-- Gender coding is a display preference applied in the browser. Web payloads always
-  carry the classification; the CLI applies `show_classification` to its own output.
+- Web payloads carry the classification and the reference ranges; no web surface draws
+  them until the help sheet does. The CLI applies `show_classification` to its own output.
 - Scalar settings live in `config.toml`; structured web preferences live in
   `preferences.json` behind `/api/v1/preferences`, and layouts are validated against
   the UI catalog.
 - Frontend code builds DOM with `createElement`, `textContent` and `setAttribute`
   because rendered strings include user labels and transcripts. Raw-HTML setters such
   as `innerHTML` are not used.
+- A change to `ApplicationOperations` ships in both adapters, or the browser adapter
+  throws `CAPABILITY_UNAVAILABLE` for it and the PR body names the gap and its issue.
 
 ## Design
 

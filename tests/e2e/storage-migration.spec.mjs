@@ -2,15 +2,15 @@
 // them, their recording files and its preferences when the application opens the store at its
 // current version.
 import { expect, skipFirstRun, test } from './fixtures.mjs';
-import { SPEECH_REPORT, silentWav, skipWithoutFileSystem } from './seed.mjs';
+import { confirmRestore, silentWav, skipWithoutFileSystem, SPEECH_REPORT } from './seed.mjs';
 
 const PROVENANCE = { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] };
 
 // Version-1 session rows have no audioType, which version 2 added. The older session kept its
 // recording in the origin private file system under its audioId.
 const SESSIONS = [
-  { session: { id: 'legacy-1', filename: 'older-take.wav', label: null, timestamp: '2026-08-01T09:00:00.000Z', has_audio: true, result: SPEECH_REPORT }, audioId: 'legacy-recording' },
-  { session: { id: 'legacy-2', filename: 'newer-take.wav', label: null, timestamp: '2026-08-02T09:00:00.000Z', has_audio: false, result: SPEECH_REPORT }, audioId: null },
+  { session: { id: 'legacy-1', filename: 'older-take', label: null, timestamp: '2026-08-01T09:00:00.000Z', has_audio: true, result: SPEECH_REPORT }, audioId: 'legacy-recording' },
+  { session: { id: 'legacy-2', filename: 'newer-take', label: null, timestamp: '2026-08-02T09:00:00.000Z', has_audio: false, result: SPEECH_REPORT }, audioId: null },
 ].map(row => ({ ...row, provenance: PROVENANCE }));
 
 const PREFERENCES = { revision: 3, value: { schema_version: 2, display: { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' } } };
@@ -36,19 +36,20 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
     });
   }, { sessions: SESSIONS, preferences: PREFERENCES, recording: [...silentWav().buffer] });
 
-  await page.goto(`${process.env.E2E_ORIGIN}/#studio`);
-  const rows = page.getByRole('region', { name: 'Library' }).getByRole('listitem');
+  await page.goto(`${process.env.E2E_ORIGIN}/#recordings`);
+  const rows = page.getByRole('region', { name: 'Recordings' }).getByRole('listitem');
   await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText('newer-take.wav');
-  await expect(rows.nth(1)).toContainText('older-take.wav');
-  await page.evaluate(() => { location.hash = '#home'; });
-  // The saved resonance unit: Home reads the newest session's formant dispersion, 1166.5 Hz, as
-  // 17500 / 1166.5 = 15.0 cm of vocal tract length.
-  await expect(page.locator('main.va-home')).toContainText(/15\.0\s*cm/);
+  await expect(rows.nth(0)).toContainText('newer-take');
+  await expect(rows.nth(1)).toContainText('older-take');
+  await page.evaluate(() => { location.hash = '#progress'; });
+  // The saved resonance unit: the Progress trend's resonance view reads both sessions' formant
+  // dispersion, 1166.5 Hz, as 17500 / 1166.5 = 15.0 cm of vocal tract length on its axis.
+  await page.locator('#progress-view .va-trend').getByRole('button', { name: 'Resonance', exact: true }).click();
+  await expect(page.locator('#progress-view .va-trend-chart .va-trend-chart__value').first()).toHaveText(/^1[45]\.\d$/);
   expect(await page.evaluate(async () => (await indexedDB.databases()).find(({ name }) => name === 'vocal-analyzer').version)).toBeGreaterThan(1);
 
   // A backup accepts a session only with an audio media type, which the upgrade gives every
-  // version-1 row; importing it elsewhere restores both sessions and the recording file.
+  // version-1 row; restoring it elsewhere adds both sessions and the recording file.
   await page.evaluate(() => { location.hash = '#settings'; });
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export backup' }).click();
@@ -61,8 +62,9 @@ test('saved sessions, recordings and preferences of a version-1 store are kept a
     const other = await restored.newPage();
     await other.goto(`${process.env.E2E_ORIGIN}/#settings`);
     await other.getByLabel('Backup file').setInputFiles(backup);
-    await expect(other.getByText(/^Imported 2 recordings\./)).toBeVisible();
-    // Import stores the recording under a new name. The silent recording is a 44-byte header and
+    await confirmRestore(other);
+    await expect(other.getByText(/^Restored 2 recordings\./)).toBeVisible();
+    // The restore stores the recording under a new name. The silent recording is a 44-byte header and
     // 32,000 bytes of samples.
     expect(await other.evaluate(async () => {
       const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer');

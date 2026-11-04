@@ -14,16 +14,18 @@ pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 
 def test_the_clock_starts_at_the_first_voiced_frame_and_resets_for_a_new_take(flow) -> None:
-    """Before any voice the transport reads 0:00. The onset gate drops the first
+    """Before any voice the transport reads "Ready when you are". The onset gate drops the first
     of three voiced 200 Hz frames, so the clock starts at the second; 5 s later
     it reads 0:05, and Guide counts the two scored seconds inside 165-255 Hz.
-    The next take starts from 0:00 with an empty trace."""
+    The next take waits for its voice again, with an empty trace."""
     case = flow["new_take_starts_every_counter_fresh"]
-    assert case["beforeVoice"]["transportTime"] == "0:00"
+    assert case["beforeVoice"]["transportTime"] is None
+    assert case["beforeVoice"]["transportTitle"] == "Ready when you are"
     assert case["running"]["transportTime"] == "0:05"
     assert case["running"]["inBand"] == "0:02 inside your band"
     assert case["runningTrace"], "the take drew a trace"
-    assert case["newTake"]["transportTime"] == "0:00"
+    assert case["newTake"]["transportTime"] is None
+    assert case["newTake"]["transportTitle"] == "Ready when you are"
     assert case["newTakeTrace"] == ""
     assert case["newTake"]["gaugesShown"] is True
 

@@ -77,7 +77,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
     || manifest.sessions.length + manifest.jobs.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.artifacts) || manifest.artifacts.length > ARCHIVE_LIMITS.artifacts
     || !Array.isArray(manifest.settings) || manifest.settings.length > ARCHIVE_LIMITS.artifacts) invalid('Backup collection limits exceeded.');
-  validatePreferences(manifest.preferences);
+  manifest.preferences = validatePreferences(manifest.preferences);
   const artifactBlobs = new Map<string, Blob>();
   let offset = 12 + length;
   for (const artifact of manifest.artifacts) {
@@ -118,6 +118,7 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
   for (const row of manifest.sessions) {
     if (!row || typeof row !== 'object') invalid('Backup session metadata is invalid.');
     validate('Session', row.session);
+    if (row.editedTranscript !== undefined) validate('EditedTranscript', row.editedTranscript);
     currentSessionRow(row, 'reject');
     if (sessionIds.has(row.session.id) || row.session.id.length > 160 || !row.session.id) invalid('Backup has duplicate or invalid session identities.');
     sessionIds.add(row.session.id);

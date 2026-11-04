@@ -21,7 +21,10 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
+from vocal_analyzer.engine.method_versions import TRANSCRIPT_EDIT_METHOD_VERSION
+from vocal_analyzer.models.edited_transcript import EditedTranscript, TranscriptConsumer
 from vocal_analyzer.models.results import SpeakerSimilarityResult
+from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.native_inference import (
     try_compute_speaker_embedding,
     try_compute_speaker_similarity,
@@ -40,6 +43,7 @@ from vocal_analyzer.web.errors import (
 )
 from vocal_analyzer.web.events import JobEvent, JobEventBus
 from vocal_analyzer.web.report_stage import run_report_stage
+from vocal_analyzer.web.rerun_completion import replace_rerun_source
 from vocal_analyzer.web.session_embedding_sidecar import save_job_session_embedding
 from vocal_analyzer.web.transcription_step import transcribe_for_analysis
 
@@ -51,11 +55,11 @@ _job_store: JobStore | None = None
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
-                       attempt: int | None = None, result: dict[str, Any] | None = None) -> None:
+                       attempt: int | None = None, result: dict[str, Any] | None = None) -> bool:
     fields: dict[str, Any] = {"status": status, "error": error}
     if result is not None:
         fields.update(result=result, progress="Complete")
-    _update_job(job_id, attempt=attempt, **fields)
+    return _update_job(job_id, attempt=attempt, **fields)
 
 
 def _job_to_snapshot(job: Job) -> dict[str, Any]:
@@ -194,6 +198,10 @@ class _AnalysisPlan:
     # A rerun keeps the original session's input hash (ADR 0004).
     rerun_of: str | None = None
     input_sha256: str | None = None
+    # A rerun with transcript_source "edited" runs with the person's words instead of
+    # Whisper's; ``edited_taken_at`` is when it took them (the edit's ``consumed_by.at``).
+    edited_transcript: EditedTranscript | None = None
+    edited_taken_at: str | None = None
 
 
 def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
@@ -229,6 +237,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
+            edited_transcript=plan.edited_transcript, edited_taken_at=plan.edited_taken_at,
         )
     except Exception as exc:
         _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
@@ -329,6 +338,7 @@ def _run_analysis(
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
     *, attempt: int, rerun_of: str | None = None, input_sha256: str | None = None,
+    edited_transcript: EditedTranscript | None = None, edited_taken_at: str | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -337,7 +347,8 @@ def _run_analysis(
     behaviour. ``whisper_model`` defaults to the persisted user config so
     the web flow mirrors the CLI default. ``attempt`` is the generation
     :meth:`JobStore.submit` reserved for this worker; every write it makes is
-    fenced on that value.
+    fenced on that value. With ``edited_transcript`` the analysis runs with the
+    person's words and Whisper does not run.
     """
     try:
         if not _update_job(
@@ -358,14 +369,19 @@ def _run_analysis(
         user_config = load_config()
         effective_model = whisper_model or user_config.whisper_model
         effective_backend = whisper_backend or user_config.whisper_backend
-        transcription = transcribe_for_analysis(
-            audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
-            language=resolved_alignment_language, sibilant_method=config.sibilant_method,
-            begin=lambda: _update_job(
-                job_id, attempt=attempt, status="transcribing",
-                progress="Transcribing with Whisper...",
-            ),
-        )
+        if edited_transcript is not None:
+            transcription: tuple[TranscriptResult | None, dict[str, Any]] | None = (
+                edited_transcript.transcript_result(), {"state": "available", "source": "edited"},
+            )
+        else:
+            transcription = transcribe_for_analysis(
+                audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
+                language=resolved_alignment_language, sibilant_method=config.sibilant_method,
+                begin=lambda: _update_job(
+                    job_id, attempt=attempt, status="transcribing",
+                    progress="Transcribing with Whisper...",
+                ),
+            )
         if transcription is None:
             return
         transcript, transcript_status = transcription
@@ -396,6 +412,8 @@ def _run_analysis(
             transcript=transcript, transcript_status=transcript_status,
             resolve_speaker=resolve_speaker, progress=progress,
             rerun_of=rerun_of, input_sha256=input_sha256,
+            edited_word_count=None if edited_transcript is None
+            else edited_transcript.changed_word_count,
         )
         session_embedding = output.speaker_embedding
         web_result_blob = output.report
@@ -405,7 +423,16 @@ def _run_analysis(
         ):
             return
 
-        _mark_job_terminal(job_id, attempt=attempt, status="done", result=web_result_blob)
+        saved = _mark_job_terminal(
+            job_id, attempt=attempt, status="done", result=web_result_blob
+        )
+        if saved and rerun_of is not None:
+            replace_rerun_source(
+                _get_job_store(), job_id, rerun_of,
+                consumer=None if edited_taken_at is None else TranscriptConsumer(
+                    TRANSCRIPT_EDIT_METHOD_VERSION, job_id, edited_taken_at,
+                ),
+            )
 
     except PipelineCancelledError:
         return

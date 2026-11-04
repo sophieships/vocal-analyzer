@@ -58,7 +58,7 @@ def test_delete_session_retains_row_when_the_database_write_fails(
 
     store = analysis_runtime._get_job_store()
 
-    def failing_delete(job_id: str) -> bool:
+    def failing_delete(job_id: str, *, remember: bool = False) -> bool:
         raise sqlite3.OperationalError("simulated locked database")
 
     monkeypatch.setattr(store, "delete", failing_delete)

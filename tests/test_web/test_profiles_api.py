@@ -54,7 +54,7 @@ def test_profiles_endpoint_surfaces_target_bands(client):
     assert masculine["resonance"] == {"low": 990.0, "high": 1100.0}
     assert masculine["expressiveness"] == {"low": 3.0, "high": 6.0}
 
-    # Androgynous pitch targets 145-175 Hz, wider than its 155-165 Hz bin.
+    # Androgynous pitch targets its own 145-175 Hz reference range.
     androgynous = by_key["androgynous_reference"]["target_bands"]
     assert androgynous["pitch"] == {"low": 145.0, "high": 175.0}
     assert androgynous["resonance"] == {"low": 1100.0, "high": 1175.0}

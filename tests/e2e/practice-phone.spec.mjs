@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -34,11 +34,14 @@ test('idle, the gauge is on the first screen beside one Start button', async ({ 
   await expect(transportButtons(page)).toHaveCount(1);
   await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
   await expectGaugeOnFirstScreen(page);
-  // The Feedback label sits directly above its own control.
-  const label = await page.locator('#practice-view').getByText('Feedback', { exact: true }).boundingBox();
-  const guide = await page.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
+  // In Take settings the Feedback label sits directly above its own control.
+  const sheet = await openTakeSettings(page);
+  const label = await sheet.getByText('Feedback', { exact: true }).boundingBox();
+  const guide = await sheet.getByRole('button', { name: 'Guide', exact: true }).boundingBox();
   expect(label.y + label.height).toBeLessThanOrEqual(guide.y);
   expect(guide.y - (label.y + label.height)).toBeLessThan(16);
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(sheet).toBeHidden();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
 });
@@ -51,7 +54,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(start).toBeEnabled();
   await start.click();
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   const stop = page.getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeEnabled();
   await expect(transportButtons(page)).toHaveCount(1);
@@ -71,11 +74,11 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
-  // The recap's action bar takes the transport's place.
+  // The transport holds only the recap's action bar, and the exercise picker waits for the next take.
   await expect(transportButtons(page)).toHaveCount(0);
   const actions = page.getByRole('group', { name: 'The finished take' });
   await expect(actions.getByRole('button')).toHaveText(['Discard', 'Save and analyze']);
-  await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Exercise' })).toBeHidden();
 });
 
 test('Tab moves through Practice in the order the controls appear on screen', async ({ browserName, page }) => {
@@ -98,7 +101,7 @@ test('Tab moves through Practice in the order the controls appear on screen', as
     reached.push(await page.evaluate(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim()));
     await page.keyboard.press(tab);
   }
-  expect(reached).toEqual(expect.arrayContaining(['Live gauges: Pitch', 'Guide', 'Blind']));
+  expect(reached).toEqual(expect.arrayContaining(['Explain pitch', 'Start', 'Take settings']));
   // Measured with the page at the top, where the sticky bar is where it scrolls from. Each control
   // is on the row of the one before it and to its right, or on a lower row.
   const outOfOrder = await page.evaluate(() => {
@@ -117,12 +120,12 @@ test('Tab moves through Practice in the order the controls appear on screen', as
   expect(outOfOrder).toEqual([]);
 });
 
-test('a picker keeps focus when the window turns wider than a phone and back', async ({ page }) => {
+test('a control keeps focus when the window turns wider than a phone and back', async ({ page }) => {
   await page.goto(`${server.url}#practice`);
-  const guide = page.getByRole('button', { name: 'Guide', exact: true });
-  await guide.focus();
+  const settings = page.getByRole('button', { name: 'Take settings', exact: true });
+  await settings.focus();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(guide).toBeFocused();
+  await expect(settings).toBeFocused();
   await page.setViewportSize({ width: 375, height: 667 });
-  await expect(guide).toBeFocused();
+  await expect(settings).toBeFocused();
 });

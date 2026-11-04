@@ -27,7 +27,7 @@ diagram change.
 
 `vocal-analyzer` analyses a voice recording with Parselmouth (Praat), maps the
 measurements onto research-derived reference bands and the user's own targets, and
-renders the result in a web UI (Home, Studio, Practice, Settings) and a CLI. The same
+renders the result in a web UI of four pages and a CLI. The same
 Python engine runs in two places: in a local FastAPI server (the installed app, also used
 by the CLI) and, compiled with Pyodide, in a Web Worker in the browser (the browser
 version, a static site). Either way, recordings and results stay on the user's device.
@@ -237,8 +237,8 @@ and the committed `api/openapi.json`.
 **Stored-blob schema version.** Every `jobs/<id>/job.json` and `result.json` carries
 `schema_version` (currently `"2"`). Any other value raises
 `UnsupportedSchemaVersionError`, returned as `CODE_SCHEMA_UNSUPPORTED` with
-`details.found` and `details.expected`. Legacy `history.json` and
-`sessions/<id>/web_result.json` are read only by `vocal-analyzer migrate`.
+`details.found` and `details.expected`. Only `vocal-analyzer migrate` imports
+legacy `history.json` and `sessions/<id>/web_result.json`.
 
 **Measurement versions and attempts.** `analysis_method_version` versions metric
 definitions separately from the blob schema
@@ -270,7 +270,7 @@ Swagger UI is at `/api/docs`, ReDoc at `/api/redoc`, the schema at `/api/openapi
 
 | Router | Prefix | Role |
 |--------|--------|------|
-| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `ui/catalog`, `evidence-status`, `docs-links`, `health` |
+| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `evidence-status`, `docs-links`, `health` |
 | `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker plumbing in `web/analysis_runtime.py` |
 | `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
 | `web/references_api.py:references_router` | `/api/v1` | Speaker references |
@@ -285,7 +285,7 @@ the transcript.
 **Stores.** `config.toml` holds scalar settings (`goal_profile`, `show_classification`,
 Whisper); `preferences.json` holds structured preferences (`target_overrides`, per-surface
 `layout`, `display`) behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py` validates
-layouts against GET `/api/v1/ui/catalog`. `web/practice_records.py` is a capped practice
+layouts and feeds `catalog.json`. `web/practice_records.py` is a capped practice
 store. `web/docs_registry.py` maps each metric key to a user-guide page; a test fails if a
 metric has no entry.
 
@@ -296,10 +296,10 @@ Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a
 
 **UI.** Strict TypeScript in `web/app/`, built by Vite from
 `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
-hash routes (`#home`, `#analyze` for Studio, `#practice`, `#settings`) plus a developer
+hash routes (`#practice`, `#recordings`, `#progress`, `#settings`) plus a developer
 benchmark view. Pure logic lives in `*-logic.ts` and `*-math.ts` modules tested without a
 DOM; rendering uses `createElement` and `textContent`, never raw-HTML setters. Styling is
-Tailwind v4 compiled to the committed `web/static/dist/app.css`.
+Tailwind v4, compiled by `make web-build`.
 
 The UI calls one `ApplicationOperations` interface (`web/app/application/`), chosen at build
 time by `VITE_APPLICATION_MODE`:

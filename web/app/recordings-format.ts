@@ -1,10 +1,19 @@
+import { withoutAudioExtension } from "./application/upload-formats";
+
 // mm:ss ("3:29"). Negative durations clamp to 0 (an unclamped copy once
 // rendered "-1:59"); null/NaN return null so each surface picks its own
-// placeholder ("—" on Home, omitted in the rail).
+// placeholder ("—" in a row, omitted in the rail).
 export function clock(seconds: number | null | undefined) {
   if (seconds == null || isNaN(seconds)) return null;
   var s = Math.max(0, Math.round(seconds));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+// A span of two clock times, "3:47–3:52", or the one time when both read the same ("0:09"):
+// a phrase inside one second.
+export function clockSpan(start: number, end: number, joiner = "–", format: (seconds: number) => string | null = clock) {
+  const from = format(start), to = format(end);
+  return from === to ? String(from) : from + joiner + to;
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -18,12 +27,40 @@ export function dateLabel(timestamp: string | number | Date | null | undefined) 
   return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
 }
 
-// Session display name; saved live-mic takes all share the internal
-// "realtime-session.wav" filename — read as "Live session" (the date and
-// median distinguish takes).
+// "7:42 pm": the time of day, shown beside a date that another recording shares.
+export function timeLabel(timestamp: string | number | Date | null | undefined) {
+  if (!timestamp) return null;
+  var d = new Date(timestamp);
+  if (isNaN(d.getTime())) return null;
+  var hours = d.getHours();
+  return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
+}
+
+const PRACTICE_PREFIX = "Practice — ";
+
+/** An exercise as a recording is named after it; takes saved before the exercise titles used a comma carry "Warmup — straw hum", which reads "Warmup, straw hum". */
+export function exerciseName(title: string | null | undefined) {
+  var name = (title || "free practice").replace(/ — /g, ", ");
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/**
+ * A recording's name on every surface: a practice take's exercise ("Free practice", also for
+ * labels stored as "Practice — free practice"), an upload's file name without its extension, and
+ * "Live session" for a saved live-microphone take, whose file is always "realtime-session.wav".
+ * An upload's label is its file name, so any name loses an audio extension. The date and length
+ * go beside the name (recordingWhen).
+ */
 export function displayName(session: { label?: string | null; filename?: string | null; id?: string } | null | undefined) {
   var raw = (session && (session.label || session.filename || session.id)) || "";
-  return raw === "realtime-session.wav" ? "Live session" : raw;
+  if (raw === "realtime-session.wav") return "Live session";
+  if (raw.startsWith(PRACTICE_PREFIX)) return exerciseName(raw.slice(PRACTICE_PREFIX.length));
+  return withoutAudioExtension(raw);
+}
+
+/** The two pieces shown beside a recording's name: "28 Oct" (with the year when not this year) and "5:39". */
+export function recordingWhen(item: { timestamp?: string | number | Date | null; duration_seconds?: number | null }) {
+  return { date: dateLabel(item.timestamp), length: clock(item.duration_seconds) };
 }
 
 /** What tells two takes apart, older first: their dates, or their names when both fall on one day. */

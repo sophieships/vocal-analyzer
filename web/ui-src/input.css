@@ -1,7 +1,7 @@
 /*
  * Tailwind entry for the vocal-analyzer web UI.
  *
- * Built with the Tailwind v4 CLI (`make css`) into the committed bundle
+ * Built with the Tailwind v4 CLI (`npm run build`, `make web-build`) into
  * src/vocal_analyzer/web/static/dist/app.css, which Vite includes in the production bundle.
  *
  * Design tokens live in static/tokens.css as a plain `:root {}` block, NOT in
@@ -34,12 +34,13 @@
 @import "./controls.css";
 @import "./band-scale.css";
 @import "./charts.css";
-@import "./home.css";
+@import "./progress.css";
 @import "./list-row.css";
 @import "./studio-library.css";
 @import "./editability.css";
 @import "./studio-reading.css";
 @import "./studio-player.css";
+@import "./transcript-rows.css";
 
 /* source(none): only these globs, not the repo */
 @source "../../src/vocal_analyzer/web/static/**/*.html";
@@ -336,8 +337,8 @@
   .drop-overlay.active {
     display: flex;
   }
-  /* — Studio (#analyzer-view) is two pages (#900): the library at #studio and the reading at
-     #studio/<id>. app.ts sets data-studio-page and this hides the page not shown; on desktop the
+  /* — Recordings (#analyzer-view) is two pages (#900): the library at #recordings and the reading at
+     #recordings/<id>. app.ts sets data-studio-page and this hides the page not shown; on desktop the
      library stays as the reading's rail. — */
   #analyzer-view {
     min-height: calc(100vh - var(--shell-top));
@@ -352,8 +353,14 @@
       padding: 0 var(--gutter);
     }
   }
-  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main {
+  #analyzer-view .dashboard[data-studio-page="library"] .dashboard-main,
+  #analyzer-view .dashboard[data-studio-page="report"] #goal-notice {
     display: none;
+  }
+  /* The legacy goal question (goal-notice.ts) sits above the library. */
+  #goal-notice {
+    max-width: var(--content-max);
+    margin: var(--space-6) auto 0;
   }
   /* From 1024 px the library stays beside the reading as a rail (studio-reading.css). */
   @media (max-width: 1023.98px) {
@@ -373,17 +380,8 @@
        chart or bay, which at large text sizes is wider than a phone. */
     grid-template-columns: minmax(0, 1fr);
     gap: 1.5rem;
-    width: 100%;
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 1.5rem;
-  }
-  /* Below 14rem across (a 375px phone from ~140% text) the metric bays and vowel charts keep
-     only the page's own gutter, as the report's blocks above them do. */
-  @container studio-main (max-width: 14rem) {
-    .main-content {
-      padding-inline: 0;
-    }
+    /* The reading column's own edges, as the transcript, timeline and player above it have. */
+    padding-block: 1.5rem;
   }
   .vowel-charts-grid {
     display: grid;
@@ -401,15 +399,6 @@
       opacity: 1;
       transform: none;
     }
-  }
-  /* After Home's first content paint the view is marked "settled": every
-     later repaint is a full DOM rebuild (delete, live refresh, prefs change),
-     and replaying the entrance — the reveal rise — made
-     each one read as the whole page reloading. */
-  #home-view.settled .reveal {
-    opacity: 1;
-    transform: none;
-    animation: none;
   }
   @media (prefers-reduced-motion: reduce) {
     html {

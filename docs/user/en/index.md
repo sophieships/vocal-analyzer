@@ -17,7 +17,7 @@ Vocal Analyzer measures recordings of your voice. It reports your pitch, your re
 
 ## Browser version or installed app?
 
-Vocal Analyzer comes in two versions with the same Studio, Practice and measurements.
+Vocal Analyzer comes in two versions with the same Practice, Recordings and measurements.
 
 | | Browser version | Installed app |
 |---|---|---|
@@ -27,7 +27,7 @@ Vocal Analyzer comes in two versions with the same Studio, Practice and measurem
 | Longest recording analyzed | 2 minutes | No length limit; uploads up to 500 MB |
 | Without a network | Works once the runtime is downloaded | Needs the server running, not the internet |
 | Transcript and speaker similarity | No | Optional extras |
-| Backups | **Export backup** and **Import backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
+| Backups | **Export backup** and **Restore backup** in Settings → **Storage and backup** | A backup file from the server, or a copy of the data folder |
 | Command line and config file | No | Yes |
 
 Most people should start with the browser version. The installed app is for people who want transcripts, speaker similarity, longer recordings or the command line, and who can run a server.
@@ -44,7 +44,7 @@ Your recordings are stored on the phone, not synced between devices. Use **Expor
 ## Where to go next
 
 1. [Record a good sample](/docs/recording): the setup that keeps your numbers comparable, and a passage to read.
-2. [Your first result](/docs/first-result): what Studio shows after an analysis, in the order you read it.
+2. [Your first result](/docs/first-result): what the report shows after an analysis, in the order you read it.
 3. [Practice](/docs/practice): live exercises with feedback while you speak.
 
 When a number looks wrong, see [Troubleshooting](/docs/troubleshooting). For a word you don't know, see the [Glossary](/docs/glossary). Every study the guide cites is listed on [Sources](/docs/sources).

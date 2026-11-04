@@ -44,6 +44,7 @@ OWNS = [
     ("POST", "/api/v1/jobs"),
     ("POST", "/api/v1/jobs/{job_id}/analyze"),
     ("POST", "/api/v1/sessions/{session_id}/jobs"),
+    ("PUT", "/api/v1/sessions/{session_id}/transcript"),
 ]
 OPS = [op for op in operations() if (op.method.upper(), op.path) in OWNS]
 PATH_OPS = [op for op in OPS if op.path_parameters]

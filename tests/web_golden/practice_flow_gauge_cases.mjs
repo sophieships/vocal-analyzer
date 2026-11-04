@@ -1,25 +1,27 @@
-// Gauge and feedback cases for practice_flow.mjs: the Metric chip's gauge choice and what it
-// persists, the feedback mode, the live readouts in each resonance unit, and the target line.
+// Gauge and feedback cases for practice_flow.mjs: Take settings' Show choice and what it
+// persists, the feedback mode, the live readouts in each resonance unit, and the band line.
 // practice_flow.mjs runs them with its own cases; tests/test_web/test_practice_gauges_js.py,
 // test_practice_flow_js.py and test_practice_targets_js.py assert on them.
 
 import { defaultBootBodies } from "./boot-fetch.mjs";
+import { openTakeSettings } from "./practice-take-settings.mjs";
 import {
-  boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, recapNumbers, silent, text, voiced,
+  bandLine, boot, deferred, drain, gauges, guidedBodies, lastRecord, mergePrefs, silent, text, voiced,
 } from "./practice_flow_fixture.mjs";
 
 export const GAUGE_CASES = {
   async gauge_picker_persists_the_choice() {
     const ctx = await boot();
     const initial = gauges(ctx).map((g) => g.title);
-    const initialChip = ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label");
-    const targetLineShown = () => !ctx.ui.targetLine.root.hidden;
+    const pressed = () => [...ctx.ui.gaugeChoice.querySelectorAll("button")]
+      .filter((button) => button.getAttribute("aria-pressed") === "true").map(text);
+    const initialChip = pressed();
+    const targetLineShown = () => bandLine(ctx.ui, "value") !== null;
     const initialTargetLine = targetLineShown();
     await ctx.chooseMetric("Resonance");
     const resonance = {
       gauges: gauges(ctx).map((g) => g.title),
-      chip: ctx.ui.metricChip.root.querySelector("button").getAttribute("aria-label"),
-      sheetOpen: ctx.window.document.querySelector(".va-sheet") !== null,
+      chip: pressed(),
       targetLine: targetLineShown(),
     };
     await ctx.chooseMetric("Both");
@@ -53,11 +55,14 @@ export const GAUGE_CASES = {
 
   async feedback_mode_persists_per_field() {
     const ctx = await boot();
-    const control = text(ctx.ui.feedbackControl);
-    const label = text(ctx.ui.feedbackControl.previousElementSibling);
+    const sheet = await openTakeSettings(ctx.window, ctx.click);
+    const group = sheet.querySelector('[role="group"][aria-label="Feedback"]');
+    const control = text(group);
+    const label = text(group.closest(".va-take-settings__section").querySelector(".va-take-settings__label"));
+    const guideNote = text(ctx.ui.feedbackNote);
     await ctx.click(ctx.ui.feedbackButtons.blind);
     return {
-      control, label,
+      control, label, guideNote, blindNote: text(ctx.ui.feedbackNote),
       dataFb: ctx.ui.main.getAttribute("data-fb"),
       pressed: ctx.ui.feedbackButtons.blind.getAttribute("aria-pressed"),
       patches: ctx.callsOf("patchPreferences").map((args) => args[0]),
@@ -79,6 +84,36 @@ export const GAUGE_CASES = {
       record: { feedback_mode: record.feedback_mode, stage_kind: record.stage_kind,
         plan_id: record.plan_id },
     };
+  },
+
+  // Each gauge at rest, from Start with nothing heard (armed), and live: the phase, the name row,
+  // the placeholder or the number, the pill and the notes with the phases they show in.
+  async gauges_move_from_idle_to_armed_to_live() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["f0", "formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    const read = () => ctx.state.gauges.map((g) => ({
+      phase: g.view.root.getAttribute("data-phase"),
+      name: text(g.root.querySelector(".lg-name__label")),
+      explain: g.root.querySelector(".lg-name .va-explain")?.getAttribute("aria-label") ?? null,
+      placeholder: text(g.root.querySelector(".lg-placeholder")),
+      number: text(g.hz),
+      pill: text(g.pill),
+      notes: [...g.root.querySelectorAll(".lg-note")].map((n) => [n.getAttribute("data-when"), text(n)]),
+    }));
+    const idle = read();
+    const edit = bandLine(ctx.ui, "edit");
+    const editLink = [text(edit), edit.getAttribute("href"), edit.getAttribute("aria-label")];
+    await ctx.startTake();
+    const armed = read();
+    await ctx.sing([200, 200, 200, 200], { resonance: { formant_dispersion_hz: 1234 } });
+    ctx.clock.now += 200;
+    await ctx.sing([200], { resonance: { formant_dispersion_hz: 1234 } });
+    return { idle, editLink, armed, live: read() };
   },
 
   async resonance_readouts() {
@@ -114,7 +149,7 @@ export const GAUGE_CASES = {
 
   // The server keeps sending a resonance value for a few hundred ms after the voice stops (its
   // trailing window still holds voiced frames). Silent packets carrying 1600 Hz, and the onset
-  // frame the voicing gate refuses, must leave the 1000 Hz readout, trace and recap untouched.
+  // frame the voicing gate refuses, must leave the 1000 Hz readout, trace and saved median untouched.
   async silent_frames_add_nothing_to_resonance() {
     const bodies = {
       preferences: {
@@ -143,26 +178,19 @@ export const GAUGE_CASES = {
     ctx.client.cb.onStopped("job-1");
     await drain();
     await ctx.click(ctx.ui.skipRatingBtn);
-    return { voicedTrace, afterSilence, afterSilenceGauge, resumed, recap: recapNumbers(ctx.ui) };
+    await ctx.click(ctx.ui.saveBtn);
+    return { voicedTrace, afterSilence, afterSilenceGauge, resumed, savedMedian: lastRecord(ctx).median_dispersion_hz };
   },
 
-  // The target line names the goal profile only while Practice's gender coding is on; a custom
-  // band says so in either state.
-  async target_line_follows_coding_and_overrides() {
+  // The band line reads "Your band" for the profile's band and "Your custom band" for an override.
+  async target_line_follows_overrides() {
     const ctx = await boot();
-    const line = () => ({ label: text(ctx.ui.targetLine.root.querySelector(".va-target-line__label")),
-      value: text(ctx.ui.targetLine.value), source: text(ctx.ui.targetLine.source) });
-    const codingOn = line();
-    const editLinks = Array.from(ctx.ui.targetLine.root.querySelectorAll("a")).map((a) =>
-      [a.textContent, a.getAttribute("href")]);
-    await ctx.M.prefs.patch({ surface_display: { practice: { gender_coding: "off" } } });
-    await drain();
-    const codingOff = line();
+    const line = () => ({ label: text(bandLine(ctx.ui, "label")), value: text(bandLine(ctx.ui, "value")) });
+    const profile = line();
+    const edit = bandLine(ctx.ui, "edit");
+    const editLinks = [[edit.textContent, edit.getAttribute("href"), edit.getAttribute("aria-label")]];
     await ctx.M.prefs.patch({ target_overrides: { pitch: { low: 170, high: 240 } } });
     await drain();
-    const customOff = line();
-    await ctx.M.prefs.patch({ surface_display: { practice: { gender_coding: "on" } } });
-    await drain();
-    return { codingOn, codingOff, customOff, customOn: line(), editLinks };
+    return { profile, custom: line(), editLinks };
   },
 };

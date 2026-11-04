@@ -20,7 +20,7 @@ for (const [choice, label, fields] of [['pitch', 'Pitch', ['f0']], ['resonance',
     if (choice === 'pitch') await c.chooseMetric('Resonance');
     await c.chooseMetric(label);
     assert.deepEqual(plain(c.hooks.state.gaugeFields), fields);
-    assert.equal(c.hooks.ui.metricChip.root.querySelector('button').getAttribute('aria-label'), 'Live gauges: ' + label);
+    assert.deepEqual([...c.hooks.ui.gaugeChoice.querySelectorAll('[aria-pressed="true"]')].map(node => node.textContent), [label]);
     assert.deepEqual(plain(prefs.layout.practice.map(block => block.type)), ['exercise_select', 'ring', 'target_band', 'trace', 'summary']);
     assert.deepEqual(c.warnings.filter(line => line.includes('gauge choice')), []);
   });

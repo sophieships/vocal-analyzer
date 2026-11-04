@@ -1,7 +1,7 @@
 """Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
 These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
-(flip gender coding, change a select, a segment or a field, reset the layouts, load again after a
+(change a select, a segment or a field, reset the layouts, load again after a
 failure) and read what the page shows: the head, each control's save status, the analysis
 defaults, the transcription and reference sections, and what the stub stores received. The
 profile and band editors are in test_settings_profile_bands_dom.py.
@@ -34,15 +34,6 @@ _SAVED_ANALYSIS = {
 _DOM_SCENARIOS = {
     "loaded": {"capabilities": _MLX, "last": LAST_HEADLINES},
     "browser": {"environment": "browser", "capabilities": _TRANSCRIPTION_NONE},
-    "gender_fails_then_retry": {
-        "capabilities": _MLX,
-        "faults": {"gender": True},
-        "steps": [
-            {"gender": True, "snap": "failed"},
-            {"faults": {"gender": False}},
-            {"press": "Retry"},
-        ],
-    },
     "analysis_saved": {"capabilities": _MLX, "analysis_settings": _SAVED_ANALYSIS},
     "analysis_edited": {
         "capabilities": _MLX,
@@ -144,19 +135,7 @@ def test_a_failed_load_says_so_hides_the_controls_and_loads_again_on_request(
     assert rendered["configUpdates"] == []
 
 
-# ── gender coding, analysis defaults, layouts ─────────────────────────────────────
-
-
-def test_a_failed_gender_write_turns_the_switch_back_and_retry_saves_it(
-    settings_page: dict[str, dict],
-) -> None:
-    rendered = settings_page["gender_fails_then_retry"]
-    failed = rendered["snaps"]["failed"]
-    assert failed["genderChecked"] == "true"
-    assert failed["saves"]["Gender coding"] == failed_status("Gender coding is still on.")
-    assert rendered["genderChecked"] == "false"
-    assert rendered["saves"]["Gender coding"] == SAVED_STATUS
-    assert rendered["configUpdates"] == [{"show_classification": False}] * 2
+# ── analysis defaults, layouts ─────────────────────────────────────────────────────
 
 
 def test_settings_shows_the_saved_analysis_defaults(settings_page: dict[str, dict]) -> None:
@@ -220,7 +199,7 @@ def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
 def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
     rendered = settings_page["layouts_reset"]
     assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
-    assert {"layout": {"home": [], "studio": [], "practice": []}} in rendered["deviceLog"][
+    assert {"layout": {"practice": []}} in rendered["deviceLog"][
         "preferencePatches"
     ]
 
