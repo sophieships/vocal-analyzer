@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
-from vocal_analyzer.storage import atomic
+from vocal_analyzer.storage import atomic, deleted_jobs
 from vocal_analyzer.storage.atomic import atomic_write_text
 from vocal_analyzer.storage.delete_intent import (
     DELETE_INTENT_FILENAME,
@@ -49,11 +49,6 @@ SCHEMA_VERSION = "2"
 # platform-specific value itself has one canonical definition.
 DEFAULT_ROOT = DEFAULT_DATA_ROOT
 logger = logging.getLogger(__name__)
-
-# ``.delete-intent`` is touched inside a job directory by delete() before its
-# row commit, so a rowless directory is reclaimed only with positive evidence
-# that a delete produced it (a lost index has no markers and is therefore
-# never swept).
 
 
 def _dir_entries(directory: Path) -> tuple[Path, ...]:
@@ -764,8 +759,9 @@ class JobStore:
             next_cursor = encode_cursor(last.created_at, last.id)
         return items, next_cursor
 
-    def delete(self, job_id: str) -> bool:
-        """Delete a job's index row, then reclaim its directory.
+    def delete(self, job_id: str, *, remember: bool = False) -> bool:
+        """Delete a job's index row (with ``remember``, keep its id in
+        ``deleted_jobs``), then reclaim its directory.
 
         The row delete commits before any filesystem work, so a crash or a
         failed ``rmtree`` leaves at most a directory with no index row —
@@ -773,9 +769,11 @@ class JobStore:
         reclaimed by :meth:`sweep_orphan_job_dirs`. A database failure leaves
         the job fully intact.
         """
-        return self._delete_row_first(job_id, "", ())
+        return self._delete_row_first(job_id, "", (), remember)
 
-    def _delete_row_first(self, job_id: str, condition: str, params: tuple[str, ...]) -> bool:
+    def _delete_row_first(
+        self, job_id: str, condition: str, params: tuple[str, ...], remember: bool = False
+    ) -> bool:
         job_dir = self._job_dir(job_id)
         mark_delete_intent(job_dir)
         try:
@@ -784,6 +782,8 @@ class JobStore:
                     f"DELETE FROM jobs WHERE id = ?{condition}", (job_id, *params)
                 ).rowcount
                 if deleted:
+                    if remember:
+                        deleted_jobs.remember(conn, job_id)
                     receipt = self.deletion_receipt(job_id)
                     atomic_write_text(receipt, "deleted")
         except BaseException:

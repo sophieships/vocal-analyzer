@@ -12,6 +12,7 @@ import typer
 
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
+from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
 from vocal_analyzer.storage.job_trash import TRASH_SUFFIX_RE
 from vocal_analyzer.storage.jobs import (
@@ -191,6 +192,12 @@ def migrate_storage(
         backups = _backup_job_db_files(root)
         created_job_dirs: list[Path] = []
         try:
+            # No blob says which recordings the person deleted, so the rebuilt database takes
+            # them from the old one; a missing, unreadable or pre-migration-3 database has none.
+            try:
+                deleted = deleted_jobs.read_moved_rows(backups)
+            except sqlite3.Error:
+                deleted = []
             store: JobStore | None
             try:
                 _unlink_job_db_files(root)
@@ -217,6 +224,7 @@ def migrate_storage(
                             f"{cleanup_exc}"
                         )
             if store is not None:
+                deleted_jobs.write_rows(store.db_path, deleted)
                 indexed_ids: set[str] = set()
                 for row in history_rows:
                     session_id = row.get("id")

@@ -219,6 +219,22 @@ def test_restore_adds_what_is_missing_and_undo_puts_everything_back(setup) -> No
         )
 
 
+def test_a_recording_deleted_here_stays_deleted_and_one_undo_removed_comes_back(setup) -> None:
+    """Undo removes what the restore added without recording it, so the backup can add it
+    again; a recording the person deleted on this computer is skipped."""
+    backup, installed, _here = setup
+    with TestClient(create_app()) as client:
+        assert restore(client, backup).json()["added"]["sessions"] == 1
+        assert client.post("/api/v1/backup/restore/undo").status_code == 200
+        assert restore(client, backup).json()["added"]["sessions"] == 1
+        assert client.delete("/api/v1/sessions/session2").status_code == 204
+
+        again = restore(client, backup).json()
+
+        assert (again["added"]["sessions"], again["skipped"]["sessions"]) == (0, 2)
+        assert installed.store.get("session2") is None
+
+
 def test_undo_keeps_a_setting_changed_after_therestore(setup) -> None:
     backup, _, _ = setup
     with TestClient(create_app()) as client:

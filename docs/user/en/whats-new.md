@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- In the installed app, a backup restore no longer brings back a recording you deleted, or one a re-analysis replaced, as the browser version already did. Recordings deleted before this change are not remembered. Undoing a restore removes what it added without remembering it, so the same backup can add it again.
 - A reading's transcript rows are sentences or breath groups: a row ends at a pause or at the end of a sentence, and a long one splits at a sentence end or a comma, so no row is longer than 25 words or 10 seconds. Before, a row ran until a full second of silence, and continuous reading could make a row of several minutes. The timeline's **Phrase** and the share inside your band follow the new rows.
 - During playback a reading's transcript keeps the playing line a third of the way down its window, and on a phone the page follows while the timeline sits above the play bar. Scrolling it yourself stops that until you press **Follow playback** or seek. The word being spoken stays marked until the next word starts. A row's time now starts playback there, ↑ and ↓ move between phrases, and **Loop phrase** beside the speed repeats the current phrase.
 - On a reading, the **Timeline**'s **Phrase** shows the transcript row being played and holds still while it plays, where it used to show 12 seconds sliding under the playhead. A recording that starts with silence opens on its first words.

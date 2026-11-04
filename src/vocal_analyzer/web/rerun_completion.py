@@ -30,6 +30,6 @@ def replace_rerun_source(
         if isinstance(record_id, str):
             store.link_record(job_id, record_id)
         carry_edited_transcript(store, source_id, job_id, consumer=consumer)
-        store.delete(source_id)
+        store.delete(source_id, remember=True)
     except Exception:
         logger.exception("Re-run %s could not replace its source session %s.", job_id, source_id)

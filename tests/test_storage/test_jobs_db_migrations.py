@@ -97,10 +97,10 @@ def _rows_dump(db: Path) -> bytes:
     return "\n".join(repr(row) for row in rows).encode()
 
 
-def test_a_new_store_is_created_at_version_2_with_19_columns(tmp_path: Path) -> None:
+def test_a_new_store_is_created_at_version_3_with_19_columns(tmp_path: Path) -> None:
     JobStore(tmp_path)
 
-    assert _version(tmp_path / "jobs.db") == 2
+    assert _version(tmp_path / "jobs.db") == 3
     assert _columns(tmp_path / "jobs.db") == COLUMNS_AFTER_MIGRATION_2
 
 
@@ -112,8 +112,9 @@ def test_the_migrations_complete_the_12_column_table_and_keep_every_value(
 
     JobStore(tmp_path)
 
-    assert _version(db) == 2
+    assert _version(db) == 3
     assert _columns(db) == COLUMNS_AFTER_MIGRATION_2
+    assert _read(db, "SELECT * FROM deleted_jobs") == []
     assert _read(db, "SELECT * FROM jobs ORDER BY id") == [
         ("a", "analyze", "done", "done", "Migrated from saved session",
          "2026-04-21T05:08:54+00:00", "2026-04-21T05:08:54+00:00", "reading.wav",
@@ -182,7 +183,7 @@ def test_opening_a_migrated_store_again_changes_nothing(tmp_path: Path) -> None:
 
     JobStore(tmp_path)
 
-    assert _version(db) == 2
+    assert _version(db) == 3
     assert _dump(db) == after_first_open
 
 
@@ -226,16 +227,16 @@ def test_a_failing_migration_leaves_the_database_at_its_old_version(
 def test_a_database_from_a_newer_build_is_refused_untouched(tmp_path: Path) -> None:
     db = _pre_alter_db(tmp_path)
     conn = sqlite3.connect(db)
-    conn.execute("PRAGMA user_version = 3")
+    conn.execute("PRAGMA user_version = 4")
     conn.close()
     before = _dump(db)
 
     with pytest.raises(UnsupportedDatabaseVersionError) as raised:
         JobStore(tmp_path)
 
-    assert (raised.value.found, raised.value.supported) == (3, 2)
-    assert "schema version 3" in str(raised.value)
-    assert _version(db) == 3
+    assert (raised.value.found, raised.value.supported) == (4, 3)
+    assert "schema version 4" in str(raised.value)
+    assert _version(db) == 4
     assert _dump(db) == before
 
 
@@ -259,7 +260,7 @@ def test_the_snapshot_database_migrates_with_byte_identical_rows(tmp_path: Path)
 
     JobStore(tmp_path)
 
-    assert _version(db) == 2
+    assert _version(db) == 3
     assert _rows_dump(db) == before
     assert _read(db, "SELECT count(*) FROM jobs") == [(43,)]
     assert _read(db, "SELECT count(*) FROM jobs WHERE audio_path LIKE '%/sessions/%'") == [(11,)]

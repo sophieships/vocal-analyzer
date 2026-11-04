@@ -385,7 +385,7 @@ async def delete_session(session_id: str) -> Response:
         raise job_records.session_not_found_error()
 
     try:
-        analysis_runtime._get_job_store().delete(session.id)
+        analysis_runtime._get_job_store().delete(session.id, remember=True)
     except DeleteIntentError as exc:
         # The delete stopped before its row commit: the session is intact.
         logger.exception(
