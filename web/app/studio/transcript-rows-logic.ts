@@ -169,6 +169,21 @@ export function mostlyOutside(rows: TranscriptRow[]) {
   return judged.filter(word => word.outside).length * 3 > judged.length * 2;
 }
 
+/**
+ * How many of `rows`, from the first, a count of `most` holds, a "No words" row counting as half
+ * a row (Sophie, #1287 item 3).
+ */
+export function rowsWithin(rows: TranscriptRow[], most: number) {
+  let count = 0;
+  let shown = 0;
+  for (const row of rows) {
+    count += row.kind === 'no-words' ? 0.5 : 1;
+    if (count > most) break;
+    shown += 1;
+  }
+  return shown;
+}
+
 /** True when the row holds a word of the person's edit that Whisper did not write there. */
 export function rowEdited(row: TranscriptRow) {
   return row.words.some(word => word.changed);

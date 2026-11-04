@@ -74,3 +74,20 @@ test('a short transcript gives its spare height to the lanes', () => {
   assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 3, rowsHeight: 200 }),
     { rows: 7, cut: true, lanes: { pitch: 154, resonance: 113, gap: 36, compact: false } });
 });
+
+// A "No words" row is 32 px (#1287 item 3); the window keeps its 448 px, so shorter rows let more show.
+test('with "No words" rows the window keeps the height of seven rows and half the eighth', () => {
+  // Three "No words" rows then 57 rows with words: 3 x 32 + 57 x 56 + 59 x 4 = 3524 px of rows.
+  const rowsHeight = 3 * 32 + 57 * 56 + 59 * 4;
+  // The three take 3 x 36 = 108 px with their gaps, five rows with words 5 x 60 = 300 more, and
+  // the sixth runs 408 to 464 px, cut at 448 after 40 of its 56 px.
+  assert.equal(windowHeight(7, 60, true, rowsHeight), 448);
+  // The fit is the one 46 rows of 56 px get (the tall-window case above).
+  assert.deepEqual(unitLayout({ height: 1100, chrome: 250, rowCount: 60, rowsHeight }),
+    { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 36, compact: false } });
+  // A transcript of three "No words" rows and two rows with words, 3 x 32 + 2 x 56 + 4 x 4 = 224 px,
+  // shows whole: 800 - 190 - 224 - 70 = 316 px for the lanes and their gaps, 56 px of gaps, 28 each.
+  assert.equal(windowHeight(7, 5, true, 224), 224);
+  assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 5, rowsHeight: 224 }),
+    { rows: 7, cut: true, lanes: { pitch: 150, resonance: 110, gap: 28, compact: false } });
+});
