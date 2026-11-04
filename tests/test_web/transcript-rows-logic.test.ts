@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mostlyOutside, reportWords, rowEdited, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { mostlyOutside, reportWords, rowEdited, rowsWithin, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
@@ -165,4 +165,15 @@ test('edited words take the place of the report\'s, and a wordless stretch they 
   ]);
   // A phrase that only touches a wordless stretch leaves it standing.
   assert.equal(transcriptRows(report, [seg('Hi', 1, 2)]).filter(row => row.kind === 'no-words').length, 2);
+});
+
+test('a phone shows the first rows that count to at most six, a "No words" row counting as half', () => {
+  const silent = { kind: 'no-words' as const, start: 0, end: 1, inBand: null, words: [] };
+  const phrase = { kind: 'phrase' as const, start: 0, end: 1, inBand: null, words: [] };
+  // Three "No words" rows count 1.5 and four rows with words 4, 5.5 in all; a fifth would make 6.5.
+  assert.equal(rowsWithin([silent, silent, silent, ...Array(6).fill(phrase)], 6), 7);
+  assert.equal(rowsWithin(Array(8).fill(phrase), 6), 6);
+  // A "No words" row after 5.5 still fits: 6.
+  assert.equal(rowsWithin([silent, ...Array(5).fill(phrase), silent, phrase], 6), 7);
+  assert.equal(rowsWithin([silent, silent], 6), 2);
 });

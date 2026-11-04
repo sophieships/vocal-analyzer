@@ -149,6 +149,18 @@ def test_a_phone_shows_six_rows_until_show_all_or_playback_reaches_a_hidden_row(
     assert observed["showAllPressed"] == {"collapsed": False, "showAll": None}
 
 
+def test_a_phone_counts_a_no_words_row_as_half_a_row(observed: dict[str, Any]) -> None:
+    case = observed["halfRows"]
+    # 3 x 0.5 + 4 = 5.5; a fifth phrase would make 6.5.
+    assert case["before"] == {
+        "collapsed": True,
+        "showAll": "Show all 9 rows",
+        "shown": ["No words", "No words", "No words", "w0", "w1", "w2", "w3"],
+    }
+    assert case["atFourth"] is True
+    assert case["atFifth"] is False
+
+
 def test_a_take_with_no_words_reads_its_wordless_stretch(observed: dict[str, Any]) -> None:
     case = observed["onlyGaps"]
     assert case["caption"] == "1 part with no words."
