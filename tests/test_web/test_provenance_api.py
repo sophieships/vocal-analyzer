@@ -138,3 +138,26 @@ def test_retried_rerun_of_a_session_saved_without_a_hash_keeps_the_null_hash(cli
     provenance = _stored_provenance(rerun)
     assert provenance["input_sha256"] is None
     assert provenance["rerun_of"] == original
+
+
+def test_upload_records_a_fixed_formant_ceiling_and_no_preprocessing(client):
+    job_id = _upload(client, WAV, "audio/wav", max_formant_hz="5000", preprocess="false")
+
+    settings = _stored_provenance(job_id)["analysis_settings"]
+    assert settings["max_formant_hz"] == 5000.0
+    assert settings["preprocess"] is False
+
+
+def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(client):
+    job_id = _upload(
+        client, WAV, "audio/wav", mode="hold", record_id="7a1c2e3d-4b5f-4a6e-8c9d-0e1f2a3b4c5d",
+        max_formant_hz="5000", preprocess="false",
+    )
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        response = client.post(f"/api/v1/jobs/{job_id}/analyze")
+    assert response.status_code == 202, response.text
+
+    settings = _stored_provenance(job_id)["analysis_settings"]
+    assert settings["max_formant_hz"] == 5000.0
+    assert settings["preprocess"] is False

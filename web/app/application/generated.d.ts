@@ -129,9 +129,11 @@ export type AdaptivePitch = boolean | null;
 export type AlignmentBackend = ("transcript" | "mfa") | null;
 export type AlignmentLanguage = string | null;
 export type FormantMode = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz = number | null;
 export type OptimizeFormantCeiling = boolean | null;
 export type PitchCeiling = number | null;
 export type PitchFloor = number | null;
+export type Preprocess = boolean | null;
 export type SpeakerReference = string | null;
 /**
  * Where a metric should appear in a typical dashboard layout.
@@ -723,6 +725,7 @@ export type AlignmentLanguage1 = string | null;
 export type ChannelCount1 = number;
 export type EnabledMetrics1 = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
 export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz1 = number | null;
 export type MinLevelDbfs1 = number;
 export type OptimizeFormantCeiling1 = boolean | null;
 export type PacketDurationS1 = number;
@@ -730,6 +733,7 @@ export type PitchCeiling2 = number | null;
 export type PitchCeilingHz1 = number;
 export type PitchFloor2 = number | null;
 export type PitchFloorHz1 = number;
+export type Preprocess1 = boolean | null;
 export type RollingWindowS1 = number;
 export type SampleRateHz1 = number;
 export type SpeakerReference1 = string | null;
@@ -1892,10 +1896,12 @@ export interface AnalysisSettings {
   formant_mode?: FormantMode;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
+  max_formant_hz?: MaxFormantHz;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling;
   pitch_ceiling?: PitchCeiling;
   pitch_floor?: PitchFloor;
+  preprocess?: Preprocess;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference;
   speaker_similarity_method?: ("off" | "cosine") | null;
@@ -2713,6 +2719,7 @@ export interface RealtimeConfig1 {
   formant_mode?: FormantMode2;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
+  max_formant_hz?: MaxFormantHz1;
   min_level_dbfs?: MinLevelDbfs1;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling1;
@@ -2721,6 +2728,7 @@ export interface RealtimeConfig1 {
   pitch_ceiling_hz?: PitchCeilingHz1;
   pitch_floor?: PitchFloor2;
   pitch_floor_hz?: PitchFloorHz1;
+  preprocess?: Preprocess1;
   profile?: string;
   rolling_window_s?: RollingWindowS1;
   sample_rate_hz?: SampleRateHz1;

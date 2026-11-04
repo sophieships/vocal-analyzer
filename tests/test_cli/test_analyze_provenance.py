@@ -175,3 +175,29 @@ def test_provenance_flag_with_json_output_prints_one_report() -> None:
     report, end = json.JSONDecoder().raw_decode(result.output.lstrip())
     assert report["provenance"]["input_sha256"] == WAV_SHA256
     assert result.output.lstrip()[end:].strip() == ""
+
+
+def test_block_records_a_fixed_formant_ceiling_and_no_preprocessing() -> None:
+    result = runner.invoke(
+        app,
+        [
+            "analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json", "--no-save",
+            "--max-formant", "5000", "--no-preprocess",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    settings = _printed_report(result.output)["provenance"]["analysis_settings"]
+    assert settings["max_formant_hz"] == 5000.0
+    assert settings["preprocess"] is False
+
+
+def test_block_records_the_default_ceiling_choice_and_preprocessing() -> None:
+    result = runner.invoke(
+        app, ["analyze", str(FIXTURES / "cmu-slt-a0001.wav"), "--format", "json", "--no-save"]
+    )
+
+    assert result.exit_code == 0, result.output
+    settings = _printed_report(result.output)["provenance"]["analysis_settings"]
+    assert settings["max_formant_hz"] is None
+    assert settings["preprocess"] is True
