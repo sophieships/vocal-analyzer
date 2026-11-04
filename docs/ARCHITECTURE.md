@@ -111,13 +111,13 @@ a normal analysis job, so history, comparison and benchmarks stay anchored on th
 | `vocal_analyzer.engine.neural` | Optional ONNX infrastructure (model manifest, cache, session) and the WeSpeaker embedding and cosine similarity. Importing it never imports `onnxruntime`; `is_available()` defers that to call time. Model files are never bundled; they live under `platformdirs.user_cache_dir`, overridable with `VOCAL_ANALYZER_MODEL_CACHE` |
 | `vocal_analyzer.pipeline` | `run_analysis_pipeline`: one complete report (analysis, timeline, alignment, metric presentation, charts) from explicit adapter inputs, shared by the server and the browser worker |
 | `vocal_analyzer.realtime` | Live-preview packets and the streaming engine; `realtime/browser.py` is the browser worker's session |
-| `vocal_analyzer.models` | Frozen dataclasses: `AnalysisResult` and its parts, `ranges`, `profiles`, timeline and transcription payloads |
+| `vocal_analyzer.models` | Dataclasses: `AnalysisResult` (mutable, like `AudioInfo`) and its parts, `ranges`, `profiles`, timeline and transcription payloads |
 | `vocal_analyzer.summaries` | `metric_registry.build_metric_displays`, the one profile-aware display contract every surface renders; each family has one canonical default field (`docs/design/presentation-policy.md`). `interpreter.generate_summary` writes the plain-English summary |
 | `vocal_analyzer.exercises` | Guided practice exercises: definitions, an adaptive library seeded from the user's history, target profiles, scoring |
 | `vocal_analyzer.perception` | The PVQD CAPE-V voice-quality model. Runtime prediction uses committed JSON coefficients and NumPy; the `[perception]` extra is for training only |
 | `vocal_analyzer.visualizations` | Vowel-space SVG builders for the HTML report and the web UI |
 | `vocal_analyzer.storage` | `JobStore` (SQLite index plus `jobs/<id>/job.json`, `result.json`, audio); `enrollments` for speaker references; `paths` honours `VOCAL_ANALYZER_DATA_DIR` and `VOCAL_ANALYZER_CONFIG_DIR` |
-| `vocal_analyzer.web` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog and practice-record stores, the user-guide router and the static mount |
+| `vocal_analyzer.web` | FastAPI app factory, routers, DTOs, error envelope, SSE job events, preferences, UI catalog and practice-record stores, user-guide router, static mount |
 | `web/app/` | The TypeScript UI, the `ApplicationOperations` interface and its two implementations, the browser worker, storage and package installer (§8) |
 | `web/browser-runtime/`, `web/deploy/` | The pinned Pyodide/Parselmouth WASM build and the Pages release assembly |
 
@@ -264,23 +264,24 @@ contract for per-analysis settings, consumed by `POST /api/v1/jobs` and
 
 ## 8. Web application
 
-`web/app.py:create_app` registers the validation handler, includes the routers below and
-mounts the static UI last, so the user-guide router serves `/docs` and `/docs/` first.
-Swagger UI is at `/api/docs`, ReDoc at `/api/redoc`, the schema at `/api/openapi.json`.
+`web/app.py:create_app` registers the validation handler and the routers below, then
+mounts the static UI, so the user-guide router serves `/docs` and `/docs/` first.
+Swagger UI: `/api/docs`; ReDoc: `/api/redoc`; schema: `/api/openapi.json`.
 
 | Router | Prefix | Role |
 |--------|--------|------|
-| `web/api.py:router` | `/api/v1` | Config, preferences, practice records, exercises, profiles, `evidence-status`, `docs-links`, `health` |
-| `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker plumbing in `web/analysis_runtime.py` |
+| `web/api.py:router` | `/api/v1` | Config, preferences, exercises, profiles, `evidence-status`, `docs-links`, `health` |
+| `web/practice_api.py:practice_router` | `/api/v1` | Practice records |
+| `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker in `web/analysis_runtime.py` |
 | `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
 | `web/references_api.py:references_router` | `/api/v1` | Speaker references |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
-| `web/realtime_api.py:realtime_router` | `/api/v1` | The live-preview WebSocket (§9) |
-| `web/docs_router.py:docs_router` | none | The pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
+| `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket (§9) |
+| `web/docs_router.py:docs_router` | none | Pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
 
-Static assets are served by `RevalidatingStaticFiles` at `/` with no-cache revalidation.
-The browser receives three payloads per analysis: the `AnalysisResult`, the timeline and
-the transcript.
+`RevalidatingStaticFiles` serves `/`: hashed assets immutable for a year, other files `no-cache`.
+Each analysis sends the browser three payloads: `AnalysisResult`, timeline and
+transcript.
 
 **Stores.** `config.toml` holds scalar settings (`goal_profile`, `show_classification`,
 Whisper); `preferences.json` holds structured preferences (`target_overrides`, per-surface
@@ -309,9 +310,9 @@ time by `VITE_APPLICATION_MODE`:
   Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
   (`web/app/storage/`); the runtime as a hash-verified package served offline by a service
   worker (`web/app/packages/`). The speaker-similarity code in `web/app/inference/` is
-  wired (`web/app/application/browser-bootstrap.ts` and the acoustic worker), but it runs
-  only from an installed speaker package, and neither the app nor a release installs one, so
-  the browser build reports the model as not installed (`model_not_installed`). The
+  wired (`web/app/application/browser-bootstrap.ts` and the acoustic worker), but it needs
+  an installed speaker package, which neither the app nor a release installs, so
+  the browser build reports the model as `model_not_installed`. The
   transcription code there is not connected, so the browser build reports no
   transcription backend. Releases are assembled by
   `web/deploy/` ([the Pages release guide](deploy/browser-pages-release.md)).
