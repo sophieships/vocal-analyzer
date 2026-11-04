@@ -1,18 +1,64 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PHRASE_GAP_SECONDS, reportWords, rowEdited, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { reportWords, rowEdited, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
 const seg = (text: string, start: number, end: number) => ({ text, start, end });
 
-test('words split into phrases at a gap longer than a second', () => {
-  const rows = transcriptRows({
-    transcript: { ...take, segments: [seg('a', 0, 0.5), seg('b', 1.5, 2), seg('c', 3.01, 3.5)] },
-    timeline: { pitch_contour: [] }, targets: {},
+const rowsOf = (segments: Array<{ text: string; start: number; end: number }>) => transcriptRows({
+  transcript: { ...take, segments }, timeline: { pitch_contour: [] }, targets: {},
+}).map(row => row.words.map(w => w.text).join(' '));
+
+// `count` words of a quarter second each, back to back from 0 s, Whisper's leading space kept;
+// `marks` puts text in place of word i.
+function run(count: number, marks: Record<number, string> = {}, pauses: Record<number, number> = {}) {
+  let t = 0;
+  return Array.from({ length: count }, (_, i) => {
+    const word = seg(' ' + (marks[i] ?? 'w' + i), t, t + 0.25);
+    t += 0.25 + (pauses[i] ?? 0);
+    return word;
   });
-  assert.equal(PHRASE_GAP_SECONDS, 1);
-  assert.deepEqual(rows.map(row => [row.start, row.end, row.words.map(w => w.text)]), [[0, 2, ['a', 'b']], [3.01, 3.5, ['c']]]);
+}
+
+test('a row ends at a pause longer than 0.6 s', () => {
+  // Pauses of 0.5 s and 0.75 s.
+  assert.deepEqual(rowsOf([seg('a', 0, 0.5), seg('b', 1, 1.5), seg('c', 2.25, 2.5)]), ['a b', 'c']);
+});
+
+test('a row ends after a sentence end followed by a pause longer than 0.2 s', () => {
+  assert.deepEqual(rowsOf([seg(' Stop.', 0, 0.5), seg(' Go', 0.75, 1)]), ['Stop.', 'Go']);
+  assert.deepEqual(rowsOf([seg(' Stop.', 0, 0.5), seg(' Go', 0.625, 1)]), ['Stop. Go'], 'a 0.125 s pause keeps the row');
+  assert.deepEqual(rowsOf([seg(' Stop?”', 0, 0.5), seg(' Go', 0.75, 1)]), ['Stop?”', 'Go'], 'a closing quote after the mark');
+  assert.deepEqual(rowsOf([seg(' Wait,', 0, 0.5), seg(' go', 0.75, 1)]), ['Wait, go'], 'a comma alone does not end a row');
+});
+
+test('a row over 25 words splits at a sentence end before a comma', () => {
+  // 30 words back to back (7.5 s): "end." is word 9, "and," word 19.
+  const rows = rowsOf(run(30, { 9: 'end.', 19: 'and,' }));
+  assert.deepEqual(rows.map(row => row.split(' ').length), [10, 20]);
+  assert.ok(rows[0].endsWith('end.'));
+});
+
+test('a row over 10 s splits at a clause mark before a longer pause', () => {
+  // 12 words of 0.75 s with 0.25 s between them (11.75 s); a 0.5 s pause after word 2, "so," is word 7.
+  let t = 0;
+  const words = Array.from({ length: 12 }, (_, i) => {
+    const word = seg(i === 7 ? ' so,' : ' w' + i, t, t + 0.75);
+    t += 0.75 + (i === 2 ? 0.5 : 0.25);
+    return word;
+  });
+  assert.deepEqual(rowsOf(words).map(row => row.split(' ').length), [8, 4]);
+});
+
+test('without marks a long row splits at its longest pause that leaves three words each side', () => {
+  // 30 words; a 0.5 s pause after word 1 would leave two words, so the 0.25 s pause after word 19 wins.
+  assert.deepEqual(rowsOf(run(30, {}, { 1: 0.5, 19: 0.25 })).map(row => row.split(' ').length), [20, 10]);
+});
+
+test('a long row of words back to back splits in the middle, again until each part fits', () => {
+  assert.deepEqual(rowsOf(run(30)).map(row => row.split(' ').length), [15, 15]);
+  assert.deepEqual(rowsOf(run(60)).map(row => row.split(' ').length), [15, 15, 15, 15]);
 });
 
 test('a phrase reads the share of its voiced frames inside the band and each word whether most of its own sat outside', () => {

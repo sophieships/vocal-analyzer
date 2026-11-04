@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- A reading's transcript rows are sentences or breath groups: a row ends at a pause or at the end of a sentence, and a long one splits at a sentence end or a comma, so no row is longer than 25 words or 10 seconds. Before, a row ran until a full second of silence, and continuous reading could make a row of several minutes. The timeline's **Phrase** and the share inside your band follow the new rows.
 - On a reading, the **Timeline**'s **Phrase** shows the transcript row being played and holds still while it plays, where it used to show 12 seconds sliding under the playhead. A recording that starts with silence opens on its first words.
 - In the browser version, **Import backup** is now **Restore backup**, as in the installed app: it shows what the backup adds and which of your preferences and settings it replaces before it writes anything, replaces them with the backup's, and **Undo** right after takes the restore back. Before, a backup's preferences and settings filled in only what the device didn't have. Recordings already on the device are never replaced.
 - You can correct the transcript's words on a reading: the pencil at the end of a row opens its words, and the first edit asks whether to analyze the recording again with them. In the browser version this works for recordings restored from the installed app's backup, once the analyzer is downloaded ([Correct the words](/docs/first-result#correct-the-words)).
