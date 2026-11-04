@@ -10,23 +10,12 @@
 // on the engine, so it runs in Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import { SPEECH_REPORT, backupFile } from './seed.mjs';
+import { SPEECH_REPORT, backupFile, longSpeechReport } from './seed.mjs';
 
 const LINE = 'Author of The Danger Trail, Philip Steels, etc.';
 const FIXED = 'Author of The Danger Trail, Philip Steele, etc.';
 // Where "Steels," sits in LINE.
 const STEELS = [LINE.indexOf('Steels,'), LINE.indexOf('Steels,') + 'Steels,'.length];
-
-// SPEECH_REPORT's one phrase twelve times, 4 s apart: twelve rows, more than the window shows.
-function longReport() {
-  const report = structuredClone(SPEECH_REPORT);
-  const words = report.transcript.segments;
-  report.transcript.segments = Array.from({ length: 12 }, (_, n) => words.map(word => (
-    { ...word, start: word.start + 4 * n, end: word.end + 4 * n }))).flat();
-  report.transcript.full_text = report.transcript.segments.map(word => word.text).join(' ');
-  report.timeline.duration = 48;
-  return report;
-}
 
 let app;
 
@@ -37,7 +26,7 @@ test.beforeAll(async ({ browserName, request }) => {
   const take = (n, result) => ({ id: `take-${n}`, filename: `take-${n}.wav`, label: null,
     timestamp: `2026-10-0${n}T10:00:00.000Z`, has_audio: true, result });
   const restored = await request.post(`${app.origin}/api/v1/backup/restore`,
-    { multipart: { file: backupFile([take(1, SPEECH_REPORT), take(2, longReport())], { audio: true }) } });
+    { multipart: { file: backupFile([take(1, SPEECH_REPORT), take(2, longSpeechReport())], { audio: true }) } });
   expect(restored.status()).toBe(200);
 });
 
