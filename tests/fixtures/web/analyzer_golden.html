@@ -202,6 +202,7 @@
             </p>
           </li>
         </ol>
+        <button class="va-btn va-btn--secondary va-btn--dense va-transcript__follow" hidden="" type="button"></button>
       </section>
       <section aria-labelledby="timeline-title" class="timeline-container va-timeline" id="timeline-container">
         <div id="timeline-head">
@@ -259,6 +260,14 @@
             <span class="va-player__knob" style="left: 0%;"></span>
           </div>
           <span class="va-player__total"></span>
+          <button aria-label="Loop phrase" aria-pressed="false" class="va-player__loop" disabled="" id="loop-btn" title="Loop phrase" type="button">
+            <svg aria-hidden="true" class="va-icon" data-icon="repeat" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewBox="0 0 24 24" width="20">
+              <path d="m17 2 4 4-4 4"></path>
+              <path d="M3 11v-1a4 4 0 0 1 4-4h14"></path>
+              <path d="m7 22-4-4 4-4"></path>
+              <path d="M21 13v1a4 4 0 0 1-4 4H3"></path>
+            </svg>
+          </button>
           <button aria-label="Playback speed 1×" class="va-player__speed" disabled="" id="speed-btn" type="button">1×</button>
         </section>
       </div>

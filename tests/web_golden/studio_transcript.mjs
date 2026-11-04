@@ -1,6 +1,8 @@
 // jsdom harness for the reading's transcript rows (web/app/studio/transcript-rows.ts). Each case
-// renders a report into a fresh window and reports the rows in order, what playback marks and
-// what pressing seeks to; tests/test_web/test_studio_transcript_dom.py asserts on the printed JSON.
+// renders a report into a fresh window and reports the rows in order, what playback marks, what
+// pressing seeks to and how following scrolls; tests/test_web/test_studio_transcript_dom.py asserts
+// on the printed JSON. jsdom lays nothing out, so the following cases give the list, the words and
+// the page the sizes and positions the browser would.
 
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,8 +23,25 @@ function mount() {
   script.textContent = bundle;
   dom.window.document.body.appendChild(script);
   const card = dom.window.document.getElementById("card");
-  return { card, view: new dom.window.transcriptModule.TranscriptRows(card) };
+  return { window: dom.window, card, view: new dom.window.transcriptModule.TranscriptRows(card) };
 }
+
+// The list as a window 300 px tall over 1000 px of rows, recording each scroll it is asked for.
+function scrollingList(card) {
+  const list = card.querySelector(".va-transcript__rows");
+  const scrolls = [];
+  Object.defineProperty(list, "scrollHeight", { value: 1000 });
+  Object.defineProperty(list, "clientHeight", { value: 300 });
+  list.scrollTo = (options) => scrolls.push(options);
+  return { list, scrolls };
+}
+
+const wordNode = (card, text) => [...card.querySelectorAll(".va-trow__word")].find((w) => w.textContent === text);
+const placeLine = (node, top) => Object.defineProperty(node, "offsetTop", { value: top, configurable: true });
+const pillOf = (card) => {
+  const pill = card.querySelector(".va-transcript__follow");
+  return { hidden: pill.hidden, text: pill.textContent, label: pill.getAttribute("aria-label") };
+};
 
 function rowsOf(card) {
   return [...card.querySelectorAll(".va-trow")].map((row) => ({
@@ -76,21 +95,111 @@ const cases = {
     });
     view.update(1.6);
     const during = marks();
+    // Between "Hello" (to 1.4 s) and "there," (from 1.5 s) the mark stays on "Hello".
+    view.update(1.45);
+    const between = marks();
     view.update(40);
     const silent = marks();
     view.update(200);
     const after = marks();
-    return { during, silent, after };
+    return { during, between, silent, after };
   },
   seeks() {
     const { card, view } = mount();
     view.setData(REPORT);
     const seeks = [];
-    view.onSeek((time) => seeks.push(time));
+    view.onSeek((time, play) => seeks.push([time, play]));
     card.querySelectorAll(".va-trow__time")[1].click();
     [...card.querySelectorAll(".va-trow__word")].find((w) => w.textContent === "Moon.").click();
     card.querySelector(".va-trow__words--none").click();
     return { seeks, label: card.querySelectorAll(".va-trow__time")[1].getAttribute("aria-label") };
+  },
+  steps() {
+    const { window, card, view } = mount();
+    view.setData(REPORT);
+    const seeks = [];
+    view.onSeek((time, play) => seeks.push([time, play]));
+    const times = [...card.querySelectorAll(".va-trow__time")];
+    const press = (node, key) => node.dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    const focused = () => window.document.activeElement.textContent;
+    times[0].focus();
+    press(times[0], "ArrowDown");
+    const afterDown = { seeks: [...seeks], focused: focused() };
+    press(window.document.activeElement, "ArrowUp");
+    const afterUp = { seeks: [...seeks], focused: focused() };
+    press(times[2], "ArrowDown");
+    const pastLast = seeks.length;
+    const box = window.document.createElement("textarea");
+    card.querySelector(".va-trow").appendChild(box);
+    press(box, "ArrowDown");
+    return { afterDown, afterUp, pastLast, inText: seeks.length };
+  },
+  following() {
+    const { window, card, view } = mount();
+    view.setData(REPORT);
+    const { list, scrolls } = scrollingList(card);
+    placeLine(wordNode(card, "Hello"), 600);
+    placeLine(wordNode(card, "there,"), 600);
+    view.setPlaying(true);
+    view.update(1.2);
+    view.update(1.6);
+    const onOneLine = scrolls.length;
+    list.dispatchEvent(new window.Event("wheel", { bubbles: true }));
+    placeLine(wordNode(card, "there,"), 640);
+    view.update(1.7);
+    const detached = { scrolls: scrolls.length, pill: pillOf(card) };
+    view.setPlaying(false);
+    const paused = pillOf(card).hidden;
+    view.setPlaying(true);
+    card.querySelector(".va-transcript__follow").click();
+    const pressed = { scrolls: scrolls.slice(1), pill: pillOf(card).hidden };
+    card.querySelector(".va-trow__time").dispatchEvent(new window.KeyboardEvent("keydown", { key: "PageDown", bubbles: true }));
+    view.update(1.75);
+    const byKey = scrolls.length;
+    view.update(1.0, true);
+    const sought = scrolls.slice(byKey);
+    return { first: scrolls[0], onOneLine, detached, paused, pressed, byKey, sought, pillAfterSeek: pillOf(card).hidden };
+  },
+  caret() {
+    const { window, card, view } = mount();
+    view.setData(REPORT);
+    const { scrolls } = scrollingList(card);
+    const box = window.document.createElement("textarea");
+    card.querySelector(".va-trow").appendChild(box);
+    box.focus();
+    placeLine(wordNode(card, "Hello"), 600);
+    view.update(1.2);
+    const typing = scrolls.length;
+    box.blur();
+    view.update(1.25);
+    return { typing, after: scrolls };
+  },
+  reducedMotion() {
+    const { window, card, view } = mount();
+    window.matchMedia = (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" });
+    view.setData(REPORT);
+    const { scrolls } = scrollingList(card);
+    placeLine(wordNode(card, "Hello"), 600);
+    view.update(1.2);
+    return scrolls;
+  },
+  phonePage() {
+    const { window, card, view } = mount();
+    view.setData(REPORT);
+    const scrolls = [];
+    window.scrollBy = (options) => scrolls.push(options);
+    let docked = true;
+    view.setFollowBand(() => (docked ? { top: 56, bottom: 500 } : null));
+    wordNode(card, "Hello").getBoundingClientRect = () => ({ top: 700, bottom: 724, left: 0, right: 40, width: 40, height: 24 });
+    wordNode(card, "there,").getBoundingClientRect = () => ({ top: 650, bottom: 674, left: 0, right: 40, width: 40, height: 24 });
+    view.update(1.2);
+    const followed = [...scrolls];
+    window.document.dispatchEvent(new window.Event("touchmove", { bubbles: true }));
+    view.update(1.6);
+    const afterTouch = scrolls.length;
+    docked = false;
+    view.update(1.2, true);
+    return { followed, afterTouch, undocked: scrolls.length };
   },
   withoutBand() {
     const { card, view } = mount();

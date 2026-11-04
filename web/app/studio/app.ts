@@ -1,4 +1,3 @@
-import {bindTransportKeys} from './transport-keys';
 import {createPlayback} from './playback';
 import {studio} from './studio';
 import {studioLibrary} from './studio-library';
@@ -66,7 +65,7 @@ const dashboard = element<HTMLElement>('dashboard');
 
 const playback = createPlayback({
   player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
-  problem: (title, detail) => notices.problem(title, detail),
+  problem: (title, detail) => notices.problem(title, detail), isActive: isAnalyzerActive,
 });
 const {audio, transport} = playback;
 // The browser build asks for the analyzer's download at the first pencil; its notices go where the reading's do.
@@ -485,8 +484,6 @@ application.getDocsLinks().then(studio.setDocsLinks, (err) => {
 function isAnalyzerActive() {
   return !analyzerView || !analyzerView.classList.contains('hidden');
 }
-
-bindTransportKeys(isAnalyzerActive, transport.toggle, audio);
 
 
 /** Shows the library page, or with false the reading page. */

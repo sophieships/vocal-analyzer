@@ -10,6 +10,8 @@ interface PlayerProps {
   onToggle(): void;
   onSpeed(): void;
   onSeek(seconds: number): void;
+  /** Loop phrase: with it, the transport has the toggle before the speed (the reading's; Compare's has none). */
+  onLoop?(): void;
   /** The page ids of the reading's player (play-btn, scrub, speed-btn); Compare's transport has none. */
   ids?: boolean;
 }
@@ -17,8 +19,8 @@ interface PlayerProps {
 /** The transport's waveform bars. */
 const WAVE_BARS = 160;
 
-// Player (RECORDINGS-COMPONENTS.md, Play bar): Play, the elapsed time, the scrub, the total and the
-// speed. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
+// Player (RECORDINGS-COMPONENTS.md, Play bar): Play, the elapsed time, the scrub, the total, Loop
+// phrase where the transport has it, and the speed. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
 // the recording's Waveform once setWaveform has its peaks; below that the stylesheet docks it above
 // the tab bar as the 44 px play bar, "3:50 of 5:40" with the scrub as a 2 px progress line on its edge.
 export function player(props: PlayerProps) {
@@ -37,6 +39,10 @@ export function player(props: PlayerProps) {
   const now = el('span', { class: 'va-player__now' });
   const of = el('span', { class: 'va-player__of', text: 'of' });
   const total = el('span', { class: 'va-player__total' });
+  let loopable = false;
+  const loop = props.onLoop ? el('button', { class: 'va-player__loop', attrs: { type: 'button', ...id('loop-btn'),
+    'aria-label': 'Loop phrase', title: 'Loop phrase', 'aria-pressed': 'false' },
+  children: [icon('repeat', 20)], on: { click: () => { if (available && loopable) props.onLoop!(); } } }) : null;
   const speed = el('button', { class: 'va-player__speed', text: '1×',
     attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
 
@@ -85,6 +91,7 @@ export function player(props: PlayerProps) {
     available = on;
     play.disabled = !on;
     speed.disabled = !on;
+    if (loop) loop.disabled = !on || !loopable;
     of.hidden = !on;
     scrub.setAttribute('aria-disabled', on ? 'false' : 'true');
     setPlaying(false);
@@ -97,7 +104,7 @@ export function player(props: PlayerProps) {
   setAudio(false);
 
   const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' },
-    children: [play, now, of, scrub, total, speed] });
+    children: [play, now, of, scrub, total, loop, speed] });
   return {
     root,
     /** Space on the page plays or pauses, as Play does. */
@@ -116,6 +123,13 @@ export function player(props: PlayerProps) {
         wave.setProgress(duration > 0 ? current / duration : 0);
       }
       scrub.toggleAttribute('data-wave', wave !== null);
+    },
+    /** Loop phrase's state: pressed while the loop is on; usable only with rows to loop. */
+    setLoop(on: boolean, rows: boolean) {
+      if (!loop) return;
+      loopable = rows;
+      loop.disabled = !available || !rows;
+      loop.setAttribute('aria-pressed', String(on));
     },
     setSpeed(rate: number) {
       setText(speed, rate + '×');

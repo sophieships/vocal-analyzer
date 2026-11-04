@@ -6,6 +6,8 @@ import { sectionHeader } from '../components/section-header';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import * as E from './transcript-edit-logic';
+import { TranscriptFollow, typing, type FollowBand } from './transcript-follow';
+import { spokenWord } from './transcript-follow-logic';
 import { rowEditor, type RowEditor } from './transcript-row-editor';
 import * as T from './transcript-rows-logic';
 
@@ -14,9 +16,10 @@ import * as T from './transcript-rows-logic';
  * Transcript row): the header with its count caption, then one row per phrase: its time range,
  * its share inside the pitch band over a small bar, and its words, the ones that sat mostly
  * outside the band in bold. A wordless voiced stretch is a "No words" row. During playback the
- * row and the word being spoken are marked, and the window keeps the row in view; the time
- * plays from the phrase, a word plays from itself. On a phone the rows flow in the page, the
- * first PHONE_ROWS at first, with "Show all N rows"; from 640 px the list scrolls on its own.
+ * row and the word being spoken are marked and followed (transcript-follow.ts); the time plays the
+ * phrase, a word seeks to itself, and with focus in the list ↑ and ↓ move to the phrase before or
+ * after. On a phone the rows flow in the page, the first PHONE_ROWS at first, with "Show all N
+ * rows"; from 640 px the list scrolls on its own.
  *
  * Editing the words (TRANSCRIPT-EDITING.md): with edit hooks every row has the pencil
  * "Edit words", which opens that row's words in a box; one row edits at a time. The rows read
@@ -50,7 +53,9 @@ export class TranscriptRows {
   _rows: RowView[] = [];
   _playing: RowView | null = null;
   _current: HTMLElement | null = null;
-  _seek: ((time: number) => void) | null = null;
+  // A press on a row's time (play: true) or a word, and ↑ or ↓.
+  _seek: ((time: number, play: boolean) => void) | null = null;
+  _follow: TranscriptFollow;
   _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
   _edited: EditedTranscript | null = null;
@@ -67,14 +72,22 @@ export class TranscriptRows {
 
   constructor(host: HTMLElement) {
     this._host = host;
+    this._follow = new TranscriptFollow(host);
     host.addEventListener('click', event => {
       const target = event.target as Element;
       const word = target.closest<HTMLElement>('.va-trow__word');
       const time = target.closest<HTMLElement>('.va-trow__time');
       const start = parseFloat((word ?? time)?.dataset.start ?? '');
-      if (!isNaN(start)) this._seek?.(start);
+      if (!isNaN(start)) this._seek?.(start, !word);
     });
+    host.addEventListener('keydown', event => this._step(event));
   }
+
+  /** Whether the recording is playing: "Follow playback" shows only then. */
+  setPlaying(on: boolean) { this._follow.setPlaying(on); }
+
+  /** On a phone, the band of the screen the page keeps the playing line in, or null while the page does not follow (reading-unit.ts). */
+  setFollowBand(band: () => FollowBand | null) { this._follow.setBand(band); }
 
   /** Hears the rows each time they render: the report's words, or the person's stored words in their place. */
   onRows(fn: (rows: T.TranscriptRow[]) => void) { this._onRows = fn; }
@@ -89,6 +102,7 @@ export class TranscriptRows {
   setData(result: Report | null | undefined) {
     this._result = result ?? null;
     this._time = -1;
+    this._follow.reset();
     this._original.clear();
     this._editing = null;
     this._expanded = false;
@@ -115,7 +129,8 @@ export class TranscriptRows {
     showAll?.classList.add('va-transcript__all');
     const header = sectionHeader({ title: 'Transcript', id: 'transcript-title', caption: T.transcriptCaption(rows, rows.filter(row => this._was(row) !== null).length) });
     this._caption = header.querySelector('.va-caption');
-    this._host.replaceChildren(header, list, ...(showAll ? [showAll] : []));
+    this._host.replaceChildren(header, list, this._follow.pill, ...(showAll ? [showAll] : []));
+    this._follow.setList(list);
     if (previous) list.scrollTop = previous.scrollTop;
     this._host.hidden = false;
     if (this._time >= 0) this._mark(this._time, false);
@@ -294,26 +309,45 @@ export class TranscriptRows {
     this._host.querySelector('.va-transcript__all')?.remove();
   }
 
-  /** Marks the row and the word at `time`, and keeps the row in the window's view. */
-  update(time: number) {
+  /** Marks the row and the word at `time` and follows them; after a seek the person made (`seek`), following starts again. */
+  update(time: number, seek = false) {
     this._time = time;
+    if (seek) this._follow.attach();
     this._mark(time, true);
   }
 
-  _mark(time: number, reveal: boolean) {
+  _mark(time: number, follow: boolean) {
     const view = this._rowAt(time) ?? null;
     if (view !== this._playing) {
       this._playing?.node.classList.remove('is-playing');
       view?.node.classList.add('is-playing');
       this._playing = view;
-      if (view && reveal) this._reveal(view);
+      // A collapsed phone list opens when playback reaches a hidden row.
+      if (view && follow && this._list?.dataset.collapsed !== undefined && this._rows.indexOf(view) >= PHONE_ROWS) this._expand();
     }
-    const word = view ? view.words.find((_, i) => time >= view.row.words[i].start && time <= view.row.words[i].end) ?? null : null;
+    const index = view ? spokenWord(view.row.words, time) : -1;
+    const word = view?.words[index] ?? null;
     if (word !== this._current) {
       this._current?.classList.remove('is-current');
       word?.classList.add('is-current');
       this._current = word;
     }
+    this._follow.track(view?.node ?? null, word ?? view?.node ?? null, view?.row.start ?? 0, follow);
+  }
+
+  // ↑ and ↓ with focus in the list move to the phrase before or after the focused one, or the playing one.
+  _step(event: KeyboardEvent) {
+    const down = event.key === 'ArrowDown';
+    if ((!down && event.key !== 'ArrowUp') || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target as HTMLElement;
+    if (!this._list?.contains(target) || typing(target)) return;
+    event.preventDefault();
+    const from = this._rows.findIndex(view => view.node === target.closest('.va-trow'));
+    const index = from >= 0 ? from : this._playing ? this._rows.indexOf(this._playing) : -1;
+    const next = this._rows[down ? index + 1 : Math.max(0, index - 1)];
+    if (!next) return;
+    this._seek?.(next.row.start, false);
+    next.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
   }
 
   // Binary search for the row spanning `time`; rows are sorted and do not overlap.
@@ -330,22 +364,10 @@ export class TranscriptRows {
     return undefined;
   }
 
-  // A collapsed phone list opens when playback reaches a hidden row; a scrolling window moves
-  // to the row. The page itself never scrolls for playback.
-  _reveal(view: RowView) {
-    const list = this._list;
-    if (!list) return;
-    if (list.dataset.collapsed !== undefined && this._rows.indexOf(view) >= PHONE_ROWS) this._expand();
-    if (list.scrollHeight <= list.clientHeight) return;
-    const top = view.node.offsetTop;
-    const bottom = top + view.node.offsetHeight;
-    if (top < list.scrollTop) list.scrollTop = top;
-    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
-  }
-
   clear() {
     this._rows = [];
     this._list = null;
+    this._follow.setList(null);
     this._caption = null;
     this._playing = null;
     this._current = null;
@@ -354,5 +376,6 @@ export class TranscriptRows {
     this._host.hidden = true;
   }
 
-  onSeek(fn: (time: number) => void) { this._seek = fn; }
+  /** Hears a seek from the rows: a word's or a row's start, `play` when the row's time was pressed. */
+  onSeek(fn: (time: number, play: boolean) => void) { this._seek = fn; }
 }
