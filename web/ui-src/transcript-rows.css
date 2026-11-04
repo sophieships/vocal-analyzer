@@ -9,8 +9,9 @@
  * scrolls on its own; on a phone the rows flow in the page, six at first, with "Show all N rows".
  * Editable words take the text cursor; the row being corrected is raised with its words as text
  * in the same type (transcript-editing.ts). A word the person changed has a dotted underline and,
- * under it, the "Whisper heard" popover. On a touch screen, "Edit" draws every row's words as a
- * field and keeps the header on screen (TRANSCRIPT-EDITING.md).
+ * under it, the "Whisper heard" popover; a word Whisper was unsure of has a wavy one. On a touch
+ * screen, "Edit" draws every row's words as a field and keeps the header on screen
+ * (TRANSCRIPT-EDITING.md).
  */
 @layer components {
   .va-transcript {
@@ -127,6 +128,11 @@
   .va-trow__words[tabindex]:focus-visible {
     outline: none;
     box-shadow: var(--shadow-focus);
+  }
+  /* A word Whisper was unsure of: a quieter wavy line, so the person knows where to look. */
+  .va-trow__word.is-unsure {
+    text-decoration: underline wavy var(--text-3) 1px;
+    text-underline-offset: 0.25em;
   }
   .va-trow__word.is-changed {
     text-decoration: underline dotted var(--text-2) 1.5px;

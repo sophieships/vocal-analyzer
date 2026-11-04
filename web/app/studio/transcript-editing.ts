@@ -125,7 +125,7 @@ export class TranscriptEditing {
 
   /** The words the rows are drawn from. */
   words(result: Report): T.TimedWord[] {
-    return this._drawn?.words ?? T.reportWords(result);
+    return this._drawn ? E.editedWords(this._drawn) : T.reportWords(result);
   }
 
   /** The latest stored edit. */
@@ -149,7 +149,7 @@ export class TranscriptEditing {
   shown(row: T.TranscriptRow, index: number): { words: T.RowWord[]; marked: boolean } {
     const typed = this._typed.get(index);
     if (typed !== undefined) {
-      return { words: E.typedWords(typed).map(text => ({ text, start: row.start, end: row.end, outside: null, changed: false })), marked: false };
+      return { words: E.typedWords(typed).map(text => ({ text, start: row.start, end: row.end, outside: null, changed: false, unsure: false })), marked: false };
     }
     const result = this._rows.result();
     if (this._whisper && result && this._drawn && this._whisperLine(row, index) !== null) {

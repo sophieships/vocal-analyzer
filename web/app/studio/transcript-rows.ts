@@ -144,7 +144,7 @@ export class TranscriptRows {
     ] });
     const shown = this.editing.shown(row, index);
     const words = shown.words.map(word => el('span', {
-      class: 'va-trow__word' + (word.outside ? ' is-outside' : '') + (word.changed ? ' is-changed' : ''),
+      class: 'va-trow__word' + (word.outside ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
       text: word.text, attrs: { 'data-start': word.start },
     }));
     const text = !shown.words.length

@@ -63,7 +63,7 @@ Below it, depending on the take and the version:
 
 Click a word in the **Transcript** and type: the playhead moves to the word and the caret goes where you clicked. **Enter** keeps the row and moves to the start of the next one, so you can read the transcript through row by row; **Escape** keeps the row and leaves it. On a phone or tablet, tap **Edit** at the top of the transcript first, then tap the words to correct them, and **Done** when you finish; without **Edit** a tap only moves the playhead. Words you leave as they were keep their place in the recording; changed words take the time of the words they replace, and words typed into a **No words** row take that row's time.
 
-A word you changed is underlined with dots. Point at it, or tap it, to see what the transcription heard there, with **Restore this phrase** to put those words back. **Show Whisper's words** shows the transcription's words in every row.
+A word the transcription was unsure of has a wavy underline: those are the words most likely to need correcting. Recordings transcribed before November 2026 show none until you re-analyze them. A word you changed is underlined with dots instead. Point at it, or tap it, to see what the transcription heard there, with **Restore this phrase** to put those words back. **Show Whisper's words** shows the transcription's words in every row.
 
 Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. **Re-analyze** at the top of the reading does the same.
 

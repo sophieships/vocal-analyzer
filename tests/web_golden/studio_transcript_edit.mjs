@@ -35,7 +35,7 @@ const STORED = {
   ],
 };
 
-function mount({ edited = null, runtime = [], putFails = false, coarse = false } = {}) {
+function mount({ edited = null, runtime = [], putFails = false, coarse = false, report = REPORT } = {}) {
   const dom = new JSDOM('<!doctype html><html><body><section id="card" hidden></section></body></html>',
     { url: "http://localhost/#recordings/s1", runScripts: "dangerously", pretendToBeVisual: true });
   const { window } = dom;
@@ -65,7 +65,7 @@ function mount({ edited = null, runtime = [], putFails = false, coarse = false }
     problem: (title) => seen.problems.push(title),
   });
   edits.open("s1", edited);
-  rows.setData(REPORT);
+  rows.setData(report);
   return { window, card, edits, seen };
 }
 
@@ -112,6 +112,15 @@ function describe(card) {
 }
 
 const cases = {
+  async unsureWords() {
+    // Whisper was unsure of "Hi" and "there"; the stored edit changed "Hi" to "Hello".
+    const segments = [{ ...WHISPER[0], probability: 0.3 }, { ...WHISPER[1], probability: 0.42 }, { ...WHISPER[2], probability: 0.9 }];
+    const report = { ...REPORT, transcript: { ...REPORT.transcript, segments } };
+    const unsure = (card) => ({ words: [...card.querySelectorAll(".va-trow__word.is-unsure")].map((w) => w.textContent),
+      caption: card.querySelector(".va-caption").textContent });
+    return { whisper: unsure(mount({ report }).card),
+      edited: unsure(mount({ report, edited: { ...STORED, whisper_words: segments } }).card) };
+  },
   async atRest() {
     const { card } = mount();
     return describe(card);

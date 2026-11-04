@@ -11,7 +11,9 @@ import type { Series } from './timeline-math';
  * followed by a pause longer than SENTENCE_PAUSE_SECONDS, and one longer than ROW_MAX_SECONDS or
  * ROW_MAX_WORDS splits at its best break. Against the person's pitch band each phrase reads the share of its voiced frames inside
  * the band, and each word whether most of its voiced frames sat outside the band; without a
- * band, or without voiced frames, those read null and the rows carry the words alone.
+ * band, or without voiced frames, those read null and the rows carry the words alone. A word
+ * Whisper gave with a probability under UNSURE_BELOW reads as unsure, so the person knows where
+ * to look; a word the person changed, or one whose probability is unknown, does not.
  */
 
 export interface RowWord {
@@ -22,9 +24,11 @@ export interface RowWord {
   outside: boolean | null;
   /** True for a word of the person's edit that Whisper did not write there. */
   changed: boolean;
+  /** True for a word Whisper gave with a probability under UNSURE_BELOW. */
+  unsure: boolean;
 }
-/** A timed word as a transcript, Whisper's or the person's edit, carries it. */
-export interface TimedWord { text: string; start: number; end: number; changed?: boolean }
+/** A timed word as a transcript, Whisper's or the person's edit, carries it; `probability` is Whisper's, 0..1, when known. */
+export interface TimedWord { text: string; start: number; end: number; changed?: boolean; probability?: number | null }
 export interface TranscriptRow {
   kind: 'phrase' | 'no-words';
   start: number;
@@ -41,6 +45,8 @@ export const SENTENCE_PAUSE_SECONDS = 0.2;
 /** A row longer than either cap splits at its best break. */
 export const ROW_MAX_SECONDS = 10;
 export const ROW_MAX_WORDS = 25;
+/** Whisper's probability under which a word reads as unsure. */
+const UNSURE_BELOW = 0.5;
 /** The fewest words a split leaves on each side, where the row has them. */
 const MIN_SIDE_WORDS = 3;
 // A word's last letter before any closing quote or bracket.
@@ -127,13 +133,15 @@ function bandShare(result: Report) {
   return (start: number, end: number) => (judged ? voicedShare(contour, judged, start, end) : null);
 }
 
-/** `words` as a row reads them: trimmed, each marked whether it sat mostly outside the band. */
+/** `words` as a row reads them: trimmed, each marked whether it sat mostly outside the band and whether Whisper was unsure of it. */
 export function rowWords(result: Report, words: TimedWord[]): RowWord[] {
   const share = bandShare(result);
   return words.map(word => {
     const own = share(word.start, word.end);
+    const changed = word.changed === true;
     return { text: String(word.text).trim(), start: word.start, end: word.end,
-      outside: own === null ? null : own < 0.5, changed: word.changed === true };
+      outside: own === null ? null : own < 0.5, changed,
+      unsure: !changed && typeof word.probability === 'number' && word.probability < UNSURE_BELOW };
   });
 }
 
@@ -161,7 +169,7 @@ function count(n: number, one: string, many: string) {
   return n + ' ' + (n === 1 ? one : many);
 }
 
-/** "46 phrases, plus 2 parts with no words. You edited 1. Bold words sat mostly outside your band." */
+/** "46 phrases, plus 2 parts with no words. You edited 1. Bold words sat mostly outside your band. Wavy underlines mark words Whisper was unsure of." */
 export function transcriptCaption(rows: TranscriptRow[], edited = rows.filter(rowEdited).length) {
   const phrases = rows.filter(row => row.kind === 'phrase').length;
   const silent = rows.length - phrases;
@@ -171,5 +179,6 @@ export function transcriptCaption(rows: TranscriptRow[], edited = rows.filter(ro
   let caption = parts.join(', ') + '.';
   if (edited) caption += ' You edited ' + edited + '.';
   if (rows.some(row => row.words.some(word => word.outside))) caption += ' Bold words sat mostly outside your band.';
+  if (rows.some(row => row.words.some(word => word.unsure))) caption += ' Wavy underlines mark words Whisper was unsure of.';
   return caption;
 }

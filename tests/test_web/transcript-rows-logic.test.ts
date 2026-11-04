@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reportWords, rowEdited, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { reportWords, rowEdited, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
@@ -97,7 +97,7 @@ test('the words come from the transcript, or from the timeline when the transcri
 });
 
 test('the caption counts phrases and wordless parts and names bold words only when a word sat outside', () => {
-  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside, changed }] });
+  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside, changed, unsure: false }] });
   const silent = { kind: 'no-words' as const, start: 2, end: 3, inBand: null, words: [] };
   assert.equal(transcriptCaption([phrase(false)]), '1 phrase.');
   assert.equal(transcriptCaption([phrase(false), phrase(true), silent, silent]), '2 phrases, plus 2 parts with no words. Bold words sat mostly outside your band.');
@@ -105,6 +105,23 @@ test('the caption counts phrases and wordless parts and names bold words only wh
   assert.equal(transcriptCaption([phrase(null), silent]), '1 phrase, plus 1 part with no words.');
   assert.equal(transcriptCaption([phrase(true, true), phrase(false, true), phrase(false)]),
     '3 phrases. You edited 2. Bold words sat mostly outside your band.');
+});
+
+test('a word Whisper gave under 0.5 probability reads as unsure, unless the person changed it or the probability is unknown', () => {
+  const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
+  const words = rowWords(report, [
+    { text: 'moon', start: 0, end: 1, probability: 0.31 },
+    { text: 'sure', start: 1, end: 2, probability: 0.5 },
+    { text: 'fixed', start: 2, end: 3, probability: 0.2, changed: true },
+    { text: 'unknown', start: 3, end: 4 },
+    { text: 'null', start: 4, end: 5, probability: null },
+  ]);
+  assert.deepEqual(words.map(word => [word.text, word.unsure]),
+    [['moon', true], ['sure', false], ['fixed', false], ['unknown', false], ['null', false]]);
+  const phrase = (unsure: boolean) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside: true, changed: false, unsure }] });
+  assert.equal(transcriptCaption([phrase(false)]), '1 phrase. Bold words sat mostly outside your band.');
+  assert.equal(transcriptCaption([phrase(false), phrase(true)]),
+    '2 phrases. Bold words sat mostly outside your band. Wavy underlines mark words Whisper was unsure of.');
 });
 
 test('edited words take the place of the report\'s, and a wordless stretch they fill becomes their phrase', () => {
