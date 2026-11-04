@@ -9,5 +9,7 @@ test('a report records the formant ceiling and preprocessing, and a report from 
   const before = { formant_mode: 'whole', pitch_floor: 75 } as const;
   assert.deepEqual(validate('AnalysisReport', { ...report, analysis_settings: before }).analysis_settings, before);
   assert.throws(() => validateSettings({ max_formant_hz: 0 }), ApplicationError);
+  assert.throws(() => validateSettings({ max_formant_hz: Number.POSITIVE_INFINITY }), ApplicationError);
+  assert.throws(() => validateSettings({ max_formant_hz: Number.NaN }), ApplicationError);
   assert.throws(() => validateSettings({ preprocess: 'no' }), ApplicationError);
 });

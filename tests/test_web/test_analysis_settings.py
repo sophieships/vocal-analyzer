@@ -82,3 +82,9 @@ def test_alignment_language_accepts_region_tags():
 def test_extra_fields_rejected():
     with pytest.raises(ValidationError):
         AnalysisSettings(unknown_field="x")
+
+
+@pytest.mark.parametrize("ceiling", [0, -5000, float("inf"), float("-inf"), float("nan")])
+def test_formant_ceiling_must_be_a_positive_finite_number(ceiling):
+    with pytest.raises(ValidationError):
+        AnalysisSettings(max_formant_hz=ceiling)

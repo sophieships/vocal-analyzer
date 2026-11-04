@@ -161,3 +161,15 @@ def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(
     settings = _stored_provenance(job_id)["analysis_settings"]
     assert settings["max_formant_hz"] == 5000.0
     assert settings["preprocess"] is False
+
+
+@pytest.mark.parametrize("ceiling", ["0", "-5000", "inf", "nan"])
+def test_upload_refuses_a_formant_ceiling_that_is_not_positive_and_finite(client, ceiling):
+    response = client.post(
+        "/api/v1/jobs",
+        files={"file": (WAV.name, BytesIO(WAV.read_bytes()), "audio/wav")},
+        data={"max_formant_hz": ceiling},
+    )
+
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "validation_failed"

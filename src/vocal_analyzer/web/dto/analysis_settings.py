@@ -90,8 +90,11 @@ class AnalysisSettings(BaseDTO):
         float | None,
         Field(default=None, ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX),
     ] = None
-    # A fixed formant ceiling in Hz; ``None`` lets the analyzer choose it.
-    max_formant_hz: Annotated[float | None, Field(default=None, gt=0)] = None
+    # A fixed formant ceiling in Hz; ``None`` lets the analyzer choose it. Positive is the
+    # engine's only limit (formant_analysis.select_formant_ceiling).
+    max_formant_hz: Annotated[
+        float | None, Field(default=None, gt=0, allow_inf_nan=False)
+    ] = None
     preprocess: bool | None = None
     formant_mode: Literal["whole", "per_vowel", "both"] | None = None
     adaptive_pitch: bool | None = None
