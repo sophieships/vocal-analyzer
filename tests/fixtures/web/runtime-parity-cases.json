@@ -1,0 +1,27 @@
+{
+  "current_band_represent": {
+    "goal_profile": "feminine_reference",
+    "target_overrides": {"pitch": {"low": 170.0, "high": 230.0}},
+    "expected": {
+      "presented_pitch_band": {"low": 170.0, "high": 230.0},
+      "presented_profile": {"key": "feminine_reference", "display_name": "Feminine reference"},
+      "stored_profile": {
+        "key": "feminine_reference",
+        "pitch_band": {"low": 165, "high": 255},
+        "overrides": {}
+      }
+    }
+  },
+  "speaker_vector_save_failure": {
+    "faults": {"installed": "OSError", "browser": "QuotaExceededError"},
+    "expected": {
+      "status": "done",
+      "error": null,
+      "speaker_vector_error": {
+        "code": "speaker_vector_save_failed",
+        "message": "The speaker vector could not be saved ({fault})."
+      },
+      "after_recompute": null
+    }
+  }
+}
