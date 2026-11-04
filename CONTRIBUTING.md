@@ -36,8 +36,9 @@ artifact when API sources change, and runs Ruff when Python, workflow, `pyprojec
 ## Verify
 
 ```text
-make verify  check-hooks, Ruff, mypy, tsc, Vite build, node tests, contract check, and pytest
-             in parallel without the performance tests (jsdom DOM goldens required). The local gate.
+make verify  check-hooks, gates (guard, file-size cap, PR size against BASE_REF), Ruff, mypy,
+             import-contract fitness, tsc, Vite build, node tests, contract check, and pytest in
+             parallel without the performance tests (jsdom DOM goldens required). The local gate.
 make ci      Ruff, mypy, tsc, Vite build, node tests, contract check, CSS bundle check, baseline
              audit, OpenAPI check, and pytest in parallel without the performance tests.
 GitHub CI    also runs shellcheck, Playwright e2e (make web-e2e) and a Docker packaged-docs check.

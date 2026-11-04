@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Annotated
 
@@ -45,6 +47,25 @@ class TranscriptSegment:
             end=data["end"],
             probability=data.get("probability"),
         )
+
+
+def check_word_intervals(segments: Sequence[TranscriptSegment]) -> None:
+    """Raise ValueError unless every word is a recording-relative interval: finite seconds
+    from the recording's start, ``0 <= start <= end``, and starting no earlier than the word
+    before it. A zero-length word is allowed: the edit rule gives an unplaced insertion one."""
+    previous_start = 0.0
+    for segment in segments:
+        start, end = segment.start, segment.end
+        if not (math.isfinite(start) and math.isfinite(end)):
+            raise ValueError(f"Word {segment.text!r} has a non-finite time ({start}, {end}).")
+        if start < 0 or end < start:
+            raise ValueError(f"Word {segment.text!r} has an invalid interval ({start}, {end}).")
+        if start < previous_start:
+            raise ValueError(
+                f"Word {segment.text!r} starts at {start}, before the word before it "
+                f"({previous_start})."
+            )
+        previous_start = start
 
 
 @dataclass
@@ -94,7 +115,16 @@ class VowelFormant:
 
 @dataclass
 class TranscriptResult:
-    """Complete transcription result with optional per-segment formants."""
+    """Complete transcription result with optional per-segment formants.
+
+    The one transcript shape every transcription backend produces: the installed app's
+    faster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables
+    until #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the
+    backend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;
+    ``language`` is the Whisper language code they were decoded in. ``backend_name`` is None
+    for the person's edited words; ``language`` and ``method_version`` are None for those and
+    for a transcript stored before 4 Nov 2026, and ``to_dict`` leaves them out then.
+    """
 
     full_text: str
     segments: list[TranscriptSegment]
@@ -102,9 +132,11 @@ class TranscriptResult:
     vowel_formants: list[VowelFormant]
     backend_name: str | None = None
     non_speech_spans: list[NonSpeechSpan] = field(default_factory=list)
+    language: str | None = None
+    method_version: str | None = None
 
     def to_dict(self) -> dict:
-        return {
+        data = {
             "full_text": self.full_text,
             "segments": [s.to_dict() for s in self.segments],
             "model_name": self.model_name,
@@ -112,6 +144,11 @@ class TranscriptResult:
             "vowel_formants": [v.to_dict() for v in self.vowel_formants],
             "non_speech_spans": [span.to_dict() for span in self.non_speech_spans],
         }
+        if self.language is not None:
+            data["language"] = self.language
+        if self.method_version is not None:
+            data["method_version"] = self.method_version
+        return data
 
     @classmethod
     def from_dict(cls, data: dict) -> TranscriptResult:
@@ -124,4 +161,6 @@ class TranscriptResult:
             non_speech_spans=[
                 NonSpeechSpan.from_dict(span) for span in data.get("non_speech_spans", [])
             ],
+            language=data.get("language"),
+            method_version=data.get("method_version"),
         )
