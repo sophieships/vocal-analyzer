@@ -5,6 +5,7 @@ import { restoreArchive, undoRestore, type RestoreSummary, type RestoreUndo } fr
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
+import type { BrowserSpeakerInference, SpeakerCapability } from '../inference/speaker';
 
 /** A live take that was stopped and stored, held for the user's Save or Discard, whose recap is gone. */
 export interface HeldTake {
@@ -19,12 +20,23 @@ export interface HeldTake {
 // Without Web Locks a held take counts as abandoned once its recap has had this long.
 const UNLOCKED_HOLD_MS = 10 * 60_000;
 
+/** The speaker-similarity model package a release publishes, as release.json names it. */
+export interface SpeakerPackageRelease {
+  packageId: string;
+  manifestUrl: string;
+  manifestSha256: string;
+  /** The sum of the package's asset sizes. */
+  downloadBytes: number;
+}
+
 export interface RuntimeRelease {
   runtimeId: string;
   runtimeManifestUrl: string;
   runtimeManifestSha256: string;
   noticesUrl: string;
   sourcesUrl: string;
+  /** Absent when the release publishes no speaker package this application can use. */
+  speakerPackage?: SpeakerPackageRelease;
 }
 
 /**
@@ -42,6 +54,10 @@ export interface DeviceOperations {
   runtimeDownloadSize(): Promise<number>;
   /** True when this release's runtime is installed; reads only local storage. */
   runtimeInstalled(): Promise<boolean>;
+  /** Whether new analyses can use the speaker model, and why not. */
+  speakerCapability(): Promise<SpeakerCapability>;
+  /** Removes the speaker model package once its running inferences have stopped; saved results and references stay. */
+  removeSpeakerModel(): Promise<void>;
   /** Calls `listener` when saved sessions change in this tab or another tab; returns an unsubscribe function. */
   watchSessions(listener: () => void): () => void;
   /** Calls `listener` when the set of failed analyses changes in this tab or another tab; returns an unsubscribe function. */
@@ -69,6 +85,7 @@ export function createDeviceOperations(options: {
   release: RuntimeRelease;
   watchRuntimeDownload: DeviceOperations['watchRuntimeDownload'];
   downloadRuntime: DeviceOperations['downloadRuntime'];
+  speaker: Pick<BrowserSpeakerInference, 'capability' | 'remove'>;
   /** The default is `navigator.locks` when the browser has it. */
   locks?: LockManager | null;
   now?: () => number;
@@ -91,6 +108,8 @@ export function createDeviceOperations(options: {
     runtimeInstalled: () => options.packages.installed({
       packageId: options.release.runtimeId, expectedManifestSha256: options.release.runtimeManifestSha256,
     }),
+    speakerCapability: () => options.speaker.capability(),
+    removeSpeakerModel: () => options.speaker.remove(),
     watchSessions: listener => store.subscribe(change => { if (change.kind === 'sessions') listener(); }),
     watchFailedJobs(listener) {
       // Progress updates also change jobs; reading the failed set once they settle keeps them from reloading the library.

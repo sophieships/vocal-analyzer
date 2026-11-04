@@ -12,7 +12,7 @@ category: explanation
 - It moves with your voice, but also with the microphone, the room, the kind of speech and the length of the recording.
 - It is not an identity check and not a gender score, and no reference band is drawn for it.
 
-Speaker similarity is part of the installed app. The browser version doesn't include the speaker model yet, so the report's **Not measured** list shows **Speaker similarity — not part of the browser version yet**. In the installed app it needs a model file that you download once; the installed app's guide explains how, under Install and run.
+Speaker similarity needs the speaker model. In the browser version, install it once under Settings → **Analysis runtime** → **Speaker similarity model**; Settings shows the download size, about 39 MB. Until it is installed, each new analysis goes without it and the report's **Not measured** list shows **Speaker similarity — speaker model not installed**. **Remove package** deletes the model and keeps your results and references; later analyses go without it until you install it again. If this browser can't run the model, the text under it in Settings says so. In the installed app the model is a file that you download once; the installed app's guide explains how, under Install and run.
 
 ## What you see
 
@@ -20,7 +20,7 @@ The report doesn't show a speaker-similarity cell.
 
 On **Progress**, once two or more recordings have been analysed with the speaker model, the trend's **Metric** control offers **Similarity**. It plots voice similarity for each take, compared with your earliest saved recording that used the same version of the model. The first point is always 1.00, because it is compared with itself. The caption under the chart ends **Higher means more alike; it is not a gender score.**
 
-You can also compare one analysis with a recording you choose. In the installed app, enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Then name it when you analyse from the command line. A reference keeps only the model's description of the voice, not the recording.
+You can also compare one analysis with a recording you choose. Enroll that recording under Settings → **Analysis defaults** → **Speaker references**: type a name, press **Choose audio file** and pick the recording, whose name then shows beside the button, and press **Enroll**. Enrolling needs the speaker model. In the installed app, name the reference when you analyse from the command line. The browser version lists, deletes and backs up your references, and has no control yet that names one for an analysis or for **Progress**. A reference keeps only the model's description of the voice, not the recording.
 
 Read the direction across several takes. A single value means little on its own, and the model's scale is not calibrated, so there is no value that counts as a match.
 

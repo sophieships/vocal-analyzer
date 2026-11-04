@@ -307,7 +307,7 @@ function load() {
       section.hidden = state.environment !== "browser";
     });
     const deviceLoaded = state.environment === "browser" ? loadDevice() : undefined;
-    if (state.environment === "http") refreshReferences();
+    refreshReferences();
     state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
       ? cfg.supported_models
       : [WHISPER_MODEL_FALLBACK];
