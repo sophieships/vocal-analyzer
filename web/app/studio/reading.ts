@@ -59,6 +59,8 @@ let handlers: ReadingHandlers | null = null;
 let backConfig: HeaderBack | null = null;
 // Re-analyze needs the recording's audio; until the audio loads both buttons stay disabled.
 let reanalyzeEnabled = false;
+// Hidden while the Transcript header shows "Re-analyze with your words", one button per action.
+let reanalyzeHidden = false;
 const reanalyzeButtons: HTMLButtonElement[] = [];
 
 function onReading() {
@@ -140,6 +142,7 @@ function actions(inHead: boolean) {
   const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
   reanalyze.prepend(icon('rotate-ccw', 20));
   if (inHead) reanalyze.id = 'reanalyze-btn';
+  reanalyze.hidden = reanalyzeHidden;
   reanalyzeButtons.push(reanalyze);
   return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [
     button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() }),
@@ -151,6 +154,11 @@ function actions(inHead: boolean) {
 export function setReanalyze(enabled: boolean) {
   reanalyzeEnabled = enabled;
   for (const node of reanalyzeButtons) node.disabled = !enabled;
+}
+/** Hides Re-analyze wherever the reading shows it while the Transcript header offers its own. */
+export function hideReanalyze(hidden: boolean) {
+  reanalyzeHidden = hidden;
+  for (const node of reanalyzeButtons) node.hidden = hidden;
 }
 export function canReanalyze() { return reanalyzeEnabled; }
 

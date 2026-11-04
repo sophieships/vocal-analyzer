@@ -9,6 +9,7 @@ import { createBrowserApplication } from '../../web/app/application/browser';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
 import type { PackageInstaller } from '../../web/app/packages/installer';
+import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
@@ -51,7 +52,7 @@ async function browser(t: TestContext, locks: LockManager | null) {
   t.after(() => { application.dispose(); store.close(); });
   const device = createDeviceOperations({
     store, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, locks, now: () => NOW,
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference, locks, now: () => NOW,
   });
   const hold = (id: string, createdAt: string, label: string | null = null) => store.createJob(
     { id, status: 'held', kind: 'analyze', label, created_at: createdAt, timestamp: createdAt }, threeSeconds(), provenance);

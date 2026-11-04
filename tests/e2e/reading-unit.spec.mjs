@@ -1,10 +1,11 @@
 // The reading's unit (STUDIO.md, Reading item 1 and Phone reading): the transcript, the timeline
-// and the transport under its lanes. On a phone the transport is the play bar docked on the tab
+// and the transport under its lanes, pinned to the window's foot while its place is below the edge. On a phone the transport is the play bar docked on the tab
 // bar, and the timeline docks above it while the transcript is on screen. The fixture report has
 // one phrase; its recording is one second of silence.
 import { expect, test } from './fixtures.mjs';
 import { openFoldReading } from './phone-fold.mjs';
 import { assembleRelease, site } from './releases.mjs';
+import { longSpeechReport } from './seed.mjs';
 
 let server;
 test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
@@ -33,6 +34,91 @@ test('from 640 px the transcript, the timeline and the transport stack in that o
   const unit = await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card');
   expect(unit).toBeLessThanOrEqual(780);
   expect(unit).toBeGreaterThan(777);
+});
+
+// From 640 px the transport is pinned to the window's foot while its place under the time axis is
+// below the edge (RECORDINGS-COMPONENTS.md, Play bar): the same bar, so the page has one Play.
+const play = page => page.getByRole('button', { name: 'Play', exact: true });
+const inViewport = locator => locator.evaluate(node => {
+  const box = node.getBoundingClientRect();
+  return box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth;
+});
+
+for (const viewport of [{ width: 1280, height: 800 }, { width: 1890, height: 1460 }]) {
+  test(`at ${viewport.width} × ${viewport.height} Play is on the first screen, and the bar returns to its place under the time axis`, async ({ page }) => {
+    await openFoldReading(page, server.url, viewport, longSpeechReport());
+    await expect(page.locator('.va-trow')).toHaveCount(12);
+    await expect(play(page)).toHaveCount(1);
+    const bar = page.locator('#studio-player');
+    await expect.poll(() => inViewport(play(page))).toBe(true);
+    await expect(bar).toHaveAttribute('data-pinned', '');
+    // Pinned, it spans the reading's column, beside the library rail.
+    const [pinned, transcript] = await Promise.all([bar.boundingBox(), page.locator('#transcript-card').boundingBox()]);
+    expect([Math.round(pinned.x), Math.round(pinned.width)]).toEqual([Math.round(transcript.x), Math.round(transcript.width)]);
+
+    await showTranscript(page);
+    await expect(bar).not.toHaveAttribute('data-pinned', '');
+    const axis = await bottomOf(page, 'timeline-canvas');
+    const top = await topOf(page, 'studio-player');
+    expect(top).toBeGreaterThanOrEqual(axis);
+    expect(top - axis).toBeLessThan(16);
+    await expect(play(page)).toHaveCount(1);
+  });
+}
+
+test('with the text at 200 % Play is on the first screen, and it stays there when the head alone is taller than the window', async ({ page }) => {
+  await page.addInitScript(() => {
+    document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = '200%'; });
+  });
+  await openFoldReading(page, server.url, { width: 1280, height: 800 }, longSpeechReport());
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe('32px');
+  const bar = page.locator('#studio-player');
+  await expect.poll(() => inViewport(play(page))).toBe(true);
+  await expect(bar).toHaveAttribute('data-pinned', '');
+  // The bar sticks within the reading, so a head taller than the window does not carry it away.
+  await page.locator('#studio-top').evaluate(node => { node.style.minHeight = '1200px'; });
+  expect(await page.locator('#studio-top').evaluate(node => node.offsetHeight)).toBeGreaterThan(800);
+  await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+  await expect.poll(() => inViewport(play(page))).toBe(true);
+  await expect(bar).toHaveAttribute('data-pinned', '');
+});
+
+test('pressing Play while the bar is pinned plays without scrolling the page', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 }, longSpeechReport());
+  await expect.poll(() => inViewport(play(page))).toBe(true);
+  await expect(play(page)).toBeEnabled();
+  const before = await page.evaluate(() => scrollY);
+  // A press where Play is drawn, as a pointer makes it: a locator's click scrolls the button clear
+  // of the page's bottom scroll padding first.
+  const box = await play(page).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+  // Tab from Play to the scrub stays on the bar, and the page stays where it was.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('slider', { name: 'Seek within recording' })).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
+test('a row\'s time reached with Tab while the bar is pinned scrolls clear of the bar', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 }, longSpeechReport());
+  const bar = page.locator('#studio-player');
+  await expect(bar).toHaveAttribute('data-pinned', '');
+  // The first row's time that the pinned bar covers on load, and the time before it.
+  const covered = await page.evaluate(() => {
+    const top = document.getElementById('studio-player').getBoundingClientRect().top;
+    return [...document.querySelectorAll('.va-trow__time')].findIndex(time => time.getBoundingClientRect().bottom > top);
+  });
+  expect(covered).toBeGreaterThan(0);
+  const times = page.locator('.va-trow__time');
+  await times.nth(covered - 1).focus();
+  // Tab from the time before reaches the row's words or its time; Tab on until the time has focus.
+  for (let presses = 0; presses < 4 && !await times.nth(covered).evaluate(node => node === document.activeElement); presses += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(times.nth(covered)).toBeFocused();
+  const [time, pinned] = await Promise.all([times.nth(covered).boundingBox(), bar.boundingBox()]);
+  expect(time.y + time.height).toBeLessThanOrEqual(pinned.y);
 });
 
 test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {

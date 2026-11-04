@@ -45,7 +45,7 @@ export function channelBand(channel: Channel, targets: NonNullable<Contracts['Se
 
 // The resonance channel's numbers in the chosen display unit. dispersion Hz
 // passes through unchanged (every other channel always does); vtl_cm is a
-// monotonic-decreasing transform (17500/hz), so the band's endpoints SWAP under
+// monotonic-decreasing transform of Hz (settings-logic.ts vtlCm), so the band's endpoints SWAP under
 // the inversion (shared settings-logic.ts resonanceBand).
 function channelDisplay(channel: Channel, value: number | null | undefined, band: M.Range | null, resonanceUnit: string): ChannelReading {
   if (channel.key !== "formant_dispersion" || resonanceUnit !== "vtl_cm") {

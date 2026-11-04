@@ -10,6 +10,8 @@ const waitFor = async (condition) => {
 };
 const RUNTIME_ID = 'runtime-1';
 const MODEL_ID = 'speaker@2';
+// The speaker package the release publishes; `spec.speaker_installed` installs it beforehand.
+const SPEAKER_ID = 'wespeaker@3';
 
 // Browser-only storage operations with in-memory state; `log` records what Settings asked for.
 // `writeResonanceUnit(unit)` stands for the preferences a restore and its undo write to storage;
@@ -30,12 +32,20 @@ function fakeDevice(window, spec, log, writeResonanceUnit) {
       assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26400000 }],
     } }],
   ]);
+  if (spec.speaker_installed) installed.set(SPEAKER_ID, { id: SPEAKER_ID, manifestUrl: '/models/abc/manifest.json', manifest: {
+    schema_version: 1, kind: 'model', package_id: 'wespeaker', version: '3',
+    assets: [{ path: 'model.onnx', sha256: '', size_bytes: 26500000 }, { path: 'ort.wasm', sha256: '', size_bytes: 12700000 }],
+  } });
   let unindexed = ['file-a', 'file-b'];
   return {
     state: { runtimeInUse: true },
     release: { runtimeId: RUNTIME_ID, runtimeManifestUrl: 'http://localhost/runtime/manifest.json',
       runtimeManifestSha256: 'a'.repeat(64), noticesUrl: 'http://localhost/runtime/NOTICES.md',
-      sourcesUrl: 'http://localhost/sources.html' },
+      sourcesUrl: 'http://localhost/sources.html',
+      speakerPackage: { packageId: SPEAKER_ID, manifestUrl: 'http://localhost/models/abc/manifest.json',
+        manifestSha256: 'b'.repeat(64), downloadBytes: 39262493 } },
+    speakerCapability: async () => ({ state: installed.has(SPEAKER_ID) ? 'available' : 'uninstalled' }),
+    removeSpeakerModel: async () => { log.removedSpeakerModels += 1; installed.delete(SPEAKER_ID); },
     watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
     packages: {
       status: async (id) => installed.get(id) || null,
@@ -130,6 +140,9 @@ async function driveDevice(window, scenario, device, log) {
       .map((p) => p.textContent),
     runtimeHelp: help(RUNTIME_ID),
     modelHelp: help(MODEL_ID),
+    speakerHelp: help(SPEAKER_ID),
+    speakerStatus: entry(SPEAKER_ID) && entry(SPEAKER_ID).querySelector('section p[role=status]').textContent,
+    speakerButtons: entry(SPEAKER_ID) && Array.from(entry(SPEAKER_ID).querySelectorAll('button')).filter((b) => !b.hidden).map((b) => b.textContent),
     unindexedHidden: rowOf('Delete files').hidden,
     unindexedText: rowOf('Delete files').querySelector('.va-caption').textContent,
   };
@@ -196,6 +209,16 @@ async function driveDevice(window, scenario, device, log) {
   button(entry(MODEL_ID), 'Remove package').click();
   await settle(24);
   out.modelEntryPresent = !!entry(MODEL_ID);
+  if (entry(SPEAKER_ID) && button(entry(SPEAKER_ID), 'Remove package')) {
+    button(entry(SPEAKER_ID), 'Remove package').click();
+    await settle(24);
+    // Null when Settings no longer lists the package.
+    out.afterSpeakerRemoval = entry(SPEAKER_ID) && {
+      help: help(SPEAKER_ID),
+      status: entry(SPEAKER_ID).querySelector('section p[role=status]').textContent,
+      buttons: Array.from(entry(SPEAKER_ID).querySelectorAll('button')).filter((b) => !b.hidden).map((b) => b.textContent),
+    };
+  }
 
   out.downloads = [];
   button(doc, 'Download files').click();

@@ -117,5 +117,5 @@ Tell the person who shared the app with you, and include:
 | **PVQD perception — model trained on other measurement methods** | `incompatible_model` |
 | **PVQD perception — low signal quality** | `low_signal_quality` |
 | **PVQD perception — insufficient features** | `insufficient_features` |
-| **Speaker similarity — not part of the browser version yet** | `model_not_installed` |
+| **Speaker similarity — speaker model not installed** | `model_not_installed` |
 | **Analysis stalled after 30 minutes …** | `job_not_complete` |

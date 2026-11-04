@@ -83,6 +83,7 @@ export class TranscriptEditing {
   _swap: HTMLButtonElement;
   _rerun: HTMLButtonElement;
   _toggle: HTMLButtonElement;
+  _onRerun: ((shown: boolean) => void) | null = null;
 
   constructor(host: HTMLElement, rows: Rows) {
     this._rows = rows;
@@ -178,11 +179,22 @@ export class TranscriptEditing {
     // While touch editing the person types their own words, so Whisper's stay out of the way.
     this._swap.hidden = !E.hasEdit(this._drawn) || this._touchEditing;
     this._swap.lastChild!.textContent = this._whisper ? 'Show your words' : 'Show Whisper\'s words';
-    this._rerun.hidden = !this._hooks || !E.analysisStale(this._edited);
+    this._offerRerun(!!this._hooks && E.analysisStale(this._edited));
     this._toggle.hidden = !this._hooks || !coarse();
     this._toggle.lastChild!.textContent = this._touchEditing ? 'Done' : 'Edit';
     setButtonKind(this._toggle, this._touchEditing ? 'primary' : 'secondary');
     return [this._swap, this._rerun, this._toggle];
+  }
+
+  /** Hears whether the Transcript header shows "Re-analyze with your words", each time the header draws or goes. */
+  onRerun(fn: (shown: boolean) => void) { this._onRerun = fn; }
+
+  /** The Transcript header went, and "Re-analyze with your words" with it. */
+  cleared() { this._offerRerun(false); }
+
+  _offerRerun(shown: boolean) {
+    this._rerun.hidden = !shown;
+    this._onRerun?.(shown);
   }
 
   /** The Transcript header's caption: the rows' count, how many the person edited, and how to edit. */

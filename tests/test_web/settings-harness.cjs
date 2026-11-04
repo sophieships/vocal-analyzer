@@ -92,7 +92,7 @@ async function render(scenario) {
   window.eval(bundle);
   const configUpdates = [];
   const deviceLog = {
-    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], undone: [], preferenceReads: 0,
+    usageRequests: [], removedPackages: [], removedSpeakerModels: 0, removedFiles: [], imported: [], undone: [], preferenceReads: 0,
     preferencePatches: [], referenceCalls: [],
   };
   window.fixture.installApplication(

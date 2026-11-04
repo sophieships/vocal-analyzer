@@ -1,7 +1,8 @@
 // Editing the reading's words in the browser build (TRANSCRIPT-EDITING.md), the counterpart of
 // transcript-edit-installed.spec.mjs: a recording restored from a backup opens once the runtime is
 // downloaded, a word clicked and corrected stays underlined after a reload, and "Re-analyze with
-// your words" analyzes the recording with the edited words. The release's fixture runtime
+// your words", which hides the head's Re-analyze until an analysis has used the saved words,
+// analyzes the recording with the edited words. The release's fixture runtime
 // stands in for the runtime's Python (release-fixture.mjs, `analysis`): it times the words one for
 // one against Whisper's and returns SPEECH_REPORT with the words it was given as its transcript.
 // The flow does not depend on the engine, so it runs in Chromium only.
@@ -50,8 +51,10 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     const card = page.locator('#transcript-card');
     await expect(card.getByRole('button', { name: 'Show Whisper\'s words' })).toBeVisible();
 
-    await expect(page.locator('#reanalyze-btn')).toHaveText('Re-analyze');
-    await card.getByRole('button', { name: 'Re-analyze with your words' }).click();
+    const head = page.locator('#reanalyze-btn');
+    const rerunButton = card.getByRole('button', { name: 'Re-analyze with your words' });
+    await expect(head).toBeHidden();
+    await rerunButton.click();
     // The re-analysis replaces take-1 with a new recording analysed with the edited words, which
     // carries the edit marked as used by its job.
     await expect.poll(async () => (await storedSessions(page)).map(row => row.session.id)).not.toEqual(['take-1']);
@@ -61,6 +64,11 @@ test('a corrected word stays underlined after a reload, and Re-analyze with your
     expect(rerun.session.result.provenance).toMatchObject({ transcript_source: 'edited', edited_word_count: 1, rerun_of: 'take-1' });
     expect(rerun.editedTranscript.consumed_by).toMatchObject({ method_version: '1', job_id: rerun.session.id });
     expect(rerun.editedTranscript.words.map(word => word.text)).toContain('Steele,');
+    // The analysis used the saved words, so the header's button goes and the head's Re-analyze is back.
+    await expect(head).toBeEnabled();
+    await expect(head).toBeVisible();
+    await expect(head).toHaveText('Re-analyze');
+    await expect(rerunButton).toBeHidden();
   } finally {
     await server.close();
   }

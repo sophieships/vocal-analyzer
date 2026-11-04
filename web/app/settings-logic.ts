@@ -1,3 +1,4 @@
+import { VTL_SPEED_OF_SOUND_CM_S } from './application/acoustics.generated';
 import * as validators from './application/validators.js';
 import { validateSettings, type Contracts } from './application/contracts';
 import { bandWidthSt } from './band-status';
@@ -59,9 +60,6 @@ export function pitchRangeError(floor: unknown, ceiling: unknown) {
   }
 }
 
-// Speed of sound in cm/s; models/acoustics.py VTL_SPEED_OF_SOUND_CM_S.
-const VTL_SPEED_OF_SOUND_CM_S = 35000;
-
 // Python's round(x, 2): half to even, decided on the exact binary value. A
 // double is an exact tie at the second decimal only when x * 8 is an odd
 // integer (x ends in .125, .375, .625 or .875); toFixed, which picks the
@@ -76,10 +74,10 @@ function roundLikePython2(x: number) {
 }
 
 // Vocal-tract length (cm) implied by a formant-dispersion value:
-// 35000 / (2 * dispersion_hz) rounded to 2 decimals, the same conversion and
+// VTL_SPEED_OF_SOUND_CM_S / (2 * dispersion_hz) rounded to 2 decimals, the same conversion and
 // rounding as models/acoustics.py vtl_cm_from_dispersion, so the browser and
 // the engine agree to the digit (tests/fixtures/web/vtl-parity.json). No cap:
-// the 25 cm credibility cap is the engine's rule for what it stores, and the
+// the credibility cap (MAX_CREDIBLE_VTL_CM) is the engine's rule for what it stores, and the
 // timeline converts per-frame dispersions below 700 Hz. Null when the input
 // is not a positive finite number.
 export function vtlCm(dispersionHz: unknown) {
@@ -101,7 +99,7 @@ export function resonanceUnitLabel(unit?: string) {
 
 // Present a formant-dispersion reading (the source-of-truth Hz value) in the
 // user's chosen resonance display unit. vtl_cm is a monotonic-decreasing
-// transform (VTL = 17500 / dispersion_hz), NEVER a 0–100 score; `digits`
+// transform (VTL = VTL_SPEED_OF_SOUND_CM_S / (2 * dispersion_hz)), NEVER a 0–100 score; `digits`
 // reflect the unit's useful precision. `value` is null when the input isn't a
 // positive number. Every surface routes its resonance readout through this so
 // the unit is honored identically and the Hz metric stays the source of truth.

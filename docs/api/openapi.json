@@ -207,6 +207,17 @@
             ],
             "title": "Goal Profile"
           },
+          "max_formant_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Formant Hz"
+          },
           "model": {
             "anyOf": [
               {
@@ -250,6 +261,17 @@
               }
             ],
             "title": "Pitch Floor"
+          },
+          "preprocess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preprocess"
           },
           "sibilant_method": {
             "anyOf": [
@@ -395,6 +417,17 @@
             ],
             "title": "Label"
           },
+          "max_formant_hz": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Formant Hz"
+          },
           "mode": {
             "default": "analyze",
             "enum": [
@@ -447,6 +480,17 @@
               }
             ],
             "title": "Pitch Floor"
+          },
+          "preprocess": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preprocess"
           },
           "record_id": {
             "anyOf": [

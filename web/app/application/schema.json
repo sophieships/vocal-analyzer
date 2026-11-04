@@ -572,6 +572,20 @@
             }
           ]
         },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Formant Hz"
+        },
         "model": {
           "anyOf": [
             {
@@ -626,6 +640,18 @@
           ],
           "default": null,
           "title": "Pitch Floor"
+        },
+        "preprocess": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preprocess"
         },
         "sibilant_method": {
           "anyOf": [
@@ -4951,6 +4977,20 @@
             }
           ]
         },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Formant Hz"
+        },
         "min_level_dbfs": {
           "default": -50.0,
           "title": "Min Level Dbfs",
@@ -5025,6 +5065,18 @@
           "default": 75.0,
           "title": "Pitch Floor Hz",
           "type": "number"
+        },
+        "preprocess": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preprocess"
         },
         "profile": {
           "type": "string"

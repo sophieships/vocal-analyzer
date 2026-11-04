@@ -31,8 +31,9 @@ vowel regions, charts, settings and method provenance.
   `web/app/application/audio-length.ts`);
 - a 0.25 s recording and silence, which the entry point must reject with
   `INVALID_AUDIO`;
-- speech with fixed pitch range, fixed formant ceiling, whole-recording and
-  per-vowel formant modes, and a 48 kHz vowel with a narrower pitch range.
+- speech with fixed pitch range, the formant ceiling search off, a 5000 Hz formant
+  ceiling without preprocessing, whole-recording and per-vowel formant modes, and a
+  48 kHz vowel with a narrower pitch range.
 
 `suite.py` requires finite pitch, HNR, CPPS, jitter and shimmer and nonempty
 pitch, formant and intensity tracks for every completed case, and a repeated

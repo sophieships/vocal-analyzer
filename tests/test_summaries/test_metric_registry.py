@@ -825,7 +825,7 @@ def test_unmeasured_speaker_similarity_row_only_for_browser_without_model(
     if shown:
         (row,) = rows
         assert row.value is None
-        assert row.extras["unavailable_note"] == "not part of the browser version yet"
+        assert row.extras["unavailable_note"] == "speaker model not installed"
         assert "evidence_status" not in metric_display_to_dict(row)["extras"]
         status = build_evidence_status(displays)
         assert "speaker_similarity" not in {m["key"] for m in status["metrics"]}

@@ -257,10 +257,20 @@ function renderPackages() {
       runtimeControls.element,
       el("p", { class: "va-caption", text: DL.runtimeHelp(shown.runtime ?? null) }),
     ] }));
-    // Other packages are offered for removal only: an earlier release's runtime is not used
-    // again, and this release publishes no model packages (speaker similarity is not in the
-    // browser version yet).
-    installed.filter(function (item) { return item.id !== release.runtimeId; }).forEach(function (item) {
+    const speaker = release.speakerPackage;
+    if (speaker) {
+      const speakerControls = createPackageControls({ id: speaker.packageId, manifestUrl: speaker.manifestUrl,
+        expectedManifestSha256: speaker.manifestSha256, title: "Speaker similarity model", installer: operations.packages,
+        remove: () => operations.removeSpeakerModel(), onChange: changed });
+      const help = el("p", { class: "va-caption" });
+      statusRead.push(speakerControls.ready, operations.speakerCapability().then(function (capability) {
+        help.textContent = DL.speakerModelHelp(capability, speaker.downloadBytes);
+      }, function (err) { help.textContent = errorMessage(err); }));
+      deviceUi.packages.appendChild(el("div", { attrs: { "data-package": speaker.packageId }, children: [speakerControls.element, help] }));
+    }
+    // Other packages are offered for removal only: an earlier release's runtime or model is not
+    // used again.
+    installed.filter(function (item) { return item.id !== release.runtimeId && item.id !== speaker?.packageId; }).forEach(function (item) {
       const manifest = item instanceof PackageDamagedError ? null : item.manifest;
       const controls = createPackageControls({ id: item.id, title: DL.packageTitle(item.id, manifest),
         installer: operations.packages, onChange: changed });

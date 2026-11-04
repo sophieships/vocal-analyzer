@@ -22,6 +22,7 @@ from vocal_analyzer.engine.analyzer import (
     VALID_SPEAKER_SIMILARITY_METHODS,
     AnalysisConfig,
 )
+from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ
 from vocal_analyzer.engine.constants import (
     PITCH_CEILING_MAX,
     PITCH_CEILING_MIN,
@@ -90,6 +91,14 @@ class AnalysisSettings(BaseDTO):
         float | None,
         Field(default=None, ge=PITCH_CEILING_MIN, le=PITCH_CEILING_MAX),
     ] = None
+    # A fixed formant ceiling in Hz; ``None`` lets the analyzer choose it. Praat's Burg
+    # tracker resamples to twice the ceiling, so the ceiling is at most the Nyquist
+    # frequency of the rate the analysis preprocesses to.
+    max_formant_hz: Annotated[
+        float | None,
+        Field(default=None, gt=0, le=PREPROCESS_TARGET_HZ / 2, allow_inf_nan=False),
+    ] = None
+    preprocess: bool | None = None
     formant_mode: Literal["whole", "per_vowel", "both"] | None = None
     adaptive_pitch: bool | None = None
     optimize_formant_ceiling: bool | None = None
@@ -105,6 +114,7 @@ class AnalysisSettings(BaseDTO):
     @field_validator(
         "adaptive_pitch",
         "optimize_formant_ceiling",
+        "preprocess",
         mode="before",
     )
     @classmethod

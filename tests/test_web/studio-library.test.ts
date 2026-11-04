@@ -11,6 +11,7 @@ import { validate } from '../../web/app/application/contracts';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import type { ApplicationOperations } from '../../web/app/application/operations';
 import type { PackageInstaller } from '../../web/app/packages/installer';
+import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import { openBrowserStore } from '../../web/app/storage/store';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
@@ -63,7 +64,7 @@ test('a session saved in another tab shows in the Studio library without a reloa
   installApplication(application);
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
   }));
 
   studioLibrary.init({});
@@ -114,7 +115,7 @@ test('an analysis that fails in another tab shows as a Couldn\'t finish row, and
   installApplication({ ...application, listSessions() { loads += 1; return application.listSessions(); } });
   installDevice(createDeviceOperations({
     store: studioTab, packages: {} as PackageInstaller, release: {} as RuntimeRelease,
-    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
+    watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
   }));
   const settle = () => new Promise(r => setTimeout(r, 400));
 

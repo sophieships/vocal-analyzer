@@ -2,8 +2,9 @@
 
 from typing import Final
 
-VTL_SPEED_OF_SOUND_CM_S = 35_000.0
 # Approximate speed of sound in warm, humid air near vocal tract conditions.
+# scripts/generate_acoustics_ts.py writes it into web/app/application/acoustics.generated.ts.
+VTL_SPEED_OF_SOUND_CM_S = 35_000.0
 MAX_CREDIBLE_VTL_CM = 25.0
 
 # Above this median F0, raw H1-H2 stops carrying reliable gender-discrimination
