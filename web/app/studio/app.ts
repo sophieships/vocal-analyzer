@@ -17,11 +17,11 @@ import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices'
 import {createReportStandIn} from './report-stand-in';
 import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
-import {retryFailedJob} from '../upload-queue';
 import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
+import {erroredRetry} from './errored-retry';
 import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
@@ -188,34 +188,6 @@ function closeSession() {
   }
 }
 
-// Try again on a failed job, through the shared retry path (upload-queue.ts).
-async function retryErroredJob(jobId: string, known = 'the recording') {
-  let outcome;
-  const name = studioLibrary.labelOf(jobId) || known;
-  try {
-    outcome = await retryFailedJob(jobId, () => runtimeAgreed(), () => {
-      studioLibrary.setErroredBusy(jobId, true);
-      notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable});
-    });
-  } catch (error) {
-    notices.done();
-    notices.problem('Couldn\'t try ' + name + ' again', errorMessage(error));
-    studioLibrary.setErroredBusy(jobId, false);
-    return;
-  }
-  if (outcome === 'busy' || outcome === 'declined') return;
-  studioLibrary.removeErrored(jobId);
-  if (outcome === 'done') {
-    notices.done();
-    void studioLibrary.refresh();
-    return;
-  }
-  eventGeneration += 1;
-  currentJobId = jobId;
-  currentSessionId = null;
-  subscribeToJob(jobId, { generation: eventGeneration });
-}
-
 if (studioLibrary) {
   studioLibrary.init({
     onSelect: (sessionId) => {
@@ -250,6 +222,14 @@ const intake = studioIntake({
   follow(jobId) { currentJobId = jobId; subscribeToJob(jobId, {generation: eventGeneration}); },
 });
 const {runtimeAgreed, open: triggerUpload} = intake;
+const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable,
+  follow(jobId) {
+    eventGeneration += 1;
+    currentJobId = jobId;
+    currentSessionId = null;
+    subscribeToJob(jobId, {generation: eventGeneration});
+  },
+});
 
 const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
