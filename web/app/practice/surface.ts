@@ -22,6 +22,8 @@ export interface TakeRun {
   takePractice: Partial<PracticeRecordCreate2>;
   endingFeedback: SP.FeedbackMode | null;
   takeSegmentMachine: SegmentMachine | null;
+  /** Records the take's feedback exposure: the sequence's machine, or one over the whole take. */
+  takeExposure: SegmentMachine | null;
   takeGeneration: number;
   sequenceControls: HTMLElement | undefined;
   recapAudioArtifact: AudioArtifact | null;
