@@ -213,7 +213,7 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
   const host = doc.createElement('div');
   doc.body.replaceChildren(host);
   const ask = lengthCapAsk(node => host.append(node));
-  const first = ask('This recording is 2 min 30 s long.');
+  const first = ask('This recording is 2 min 30 s long.', 120);
   const shown = host.querySelector('.va-notice--warning')!;
   assert.equal(shown.querySelector('.va-notice__title')!.textContent, 'This recording is 2 min 30 s long.');
   assert.deepEqual(buttonsOf(shown), ['Analyze the first 2 minutes', 'Cancel']);
@@ -222,7 +222,9 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
   assert.equal(await first, true);
   assert.equal(host.childElementCount, 0);
 
-  const second = ask('This recording is 3 min long.');
+  // The offer names the limit the refusal reported.
+  const second = ask('This recording is 3 min long.', 90);
+  assert.deepEqual(buttonsOf(host.querySelector('.va-notice--warning')!), ['Analyze the first 1 min 30 s', 'Cancel']);
   host.querySelectorAll('button')[1].click();
   assert.equal(await second, false);
   assert.equal(host.childElementCount, 0);

@@ -1,6 +1,7 @@
 import type { TakeWriter } from './application/take-log';
 import { pcm16 } from './application/wav';
-import { maxRecordingSamples, resolveLiveSettings } from './worker/live-capture';
+import { resolveLiveSettings } from './worker/live-capture';
+import { liveLimitMessage } from './application/audio-length';
 import { application } from './application/bootstrap';
 import type { Contracts } from './application/contracts';
 import type { LiveCapture, LiveEvent } from './application/operations';
@@ -64,6 +65,9 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let capture: LiveCapture | undefined;
   let generation = 0;
   let receivedFrames = 0;
+  // The runtime's liveMaxSeconds as captured frames; a take stops when it reaches them.
+  let maxFrames = Number.MAX_SAFE_INTEGER;
+  let liveMaxSeconds: number | null = null;
   let sampleRate = 1;
   let packetSeconds = 0.02;
   let clockWarning = false;
@@ -187,11 +191,15 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         !('sampleRate' in data) || data.sampleRate !== context?.sampleRate) { interrupted('Microphone recording lost samples.'); return; }
     try {
       if (!capture?.isOpen()) throw new Error('Realtime connection was lost while streaming audio.');
-      take?.append(pcm16(new Float32Array(data.buffer)).buffer);
-      capture.sendAudio(data.buffer);
-      receivedFrames += data.buffer.byteLength / 4; expectedSequence++;
+      // The part of a packet past the live limit is dropped, and the take ends below.
+      const frames = Math.min(data.buffer.byteLength / 4, maxFrames - receivedFrames);
+      const kept = frames * 4 === data.buffer.byteLength ? data.buffer : data.buffer.slice(0, frames * 4);
+      take?.append(pcm16(new Float32Array(kept)).buffer);
+      capture.sendAudio(kept);
+      receivedFrames += frames; expectedSequence++;
       worklet?.port.postMessage({ type: 'ack', sequence: data.sequence });
       if (receivedFrames > 0 && context?.state === 'running') audioReady?.();
+      if (receivedFrames >= maxFrames) interrupted(liveLimitMessage(liveMaxSeconds!));
     } catch (error) { interrupted(errorMessage(error)); }
   }
   return {
@@ -200,7 +208,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       if (state !== 'idle') throw new Error('Realtime capture is already running.');
       const support = detectSupport(); if (!support.ok) throw new Error(support.reason);
       take = options.take;
-      const token = ++generation; state = 'starting'; receivedFrames = 0; expectedSequence = 0; clockWarning = false;
+      const token = ++generation; state = 'starting'; receivedFrames = 0; maxFrames = Number.MAX_SAFE_INTEGER; expectedSequence = 0; clockWarning = false;
       const cancelled = new Promise<never>((_, reject) => { rejectStart = reject; });
       const wait = <T>(pending: Promise<T>): Promise<T> => Promise.race([pending, cancelled]);
       callbacks.onStatus?.('Requesting microphone...');
@@ -223,10 +231,11 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
           pitch_ceiling_hz: 600, enabled_metrics: DEFAULT_METRICS, rolling_window_s: 2,
           packet_duration_s: packetDurationMs / 1000, ...options.config,
           sample_rate_hz: Math.round(context.sampleRate), channel_count: 1 };
+        ({ liveMaxSeconds } = await wait(application.getCapabilities()));
+        maxFrames = liveMaxSeconds === null ? Number.MAX_SAFE_INTEGER : Math.floor(liveMaxSeconds * sampleRate);
         if (take) {
-          const capabilities = await wait(application.getCapabilities());
           await wait(take.update({
-            sampleRate, maxSamples: capabilities.analysisMaxSeconds === null ? Number.MAX_SAFE_INTEGER : maxRecordingSamples(sampleRate),
+            sampleRate, maxSamples: maxFrames,
             settings: { ...resolveLiveSettings(config), exercise: config.exercise },
           }));
         }
