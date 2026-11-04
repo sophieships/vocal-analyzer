@@ -51,7 +51,7 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. The play bar sits under the timeline; on a wider screen, until you scroll down to it, it stays at the bottom of the window, so **Play** is on the first screen. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 

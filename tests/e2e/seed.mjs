@@ -43,12 +43,23 @@ export function backupFile(sessions, { audio = false, settings = [], preferences
   return { name: 'seed.vab', mimeType: 'application/octet-stream', buffer: Buffer.concat([Buffer.from('VABAK001'), length, envelope, wav]) };
 }
 
-// A backup of SPEECH_REPORT saved as `take-N.wav` (id `take-N`) at each timestamp, each with the
-// silent recording.
-export function reportBackup(timestamps) {
+// A backup of `result` (SPEECH_REPORT unless given) saved as `take-N.wav` (id `take-N`) at each
+// timestamp, each with the silent recording.
+export function reportBackup(timestamps, result = SPEECH_REPORT) {
   return backupFile(timestamps.map((timestamp, index) => (
-    { id: `take-${index + 1}`, filename: `take-${index + 1}.wav`, label: null, timestamp, has_audio: true, result: SPEECH_REPORT }
+    { id: `take-${index + 1}`, filename: `take-${index + 1}.wav`, label: null, timestamp, has_audio: true, result }
   )), { audio: true });
+}
+
+// SPEECH_REPORT's one phrase twelve times, 4 s apart: twelve rows, more than the transcript window shows.
+export function longSpeechReport() {
+  const report = structuredClone(SPEECH_REPORT);
+  const words = report.transcript.segments;
+  report.transcript.segments = Array.from({ length: 12 }, (_, n) => words.map(word => (
+    { ...word, start: word.start + 4 * n, end: word.end + 4 * n }))).flat();
+  report.transcript.full_text = report.transcript.segments.map(word => word.text).join(' ');
+  report.timeline.duration = 48;
+  return report;
 }
 
 // On a phone, a Settings section other than Profile and bands opens from its Summary row, pressed

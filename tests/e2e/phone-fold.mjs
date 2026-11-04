@@ -5,12 +5,13 @@ import { restoreBackup, reportBackup, skipWithoutFileSystem } from './seed.mjs';
 
 const HERO_SCALES = '.va-reading .va-band-scale[data-size="hero"]';
 
-// Three recordings on the demo profile (#900 item 9: the Feminine reference, 165-255 Hz,
-// 1175-1300 Hz and 3.0-6.0 ST), and take-3's reading open in `viewport` at the site at `url`.
-export async function openFoldReading(page, url, viewport) {
+// Three recordings of `result` (SPEECH_REPORT unless given) on the demo profile (#900 item 9: the
+// Feminine reference, 165-255 Hz, 1175-1300 Hz and 3.0-6.0 ST), and take-3's reading open in
+// `viewport` at the site at `url`.
+export async function openFoldReading(page, url, viewport, result = undefined) {
   await skipWithoutFileSystem(page, url);
   await page.setViewportSize(viewport);
-  await restoreBackup(page, url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+  await restoreBackup(page, url, reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z'], result));
   await chooseFeminineReference(page);
   await page.evaluate(() => { location.hash = '#recordings/take-3'; });
   const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
