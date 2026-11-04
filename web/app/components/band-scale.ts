@@ -76,7 +76,8 @@ export function bandScale(props: BandScaleProps): HTMLElement {
         props.explain ? el('span', { class: 'bs-title', children: [el('span', { class: 'bs-label', text: props.label }), props.explain] })
           : el('span', { class: 'bs-label', text: props.label }),
         el('span', { class: 'bs-value', text: value === null ? '—' : format(value) }),
-        overflow ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
+        // One status per scale: a pill that gives the distance to the band replaces the cue.
+        overflow && reading.state === 'none' ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
         value === null ? null : statusPill(reading),
         value !== null && props.lowConfidence ? chip({ text: 'Lower confidence' }) : null,
       ] }),

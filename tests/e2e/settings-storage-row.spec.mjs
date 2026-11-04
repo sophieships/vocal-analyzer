@@ -76,3 +76,43 @@ test('Settings shows the practice reminder button where it stays once Settings h
   await expect(page.getByRole('navigation', { name: 'Source code and licenses' })).toBeVisible();
   expect(await page.evaluate(() => window.reminderTops)).toHaveLength(1);
 });
+
+// The names of the files in the recording store's directory of the origin private file system.
+const storedFiles = page => page.evaluate(async () => {
+  const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer', { create: true });
+  const names = [];
+  for await (const handle of directory.values()) if (handle.kind === 'file') names.push(handle.name);
+  return names.sort();
+});
+
+test('files without a database entry are deleted through the Confirm sheet and stay gone after a reload', async ({ page }) => {
+  await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
+  // The help pages do not open the store, so two files can be written beside it with no row or staging record.
+  await page.evaluate(async () => {
+    const directory = await (await navigator.storage.getDirectory()).getDirectoryHandle('vocal-analyzer', { create: true });
+    for (const name of ['stray-1', 'stray-2']) {
+      const writable = await (await directory.getFileHandle(name, { create: true })).createWritable();
+      await writable.write(new Uint8Array([1, 2, 3, 4]));
+      await writable.close();
+    }
+  });
+  expect(await storedFiles(page)).toEqual(['stray-1', 'stray-2']);
+
+  await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
+  await openSettingsSection(page, 'Storage and backup');
+  const row = page.locator('.va-setting', { has: page.getByText('Files without a database entry', { exact: true }) });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/^2 stored files have no entry in the browser database\./)).toBeVisible();
+
+  await row.getByRole('button', { name: 'Delete files' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Delete 2 stored files?' });
+  await expect(sheet.getByText('Files you have not downloaded cannot be recovered.')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Delete 2 stored files' }).click();
+  await expect(row).toBeHidden();
+  expect(await storedFiles(page)).toEqual([]);
+
+  await page.reload();
+  await openSettingsSection(page, 'Storage and backup');
+  await expect(page.getByText(USAGE)).toBeVisible();
+  await expect(row).toBeHidden();
+});

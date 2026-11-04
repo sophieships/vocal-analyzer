@@ -8,7 +8,8 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [PROGRESS.md](PROGRESS.md) | Progress, the trend page (29 Oct 2026; it took Home's trend when Home was removed) |
 | [LIBRARY.md](LIBRARY.md) | The Recordings library: the list, Select mode and the delete prompts (the 29 Oct 2026 frames) |
 | [RECORDINGS-COMPONENTS.md](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from DESIGN-COMPONENTS.md §5) |
-| [STUDIO.md](STUDIO.md) | The reading and compare (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
+| [STUDIO.md](STUDIO.md) | The reading (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
+| [COMPARE.md](COMPARE.md) | Compare, two takes side by side (split from STUDIO.md) |
 | [TRANSCRIPT-EDITING.md](TRANSCRIPT-EDITING.md) | Correcting the reading's words in place: click to type, Edit on touch, the changed-word underline and Whisper heard, Re-analyze with your words |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
 | [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Blocked, and the Practice component classes |
@@ -43,7 +44,6 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 
 | Component | Root class | Variant modifiers | Parts |
 |---|---|---|---|
-| ActionSheet (the ⋯ menu) | `.va-action-sheet` | | `.va-menu`, `.va-menu-item` |
 | BandLane (charts) | `.va-band-lane` (SVG group) | | `__fill`, `__edge` |
 | BandScale | `.va-band-scale` (`data-size`: `inline`, `standing`, `hero`; `data-metric`) | | `.bs-head`, `.bs-title` (the label and its ExplainControl, when it has one), `.bs-label`, `.bs-value`, `.bs-track`, `.bs-rail`, `.bs-band`, `.bs-connector` (`data-status`), `.bs-dot` (`data-confidence="low"`: hollow; `.bs-dot--older`: Compare's older take at `--chart-older-take-alpha`), `.bs-edge` (`.bs-edge--low`), `.bs-overflow`; a low-confidence value adds the neutral Chip "Lower confidence" |
 | BandEditor (Settings) | `.va-band-editor` (`data-metric`), around a hero `.va-band-scale` | | `__head`, `__name`, `__detail`, `__ref` (the profile's band as an outline), `__handle` (`role="slider"`), `__last`, `__note`; the two fields `.va-band-fields` with `__to` |
@@ -84,7 +84,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | SummaryRow (Settings) | `.va-summary` (a section with the section's id) | | `__head` (the `h2`), `__toggle` (`aria-expanded`; `--link` for Help and Benchmarks), `__text`, `__line` (the sentence), `__body` |
 | TabBar (phones, under 640 px) | `.va-tabbar`, a `nav` (`aria-label="Main"`) of four links | | tabs `.va-tab` (`__icon`, `__label`; the current one `.is-current` and `aria-current="page"`) |
 | Timeline (Recordings reading, desktop) | `.va-timeline`: a SectionHeader with an ExplainControl, the caption `__caption` in its title row, Zoom out and Zoom in (icon Buttons) and Zoom (a Segmented), then `__plot` with the canvas lanes and the Cursor readout | | `#timeline-canvas`; `__readout` (`hidden` until the pointer is on the lanes): `__readout-line` (`data-state` on the pitch line), `__readout-time`, `__readout-word`, `__readout-name`, `__readout-value`, `__readout-status` |
-| Transcript (Recordings reading) | `.va-transcript`: a SectionHeader with the count caption, then the rows `__rows` (`data-collapsed` while a phone shows six) and `__all` (Show all N rows) | | each row `.va-trow` (`data-kind`: `phrase`, `no-words`; `.is-playing`): `__time` (a button that plays from the phrase), `__share` (`__pct`, `__bar`, `__fill`), `__words` (`--none` for No words), `__word` (`.is-outside`, `.is-current`) |
+| Transcript (Recordings reading) | `.va-transcript`: a SectionHeader with the count caption, then the rows `__rows` (`data-collapsed` while a phone shows the first rows that count to six, a "No words" row as half) and `__all` (Show all N rows) | | each row `.va-trow` (`data-kind`: `phrase`, `no-words`; `data-beyond` past the rows a collapsed phone list shows; `.is-playing`): `__time` (a button that plays from the phrase), `__share` (`__pct`, `__bar`, `__fill`), `__words` (`--none` for No words), `__word` (`.is-outside`, `.is-current`) |
 | UndoBar | `.va-undo`; in a row's place, `.va-undo--row` inside a `.va-undo-slot` list item | `--row` | `__text`, `__life` |
 | Waveform | `.va-waveform` (decorative, `aria-hidden`) | | `__bar` |
 | WeekHeading (Recordings library) | `.va-week` | | `__heading`, `__range`, `__rows` |

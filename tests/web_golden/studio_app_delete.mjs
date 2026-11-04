@@ -1,7 +1,8 @@
 // jsdom cases for deleting from the Recordings page (LIBRARY.md; #347, #906), driven
 // through the booted shell: a row's trash asks with the delete prompt and then deletes at once
 // (the open session, an errored row, the only recording, a refused delete), while the Delete
-// recording of an entry Studio cannot show still acts behind the undo bar (Undo, pagehide).
+// recording of an entry Studio cannot show still acts behind the undo bar (Undo, pagehide). A
+// Practice take's delete takes its practice record and its unsaved take with it (#1275).
 //
 // Usage: node studio_app_delete.mjs <case>   (prints "OK" on success)
 
@@ -160,6 +161,116 @@ async function deleteOnlySession() {
   assert.strictEqual(doc.activeElement.textContent, "Upload a recording");
 }
 
+// A practice record the installed app's /practice-records answers, linked to `sessionId`.
+function practiceRecord(id, sessionId) {
+  return {
+    id, timestamp: "2026-06-02T10:00:00Z", duration_seconds: 60, percent_in_target: 50, exercise: null, exercise_id: null,
+    exercise_adherence: null, dispersion_estimator: null, median_pitch_hz: 200, median_dispersion_hz: null,
+    target_low: null, target_high: null, session_id: sessionId, self_rating: null, feedback_mode: null, stage_kind: null, plan_id: null,
+  };
+}
+
+// A server whose s1 is the Practice take of record r1; deleting r1 drops it from the list.
+function practiceServer() {
+  const server = new FakeServer(TWO);
+  let records = [practiceRecord("r1", "s1")];
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/practice-records") return jsonResponse({ items: records, deleted_ids: [] });
+    if (method === "DELETE" && path === "/api/v1/practice-records/r1") {
+      records = [];
+      return new Response(null, { status: 204 });
+    }
+    return undefined;
+  });
+  return server;
+}
+
+// The page's take log (practice-take-log.ts) as raw IndexedDB rows: a take row and one chunk per id.
+function takeLog(window) {
+  return new Promise((resolve, reject) => {
+    const opening = window.indexedDB.open("vocal-analyzer-takes", 2);
+    opening.onupgradeneeded = () => {
+      for (const name of ["takes", "chunks"]) {
+        if (!opening.result.objectStoreNames.contains(name)) opening.result.createObjectStore(name);
+      }
+    };
+    opening.onsuccess = () => resolve(opening.result);
+    opening.onerror = () => reject(opening.error);
+  });
+}
+function done(tx) {
+  return new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+}
+async function seedTakes(window, ids) {
+  const db = await takeLog(window);
+  const tx = db.transaction(["takes", "chunks"], "readwrite");
+  for (const id of ids) {
+    tx.objectStore("takes").put({ owner: "practice", id }, id);
+    tx.objectStore("chunks").put(new ArrayBuffer(4), [id, 0]);
+  }
+  await done(tx);
+  db.close();
+}
+async function loggedTakes(window) {
+  const db = await takeLog(window);
+  const tx = db.transaction(["takes", "chunks"], "readonly");
+  const keys = (name) => new Promise((resolve) => { tx.objectStore(name).getAllKeys().onsuccess = (e) => resolve(e.target.result); });
+  const [takes, chunks] = [await keys("takes"), await keys("chunks")];
+  db.close();
+  return { takes: [...takes], chunks: chunks.map((key) => key[0]) };
+}
+
+// A Practice take's trash says its practice record goes too; Delete removes the record before
+// the analysis, and the record's take-log rows with it. Another take's rows stay.
+async function deletePracticeTake() {
+  const server = practiceServer();
+  const { window, doc } = await boot(server);
+  await seedTakes(window, ["r1", "r9"]);
+  pressTrash(doc, libRow(doc, "s1"));
+  await drain();
+  assert.match(deletePrompt(doc).querySelector(".va-sheet__body").textContent,
+    /\. Its audio and its reading are deleted\. Its practice record goes too\. This can't be undone\.$/);
+  answerDeletePrompt(doc);
+  await drain();
+  const deletes = server.calls.filter((c) => c.method === "DELETE").map((c) => c.path);
+  assert.deepStrictEqual(deletes, ["/api/v1/practice-records/r1", "/api/v1/sessions/s1"], "the record goes first, then its analysis");
+  assert.deepStrictEqual(await loggedTakes(window), { takes: ["r9"], chunks: ["r9"] }, "the record's unsaved take is gone");
+  assert.deepStrictEqual(libraryOrder(doc), ["s2"]);
+  assert.deepStrictEqual(notices(doc), []);
+}
+
+// A recording Practice did not save asks without the record sentence and deletes only itself.
+async function deleteRecordingWithoutRecord() {
+  const server = practiceServer();
+  const { doc } = await boot(server);
+  pressTrash(doc, libRow(doc, "s2"));
+  await drain();
+  assert.doesNotMatch(deletePrompt(doc).querySelector(".va-sheet__body").textContent, /practice record/);
+  answerDeletePrompt(doc);
+  await drain();
+  assert.deepStrictEqual(server.calls.filter((c) => c.method === "DELETE").map((c) => c.path), ["/api/v1/sessions/s2"]);
+  assert.deepStrictEqual(libraryOrder(doc), ["s1"]);
+}
+
+// The deferred delete of a Practice take Studio cannot show takes its record too, once the
+// undo bar ends.
+async function deferredDeletePracticeTake() {
+  const server = olderServer();
+  server.handlers.unshift(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/practice-records") return jsonResponse({ items: [practiceRecord("r1", "s1")], deleted_ids: [] });
+    if (method === "DELETE" && path === "/api/v1/practice-records/r1") return new Response(null, { status: 204 });
+    return undefined;
+  });
+  const { window, doc, expireUndo } = await boot(server);
+  await setHash(window, "recordings/s1");
+  deleteFromStandIn(doc);
+  await drain();
+  assert.strictEqual(server.calls.filter((c) => c.method === "DELETE").length, 0, "nothing is sent while undo is offered");
+  await expireUndo();
+  assert.deepStrictEqual(server.calls.filter((c) => c.method === "DELETE").map((c) => c.path),
+    ["/api/v1/practice-records/r1", "/api/v1/sessions/s1"]);
+}
+
 const CASES = {
   "delete-open-session": deleteOpenSession,
   "delete-errored": deleteErrored,
@@ -167,6 +278,9 @@ const CASES = {
   "undo-delete-open-session": undoDeleteOpenSession,
   "pagehide-sends-delete": pagehideSendsDelete,
   "delete-failure-restores-row": deleteFailureRestoresRow,
+  "delete-practice-take": deletePracticeTake,
+  "delete-recording-without-record": deleteRecordingWithoutRecord,
+  "deferred-delete-practice-take": deferredDeletePracticeTake,
 };
 
 runCase(CASES, process.argv[2]);

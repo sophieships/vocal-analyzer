@@ -7309,7 +7309,7 @@
       "type": "object"
     },
     "Transcript": {
-      "description": "Complete transcription result with optional per-segment formants.",
+      "description": "Complete transcription result with optional per-segment formants.\n\nThe one transcript shape every transcription backend produces: the installed app's\nfaster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables\nuntil #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the\nbackend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;\n``language`` is the Whisper language code they were decoded in. ``backend_name`` is None\nfor the person's edited words; ``language`` and ``method_version`` are None for those and\nfor a transcript stored before 4 Nov 2026, and ``to_dict`` leaves them out then.",
       "properties": {
         "backend_name": {
           "anyOf": [
@@ -7326,6 +7326,30 @@
         "full_text": {
           "title": "Full Text",
           "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "method_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method Version"
         },
         "model_name": {
           "title": "Model Name",
@@ -8757,6 +8781,9 @@
     },
     "Targets": {
       "$ref": "#/$defs/Targets"
+    },
+    "Transcript": {
+      "$ref": "#/$defs/Transcript"
     },
     "WorkerEvent": {
       "$ref": "#/$defs/WorkerEvent"

@@ -1,4 +1,5 @@
 import { createRequestCache } from './request-cache';
+import { installed_limits as installedLimits } from './catalog.json';
 import { ApplicationError, validate, validateSettings } from './contracts';
 import type { ContractName, Contracts, AnalysisSettings } from './contracts';
 import type { ApplicationOperations, AudioArtifact } from './operations';
@@ -162,7 +163,8 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
       analysis: true,
       live: true,
       cancel: false,
-      analysisMaxSeconds: null,
+      analysisMaxSeconds: installedLimits.analysis_max_seconds,
+      liveMaxSeconds: installedLimits.live_max_seconds,
       optional: (await json('/config', 'AppConfig')).capabilities,
     }),
     getProfiles: () => json('/profiles', 'Profiles'),

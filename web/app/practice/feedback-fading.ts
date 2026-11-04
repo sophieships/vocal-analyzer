@@ -42,7 +42,7 @@ export function savedFeedbackMode(prefs: Preferences | null) {
 export interface FeedbackFadingHost {
   state: PracticeState;
   ui: PracticeUI;
-  /** The take's segment machine, or null outside a sequenced take. */
+  /** The machine recording the take's exposure (run.takeExposure), or null outside a take. */
   machine(): SegmentMachine | null;
   /** The mode the take ended in, held while Stop finishes. */
   endingFeedback(): SP.FeedbackMode | null;

@@ -319,6 +319,13 @@ def test_settings_enrolls_and_deletes_speaker_references(
 ) -> None:
     rendered = settings_page[scenario]["references"]
     assert rendered["listed"] == ["voice"]
+    # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
+    assert rendered["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
+    assert rendered["afterChoice"] == {
+        "pickerOpened": 1,
+        "chosenName": "alto.wav",
+        "nameBesideButton": "alto.wav",
+    }
     assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
     assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
     assert rendered["calls"] == [

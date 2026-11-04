@@ -7,6 +7,7 @@ mock the faster_whisper module import and verify the mapping from
 
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -40,13 +41,15 @@ class _FakeSegment:
     words: list[_FakeWord] | None
 
 
-def _make_mock_faster_whisper(segments: list[_FakeSegment]) -> MagicMock:
+def _make_mock_faster_whisper(
+    segments: list[_FakeSegment], detected_language: str = "en"
+) -> MagicMock:
     mock_module = MagicMock()
     mock_model = MagicMock()
     mock_module.WhisperModel.return_value = mock_model
     mock_model.transcribe.side_effect = lambda *_args, **_kwargs: (
         iter(segments),
-        MagicMock(),
+        SimpleNamespace(language=detected_language),
     )
     return mock_module
 
@@ -284,3 +287,38 @@ def test_clear_whisper_model_cache_forces_reconstruction():
         transcribe_faster_whisper(Path("two.wav"), "tiny")
 
     assert mock_module.WhisperModel.call_count == 2
+
+
+def test_a_transcript_names_its_backend_method_version_and_language():
+    segments = [_FakeSegment(text=" hola", words=[_FakeWord(start=0.1, end=0.5, word=" hola")])]
+    mock_module = _make_mock_faster_whisper(segments, detected_language="es")
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        detected = transcribe_faster_whisper(Path("test.wav"), "tiny")
+        requested = transcribe_audio(Path("test.wav"), "tiny", backend="faster-whisper")
+
+    # With no language requested Whisper's detected one is kept; a requested one wins.
+    assert (detected.backend_name, detected.method_version, detected.language) == (
+        "faster-whisper", "1", "es",
+    )
+    assert requested.language == "en"
+
+
+def test_words_out_of_order_are_a_payload_error():
+    segments = [
+        _FakeSegment(text=" one", words=[_FakeWord(start=1.0, end=1.4, word=" one")]),
+        _FakeSegment(text=" two", words=[_FakeWord(start=0.5, end=0.9, word=" two")]),
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with (
+        patch(
+            "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+            return_value=mock_module,
+        ),
+        pytest.raises(TranscriptionPayloadError, match="faster-whisper returned Word 'two'"),
+    ):
+        transcribe_audio(Path("test.wav"), "tiny", backend="faster-whisper")

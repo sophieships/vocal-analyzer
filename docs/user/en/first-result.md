@@ -28,7 +28,7 @@ The report opens with the recording's name and date, then one sentence about eve
 
 The line under it, **Bands from your reference profile.**, says where the bands come from, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands.
 
-Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. The **?** button beside each name explains the measurement.
+Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. A value beyond the scale sits at its end, and the status says how far it is from your band. The **?** button beside each name explains the measurement.
 
 - **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
 - **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).
@@ -36,7 +36,7 @@ Below are three scales, one per measurement. Each shows your band with its edge 
 
 When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
 
-On a phone, the header shows **‹ Library** to go back, the recording's name, **Add recording** and **⋯**, which holds **Delete recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
+On a phone, the header shows **‹ Library** to go back, the recording's name and **Add recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
 
 ### Recording quality
 
@@ -51,12 +51,12 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. Where your voice went beyond a lane's range, the line runs dashed along that lane's edge: along the foot when it was under the range, along the top when it was over. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch target band. It appears when you have a pitch target.
-- **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
+- **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. Each row gives the share of the phrase inside your pitch band, and a word that sat mostly outside the band is bold; when more than two thirds of the take's words sat outside it, no word is bold and the caption reads "Most words sat outside your band." A stretch where you made sound but said no words is a short **No words** row. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
 - **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
 
 ## Correct the words

@@ -1,4 +1,6 @@
-import { validateSpeechSamples, type TranscriptionCandidate } from './transcription-contract';
+import {
+  TranscriptionFailure, validateSpeechSamples, type Transcript, type TranscriptionFailureCode,
+} from './transcription-contract';
 import type { PackageLease } from '../packages/installer';
 import { readPackageFile } from '../packages/files';
 
@@ -32,10 +34,13 @@ export class BrowserTranscriptionCandidate {
     }
   }
 
-  async transcribe(samples: Float32Array, signal?: AbortSignal): Promise<TranscriptionCandidate> {
-    if (!this.ready) throw new Error('Transcription runtime is not ready.');
+  /** The recording's words in the shared transcript shape. A failure rejects with a
+   * `TranscriptionFailure` carrying its code; cancelling through `signal` rejects with an
+   * `AbortError`. */
+  async transcribe(samples: Float32Array, signal?: AbortSignal): Promise<Transcript> {
+    if (!this.ready) throw new TranscriptionFailure('load_failed', 'Transcription runtime is not ready.');
     validateSpeechSamples(samples);
-    return await this.request({ type: 'transcribe', samples }, signal) as TranscriptionCandidate;
+    return await this.request({ type: 'transcribe', samples }, signal) as Transcript;
   }
 
   dispose(): void {
@@ -56,7 +61,7 @@ export class BrowserTranscriptionCandidate {
       const worker = this.worker!;
       const cancel = () => this.dispose();
       const timer = setTimeout(() => {
-        finish(new Error('Transcription exceeded the five-minute resource limit.'));
+        finish(new TranscriptionFailure('resource_limit', 'Transcription exceeded the five-minute resource limit.'));
         this.dispose();
       }, 300_000);
       const finish = (error?: Error, result?: unknown) => {
@@ -69,12 +74,12 @@ export class BrowserTranscriptionCandidate {
       signal?.addEventListener('abort', cancel, { once: true });
       worker.onmessage = ({ data }) => {
         if (data.type === 'error') {
-          finish(new Error(data.message));
+          finish(new TranscriptionFailure(data.code as TranscriptionFailureCode, data.message));
           this.dispose();
         } else finish(undefined, data.result);
       };
       worker.onerror = (event) => {
-        finish(new Error(event.message));
+        finish(new TranscriptionFailure('runtime_error', event.message));
         this.dispose();
       };
       worker.postMessage(message);

@@ -240,6 +240,21 @@ test('the delete prompt names one recording, or counts them in words with the mo
   assert.match(deletePrompt(many, now).body, /^13 recordings from October\. /);
 });
 
+test('a Practice take\'s delete prompt says its practice record goes too, one take or several', () => {
+  const now = new Date(2026, 9, 31, 12);
+  const at = (day: number) => new Date(2026, 6, day, 12).toISOString();
+  assert.deepEqual(deletePrompt([{ name: 'Free practice', pieces: ['17 Jul', '4:11'], timestamp: at(17), practice: true }], now), {
+    title: 'Delete this recording?',
+    body: 'Free practice, 17 Jul, 4:11. Its audio and its reading are deleted. Its practice record goes too. This can\'t be undone.' });
+  const rows = (takes: number) => Array.from({ length: 3 }, (_, i) => ({ name: 't' + i, pieces: [], timestamp: at(3 + i), practice: i < takes }));
+  assert.equal(deletePrompt(rows(3), now).body,
+    'Three recordings from July. Their audio and their readings are deleted. Their practice records go too. This can\'t be undone.');
+  assert.equal(deletePrompt(rows(1), now).body,
+    'Three recordings from July. Their audio and their readings are deleted. One is a Practice take; its practice record goes too. This can\'t be undone.');
+  assert.equal(deletePrompt(rows(2), now).body,
+    'Three recordings from July. Their audio and their readings are deleted. Two are Practice takes; their practice records go too. This can\'t be undone.');
+});
+
 test('an analyzing row shows the analyzer\'s words, a bar whose fill equals its label and, where the page can stop it, a Cancel', async () => {
   const { jobRow } = await import('../../web/app/list-rows');
   const cancelled: string[] = [];
