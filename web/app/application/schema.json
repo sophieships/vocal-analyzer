@@ -1132,6 +1132,11 @@
               "end": {
                 "type": "number"
               },
+              "probability": {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
               "start": {
                 "type": "number"
               },
@@ -7377,11 +7382,25 @@
       "type": "object"
     },
     "TranscriptSegment": {
-      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, per-word confidence, etc.). The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
+      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
       "properties": {
         "end": {
           "title": "End",
           "type": "number"
+        },
+        "probability": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probability"
         },
         "start": {
           "title": "Start",

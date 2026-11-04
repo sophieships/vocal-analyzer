@@ -293,7 +293,12 @@ def build_schema() -> dict:
         {
             "schema": {"const": 1},
             "edited_at": string,
-            "whisper_words": array(obj(word)),
+            "whisper_words": array(
+                obj(
+                    {**word, "probability": {"type": "number", "minimum": 0, "maximum": 1}},
+                    list(word),
+                )
+            ),
             "words": array(obj({**word, "changed": boolean})),
             "consumed_by": nullable(
                 obj({"method_version": string, "job_id": string, "at": string})

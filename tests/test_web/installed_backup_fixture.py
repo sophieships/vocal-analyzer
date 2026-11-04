@@ -15,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.config import persist_config_update
-from vocal_analyzer.models.edited_transcript import TimedWord, edit_transcript
+from vocal_analyzer.models.edited_transcript import WhisperTimedWord, edit_transcript
 from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import save_enrollment
 from vocal_analyzer.storage.jobs import Job, JobStore
@@ -127,7 +127,9 @@ def seed(installed: InstalledData) -> None:
         store,
         "session1",
         edit_transcript(
-            [TimedWord("hello", 0.0, 0.8)], ["hi", "there"], edited_at="2026-10-01T10:05:00+00:00"
+            [WhisperTimedWord("hello", 0.0, 0.8)],
+            ["hi", "there"],
+            edited_at="2026-10-01T10:05:00+00:00",
         ),
     )
     failed = Job.new(

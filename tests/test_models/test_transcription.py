@@ -15,6 +15,37 @@ def test_segment_round_trip():
     assert restored.end == seg.end
 
 
+def test_a_segments_probability_survives_a_round_trip():
+    stored = TranscriptSegment(text="hello", start=0.5, end=1.2, probability=0.42).to_dict()
+
+    assert stored == {"text": "hello", "start": 0.5, "end": 1.2, "probability": 0.42}
+    assert TranscriptSegment.from_dict(stored).probability == 0.42
+
+
+def test_a_segment_without_a_probability_stores_none_and_reads_back_none():
+    stored = TranscriptSegment(text="hello", start=0.5, end=1.2).to_dict()
+
+    assert "probability" not in stored
+    # A transcript stored before probabilities were kept reads the same way.
+    assert TranscriptSegment.from_dict({"text": "hi", "start": 0, "end": 1}).probability is None
+
+
+def test_a_result_keeps_each_words_probability_through_storage():
+    result = TranscriptResult(
+        full_text="hello world",
+        segments=[
+            TranscriptSegment(text="hello", start=0.5, end=1.2, probability=0.9),
+            TranscriptSegment(text="world", start=1.3, end=1.8),
+        ],
+        model_name="base",
+        vowel_formants=[],
+    )
+
+    restored = TranscriptResult.from_dict(result.to_dict())
+
+    assert [segment.probability for segment in restored.segments] == [0.9, None]
+
+
 def test_vowel_formant_round_trip():
     vf = VowelFormant(
         segment=TranscriptSegment(text="world", start=1.3, end=1.8),

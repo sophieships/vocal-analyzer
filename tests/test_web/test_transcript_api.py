@@ -75,6 +75,25 @@ def test_a_second_put_diffs_against_whispers_words_again(client):
     ]
 
 
+def test_put_keeps_whispers_probabilities_and_the_session_returns_them(client):
+    segments = [
+        {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    _seed_job("sure-1", status="done", result={"transcript": {"segments": segments}})
+
+    response = _put(client, "sure-1", _typed("hello", "word"))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["whisper_words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    stored = client.get("/api/v1/sessions/sure-1").json()["edited_transcript"]
+    assert stored == response.json()
+    assert all("probability" not in word for word in stored["words"])
+
+
 def test_put_for_an_unknown_session_is_404(client):
     assert _put(client, "no-such-session", _typed("hello")).status_code == 404
 

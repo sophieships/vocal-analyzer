@@ -55,9 +55,12 @@ _PHONETIC_RANGES: Final = ((0x0250, 0x02AF), (0x1D00, 0x1DBF))
 
 @dataclass(frozen=True)
 class WhisperWord:
+    """One decoded word; ``probability`` is None when the backend did not report it."""
+
     text: str
     start: float
     end: float
+    probability: float | None = None
 
 
 @dataclass(frozen=True)
@@ -115,7 +118,8 @@ def clean_word(text: str, language: str | None) -> str | None:
 def kept_words(
     segments: Iterable[WhisperSegment], language: str | None,
 ) -> list[TranscriptSegment]:
-    """The words of the segments that are not hallucinated, cleaned, timings to 1 ms."""
+    """The words of the segments that are not hallucinated, cleaned, timings to 1 ms and
+    probabilities to 0.001."""
     words: list[TranscriptSegment] = []
     for segment in segments:
         if is_hallucinated(segment):
@@ -124,7 +128,13 @@ def kept_words(
             text = clean_word(word.text, language)
             if text is not None:
                 words.append(
-                    TranscriptSegment(text=text, start=round(word.start, 3), end=round(word.end, 3))
+                    TranscriptSegment(
+                        text=text,
+                        start=round(word.start, 3),
+                        end=round(word.end, 3),
+                        probability=None if word.probability is None
+                        else round(word.probability, 3),
+                    )
                 )
     return words
 

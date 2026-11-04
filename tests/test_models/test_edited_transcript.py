@@ -8,17 +8,17 @@ from vocal_analyzer.models.edited_transcript import (
     EditedTranscript,
     EditedWord,
     PlacedWord,
-    TimedWord,
     TranscriptConsumer,
+    WhisperTimedWord,
     apply_transcript_edit,
     edit_transcript,
     time_edited_words,
 )
 
 WHISPER = (
-    TimedWord("the", 0.0, 0.2),
-    TimedWord("quick", 0.2, 1.0),
-    TimedWord("fox", 1.2, 1.6),
+    WhisperTimedWord("the", 0.0, 0.2),
+    WhisperTimedWord("quick", 0.2, 1.0),
+    WhisperTimedWord("fox", 1.2, 1.6),
 )
 
 
@@ -31,7 +31,7 @@ def test_unchanged_words_keep_whispers_timing():
 
 
 def test_whispers_surrounding_spaces_do_not_count_as_a_change():
-    whisper = (TimedWord(" the", 0.0, 0.2), TimedWord(" fox,", 0.3, 0.5))
+    whisper = (WhisperTimedWord(" the", 0.0, 0.2), WhisperTimedWord(" fox,", 0.3, 0.5))
 
     assert time_edited_words(whisper, ["the", "fox,"]) == (
         EditedWord("the", 0.0, 0.2, False),
@@ -50,7 +50,7 @@ def test_a_replaced_word_shares_its_span_by_character_count():
 
 
 def test_interior_boundaries_round_to_the_millisecond():
-    whisper = (TimedWord("one", 0.0, 1.0),)
+    whisper = (WhisperTimedWord("one", 0.0, 1.0),)
 
     # Thirds of a second: 0.333... and 0.666... s.
     assert time_edited_words(whisper, ["a", "b", "c"]) == (
@@ -67,7 +67,7 @@ def test_an_inserted_word_takes_a_zero_length_span_after_the_word_before_it():
 
 
 def test_a_word_inserted_before_the_first_takes_the_first_words_start():
-    whisper = (TimedWord("the", 0.4, 0.6),)
+    whisper = (WhisperTimedWord("the", 0.4, 0.6),)
 
     assert time_edited_words(whisper, ["so", "the"]) == (
         EditedWord("so", 0.4, 0.4, True),
@@ -92,7 +92,7 @@ def test_when_every_word_changes_the_run_spans_the_whole_transcript():
 
 
 # Whisper heard "so" before a "No words" row from 0:30 to 0:48 and "then" after it.
-AROUND_GAP = (TimedWord("so", 28.0, 30.0), TimedWord("then", 48.0, 49.0))
+AROUND_GAP = (WhisperTimedWord("so", 28.0, 30.0), WhisperTimedWord("then", 48.0, 49.0))
 
 
 def test_words_typed_into_a_gap_share_the_rows_span_by_character_count():
@@ -149,7 +149,7 @@ def test_matched_and_replacing_words_ignore_their_hints():
 
 # One phrase said three times, a row each: 0-2 s, 4-6 s and 8-10 s.
 SAID_THREE_TIMES = tuple(
-    TimedWord(text, start + offset, start + offset + 1.0)
+    WhisperTimedWord(text, start + offset, start + offset + 1.0)
     for offset in (0.0, 4.0, 8.0)
     for text, start in (("say", 0.0), ("it", 1.0))
 )
@@ -240,7 +240,10 @@ def test_a_first_save_times_the_words_against_the_reports_transcript():
     )
 
     assert edited.edited_at == "2026-11-01T10:00:00Z"
-    assert edited.whisper_words == (TimedWord("hello", 0.0, 0.5), TimedWord("world", 0.6, 1.0))
+    assert edited.whisper_words == (
+        WhisperTimedWord("hello", 0.0, 0.5),
+        WhisperTimedWord("world", 0.6, 1.0),
+    )
     assert edited.words == (
         EditedWord("hello", 0.0, 0.5, False),
         EditedWord("there", 0.6, 1.0, True),
@@ -253,7 +256,7 @@ def test_a_report_without_a_transcript_offers_its_timelines_aligned_words():
 
     edited = apply_transcript_edit(None, report, [PlacedWord("hey")], edited_at="t")
 
-    assert edited.whisper_words == (TimedWord("hi", 2.0, 2.5),)
+    assert edited.whisper_words == (WhisperTimedWord("hi", 2.0, 2.5),)
     assert edited.words == (EditedWord("hey", 2.0, 2.5, True),)
 
 
@@ -261,7 +264,7 @@ def test_a_later_save_keeps_the_first_saves_whisper_words_and_consumer():
     consumer = TranscriptConsumer("1", "rerun-1", "2026-11-01T10:05:00Z")
     previous = EditedTranscript(
         edited_at="2026-11-01T10:00:00Z",
-        whisper_words=(TimedWord("hello", 0.0, 0.5), TimedWord("world", 0.6, 1.0)),
+        whisper_words=(WhisperTimedWord("hello", 0.0, 0.5), WhisperTimedWord("world", 0.6, 1.0)),
         words=(EditedWord("hello", 0.0, 0.5, False), EditedWord("there", 0.6, 1.0, True)),
         consumed_by=consumer,
     )
@@ -311,10 +314,55 @@ def test_the_stored_shape_reads_back():
 
     edited = EditedTranscript.from_dict(stored)
 
-    assert edited.whisper_words == (TimedWord("hi", 0.0, 0.5),)
+    assert edited.whisper_words == (WhisperTimedWord("hi", 0.0, 0.5),)
     assert edited.words == (EditedWord("hey", 0.0, 0.5, True),)
     assert edited.consumed_by == TranscriptConsumer("1", "abc", "2026-10-31T09:01:00Z")
     assert edited.to_dict()["whisper_words"] == [{"text": "hi", "start": 0.0, "end": 0.5}]
+
+
+def test_a_save_keeps_each_whisper_words_probability_beside_the_persons_words():
+    report = {
+        "transcript": {
+            "segments": [
+                {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+                {"text": "world", "start": 0.6, "end": 1.0},
+            ]
+        }
+    }
+
+    stored = apply_transcript_edit(
+        None, report, [PlacedWord("hello"), PlacedWord("word")], edited_at="t"
+    ).to_dict()
+
+    assert stored["whisper_words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5, "probability": 0.42},
+        {"text": "world", "start": 0.6, "end": 1.0},
+    ]
+    assert stored["words"] == [
+        {"text": "hello", "start": 0.0, "end": 0.5, "changed": False},
+        {"text": "word", "start": 0.6, "end": 1.0, "changed": True},
+    ]
+
+
+def test_whisper_words_probabilities_read_back_and_an_older_edit_reads_without_them():
+    stored = {
+        "schema": 1,
+        "edited_at": "2026-11-02T09:00:00Z",
+        "whisper_words": [
+            {"text": "hi", "start": 0, "end": 0.5, "probability": 0.42},
+            {"text": "there", "start": 0.5, "end": 1.0},
+        ],
+        "words": [],
+        "consumed_by": None,
+    }
+
+    edited = EditedTranscript.from_dict(stored)
+
+    assert [word.probability for word in edited.whisper_words] == [0.42, None]
+    assert edited.to_dict()["whisper_words"] == [
+        {"text": "hi", "start": 0.0, "end": 0.5, "probability": 0.42},
+        {"text": "there", "start": 0.5, "end": 1.0},
+    ]
 
 
 @pytest.mark.parametrize(
@@ -325,6 +373,8 @@ def test_the_stored_shape_reads_back():
         {"words": [{"text": "hey", "start": 0, "end": 0.5}]},
         {"words": [{"text": "hey", "start": 0.6, "end": 0.5, "changed": False}]},
         {"whisper_words": [{"text": "hi", "start": float("nan"), "end": 0.5}]},
+        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": 1.5}]},
+        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": "high"}]},
         {"consumed_by": {"method_version": "1", "job_id": "abc"}},
     ],
 )
