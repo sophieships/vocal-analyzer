@@ -33,7 +33,7 @@ async function response(path) {
   if (path.endsWith('.css')) assert.match(mediaType, /^text\/css/);
   if (path.endsWith('.json')) assert.match(mediaType, /^application\/(json|manifest\+json)/);
   if (path.endsWith('.woff2')) assert.match(mediaType, /^font\/woff2/);
-  if (/^\/(runtime|sources|assets)\//.test(path)) assert.match(result.headers.get('cache-control') || '', /immutable/);
+  if (/^\/(runtime|sources|models|assets)\//.test(path)) assert.match(result.headers.get('cache-control') || '', /immutable/);
   if (['/', '/release.json', '/sw.js', '/package-service-worker.js', '/shell-manifest.json', '/delivery.json'].includes(path)) assert.match(result.headers.get('cache-control') || '', /no-cache/);
   return result;
 }
@@ -62,6 +62,20 @@ assert.equal(manifest.application.source_revision, release.applicationSourceRevi
 assert.equal(manifest.source.sha256, release.source.sha256);
 assert.equal(manifest.source.size_bytes, release.source.size_bytes);
 assert.equal(release.runtimeManifestSha256, delivery.files.find(file => `/${file.path}` === release.runtimeManifestUrl)?.sha256);
+if (release.speakerPackage) {
+  const { packageId, manifestUrl, manifestSha256, downloadBytes } = release.speakerPackage;
+  assert.equal(manifestUrl, `/models/${manifestSha256}/manifest.json`, 'Speaker package manifest URL');
+  assert.equal(delivery.files.find(file => `/${file.path}` === manifestUrl)?.sha256, manifestSha256, 'Speaker package manifest hash');
+  const speaker = await json(manifestUrl);
+  assert.equal(`${speaker.package_id}@${speaker.version}`, packageId, 'Speaker package identity');
+  assert.equal(speaker.assets.reduce((sum, asset) => sum + asset.size_bytes, 0), downloadBytes, 'Speaker package download size');
+  for (const asset of speaker.assets) {
+    const published = delivery.files.find(file => file.path === `models/${manifestSha256}/${asset.path}`);
+    assert.ok(published, `Missing speaker package asset: ${asset.path}`);
+    assert.equal(published.sha256, asset.sha256, `Speaker package asset hash: ${asset.path}`);
+    assert.equal(published.size_bytes, asset.size_bytes, `Speaker package asset size: ${asset.path}`);
+  }
+}
 if (root) {
   const actual = await inventory(root);
   checkLimits(actual);
@@ -75,11 +89,16 @@ if (root) {
   await entry.body.cancel();
   const pyodideWorkers = delivery.files.filter(file => file.path.startsWith('assets/pyodide-worker/'));
   assert.ok(pyodideWorkers.length, 'Release has no Pyodide worker');
-  for (const file of pyodideWorkers) {
+  const speakerWorkers = delivery.files.filter(file => file.path.startsWith('assets/speaker-worker/'));
+  assert.ok(speakerWorkers.length, 'Release has no speaker worker');
+  for (const [file, scriptPolicy, name] of [
+    ...pyodideWorkers.map(file => [file, "script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';", 'Pyodide']),
+    ...speakerWorkers.map(file => [file, "script-src 'self' blob: 'wasm-unsafe-eval';", 'speaker']),
+  ]) {
     const worker = await response(`/${file.path}`);
     const policy = worker.headers.get('content-security-policy') || '';
     assert.doesNotMatch(policy, /,/, `${file.path}: more than one Content-Security-Policy`);
-    assert.match(policy, /script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval';/, `${file.path}: Pyodide worker policy`);
+    assert.ok(policy.includes(scriptPolicy), `${file.path}: ${name} worker policy`);
     await worker.body.cancel();
   }
   for (const path of ['/api/v1/sessions', '/no-such-page']) {

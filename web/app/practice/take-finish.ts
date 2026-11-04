@@ -28,7 +28,7 @@ export async function finishSession(surface: PracticeSurface, interruption?: Tak
   surface.figures.hold();
   syncTransport(surface);
   surface.setStatus("Finishing…");
-  if (run.takeSegmentMachine && state.client) run.takeSegmentMachine.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
+  if (run.takeExposure && state.client) run.takeExposure.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
   persistExposure(surface);
   registry.call('onTakeEnd', state.take, state);
   var endMs = state.stoppedAtMs || Date.now();

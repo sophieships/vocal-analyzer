@@ -12,17 +12,17 @@ import * as T from './transcript-rows-logic';
  * The reading's "Transcript" section (STUDIO.md, Reading item 4; RECORDINGS-COMPONENTS.md,
  * Transcript row): the header with its count caption, then one row per phrase: its time range,
  * its share inside the pitch band over a small bar, and its words, the ones that sat mostly
- * outside the band in bold. A wordless voiced stretch is a "No words" row. During playback the
+ * outside the band in bold unless most of the take's words did. A wordless voiced stretch is a "No words" row. During playback the
  * row and the word being spoken are marked and followed (transcript-follow.ts); the time plays the
  * phrase, a word seeks to itself, and with focus in the list ↑ and ↓ move to the phrase before or
- * after. On a phone the rows flow in the page, the first PHONE_ROWS at first, with "Show all N
- * rows"; from 640 px the list scrolls on its own.
+ * after. On a phone the rows flow in the page, the first PHONE_ROWS at first (a "No words" row
+ * counting as half), with "Show all N rows"; from 640 px the list scrolls on its own.
  *
  * The rows read the person's edited words once there are any; correcting them in place, the
  * changed words' underline and the header's editing controls are transcript-editing.ts.
  */
 
-/** Rows a phone shows before "Show all N rows". */
+/** Rows a phone shows before "Show all N rows", a "No words" row counting as half. */
 const PHONE_ROWS = 6;
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -44,6 +44,10 @@ export class TranscriptRows {
   _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
   _expanded = false;
+  // The rows a collapsed phone list shows.
+  _shown = 0;
+  // Set while most of the take's words sat outside the band, when no word is bold.
+  _plain = false;
   _time = -1;
   readonly editing: TranscriptEditing;
 
@@ -102,8 +106,10 @@ export class TranscriptRows {
     this._playing = null;
     this._current = null;
     this.editing.drawing(rows);
+    this._plain = T.mostlyOutside(rows);
+    this._shown = T.rowsWithin(rows, PHONE_ROWS);
     this._rows = rows.map((row, i) => this._rowView(row, i));
-    const collapsed = rows.length > PHONE_ROWS && !this._expanded && !this.editing.touchEditing;
+    const collapsed = this._shown < rows.length && !this._expanded && !this.editing.touchEditing;
     const previous = this._list;
     const list = el('ol', { class: 'va-transcript__rows', attrs: { 'aria-label': 'Phrases' }, children: this._rows.map(view => view.node) });
     if (collapsed) list.dataset.collapsed = '';
@@ -146,14 +152,15 @@ export class TranscriptRows {
     ] });
     const shown = this.editing.shown(row, index);
     const words = shown.words.map(word => el('span', {
-      class: 'va-trow__word' + (word.outside ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
+      class: 'va-trow__word' + (word.outside && !this._plain ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
       text: word.text, attrs: { 'data-start': word.start },
     }));
     const text = !shown.words.length
       ? el('p', { class: 'va-trow__words va-trow__words--none', text: 'No words' })
       : el('p', { class: 'va-trow__words', children: words.flatMap((node, i) => (i ? [document.createTextNode(' '), node] : [node])) });
     this.editing.decorate(text);
-    const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind }, children: [time, share, text] });
+    // A collapsed phone list hides the rows past the first it shows.
+    const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind, ...(index >= this._shown ? { 'data-beyond': '' } : {}) }, children: [time, share, text] });
     // Whisper's words, or words typed and not yet saved, are not the row's: playback marks the row alone.
     return { row, node, words: shown.marked ? words : [] };
   }
@@ -200,7 +207,7 @@ export class TranscriptRows {
       view?.node.classList.add('is-playing');
       this._playing = view;
       // A collapsed phone list opens when playback reaches a hidden row.
-      if (view && follow && this._list?.dataset.collapsed !== undefined && this._rows.indexOf(view) >= PHONE_ROWS) this._expand();
+      if (view && follow && this._list?.dataset.collapsed !== undefined && this._rows.indexOf(view) >= this._shown) this._expand();
     }
     const index = view ? spokenWord(view.row.words, time) : -1;
     const word = view?.words[index] ?? null;

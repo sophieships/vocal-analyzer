@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from vocal_analyzer.config import UserConfig
+from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.exercises.library import build_exercise_library, build_session_plan
 from vocal_analyzer.exercises.targets import (
     MAX_PITCH_TARGET_HZ,
@@ -23,6 +24,7 @@ from vocal_analyzer.web.api import config_view_response, get_profiles
 from vocal_analyzer.web.docs_registry import METRIC_DOCS, docs_href
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
 from vocal_analyzer.web.preferences import Preferences
+from vocal_analyzer.web.realtime_sessions import DEFAULT_MAX_SESSION_DURATION_S
 from vocal_analyzer.web.ui_catalog import build_ui_catalog
 
 
@@ -48,8 +50,15 @@ def browser_catalog() -> dict:
         "catalog": build_ui_catalog(),
         "profiles": asyncio.run(get_profiles()).model_dump(mode="json"),
         "preferences": Preferences().to_dict(),
+        # What the installed app's HTTP adapter reports from getCapabilities: its analysis has
+        # no length limit and a live session stops after DEFAULT_MAX_SESSION_DURATION_S.
+        "installed_limits": {
+            "analysis_max_seconds": None,
+            "live_max_seconds": DEFAULT_MAX_SESSION_DURATION_S,
+        },
         "session_headline_keys": list(SESSION_HEADLINE_KEYS),
         "live_resonance_estimator": LIVE_RESONANCE_ESTIMATOR,
+        "transcription_method_versions": dict(TRANSCRIPTION_METHOD_VERSIONS),
         "near_margins": dict(NEAR_MARGINS_ST),
         "pitch_anchor_bounds_hz": [MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ],
         "docs_links": {key: docs_href(key) for key in METRIC_DOCS},

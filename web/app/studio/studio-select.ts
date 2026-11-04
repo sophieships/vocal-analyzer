@@ -19,6 +19,8 @@ interface SelectHost {
   sessions(): SessionSummary[];
   errored(): FailedJob[];
   withTime(): ReadonlySet<string>;
+  /** The analyses Practice saved, by id. */
+  practice(): Record<string, boolean>;
   render(): void;
   /** Focuses the Select button, where leaving returns. */
   focusSelect(): void;
@@ -85,7 +87,7 @@ export function createSelectMode(host: SelectHost) {
 
   function describe(id: string): L.Deletable {
     const session = host.sessions().find(s => s.id === id);
-    if (session) return {name: F.displayName(session), pieces: L.captionPieces(session, host.withTime().has(id)), timestamp: session.timestamp};
+    if (session) return {name: F.displayName(session), pieces: L.captionPieces(session, host.withTime().has(id)), timestamp: session.timestamp, practice: !!host.practice()[id]};
     const failed = host.errored().find(e => e.id === id);
     return {name: F.displayName(failed) || 'recording', pieces: [], timestamp: failed?.timestamp, failed: true};
   }

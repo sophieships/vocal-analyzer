@@ -34,5 +34,6 @@ export const SessionList: ValidateFunction;
 export const SimilarityTrajectory: ValidateFunction;
 export const TakeContext: ValidateFunction;
 export const Targets: ValidateFunction;
+export const Transcript: ValidateFunction;
 export const WorkerEvent: ValidateFunction;
 export const WorkerRequest: ValidateFunction;

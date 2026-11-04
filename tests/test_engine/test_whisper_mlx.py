@@ -63,6 +63,8 @@ def test_transcribe_extracts_word_segments():
     assert result.full_text == "hello world"
     assert result.model_name == "small"
     assert result.backend_name == "mlx"
+    assert result.method_version == "1"
+    assert result.language == "en"
     assert result.vowel_formants == []
     assert len(result.segments) == 2
     assert result.segments[0].text == "hello"

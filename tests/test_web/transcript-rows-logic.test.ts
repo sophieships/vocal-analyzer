@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reportWords, rowEdited, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+import { mostlyOutside, reportWords, rowEdited, rowsWithin, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
 
 const take = { full_text: '', model_name: 'small', vowel_formants: [] };
 const band = { pitch: { low: 165, high: 255 } };
@@ -107,6 +107,27 @@ test('the caption counts phrases and wordless parts and names bold words only wh
     '3 phrases. You edited 2. Bold words sat mostly outside your band.');
 });
 
+test('when more than two thirds of the words with a verdict sat outside the band, no word is bold and the caption says most did', () => {
+  // Four words of a quarter second, one frame each: 140 and 150 Hz under 165-255, 300 Hz over it, 200 Hz inside.
+  const report = (contour: Array<[number, number | null]>, targets: object = band) => ({
+    transcript: { ...take, segments: [seg('one', 0, 0.2), seg('two', 0.25, 0.45), seg('three', 0.5, 0.7), seg('four', 0.75, 0.95)] },
+    timeline: { pitch_contour: contour }, targets,
+  });
+  // Three of four outside: 3/4 is more than 2/3.
+  const most = transcriptRows(report([[0.1, 140], [0.35, 150], [0.6, 300], [0.85, 200]]));
+  assert.equal(mostlyOutside(most), true);
+  assert.equal(transcriptCaption(most), '1 phrase. Most words sat outside your band.');
+  // Two of three with a verdict outside, exactly two thirds; "four" has no voiced frame and no verdict.
+  const twoThirds = transcriptRows(report([[0.1, 140], [0.35, 150], [0.6, 200], [0.85, null]]));
+  assert.deepEqual(twoThirds[0].words.map(word => word.outside), [true, true, false, null]);
+  assert.equal(mostlyOutside(twoThirds), false);
+  assert.equal(transcriptCaption(twoThirds), '1 phrase. Bold words sat mostly outside your band.');
+  // Without a band no word has a verdict: nothing is bold and the caption names neither.
+  const unbanded = transcriptRows(report([[0.1, 140], [0.35, 150], [0.6, 300], [0.85, 200]], {}));
+  assert.equal(mostlyOutside(unbanded), false);
+  assert.equal(transcriptCaption(unbanded), '1 phrase.');
+});
+
 test('a word Whisper gave under 0.5 probability reads as unsure, unless the person changed it or the probability is unknown', () => {
   const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
   const words = rowWords(report, [
@@ -118,7 +139,10 @@ test('a word Whisper gave under 0.5 probability reads as unsure, unless the pers
   ]);
   assert.deepEqual(words.map(word => [word.text, word.unsure]),
     [['moon', true], ['sure', false], ['fixed', false], ['unknown', false], ['null', false]]);
-  const phrase = (unsure: boolean) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside: true, changed: false, unsure }] });
+  const phrase = (unsure: boolean) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 0.5, words: [
+    { text: 'w', start: 0, end: 0.5, outside: true, changed: false, unsure },
+    { text: 'v', start: 0.5, end: 1, outside: false, changed: false, unsure: false },
+  ] });
   assert.equal(transcriptCaption([phrase(false)]), '1 phrase. Bold words sat mostly outside your band.');
   assert.equal(transcriptCaption([phrase(false), phrase(true)]),
     '2 phrases. Bold words sat mostly outside your band. Wavy underlines mark words Whisper was unsure of.');
@@ -141,4 +165,15 @@ test('edited words take the place of the report\'s, and a wordless stretch they 
   ]);
   // A phrase that only touches a wordless stretch leaves it standing.
   assert.equal(transcriptRows(report, [seg('Hi', 1, 2)]).filter(row => row.kind === 'no-words').length, 2);
+});
+
+test('a phone shows the first rows that count to at most six, a "No words" row counting as half', () => {
+  const silent = { kind: 'no-words' as const, start: 0, end: 1, inBand: null, words: [] };
+  const phrase = { kind: 'phrase' as const, start: 0, end: 1, inBand: null, words: [] };
+  // Three "No words" rows count 1.5 and four rows with words 4, 5.5 in all; a fifth would make 6.5.
+  assert.equal(rowsWithin([silent, silent, silent, ...Array(6).fill(phrase)], 6), 7);
+  assert.equal(rowsWithin(Array(8).fill(phrase), 6), 6);
+  // A "No words" row after 5.5 still fits: 6.
+  assert.equal(rowsWithin([silent, ...Array(5).fill(phrase), silent, phrase], 6), 7);
+  assert.equal(rowsWithin([silent, silent], 6), 2);
 });

@@ -22,7 +22,8 @@ export const listeners = () => {
   const handlers = new Map();
   return { addEventListener(name, fn) { handlers.set(name, fn); }, removeEventListener(name) { handlers.delete(name); }, emit(name) { handlers.get(name)?.(); } };
 };
-export async function microphone({ autoStart = true, resume = async () => {}, isOpen = () => true } = {}) {
+// `liveMaxSeconds` defaults to the installed app's 600 s.
+export async function microphone({ autoStart = true, resume = async () => {}, isOpen = () => true, liveMaxSeconds = 600 } = {}) {
   const timers = new Map(); let timerId = 0; let resumeCount = 0; let stopped = 0;
   let event; let worklet; let context; const sent = []; const controls = [];
   const track = { stop() { stopped++; }, getSettings: () => ({ deviceId: 'mic' }), onended: null };
@@ -45,7 +46,7 @@ export async function microphone({ autoStart = true, resume = async () => {}, is
     location: { hostname: 'localhost' }, isSecureContext: true,
     setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay }); return id; },
     clearTimeout(id) { timers.delete(id); },
-    __application: { startLive(config, callback) { event = callback; if (autoStart) queueMicrotask(() => callback({ type: 'started', config }));
+    __application: { getCapabilities: async () => ({ liveMaxSeconds }), startLive(config, callback) { event = callback; if (autoStart) queueMicrotask(() => callback({ type: 'started', config }));
       return { isOpen, sendAudio: buffer => sent.push(buffer), stop() { controls.push('stop'); }, discard() { if (!isOpen()) throw new Error('connection is not open'); controls.push('discard'); callback({ type: 'discarded' }); }, close() { controls.push('close'); } };
     } },
   };

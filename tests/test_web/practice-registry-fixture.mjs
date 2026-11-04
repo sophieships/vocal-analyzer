@@ -92,7 +92,8 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
   };
   M.app.getRealtimeConfig = async () => ({ schema_version: 'realtime-config-v1' });
   Object.assign(M.application, {
-    getCapabilities: async () => ({ environment: 'http', analysis: true, live: true, cancel: false, optional: {} }),
+    getCapabilities: async () => ({ environment: 'http', analysis: true, live: true, cancel: false,
+      analysisMaxSeconds: null, liveMaxSeconds: 600, optional: {} }),
     submitHeldJob: async id => { submits.push(id); return { job_id: id }; },
     hasAnalysis: async () => true,
     jobAudio: async () => ({ url: 'blob:probe', release() {} }),

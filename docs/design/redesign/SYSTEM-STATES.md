@@ -15,7 +15,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Leaving the screen commits the deletion.
   - Deleting the open recording from inside a phone reading returns to the list, with the bar in that row's place.
 - **ConfirmSheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analysis runtime, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
-- **Sheet / dialog** for decisions the person started: runtime download consent, the microphone pre-prompt, the explain sheet, the ⋯ menu. Bottom sheet on phones; a dialog (or anchored popover for explain and menus) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
+- **Sheet / dialog** for decisions the person started: runtime download consent, the microphone pre-prompt, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the reading in Recordings, the Practice take): top of the content column.
@@ -59,7 +59,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Destructive actions:**
   - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
   - ConfirmSheet for: remove the current runtime, restore a backup (followed by an undo, SETTINGS.md), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; PRACTICE.md decision 11). The take's audio exists nowhere else, so it asks first.
-  - Delete lives in an always-visible ⋯ menu: an action sheet on phones, an anchored popover on desktop.
+  - A recording is deleted from its row in the Recordings list (LIBRARY.md); a Practice take's delete takes its practice record too.
 - **Empty states** sit where the content will be.
   - Progress with nothing analyzed: "Your trend starts with your first recording", with Open Practice.
   - Library: one Upload action.

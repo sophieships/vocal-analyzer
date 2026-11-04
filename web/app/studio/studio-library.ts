@@ -19,6 +19,7 @@ import {batchNotice, showErrored} from '../list-notices';
 import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
 import {parseTimestamp} from './compare-logic';
 import {listAll, practiceIds} from './library-data';
+import {libraryUndoSlot} from './library-undo-slot';
 import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
 import {createSelectMode} from './studio-select';
@@ -82,15 +83,13 @@ const tools = el('div', {class: 'va-library__tools', children: [el('div', {class
 const notices = el('div', {class: 'va-library__notices'});
 const list = el('div', {class: 'va-library__list'});
 const select = createSelectMode({
-  sessions: () => state.sessions, errored: () => state.errored, withTime: () => state.withTime, render: () => render(),
+  sessions: () => state.sessions, errored: () => state.errored, withTime: () => state.withTime, practice: () => state.practice, render: () => render(),
   focusSelect: () => selectButton.focus(),
   onCompare: (a, b) => state.callbacks.onCompare?.(a, b),
   onDelete: ids => state.callbacks.onDelete?.(ids),
 });
 let noticeKey = '';
-// A delete from this list shows its Undo bar in the deleted row's place: between the rows that
-// were beside it, found again by id after the list re-renders.
-let undoSlot: {key: string; next: string | null; previous: string | null} | null = null;
+const undoSlot = libraryUndoSlot(list, rows, rowOf);
 
 if (host) {
   host.append(head, select.head, tools, notices, list, select.bar);
@@ -184,32 +183,7 @@ function weekSection(group: L.WeekGroup<ListItem>) {
 
 function renderList() {
   renderRows();
-  placeUndo();
-}
-
-const rowId = (row: Element | null | undefined) => row?.getAttribute('data-session-id') ?? row?.getAttribute('data-errored-id') ?? null;
-
-/**
- * Keeps `sessionId`'s place for its delete's Undo bar, as pending-deletes' `inRow`, whose
- * `focusNext` focuses the row then in that place; undefined when the row isn't listed.
- */
-function undoInRow(sessionId: string) {
-  const row = rowOf(sessionId);
-  if (!row) return undefined;
-  const at = [...rows()].indexOf(row);
-  undoSlot = {key: 'session:' + sessionId, next: rowId(row.nextElementSibling), previous: rowId(row.previousElementSibling)};
-  return {focusNext: () => pendingDeletes.focusRowAt(rows(), at)};
-}
-
-function placeUndo() {
-  const bar = undoSlot && pendingDeletes.inRowBar(undoSlot.key);
-  if (!undoSlot || !bar) { undoSlot = null; return; }
-  const slot = el('div', {class: 'va-undo-slot', attrs: {role: 'listitem'}, children: [bar]});
-  const next = undoSlot.next && rowOf(undoSlot.next);
-  const previous = undoSlot.previous && rowOf(undoSlot.previous);
-  if (next) next.before(slot);
-  else if (previous) previous.after(slot);
-  else (list.querySelector('.va-rows') ?? list).append(slot);
+  undoSlot.place();
 }
 
 // The body under the controls: Skeleton rows while the first load runs, the error notice alone
@@ -218,7 +192,7 @@ function renderRows() {
   if (!host) return;
   const any = hasRows();
   // While a delete's Undo bar holds the last row's place, the list stays and the Empty state waits.
-  const undoing = !!undoSlot && !!pendingDeletes.inRowBar(undoSlot.key);
+  const undoing = undoSlot.holding();
   const selecting = select.active();
   head.hidden = selecting;
   add.hidden = state.loaded && !any && !undoing;
@@ -297,7 +271,7 @@ function refresh() {
     Object.assign(state, next, {loaded: true, failed: false, withTime: L.sharedDays(next.sessions)});
     select.prune(id => state.sessions.some(s => s.id === id));
     if (!unchanged) render();
-    else if (undoSlot && !hasRows()) settleLastDelete();
+    else if (undoSlot.kept() && !hasRows()) settleLastDelete();
     openLatest();
   }, error => {
     if (call !== refreshes) return;
@@ -412,7 +386,7 @@ export const studioLibrary = {
   },
   refresh,
   removeLocal,
-  undoInRow,
+  undoInRow: undoSlot.inRow,
   removeErrored,
   setErroredBusy,
   focusRow,
