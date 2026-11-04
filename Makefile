@@ -120,8 +120,9 @@ web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
-check-contracts: $(NODE_DEPS) ## Verify the generated application validators and types match schema.json
+check-contracts: $(NODE_DEPS) ## Verify the generated application validators, types and acoustic constants match their sources
 	node web/app/application/generate.mjs --check
+	uv run python scripts/generate_acoustics_ts.py --check
 
 .PHONY: web-e2e-install
 web-e2e-install: ## Install the Playwright browsers that web-e2e uses

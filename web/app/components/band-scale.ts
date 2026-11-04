@@ -1,7 +1,7 @@
 /*
  * The band-scale (DESIGN-COMPONENTS.md §4): a value against a band on a horizontal rail, in the
  * Inline, Standing and Hero sizes. Positions are canonical (Hz or ST); `format` only changes the
- * numbers shown, so a VTL cm display keeps the Hz axis (17500 / Hz makes cm run the other way).
+ * numbers shown, so a VTL cm display keeps the Hz axis (cm falls as Hz rises, so the axis would run the other way).
  * The status comes in as a reading from bandReading (web/app/band-status.ts).
  */
 import { el } from '../shared/dom-helpers';
