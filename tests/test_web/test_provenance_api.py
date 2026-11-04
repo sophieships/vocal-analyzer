@@ -163,8 +163,10 @@ def test_held_take_analyses_with_the_ceiling_and_preprocessing_it_was_held_with(
     assert settings["preprocess"] is False
 
 
-@pytest.mark.parametrize("ceiling", ["0", "-5000", "inf", "nan"])
-def test_upload_refuses_a_formant_ceiling_that_is_not_positive_and_finite(client, ceiling):
+@pytest.mark.parametrize("ceiling", ["0", "-5000", "8000.5", "1e9", "inf", "nan"])
+def test_upload_refuses_a_formant_ceiling_that_is_not_positive_and_finite_up_to_nyquist(
+    client, ceiling
+):
     response = client.post(
         "/api/v1/jobs",
         files={"file": (WAV.name, BytesIO(WAV.read_bytes()), "audio/wav")},

@@ -84,7 +84,13 @@ def test_extra_fields_rejected():
         AnalysisSettings(unknown_field="x")
 
 
-@pytest.mark.parametrize("ceiling", [0, -5000, float("inf"), float("-inf"), float("nan")])
-def test_formant_ceiling_must_be_a_positive_finite_number(ceiling):
+def test_formant_ceiling_may_be_the_nyquist_frequency_of_the_analysis_rate():
+    assert AnalysisSettings(max_formant_hz=8000).max_formant_hz == 8000.0
+
+
+@pytest.mark.parametrize(
+    "ceiling", [0, -5000, 8000.5, 1e9, float("inf"), float("-inf"), float("nan")]
+)
+def test_formant_ceiling_must_be_a_positive_finite_number_up_to_nyquist(ceiling):
     with pytest.raises(ValidationError):
         AnalysisSettings(max_formant_hz=ceiling)

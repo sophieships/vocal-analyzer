@@ -576,6 +576,7 @@
           "anyOf": [
             {
               "exclusiveMinimum": 0,
+              "maximum": 8000.0,
               "type": "number"
             },
             {
@@ -4974,6 +4975,7 @@
           "anyOf": [
             {
               "exclusiveMinimum": 0,
+              "maximum": 8000.0,
               "type": "number"
             },
             {
