@@ -16,7 +16,9 @@ const showTranscript = page => page.locator('#transcript-card')
   .evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
 
 test('from 640 px the transcript, the timeline and the transport stack in that order, and a short transcript gives its room to the lanes', async ({ page }) => {
-  await openFoldReading(page, server.url, { width: 1280, height: 800 });
+  // 780 px keeps the lanes under their most, 1.4 times full (364 px), which would end the unit
+  // short of the window's edge: at 800 px one row leaves them 368 px.
+  await openFoldReading(page, server.url, { width: 1280, height: 780 });
   const player = page.getByRole('region', { name: 'Player' });
   // The total is the recording's length once its audio is in.
   await expect(player.locator('.va-player__total')).toHaveText('0:01');
@@ -26,11 +28,11 @@ test('from 640 px the transcript, the timeline and the transport stack in that o
   expect(await topOf(page, 'timeline-container')).toBeLessThan(await topOf(page, 'studio-player'));
   // One row leaves the lanes more than their full 150 + 110 px, so they grow past the canvas's full
   // 20 (the pitch lane's name) + 150 + 36 + 110 + 36 + 28 (words) + 22 (axis) = 402 px, and the unit
-  // ends at the window's lower edge. Beside the pencil the phrase takes two lines, a 64 px row.
+  // ends at the window's lower edge, short of it only by the lanes' rounding down.
   await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBeGreaterThan(402);
   const unit = await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card');
-  expect(unit).toBeLessThanOrEqual(800);
-  expect(unit).toBeGreaterThan(797);
+  expect(unit).toBeLessThanOrEqual(780);
+  expect(unit).toBeGreaterThan(777);
 });
 
 test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {
