@@ -15,23 +15,20 @@ export function typedWords(text: string): string[] {
   return text.split(/\s+/).filter(Boolean);
 }
 
-/** Words as the line a row being corrected holds. */
-export function lineOf(words: ReadonlyArray<{ text: string }>): string {
-  return words.map(word => word.text).join(' ');
+/** Words as the line a row being corrected holds: a word that joins the word before it follows it with no space. */
+export function lineOf(words: ReadonlyArray<{ text: string; joins_previous?: boolean }>): string {
+  return words.map((word, i) => (i && !word.joins_previous ? ' ' : '') + word.text).join('');
 }
 
 /**
- * The whole transcript as the PUT body: every row's words in order, the words typed into a row of
- * `typed` (by its index) in place of its own, each word carrying the span of its row. The server
- * reads the span only for words that replace none of Whisper's, such as words typed into a
- * "No words" row.
+ * The whole transcript as the PUT body: every row's words in order as its line reads them, the
+ * words typed into a row of `typed` (by its index) in place of its own, each word carrying the span
+ * of its row. The server reads the span only for words that replace none of Whisper's, such as
+ * words typed into a "No words" row.
  */
-export function transcriptBody(rows: ReadonlyArray<Span & { words: ReadonlyArray<{ text: string }> }>, typed: ReadonlyMap<number, string>): TypedWord[] {
-  return rows.flatMap((row, i) => {
-    const text = typed.get(i);
-    return (text === undefined ? row.words.map(word => word.text) : typedWords(text))
-      .map(word => ({ text: word, start: row.start, end: row.end }));
-  });
+export function transcriptBody(rows: ReadonlyArray<Span & { words: ReadonlyArray<{ text: string; joins_previous?: boolean }> }>, typed: ReadonlyMap<number, string>): TypedWord[] {
+  return rows.flatMap((row, i) => typedWords(typed.get(i) ?? lineOf(row.words))
+    .map(word => ({ text: word, start: row.start, end: row.end })));
 }
 
 /**

@@ -157,7 +157,7 @@ export class TranscriptRows {
     }));
     const text = !shown.words.length
       ? el('p', { class: 'va-trow__words va-trow__words--none', text: 'No words' })
-      : el('p', { class: 'va-trow__words', children: words.flatMap((node, i) => (i ? [document.createTextNode(' '), node] : [node])) });
+      : el('p', { class: 'va-trow__words', children: words.flatMap((node, i) => (i && !shown.words[i].joins_previous ? [document.createTextNode(' '), node] : [node])) });
     this.editing.decorate(text);
     // A collapsed phone list hides the rows past the first it shows.
     const node = el('li', { class: 'va-trow', attrs: { 'data-kind': row.kind, ...(index >= this._shown ? { 'data-beyond': '' } : {}) }, children: [time, share, text] });
