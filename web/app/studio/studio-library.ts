@@ -83,7 +83,7 @@ const tools = el('div', {class: 'va-library__tools', children: [el('div', {class
 const notices = el('div', {class: 'va-library__notices'});
 const list = el('div', {class: 'va-library__list'});
 const select = createSelectMode({
-  sessions: () => state.sessions, errored: () => state.errored, withTime: () => state.withTime, render: () => render(),
+  sessions: () => state.sessions, errored: () => state.errored, withTime: () => state.withTime, practice: () => state.practice, render: () => render(),
   focusSelect: () => selectButton.focus(),
   onCompare: (a, b) => state.callbacks.onCompare?.(a, b),
   onDelete: ids => state.callbacks.onDelete?.(ids),

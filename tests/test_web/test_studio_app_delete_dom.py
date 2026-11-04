@@ -1,5 +1,6 @@
-"""Deleting from the Studio library behind the undo bar (#347, #906), driven
-through the booted shell by ``tests/web_golden/studio_app_delete.mjs``."""
+"""Deleting from the Studio library behind the undo bar (#347, #906) and a Practice
+take with its record (#1275), driven through the booted shell by
+``tests/web_golden/studio_app_delete.mjs``."""
 
 from __future__ import annotations
 
@@ -16,6 +17,9 @@ CASES = [
     "undo-delete-open-session",
     "pagehide-sends-delete",
     "delete-failure-restores-row",
+    "delete-practice-take",
+    "delete-recording-without-record",
+    "deferred-delete-practice-take",
 ]
 
 
