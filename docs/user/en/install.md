@@ -78,4 +78,4 @@ docker compose exec vocal-analyzer sh -c 'd=/cache/vocal-analyzer/models/wespeak
 
 `vocal-analyzer doctor` then reports the model as found. The app checks the file's SHA-256 checksum before using it and refuses a file that doesn't match.
 
-From then on, every analysis the server runs saves a speaker embedding, and Home can plot your [speaker similarity](/docs/speaker-similarity) over time. To compare one analysis with a recording you choose, enroll that recording in Settings → **Analysis defaults** → **Speaker references** or with `vocal-analyzer enroll-reference`, then run `vocal-analyzer analyze <file> --speaker-reference <name>`, which prints the value.
+From then on, every analysis the server runs saves a speaker embedding, and **Progress** can plot your [speaker similarity](/docs/speaker-similarity) over time. To compare one analysis with a recording you choose, enroll that recording in Settings → **Analysis defaults** → **Speaker references** or with `vocal-analyzer enroll-reference`, then run `vocal-analyzer analyze <file> --speaker-reference <name>`, which prints the value.

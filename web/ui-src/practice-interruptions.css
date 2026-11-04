@@ -1,40 +1,14 @@
 /*
  * Practice's microphone and interruptions (SYSTEM-STATES.md §4, PRACTICE.md "One primary action,
- * by screen"): the Mic picker with its idle level, the explainer sheet's buttons, the recovery page
+ * by screen"): Take settings' Microphone field with its idle level, the recovery page
  * in place of the gauge, the take's notices and the recap and interruption action bar.
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
-  /* — Mic picker: the name over a native select, and the idle input level under it — */
+  /* — Take settings' Microphone: the inputs' Select, and the idle input level under it — */
   .va-mic {
     display: grid;
-    gap: var(--space-1);
-    color: var(--text-2);
-    font-size: 0.85rem;
-  }
-  .va-mic__main {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
     gap: var(--space-2);
-    min-height: 44px;
-  }
-  .va-mic__select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
-  }
-  .va-mic__main:has(.va-mic__select:not([hidden])) {
-    color: var(--text-1);
-    text-decoration: underline;
-    text-underline-offset: var(--underline-offset, 3px);
-  }
-  .va-mic__main:has(:focus-visible) {
-    outline: 2px solid var(--focus, var(--accent-ink));
-    outline-offset: 4px;
-    border-radius: var(--va-radius-sm);
   }
   .va-mic__level {
     display: block;
@@ -71,13 +45,24 @@
 
   /* — The recovery page takes the gauge's place while the microphone is blocked or missing — */
   .va-practice:not([data-mic-problem]) .va-mic-recovery,
-  .va-practice[data-mic-problem] :is(.va-practice__panel, .va-exercise-picker) {
+  .va-practice[data-mic-problem] .va-practice__panel {
     display: none;
   }
   .va-mic-recovery {
     display: grid;
     gap: var(--space-4);
+    max-width: 35rem;
     font-family: var(--va-font-sans);
+  }
+  .va-mic-recovery__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  /* The Quiet reveal, the browser Select it gives way to and the upload button keep their own width. */
+  .va-mic-recovery > :is(.va-btn, .va-field) {
+    justify-self: start;
   }
   .va-mic-recovery__heading {
     color: var(--text-1);
@@ -116,13 +101,13 @@
     opacity: 0.4;
   }
 
-  /* — Recap and interruption action bar: the tab bar's place on phones; desktop puts the
-       actions on the notice — */
+  /* — An interruption's action bar: the tab bar's place on phones; desktop puts the actions on
+       the notice. The recap's bar sits in the transport (practice-recap.css). — */
   .va-action-bar {
     display: none;
   }
   @media (max-width: 639px) {
-    .va-action-bar {
+    .va-action-bar:not(.va-transport__actions) {
       position: fixed;
       inset: auto 0 0;
       z-index: 40;
@@ -133,8 +118,7 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)),
-    #practice-view:has(.va-practice[data-recap]) {
+    #practice-view:has(.va-action-bar:not(.va-action-bar--recap)) {
       z-index: 11;
     }
     #practice-view:has(.va-action-bar:not(.va-action-bar--recap)) .va-transport,

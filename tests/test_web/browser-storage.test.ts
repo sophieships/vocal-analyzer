@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
-import { MemoryBlobs, jobProvenance, provenance, report, saved, session, setup } from './browser-store-fixture';
+import { MemoryBlobs, jobProvenance, provenance, report, saved, session, setup, restoredRecordings } from './browser-store-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
 import { openOpfsBlobs } from '../../web/app/storage/blobs';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import { request, transaction } from '../../web/app/storage/database';
 import { ApplicationError, validate } from '../../web/app/application/contracts';
-import catalogs from '../../web/app/application/catalog.json';
 
 test('save, reload, audio, and deletion survive database reopen', async () => {
   const { store, options, blobs } = await setup();
@@ -201,7 +200,7 @@ test('version-one metadata upgrades without losing saved recordings or preferenc
   store.close();
 });
 
-test('a null job row does not block startup, recovery, the job list, new recordings, deletion or import', async () => {
+test('a null job row does not block startup, recovery, the job list, new recordings, deletion or restore', async () => {
   const { store, options, advance } = await setup();
   await saved(store, 'one');
   await store.createJob({ id: 'held', status: 'held' }, new Blob(['held recording']), jobProvenance);
@@ -222,10 +221,10 @@ test('a null job row does not block startup, recovery, the job list, new recordi
   assert.equal(await (await reopened.jobAudio('held')).text(), 'held recording');
   const source = await setup();
   await saved(source.store, 'three');
-  assert.deepEqual(await reopened.importArchive(await source.store.exportArchive()), { imported: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(reopened, await source.store.exportArchive()), { added: 1, skipped: 0 });
   assert.deepEqual(await reopened.listSessionIds(), ['three']);
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(await reopened.exportArchive()), { imported: 4, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, await reopened.exportArchive()), { added: 4, skipped: 0 });
   assert.deepEqual((await target.store.listJobs()).map(job => job.id), ['busy', 'held', 'two']);
   reopened.close(); source.store.close(); target.store.close();
 });
@@ -289,48 +288,6 @@ test('losing IndexedDB while OPFS survives keeps every recording file and lists 
   await rebuilt.deleteSession('three');
   assert.deepEqual([...blobs.files.keys()].sort(), files);
   rebuilt.close();
-});
-
-test('import never overwrites newer local data or restores data of deleted recordings', async () => {
-  const source = await setup();
-  for (const id of ['one', 'two', 'three']) await saved(source.store, id);
-  await source.store.putSetting('speaker-embeddings', ['one', 'two', 'three'].map((id, index) => ({ session_id: id, speaker: { embedding: [index] } })));
-  await source.store.putSetting('app-config', { ...catalogs.config, goal_profile: 'masculine' });
-  await source.store.patchPreferences({ display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'full' } }, 0);
-  const target = await setup();
-  await target.store.importArchive(await source.store.exportArchive(['one', 'two']));
-  await target.store.deleteSession('one');
-  await target.store.updateSetting<Array<{ session_id: string }>>('speaker-embeddings', rows => [
-    ...(rows ?? []).filter(row => row.session_id !== 'two'), { session_id: 'two', speaker: { embedding: [9] } } as { session_id: string },
-  ]);
-  await target.store.putSetting('app-config', catalogs.config);
-  await target.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, (await target.store.getPreferences()).revision);
-
-  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive(), { duplicates: 'skip' }), { imported: 1, skipped: 2 });
-  assert.deepEqual(await target.store.getSetting('speaker-embeddings'), [
-    { session_id: 'two', speaker: { embedding: [9] } },
-    { session_id: 'three', speaker: { embedding: [2] } },
-  ]);
-  assert.deepEqual(await target.store.getSetting('app-config'), catalogs.config);
-  assert.deepEqual((await target.store.getPreferences()).value.display, { resonance_unit: 'vtl_cm', default_timeline_zoom: 'full' });
-  await assert.rejects(target.store.getSession('one'), { code: 'NOT_FOUND' });
-  source.store.close(); target.store.close();
-});
-
-test('selective export carries only the selected recordings and their speaker vectors', async () => {
-  const source = await setup();
-  await saved(source.store, 'one');
-  await saved(source.store, 'two');
-  await source.store.putSetting('speaker-embeddings', [{ session_id: 'one', speaker: { embedding: [1] } }, { session_id: 'two', speaker: { embedding: [2] } }]);
-  await source.store.putSetting('speaker-references', [{ name: 'me', speaker: { embedding: [3] } }]);
-  await source.store.patchPreferences({ display: { resonance_unit: 'vtl_cm' } }, 0);
-  const target = await setup();
-  assert.deepEqual(await target.store.importArchive(await source.store.exportArchive(['two'])), { imported: 1, skipped: 0 });
-  assert.deepEqual((await target.store.listSessionSummaries()).map(row => row.summary.id), ['two']);
-  assert.deepEqual(await target.store.getSetting('speaker-embeddings'), [{ session_id: 'two', speaker: { embedding: [2] } }]);
-  assert.equal(await target.store.getSetting('speaker-references'), undefined);
-  assert.deepEqual((await target.store.getPreferences()).value, { schema_version: 2 });
-  source.store.close(); target.store.close();
 });
 
 test('a connection replaced by a newer database version asks the user to reload', async () => {

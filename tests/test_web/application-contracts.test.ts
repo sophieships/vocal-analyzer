@@ -23,38 +23,39 @@ function environment(fetcher: typeof fetch = async () => new Response('{}')) {
     authError: (status: number) => (status === 403 ? 'Update your access key in Settings.' : null),
   };
 }
+/** A report with nullable scientific values. */
+const report = {
+  analysis: {
+    audio_info: {
+      duration_seconds: 1,
+      sample_rate: 16000,
+      num_channels: 1,
+      file_path: 'voice.wav',
+    },
+    pitch: {
+      mean: 200,
+      median: 200,
+      min: 180,
+      max: 220,
+      std_dev: 10,
+      range: 40,
+      percentage_voiced: 1,
+    },
+    formants: {},
+    harmonicity: { mean_hnr_db: null },
+    spectral_tilt: null,
+  },
+  timeline: {
+    duration: 1,
+    pitch_contour: [[0, null]],
+    formant_tracks: [[0, null, null, null]],
+    intensity_contour: [],
+    waveform_samples: [],
+    waveform_sample_rate: 4000,
+  },
+  metrics: [{ key: 'f0', label: 'Pitch', category: 'primary', value: null }],
+};
 test('invalid settings and versions fail while nullable scientific values survive', () => {
-  const report = {
-    analysis: {
-      audio_info: {
-        duration_seconds: 1,
-        sample_rate: 16000,
-        num_channels: 1,
-        file_path: 'voice.wav',
-      },
-      pitch: {
-        mean: 200,
-        median: 200,
-        min: 180,
-        max: 220,
-        std_dev: 10,
-        range: 40,
-        percentage_voiced: 1,
-      },
-      formants: {},
-      harmonicity: { mean_hnr_db: null },
-      spectral_tilt: null,
-    },
-    timeline: {
-      duration: 1,
-      pitch_contour: [[0, null]],
-      formant_tracks: [[0, null, null, null]],
-      intensity_contour: [],
-      waveform_samples: [],
-      waveform_sample_rate: 4000,
-    },
-    metrics: [{ key: 'f0', label: 'Pitch', category: 'primary', value: null }],
-  };
   assert.equal(validate('AnalysisReport', report).analysis.harmonicity.mean_hnr_db, null);
   assert.throws(
     () =>
@@ -84,6 +85,42 @@ test('invalid settings and versions fail while nullable scientific values surviv
     ApplicationError,
   );
 });
+test("a report's transcript words take Whisper's probability in 0..1 or none", () => {
+  const withWords = (segments: object[]) => ({
+    ...report,
+    transcript: { full_text: 'sure maybe', segments, model_name: 'base', vowel_formants: [] },
+  });
+  const words = [
+    { text: 'sure', start: 0, end: 0.4, probability: 0.42 },
+    { text: 'maybe', start: 0.5, end: 0.9 },
+  ];
+  const checked = validate('AnalysisReport', withWords(words));
+  assert.deepEqual(checked.transcript?.segments.map(word => word.probability), [0.42, undefined]);
+  for (const probability of [1.5, -0.1, 'high'])
+    assert.throws(
+      () => validate('AnalysisReport', withWords([{ text: 'sure', start: 0, end: 0.4, probability }])),
+      ApplicationError,
+    );
+});
+test("an edited transcript's Whisper words take a probability in 0..1 or none", () => {
+  const edit = (whisper_words: object[]) => ({
+    schema: 1,
+    edited_at: '2026-11-02T09:00:00Z',
+    whisper_words,
+    words: [{ text: 'hi', start: 0, end: 0.5, changed: false }],
+    consumed_by: null,
+  });
+  const words = [
+    { text: 'hi', start: 0, end: 0.5, probability: 0.42 },
+    { text: 'there', start: 0.5, end: 1 },
+  ];
+  const checked = validate('EditedTranscript', edit(words));
+  assert.deepEqual(checked.whisper_words.map(word => word.probability), [0.42, undefined]);
+  assert.throws(
+    () => validate('EditedTranscript', edit([{ text: 'hi', start: 0, end: 0.5, probability: 2 }])),
+    ApplicationError,
+  );
+});
 test('worker variants fence stale generations and reject malformed input', () => {
   const active = { requestId: 'req', jobId: 'job', generation: 2 };
   const request = {
@@ -106,6 +143,12 @@ test('worker variants fence stale generations and reject malformed input', () =>
   assert.throws(() => parseWorkerRequest({ ...request, version: 2 }), ApplicationError);
   assert.throws(() => parseWorkerRequest({ ...request, generation: -1 }), ApplicationError);
   assert.throws(() => parseWorkerEvent({ ...event, type: 'unknown' }), ApplicationError);
+  const edit = { ...active, version: 1, type: 'edit-transcript', previous: null, result: null,
+    words: [{ text: 'hi' }, { text: 'there', start: 1, end: 2 }] };
+  assert.equal(parseWorkerRequest(edit).type, 'edit-transcript');
+  // A typed word is the PUT body's word: text and an optional row span, nothing the rule decides.
+  assert.throws(() => parseWorkerRequest({ ...edit, words: [{ text: 'hi', changed: true }] }), ApplicationError);
+  assert.throws(() => parseWorkerRequest({ ...request, editedTranscript: { schema: 2 } }), ApplicationError);
 });
 test('HTTP errors preserve auth and unsupported capability semantics', async () => {
   const app = createHttpApplication(

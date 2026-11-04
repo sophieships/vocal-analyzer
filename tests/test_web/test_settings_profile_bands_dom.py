@@ -65,7 +65,7 @@ _DOM_SCENARIOS = {
             {"press": "Reset to profile", "snap": "pending"},
             {"press": "Undo", "snap": "undone"},
             {"press": "Reset to profile"},
-            {"route": "#home"},
+            {"route": "#progress"},
         ],
     },
     "band_edit_during_reset_bar": {

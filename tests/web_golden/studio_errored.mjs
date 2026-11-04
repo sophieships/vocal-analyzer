@@ -6,7 +6,7 @@
 //      selectable session row;
 //   2. retry: Try again reports the job id to app.ts (onRetry) and
 //      optimistically drops the row;
-//   3. delete: the ⋯ sheet's Delete recording reports the id to app.ts (onDelete), and
+//   3. delete: the row's trash asks with the delete prompt, whose Delete reports the id to app.ts (onDelete), and
 //      removeLocal prunes the errored row — a failing reconcile refresh must
 //      not resurrect it.
 //
@@ -15,14 +15,13 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
 import { JSDOM, VirtualConsole } from "jsdom";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
 
 const html = `<!doctype html><html><body>
@@ -44,7 +43,9 @@ let fetchImpl = null;
 const dom = new JSDOM(html, {
   runScripts: "dangerously",
   virtualConsole,
-  url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
+  // An http origin: the routes module rewrites an empty hash with replaceState, which jsdom
+  // refuses on a file: URL.
+  url: "http://localhost/index.html",
   beforeParse(window) {
     window.fetch = (...args) => fetchImpl(...args);
   },
@@ -75,13 +76,17 @@ function sessionRows() {
 function erroredRow(id) {
   return window.document.querySelector(`.va-row[data-errored-id="${id}"]`);
 }
-// Opens a row's ⋯ action sheet and presses Delete recording.
+// Presses a row's trash, then the delete prompt's Delete.
 function pressDelete(id) {
-  erroredRow(id).querySelector(".va-row__end").click();
-  const item = [...window.document.querySelectorAll('[role="dialog"] .va-menu-item')]
-    .find((b) => b.textContent === "Delete recording");
-  assert.ok(item, "the action sheet offers Delete recording");
-  item.click();
+  const trash = erroredRow(id).querySelector(".va-row__delete");
+  assert.strictEqual(trash.getAttribute("aria-label"), "Delete " + id);
+  trash.click();
+  const prompt = window.document.querySelector('[role="dialog"].va-confirm');
+  assert.ok(prompt, "the trash opens the delete prompt");
+  assert.strictEqual(prompt.querySelector(".va-sheet__title").textContent, "Delete this recording?");
+  assert.strictEqual(prompt.querySelector(".va-sheet__body").textContent,
+    id + ". Its file and its failed analysis are deleted. This can't be undone.");
+  [...prompt.querySelectorAll(".va-confirm__actions button")].find((b) => b.textContent === "Delete").click();
 }
 
 async function drain(rounds = 6) {
@@ -124,8 +129,7 @@ async function main() {
   });
   Lib.init({
     onSelect() {},
-    // Errored rows flag themselves so app.ts can pick accurate confirm copy.
-    onDelete(id, opts) { deleted.push({ id, errored: !!(opts && opts.errored) }); },
+    onDelete(ids) { deleted.push(ids); },
     onCompare() {},
     onRetry(id) { retried.push(id); },
   });
@@ -158,15 +162,12 @@ async function main() {
   await drain(1);
   assert.deepStrictEqual(erroredRows(), ["e2"], "removeErrored drops the retried row");
 
-  // Phase 3 — delete: the ⋯ sheet's Delete recording routes through app.ts's shared
-  // onDelete, and removeLocal prunes the errored row (a failing reconcile
-  // refresh must not resurrect it — #347).
+  // Phase 3 — delete: the trash asks first, and the prompt's Delete routes through app.ts's
+  // shared onDelete; removeLocal prunes the errored row (a failing reconcile refresh must not
+  // resurrect it — #347).
   pressDelete("e2");
   await drain();
-  assert.deepStrictEqual(
-    deleted, [{ id: "e2", errored: true }],
-    "Delete reports the job id with the errored flag (accurate confirm copy)",
-  );
+  assert.deepStrictEqual(deleted, [["e2"]], "Delete reports the job id");
 
   Lib.removeLocal("e2"); // app.ts's confirmed-delete optimistic drop
   await drain(1);
@@ -189,7 +190,7 @@ async function main() {
   const busyRetry = erroredRow("b1").querySelector(".va-row__retry");
   const busyMore = erroredRow("b1").querySelector(".va-row__end");
   assert.ok(busyRetry.hasAttribute("disabled"), "Try again disables while the request is in flight");
-  assert.ok(busyMore.hasAttribute("disabled"), "⋯ disables while the request is in flight");
+  assert.ok(busyMore.hasAttribute("disabled"), "the trash disables while the request is in flight");
   const retriesBefore = retried.length;
   busyRetry.dispatchEvent(new window.Event("click"));
   await drain(1);

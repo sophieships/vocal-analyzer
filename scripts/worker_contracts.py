@@ -17,12 +17,14 @@ def worker_definitions(
     nullable: Callable[[dict], dict],
     *,
     artifact: dict,
+    edited_transcript: dict,
     envelope: dict,
     report_ref: dict,
     settings: dict,
     sha256: dict,
     string: dict,
     number: dict,
+    typed_words: dict,
 ) -> dict[str, dict]:
     def message(kind: str, fields: dict, optional: tuple[str, ...] = ()) -> dict:
         return {
@@ -46,6 +48,8 @@ def worker_definitions(
                     "speakerEmbedding": embedding,
                     "referenceEmbedding": embedding,
                     "speakerUnavailableReason": string,
+                    # A re-analysis with the person's words analyses them instead of Whisper's.
+                    "editedTranscript": edited_transcript,
                     # What the job knows about the analysis's origin; the worker adds the
                     # application package's hash and the pipeline writes the report's block.
                     "provenance": obj({
@@ -62,7 +66,12 @@ def worker_definitions(
                     "config": {"$ref": "#/$defs/AppConfig"},
                     "preferences": {"$ref": "#/$defs/Preferences"},
                 },
-                ("speakerEmbedding", "referenceEmbedding", "speakerUnavailableReason"),
+                (
+                    "speakerEmbedding",
+                    "referenceEmbedding",
+                    "speakerUnavailableReason",
+                    "editedTranscript",
+                ),
             ),
             message(
                 "present",
@@ -78,6 +87,16 @@ def worker_definitions(
                     "reports": array(report_ref),
                     "config": {"$ref": "#/$defs/AppConfig"},
                     "preferences": {"$ref": "#/$defs/Preferences"},
+                },
+            ),
+            # Saving the person's words: the recording's stored edit and report, and the words
+            # as the PUT /sessions/{id}/transcript body carries them.
+            message(
+                "edit-transcript",
+                {
+                    "previous": nullable(edited_transcript),
+                    "result": nullable(report_ref),
+                    "words": typed_words,
                 },
             ),
             message("cancel", {}),
@@ -97,6 +116,9 @@ def worker_definitions(
             message(
                 "exercises-result",
                 {"result": {"$ref": "#/$defs/ExerciseLibrary"}, "heapBytes": heap_bytes},
+            ),
+            message(
+                "edit-transcript-result", {"result": edited_transcript, "heapBytes": heap_bytes}
             ),
             message("cancelled", {}),
             message("error", {"error": {"$ref": "#/$defs/OperationError"}}),

@@ -10,7 +10,7 @@ import { expect, skipFirstRun, test } from './fixtures.mjs';
 import { MUTED } from './browsers.mjs';
 import { assembleRelease, applicationCaches, site } from './releases.mjs';
 import { libraryRows, openSettings, runtimePackage } from './runtime/studio.mjs';
-import { importBackup, reportBackup } from './seed.mjs';
+import { restoreBackup, reportBackup } from './seed.mjs';
 
 // Each of the package's three files; the package is 24 MiB.
 const ASSET_BYTES = 8 * 1024 * 1024;
@@ -68,7 +68,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
       const { pathname } = new URL(request.url());
       if (pathname.startsWith(runtimeBase) && pathname !== release.runtimeManifestUrl) packageDownloads.push(pathname);
     });
-    await importBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
+    await restoreBackup(page, server.url, reportBackup(['2026-09-01T00:00:00Z']));
     // Settings redraws its package controls after the import summary appears; an Install click
     // during that redraw lands on the replaced controls. A reload draws them once.
     await page.reload();
@@ -85,7 +85,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await openSettings(page);
     await expect(status).toHaveText('Ready to install', SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toEqual([]);
-    await page.evaluate(() => { location.hash = '#studio'; });
+    await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);
     await expect(libraryRows(page)).toContainText('take-1');
 
@@ -97,7 +97,7 @@ test('an install that exceeds the storage quota fails without downloading, keeps
     await install(lifted);
     await expect(lifted.getByRole('status')).toHaveText(/^Installed · /, SLOW);
     expect(await applicationCaches(page, /^vocal-package-/)).toHaveLength(1);
-    await page.evaluate(() => { location.hash = '#studio'; });
+    await page.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(page)).toHaveCount(1);
   } finally {
     await context.close();

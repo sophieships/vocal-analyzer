@@ -2,13 +2,20 @@
  * Practice's live gauges: each gauge definition drawn as the live gauge component, with a visually
  * hidden polite live region that tells a screen reader what a sighted person reads. The gauge's
  * domain comes from the take's bands (updateBand), which stay frozen while a take runs, so the
- * scale holds still for the whole take. Resonance carries its name, since it shows beside pitch.
+ * scale holds still for the whole take. Each gauge names its metric with the Explain control; the
+ * pitch gauge carries the band line, resonance says why it has no band.
  */
+import { docs_links as docsLinks, evidence } from '../application/catalog.json';
+import { explainControl } from '../components/explain-control';
+import { openExplainSheet } from '../components/explain-sheet';
 import { liveGauge } from '../components/live-gauge';
 import * as L from '../practice-logic';
 import { landscapePhone } from '../phone-layout';
 import { el } from '../shared/dom-helpers';
+import { METRICS } from '../settings-metrics';
+import { bandLine } from './band-line';
 import { CONTOUR_PAST_S } from './contour-ribbon';
+import { RESONANCE_NO_BAND } from './gauge-defs';
 import { registry } from './registry';
 import { gaugeNumeralText, gaugeUnitLabel } from './resonance-unit';
 import type { Gauge, GaugeDefinition, GaugeOptions, PracticeState } from './types';
@@ -25,24 +32,39 @@ function padded(samples: ReadonlyArray<number | null>, slots: number) {
   return Array<number | null>(slots - recent.length).fill(null).concat(recent);
 }
 
+/** The "?" beside the gauge's name: the metric's Explain sheet, as Settings shows it. */
+function explain(key: 'pitch' | 'resonance') {
+  const metric = METRICS.find(m => m.key === key)!;
+  return explainControl({ metric: key, onPress: opener => openExplainSheet({
+    key: metric.catalogKey, name: metric.name, hue: key, explanation: metric.explanation, evidence,
+    readMore: (docsLinks as Record<string, string>)[metric.catalogKey] ?? null,
+  }, opener) });
+}
+
+const note = (text: string, when: string, form?: 'wide' | 'narrow') =>
+  el('p', { class: 'lg-note' + (form ? ' lg-note--' + form : ''), text, attrs: { 'data-when': when } });
+
 export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   const numeral = (value: number | null | undefined) => gaugeNumeralText(def, value, state.resonanceUnit);
   const unit = () => gaugeUnitLabel(def, state.resonanceUnit);
-  const view = liveGauge({ metric: def.key === 'f0' ? 'pitch' : 'resonance', numeral, unit });
-  const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit } } as Gauge;
+  const metric = def.key === 'f0' ? 'pitch' : 'resonance';
+  const band = metric === 'pitch' ? bandLine() : null;
+  const notes = band
+    ? [band.root, note('Your pitch shows here as you speak.', 'idle')]
+    // On a phone the idle resonance gauge is one line: "Resonance – – – Hz live estimate, no band".
+    : [note('Live estimate, so it has no band.', 'idle', 'wide'), note('live estimate, no band', 'idle', 'narrow'),
+      note(RESONANCE_NO_BAND, 'armed live')];
+  const view = liveGauge({ metric, numeral, unit, explain: explain(metric), notes });
+  const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit }, bandLine: band } as Gauge;
   g.live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
   g._lastReadout = '';
   g._lastReadoutMs = 0;
-  g.root = el('div', { class: 'va-practice__gauge', attrs: { 'data-metric': view.root.dataset.metric! }, children: [
-    def.key === 'f0' ? null : el('p', { class: 'va-practice__gauge-name', text: 'Resonance' }),
-    view.root,
-    g.live,
-  ] });
-  // Whether this take has shown a number yet: until then a silent frame shows the Ready hint.
+  g.root = el('div', { class: 'va-practice__gauge', attrs: { 'data-metric': metric }, children: [view.root, g.live] });
+  // Whether this take has shown a number yet: until then a silent frame keeps the gauge armed.
   let heard = false;
 
   g.updateBand = () => view.setScale(def.scale());
-  g.renderIdle = label => { heard = false; view.idle(label); };
+  g.renderIdle = armed => { heard = false; view.idle({ armed }); };
   g.render = (o: GaugeOptions) => {
     const contour = !!def.scale().contour;
     const domain = view.domain();
@@ -50,14 +72,16 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
     const trace = L.tracePath(padded(def.trace(), slots), domain.min, domain.max, view.nowX(), 100);
     if (o.phase === 'idle') {
       if (state.running && heard) return view.unvoiced({ trace });
-      return g.renderIdle(state.running ? 'Ready when you are' : 'Ready');
+      return g.renderIdle(state.running);
     }
     const value = o.numeral ?? null;
     heard = heard || value !== null;
     const reading = def.reading(value);
+    // Without a band the pill would repeat the resonance note, so it shows only "Stabilizing…".
+    const text = o.label ?? (band ? reading.text : '');
     view.render({
       value, marker: o.marker ?? null, center: o.ghost ?? null,
-      reading: o.label ? { ...reading, text: o.label } : reading,
+      reading: { ...reading, text },
       spread: o.band ? { low: o.band.lo, high: o.band.hi } : null,
       trace, ribbon: def.ribbon?.(domain, view.nowX()) ?? null,
     });

@@ -16,7 +16,7 @@ def test_the_live_number_changes_at_most_every_200_ms_and_only_for_a_2_hz_move(f
     """The feed smooths pitch over 150 ms; the gauge writes a new number only 200 ms after the last
     one and only when it moved 2 Hz or more, so it never changes faster than five times a second."""
     assert flow["readout_number_changes_at_a_readable_rate"]["seen"] == [
-        [0, "—"],  # the voicing gate drops the first voiced frame
+        [0, ""],  # the voicing gate drops the first voiced frame
         [0, "200"],
         [100, "200"],
         [160, "200"],  # the feed reads 230 Hz, but only 160 ms have passed

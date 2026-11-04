@@ -1,52 +1,50 @@
 import { el, setText } from '../shared/dom-helpers';
-import { button, iconButton } from './button';
 import { icon } from './icons';
-
-export interface PlayerRecording { name: string; caption: string }
+import { waveform } from './waveform';
 
 interface PlayerProps {
-  /** Formats a time in seconds for the times row ("0:08"). */
+  /** Formats a time in seconds for the times ("0:08"). */
   clock(seconds: number): string;
   /** The time a key press on the scrub moves to, or null when the key does not seek. */
   keyTime(key: string, shift: boolean, current: number, duration: number): number | null;
   onToggle(): void;
   onSpeed(): void;
   onSeek(seconds: number): void;
-  /** The reading's Re-analyze, More and name; a transport without them (Compare's) leaves these out. */
-  onReanalyze?(): void;
-  onMore?(opener: HTMLElement): void;
-  /** The page ids of the reading's player (play-btn, transport-title, scrub, speed-btn, reanalyze-btn). */
+  /** Loop phrase: with it, the transport has the toggle before the speed (the reading's; Compare's has none). */
+  onLoop?(): void;
+  /** The page ids of the reading's player (play-btn, scrub, speed-btn); Compare's transport has none. */
   ids?: boolean;
 }
 
-// Player (STUDIO.md, Player): Play, the scrub with the times under it, and the speed. On desktop
-// it is the reading's Transport card with the recording's name, Re-analyze and More; on phone
-// the stylesheet docks it above the tab bar as the 69 px strip and hides those three.
+/** The transport's waveform bars. */
+const WAVE_BARS = 160;
+
+// Player (RECORDINGS-COMPONENTS.md, Play bar): Play, the elapsed time, the scrub, the total, Loop
+// phrase where the transport has it, and the speed. From 640 px it is the reading's transport under the timeline's lanes, the scrub drawn as
+// the recording's Waveform once setWaveform has its peaks; below that the stylesheet docks it above
+// the tab bar as the 44 px play bar, "3:50 of 5:40" with the scrub as a 2 px progress line on its edge.
 export function player(props: PlayerProps) {
   let available = false;
   let current = 0;
   let duration = 0;
+  let wave: ReturnType<typeof waveform> | null = null;
   const id = (name: string) => (props.ids ? { id: name } : {});
   const play = el('button', { class: 'va-player__play', attrs: { type: 'button', ...id('play-btn') },
     on: { click: () => { if (available) props.onToggle(); } } });
-  const title = el('p', { class: 'va-player__name', attrs: id('transport-title') });
-  const caption = el('p', { class: 'va-player__caption' });
   const fill = el('span', { class: 'va-player__fill' });
   const knob = el('span', { class: 'va-player__knob' });
   const scrub = el('div', { class: 'va-player__scrub', attrs: { ...id('scrub'), role: 'slider', tabindex: '0',
     'aria-label': 'Seek within recording', 'aria-valuemin': '0' },
-  children: [el('span', { class: 'va-player__rail', children: [fill, knob] })] });
+  children: [el('span', { class: 'va-player__rail', children: [fill] }), knob] });
   const now = el('span', { class: 'va-player__now' });
+  const of = el('span', { class: 'va-player__of', text: 'of' });
   const total = el('span', { class: 'va-player__total' });
+  let loopable = false;
+  const loop = props.onLoop ? el('button', { class: 'va-player__loop', attrs: { type: 'button', ...id('loop-btn'),
+    'aria-label': 'Loop phrase', title: 'Loop phrase', 'aria-pressed': 'false' },
+  children: [icon('repeat', 20)], on: { click: () => { if (available && loopable) props.onLoop!(); } } }) : null;
   const speed = el('button', { class: 'va-player__speed', text: '1×',
     attrs: { type: 'button', ...id('speed-btn'), 'aria-label': 'Playback speed 1×' }, on: { click: () => props.onSpeed() } });
-  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: true, disabled: true, onPress: () => props.onReanalyze?.() });
-  if (props.ids) reanalyze.id = 'reanalyze-btn';
-  reanalyze.classList.add('va-player__desktop');
-  const more = iconButton('ellipsis', 'More for Recording');
-  more.classList.add('va-player__desktop');
-  more.addEventListener('click', () => props.onMore?.(more));
-  const reading = !!props.onReanalyze;
 
   function seekFromPointer(clientX: number) {
     const rect = scrub.getBoundingClientRect();
@@ -72,7 +70,7 @@ export function player(props: PlayerProps) {
   });
 
   function setPlaying(playing: boolean) {
-    play.replaceChildren(icon(playing ? 'pause' : 'play', 22));
+    play.replaceChildren(icon(playing ? 'pause' : 'play', 20));
     play.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
   function setTime(seconds: number, length: number) {
@@ -81,6 +79,7 @@ export function player(props: PlayerProps) {
     const pct = (duration > 0 ? Math.max(0, Math.min(1, current / duration)) * 100 : 0).toFixed(2) + '%';
     fill.style.width = pct;
     knob.style.left = pct;
+    wave?.setProgress(duration > 0 ? current / duration : 0);
     scrub.setAttribute('aria-valuemax', String(Math.round(duration)));
     scrub.setAttribute('aria-valuenow', String(Math.round(current)));
     scrub.setAttribute('aria-valuetext', props.clock(current) + ' of ' + props.clock(duration));
@@ -92,6 +91,8 @@ export function player(props: PlayerProps) {
     available = on;
     play.disabled = !on;
     speed.disabled = !on;
+    if (loop) loop.disabled = !on || !loopable;
+    of.hidden = !on;
     scrub.setAttribute('aria-disabled', on ? 'false' : 'true');
     setPlaying(false);
     if (on) setTime(current, duration);
@@ -102,12 +103,8 @@ export function player(props: PlayerProps) {
   }
   setAudio(false);
 
-  const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' }, children: [
-    play,
-    reading ? el('div', { class: 'va-player__title va-player__desktop', children: [title, caption] }) : null,
-    el('div', { class: 'va-player__actions', children: reading ? [speed, reanalyze, more] : [speed] }),
-    el('div', { class: 'va-player__track', children: [scrub, el('div', { class: 'va-player__times', children: [now, total] })] }),
-  ] });
+  const root = el('section', { class: 'va-player', attrs: { 'aria-label': 'Player' },
+    children: [play, now, of, scrub, total, loop, speed] });
   return {
     root,
     /** Space on the page plays or pauses, as Play does. */
@@ -115,18 +112,28 @@ export function player(props: PlayerProps) {
     setPlaying,
     setTime,
     setAudio,
+    /** Draws the scrub as the recording's peak envelope (the timeline's waveform samples); null keeps the plain rail. */
+    setWaveform(peaks: readonly number[] | null) {
+      wave?.root.remove();
+      wave = null;
+      const loudest = peaks?.length ? Math.max(...peaks.map(Math.abs)) : 0;
+      if (peaks && loudest > 0) {
+        wave = waveform(peaks.map(peak => Math.abs(peak) / loudest), WAVE_BARS);
+        scrub.insertBefore(wave.root, knob);
+        wave.setProgress(duration > 0 ? current / duration : 0);
+      }
+      scrub.toggleAttribute('data-wave', wave !== null);
+    },
+    /** Loop phrase's state: pressed while the loop is on; usable only with rows to loop. */
+    setLoop(on: boolean, rows: boolean) {
+      if (!loop) return;
+      loopable = rows;
+      loop.disabled = !available || !rows;
+      loop.setAttribute('aria-pressed', String(on));
+    },
     setSpeed(rate: number) {
       setText(speed, rate + '×');
       speed.setAttribute('aria-label', 'Playback speed ' + rate + '×');
     },
-    setRecording(recording: PlayerRecording | null) {
-      const name = recording?.name || 'Recording';
-      setText(title, name);
-      setText(caption, recording?.caption || '');
-      more.setAttribute('aria-label', 'More for ' + name);
-    },
-    /** Re-analyze needs the recording's audio; without it the button stays, disabled. */
-    setReanalyze(enabled: boolean) { reanalyze.disabled = !enabled; },
-    canReanalyze() { return !reanalyze.disabled; },
   };
 }

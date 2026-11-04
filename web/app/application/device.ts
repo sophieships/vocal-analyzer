@@ -1,6 +1,7 @@
 import { ApplicationError } from './contracts';
 import type { BrowserStore } from '../storage/store';
 import { storageUsage, type StorageUsage } from '../storage/blobs';
+import { restoreArchive, undoRestore, type RestoreSummary, type RestoreUndo } from '../storage/restore';
 import type { InstallProgress, PackageInstaller } from '../packages/installer';
 import { heldRecapLock } from '../shared/web-locks';
 import { audioDurationSeconds } from './audio-length';
@@ -47,8 +48,14 @@ export interface DeviceOperations {
   watchFailedJobs(listener: () => void): () => void;
   usage(requestPersistence?: boolean): Promise<StorageUsage>;
   exportBackup(): Promise<Blob>;
-  /** Adds recordings that are not on this device; recordings already here or deleted here are skipped. */
-  importBackup(file: Blob): Promise<{ imported: number; skipped: number }>;
+  /**
+   * Restores a backup (storage/restore.ts): adds the recordings, practice records and speaker
+   * references this device lacks, skips the rest, and replaces the preference sections and settings the
+   * backup carries. With `dryRun` it only answers what a restore would do.
+   */
+  restoreBackup(file: Blob, options?: { dryRun?: boolean }): Promise<RestoreSummary>;
+  /** Undoes the last restore; a preference section or setting changed since is kept and named in `kept`. */
+  undoRestore(): Promise<RestoreUndo>;
   unindexedFiles(): string[];
   readUnindexedFile(id: string): Promise<Blob>;
   removeUnindexedFiles(ids: string[]): Promise<void>;
@@ -104,7 +111,8 @@ export function createDeviceOperations(options: {
     },
     usage: storageUsage,
     exportBackup: () => store.exportArchive(),
-    importBackup: file => store.importArchive(file, { duplicates: 'skip' }),
+    restoreBackup: (file, options = {}) => restoreArchive(store, file, { dryRun: options.dryRun, duplicates: 'skip' }),
+    undoRestore: () => undoRestore(store),
     unindexedFiles: () => [...store.unindexedFiles],
     async readUnindexedFile(id) {
       if (!store.unindexedFiles.includes(id)) throw new ApplicationError('NOT_FOUND', 'This file now belongs to a saved recording or was deleted.');

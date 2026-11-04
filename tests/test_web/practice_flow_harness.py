@@ -10,7 +10,7 @@ import json
 import subprocess
 from typing import Any
 
-from tests.test_web.home_practice_harness import HARNESS_DIR, REPO_ROOT, require_runtime
+from tests.test_web.surface_harness import HARNESS_DIR, REPO_ROOT, require_runtime
 
 
 def run_harness(entrypoint: str) -> dict[str, Any]:

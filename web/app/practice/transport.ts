@@ -1,5 +1,5 @@
 /*
- * The transport: Start/Stop's circle state, the tab bar and Running header it swaps in, Stop and the reset after a take, the session panel's
+ * The transport: Start/Stop's circle state, the tab bar and Running header it swaps out and in, Stop and the reset after a take, the session panel's
  * wipe between takes, the switch between the gauges and the recap, and the take's segment controls.
  */
 import { application } from '../application/bootstrap';
@@ -8,12 +8,14 @@ import { confirmRuntimeDownload } from '../runtime-consent';
 import { errorMessage } from '../shared/dom-helpers';
 import { shell } from '../shell';
 import { savedFeedbackMode } from './feedback-fading';
-import { renderTargetAside } from './goal-bands';
+import { renderGoalBand } from './goal-bands';
 import { updateBands } from './live-gauges';
 import { registry } from './registry';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
+import { syncTransportStatus } from './transport-status';
+import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
 
 export function showRecap(surface: PracticeSurface) {
@@ -52,6 +54,9 @@ export function syncTransport(surface: PracticeSurface) {
   else ui.main.removeAttribute("data-take");
   var docked = live || state.finishing || recapPending;
   ui.transport.root.toggleAttribute("data-docked", docked);
+  // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
+  // an interruption notice before it carries its own actions.
+  ui.transport.root.toggleAttribute("data-recap", recapPending && ui.main.hasAttribute("data-recap"));
   shell.setTransport(docked);
   // A guided take's Running header is the session header, which opens the session sheet.
   var guided = !!state.sessionMachine && !state.sessionMachine.view().free;
@@ -61,16 +66,17 @@ export function syncTransport(surface: PracticeSurface) {
     ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
+  syncTransportStatus(surface);
+  syncTakeSettings(surface);
   registry.call('onTransportSync', state);
 }
 
 // The circle reads Try again after the browser refused the microphone or a take heard no voice
-// (the Design System's Action circle), on the tab bar on phones and in the transport on desktop.
+// (the Design System's Action circle), in the transport at every width; the microphone's problem
+// comes and goes with it, so the transport's ends say so.
 export function setStartLabel(surface: PracticeSurface, label: 'Start' | 'Try again') {
-  const { ui } = surface;
-  ui.startCircle = { ...ui.startCircle, label };
-  shell.setActionCircle(ui.startCircle);
-  ui.transport.setIdleLabel(label);
+  surface.ui.transport.setIdleLabel(label);
+  syncTransportStatus(surface);
 }
 
 // Wipe one take's story off the session panel: tallies, samples, trace, and
@@ -88,6 +94,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.dispersionSamples = [];
   state.trace = [];
   state.resonanceTrace = [];
+  state.takeTrace = [];
   state.heldJobId = null;
   state.startMs = 0;
   state.voiceStartMs = 0;
@@ -114,7 +121,7 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.feedbackMode = savedFeedbackMode(P.get());
   surface.fading.applyFeedbackMode();
   updateBands(state);
-  renderTargetAside(state, ui);
+  renderGoalBand(state, ui);
   surface.slots.recapHeadline.replaceChildren();
   surface.slots.recapNumbers.replaceChildren();
   surface.slots.recapAfterNumbers.replaceChildren();
@@ -162,7 +169,6 @@ export function stop(surface: PracticeSurface) {
   // Freeze the session length at the click, not after the server round
   // trip, so the recap doesn't inflate by the teardown latency.
   state.stoppedAtMs = Date.now();
-  surface.setStatus("Finishing…");
   state.client.stop();
 }
 
@@ -190,7 +196,7 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
     state.feedbackMode = savedFeedbackMode(P.get());
     surface.fading.applyFeedbackMode();
     updateBands(state);
-    renderTargetAside(state, ui);
+    renderGoalBand(state, ui);
   }
   ui.exerciseSelect.disabled = false;
   readouts.pitchDisplay.reset();
@@ -204,7 +210,8 @@ export function resetTransport(surface: PracticeSurface, msg: string) {
   if (!state.lastSummary) registry.call('onReset', state);
   syncTransport(surface);
   renderSessionPlan(state, ui);
-  surface.setStatus(msg || "Ready");
+  // syncTransport wrote Ready's own caption; a message replaces it until the next state change.
+  if (msg && msg !== "Ready") surface.setStatus(msg);
 }
 
 // Delete a held take's WAV/job. On failure the job lingers until the

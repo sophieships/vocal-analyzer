@@ -5,10 +5,10 @@
 // - the page does not scroll sideways;
 // - no button or segment cuts off its label.
 // The library holds three recordings; the third has a transcript whose word "Author" is a
-// 90-letter Georgian token, which the transcript and the phrase card's note both show.
+// 90-letter Georgian token, which the transcript rows show.
 import { expect, test } from './fixtures.mjs';
 import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site } from './releases.mjs';
-import { SPEECH_REPORT, backupFile, importBackup, openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
+import { SPEECH_REPORT, backupFile, restoreBackup, openSettingsSection, skipWithoutFileSystem } from './seed.mjs';
 
 const LONG_TOKEN = 'საქართველო'.repeat(9);
 
@@ -112,30 +112,29 @@ test.describe('text fits on every route', () => {
 
   const routes = [
     {
-      name: 'Home',
+      name: 'Progress',
       async open(page) {
-        await page.goto(`${server.url}#home`);
-        await expect(page.locator('#home-view .va-trend-chart')).toBeVisible();
+        await page.goto(`${server.url}#progress`);
+        await expect(page.locator('#progress-view .va-trend-chart')).toBeVisible();
       },
     },
     {
-      name: 'Studio library',
+      name: 'Recordings library',
       async open(page) {
-        await page.goto(`${server.url}#studio`);
-        await expect(page.getByRole('region', { name: 'Library' }).getByRole('listitem')).toHaveCount(3);
+        await page.goto(`${server.url}#recordings`);
+        await expect(page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')).toHaveCount(3);
       },
     },
     {
       name: 'Studio report',
       async open(page) {
-        await page.goto(`${server.url}#studio/take-3`);
+        await page.goto(`${server.url}#recordings/take-3`);
         const loaded = page.locator('#studio-top .va-reading__title').filter({ hasText: 'take-3' });
         await agreeToRuntimeDownload(page, loaded);
         await expect(loaded).toBeVisible();
         await page.getByRole('button', { name: 'Show everything' }).click();
         await expect(page.locator('#studio-bays .cell').first()).toBeVisible();
-        await expect(page.locator('.va-transcript__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
-        await expect(page.locator('.va-phrase__note').filter({ hasText: LONG_TOKEN })).toBeVisible();
+        await expect(page.locator('.va-trow__word').filter({ hasText: LONG_TOKEN })).toBeVisible();
       },
     },
     {
@@ -166,8 +165,8 @@ test.describe('text fits on every route', () => {
           // cross-origin isolated pages, so the theme is chosen as the theme toggle stores it.
           await page.evaluate(() => { localStorage.setItem('va-theme', 'dark'); });
           await page.reload();
-          await importBackup(page, server.url, libraryBackup());
-          // The profile gives the report its pitch band, which the phrase cards need.
+          await restoreBackup(page, server.url, libraryBackup());
+          // The profile gives the report its pitch band, which the transcript rows read against.
           await chooseFeminineReference(page);
           await route.open(page);
           expect(await textFitProblems(page), `${route.name} at ${width} px`).toEqual([]);

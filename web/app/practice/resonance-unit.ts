@@ -21,8 +21,10 @@ export function gaugeNumeralText(def: GaugeDefinition, value: number | null | un
   }
   return String(L.roundStep(value, def.round));
 }
+const DISPERSION = { key: "formant_dispersion", unit: "Hz", round: 10 } as GaugeDefinition;
 /** A dispersion value as text with its unit: Hz to the nearest 10, or VTL cm to one decimal. */
 export function resonanceText(hz: number, unit: string) {
-  const def = { key: "formant_dispersion", unit: "Hz", round: 10 } as GaugeDefinition;
-  return gaugeNumeralText(def, hz, unit) + " " + gaugeUnitLabel(def, unit);
+  return gaugeNumeralText(DISPERSION, hz, unit) + " " + gaugeUnitLabel(DISPERSION, unit);
 }
+/** Resonance's unit as the page writes it: "Hz" or "cm". */
+export const resonanceUnitLabel = (unit: string) => gaugeUnitLabel(DISPERSION, unit);

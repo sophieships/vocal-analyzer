@@ -23,6 +23,8 @@ export const TL = {
   wordText: "#b4b1bc", // --text-2
   wordCurrent: "rgba(241,239,244,0.22)", // --accent-fill at 22 %
   wordCurrentText: "#f1eff4", // --text-1
+  inside: "#8fd0ab", // --status-in-ink
+  outside: "#a7abdd", // --status-out-ink
 };
 
 // Stroke widths in px: the metric lines (--chart-line) and the playhead (--chart-playhead).
@@ -133,6 +135,8 @@ export function refreshPalette() {
     wordBg: "--surface-2",
     wordText: "--text-2",
     wordCurrentText: "--text-1",
+    inside: "--status-in-ink",
+    outside: "--status-out-ink",
   };
   (Object.keys(solid) as Array<keyof typeof TL>).forEach(function (key) {
     var v = token(solid[key]!);

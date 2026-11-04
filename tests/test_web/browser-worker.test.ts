@@ -4,7 +4,7 @@ import { ApplicationError } from '../../web/app/application/contracts';
 import catalog from '../../web/app/application/catalog.json';
 import { BrowserAnalysisRuntime } from '../../web/app/worker/scheduler';
 import type { AnalysisTask } from '../../web/app/worker/scheduler';
-import { FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
+import { bundledWorker, FakeWorker, flush, report, setup, task } from './browser-worker-fixture';
 
 /** WebAssembly memory after an analysis of a 10 s take. */
 const heapBytes = 286e6;
@@ -261,17 +261,7 @@ test('a runtime file that fails its integrity check is reported as a package fai
 });
 
 test('worker publishes terminal result only after async Python cleanup permits the next job', async () => {
-  const { build } = await import('esbuild');
   const { runInNewContext } = await import('node:vm');
-  const bundled = await build({
-    entryPoints: ['web/app/worker/acoustic.worker.ts'], bundle: true, write: false,
-    format: 'iife', logLevel: 'silent', plugins: [{
-      name: 'runtime-test', setup(builder) {
-        builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
-        builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);' }));
-      },
-    }],
-  });
   const events: any[] = [];
   const files = new Map<string, Uint8Array>();
   const globals = new Map<string, unknown>();
@@ -289,7 +279,7 @@ test('worker publishes terminal result only after async Python cleanup permits t
     },
     postMessage: (event: unknown) => events.push(event),
   };
-  runInNewContext(bundled.outputFiles[0].text, context);
+  runInNewContext(await bundledWorker(), context);
   const send = (id: string) => {
     const { file, ...input } = task(id);
     context.onmessage({ data: { request: { ...input, version: 1, type: 'analyze', filename: file.name,

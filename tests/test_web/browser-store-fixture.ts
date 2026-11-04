@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 import { memoryLocks } from './web-locks-fixture';
 import { openBrowserStore } from '../../web/app/storage/store';
+import { restoreArchive } from '../../web/app/storage/restore';
+import type { BrowserStore } from '../../web/app/storage/types';
 import type { BlobRepository } from '../../web/app/storage/blobs';
 import type { AnalysisProvenance } from '../../web/app/storage/types';
 import { validate } from '../../web/app/application/contracts';
@@ -40,6 +42,12 @@ async function archiveOf(body: string, artifacts: Blob[]): Promise<Blob> {
   const length = new Uint8Array(4);
   new DataView(length.buffer).setUint32(0, next.size, false);
   return new Blob(['VABAK001', length, next, ...artifacts]);
+}
+
+/** Restores `blob` into `store` and counts the recordings it added and skipped: sessions and unfinished analyses together. */
+export async function restoredRecordings(store: BrowserStore, blob: Blob, options?: { duplicates?: 'error' | 'skip' }) {
+  const { added, skipped } = await restoreArchive(store, blob, options);
+  return { added: added.sessions + added.unfinished_analyses, skipped: skipped.sessions + skipped.unfinished_analyses };
 }
 
 export async function rewriteArchive(blob: Blob, change: (manifest: any) => void,

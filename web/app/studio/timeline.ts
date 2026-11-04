@@ -1,478 +1,311 @@
 import type { AnalysisReport } from '../application/contracts';
 import type { TimelineData, TargetBandView } from '../application/generated';
 import { prefs, resonanceUnit } from '../prefs';
+import { clock } from '../recordings-format';
 import * as SL from '../settings-logic';
+import * as D from './timeline-draw';
 import * as M from './timeline-math';
-import { strokeBandLaneEdges } from '../components/band-lane';
-import { STROKE, TL, refreshPalette } from './timeline-palette';
-import type { Series, Grid, Envelope, ReferenceRange } from './timeline-math';
-export type TimelineRanges = NonNullable<AnalysisReport["ranges"]>;
-type Lane = {y: number; h: number; label: string};
-// The canvas text face: the design system's sans (--va-font-sans).
-const FONT = "'Atkinson Hyperlegible Next', system-ui, sans-serif";
-type Sampled = Partial<Record<'phrase' | 'full', {pitch: Grid; disp: Grid; dispCm: Grid; wave: Envelope}>>;
+import type { Series, Grid } from './timeline-math';
+import { TL, refreshPalette } from './timeline-palette';
+import * as V from './timeline-view';
+import { canvasHeight, DESKTOP_LANES, LABEL_H, WORDS_H } from './reading-unit-logic';
+import type { LaneLayout } from './reading-unit-logic';
+import type { TranscriptRow } from './transcript-rows-logic';
+
+export type TimelineRanges = NonNullable<AnalysisReport['ranges']>;
+type Sampled = { pitch: Grid; disp: Grid; dispCm: Grid } | null;
+/** What the header shows for the view: the shortcut pressed (none after − or + left the Phrase view) and the caption. */
+export interface ViewState { zoom: V.Zoom | null; caption: string; view: V.View }
+/** The pointer over the lanes: where, when, and what the readout says there. */
+export interface Hover { x: number; time: number; readout: V.Readout }
+
+
 /**
- * Canvas timeline — the legible redesign.
- *
- * Two smoothed, downsampled contour lanes over the recording: PITCH (F0) and
- * RESONANCE (F1-F3 spacing in Hz, or the vocal-tract length it implies in cm
- * when Settings' resonance unit is cm). Each lane has a real axis in the
- * left margin; the pitch lane shades the person's band as a band lane
- * (components/band-lane.ts). A thin waveform sits
- * on top and the words at the bottom, the current word on the accent at 22 %;
- * a --text-1 playhead (triangle marker + line) tracks playback and the canvas
- * is click-to-seek. Colours come from timeline-palette.ts.
- *
- * Default zoom is Phrase — a window that follows the playhead so a 5-minute
- * file stays legible; "Full" is a toggle (setZoomMode). Contours are smoothed
- * in the time domain once at load (moving median + short-gap bridging via
- * timeline-math, so phrases read as single strokes), then resampled once —
- * per zoom mode, ~one point per SMOOTH.pxPerBucket px — onto fixed
- * absolute-time grids (_rebuildSampled). Each frame only slices the visible
- * buckets and translates them, so rendering stays cheap on long recordings
- * and panning never re-buckets (re-bucketing per frame made phrase mode
- * flicker; decision #3: canvas downsample/smooth + axis overlay).
- *
- * The dispersion contour is derived in the client from the per-frame formant
- * tracks ((F3-F1)/2 with all three formants required). This descriptive proxy
- * differs from whole-recording F1-F4 OLS and has no population or target bands.
+ * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch and resonance
+ * lanes with the person's band as a strip with its edge values, 2 px contours smoothed once at
+ * load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
+ * one), the time axis and the playhead line. At Phrase the view fits the row being played and
+ * turns to the next row as playback reaches it; otherwise it is a span of seconds kept around the
+ * playhead (timeline-view.ts). Contours are resampled onto a fixed grid per span, so a pan only
+ * translates points and never re-buckets. The header and the cursor readout are
+ * timeline-section.ts; this class reports to them through onView and onHover.
  */
-
-// The dispersion reference range as vocal-tract lengths. The range only sets
-// the resonance lane's scale, so each band converts through the shared helper.
-function rangeInCm(range: ReferenceRange | null): ReferenceRange | null {
-  if (!range) return null;
-  return Object.assign({}, range, {
-    masculine: SL.resonanceBand(range.masculine, "vtl_cm"),
-    androgynous: SL.resonanceBand(range.androgynous, "vtl_cm"),
-    feminine: SL.resonanceBand(range.feminine, "vtl_cm"),
-    unit: "cm",
-  }) as ReferenceRange;
-}
-
 export class TimelineRenderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
-  data: TimelineData | null;
-  ranges: TimelineRanges | null;
+  data: TimelineData | null = null;
+  ranges: TimelineRanges | null = null;
   targets: Record<string, TargetBandView | null> | null = null;
-  duration: number;
-  dispersionSeries: Series;
+  dpr = 1;
+  rows: TranscriptRow[] = [];
+  duration = 0;
   pitchSeries: Series = [];
-  extents: {pitch: number[]; disp: number[]} = {pitch: [], disp: []};
-  sampled: Sampled | null;
-  viewStart: number;
-  viewEnd: number;
-  cursorTime: number;
-  zoomMode: 'phrase' | 'full';
-  PHRASE_SECONDS: number;
-  tracks: Record<'waveform' | 'pitch' | 'disp' | 'words', Lane>;
-  totalHeight: number;
-  plotX0: number;
+  dispersionSeries: Series = [];
+  extents: { pitch: number[]; disp: number[] } = { pitch: [], disp: [] };
+  sampled: Sampled = null;
+  viewStart = 0;
+  viewEnd = 0;
+  span = V.PHRASE_SECONDS;
+  /** Phrase is pressed: the view fits the row being played (the docked phone timeline keeps its 4 s span instead). */
+  phrase = true;
+  cursorTime = 0;
+  tracks: Record<'pitch' | 'disp' | 'words', D.Lane>;
+  totalHeight = 0;
+  compact = false;
   width = 0;
-  _onSeek: ((time: number) => void) | null;
+  hover: Hover | null = null;
+  _onSeek: ((time: number) => void) | null = null;
+  _onView: ((state: ViewState) => void) | null = null;
+  _onHover: ((hover: Hover | null) => void) | null = null;
   _resizePending = false;
+
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Timeline requires a 2D canvas context");
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Timeline requires a 2D canvas context');
     this.ctx = context;
-    this.data = null;
-    this.ranges = null;
-    this.duration = 0;
-    this.dispersionSeries = [];
-    this.sampled = null; // per-mode fixed-grid samples (see _rebuildSampled)
-
-    this.viewStart = 0;
-    this.viewEnd = 0;
-    this.cursorTime = 0;
-
-    this.zoomMode = "phrase"; // decision #11: Phrase is the default; Full toggles
-    this.PHRASE_SECONDS = 12;
-
-    this.tracks = {
-      waveform: { y: 4, h: 40, label: "Waveform" },
-      pitch: { y: 56, h: 92, label: "Pitch · Hz" },
-      disp: { y: 164, h: 92, label: "Resonance · F1–F3 spacing (Hz)" },
-      words: { y: 268, h: 28, label: "Words" },
-    };
-    this.totalHeight = 304;
-    // Left gutter for Hz tick labels (prototype): the axis reads in the
-    // margin instead of floating over the contour at the right edge.
-    this.plotX0 = 50;
-
-    this._onSeek = null;
+    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: 'Resonance' }, words: { y: 0, h: WORDS_H, label: 'Words' } };
+    this._layout(DESKTOP_LANES);
     this._setupInteraction();
   }
 
+  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands. The words come through setRows. */
   setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
-    // The user's resolved target bands (overrides applied) — what the shaded
-    // band must show for "shaded bands = your targets" to be true. The
-    // reference ranges above only set the axis scale.
     this.targets = targets || null;
+    this.rows = [];
+    const full = !this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
-    refreshPalette(); // pick up the boot theme before first paint
-    // Smooth once at load (time domain), not per frame: render only re-buckets.
-
-    var contours = M.smoothContours(data);
+    refreshPalette();
+    const contours = M.smoothContours(data);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
-    // Every grid value is a median of these points, so the whole-recording
-    // extent bounds each lane in both zoom modes and while panning.
     this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };
     this.cursorTime = 0;
+    this.span = this.phrase ? V.spanFor('phrase', this.duration, this.compact) : full ? this.duration : Math.min(this.span, this.duration);
     this._updateView();
-    this._resize(); // also rebuilds the fixed-grid samples (needs width)
+    this._resize();
     this.render();
   }
 
-  // Precompute everything the per-frame draw needs, per zoom mode, on grids
-  // anchored at t=0. Phrase mode re-renders on every cursor tick; sampling
-  // against the sliding window moved every bucket/column boundary each frame
-  // and the contours + waveform visibly shimmered ("boiled") while panning.
-  // With view-independent grids, a pan is a pure x-translation of fixed
-  // points. Runs at load and on resize only — never per frame.
+  /**
+   * The transcript rows the words lane, the caption and the readout read: the rows the transcript
+   * shows, so the person's saved words appear here as soon as they are stored (TRANSCRIPT-EDITING.md).
+   */
+  setRows(rows: TranscriptRow[]) {
+    this.rows = rows;
+    if (!this.data) return;
+    // The Phrase view fits a row, so new rows can move it.
+    this._updateView();
+    // A pointer resting on the lanes reads the new words without moving.
+    if (this.hover) this._setHover(this.hover.x);
+    else this.render();
+  }
+
+  /** Stacks the lanes as the reading's unit sizes them (reading-unit.ts); repaints when it changed or the canvas is new to the screen. */
+  setLayout(layout: LaneLayout) {
+    const before = this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact;
+    const wasCompact = this.compact;
+    this._layout(layout);
+    if (!this.data) return;
+    // The docked timeline's Phrase is a 4 s span; the reading's fits the row.
+    if (wasCompact !== this.compact && this.phrase) {
+      this.span = V.spanFor('phrase', this.duration, this.compact);
+      this._updateView();
+    }
+    if (before !== this.totalHeight + ':' + this.tracks.pitch.h + ':' + this.compact || this.width !== this.canvas.getBoundingClientRect().width) {
+      this._resize();
+      this._notifyView();
+      this.render();
+    }
+  }
+
+  _layout(layout: LaneLayout) {
+    const pitch = this.tracks.pitch, disp = this.tracks.disp, words = this.tracks.words;
+    this.compact = layout.compact;
+    pitch.y = layout.compact ? 0 : LABEL_H; pitch.h = layout.pitch;
+    disp.y = pitch.y + pitch.h + layout.gap; disp.h = layout.resonance;
+    words.y = disp.y + disp.h + layout.gap;
+    this.totalHeight = canvasHeight(layout);
+  }
+
+  // One grid set for the current span, anchored at t = 0: a pan is a pure x-translation of
+  // fixed points (sampling against the sliding window made the contours shimmer).
   _rebuildSampled() {
     this.sampled = null;
-    if (!this.data || !(this.width > this.plotX0)) return;
-
-    var plotW = this.width - this.plotX0;
-    var buckets = M.bucketCount(plotW);
-    var columns = Math.max(1, Math.floor(plotW));
-    var sampled: Sampled = {};
-    var modes = { phrase: Math.min(this.PHRASE_SECONDS, this.duration), full: this.duration };
-    for (var mode of Object.keys(modes) as Array<keyof typeof modes>) {
-      var span = modes[mode];
-      if (!(span > 0)) continue;
-      var disp = M.resampleToGrid(this.dispersionSeries || [], span / buckets);
-      sampled[mode] = {
-        pitch: M.resampleToGrid(this.pitchSeries || [], span / buckets),
-        disp: disp,
-        dispCm: { step: disp.step, values: disp.values.map(function (v) { return v == null ? null : SL.vtlCm(v); }) },
-        wave: M.peakEnvelope(
-          this.data.waveform_samples || [],
-          this.data.waveform_sample_rate || 0,
-          span / columns
-        ),
-      };
-    }
-    this.sampled = sampled;
+    if (!this.data || !(this.width > 0) || !(this.span > 0)) return;
+    const step = this.span / M.bucketCount(this.width);
+    const disp = M.resampleToGrid(this.dispersionSeries, step);
+    this.sampled = {
+      pitch: M.resampleToGrid(this.pitchSeries, step),
+      disp,
+      dispCm: { step: disp.step, values: disp.values.map(v => (v == null ? null : SL.vtlCm(v))) },
+    };
   }
 
   setCursorTime(t: number) {
     this.cursorTime = t;
-    this._updateView(); // Phrase view follows the playhead
+    this._updateView();
     this.render();
   }
 
+  /** The Phrase or Full shortcut. */
   setZoomMode(mode: string) {
-    this.zoomMode = mode === "full" ? "full" : "phrase";
+    this.phrase = mode !== 'full';
+    this._setSpan(V.spanFor(this.phrase ? 'phrase' : 'full', this.duration, this.compact));
+    return this.zoom();
+  }
+
+  /** One − (direction −1) or + (1) press: from the view in sight, so the Phrase view stops fitting rows. */
+  zoomBy(direction: -1 | 1) {
+    this.phrase = false;
+    this._setSpan(V.zoomSpan(this.viewEnd - this.viewStart || this.span, direction, this.duration));
+    return this.zoom();
+  }
+
+  /** The shortcut pressed: Full when the whole recording is in view, else Phrase while fitting rows, else none. */
+  zoom(): V.Zoom | null {
+    if (this.duration > 0 && this.viewEnd - this.viewStart >= this.duration) return 'full';
+    return this.phrase ? 'phrase' : null;
+  }
+
+  _setSpan(span: number) {
+    this.span = span;
     this._updateView();
+    this._rebuildSampled();
     this.render();
-    return this.zoomMode;
   }
 
   onSeek(fn: (time: number) => void) { this._onSeek = fn; }
+  onView(fn: (state: ViewState) => void) { this._onView = fn; this._notifyView(); }
+  onHover(fn: (hover: Hover | null) => void) { this._onHover = fn; }
 
   _updateView() {
-    if (this.zoomMode === "full" || this.duration <= this.PHRASE_SECONDS) {
-      this.viewStart = 0;
-      this.viewEnd = this.duration;
-      return;
+    const fitted = this.phrase && !this.compact;
+    const centre = this.compact && this.phrase ? V.compactCentre(this.rows, this.cursorTime, this.span) : this.cursorTime;
+    const view = fitted ? V.fitView(this.rows, this.cursorTime, this.duration) : V.viewFor(centre, this.span, this.duration);
+    this.viewStart = view.start;
+    this.viewEnd = view.end;
+    // A fitted view's length changes from row to row; the contour grid follows it.
+    if (fitted && Math.abs(view.end - view.start - this.span) > 1e-9) {
+      this.span = view.end - view.start;
+      this._rebuildSampled();
     }
-    var s = this.cursorTime - this.PHRASE_SECONDS / 2;
-    s = Math.max(0, Math.min(this.duration - this.PHRASE_SECONDS, s));
-    this.viewStart = s;
-    this.viewEnd = s + this.PHRASE_SECONDS;
+    this._notifyView();
+  }
+
+  _notifyView() {
+    if (!this._onView || !this.data) return;
+    const view = { start: this.viewStart, end: this.viewEnd };
+    this._onView({ zoom: this.zoom(), view, caption: V.caption(this.rows, this.cursorTime, view, this.duration, s => clock(s) ?? '0:00', this.compact, this.phrase && !this.compact) });
   }
 
   _resize() {
-    var dpr = window.devicePixelRatio || 1;
-    var rect = this.canvas.getBoundingClientRect();
+    const dpr = this.dpr = window.devicePixelRatio || 1;
+    const rect = this.canvas.getBoundingClientRect();
     this.width = rect.width;
     this.canvas.width = rect.width * dpr;
     this.canvas.height = this.totalHeight * dpr;
-    this.canvas.style.height = this.totalHeight + "px";
+    this.canvas.style.height = this.totalHeight + 'px';
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this._rebuildSampled(); // grid step is sized to the plot width
+    this._rebuildSampled();
   }
 
   _timeToX(t: number) {
-    var d = this.viewEnd - this.viewStart;
-    var span = this.width - this.plotX0;
-    if (d <= 0 || span <= 0) return this.plotX0;
-    return this.plotX0 + ((t - this.viewStart) / d) * span;
+    const d = this.viewEnd - this.viewStart;
+    if (d <= 0 || this.width <= 0) return 0;
+    return ((t - this.viewStart) / d) * this.width;
   }
   _xToTime(x: number) {
-    var d = this.viewEnd - this.viewStart;
-    var span = this.width - this.plotX0;
-    if (d <= 0 || span <= 0) return this.viewStart;
-    var frac = Math.max(0, Math.min(1, (x - this.plotX0) / span));
-    return this.viewStart + frac * d;
+    const d = this.viewEnd - this.viewStart;
+    if (d <= 0 || this.width <= 0) return this.viewStart;
+    return this.viewStart + Math.max(0, Math.min(1, x / this.width)) * d;
+  }
+
+  /** The visible slice of a fixed grid, padded one bucket each side so strokes run off the edges. */
+  _visibleBuckets(step: number, length: number) {
+    return { k0: Math.max(0, Math.floor(this.viewStart / step) - 1), k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1) };
+  }
+
+  /** The band a lane shades: the person's resolved band, or none. */
+  _laneBand(band: TargetBandView | null | undefined) {
+    return band && band.low != null && band.high != null ? { low: band.low, high: band.high } : null;
+  }
+
+  /** The resonance value in the unit shown: "1319 Hz", or "13.3 cm" when Settings says cm. */
+  resonanceText(hz: number) {
+    return resonanceUnit() === 'vtl_cm' ? (SL.vtlCm(hz) ?? 0).toFixed(1) + ' cm' : Math.round(hz) + ' Hz';
   }
 
   render() {
     if (!this.data) return;
-    var ctx = this.ctx, w = this.width;
+    const ctx = this.ctx, w = this.width;
     if (w <= 0 || this.viewEnd - this.viewStart <= 0) return;
-
     ctx.fillStyle = TL.bg;
     ctx.fillRect(0, 0, w, this.totalHeight);
-
-    var grids = (this.sampled && this.sampled[this.zoomMode]) || null;
-    this._drawWaveform(ctx, w, grids && grids.wave);
-    this._drawLane(
-      ctx, w, this.tracks.pitch, grids && grids.pitch,
-      this.ranges && this.ranges.pitch,
-      TL.pitch,
-      this.extents.pitch,
-      this._laneBand(this.ranges && this.ranges.pitch, this.targets && this.targets.pitch),
-      false
-    );
-    var dispRange = (this.ranges && this.ranges.formant_dispersion) || null;
-    var cm = resonanceUnit() === "vtl_cm";
-    this._drawLane(
-      ctx, w, this.tracks.disp, grids && (cm ? grids.dispCm : grids.disp),
-      cm ? rangeInCm(dispRange) : dispRange,
-      TL.disp,
-      cm ? this.extents.disp.map(function (v) { return SL.vtlCm(v)!; }) : this.extents.disp,
-      null,
-      true
-    );
-    this._drawWords(ctx, w);
-    this._drawLaneLabels(ctx);
-    this._drawTimeAxis(ctx, w);
-    this._drawCursor(ctx);
+    const grids = this.sampled;
+    const cm = resonanceUnit() === 'vtl_cm';
+    const dispBand = this._laneBand(this.targets?.resonance);
+    this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
+      this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
+    // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
+    this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
+      cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
+      cm && dispBand ? { low: SL.vtlCm(dispBand.high)!, high: SL.vtlCm(dispBand.low)! } : dispBand,
+      cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz');
+    const view = { start: this.viewStart, end: this.viewEnd };
+    const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
+    let labelled = false;
+    if (words) {
+      const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+      labelled = D.drawWordsLabel(ctx, this.tracks.words, first);
+    } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+    D.drawTimeAxis(ctx, w, this.totalHeight - 2, M.timeTicks(this.viewStart, this.viewEnd, w), t => this._timeToX(t));
+    const top = this.tracks.pitch.y, bottom = this.tracks.words.y + this.tracks.words.h;
+    if (this.hover) D.drawPointerLine(ctx, this.hover.x, top, bottom);
+    if (this.cursorTime >= this.viewStart && this.cursorTime <= this.viewEnd) {
+      const x = this._timeToX(this.cursorTime);
+      D.drawCursorLine(ctx, x, top, bottom);
+      D.clearLabel(ctx, x, { text: this.tracks.pitch.label, y: this.tracks.pitch.y, font: D.LABEL_FONT, color: TL.pitch, baseline: 'top' });
+      D.clearLabel(ctx, x, { text: this.tracks.disp.label, y: this.tracks.disp.y, font: D.LABEL_FONT, color: TL.disp, baseline: 'top' });
+      if (labelled) D.clearLabel(ctx, x, { text: this.tracks.words.label, y: this.tracks.words.y + this.tracks.words.h / 2, font: D.AXIS_FONT, color: TL.axisText, baseline: 'middle' });
+    }
   }
 
-  // The visible bucket range of a fixed grid, padded by one bucket on each
-  // side so strokes run smoothly off the plot edges instead of ending on
-  // the first in-view point (the draw is clipped to the plot area).
-  _visibleBuckets(step: number, length: number) {
-    return {
-      k0: Math.max(0, Math.floor(this.viewStart / step) - 1),
-      k1: Math.min(length - 1, Math.floor(this.viewEnd / step) + 1),
-    };
-  }
-
-  // Which band a lane shades, and how the band annotation names it: the
-  // person's resolved band (Settings overrides and every profile move it),
-  // no band means no shading. Pure: node-tested.
-  _laneBand(_range: ReferenceRange | null | undefined, targetBand: TargetBandView | null | undefined) {
-    if (targetBand && targetBand.low != null && targetBand.high != null) {
-      return { low: targetBand.low, high: targetBand.high, name: "target" };
-    }
-
-    return null;
-  }
-
-  _drawLane(ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid | null, range: ReferenceRange | null, color: string, extent: number[], band: (TargetBandView & {name: string}) | null, annotate: boolean) {
-    if (!range) return;
-    var x0 = this.plotX0;
-    var bounds = M.laneBounds(extent, range, band)!;
-    var lo = bounds.low, hi = bounds.high;
-    var hspan = hi - lo;
-    var scaleY = function (v: number) { return lane.y + lane.h - ((v - lo) / hspan) * lane.h; };
-
-    // The person's band as a band lane: the --band-lane fill and its two edges.
-    var yTop = 0, yBot = 0;
-    if (band) {
-      yTop = scaleY(band.high);
-      yBot = scaleY(band.low);
-      ctx.fillStyle = TL.band;
-      ctx.fillRect(x0, yTop, w - x0, yBot - yTop);
-      strokeBandLaneEdges(ctx, x0, w, yTop, yBot, TL.bandEdge);
-    }
-
-    // Hz axis: neutral round-number gridlines + labels only where they fit — in
-    // the left margin (prototype), not floating over the contour. The reference
-    // range sets the lane's scale only.
-    var ticks = M.niceTicks(lo, hi, 4);
-    var labels = M.layoutAxisLabels(ticks, scaleY, 11);
-    ctx.font = "10px " + FONT;
-    ctx.fillStyle = TL.axisText;
-    ctx.textBaseline = "middle";
-    ctx.textAlign = "right";
-    for (var i = 0; i < ticks.length; i++) {
-      var y = scaleY(ticks[i]);
-      ctx.strokeStyle = TL.grid;
-      ctx.lineWidth = 0.5;
-      ctx.beginPath();
-      ctx.moveTo(x0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
-    for (var li = 0; li < labels.length; li++) {
-      if (labels[li].show) {
-        ctx.fillText(String(Math.round(labels[li].value)), x0 - 4, labels[li].y);
-      }
-    }
-    ctx.textAlign = "left";
-
-    // Band annotation ("target 1175–1600") — names the shaded band right
-    // where it sits, so the reader never has to cross-reference a legend.
-    if (annotate && band && yBot - yTop > 14) {
-      ctx.fillStyle = TL.bandText;
-      ctx.fillText(
-        band.name + " " + Math.round(band.low) + "–" + Math.round(band.high),
-        x0 + 6,
-        yBot - 7
-      );
-    }
-
-    // Smoothed contour from the precomputed fixed grid: slice the visible
-    // buckets and translate — never re-bucket per frame (flicker). Clipped
-    // to the lane's plot area because padded off-view points map left of the
-    // axis gutter.
+  // The value axis is the band-scale's scale rule (D10); a value beyond it draws at the lane's edge.
+  _drawLane(lane: D.Lane, grid: Grid | null, color: string, extent: number[],
+    band: { low: number; high: number } | null, label: (value: number) => string) {
+    const ctx = this.ctx, w = this.width;
+    D.drawLaneLabel(ctx, lane, color);
+    const domain = V.laneDomain(band, extent);
+    if (!domain) return;
+    const yOf = (v: number) => lane.y + lane.h - Math.min(1, Math.max(0, (v - domain.min) / (domain.max - domain.min))) * lane.h;
+    if (band) D.drawBandStrip(ctx, w, yOf(band.high), yOf(band.low), { high: label(band.high), low: label(band.low) }, this.dpr);
+    else D.drawExtentValues(ctx, w, lane, { high: label(extent[1]), low: label(extent[0]) });
     if (!grid || !(grid.step > 0) || !grid.values.length) return;
-    var vis = this._visibleBuckets(grid.step, grid.values.length);
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x0, lane.y, w - x0, lane.h);
-    ctx.clip();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = STROKE.line;
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    ctx.beginPath();
-    var prev: {x: number; y: number} | null = null;
-    for (var k = vis.k0; k <= vis.k1; k++) {
-      var v = grid.values[k];
-      if (v == null) { prev = null; continue; }
-      var x = this._timeToX((k + 0.5) * grid.step), yy = scaleY(v);
-      if (!prev) ctx.moveTo(x, yy);
-      else ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + x) / 2, (prev.y + yy) / 2);
-      prev = { x: x, y: yy };
-    }
-    ctx.stroke();
-    ctx.restore();
+    const vis = this._visibleBuckets(grid.step, grid.values.length);
+    D.drawContour(ctx, w, lane, grid, vis.k0, vis.k1, t => this._timeToX(t), yOf, color);
   }
 
-  // Filled min/max envelope from the precomputed fixed grid (one column per
-  // plot pixel). Decimating raw samples against the sliding view made the
-  // waveform boil while panning: the decimation phase shifted every frame,
-  // so each pixel column showed a different raw sample. Envelope columns are
-  // view-independent; panning only translates them.
-  _drawWaveform(ctx: CanvasRenderingContext2D, w: number, env: Envelope | null) {
-    if (!env || !(env.step > 0) || !env.mins.length || !env.peak) return;
-    var t = this.tracks.waveform;
-    var midY = t.y + t.h / 2;
-    var half = t.h / 2 - 1;
-    var vis = this._visibleBuckets(env.step, env.mins.length);
-    if (vis.k1 < vis.k0) return;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(this.plotX0, 0, w - this.plotX0, this.totalHeight);
-    ctx.clip();
-    ctx.fillStyle = TL.wave;
-    ctx.beginPath();
-    for (var k = vis.k0; k <= vis.k1; k++) {
-      var x = this._timeToX((k + 0.5) * env.step);
-      var yTop = midY - (env.maxs[k] / env.peak) * half;
-      if (k === vis.k0) ctx.moveTo(x, yTop);
-      else ctx.lineTo(x, yTop);
+  _setHover(x: number | null) {
+    if (x == null || !this.data) this.hover = null;
+    else {
+      const time = this._xToTime(x);
+      this.hover = { x, time, readout: V.readoutAt(time, this.rows, this.pitchSeries, this.dispersionSeries, this.targets?.pitch, hz => this.resonanceText(hz)) };
     }
-    for (var b = vis.k1; b >= vis.k0; b--) {
-      ctx.lineTo(this._timeToX((b + 0.5) * env.step), midY - (env.mins[b] / env.peak) * half);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  // Each word in a --surface-2 box; the word under the playhead sits on
-  // --accent-fill at 22 % over the background, its text in --text-1.
-  _drawWords(ctx: CanvasRenderingContext2D, w: number) {
-    var t = this.tracks.words;
-    var words = this.data?.word_segments || [];
-    if (!words.length) return;
-    ctx.font = "12px " + FONT;
-    ctx.textBaseline = "middle";
-    for (var i = 0; i < words.length; i++) {
-      var seg = words[i];
-      if (seg.end < this.viewStart || seg.start > this.viewEnd) continue;
-      var current = this.cursorTime >= seg.start && this.cursorTime <= seg.end;
-      var x1 = Math.max(this.plotX0, this._timeToX(seg.start));
-      var x2 = Math.min(w, this._timeToX(seg.end));
-      var segW = x2 - x1;
-      ctx.fillStyle = current ? TL.bg : TL.wordBg;
-      ctx.fillRect(x1, t.y, segW, t.h);
-      if (current) {
-        ctx.fillStyle = TL.wordCurrent;
-        ctx.fillRect(x1, t.y, segW, t.h);
-      }
-      if (segW > 16) {
-        ctx.fillStyle = current ? TL.wordCurrentText : TL.wordText;
-        var tw = ctx.measureText(seg.text).width;
-        if (tw < segW - 4) ctx.fillText(seg.text, x1 + (segW - tw) / 2, t.y + t.h / 2);
-      }
-    }
-  }
-
-  _drawLaneLabels(ctx: CanvasRenderingContext2D) {
-    ctx.font = "10px " + FONT;
-    ctx.fillStyle = TL.laneLabel;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    // Waveform/words label inside the lane (nothing draws in their gutter);
-    // pitch/disp above their lane so the Hz tick labels keep the margin.
-    ctx.fillText(this.tracks.waveform.label, 4, this.tracks.waveform.y + 8);
-    ctx.fillText(this.tracks.pitch.label, 4, this.tracks.pitch.y - 12);
-    var dispLabel = resonanceUnit() === "vtl_cm" ? "RESONANCE · vocal tract length (cm)" : this.tracks.disp.label;
-    ctx.fillText(dispLabel, 4, this.tracks.disp.y - 12);
-    ctx.fillText(this.tracks.words.label, 4, this.tracks.words.y + 9);
-  }
-
-  // The playhead: a --chart-playhead line in --text-1 under a 12 px triangle.
-  _drawCursor(ctx: CanvasRenderingContext2D) {
-    if (this.cursorTime < this.viewStart || this.cursorTime > this.viewEnd) return;
-    var x = this._timeToX(this.cursorTime);
-    ctx.strokeStyle = TL.cursor;
-    ctx.lineWidth = STROKE.playhead;
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.moveTo(x, 8);
-    ctx.lineTo(x, this.totalHeight);
-    ctx.stroke();
-    ctx.fillStyle = TL.cursor;
-    ctx.beginPath();
-    ctx.moveTo(x - 6, 0);
-    ctx.lineTo(x + 6, 0);
-    ctx.lineTo(x, 8);
-    ctx.closePath();
-    ctx.fill();
-  }
-
-  _drawTimeAxis(ctx: CanvasRenderingContext2D, w: number) {
-    ctx.font = "10px " + FONT;
-    ctx.fillStyle = TL.axisText;
-    ctx.textBaseline = "bottom";
-    ctx.textAlign = "left";
-    for (var tick of M.timeTicks(this.viewStart, this.viewEnd, w - this.plotX0)) {
-      // Centred on its tick, moved left just enough that the last label is not
-      // cut off at the canvas edge.
-      var half = ctx.measureText(tick.label).width / 2;
-      var x = Math.min(this._timeToX(tick.time) - half, w - 2 * half);
-      ctx.fillText(tick.label, x, this.totalHeight - 1);
-    }
+    this.render();
+    this._onHover?.(this.hover);
   }
 
   _setupInteraction() {
-    this.canvas.addEventListener("click", (e) => {
-      var rect = this.canvas.getBoundingClientRect();
-      var time = this._xToTime(e.clientX - rect.left);
-      if (this._onSeek) this._onSeek(time);
-    });
-    // rAF-gate the resize: a drag-resize fires `resize` dozens of times/sec, and
-    // each _rebuildSampled re-runs resampleToGrid + peakEnvelope over the ENTIRE
-    // recording. Collapse a burst into a single rebuild + repaint on the next
-    // frame (falling back to a timer when requestAnimationFrame is absent).
-    var raf = (typeof window.requestAnimationFrame === "function")
-      ? window.requestAnimationFrame.bind(window)
-      : (cb: () => void) => setTimeout(cb, 16);
-    window.addEventListener("resize", () => {
+    const xOf = (e: MouseEvent) => e.clientX - this.canvas.getBoundingClientRect().left;
+    this.canvas.addEventListener('click', e => { if (this._onSeek) this._onSeek(this._xToTime(xOf(e))); });
+    this.canvas.addEventListener('pointermove', e => this._setHover(xOf(e)));
+    this.canvas.addEventListener('pointerleave', () => this._setHover(null));
+    // A drag-resize fires `resize` dozens of times a second; one rebuild and repaint per frame.
+    const raf = typeof window.requestAnimationFrame === 'function' ? window.requestAnimationFrame.bind(window) : (cb: () => void) => setTimeout(cb, 16);
+    window.addEventListener('resize', () => {
       if (!this.data || this._resizePending) return;
       this._resizePending = true;
       raf(() => {
@@ -482,13 +315,8 @@ export class TimelineRenderer {
         this.render();
       });
     });
-    // Theme toggles repaint the canvas with the new tokens (theme.ts event).
-    window.addEventListener("va-theme-change", () => {
-      refreshPalette();
-      if (this.data) this.render();
-    });
-    // A resonance-unit flip (here, Settings, or another surface) redraws the
-    // resonance lane in Hz or cm without re-analyzing. render() is cheap (no re-bucket).
+    // Theme toggles repaint with the new tokens; a resonance-unit flip redraws the lane in Hz or cm.
+    window.addEventListener('va-theme-change', () => { refreshPalette(); if (this.data) this.render(); });
     prefs.subscribe(() => { if (this.data) this.render(); });
   }
 }

@@ -1,0 +1,100 @@
+// The reading's unit (STUDIO.md, Reading item 1 and Phone reading): the transcript, the timeline
+// and the transport under its lanes. On a phone the transport is the play bar docked on the tab
+// bar, and the timeline docks above it while the transcript is on screen. The fixture report has
+// one phrase; its recording is one second of silence.
+import { expect, test } from './fixtures.mjs';
+import { openFoldReading } from './phone-fold.mjs';
+import { assembleRelease, site } from './releases.mjs';
+
+let server;
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, exercises: true })); });
+test.afterAll(async () => { await server?.close(); });
+
+const bottomOf = (page, id) => page.evaluate(id => document.getElementById(id).getBoundingClientRect().bottom, id);
+const topOf = (page, id) => page.evaluate(id => document.getElementById(id).getBoundingClientRect().top, id);
+const showTranscript = page => page.locator('#transcript-card')
+  .evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
+
+test('from 640 px the transcript, the timeline and the transport stack in that order, and a short transcript gives its room to the lanes', async ({ page }) => {
+  // 780 px keeps the lanes under their most, 1.4 times full (364 px), which would end the unit
+  // short of the window's edge: at 800 px one row leaves them 368 px.
+  await openFoldReading(page, server.url, { width: 1280, height: 780 });
+  const player = page.getByRole('region', { name: 'Player' });
+  // The total is the recording's length once its audio is in.
+  await expect(player.locator('.va-player__total')).toHaveText('0:01');
+  await expect(player.locator('.va-player__of')).toBeHidden();
+  await showTranscript(page);
+  expect(await topOf(page, 'transcript-card')).toBeLessThan(await topOf(page, 'timeline-container'));
+  expect(await topOf(page, 'timeline-container')).toBeLessThan(await topOf(page, 'studio-player'));
+  // One row leaves the lanes more than their full 150 + 110 px, so they grow past the canvas's full
+  // 20 (the pitch lane's name) + 150 + 36 + 110 + 36 + 28 (words) + 22 (axis) = 402 px, and the unit
+  // ends at the window's lower edge, short of it only by the lanes' rounding down.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBeGreaterThan(402);
+  const unit = await bottomOf(page, 'studio-player') - await topOf(page, 'transcript-card');
+  expect(unit).toBeLessThanOrEqual(780);
+  expect(unit).toBeGreaterThan(777);
+});
+
+test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 390, height: 763 });
+  const bar = page.getByRole('region', { name: 'Player' });
+  await expect(bar.locator('.va-player__now')).toHaveText('0:00');
+  await expect(bar.locator('.va-player__of')).toBeVisible();
+  await expect(bar.locator('.va-player__total')).toHaveText('0:01');
+  const timeline = page.locator('#timeline-container');
+  await expect(timeline).toBeHidden();
+
+  await showTranscript(page);
+  await expect(timeline).toHaveAttribute('data-docked', '');
+  await expect(timeline).toBeVisible();
+  const [docked, barBox] = [await timeline.boundingBox(), await bar.boundingBox()];
+  expect([Math.round(docked.x), Math.round(docked.width)]).toEqual([0, 390]);
+  expect(Math.round(docked.y + docked.height - barBox.y)).toBe(0);
+  // The compact lanes, 56 and 48 px with 12 px after each, then the words lane and the axis.
+  await expect.poll(() => page.locator('#timeline-canvas').evaluate(canvas => canvas.offsetHeight)).toBe(178);
+  // The caption names the window, here the whole 3.4 s take; the title, Explain and the zoom steps
+  // stay off the dock.
+  await expect(timeline.locator('.va-timeline__caption')).toHaveText('Whole take, 0:03');
+  expect((await timeline.getByRole('heading', { name: 'Timeline' }).boundingBox()).width).toBeLessThanOrEqual(1);
+
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(timeline).toBeHidden();
+});
+
+test('the Everything measured card shares the reading column\'s edges with the transcript', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 });
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 763 }]) {
+    await page.setViewportSize(viewport);
+    const card = page.getByRole('region', { name: 'Everything measured' });
+    await expect(card).toBeVisible();
+    const [measured, transcript] = await Promise.all([card.boundingBox(), page.locator('#transcript-card').boundingBox()]);
+    expect([Math.round(measured.x), Math.round(measured.x + measured.width)])
+      .toEqual([Math.round(transcript.x), Math.round(transcript.x + transcript.width)]);
+  }
+});
+
+// In Select mode the checkbox stands left of the row; the name, the caption and the value with its
+// inline scale start at one edge right of it, wherever the value goes under the name: a phone, and
+// the library rail beside a reading at 1280 px.
+test('in Select mode each recording row keeps one left edge right of its checkbox', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 844 });
+  const library = page.getByRole('region', { name: 'Recordings' });
+  await library.getByRole('button', { name: 'Select', exact: true }).click();
+  const row = library.getByRole('listitem').first();
+  await expect(row.locator('.va-row__check')).toBeVisible();
+  const edges = async () => {
+    const [check, name, value] = await Promise.all(['.va-row__check', '.va-row__name', '.va-row__value']
+      .map(part => row.locator(part).boundingBox()));
+    expect(name.x).toBeGreaterThan(check.x + check.width);
+    return [Math.round(value.x), Math.round(name.x)];
+  };
+  const [rail, railName] = await edges();
+  expect(rail).toBe(railName);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${server.url}#recordings`);
+  await page.reload();
+  await library.getByRole('button', { name: 'Select', exact: true }).click();
+  await expect(row.locator('.va-row__check')).toBeVisible();
+  const [phone, phoneName] = await edges();
+  expect(phone).toBe(phoneName);
+});

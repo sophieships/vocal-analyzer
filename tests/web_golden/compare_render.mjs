@@ -14,13 +14,12 @@ import assert from "node:assert";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 import { JSDOM, VirtualConsole } from "jsdom";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
 const virtualConsole = new VirtualConsole();
 let sawError = false;
@@ -30,7 +29,7 @@ virtualConsole.on("error", (...a) => { sawError = true; process.stderr.write(`[c
 const dom = new JSDOM(
   '<!doctype html><html><body><main id="dashboard-main"><section id="detail-pane"></section></main></body></html>',
   {
-    url: pathToFileURL(STATIC_DIR).href,
+    url: "http://localhost/index.html", // routes.ts calls replaceState, which jsdom refuses on file:
     runScripts: "dangerously",
     pretendToBeVisual: true,
     virtualConsole,

@@ -1,7 +1,7 @@
 """The backup file (``.vab``), written by the installed app in the browser version's format.
 
 The browser version reads it in ``web/app/storage/archive-format.ts`` and writes it in
-``web/app/storage/interchange.ts``; its layout and limits are in ``web/app/storage/README.md``
+``web/app/storage/interchange.ts``; its layout and limits are in ``web/app/storage/BACKUP.md``
 ("Backup format"). This module writes the same bytes, so a backup from either build restores
 into the other: the eight bytes ``VABAK001``, a big-endian uint32 length, the UTF-8 JSON
 envelope ``{"body": <manifest text>, "sha256": <hex of body>}``, then each artifact's bytes in

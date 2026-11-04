@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { reportWords, rowEdited, rowWords, transcriptCaption, transcriptRows } from '../../web/app/studio/transcript-rows-logic';
+
+const take = { full_text: '', model_name: 'small', vowel_formants: [] };
+const band = { pitch: { low: 165, high: 255 } };
+const seg = (text: string, start: number, end: number) => ({ text, start, end });
+
+const rowsOf = (segments: Array<{ text: string; start: number; end: number }>) => transcriptRows({
+  transcript: { ...take, segments }, timeline: { pitch_contour: [] }, targets: {},
+}).map(row => row.words.map(w => w.text).join(' '));
+
+// `count` words of a quarter second each, back to back from 0 s, Whisper's leading space kept;
+// `marks` puts text in place of word i.
+function run(count: number, marks: Record<number, string> = {}, pauses: Record<number, number> = {}) {
+  let t = 0;
+  return Array.from({ length: count }, (_, i) => {
+    const word = seg(' ' + (marks[i] ?? 'w' + i), t, t + 0.25);
+    t += 0.25 + (pauses[i] ?? 0);
+    return word;
+  });
+}
+
+test('a row ends at a pause longer than 0.6 s', () => {
+  // Pauses of 0.5 s and 0.75 s.
+  assert.deepEqual(rowsOf([seg('a', 0, 0.5), seg('b', 1, 1.5), seg('c', 2.25, 2.5)]), ['a b', 'c']);
+});
+
+test('a row ends after a sentence end followed by a pause longer than 0.2 s', () => {
+  assert.deepEqual(rowsOf([seg(' Stop.', 0, 0.5), seg(' Go', 0.75, 1)]), ['Stop.', 'Go']);
+  assert.deepEqual(rowsOf([seg(' Stop.', 0, 0.5), seg(' Go', 0.625, 1)]), ['Stop. Go'], 'a 0.125 s pause keeps the row');
+  assert.deepEqual(rowsOf([seg(' Stop?”', 0, 0.5), seg(' Go', 0.75, 1)]), ['Stop?”', 'Go'], 'a closing quote after the mark');
+  assert.deepEqual(rowsOf([seg(' Wait,', 0, 0.5), seg(' go', 0.75, 1)]), ['Wait, go'], 'a comma alone does not end a row');
+});
+
+test('a row over 25 words splits at a sentence end before a comma', () => {
+  // 30 words back to back (7.5 s): "end." is word 9, "and," word 19.
+  const rows = rowsOf(run(30, { 9: 'end.', 19: 'and,' }));
+  assert.deepEqual(rows.map(row => row.split(' ').length), [10, 20]);
+  assert.ok(rows[0].endsWith('end.'));
+});
+
+test('a row over 10 s splits at a clause mark before a longer pause', () => {
+  // 12 words of 0.75 s with 0.25 s between them (11.75 s); a 0.5 s pause after word 2, "so," is word 7.
+  let t = 0;
+  const words = Array.from({ length: 12 }, (_, i) => {
+    const word = seg(i === 7 ? ' so,' : ' w' + i, t, t + 0.75);
+    t += 0.75 + (i === 2 ? 0.5 : 0.25);
+    return word;
+  });
+  assert.deepEqual(rowsOf(words).map(row => row.split(' ').length), [8, 4]);
+});
+
+test('without marks a long row splits at its longest pause that leaves three words each side', () => {
+  // 30 words; a 0.5 s pause after word 1 would leave two words, so the 0.25 s pause after word 19 wins.
+  assert.deepEqual(rowsOf(run(30, {}, { 1: 0.5, 19: 0.25 })).map(row => row.split(' ').length), [20, 10]);
+});
+
+test('a long row of words back to back splits in the middle, again until each part fits', () => {
+  assert.deepEqual(rowsOf(run(30)).map(row => row.split(' ').length), [15, 15]);
+  assert.deepEqual(rowsOf(run(60)).map(row => row.split(' ').length), [15, 15, 15, 15]);
+});
+
+test('a phrase reads the share of its voiced frames inside the band and each word whether most of its own sat outside', () => {
+  const contour: Array<[number, number | null]> = [[0, 200], [0.1, 200], [0.2, 150], [0.3, 140], [0.4, null], [0.5, 300], [0.6, 200]];
+  const [row] = transcriptRows({
+    transcript: { ...take, segments: [seg('in', 0, 0.15), seg('under', 0.2, 0.35), seg('split', 0.5, 0.6)] },
+    timeline: { pitch_contour: contour }, targets: band,
+  });
+  // Six voiced frames, three inside.
+  assert.equal(row.inBand, 0.5);
+  assert.deepEqual(row.words.map(w => w.outside), [false, true, false]);
+});
+
+test('without a band, or without voiced frames, the shares are null', () => {
+  const report = { transcript: { ...take, segments: [seg('a', 0, 1)] }, timeline: { pitch_contour: [[0, 200]] as Array<[number, number | null]> } };
+  assert.equal(transcriptRows({ ...report, targets: {} })[0].inBand, null);
+  assert.equal(transcriptRows({ ...report, targets: {} })[0].words[0].outside, null);
+  const silent = transcriptRows({ ...report, timeline: { pitch_contour: [[5, 200]] }, targets: band })[0];
+  assert.equal(silent.inBand, null);
+  assert.equal(silent.words[0].outside, null);
+});
+
+test('wordless stretches are rows of their own, in time order with the phrases, without a share', () => {
+  const rows = transcriptRows({
+    transcript: { ...take, segments: [seg('late', 10, 11)], non_speech_spans: [{ start: 2, end: 4 }, { start: 20, end: 22 }] },
+    timeline: { pitch_contour: [[3, 200], [10.5, 200]] }, targets: band,
+  });
+  assert.deepEqual(rows.map(row => [row.kind, row.start, row.inBand]), [['no-words', 2, null], ['phrase', 10, 1], ['no-words', 20, null]]);
+});
+
+test('the words come from the transcript, or from the timeline when the transcript has none', () => {
+  const aligned = [seg('aligned', 0, 1)];
+  assert.deepEqual(reportWords({ transcript: { ...take, segments: [seg('own', 0, 1)] }, timeline: { word_segments: aligned } }), [seg('own', 0, 1)]);
+  assert.deepEqual(reportWords({ transcript: { ...take, segments: [] }, timeline: { word_segments: aligned } }), aligned);
+  assert.deepEqual(reportWords({}), []);
+});
+
+test('the caption counts phrases and wordless parts and names bold words only when a word sat outside', () => {
+  const phrase = (outside: boolean | null, changed = false) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside, changed, unsure: false }] });
+  const silent = { kind: 'no-words' as const, start: 2, end: 3, inBand: null, words: [] };
+  assert.equal(transcriptCaption([phrase(false)]), '1 phrase.');
+  assert.equal(transcriptCaption([phrase(false), phrase(true), silent, silent]), '2 phrases, plus 2 parts with no words. Bold words sat mostly outside your band.');
+  assert.equal(transcriptCaption([silent]), '1 part with no words.');
+  assert.equal(transcriptCaption([phrase(null), silent]), '1 phrase, plus 1 part with no words.');
+  assert.equal(transcriptCaption([phrase(true, true), phrase(false, true), phrase(false)]),
+    '3 phrases. You edited 2. Bold words sat mostly outside your band.');
+});
+
+test('a word Whisper gave under 0.5 probability reads as unsure, unless the person changed it or the probability is unknown', () => {
+  const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
+  const words = rowWords(report, [
+    { text: 'moon', start: 0, end: 1, probability: 0.31 },
+    { text: 'sure', start: 1, end: 2, probability: 0.5 },
+    { text: 'fixed', start: 2, end: 3, probability: 0.2, changed: true },
+    { text: 'unknown', start: 3, end: 4 },
+    { text: 'null', start: 4, end: 5, probability: null },
+  ]);
+  assert.deepEqual(words.map(word => [word.text, word.unsure]),
+    [['moon', true], ['sure', false], ['fixed', false], ['unknown', false], ['null', false]]);
+  const phrase = (unsure: boolean) => ({ kind: 'phrase' as const, start: 0, end: 1, inBand: 1, words: [{ text: 'w', start: 0, end: 1, outside: true, changed: false, unsure }] });
+  assert.equal(transcriptCaption([phrase(false)]), '1 phrase. Bold words sat mostly outside your band.');
+  assert.equal(transcriptCaption([phrase(false), phrase(true)]),
+    '2 phrases. Bold words sat mostly outside your band. Wavy underlines mark words Whisper was unsure of.');
+});
+
+test('edited words take the place of the report\'s, and a wordless stretch they fill becomes their phrase', () => {
+  const report = {
+    transcript: { ...take, segments: [seg('Hi', 0, 0.5)], non_speech_spans: [{ start: 2, end: 4 }, { start: 6, end: 8 }] },
+    timeline: { pitch_contour: [] }, targets: {},
+  };
+  const rows = transcriptRows(report, [
+    { text: 'Hello', start: 0, end: 0.5, changed: true },
+    { text: 'la', start: 2, end: 3, changed: true },
+    { text: 'la', start: 3, end: 4, changed: true },
+  ]);
+  assert.deepEqual(rows.map(row => [row.kind, row.start, row.end, row.words.map(w => w.text), rowEdited(row)]), [
+    ['phrase', 0, 0.5, ['Hello'], true],
+    ['phrase', 2, 4, ['la', 'la'], true],
+    ['no-words', 6, 8, [], false],
+  ]);
+  // A phrase that only touches a wordless stretch leaves it standing.
+  assert.equal(transcriptRows(report, [seg('Hi', 1, 2)]).filter(row => row.kind === 'no-words').length, 2);
+});

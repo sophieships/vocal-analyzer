@@ -1,6 +1,6 @@
 """jsdom coverage for timeline-palette.ts' design-token colour resolution (#352).
 
-The pure hex/parse helpers are node-tested in test_timeline_js.py; the
+The pure hex/parse helpers are node-tested in test_timeline_palette_helpers_js.py; the
 getComputedStyle runtime path only runs in a real DOM, so it is exercised
 here under jsdom (like test_studio_static.py's gender-pill harness). Two
 behaviours the fallback-and-warn breadcrumb exists for are pinned:
@@ -66,7 +66,7 @@ const { bundleModule } = await import(
 
 const dom = new JSDOM(
   '<!doctype html><html><body></body></html>',
-  { url: 'http://localhost/#studio', runScripts: 'dangerously', pretendToBeVisual: true },
+  { url: 'http://localhost/#recordings', runScripts: 'dangerously', pretendToBeVisual: true },
 );
 const { window } = dom;
 

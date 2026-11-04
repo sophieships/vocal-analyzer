@@ -138,14 +138,7 @@ async function run(scenario) {
     await runStep(window, step);
     if (step.snap) snaps[step.snap] = snapshot(window.document, window, server);
   }
-  const home = window.document.getElementById("home-view");
-  return {
-    ...snaps,
-    end: snapshot(window.document, window, server),
-    homeFirstVisit: [...home.querySelectorAll("h1, h2, p")].map(text).filter((line) => line && (
-      line.startsWith("Start with one short recording") || line.startsWith("No bands yet"))),
-    errors,
-  };
+  return { ...snaps, end: snapshot(window.document, window, server), errors };
 }
 
 const PICK_FEMININE = [{ radio: "Feminine reference", snap: "chosen" }];
@@ -153,7 +146,7 @@ const TO_STEP_4 = [...PICK_FEMININE, { press: "Continue", snap: "step2" }, { pre
   { press: "Continue", snap: "step4" }];
 
 const SCENARIOS = {
-  walk_through: { steps: [...TO_STEP_4, { press: "Back", snap: "back" }, { press: "Continue" }, { press: "Go to Home instead" }] },
+  walk_through: { steps: [...TO_STEP_4, { press: "Back", snap: "back" }, { press: "Continue" }, { press: "Go to Practice instead" }] },
   skip_on_step_1: { steps: [{ press: "Skip setup" }] },
   skip_on_step_2: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Skip setup" }] },
   skip_on_step_3: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Skip setup" }] },

@@ -1,7 +1,7 @@
 // Preferences saved while Home and Studio had saved layouts, read back from the device and from a backup.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { rewriteArchive, saved, setup } from './browser-store-fixture';
+import { rewriteArchive, saved, setup, restoredRecordings } from './browser-store-fixture';
 import { request, transaction } from '../../web/app/storage/database';
 
 test('preferences saved with Home and Studio layouts read and save without them', async () => {
@@ -21,7 +21,7 @@ test('a backup whose preferences carry Home and Studio layouts imports its other
     manifest.preferences.layout = { home: [{ id: 'hero', type: 'hero' }], studio: [{ id: 'transcript', type: 'transcript' }], practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] };
   });
   const target = await setup();
-  assert.deepEqual(await target.store.importArchive(archive), { imported: 1, skipped: 0 });
+  assert.deepEqual(await restoredRecordings(target.store, archive), { added: 1, skipped: 0 });
   assert.deepEqual((await target.store.getPreferences()).value.layout, { practice: [{ id: 'ring', type: 'ring', fields: ['formant_dispersion'] }] });
   source.store.close(); target.store.close();
 });

@@ -28,19 +28,19 @@ test('upload, a Practice take, backup export and reload request only static file
   const sockets = [];
   page.on('websocket', socket => sockets.push(socket.url()));
   try {
-    await page.goto(`${server.url}/#studio`);
+    await page.goto(`${server.url}/#recordings`);
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
 
     // Upload: the fixture runtime has no Pyodide, so the analysis fails and the recording is
     // kept as a "Couldn't finish" row.
     await page.locator('#file-input').setInputFiles({ ...silentWav(), name: 'audit-upload.wav' });
     await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
-    const library = page.getByRole('region', { name: 'Library' });
+    const library = page.getByRole('region', { name: 'Recordings' });
     await expect(library.getByText("Couldn't finish")).toBeVisible({ timeout: 60_000 });
 
     // Recording: a Practice take from the fake microphone, kept in the browser store on Stop.
     await startPracticeTake(page);
-    await expect(page.getByText('Listening…')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
     await page.getByRole('button', { name: 'Stop', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
@@ -55,7 +55,7 @@ test('upload, a Practice take, backup export and reload request only static file
     expect((await readFile(backup)).length).toBeGreaterThan(32_044);
 
     // Reload: the uploaded recording is still listed.
-    await page.evaluate(() => { location.hash = '#studio'; });
+    await page.evaluate(() => { location.hash = '#recordings'; });
     await page.reload();
     await expect(library.getByRole('button', { name: 'Try again audit-upload' })).toBeVisible();
   } finally {

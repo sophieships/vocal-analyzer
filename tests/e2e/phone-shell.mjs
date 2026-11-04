@@ -4,9 +4,9 @@
 import { expect } from '@playwright/test';
 
 // The phone shell in a header state: at rest, the header (wordmark and theme toggle) and the tab
-// bar; on a Studio reading, Back to the library in the wordmark's place; while a Practice take
-// runs, the header's feedback chip alone, with the transport in the tab bar's place; in the recap,
-// the header at rest with the recap's action bar in the tab bar's place.
+// bar; on a reading, Back to Recordings in the wordmark's place; while a Practice take runs, the
+// header's feedback chip alone, with the transport in the tab bar's place; in the recap, the
+// header at rest with the recap's action bar in the tab bar's place.
 const shellHeader = page => page.locator('body > header.va-header');
 export const shell = (page, state = 'rest') => {
   const header = shellHeader(page);
@@ -15,15 +15,14 @@ export const shell = (page, state = 'rest') => {
   if (state === 'running') return [['header feedback chip', header.getByRole('button', { name: /^Feedback: / })]];
   const top = [
     state === 'back'
-      ? ['header Back', header.getByRole('button', { name: 'Back to Library', exact: true })]
+      ? ['header Back', header.getByRole('button', { name: 'Back to Recordings', exact: true })]
       : ['header wordmark', header.getByRole('link', { name: 'Vocal Analyzer', exact: true })],
     theme,
   ];
   if (state === 'recap') return top;
   return [
     ...top,
-    ...['Home', 'Studio', 'Settings'].map(name => [`${name} tab`, tabs.getByRole('link', { name, exact: true })]),
-    ['action circle', tabs.getByRole('button', { name: /^(Practice|Start)$/ })],
+    ...['Practice', 'Recordings', 'Progress', 'Settings'].map(name => [`${name} tab`, tabs.getByRole('link', { name, exact: true })]),
   ];
 };
 

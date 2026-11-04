@@ -7,7 +7,7 @@ const LEGACY_GOAL_PROFILE = 'feminine_reference';
 /**
  * Decides, once, which profile a person who never chose a goal starts on, as the server's
  * `settle_unchosen_goal_profile` does. Feminine was the old unchosen default, so someone with
- * saved recordings or practice keeps it, marked `legacy_default` so Home asks them to choose.
+ * saved recordings or practice keeps it, marked `legacy_default` so Recordings asks them to choose.
  * Someone with none starts on tracking only, marked `tracking_default` so their first recording
  * does not make them legacy on the next read. A config saved before `goal_profile_chosen`
  * existed keeps legacy provenance when it holds the old feminine default. `unchosen` is the

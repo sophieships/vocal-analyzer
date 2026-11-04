@@ -3,17 +3,18 @@ import type { Contracts, ErrorInfo } from '../application/contracts';
 import { openOpfsBlobs, storageError } from './blobs';
 import type { BlobRepository } from './blobs';
 import { jobRows, openDatabase, request, transaction } from './database';
-import { applyPreferencesPatch, validatePreferences, validatePreferencesPatch } from './preferences';
+import { getPreferences, patchPreferences } from './preference-rows';
 import { isCurrentSummary, missing, summaryOf, validateProvenance } from './types';
 import { repairSummaries, summaryFor } from './session-summaries';
 import { putSetting, updateSetting } from './settings';
 import type { AnalysisProvenance, BrowserStore as StoreMembers, ModelArtifact, PreferencesSnapshot, Staging, StoreChange, StoreName, StoredJob, StoredSession, StoredSessionSummary } from './types';
 import { validateJson } from './archive-format';
-import { exportArchive, importArchive } from './interchange';
+import { exportArchive } from './interchange';
 import { createPracticeRecord, deletePracticeRecord, listPracticeRecords } from './practice-records';
 import { deleteModel, getModel, putModel } from './models';
 import { holdLock } from '../shared/web-locks';
-import { deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES } from './session-delete';
+import { carriedFields, deleteSessionRows, replaceRerunSource, SESSION_DELETE_STORES, type EditConsumer } from './session-delete';
+import { putEditedTranscript } from './edited-transcripts';
 
 export interface StoreOptions {
   name?: string;
@@ -24,7 +25,6 @@ export interface StoreOptions {
   locks?: LockManager | null;
   now?: () => number;
 }
-const defaults = (): PreferencesSnapshot => ({ revision: 0, value: { schema_version: 2 } });
 
 export async function openBrowserStore(options: StoreOptions = {}): Promise<BrowserStore> {
   const factory = options.indexedDB ?? globalThis.indexedDB;
@@ -216,7 +216,8 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
   }
-  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null): Promise<boolean> {
+  /** `consumer` names this job as the analysis that ran with the edited words of the session it re-ran. */
+  async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null, consumer?: EditConsumer): Promise<boolean> {
     session = structuredClone(validate('Session', session));
     let source: string | undefined;
     const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
@@ -228,9 +229,8 @@ export class BrowserStore implements StoreMembers {
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
       const replaced = await replaceRerunSource(tx, row.provenance.rerun_of, this.now());
       source = replaced?.session.id;
-      const recordId = row.job.input?.record_id ?? replaced?.recordId;
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
-        ...(typeof recordId === 'string' ? { recordId } : {}) } satisfies StoredSession, session.id));
+        ...carriedFields(row.job.input?.record_id, replaced, consumer) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;
@@ -306,6 +306,7 @@ export class BrowserStore implements StoreMembers {
     return row;
   }
   async getSession(id: string): Promise<Contracts['Session']> { return (await this.getSessionRecord(id)).session; }
+  putEditedTranscript(id: string, edited: Contracts['EditedTranscript']): Promise<void> { return putEditedTranscript(this, id, edited); }
   async sessionAudio(id: string): Promise<Blob> {
     const row = await this.getSessionRecord(id);
     if (!row.audioId) missing('Audio', id);
@@ -320,25 +321,8 @@ export class BrowserStore implements StoreMembers {
     this.changed({ kind: 'sessions', id }); this.changed({ kind: 'jobs' });
     await this.collectGarbage();
   }
-  async getPreferences(): Promise<PreferencesSnapshot> {
-    const snapshot = await this.read<PreferencesSnapshot>('preferences', 'current') ?? defaults();
-    return { ...snapshot, value: validatePreferences(snapshot.value) };
-  }
-  async patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> {
-    validatePreferencesPatch(patch);
-    validateJson(patch);
-    const result = await transaction(this.database, ['preferences'], 'readwrite', async tx => {
-      const prefs = tx.objectStore('preferences');
-      const snapshot: PreferencesSnapshot = await request(prefs.get('current')) ?? defaults();
-      if (snapshot.revision !== expectedRevision) throw new ApplicationError('PREFERENCES_CONFLICT', 'Preferences changed in another tab. Reload them before saving.', 409, { revision: snapshot.revision });
-      const value = validatePreferences(applyPreferencesPatch(snapshot.value, patch));
-      const next = { revision: snapshot.revision + 1, value };
-      await request(prefs.put(next, 'current'));
-      return next;
-    });
-    this.changed({ kind: 'preferences' });
-    return result;
-  }
+  getPreferences(): Promise<PreferencesSnapshot> { return getPreferences(this); }
+  patchPreferences(patch: Contracts['PreferencesPatch'], expectedRevision: number): Promise<PreferencesSnapshot> { return patchPreferences(this, patch, expectedRevision); }
   createPracticeRecord(record: Contracts['PracticeRecord']): Promise<Contracts['PracticeRecord']> { return createPracticeRecord(this, record); }
   listPracticeRecords(): Promise<Contracts['PracticeRecord'][]> { return listPracticeRecords(this); }
   deletePracticeRecord(id: string): Promise<void> { return deletePracticeRecord(this, id); }
@@ -412,7 +396,4 @@ export class BrowserStore implements StoreMembers {
     await this.collectGarbage();
   }
   exportArchive(sessionIds?: string[]): Promise<Blob> { return exportArchive(this, sessionIds); }
-  importArchive(blob: Blob, options: { duplicates?: 'error' | 'skip' } = {}): Promise<{ imported: number; skipped: number }> {
-    return importArchive(this, blob, options);
-  }
 }

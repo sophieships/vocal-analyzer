@@ -68,7 +68,7 @@ async function runStep(window, step, faults) {
 async function render(scenario) {
   const dom = new JSDOM(
     '<!doctype html><html><body><div id="settings-view"></div></body></html>',
-    { url: 'http://localhost/#home', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#practice', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   const configDoc = {
@@ -92,7 +92,7 @@ async function render(scenario) {
   window.eval(bundle);
   const configUpdates = [];
   const deviceLog = {
-    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], preferenceReads: 0,
+    usageRequests: [], removedPackages: [], removedFiles: [], imported: [], undone: [], preferenceReads: 0,
     preferencePatches: [], referenceCalls: [],
   };
   window.fixture.installApplication(
@@ -100,8 +100,10 @@ async function render(scenario) {
   let device = null;
   let openStore = null;
   if (scenario.device) {
-    device = fakeDevice(window, scenario.device, deviceLog, () => {
-      localPrefs.display = { ...localPrefs.display, resonance_unit: 'vtl_cm' };
+    device = fakeDevice(window, scenario.device, deviceLog, (unit) => {
+      const was = localPrefs.display.resonance_unit;
+      localPrefs.display = { ...localPrefs.display, resonance_unit: unit };
+      return was;
     });
     device.packages.owner = device;
     if (scenario.device.opens_late) {

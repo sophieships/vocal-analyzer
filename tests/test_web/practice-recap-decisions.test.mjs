@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { IDBObjectStore, IDBKeyRange } from 'fake-indexeddb';
 import { openTakeLog } from '../../web/app/storage/takes.ts';
 import { context } from './take-context-fixture.ts';
@@ -158,7 +157,7 @@ test('a Save refused because the take was deleted closes Save, deletes its analy
   assert.equal(await storedTake(c.window, id), undefined);
 });
 
-test('each failed Discard is announced under the recap buttons and focus returns to Discard', async t => {
+test('each failed Discard is announced once at the end of the recap and focus returns to Discard', async t => {
   const c = await boot(t); await c.activate(); await c.start(); await c.stop('held');
   const writer = c.clients.at(-1).options.take, remove = writer.remove.bind(writer);
   writer.remove = async () => { throw new c.window.Error('The browser storage is locked.'); };
@@ -174,7 +173,8 @@ test('each failed Discard is announced under the recap buttons and focus returns
   }
   assert.deepEqual(alerts(), ["Couldn't discard — The browser storage is locked.", "Couldn't discard — The browser storage is locked."]);
   assert.deepEqual(shownAtFocus, [false, false]);
-  assert.equal([...c.hooks.ui.summaryActions.parentElement.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
+  assert.equal(c.hooks.ui.recapPanel.lastElementChild, c.hooks.ui.saveError);
+  assert.equal([...c.hooks.ui.recapPanel.children].filter(n => n.getAttribute('role') === 'alert').length, 1);
   assert.notEqual(c.hooks.state.lastSummary, null);
   writer.remove = remove;
   await c.discard();
@@ -229,53 +229,4 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   await c.click(review);
   assert.equal(c.hooks.ui.recapPanel.style.display, '');
   await c.discard();
-});
-
-test('a committed practice deletion on Home also removes that record\'s unsaved take from the take log', async t => {
-  const c = await boot(t);
-  const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
-  Object.assign(c.bodies, fixture.fetch);
-  Object.assign(globalThis, {IDBKeyRange});
-  const log = await openTakeLog({indexedDB: c.window.indexedDB, locks: null});
-  const writer = await log.open({...context(), record_id: 'p-linked'}, {sampleRate: 8000, maxSamples: 80000, settings: {}, label: null}, assert.fail);
-  writer.append(new ArrayBuffer(16000)); await writer.close(); log.close();
-  assert.equal((await storedTake(c.window, 'p-linked')).owner, 'practice');
-  // The undo bar's 8 s deadline is captured so the test commits it by hand.
-  const deadlines = [], timeout = c.window.setTimeout;
-  t.mock.method(c.window, 'setTimeout', function (callback, delay, ...args) {
-    if (delay === 8000) { deadlines.push(callback); return 0; }
-    return timeout.call(this, callback, delay, ...args);
-  });
-  c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
-  c.M.application.deleteSession = async id => { c.deletes.push(id); };
-  c.M.home.activate(); await drain();
-  await c.click(c.window.document.querySelector('button[aria-label="More actions for Linked humming"]'));
-  await c.click(c.window.document.querySelector('[role="dialog"] .va-menu-item'));
-  await drain();
-  // Hidden but not sent: the take stays until the delete is committed.
-  assert.deepEqual(c.deletes, []);
-  assert.equal((await storedTake(c.window, 'p-linked')).owner, 'practice');
-  assert.equal(deadlines.length, 1);
-  deadlines.forEach(callback => callback()); await drain();
-  assert.deepEqual(c.deletes, ['p-linked', 's-linked']);
-  assert.equal(await storedTake(c.window, 'p-linked'), undefined);
-});
-
-test('undoing a practice deletion keeps the row and sends no create or delete calls', async t => {
-  const c = await boot(t);
-  const fixture = JSON.parse(readFileSync(new URL('../fixtures/web/home_practice/home_delete_practice_linked.json', import.meta.url)));
-  Object.assign(c.bodies, fixture.fetch);
-  c.M.application.deletePracticeRecord = async id => { c.deletes.push(id); };
-  c.M.home.activate(); await drain();
-  const row = () => c.window.document.querySelector('button[aria-label="More actions for Linked humming"]');
-  assert.ok(row());
-  await c.click(row());
-  await c.click(c.window.document.querySelector('[role="dialog"] .va-menu-item'));
-  assert.equal(row(), null);
-  const undo = c.window.document.querySelector('.va-undo:not([hidden]) button');
-  assert.equal(undo.textContent, 'Undo');
-  await c.click(undo);
-  assert.ok(row());
-  assert.equal(c.creates.length, 0);
-  assert.equal(c.deletes.length, 0);
 });

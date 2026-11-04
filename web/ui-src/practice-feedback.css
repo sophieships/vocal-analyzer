@@ -46,10 +46,15 @@
   .va-practice[data-fb="blind"] :is(.gauge-zone, .cue-card) {
     display: none !important;
   }
+  /* The Blind block sits centred in the stage at up to 560 px; from 640 px the panel centres it
+     in the height the gauges take (practice-layout.css), on a phone it starts at the top. */
   .va-blind {
     display: none;
     flex-direction: column;
     gap: 0.75rem;
+    width: 100%;
+    max-width: 35rem;
+    margin-inline: auto;
     padding-block: 1.5rem;
   }
   .va-practice[data-fb="blind"] .va-blind {

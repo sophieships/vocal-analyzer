@@ -1,6 +1,6 @@
 /*
  * Where a value sits against a target band, and the words for it. Every
- * surface that states band status (Studio, Home, Practice) classifies through
+ * surface that states band status (Recordings, Progress, Practice) classifies through
  * bandStatus and words the result through bandStatusText, so the states and
  * the wording are the same everywhere. The rule and its numbers are in
  * docs/design/near-margin.md; margins and tolerances come from the analyzer
@@ -127,6 +127,6 @@ export function bandStatusText(status: BandStatus, unit: string, approx?: boolea
 }
 
 /** Where a value sat against the band, without a distance: "inside your band", "under your band". */
-export function bandSideText(side: BandSide | null) {
+function bandSideText(side: BandSide | null) {
   return side ? side + " your band" : "inside your band";
 }

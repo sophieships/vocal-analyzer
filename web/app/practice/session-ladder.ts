@@ -42,11 +42,11 @@ export function railLocked(state: PracticeState) {
 
 // Free practice HAS scoring (the target-band tallies run on every take) — what
 // it lacks is a script and an exercise contour to chase.
-export var FREE_PRACTICE_COPY = "Speak naturally inside your target band — no script, no set exercise.";
+export var FREE_PRACTICE_COPY = "Speak naturally inside your band. No script, no set exercise.";
 // What Blind asks the ear to notice when the exercise gives no focus of its own.
 export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 
-// Keep the rail's exercise block in step with the transport select.
+// Keep the picker's title and caption in step with the transport select.
 export function updateExerciseInfo(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!ui.exerciseTitle) return;
@@ -138,14 +138,14 @@ export function renderSessionPlan(state: PracticeState, ui: PracticeUI) {
     ui.sessionEntryBtn.disabled = railLocked(state);
     ui.sessionEntryBtn.textContent = doneCount === 0 ? "Today's session is ready: " + v.title
       : "Today's session: " + v.title + ", " + (doneCount >= v.stages.length ? "all " + v.stages.length : doneCount + " of " + v.stages.length) + " done";
-    ui.sessionContext.style.display = "none";
+    ui.sessionContext.hidden = true;
     return;
   }
   renderSessionHeader(state, ui);
   // The plan's story (title, this stage's place, the server's rationale, and
   // — once every rung is done — the terminal state, which used to be silent)
-  // reads in the sidebar next to the exercise copy.
-  ui.sessionContext.style.display = "";
+  // reads under the stage.
+  ui.sessionContext.hidden = false;
   ui.sessionContext.textContent = v.complete
     ? SESSION_COMPLETE_COPY
     : (v.title ? v.title + " — " : "") + (v.rationale || "");

@@ -1,23 +1,27 @@
 /*
- * The top of a Studio reading at #studio/<id> (STUDIO.md, Reading): the title row, the headline
- * about every banded metric, the provenance of the bands with Edit bands, the three hero
- * band-scales with their Explain controls and the recording-quality notes. On phones the header shows Back to the library with the recording's name. The headline
- * and the status phrases come from the same code as Home's (home-logic.ts, home-channels.ts).
+ * The top of a Studio reading at #recordings/<id> (STUDIO.md, Reading): the head with the name,
+ * the date and the length and the actions All measurements and Re-analyze, the headline about
+ * every banded metric, the provenance of the bands with Edit bands, the three hero band-scales
+ * with their Explain controls and the recording-quality notes. On a phone the header shows Back
+ * to Recordings alone, the name stays the page's title and the actions sit at the end of the
+ * page. The
+ * headline and the status phrases come from the same code as Compare's (metric-words.ts,
+ * metric-channels.ts).
  */
-import { openActionSheet } from '../components/action-sheet';
 import { bandScale } from '../components/band-scale';
-import { iconButton } from '../components/button';
+import { button } from '../components/button';
+import { icon } from '../components/icons';
 import { explainControl } from '../components/explain-control';
 import { openExplainSheet } from '../components/explain-sheet';
 import type { HeaderBack } from '../components/header';
-import { CHANNEL_DISPLAY, channelRead } from '../home-channels';
-import * as HL from '../home-logic';
+import { CHANNEL_DISPLAY, channelRead } from '../metric-channels';
+import * as HL from '../metric-words';
 import * as SL from '../settings-logic';
 import { el } from '../shared/dom-helpers';
 import { evidence } from '../application/catalog.json';
 import type { AnalysisReport, DocsLinks } from '../application/generated';
 import * as F from '../recordings-format';
-import { rowCaption } from './studio-library-logic';
+import { captionPieces } from './studio-library-logic';
 import { metricValue } from './metric-value';
 import { parseRoute } from './routes';
 import * as L from './studio-logic';
@@ -29,11 +33,9 @@ export interface ReadingHandlers {
   /** The phone header's Back state (shell.setBack), or null to leave it. */
   header(config: HeaderBack | null): void;
   back(): void;
-  upload(): void;
-  remove(): void;
   reanalyze(): void;
-  /** Whether Re-analyze can run: it needs the recording's audio. */
-  canReanalyze(): boolean;
+  /** All measurements: brings the "Everything measured" card into view. */
+  measurements(): void;
 }
 export interface ReadingInput {
   result: StudioReport;
@@ -50,16 +52,18 @@ export function recordingOf(data: {
   label?: string | null; filename?: string | null; timestamp?: string; duration_seconds?: number | null; result?: AnalysisReport | null;
 }): Recording {
   const when = { timestamp: data.timestamp, duration_seconds: metricValue(data.result, 'duration_seconds') ?? data.duration_seconds };
-  return { name: F.displayName(data), ...F.recordingWhen(when), caption: rowCaption(when, false) };
+  return { name: F.displayName(data), ...F.recordingWhen(when), caption: captionPieces(when, false).join(', ') };
 }
 
 let handlers: ReadingHandlers | null = null;
 let backConfig: HeaderBack | null = null;
-let shown: Recording | null = null;
+// Re-analyze needs the recording's audio; until the audio loads both buttons stay disabled.
+let reanalyzeEnabled = false;
+const reanalyzeButtons: HTMLButtonElement[] = [];
 
 function onReading() {
   const route = parseRoute();
-  return route.route === 'studio' && route.arg !== null;
+  return route.route === 'recordings' && route.arg !== null;
 }
 
 // The header shows Back only while a reading is the page; another route takes the header back.
@@ -115,66 +119,73 @@ function qualityNotes(metrics: Metric[]) {
   ] }) : null;
 }
 
-// Name, date and length as three pieces: "Harbour reading · 15 Oct · 0:24". Phones hide the name,
-// which the header carries, and its separator.
-function titleRow(recording: Recording | null) {
+// The head: the name, then the date and the length as two pieces ("Free practice", "28 Oct",
+// "5:40"), and the actions; a phone puts the pieces under the name and the actions at the end.
+function head(recording: Recording | null) {
   if (!recording) return null;
   const when = [recording.date && el('span', { class: 'va-reading__date', text: recording.date }),
     recording.length && el('span', { class: 'va-reading__length', text: recording.length })].filter(Boolean) as HTMLElement[];
-  return el('h1', { class: 'va-reading__title', children: [
-    el('span', { class: 'va-reading__name', text: recording.name }),
-    when.length ? el('span', { class: 'va-reading__sep', text: ' · ' }) : null,
-    when.length ? el('span', { class: 'va-reading__when', children: when.flatMap((piece, i) => (i ? [document.createTextNode(' · '), piece] : [piece])) }) : null,
+  return el('div', { class: 'va-reading__head', children: [
+    el('h1', { class: 'va-reading__title', children: [
+      el('span', { class: 'va-reading__name', attrs: { id: 'reading-name' }, text: recording.name }),
+      when.length ? document.createTextNode(' ') : null,
+      when.length ? el('span', { class: 'va-reading__when', children: when.flatMap((piece, i) => (i ? [document.createTextNode(' '), piece] : [piece])) }) : null,
+    ] }),
+    actions(true),
   ] });
 }
 
-/**
- * The open recording's More menu. The phone header's adds Re-analyze while it can run, since the
- * phone's player strip has no Re-analyze button; the desktop Transport card shows that button.
- */
-export function openRecordingMenu(opener: HTMLElement, withReanalyze: boolean) {
-  const items: Parameters<typeof openActionSheet>[0]['items'] = [
-    { label: 'Delete recording', icon: 'trash-2', onSelect: () => handlers?.remove() }];
-  if (withReanalyze && handlers?.canReanalyze()) {
-    items.unshift({ label: 'Re-analyze', icon: 'rotate-ccw', onSelect: () => handlers?.reanalyze() });
-  }
-  openActionSheet({ title: shown?.name || 'Recording', caption: shown?.caption, opener, items });
+/** All measurements and Re-analyze: dense in the head from 640 px, full height at the end of a phone's page. */
+function actions(inHead: boolean) {
+  const reanalyze = button({ label: 'Re-analyze', kind: 'secondary', dense: inHead, disabled: !reanalyzeEnabled, onPress: () => handlers?.reanalyze() });
+  reanalyze.prepend(icon('rotate-ccw', 20));
+  if (inHead) reanalyze.id = 'reanalyze-btn';
+  reanalyzeButtons.push(reanalyze);
+  return el('div', { class: 'va-reading__actions', attrs: { 'data-place': inHead ? 'head' : 'end' }, children: [
+    button({ label: 'All measurements', kind: 'secondary', dense: inHead, onPress: () => handlers?.measurements() }),
+    reanalyze,
+  ] });
 }
 
+/** Enables or disables Re-analyze wherever the reading shows it. */
+export function setReanalyze(enabled: boolean) {
+  reanalyzeEnabled = enabled;
+  for (const node of reanalyzeButtons) node.disabled = !enabled;
+}
+export function canReanalyze() { return reanalyzeEnabled; }
+
 function setBack(recording: Recording | null) {
-  shown = recording;
-  const name = recording?.name || 'Recording';
-  backConfig = handlers ? { label: 'Library', title: name, onBack: handlers.back, actions: [
-    withPress(iconButton('upload', 'Add recording'), () => handlers?.upload()),
-    withPress(iconButton('ellipsis', 'More for ' + name), opener => openRecordingMenu(opener, true)),
-  ] } : null;
+  // The frames' phone header is Back alone; the page keeps the name.
+  backConfig = handlers ? { label: 'Recordings', title: '', onBack: handlers.back } : null;
   syncHeader();
 }
 
-function withPress(node: HTMLElement, onPress: (node: HTMLElement) => void) {
-  node.addEventListener('click', () => onPress(node));
-  return node;
-}
-
-/** Renders the top of the reading into `host`, replacing what was there. */
-export function renderReading(host: HTMLElement, input: ReadingInput) {
+/**
+ * Renders the top of the reading into `host` and the phone's end-of-page actions into `end`,
+ * replacing what was there.
+ */
+export function renderReading(host: HTMLElement, end: HTMLElement | null, input: ReadingInput) {
   const items = heroes(input);
   const reads = items.map(item => item.read);
   const headline = HL.headline(reads);
+  reanalyzeButtons.length = 0;
   host.replaceChildren(el('section', { class: 'va-reading', attrs: { 'data-block': 'reading' }, children: [
-    titleRow(input.recording),
+    head(input.recording),
     headline ? el('h2', { class: 'va-reading__headline', text: headline }) : null,
     provenance(reads.some(read => read.band)),
     el('div', { class: 'va-reading__heroes', children: items.map(item => item.node) }),
     qualityNotes((input.result.metrics || []).filter(Boolean)),
   ] }));
   host.classList.remove('hidden');
+  end?.replaceChildren(actions(false));
   setBack(input.recording);
 }
 
-export function clearReading(host: HTMLElement | null) {
+export function clearReading(host: HTMLElement | null, end: HTMLElement | null) {
   host?.replaceChildren();
   host?.classList.add('hidden');
+  end?.replaceChildren();
+  reanalyzeButtons.length = 0;
   backConfig = null;
   syncHeader();
 }

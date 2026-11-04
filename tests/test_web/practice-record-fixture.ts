@@ -16,7 +16,7 @@ export const unreadablePracticeDetails = [
   {name: 'too many segments', field: 'segment_scores', fields: {segment_scores: Array(9).fill(segment)}},
   {name: 'invalid percentage', field: 'segment_scores', fields: {segment_scores: [{...segment, percent_within: 500}]}},
 ];
-// Rejected by every write and by a backup import.
+// Rejected by every write and by a backup restore.
 export const malformedPracticeDetails = [
   {name: 'nonfinite offset', fields: {error_unit: 'cents', median_offset: NaN}},
   {name: 'negative spread', fields: {error_unit: 'hz', offset_iqr: -1}},

@@ -1,6 +1,6 @@
 /*
- * Practice's Idle controls above the gauge (S1, S5): the exercise picker (practice/transport-bar.ts)
- * and the target line (practice/target-line.ts). Imported by input.css into the same `components`
+ * Practice's Idle controls (S1, S5): the exercise picker (practice/transport-bar.ts) and the pitch
+ * gauge's band line (practice/band-line.ts). Imported by input.css into the same `components`
  * layer.
  */
 @layer components {
@@ -22,10 +22,44 @@
     gap: 0.5rem;
     min-height: 44px;
   }
+  @media (min-width: 640px) {
+    .va-exercise-picker {
+      max-width: 35rem;
+    }
+  }
+  .va-exercise-picker__text {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+  }
   .va-exercise-picker__title {
     font-size: 1.05rem;
     font-weight: 600;
     color: var(--chalk);
+  }
+  .va-exercise-picker__caption {
+    color: var(--text-2);
+    font-size: 0.875rem;
+  }
+  /* While a take runs the exercise cannot change: from 640 px the picker reads as a label, title
+     and caption with no card, no chevron and no session entry; phones hide it, since the Running
+     header carries the label. */
+  .va-practice[data-take] .va-exercise-picker {
+    padding: 0;
+    border-color: transparent;
+    background: none;
+  }
+  .va-practice[data-take] :is(.va-exercise-picker__main > svg, .va-exercise-picker > .va-btn, .va-exercise-picker > .va-caption) {
+    display: none;
+  }
+  .va-practice[data-take] .va-exercise-picker__select {
+    cursor: default;
+  }
+  @media (max-width: 639px) {
+    .va-practice[data-take] .va-exercise-picker {
+      display: none;
+    }
   }
   .va-exercise-picker__select {
     position: absolute;
@@ -42,38 +76,42 @@
   .va-exercise-picker[data-guided] .va-exercise-picker__main > svg {
     display: none;
   }
-  .va-target-line:not([hidden]) {
-    display: flex;
-    flex-direction: column;
-  }
-  .va-target-line__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-  }
-  .va-target-line__label {
-    color: var(--fog);
-    font-size: 0.85rem;
-  }
-  .va-target-line__value {
-    color: var(--metric-pitch-ink, var(--chalk));
-    font-size: 1.75rem;
-    line-height: 1.2;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .va-target-line__caption {
+  /* The pitch gauge's band line (practice/band-line.ts): "Your band 165–255 Hz Edit". Edit shows
+     at rest only. */
+  .va-band-line {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.75rem;
-    color: var(--fog);
-    font-size: 0.85rem;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+  .va-band-line__value {
+    color: var(--text-1);
+    font: 700 1.75rem / 1.2 var(--va-font-sans);
+    font-variant-numeric: tabular-nums;
+  }
+  .va-gauge:not([data-phase="idle"]) .va-band-line__edit {
+    display: none;
   }
   /* Edit is pressed over 44 px; the extra height is drawn outside the line's box. */
-  .va-target-line__caption .va-link {
+  .va-band-line__edit {
     display: inline-block;
     padding-block: max(0px, (44px - 1lh) / 2);
     margin-block: min(0px, (1lh - 44px) / 2);
+    font-weight: 600;
+  }
+  /* Armed from 640 px: the band line sits beside the dimmed placeholder, the name row gives way,
+     and the empty plot takes the row under them. */
+  @media (min-width: 640px) {
+    .va-gauge[data-metric="pitch"][data-phase="armed"] {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      column-gap: var(--space-6);
+    }
+    .va-gauge[data-metric="pitch"][data-phase="armed"] .lg-name {
+      display: none;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="armed"] .lg-plot {
+      grid-column: 1 / -1;
+    }
   }
 }

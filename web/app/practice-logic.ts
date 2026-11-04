@@ -225,20 +225,6 @@ export function tracePath(samples: (number | null)[], min: number, max: number, 
   }
   return parts.join(" ");
 }
-var RECENT_AVERAGE_WINDOW = 10;
-export function recentPercentAverage(records: { percent_in_target?: number | null; exercise?: string | null }[] | null, exerciseTitle?: string | null) {
-  var list = (records || []).filter(function (r) {
-    return r && typeof r.percent_in_target === "number" && isFinite(r.percent_in_target);
-  });
-  if (!list.length) return null;
-  var matched = exerciseTitle
-    ? list.filter(function (r) { return r.exercise === exerciseTitle; })
-    : [];
-  var use = (matched.length ? matched : list).slice(0, RECENT_AVERAGE_WINDOW);
-  var sum = 0;
-  use.forEach(function (r) { sum += r.percent_in_target!; });
-  return sum / use.length;
-}
 export function percentDelta(current: number | null, average: number | null) {
   if (average == null || current == null || isNaN(current)) return null;
   var delta = current - average;

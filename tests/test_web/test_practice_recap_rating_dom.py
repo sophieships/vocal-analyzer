@@ -1,7 +1,7 @@
 """DOM render tests for the Practice recap's ear-first rating.
 
-``tests/web_golden/home_render.mjs`` drives practice.ts finishSession for each scenario under
-``tests/fixtures/web/home_practice`` and serializes ``#practice-view``. These tests assert the
+``tests/web_golden/surface_render.mjs`` drives practice.ts finishSession for each scenario under
+``tests/fixtures/web/surfaces`` and serializes ``#practice-view``. These tests assert the
 listen-back player, the 1-5 rating and the numbers it keeps out of the page until the rating or
 Skip to the numbers shows them.
 """
@@ -12,9 +12,22 @@ import re
 
 import pytest
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.surface_harness import scenario_dom
 
-pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+pytestmark = pytest.mark.xdist_group(name="surface_dom")
+
+
+def _transport_actions(dom: str) -> list[tuple[str, str]]:
+    """Return the (kind, label) of each button in the transport's recap actions."""
+    transport = re.search(r'<div class="va-transport"[^>]*data-recap="".*', dom, re.S)
+    assert transport is not None, "the transport is not in its recap state"
+    actions = re.search(
+        r'class="[^"]*va-transport__actions"[^>]*>(.*?)</div>', transport.group(0), re.S
+    )
+    assert actions is not None, "the recap's actions are not in the transport"
+    return re.findall(
+        r'<button class="va-btn va-btn--(\w+)" type="button">([^<]*)</button>', actions.group(1)
+    )
 
 
 def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page(
@@ -22,23 +35,19 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
 ) -> None:
     """The recap leads with the ear: a listen-back player for the held take,
     a 1-5 rating, and none of the take's numbers in the page until the rating
-    or "Skip to the numbers" shows them.
+    or "Skip to the numbers" shows them. Discard and Save sit in the transport.
 
-    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records
-    averaging 70 % in the band; the take reads 100 % in the band, so once shown
-    the comparison reports the gain of 30 points."""
+    The scenario seeds a held take (heldJobId) and two prior Pitch Glide records,
+    the newer at a 150 Hz median under the 165-255 Hz band; the take's median is
+    inside it, so once shown the comparison says it moved into the band."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_earfirst.json")
     recap = re.search(r'<section[^>]*data-block="summary".*?</section>', dom, re.S)
     assert recap is not None, "recap block missing"
     recap_html = recap.group(0)
     assert '<p class="va-recap__take">Pitch Glide take, 0:45</p>' in recap_html
-    assert '<h2 class="va-section">Listen back first</h2>' in recap_html
-    assert '<p class="va-caption">Hear it before you see anything about it.</p>' in recap_html
     assert '<audio preload="none" src="/api/v1/jobs/held-abc123/audio"></audio>' in recap_html
     assert 'aria-label="Play the take"' in recap_html
-    assert "Your ear goes first. The numbers follow once you&#39;ve rated." in recap_html or (
-        "Your ear goes first. The numbers follow once you've rated." in recap_html
-    )
+    assert "Your ear goes first. The numbers follow once you've rated." in recap_html
     assert re.search(
         r'<button class="va-btn va-btn--quiet" type="button">Skip to the numbers</button>',
         recap_html,
@@ -49,20 +58,22 @@ def test_practice_recap_is_ear_first_with_listen_back_and_no_numbers_in_the_page
     )
     assert "va-stat" not in recap_html and "va-delta" not in recap_html
     # Discard and Save are both Secondary until the rating; Play is the only filled control.
-    assert re.findall(
-        r'<button class="va-btn va-btn--(\w+)" type="button">(Discard|Save and analyze)</button>',
-        recap_html,
-    ) == [
+    assert _transport_actions(dom) == [
         ("secondary", "Discard"),
         ("secondary", "Save and analyze"),
     ]
-    # Skip to the numbers shows them, with the comparison (100 % against a 70 % average = +30).
+    # Skip to the numbers shows them, with the comparison against the 150 Hz take.
     revealed = scenario_dom(rendered_scenarios, "practice_recap_earfirst_revealed.json")
-    assert "<span>30 points more time in your band than your recent 70 %</span>" in revealed
-    assert '<p class="va-recap__ear-text" tabindex="-1">You skipped the rating.</p>' in revealed
-    assert (
-        '<button class="va-btn va-btn--primary" type="button">Save and analyze</button>' in revealed
+    assert re.search(
+        r'<p class="va-delta va-delta--inside">\s*<span aria-hidden="true" '
+        r'class="va-delta__glyph"></span>\s*<span>Into your band since last time</span>',
+        revealed,
     )
+    assert "Skip to the numbers" not in revealed
+    assert _transport_actions(revealed) == [
+        ("secondary", "Discard"),
+        ("primary", "Save and analyze"),
+    ]
 
 
 def test_practice_rating_is_one_named_radio_group(

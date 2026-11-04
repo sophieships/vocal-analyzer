@@ -2,12 +2,12 @@ import {applicationMode} from './application/bootstrap';
 import type {Contracts} from './application/contracts';
 import type {SessionSummary} from './application/generated';
 import {bandReading} from './band-status';
-import type {ActionItem} from './components/action-sheet';
 import {bandScale} from './components/band-scale';
 import {button} from './components/button';
 import {chip} from './components/chip';
-import {listRow, rowMore, rowProgress, rowText} from './components/list-row';
-import {CHANNEL_DISPLAY} from './home-channels';
+import {icon} from './components/icons';
+import {listRow, rowDelete, rowProgress, rowText} from './components/list-row';
+import {CHANNEL_DISPLAY} from './metric-channels';
 import * as J from './job-rows';
 import * as F from './recordings-format';
 import {el} from './shared/dom-helpers';
@@ -15,24 +15,30 @@ import * as L from './studio/studio-library-logic';
 import {uploadQueue, type UploadEntry} from './upload-queue';
 
 /*
- * The recording rows Home and the Studio library share (DESIGN-COMPONENTS.md §5, List row;
- * SYSTEM-STATES.md §2): a saved recording with its inline pitch scale, the page's own uploads
- * (Uploading, Queued, Analyzing with its bar and Cancel) and failed analyses (Couldn't finish with
- * Try again, Not analyzed with Analyze). Labels, filenames and reasons are user or server text.
+ * The Recordings library's rows (RECORDINGS-COMPONENTS.md, Recording row;
+ * SYSTEM-STATES.md §2): a saved recording with its inline pitch scale and its trash, the same row
+ * as a checkbox in Select mode, an entry an older version saved with Re-analyze, the page's own
+ * uploads (Uploading, Queued, Analyzing with its bar and Cancel) and failed analyses (Couldn't
+ * finish with Try again, Not analyzed with Analyze). Labels, filenames and reasons are user or
+ * server text.
  */
 
 /** What the rows read from their list and the actions they report. */
 export interface RowContext {
-  picking: boolean;
-  picks: string[];
-  practice: Record<string, boolean>;
+  /** Select mode: recordings are checkboxes, the trash is away. */
+  selecting: boolean;
+  selected: ReadonlySet<string>;
+  /** Recordings whose caption carries the time of day, because another shares their day. */
+  withTime: ReadonlySet<string>;
   targets: NonNullable<Contracts['SessionList']['targets']>;
   nearMargins: NonNullable<Contracts['SessionList']['near_margins']>;
   busy: Record<string, boolean>;
   onSelect?: (id: string) => void;
-  onPick(id: string): void;
-  onDelete?: (id: string, options?: {errored: boolean}) => void;
+  onToggle(id: string): void;
+  /** Opens the delete prompt for a recording or a failed analysis. */
+  onDelete(id: string, options: {errored: boolean}): void;
   onRetry?: (id: string) => void;
+  onReanalyze?: (id: string) => void;
   onCancel?: (id: string) => void;
 }
 
@@ -43,18 +49,18 @@ const PITCH = CHANNEL_DISPLAY.f0;
  * needs its server, and the only reachability signal the app has is the browser's connection, the
  * one the header's Offline chip shows.
  */
-export function deletesReachable() {
+function deletesReachable() {
   return applicationMode !== 'http' || window.navigator.onLine !== false;
 }
 
-/** The ⋯ menu's delete item: disabled with "needs the server" while a delete cannot be sent. */
-export function deleteItem(label: string, onSelect: () => void): ActionItem {
-  return {label, icon: 'trash-2', onSelect, unavailable: deletesReachable() ? undefined : 'needs the server'};
+/** The row's trash, disabled with "Needs the server" while a delete cannot be sent. */
+function trash(name: string, onPress: () => void) {
+  return rowDelete(name, onPress, deletesReachable() ? undefined : 'Needs the server');
 }
 
 // The median pitch in its status ink over an inline band-scale; the scale's own head is hidden
 // in rows, so the status phrase is read out after the number.
-export function pitchValue(value: number | null | undefined, targets: RowContext['targets'], nearMargins: RowContext['nearMargins']) {
+function pitchValue(value: number | null | undefined, targets: RowContext['targets'], nearMargins: RowContext['nearMargins']) {
   if (value == null || !isFinite(value)) return null;
   const served = targets.pitch;
   const band = served ? {low: served.low, high: served.high} : null;
@@ -68,19 +74,28 @@ export function pitchValue(value: number | null | undefined, targets: RowContext
 
 export function sessionRow(session: SessionSummary, ctx: RowContext) {
   const name = F.displayName(session);
-  const caption = L.rowCaption(session, !!ctx.practice[session.id]);
-  const pick = ctx.picks.indexOf(session.id);
+  const older = session.has_analysis === false;
+  const checked = ctx.selected.has(session.id);
   const main = el('button', {
     class: 'va-row__main',
-    attrs: ctx.picking ? {type: 'button', 'aria-pressed': String(pick >= 0), 'aria-label': 'Pick ' + name} : {type: 'button'},
-    on: {click: () => { if (ctx.picking) ctx.onPick(session.id); else ctx.onSelect?.(session.id); }},
+    attrs: ctx.selecting ? {type: 'button', role: 'checkbox', 'aria-checked': String(checked)} : {type: 'button'},
+    on: {click: () => { if (ctx.selecting) ctx.onToggle(session.id); else ctx.onSelect?.(session.id); }},
     children: [
-      ctx.picking ? el('span', {class: 'va-row__pick', attrs: {'aria-hidden': 'true'}, text: pick >= 0 ? String(pick + 1) : ''}) : null,
-      ...rowText(name, [document.createTextNode(caption)]),
+      ctx.selecting ? el('span', {class: 'va-row__check', attrs: {'aria-hidden': 'true'}, children: [checked ? icon('check', 16) : null]}) : null,
+      ...rowText(name, [
+        document.createTextNode(L.captionPieces(session, ctx.withTime.has(session.id)).join(', ')),
+        ...(older ? [el('span', {class: 'va-row__reason', text: 'Older analysis'})] : []),
+      ]),
     ],
   });
-  return listRow('done', {'data-session-id': session.id}, [main, pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
-    rowMore(name, caption, () => [deleteItem('Delete recording', () => ctx.onDelete?.(session.id))])]);
+  // An entry whose analysis an older version saved has no pitch to show; Re-analyze measures it again.
+  const reanalyze = older && ctx.onReanalyze ? button({label: 'Re-analyze', kind: 'secondary', dense: true, onPress: () => ctx.onReanalyze?.(session.id)}) : null;
+  reanalyze?.setAttribute('aria-label', 'Re-analyze ' + name);
+  reanalyze?.classList.add('va-row__retry');
+  return listRow('done', {'data-session-id': session.id}, [
+    main, reanalyze ?? pitchValue(session.headlines?.f0, ctx.targets, ctx.nearMargins),
+    ctx.selecting ? null : trash(name, () => ctx.onDelete(session.id, {errored: false})),
+  ]);
 }
 
 function jobState(entry: UploadEntry): J.JobRowState {
@@ -140,8 +155,8 @@ export function patchJobRow(host: HTMLElement, jobId: string, ctx: RowContext) {
 
 /**
  * A failed analysis in its row: Couldn't finish with the reason and Try again while it can help,
- * or Not analyzed with Analyze. Delete is in ⋯; a file that never reached the server has no job to
- * delete, so it offers Dismiss.
+ * or Not analyzed with Analyze, and the trash; a file that never reached the server has no job to
+ * delete, so it offers Dismiss. In Select mode the row keeps its words and loses its controls.
  */
 export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => void) {
   const name = F.displayName(job);
@@ -159,11 +174,12 @@ export function failedRow(job: J.FailedJob, ctx: RowContext, dismiss?: () => voi
   retry?.setAttribute('aria-label', (cancelled ? 'Analyze ' : J.TRY_AGAIN + ' ') + name);
   retry?.classList.add('va-row__retry');
   const end = dismiss ? button({label: 'Dismiss', kind: 'quiet', dense: true, onPress: dismiss})
-    : rowMore(name, J.stateLabel(state), () => [deleteItem('Delete recording', () => { if (!ctx.busy[job.id]) ctx.onDelete?.(job.id, {errored: true}); })]);
+    : trash(name, () => { if (!ctx.busy[job.id]) ctx.onDelete(job.id, {errored: true}); });
   if (dismiss) end.setAttribute('aria-label', 'Dismiss ' + name);
   end.classList.add('va-row__end');
   if (busy) end.setAttribute('disabled', '');
-  return listRow(state, {'data-errored-id': job.id}, [el('div', {class: 'va-row__main', children: rowText(name, caption)}), retry, end]);
+  return listRow(state, {'data-errored-id': job.id}, [el('div', {class: 'va-row__main', children: rowText(name, caption)}),
+    ctx.selecting ? null : retry, ctx.selecting ? null : end]);
 }
 
 /** The page's failed uploads and analyses that the loaded errored list does not carry yet. */

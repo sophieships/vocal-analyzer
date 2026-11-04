@@ -122,6 +122,30 @@ def test_transcribe_extracts_word_segments():
     )
 
 
+def test_a_words_probability_is_stored_with_the_word_to_the_thousandth():
+    segments = [
+        _FakeSegment(
+            text=" sure maybe",
+            words=[
+                _FakeWord(start=0.0, end=0.4, word=" sure", probability=0.42),
+                _FakeWord(start=0.5, end=0.9, word=" maybe", probability=0.98765),
+            ],
+        )
+    ]
+    mock_module = _make_mock_faster_whisper(segments)
+
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper",
+        return_value=mock_module,
+    ):
+        result = transcribe_faster_whisper(Path("test.wav"), "tiny")
+
+    stored = result.to_dict()["segments"]
+    assert stored[0] == {"text": "sure", "start": 0.0, "end": 0.4, "probability": 0.42}
+    # 0.98765 to the thousandth is 0.988.
+    assert stored[1]["probability"] == 0.988
+
+
 def test_transcribe_handles_empty_generator():
     mock_module = _make_mock_faster_whisper([])
 

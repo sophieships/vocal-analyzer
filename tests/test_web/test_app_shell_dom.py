@@ -1,4 +1,4 @@
-"""Behavioral jsdom tests for the app shell: routes, the header and the phone tab bar.
+"""Behavioral jsdom tests for the app shell: routes, the sidebar, the phone header and tab bar.
 
 Each case boots index.html through ``tests/web_golden/shell_routes.mjs`` and drives the
 hash routes the way a page load and a link do. The harness self-asserts and prints "OK";
@@ -25,8 +25,9 @@ WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 CASES = [
     "legacy-route-redirects",
+    "bare-url-opens-practice",
     "current-page",
-    "circle-opens-practice-ready",
+    "transport-state",
     "theme-toggle",
     "offline-chip",
     "header-states",

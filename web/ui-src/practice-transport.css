@@ -1,22 +1,22 @@
 /*
- * The Transport (components/transport.ts; PRACTICE.md decisions 7 and 8): time and time in band, the
- * 72 px circle and the input level. Imported by input.css into the same `components` layer.
+ * The Transport (components/transport.ts; PRACTICE.md decisions 7 and 8): the state's title and
+ * caption or the time and time in band, the 72 px circle with its name, the microphone's name or the
+ * take's state, the input level and Settings. Imported by input.css into the same `components` layer.
  */
 @layer components {
-  /* The transport (components/transport.ts): docked in the tab bar's place on phones from Start
-     until the recap resolves, at the foot of the window on wider screens. */
+  /* The transport (components/transport.ts): in the page at idle; from Start until the recap
+     resolves, docked in the tab bar's place on phones and at the foot of the window on wider
+     screens. */
   .va-transport {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
     gap: var(--space-3);
-    max-width: 1180px;
-    margin-inline: auto;
     padding: var(--space-3) 16px;
     font-family: var(--va-font-sans);
   }
   @media (max-width: 639px) {
-    .va-transport {
+    .va-transport[data-docked] {
       position: fixed;
       inset: auto 0 0;
       z-index: 40;
@@ -25,8 +25,21 @@
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
-    .va-transport:not([data-docked]) {
-      display: none;
+    /* The docked bar is the tab bar's height: the ends keep to one line each, so large text never
+       pushes the circle out of the window. At rest the bar grows, so the microphone's name wraps. */
+    .va-transport[data-docked] :is(.va-transport__left, .va-transport__right) {
+      overflow: hidden;
+    }
+    .va-transport[data-docked] :is(.va-transport__title, .va-transport__caption, .va-transport__time, .va-transport__word) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* The docked right end stacks the level over the state word, as the frame draws it. */
+    .va-transport[data-docked] .va-transport__right {
+      flex-direction: column-reverse;
+      align-items: flex-end;
+      gap: var(--space-1);
     }
     /* The views and the release links after them share one stacking level (base.css); the docked
        transport's view rises above it so the links never paint over the transport. */
@@ -38,7 +51,20 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-0-5);
+    min-width: 0;
     font-variant-numeric: tabular-nums;
+  }
+  .va-transport__title {
+    color: var(--text-1);
+    font: 600 1.0625rem / 1.3 var(--va-font-sans);
+  }
+  .va-transport__caption {
+    color: var(--text-2);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  .va-transport__caption:empty {
+    display: none;
   }
   .va-transport__time {
     color: var(--text-1);
@@ -51,7 +77,8 @@
   }
   .va-transport__circle {
     display: grid;
-    place-items: center;
+    justify-items: center;
+    gap: var(--space-1);
     min-width: 72px;
     min-height: 72px;
     border-radius: 999px;
@@ -68,14 +95,21 @@
     color: var(--accent-on);
     box-shadow: var(--shadow-fab);
   }
+  .va-transport:not([data-docked]) .va-transport__disc {
+    margin-top: 0;
+  }
+  /* Start and Try again are 60 px; Stop grows to 72 px (the 29 Oct 2026 frames). */
+  .va-transport:not([data-running]) .va-transport__disc {
+    width: 60px;
+    height: 60px;
+  }
   /* Wider screens have no tab bar: the transport stays in view at the foot of the window. */
   @media (min-width: 640px) {
     .va-transport {
       position: sticky;
       bottom: 0;
       z-index: 20;
-      max-width: none;
-      padding-inline: max(16px, calc((100% - 1180px) / 2 + 24px));
+      padding-inline: max(var(--practice-inset), calc((100% - 1180px) / 2 + var(--practice-inset)));
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
@@ -97,25 +131,81 @@
   .va-transport__circle:focus-visible .va-transport__disc {
     box-shadow: var(--shadow-focus);
   }
-  /* The circle's text is its accessible name; the disc's glyph shows it. */
+  /* The circle's name under the disc, which is also its accessible name. A phone's docked bar has
+     no room under the raised disc, so the name is read, not drawn, there. */
   .va-transport__label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+    color: var(--text-2);
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+  @media (max-width: 639px) {
+    .va-transport[data-docked] .va-transport__label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
   }
   .va-transport__right {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-2);
+    gap: var(--space-3);
+    min-width: 0;
     color: var(--text-2);
     font-size: 0.8125rem;
   }
-  .va-transport:not([data-running]) .va-transport__right {
-    visibility: hidden;
+  .va-transport__device {
+    overflow: hidden;
+    max-width: 14rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .va-transport__gear {
+    display: inline-flex;
+  }
+  /* A phone's right end at rest is the Settings button alone, its word under a 44 px square; while
+     a take runs it gives way to the level and Recording, and the Running header's Feedback chip is
+     the control. */
+  @media (max-width: 639px) {
+    .va-transport:not([data-running]) :is(.va-transport__device, .va-transport__level) {
+      display: none;
+    }
+    .va-transport[data-running] .va-transport__settings {
+      display: none;
+    }
+    .va-transport__right .va-transport__settings {
+      flex-direction: column;
+      gap: var(--space-1);
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-2);
+      font-size: 0.75rem;
+    }
+    .va-transport__right .va-transport__settings::after {
+      content: none;
+    }
+    .va-transport__gear {
+      place-items: center;
+      justify-content: center;
+      align-items: center;
+      width: var(--target-min);
+      height: var(--target-min);
+      border: 1px solid var(--va-line);
+      border-radius: var(--radius-control);
+      background: var(--surface-1);
+      color: var(--text-1);
+    }
+  }
+  /* A phone held sideways runs the take beside a rail (practice-running.css), with no Settings. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .va-transport[data-running] .va-transport__settings {
+      display: none;
+    }
   }
   .va-transport__level {
     width: 3rem;

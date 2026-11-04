@@ -1,8 +1,8 @@
 """Node-driven unit tests for the shared recording-card formatters.
 
 recordings-format.ts is the single copy of the mm:ss / "7 Jun" / "Live session" /
-"median N Hz" language rendered on Home rows, the Studio library, and
-the Studio header. Before consolidation the three hand-copied sets had
+"median N Hz" language rendered in the Recordings library's rows and
+the reading's header. Before consolidation the three hand-copied sets had
 drifted (null/negative durations, toFixed-vs-Math.round medians) — these
 tests pin the one behavior. Skips without node.
 """
@@ -30,6 +30,11 @@ assert.strictEqual(F.clock(0), '0:00');
 assert.strictEqual(F.clock(-119), '0:00', 'negative durations clamp to zero');
 assert.strictEqual(F.clock(null), null);
 assert.strictEqual(F.clock(NaN), null);
+
+// clockSpan: a row's range, one time when both ends read the same second.
+assert.strictEqual(F.clockSpan(227, 232.4), '3:47\u20133:52');
+assert.strictEqual(F.clockSpan(9.1, 9.4), '0:09', 'a phrase inside one second');
+assert.strictEqual(F.clockSpan(30, 48, ' to '), '0:30 to 0:48');
 
 // dateLabel: day before month; the year only when it differs from today's.
 const thisYear = new Date();

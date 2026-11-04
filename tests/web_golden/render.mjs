@@ -139,7 +139,7 @@ async function main() {
     snapshot = parts.map(serialize).join("");
   } finally {
     // Closing the window clears application timers after the snapshot is
-    // complete, so Node does not linger for Home's cold-boot fallback.
+    // complete, so Node does not linger for a page's cold-boot fallback.
     dom.window.close();
   }
   await writeStdout(snapshot);

@@ -28,8 +28,8 @@ def test_load_results_preserves_partial_results_when_summary_render_fails() -> N
     )
 
     assert result["mainContentHidden"] is False
-    assert result["timelineHidden"] is False
-    assert result["transcriptSetDataCalls"] == 1
+    # The timeline and the transcript are shown although the summary failed.
+    assert len(result["playbackShowArgs"]) == 1
     assert result["notices"] == [["missingParts", ["Summary unavailable: summary boom"]]]
     assert result["studioBaysText"] == "Summary unavailable: summary boom"
 
@@ -41,6 +41,7 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             "buildSummaryThrows": True,
             "transcriptStatusMessage": "Transcription unavailable for this recording.",
             "transcript": None,
+            "playbackWarnings": ["Timeline unavailable: No timeline data."],
         }
     )
 
@@ -49,12 +50,13 @@ def test_load_results_combines_render_warnings_with_transcript_status_message() 
             "missingParts",
             [
                 "Summary unavailable: summary boom",
+                "Timeline unavailable: No timeline data.",
                 "Transcription unavailable for this recording.",
             ],
         ]
     ]
-    # A reading without a transcript hands the view nothing to render; the view hides its card.
-    assert result["transcriptSetDataArgs"] == [None]
+    # The playback parts take the whole report, which here has no transcript.
+    assert [args["transcript"] for args in result["playbackShowArgs"]] == [None]
 
 
 @pytest.mark.requires_node
@@ -70,7 +72,7 @@ def test_load_results_renders_dashboard_when_audio_load_times_out() -> None:
     )
 
     assert result["mainContentHidden"] is False
-    assert result["timelineHidden"] is False
+    assert len(result["playbackShowArgs"]) == 1
     # loadResults must NOT refresh the library itself: its only caller (the
     # job watcher's onDone) already refreshed, and a second pass
     # double-fetched /sessions for every completed job.
@@ -124,13 +126,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }}
 
         const elements = {{
-          'studio-player': createElement('studio-player'),
-          'timeline-container': createElement('timeline-container'),
           'main-content': createElement('main-content'),
           'studio-bays': createElement('studio-bays'),
         }};
-        elements['studio-player'].classList.add('hidden');
-        elements['timeline-container'].classList.add('hidden');
         elements['main-content'].classList.add('hidden');
 
         const document = {{
@@ -160,18 +158,16 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           VocalAnalyzerStudio: {{
             render() {{ if (config.buildSummaryThrows) throw new Error('summary boom'); }},
             clear() {{}},
+            setReanalyze() {{}},
           }},
         }};
         const studio = window.VocalAnalyzerStudio;
-        const phraseCards = {{render() {{}}, clear() {{}}}};
         function element(id) {{return document.getElementById(id);}}
         function errorMessage(error) {{return error.message;}}
-        const playerHost = elements['studio-player'];
-        const timelineContainer = elements['timeline-container'];
         const mainContent = elements['main-content'];
         function showLibraryPage() {{}}
         const transport = {{
-          setAudio() {{}}, setPlaying() {{}}, setReanalyze() {{}}, setRecording() {{}},
+          setAudio() {{}}, setPlaying() {{}},
         }};
         let focusBackAfterRender = false;
         const shell = {{ focusBack() {{}} }};
@@ -180,33 +176,28 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           missingParts(lines) {{ noticeCalls.push(['missingParts', lines]); }},
           problem(title, caption) {{ noticeCalls.push(['problem', title, caption]); }},
         }};
-        const timeline = {{
-          setData() {{}},
-        }};
-        const transcript = {{
-          setDataCalls: 0,
-          clearCalls: 0,
-          setDataArgs: [],
-          setData(data) {{ this.setDataCalls += 1; this.setDataArgs.push(data ?? null); }},
-          clear() {{ this.clearCalls += 1; }},
-        }};
-        const audio = {{
-          pause() {{}},
-          load() {{
+        // The reading's playback (playback.ts): it shows the report's timeline and transcript and
+        // returns the warnings for the parts it could not show; audio that will not load leaves
+        // none attached.
+        const playbackShowArgs = [];
+        const playback = {{
+          show(result) {{ playbackShowArgs.push(result); return config.playbackWarnings ?? []; }},
+          async attach() {{
             if (config.audioLoadRejects) {{
-              return Promise.reject(new Error(config.audioLoadMessage));
+              transport.setAudio(false);
+              throw new Error(config.audioLoadMessage);
             }}
-            return Promise.resolve();
+            transport.setAudio(true);
           }},
+          detach() {{ transport.setAudio(false); }},
         }};
 
+        // Editing the words (transcript-edits.ts): the reading tells it which recording opened.
+        const edits = {{open() {{}}}};
         const studioLibrary = {{
           refreshCalls: 0, refresh() {{ this.refreshCalls += 1; }},
         }};
         let loadedResultId = null;
-        let currentAudioArtifact = null;
-        function syncTime() {{}}
-        function renderTimelineHead() {{}}
         let currentSessionId = null;
         function showRecording() {{}}
         function requestAnimationFrame(callback) {{
@@ -245,10 +236,7 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
           await loadResults('job-1');
           console.log(JSON.stringify({{
             mainContentHidden: mainContent.classList.contains('hidden'),
-            timelineHidden: timelineContainer.classList.contains('hidden'),
-            transcriptSetDataCalls: transcript.setDataCalls,
-            transcriptClearCalls: transcript.clearCalls,
-            transcriptSetDataArgs: transcript.setDataArgs,
+            playbackShowArgs,
             notices: noticeCalls,
             libraryRefreshCalls: studioLibrary.refreshCalls,
             studioBaysText: elements['studio-bays'].textContent,
@@ -275,8 +263,8 @@ def _run_load_audio_scenario(
 ) -> dict[str, object]:
     """Run the real loadSession with a spy audio loader.
 
-    Returns the URL it loads plus the player's setAudio and setReanalyze calls. Guards the
-    history-load '00:00 / 00:00' bug (a session must load audio from the
+    Returns the URL it loads plus the player's setAudio and the reading's setReanalyze calls.
+    Guards the history-load '00:00 / 00:00' bug (a session must load audio from the
     session endpoint, not the expired job endpoint) and the F2 fix (a
     has_audio:false payload skips the request and disables the transport).
     """
@@ -288,14 +276,26 @@ def _run_load_audio_scenario(
         f"""
         let audioUrl = null;
         let releaseCount = 0;
-        const audio = {{ pause() {{}}, load(u) {{ audioUrl = u; return Promise.resolve(); }} }};
         let currentJobId = null, currentSessionId = null, eventGeneration = 0;
         let loadedResultId = null;
-        let currentAudioArtifact = null;
         const transportCalls = [];
         const reanalyzeCalls = [];
-        const transport = {{
-          setAudio(available) {{ transportCalls.push(available); }},
+        // The reading's playback (playback.ts): what it loads, and the transport's audio state.
+        let attached = null;
+        const playback = {{
+          async attach(artifact) {{
+            attached?.release();
+            attached = artifact;
+            audioUrl = artifact.url;
+            transportCalls.push(true);
+          }},
+          detach() {{
+            attached?.release();
+            attached = null;
+            transportCalls.push(false);
+          }},
+        }};
+        const studio = {{
           setReanalyze(enabled) {{ reanalyzeCalls.push(enabled); }},
         }};
         const notices = {{ problem() {{}}, done() {{}} }};
@@ -310,6 +310,9 @@ def _run_load_audio_scenario(
         const window = {{}};
         let studioLoadGeneration = 0;
         const studioLibrary = {{setActive() {{}}, labelOf: () => ''}};
+        const edits = {{open() {{}}}};
+        // The goal and bands the reading was presented against (presented-for.ts).
+        const bands = {{presentedNow: async () => null, noteOpened() {{}}}};
         function errorMessage(error) {{return error.message;}}
         // The runtime is installed: opening a report asks nothing.
         const reportStandIn = {{show() {{}}, runtimeAgreed: async () => true}};

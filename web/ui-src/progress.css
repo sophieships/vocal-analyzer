@@ -1,0 +1,95 @@
+/*
+ * Progress (docs/design/redesign/PROGRESS.md), built by web/app/progress.ts and
+ * web/app/progress/trend.ts: the page title, then the trend full width with its Metric and Range
+ * controls, the chart, the legend and the compare link. The Delta (components/delta.ts), which
+ * Compare and Practice's recap also draw, and the inline link keep their rules here.
+ */
+@layer components {
+  main.va-progress {
+    display: grid;
+    gap: var(--space-2);
+    max-width: var(--content-max);
+    margin: 0 auto;
+    padding: var(--space-8) var(--space-8) var(--space-14);
+  }
+  /* The Metric control's four labels (with Similarity) need 280 px at 100 % text; at the
+     Segmented's 14 px padding they wrap onto a second row on a phone, so on narrow windows the
+     padding narrows to 6 px. */
+  .va-trend .va-seg__btn {
+    padding-inline: clamp(var(--space-1-5), 1.6vw, var(--space-3-5));
+  }
+  .va-progress__title {
+    color: var(--text-1);
+    font: var(--text-page);
+  }
+  .va-link {
+    position: relative;
+    display: inline-block;
+    color: var(--accent-ink);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: var(--underline-offset);
+  }
+  /* 44 × 44 to press however short the word. */
+  .va-link::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, var(--target-min));
+    height: max(100%, var(--target-min));
+    transform: translate(-50%, -50%);
+  }
+
+  /* — Delta: a glyph and words; sage only once the value is inside the band — */
+  .va-delta {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-1-5);
+    color: var(--text-2);
+    font: var(--text-caption);
+  }
+  .va-delta__glyph::before {
+    content: "–";
+  }
+  .va-delta--inside { color: var(--status-in-ink); }
+  .va-delta--inside .va-delta__glyph::before { content: "→●"; }
+  .va-delta--toward { color: var(--status-near-ink); }
+  .va-delta--toward .va-delta__glyph::before { content: "→○"; }
+  .va-delta--away { color: var(--status-out-ink); }
+  .va-delta--away .va-delta__glyph::before { content: "○→"; }
+
+  /* — Trend: section header, chart, notes, then the legend beside the compare link — */
+  .va-trend {
+    display: grid;
+    gap: var(--space-3-5);
+    min-width: 0;
+    padding: var(--space-4) 0 var(--space-6);
+  }
+  .va-trend__empty {
+    padding: var(--space-8) 0;
+  }
+  .va-trend__footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2) var(--space-6);
+  }
+  .va-trend__compare {
+    gap: var(--space-2);
+  }
+}
+
+@layer utilities {
+  @media (min-width: 1280px) {
+    main.va-progress {
+      padding-inline: var(--space-12);
+    }
+  }
+  @media (max-width: 639px) {
+    main.va-progress {
+      padding: var(--space-4) var(--gutter) var(--space-10);
+    }
+  }
+}

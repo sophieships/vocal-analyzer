@@ -110,6 +110,11 @@ experimental evidence status, because no rated recording was measured with the
 expanded search (`docs/validation.md`). Ordinary corridor analyses retain their
 prior model compatibility.
 
+Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.
+It is a stored field and has no method version: no measurement reads it, and timings
+and the words kept are unchanged. Transcripts stored earlier have no `probability`, and
+a word an aligner or the person gave has none.
+
 ## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same

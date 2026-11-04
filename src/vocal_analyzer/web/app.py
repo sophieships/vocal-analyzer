@@ -55,6 +55,7 @@ from vocal_analyzer.web.security import (
     log_guard_posture,
 )
 from vocal_analyzer.web.sessions_api import sessions_router
+from vocal_analyzer.web.transcript_api import transcript_router
 
 # Vite's build.assetsDir: every file written there has a content hash in its name.
 HASHED_ASSETS_DIR = "assets"
@@ -299,6 +300,9 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
     )
     app.include_router(
         references_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
+    )
+    app.include_router(
+        transcript_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}
     )
     app.include_router(
         backup_router, prefix="/api/v1", responses={500: {"model": ApiErrorEnvelope}}

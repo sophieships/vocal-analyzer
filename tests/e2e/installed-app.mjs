@@ -1,7 +1,7 @@
-// The installed app run from this checkout: `npm run build` writes the installed frontend bundle
-// its startup check requires, then `uv run --extra web vocal-analyzer serve` listens on a free
-// port with its data and config folders in a new temporary directory, or in folders the caller
-// names.
+// The installed app run from this checkout: buildInstalledFrontend writes the installed frontend
+// bundle its startup check requires, then `uv run --extra web vocal-analyzer serve` listens on a
+// free port with its data and config folders in a new temporary directory, or in folders the
+// caller names.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -28,17 +28,18 @@ async function untilServing(origin, child) {
   throw new Error('The installed app did not start within 90 s');
 }
 
-let built = false;
+// Builds the installed frontend bundle (`npm run build`), once per run before any installed app
+// starts: the build empties the bundle's folder first, so a build while another process's
+// installed app is serving takes its pages away (global-setup.mjs).
+export function buildInstalledFrontend() {
+  const build = spawnSync('npm', ['run', 'build'], { cwd: ROOT, encoding: 'utf8' });
+  if (build.status !== 0) throw new Error(`The installed frontend build failed:\n${build.stderr}`);
+}
 
-// Starts the installed app, building the frontend the first time in this process. With no
-// `dataDir` and `configDir` it serves new temporary folders, which `close()` removes; folders the
-// caller names stay where they are. `close()` resolves once the server has exited.
+// Starts the installed app from the bundle buildInstalledFrontend wrote. With no `dataDir` and
+// `configDir` it serves new temporary folders, which `close()` removes; folders the caller names
+// stay where they are. `close()` resolves once the server has exited.
 export async function startInstalledApp({ dataDir, configDir } = {}) {
-  if (!built) {
-    const build = spawnSync('npm', ['run', 'build'], { cwd: ROOT, encoding: 'utf8' });
-    if (build.status !== 0) throw new Error(`The installed frontend build failed:\n${build.stderr}`);
-    built = true;
-  }
   const folders = dataDir ? null : await mkdtemp(resolve(tmpdir(), 'vocal-installed-'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;

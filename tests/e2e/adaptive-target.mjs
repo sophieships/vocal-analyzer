@@ -37,7 +37,7 @@ export function historyBackup() {
   return backupFile([{ id: 'history-1', filename: 'history-1.wav', label: null, timestamp: '2026-10-01T10:00:00.000Z', has_audio: true, result }], { audio: true });
 }
 
-// The body of a browser backup file (web/app/storage/README.md).
+// The body of a browser backup file (web/app/storage/BACKUP.md).
 export function backupBody(buffer) {
   const length = buffer.readUInt32BE(8);
   const { body, sha256 } = JSON.parse(buffer.subarray(12, 12 + length).toString('utf8'));
@@ -58,6 +58,8 @@ export async function press(page, control, key = 'Enter') {
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const recap = page => page.locator('[data-block="summary"]');
+// Discard and Save and analyze, in the transport while the recap is up.
+const actions = page => page.locator('.va-transport__actions');
 const decision = page => page.locator('.va-target-decision');
 const aside = page => page.locator('.va-target-provenance');
 const deltas = page => recap(page).locator('.va-recap__deltas > *');
@@ -110,7 +112,7 @@ async function take(page, mode, steps, seconds = 4) {
 
 async function skipRating(page) {
   await press(page, button(recap(page), 'Skip to the numbers'));
-  await expect(page.locator('.va-recap__ear-text')).toHaveText('You skipped the rating.');
+  await expect(recap(page).locator('.va-recap__numbers')).toBeVisible();
 }
 
 // Rates the take 4 of 5 with the arrow keys and Enter.
@@ -120,17 +122,18 @@ async function rateFour(page) {
   for (let step = 0; step < 2; step += 1) await page.keyboard.press('ArrowRight');
   await expect(rating(page).getByRole('radio', { name: '4 of 5', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.va-recap__ear-text')).toHaveText(/^Your ear: 4 of 5\./);
+  await expect(rating(page).getByRole('radio', { name: '4 of 5', exact: true })).toBeChecked();
+  await expect(recap(page).locator('.va-recap__numbers')).toBeVisible();
 }
 
 async function discard(page) {
-  await press(page, button(recap(page), 'Discard'));
+  await press(page, button(actions(page), 'Discard'));
   await press(page, button(page.locator('.va-confirm'), 'Discard the take'));
   await expect(recap(page)).toBeHidden();
 }
 
 async function save(page) {
-  await press(page, button(recap(page), 'Save and analyze'));
+  await press(page, button(actions(page), 'Save and analyze'));
 }
 
 // The recap's text with no number from the take: no percentage, cents or next target.
@@ -193,7 +196,7 @@ export async function adaptiveTargetRun(page, mode) {
   await take(page, mode, [[180, 1]]);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target steps up to 185.3 Hz when you save');
-  await expect(deltas(page).first()).toHaveText("This one's your first for this exercise. Future takes will compare against it.");
+  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect(aside(page)).toContainText('Saved practice anchor (185.3 Hz)');
   // 185.3 / 2^(95/1200) = 175.4 and 185.3 · 2^(95/1200) = 195.8 Hz.
@@ -216,7 +219,7 @@ export async function adaptiveTargetRun(page, mode) {
   await take(page, mode, [[185.3, 0.6], [250, 0.4]], 5);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target stays at 185.3 Hz; moving it needs 4 in 5 scored frames within ±95 cents');
-  await expect(deltas(page).first()).toHaveText('No earlier take with the same setup yet. This one starts the comparison.');
+  await expect(deltas(page).first()).toHaveText('Your first take with this band.');
   await save(page);
   await expect.poll(async () => (await stored()).records.length).toBe(2);
   const held = await stored();
@@ -233,7 +236,8 @@ export async function adaptiveTargetRun(page, mode) {
 
   // A take held at 185.3 Hz qualifies again (185.3 · 2^(50/1200) = 190.7 Hz); Keep today's target
   // saves it with no step. The one comparable take spent about 3/5 of its time on the target and
-  // this one nearly all of it, so both comparisons read more, by the stored records' difference.
+  // this one nearly all of it: both medians sit inside the band, and the contour reads more, by the
+  // stored records' difference.
   await take(page, mode, [[185.3, 1]]);
   await skipRating(page);
   await expect(decision(page)).toContainText('Next take: target steps up to 190.7 Hz when you save');
@@ -248,10 +252,9 @@ export async function adaptiveTargetRun(page, mode) {
   expect(second.percent_in_target).toBeGreaterThan(50);
   expect(second.percent_in_target).toBeLessThan(70);
   expect(third.percent_in_target).toBeGreaterThan(90);
-  const points = Math.round(third.percent_in_target - second.percent_in_target);
   const contour = Math.round(third.exercise_adherence - second.exercise_adherence);
   expect(band).toEqual([
-    `${points} points more time in your band than your recent ${Math.round(second.percent_in_target)} %`,
+    'Inside your band, like last time',
     `${contour} points more on the contour than your last take`,
   ]);
 

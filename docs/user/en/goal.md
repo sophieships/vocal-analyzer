@@ -8,16 +8,16 @@ category: how-to
 
 Your goal is yours. It doesn't have to be one of the app's three reference bands: you can aim for one of them, set your own band, or set no target and follow your numbers over time. The international standards of care for transgender and gender diverse people describe voice goals as individualized, and say they may change as a person explores their voice ([Coleman 2022](/docs/sources#coleman-2022)).
 
-Until you choose a goal, the app uses **Tracking only (no target)**: no target bands and no reference labels. The first time you open the app, a short setup asks you to choose a starting point: one of the three reference profiles or **Tracking only (no target)**. It shows how a band reads, where your voice is kept, and offers **Practise live** or **Analyze a recording**. **Skip setup** starts you on tracking only. After that, you change your goal in Settings, under **Your profile and bands**, where **Run first-time setup again** opens the setup with your profile chosen. It decides which bands are shaded as your target in Studio, on Practice's pitch gauge in free practice, and on Home's trend. It never changes what is measured.
+Until you choose a goal, the app uses **Tracking only (no target)**: no target bands and no reference labels. The first time you open the app, a short setup asks you to choose a starting point: one of the three reference profiles or **Tracking only (no target)**. It shows how a band reads, where your voice is kept, and offers **Practise live** or **Analyze a recording**. **Skip setup** starts you on tracking only. After that, you change your goal in Settings, under **Your profile and bands**, where **Run first-time setup again** opens the setup with your profile chosen. It decides which bands are shaded as your target in the report, on Practice's pitch gauge in free practice, and on the **Progress** trend. It never changes what is measured.
 
-Earlier versions used the feminine reference until you chose. If you had saved recordings then and never chose a goal, the app keeps the feminine reference for you, and Home asks once whether to keep it or choose a goal. **Keep the feminine reference** saves it as your goal; **Choose a goal** opens Settings.
+Earlier versions used the feminine reference until you chose. If you had saved recordings then and never chose a goal, the app keeps the feminine reference for you, and a notice above your recordings asks once whether to keep it or choose a goal. **Keep the feminine reference** saves it as your goal; **Choose a goal** opens Settings.
 
 ## Choose a base profile
 
 The profile in Settings is a choice of four:
 
-- **Feminine reference**, **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). Studio also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
-- **Tracking only (no target)** (used until you choose) has no target bands and no masculine, androgynous or feminine labels. Studio shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
+- **Feminine reference**, **Masculine reference** and **Androgynous reference** each set a target band for pitch, resonance and expressiveness. The feminine and masculine targets match the feminine and masculine reference bands. The androgynous pitch target, {{ pitch_target_androgynous_low }}–{{ pitch_target_androgynous_high }} Hz, is the androgynous reference band; see [Androgynous reference target](/docs/pitch#androgynous-reference-target). The report also says which reference band your pitch and resonance fall in: masculine-leaning, androgynous or feminine-leaning.
+- **Tracking only (no target)** (used until you choose) has no target bands and no masculine, androgynous or feminine labels. The report shows your numbers on their own, **Phrase consistency** is not shown, and free practice has no pitch band.
 
 The reference bands summarise published group averages and have not been tested with listeners, so a value inside a band does not mean people will hear you that way. See [Reference bands, not targets](/docs/limits#reference-bands-not-targets).
 
@@ -31,14 +31,14 @@ Each change saves as you make it, and **Saved** shows beside it. If a change doe
 
 ## Your older recordings
 
-Changing your goal or your bands never re-measures a recording. An older report shows its measurements against your current profile and bands, as Home, Compare and Practice do. Change your goal or your bands and the report shows the new ones the next time it is drawn. The saved report still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
+Changing your goal or your bands never re-measures a recording. An older report shows its measurements against your current profile and bands, as Progress, Compare and Practice do. Change your goal or your bands and the report shows the new ones the next time it is drawn. The saved report still records the profile and bands it was analyzed with. Press **Re-analyze** to measure the recording again under your current settings.
 
 ## Resonance in Hz or cm
 
-**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes Studio's **Resonance** scale and **Timeline**, the resonance figure under Home's **Standing · last 30 days** and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
+**Resonance unit**, under **Display**, shows resonance in **Hz** (formant dispersion) or **cm** (vocal tract length). Both are the same measurement. The unit changes the report's **Resonance** scale and **Timeline**, the **Progress** trend's resonance axis and Practice's resonance readout; other charts, the **Formant dispersion** cell and the band settings stay in Hz.
 
 ## Timeline and appearance
 
-**Timeline opens at**, under **Display**, sets whether Studio's **Timeline** first shows a **Phrase** (about 12 seconds) or the **Full recording**.
+**Timeline opens at**, under **Display**, sets whether the report's **Timeline** first shows a **Phrase** (the transcript row being played) or the **Full recording**.
 
 **Appearance**, under **Display**, is **System**, **Dark** or **Light**. **System** follows your device's light or dark setting. The theme button in the header switches between dark and light and saves that choice, which **Appearance** then shows. The choice is kept in this browser.

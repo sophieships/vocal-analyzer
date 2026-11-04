@@ -25,6 +25,7 @@ from vocal_analyzer.engine.analyzer import (
 from vocal_analyzer.engine.method_versions import (
     ANALYSIS_METHOD_VERSIONS,
     CONDITIONAL_METHOD_FIELDS,
+    TRANSCRIPT_EDIT_METHOD_VERSION,
     method_version,
 )
 from vocal_analyzer.engine.neural.speaker_similarity import (
@@ -73,6 +74,8 @@ class ProvenanceInput:
 
     ``runtime`` is the adapter's runtime descriptor; ``profile_overrides`` are the
     band overrides already applied to the profile the pipeline receives.
+    ``edited_word_count`` is set when the transcript is the person's edited words (the
+    count of words Whisper did not write there) and None when it came from Whisper.
     """
 
     runtime: Mapping[str, Any]
@@ -80,6 +83,7 @@ class ProvenanceInput:
     stored_sha256: str | None = None
     profile_overrides: Mapping[str, BandOverride] = field(default_factory=dict)
     rerun_of: str | None = None
+    edited_word_count: int | None = None
 
 
 SpeakerResolver = Callable[[AnalysisWorkspace], tuple[SpeakerEmbeddingData | None, SpeakerOutcome]]
@@ -370,6 +374,12 @@ def provenance_block(
     }
     if provenance.rerun_of is not None:
         block["rerun_of"] = provenance.rerun_of
+    # A report analysed with Whisper's words has no transcript_source (the six fields of
+    # ADR 0004 stay as they were); one analysed with the person's edited words names them.
+    if provenance.edited_word_count is not None:
+        block["transcript_source"] = "edited"
+        block["edited_word_count"] = provenance.edited_word_count
+        block["method_versions"]["transcript_edit"] = TRANSCRIPT_EDIT_METHOD_VERSION
     return block
 
 

@@ -6,20 +6,20 @@ category: getting-started
 
 # Your first result
 
-This page follows Studio's report from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
+This page follows the report in **Recordings** from top to bottom and says what each part means. For a recording that gives comparable numbers, see [Record a good sample](/docs/recording) first.
 
 ## Upload or record
 
-- **Upload:** press **Add recording** in the Studio library or **Add recordings** on Home, or drop a file onto the page.
+- **Upload:** press **Add recording** in **Recordings**, or drop a file onto the page.
 - **Record:** in [Practice](/docs/practice), press **Start**, speak, press **Stop**, then choose **Save and analyze**.
 
 In the browser version, your first analysis asks **Download the analyzer once?**, with its size. Press **Download and continue**: a notice shows the download's progress, then the analysis starts by itself. It is a one-time download, and later analyses work without a network. If the download stops, the notice says how far it got; press **Try again** to continue it. Keep the tab open while the notice at the top reads **Analyzing** and the recording's name; its **Cancel** stops the analysis. If the analysis fails, the notice reads **Couldn't finish** and the recording's name, with the reason, **Try again** and **Delete**; the recording is kept and appears in the library as a **Couldn't finish** row with **Try again**.
 
-A short recording takes a few seconds. When it finishes, Studio opens the report.
+A short recording takes a few seconds. When it finishes, the report opens.
 
 ## The reading
 
-The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over." Home uses the same sentence for your latest recording.
+The report opens with the recording's name and date, then one sentence about every measurement that has a target band, such as "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over."
 
 - **Inside your band**: the value is between the band's two edges.
 - **At the edge of your band**: the value is very close to an edge. Small differences in the recording can move it that far, so the app doesn't place it on either side.
@@ -51,13 +51,23 @@ When the recording itself limits what the numbers can tell you, a **Recording qu
 
 ## Timeline
 
-The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows about 12 seconds around the playhead; **Full** shows the whole recording. Click the timeline to play from that point. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
+The **Timeline** draws your pitch and your formant dispersion across the recording, with your target bands shaded. **Phrase** shows the transcript row being played, with half a second either side, and turns to the next row when playback reaches it; **Full** shows the whole recording. **−** and **+** zoom out and in from there. Click the timeline to play from that point. When **Resonance unit** is **cm**, the resonance line and its axis are in cm.
 
 Below it, depending on the take and the version:
 
 - **Phrase consistency** shows, for each phrase, the share of its voiced time inside your pitch target band. It appears when you have a pitch target.
-- **Transcript** shows the words, in the installed app with transcription.
+- **Transcript** shows the words, one row per sentence or breath group of at most 25 words and 10 seconds, in the installed app with transcription. In the browser version it shows them for a recording restored from the installed app's backup. During playback the row and the word being spoken are marked, and the transcript scrolls to keep the playing line a third of the way down; on a phone the page does this while the timeline sits above the play bar. Scroll it yourself and it stays where you put it, with **Follow playback** to bring it back; any seek brings it back too. Clicking the timeline or the play bar brings the phrase there into view; clicking a word or a row's time leaves the transcript where it is. Click a row's time to play that phrase; with the transcript focused, ↑ and ↓ move to the phrase before or after. **Loop phrase**, the repeat button beside the speed, plays the current phrase over and over until you press it again. You can correct the words ([Correct the words](#correct-the-words)).
 - **Vowel space · F1 × F2** and **Per-vowel resonance · F2** appear under **Vowels** in **Everything measured** when the analysis found enough different vowels.
+
+## Correct the words
+
+Click a word in the **Transcript** and type: the playhead moves to the word and the caret goes where you clicked. **Enter** keeps the row and moves to the start of the next one, so you can read the transcript through row by row; **Escape** keeps the row and leaves it. On a phone or tablet, tap **Edit** at the top of the transcript first, then tap the words to correct them, and **Done** when you finish; without **Edit** a tap only moves the playhead. Words you leave as they were keep their place in the recording; changed words take the time of the words they replace, and words typed into a **No words** row take that row's time.
+
+A word the transcription was unsure of has a wavy underline: those are the words most likely to need correcting. Recordings transcribed before November 2026 show none until you re-analyze them. A word you changed is underlined with dots instead. Point at it, or tap it, to see what the transcription heard there, with **Restore this phrase** to put those words back. **Show Whisper's words** shows the transcription's words in every row.
+
+Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. **Re-analyze** at the top of the reading does the same.
+
+In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
 
 ## Everything measured
 
@@ -86,6 +96,6 @@ The last two share a colour, so the legend lists them together as **Experimental
 
 ## Next
 
-- Record again with the same setup and passage, then press **Compare** in the Studio library and pick both takes to hear and compare them. See [Track progress](/docs/progress) for what makes two takes comparable.
+- Record again with the same setup and passage, then press **Compare** in **Recordings** and pick both takes to hear and compare them. See [Track progress](/docs/progress) for what makes two takes comparable.
 - Try [Practice](/docs/practice) for live feedback while you speak.
 - If a number looks wrong, see [Troubleshooting](/docs/troubleshooting).

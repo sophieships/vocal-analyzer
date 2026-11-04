@@ -1,6 +1,7 @@
-// jsdom cases for deleting from the Studio library behind the undo bar (#347,
-// #906): the open session, an errored row, Undo, pagehide and a refused
-// delete, driven through the booted shell.
+// jsdom cases for deleting from the Recordings page (LIBRARY.md; #347, #906), driven
+// through the booted shell: a row's trash asks with the delete prompt and then deletes at once
+// (the open session, an errored row, the only recording, a refused delete), while the Delete
+// recording of an entry Studio cannot show still acts behind the undo bar (Undo, pagehide).
 //
 // Usage: node studio_app_delete.mjs <case>   (prints "OK" on success)
 
@@ -8,55 +9,70 @@ import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { erroredJob, summary } from "./studio_app_fixture.mjs";
+import { jsonResponse } from "./boot-fetch.mjs";
 import {
-  FakeServer, TWO, boot, drain, erroredRow, libRow, openSessions, operationError, rowAction, runCase, setHash,
-  deleteRow, libraryOrder, notices, undoBar,
+  FakeServer, TWO, answerDeletePrompt, boot, deletePrompt, drain, erroredRow, libRow, openSessions, operationError,
+  pressTrash, runCase, setHash, deleteRow, libraryOrder, notices, undoBar,
 } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
 
-// Deleting the open session closes the reading, drops the row and shows the undo
-// bar at once; DELETE is sent only when the bar expires, and the row stays
-// gone even when the reconciling refresh fails (#347, #906).
+// A library whose s1 was saved by an older version: opened, it is the Empty state "Saved by an
+// older version" whose Delete recording is the deferred delete behind the undo bar.
+function olderServer() {
+  const older = { id: "s1", label: null, filename: "s1.wav", timestamp: "2026-06-02T10:00:00Z", has_audio: false };
+  const server = new FakeServer({ items: [{ ...older, headlines: {}, has_analysis: false }, TWO.items[1]] });
+  server.handlers.push(async (method, path) => (method === "GET" && path === "/api/v1/sessions/s1"
+    ? jsonResponse({ ...older, result: null }) : undefined));
+  return server;
+}
+function standIn(doc) { return doc.querySelector("#dashboard-main .va-empty"); }
+function deleteFromStandIn(doc) {
+  const action = [...standIn(doc).querySelectorAll("button")].find((b) => b.textContent === "Delete recording");
+  assert.ok(action, "the stand-in offers Delete recording");
+  action.click();
+}
+
+// Deleting the open session from its row asks first; Delete closes the reading, drops the
+// row and sends DELETE at once, and the row stays gone even when the reconciling refresh
+// fails (#347, #906). No undo bar: the prompt said it can't be undone.
 async function deleteOpenSession() {
   const server = new FakeServer(TWO);
-  const { window, doc, expireUndo } = await boot(server);
-  await setHash(window, "studio/s1");
+  const { window, doc } = await boot(server);
+  await setHash(window, "recordings/s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 
   const listsBefore = server.count("GET", "/api/v1/sessions");
   server.library = new Error("network down");
-  deleteRow(doc, "s1");
+  pressTrash(doc, libRow(doc, "s1"));
   await drain();
-  assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
-  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the bar stands in the row's place");
+  assert.ok(deletePrompt(doc), "the trash asks first");
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while the prompt is open");
+  assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading stays open behind the prompt");
+  answerDeletePrompt(doc);
+  await drain();
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "Delete sends the delete at once");
   assert.deepStrictEqual(openSessions(doc), [], "deleting the open session closes it");
-  assert.strictEqual(window.location.hash, "#studio", "the dangling deep link is dropped");
-  const bar = undoBar(doc);
-  assert.ok(bar, "the undo bar shows");
-  assert.strictEqual(bar.getAttribute("role"), "status", "the bar is announced");
-  assert.strictEqual(bar.querySelector(".va-undo__text").textContent, "Deleted s1");
-  assert.strictEqual(doc.activeElement, bar.querySelector("button"), "focus moves to Undo");
-
-  await expireUndo();
-  assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves on to the row now in its place");
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "the delete is sent when the bar expires");
+  assert.strictEqual(window.location.hash, "#recordings", "the dangling deep link is dropped");
+  assert.strictEqual(undoBar(doc), null, "no undo bar");
   assert.ok(server.count("GET", "/api/v1/sessions") > listsBefore, "the library reconciles with the server");
-  assert.strictEqual(libRow(doc, "s1"), null, "the deleted row is gone although the refresh failed");
-  assert.ok(libRow(doc, "s2"), "other rows stay");
-  assert.strictEqual(undoBar(doc), null, "the bar closes");
+  assert.deepStrictEqual(libraryOrder(doc), ["s2"], "the deleted row is gone although the refresh failed");
+  assert.strictEqual(doc.activeElement, libRow(doc, "s2").querySelector(".va-row__main"), "focus moves to the row now in its place");
 }
 
-// Undo after deleting the open session sends nothing, brings the row back and
-// reopens the reading with focus on its row.
+// The stand-in's Delete recording keeps the undo bar: Undo sends nothing, brings the row back
+// and reopens the entry with focus on its row.
 async function undoDeleteOpenSession() {
-  const server = new FakeServer(TWO);
+  const server = olderServer();
   const { window, doc, undoTimers } = await boot(server);
-  await setHash(window, "studio/s1");
-  deleteRow(doc, "s1");
+  await setHash(window, "recordings/s1");
+  assert.ok(standIn(doc), "the entry opens as its stand-in");
+  deleteFromStandIn(doc);
   await drain();
   assert.strictEqual(libRow(doc, "s1"), null);
+  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar", "s2"], "the bar stands in the row's place");
+  assert.strictEqual(undoBar(doc).querySelector(".va-undo__text").textContent, "Deleted s1");
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "nothing is sent while undo is offered");
 
   const undo = undoBar(doc).querySelector("button");
   assert.strictEqual(undo.textContent, "Undo");
@@ -66,17 +82,18 @@ async function undoDeleteOpenSession() {
   assert.strictEqual(undoTimers.size, 0, "Undo stops the timer");
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0, "Undo sends nothing");
   assert.ok(libRow(doc, "s1"), "the row is back");
-  assert.strictEqual(window.location.hash, "#studio/s1", "the reading reopens");
-  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the entry reopens");
+  assert.ok(standIn(doc), "as its stand-in");
   assert.strictEqual(doc.activeElement, libRow(doc, "s1").querySelector(".va-row__main"), "focus returns to the restored row");
   assert.strictEqual(undoBar(doc), null, "the bar closes");
 }
 
-// Leaving the page sends a pending delete at once.
+// Leaving the page sends the pending delete at once.
 async function pagehideSendsDelete() {
-  const server = new FakeServer(TWO);
+  const server = olderServer();
   const { window, doc } = await boot(server);
-  deleteRow(doc, "s1");
+  await setHash(window, "recordings/s1");
+  deleteFromStandIn(doc);
   await drain();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 0);
   window.dispatchEvent(new window.Event("pagehide"));
@@ -84,8 +101,8 @@ async function pagehideSendsDelete() {
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "pagehide sends the delete");
 }
 
-// A delete the store or server refuses brings the row back when the bar
-// expires, and the status line carries the refusal's own message.
+// A delete the store or server refuses brings the row back, and the error notice carries the
+// refusal's own message.
 async function deleteFailureRestoresRow() {
   const server = new FakeServer(TWO);
   server.handlers.push(async (method, path) => {
@@ -94,11 +111,9 @@ async function deleteFailureRestoresRow() {
     }
     return undefined;
   });
-  const { doc, expireUndo } = await boot(server);
+  const { doc } = await boot(server);
   deleteRow(doc, "s1");
   await drain();
-  assert.strictEqual(libRow(doc, "s1"), null);
-  await expireUndo();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1);
   assert.ok(libRow(doc, "s1"), "the row comes back");
   assert.deepStrictEqual(notices(doc), [["error", "Couldn't delete s1",
@@ -106,43 +121,38 @@ async function deleteFailureRestoresRow() {
     "the failure is an error notice naming the recording");
 }
 
-// An errored row deletes through the same deferred path.
+// An errored row's trash asks with the failed analysis's own words and deletes the job at once.
 async function deleteErrored() {
   const server = new FakeServer({ items: [], errored: [erroredJob("e1")] });
-  const { doc, expireUndo } = await boot(server);
-  rowAction(doc, erroredRow(doc, "e1"), "Delete recording");
+  const { doc } = await boot(server);
+  pressTrash(doc, erroredRow(doc, "e1"));
   await drain();
-  assert.strictEqual(doc.querySelector('[role="dialog"]'), null, "a delete does not ask first");
-  assert.strictEqual(erroredRow(doc, "e1"), null, "the errored row leaves at once");
-  assert.ok(undoBar(doc), "the undo bar shows");
-  // The library is empty, so focus moves to Undo; the bar still runs out.
-  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"));
+  const prompt = deletePrompt(doc);
+  assert.strictEqual(prompt.querySelector(".va-sheet__title").textContent, "Delete this recording?");
+  assert.strictEqual(prompt.querySelector(".va-sheet__body").textContent,
+    "e1. Its file and its failed analysis are deleted. This can't be undone.");
   server.library = { items: [], errored: [] };
-  await expireUndo();
+  answerDeletePrompt(doc);
+  await drain();
   assert.strictEqual(server.count("DELETE", "/api/v1/sessions/e1"), 1, "the errored job is deleted");
   assert.strictEqual(erroredRow(doc, "e1"), null, "the errored row is gone");
+  assert.strictEqual(undoBar(doc), null, "no undo bar");
 }
 
-// Deleting the only recording, open beside its reading, keeps the Undo bar in the
-// list in place of the Empty state; once the delete is sent the Empty state shows,
-// with focus on its Upload action.
+// Deleting the only recording, open beside its reading, leaves the Empty state with focus on
+// its Upload action.
 async function deleteOnlySession() {
   const server = new FakeServer({ items: [summary("s1", "2026-06-02T10:00:00Z")] });
-  const { window, doc, expireUndo } = await boot(server);
-  await setHash(window, "studio/s1");
+  const { window, doc } = await boot(server);
+  await setHash(window, "recordings/s1");
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
 
+  server.library = { items: [] };
   deleteRow(doc, "s1");
   await drain();
-  assert.deepStrictEqual(libraryOrder(doc), ["Undo bar"], "the bar stands where the row was");
-  assert.strictEqual(doc.querySelector("#studio-library .va-empty"), null, "no Empty state while Undo is offered");
-  assert.strictEqual(doc.activeElement, undoBar(doc).querySelector("button"), "focus moves to Undo");
-
-  server.library = { items: [] };
-  await expireUndo();
-  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1, "the delete is sent when the bar expires");
-  assert.strictEqual(undoBar(doc), null, "the bar closes");
-  assert.deepStrictEqual(libraryOrder(doc), [], "no row and no bar are left");
+  assert.strictEqual(server.count("DELETE", "/api/v1/sessions/s1"), 1);
+  assert.deepStrictEqual(libraryOrder(doc), [], "no row is left");
+  assert.deepStrictEqual(openSessions(doc), []);
   const empty = doc.querySelector("#studio-library .va-empty");
   assert.ok(empty, "the Empty state shows");
   assert.strictEqual(empty.querySelector("h2").textContent, "No recordings yet");

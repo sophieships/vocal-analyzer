@@ -2,11 +2,18 @@ import { withoutAudioExtension } from "./application/upload-formats";
 
 // mm:ss ("3:29"). Negative durations clamp to 0 (an unclamped copy once
 // rendered "-1:59"); null/NaN return null so each surface picks its own
-// placeholder ("—" on Home, omitted in the rail).
+// placeholder ("—" in a row, omitted in the rail).
 export function clock(seconds: number | null | undefined) {
   if (seconds == null || isNaN(seconds)) return null;
   var s = Math.max(0, Math.round(seconds));
   return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+
+// A span of two clock times, "3:47–3:52", or the one time when both read the same ("0:09"):
+// a phrase inside one second.
+export function clockSpan(start: number, end: number, joiner = "–", format: (seconds: number) => string | null = clock) {
+  const from = format(start), to = format(end);
+  return from === to ? String(from) : from + joiner + to;
 }
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -18,6 +25,15 @@ export function dateLabel(timestamp: string | number | Date | null | undefined) 
   if (isNaN(d.getTime())) return null;
   var label = d.getDate() + " " + MONTHS[d.getMonth()];
   return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
+}
+
+// "7:42 pm": the time of day, shown beside a date that another recording shares.
+export function timeLabel(timestamp: string | number | Date | null | undefined) {
+  if (!timestamp) return null;
+  var d = new Date(timestamp);
+  if (isNaN(d.getTime())) return null;
+  var hours = d.getHours();
+  return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
 }
 
 const PRACTICE_PREFIX = "Practice — ";

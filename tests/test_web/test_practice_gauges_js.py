@@ -13,16 +13,15 @@ import pytest
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
 
-def test_the_metric_chip_chooses_the_gauges_and_persists_the_choice(flow) -> None:
+def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> None:
     case = flow["gauge_picker_persists_the_choice"]
     assert case["initial"] == ["Live pitch"]
-    assert case["initialChip"] == "Live gauges: Pitch"
+    assert case["initialChip"] == ["Pitch"]
     assert case["resonance"]["gauges"] == ["Live resonance · dispersion"]
-    assert case["resonance"]["chip"] == "Live gauges: Resonance"
-    assert case["resonance"]["sheetOpen"] is False
+    assert case["resonance"]["chip"] == ["Resonance"]
     assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
     assert case["bothSplit"] is True
-    # The target line states the pitch band, so it shows while a pitch gauge does.
+    # The band line states the pitch band, so it shows while a pitch gauge does.
     assert case["initialTargetLine"] is True
     assert case["resonance"]["targetLine"] is False
     assert case["bothTargetLine"] is True
@@ -47,7 +46,7 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
     resonance numeral rounds to 10 Hz."""
     case = flow["resonance_readouts"]
     pitch, _ = case["idle"]
-    assert (pitch["lo"], pitch["hi"], pitch["edgesHidden"]) == ("165 Hz", "255 Hz", False)
+    assert (pitch["lo"], pitch["hi"], pitch["edgesHidden"]) == ("165", "255", False)
     live_pitch, live_resonance = case["liveHz"]
     assert live_pitch["numeral"] == "200"
     assert (live_resonance["numeral"], live_resonance["unit"]) == ("1230", "Hz")
@@ -58,7 +57,8 @@ def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
     """A resonance band is targeted (1175-1300 Hz) and the settled live value
     (1230 Hz) sits inside it, yet the resonance gauge draws no zone or edge
     numerals and gives no in/near/out verdict, on screen or spoken, while the
-    pitch gauge keeps its band and verdict. The page says once why."""
+    pitch gauge keeps its band and verdict. The page says once why, in the
+    gauge's note, so the resonance pill stays empty."""
     case = flow["resonance_readouts"]
     idle_pitch, idle_resonance = case["idle"]
     live_pitch, live_resonance = case["liveHz"]
@@ -67,7 +67,7 @@ def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
         assert gauge["zoneShown"] is False
         assert gauge["edgesHidden"] is True
     no_band = "Live resonance is a rougher estimate, so it has no band."
-    assert (live_resonance["pill"], live_resonance["status"]) == (no_band, "none")
+    assert (live_resonance["pill"], live_resonance["status"]) == ("", "none")
     assert live_resonance["spoken"] == "Live resonance · dispersion 1230 Hz, " + no_band
     assert (live_pitch["pill"], live_pitch["status"]) == ("inside your band", "in")
     assert live_pitch["spoken"] == "Live pitch 200 Hz, inside your band"
@@ -87,11 +87,62 @@ def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
 def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
     """Silent packets still carrying a 1600 Hz resonance value, and the onset
     frame after them, leave the 1000 Hz estimate alone: the trace has a gap
-    for every one of them, the readout stays 1000 Hz and the recap's median
-    is 1000 Hz."""
+    for every one of them, the readout stays 1000 Hz and the saved take's
+    median is 1000 Hz."""
     case = flow["silent_frames_add_nothing_to_resonance"]
     assert case["voicedTrace"] == [None, 1000, 1000, 1000, 1000, 1000]
     assert case["afterSilence"] == [None] * 11
     assert case["afterSilenceGauge"] == "1000"
     assert case["resumed"] == 1000
-    assert "Resonance 1000 Hz live estimate, no band" in case["recap"]
+    assert case["savedMedian"] == 1000
+
+
+def test_the_gauges_show_a_placeholder_at_rest_wait_armed_and_go_live_with_a_number(flow) -> None:
+    """At rest each gauge names its metric beside Explain and shows three dashes; pitch carries the
+    band line with Edit and the caption, resonance says it has no band (a phone line too). Start
+    arms both with nothing in the number or the pill; the first voiced frames make them live."""
+    case = flow["gauges_move_from_idle_to_armed_to_live"]
+    band = "Your band165\u2013255 HzEdit"
+    pitch_notes = [["idle armed", band], ["idle", "Your pitch shows here as you speak."]]
+    resonance_notes = [
+        ["idle", "Live estimate, so it has no band."],
+        ["idle", "live estimate, no band"],
+        ["armed live", "Live resonance is a rougher estimate, so it has no band."],
+    ]
+    pitch, resonance = case["idle"]
+    assert pitch == {
+        "phase": "idle",
+        "name": "Pitch",
+        "explain": "Explain pitch",
+        "placeholder": "\u2013 \u2013 \u2013",
+        "number": "",
+        "pill": "",
+        "notes": pitch_notes,
+    }
+    assert resonance == {
+        "phase": "idle",
+        "name": "Resonance",
+        "explain": "Explain resonance",
+        "placeholder": "\u2013 \u2013 \u2013",
+        "number": "",
+        "pill": "",
+        "notes": resonance_notes,
+    }
+    assert case["editLink"] == ["Edit", "#settings", "Edit your pitch band"]
+    assert [(g["phase"], g["number"], g["pill"]) for g in case["armed"]] == [
+        ("armed", "", ""),
+        ("armed", "", ""),
+    ]
+    live_pitch, live_resonance = case["live"]
+    assert (live_pitch["phase"], live_pitch["number"], live_pitch["pill"]) == (
+        "live",
+        "200",
+        "inside your band",
+    )
+    # Five frames in, the estimate is still settling: resonance's pill says only that, and the
+    # note says why there is no band.
+    assert (live_resonance["phase"], live_resonance["number"], live_resonance["pill"]) == (
+        "live",
+        "1230",
+        "Stabilizing\u2026",
+    )

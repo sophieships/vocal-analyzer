@@ -2599,7 +2599,7 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
 def test_held_label_survives_completion_into_the_session_list(client, monkeypatch):
     """The whole link rests on this seam: a held take's label ('Practice —
     Pitch glide') must survive _mark_job_terminal's filename fallback (gated
-    on label is None) and surface in GET /sessions, or Home's dedupe stops
+    on label is None) and surface in GET /sessions, or the dedupe stops
     matching and every saved take completes as 'realtime-session.wav'."""
     monkeypatch.setattr(
         analysis_runtime._executor,

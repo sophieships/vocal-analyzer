@@ -1,4 +1,4 @@
-import {application, device} from '../application/bootstrap';
+import {device} from '../application/bootstrap';
 import {audioPrivacy} from '../audio-privacy';
 import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
@@ -11,26 +11,33 @@ import {segmented} from '../components/segmented';
 import {skeleton} from '../components/skeleton';
 import type * as J from '../job-rows';
 import {pendingDeletes} from '../pending-deletes';
+import {runtimeUsableWithoutAsking} from '../runtime-consent';
 import * as F from '../recordings-format';
 import {el} from '../shared/dom-helpers';
 import {uploadQueue} from '../upload-queue';
 import {batchNotice, showErrored} from '../list-notices';
 import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
 import {parseTimestamp} from './compare-logic';
+import {listAll, practiceIds} from './library-data';
 import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
+import {createSelectMode} from './studio-select';
 
 /*
- * The Studio library at #studio (STUDIO.md, Library): full width, title and Add recording, name
- * search, the All / Recordings / Practice filter, Compare by picking two, the Latest link, and the
- * rows under week headings with every row state. It reports opening, deleting, retrying,
- * cancelling and comparing to app.ts, which owns the reading at #studio/<id>.
+ * The Recordings library at #recordings (LIBRARY.md): title and Add recording, name
+ * search with Select, the All / Recordings / Practice filter, and the rows under week headings
+ * with every row state; Select mode and the delete prompts are studio-select.ts. It reports
+ * opening, deleting, retrying, cancelling and comparing to app.ts, which owns the reading at
+ * #recordings/<id>.
  */
 
 export interface LibraryCallbacks {
   onSelect?: (id: string) => void;
-  onDelete?: (id: string, options?: {errored: boolean}) => void;
+  /** Opens the latest recording in place of #recordings, without a history entry. */
+  onOpenLatest?: (id: string) => void;
+  onDelete?: (ids: string[]) => void;
   onCompare?: (a: string, b: string) => void;
+  onReanalyze?: (id: string) => void;
   onRetry?: (id: string) => void;
   onRetryBatch?: (jobs: J.FailedJob[]) => void;
   onUpload?: () => void;
@@ -54,8 +61,8 @@ const state = {
   failed: false,
   query: '',
   filter: 'all' as L.LibraryFilter,
-  picking: false,
-  picks: [] as string[],
+  // Recordings whose caption carries the time of day, because another shares their day.
+  withTime: new Set<string>() as ReadonlySet<string>,
   // A failure from this page whose row was out of view when it failed.
   offscreen: null as {id: string; name: string} | null,
   callbacks: {} as LibraryCallbacks,
@@ -67,71 +74,54 @@ const search = searchField({label: 'Search recordings', placeholder: 'Search nam
 const filter = segmented<L.LibraryFilter>({label: 'Show', value: 'all', onChange(value) { state.filter = value; renderList(); }, options: [
   {value: 'all', label: 'All'}, {value: 'recordings', label: 'Recordings'}, {value: 'practice', label: 'Practice'},
 ]});
-const compare = button({label: 'Compare', kind: 'quiet', onPress: () => setPicking(!state.picking)});
+const selectButton = button({label: 'Select', kind: 'secondary', onPress: () => select.enter()});
 const add = button({label: 'Add recording', kind: 'primary', dense: true, onPress: () => state.callbacks.onUpload?.()});
 add.prepend(icon('upload'));
-const latest = el('a', {class: 'va-link va-library__latest'});
-const tools = el('div', {class: 'va-library__tools', children: [
-  search.root, el('div', {class: 'va-library__filters', children: [filter, compare]}), latest,
-]});
+const head = el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Recordings'}), add]});
+const tools = el('div', {class: 'va-library__tools', children: [el('div', {class: 'va-library__search', children: [search.root, selectButton]}), filter]});
 const notices = el('div', {class: 'va-library__notices'});
-const pickBar = el('div', {class: 'va-library__pick', attrs: {role: 'status'}});
 const list = el('div', {class: 'va-library__list'});
+const select = createSelectMode({
+  sessions: () => state.sessions, errored: () => state.errored, withTime: () => state.withTime, render: () => render(),
+  focusSelect: () => selectButton.focus(),
+  onCompare: (a, b) => state.callbacks.onCompare?.(a, b),
+  onDelete: ids => state.callbacks.onDelete?.(ids),
+});
 let noticeKey = '';
 // A delete from this list shows its Undo bar in the deleted row's place: between the rows that
 // were beside it, found again by id after the list re-renders.
 let undoSlot: {key: string; next: string | null; previous: string | null} | null = null;
 
 if (host) {
-  host.append(
-    el('div', {class: 'va-library__head', children: [el('h1', {class: 'va-library__title', attrs: {id: 'studio-library-title'}, text: 'Library'}), add]}),
-    tools, notices, pickBar, list,
-  );
-  host.addEventListener('keydown', event => { if (event.key === 'Escape' && state.picking) cancelPicking(); });
+  host.append(head, select.head, tools, notices, list, select.bar);
+  host.addEventListener('keydown', event => { if (event.key === 'Escape') select.leave(true); });
 }
 
 function rowContext(): RowContext {
-  const {onSelect, onDelete, onRetry, onCancel} = state.callbacks;
+  const {onSelect, onRetry, onCancel, onReanalyze} = state.callbacks;
   return {
-    picking: state.picking, picks: state.picks, practice: state.practice, targets: state.targets,
-    nearMargins: state.nearMargins, busy: state.busy, onSelect, onDelete, onRetry, onCancel, onPick: pick,
+    selecting: select.active(), selected: select.selected, withTime: state.withTime, targets: state.targets,
+    nearMargins: state.nearMargins, busy: state.busy, onSelect, onRetry, onCancel, onReanalyze,
+    onToggle: id => { select.toggle(id); rowOf(id)?.querySelector<HTMLElement>('.va-row__main')?.focus(); },
+    onDelete: id => { const at = indexOf(id); void select.askDelete([id], document.activeElement as HTMLElement | null).then(deleted => { if (deleted) focusAfterDelete(at); }); },
   };
 }
 
-function setPicking(on: boolean) {
-  state.picking = on;
-  state.picks = [];
-  render();
+// After a row's own delete: the row now in its place, the Empty state's Upload when none is left.
+function focusAfterDelete(at: number) {
+  const left = rows();
+  const row = left.length ? left[Math.min(at, left.length - 1)] : null;
+  (row?.querySelector<HTMLElement>('button') ?? list.querySelector<HTMLElement>('.va-empty button') ?? selectButton).focus();
 }
 
-/** Leaves picking from Cancel or Escape, back to the Compare that started it. */
-function cancelPicking() {
-  setPicking(false);
-  compare.focus();
-}
+const wideEnough = () => !!window.matchMedia?.('(min-width: 1024px)').matches;
+const nothingOpen = () => { const r = parseRoute(); return state.loaded && r.route === 'recordings' && !r.arg && wideEnough(); };
 
-function pick(id: string) {
-  const at = state.picks.indexOf(id);
-  if (at >= 0) state.picks.splice(at, 1);
-  else state.picks = state.picks.concat(id).slice(-2);
-  render();
-  rowOf(id)?.querySelector<HTMLElement>('.va-row__main')?.focus();
-}
-
-function renderPickBar() {
-  pickBar.hidden = !state.picking;
-  if (!state.picking) { pickBar.replaceChildren(); return; }
-  const pair = L.comparePair(state.picks, state.sessions);
-  pickBar.replaceChildren(
-    el('p', {class: 'va-library__pick-text', text: pair ? pair.text
-      : state.picks.length ? '1 of 2 picked. Pick one more.' : 'Pick two recordings to compare.'}),
-    button({label: 'Compare these', kind: 'secondary', dense: true, disabled: !pair, onPress: () => {
-      if (!pair) return;
-      setPicking(false);
-      state.callbacks.onCompare?.(pair.aId, pair.bId);
-    }}),
-    button({label: 'Cancel', kind: 'quiet', dense: true, onPress: cancelPicking}),
-  );
+// From 1024 px a list with nothing open opens its latest recording (LIBRARY.md); the URL is
+// replaced, so Back never lands on the empty state. Without the analyzer nothing opens by itself.
+function openLatest() {
+  const id = nothingOpen() ? L.latestId(state.sessions) : null;
+  if (id) void runtimeUsableWithoutAsking().then(ok => { if (ok && nothingOpen()) state.callbacks.onOpenLatest?.(id); });
 }
 
 // Notices only for news no visible row carries: the list failing to load, a failure scrolled
@@ -185,9 +175,9 @@ function items(ctx: RowContext): ListItem[] {
 
 function weekSection(group: L.WeekGroup<ListItem>) {
   return el('section', {class: 'va-week', children: [
-    el('h2', {class: 'va-week__heading', children: [
-      el('span', {text: group.name}), document.createTextNode(' '), el('span', {class: 'va-week__range', text: group.range}),
-    ]}),
+    el('h2', {class: 'va-week__heading', children: group.range
+      ? [el('span', {text: group.name}), document.createTextNode(' '), el('span', {class: 'va-week__range', text: group.range})]
+      : [el('span', {text: group.name})]}),
     el('div', {class: 'va-rows', attrs: {role: 'list'}, children: group.items.map(item => item.node())}),
   ]});
 }
@@ -229,13 +219,10 @@ function renderRows() {
   const any = hasRows();
   // While a delete's Undo bar holds the last row's place, the list stays and the Empty state waits.
   const undoing = !!undoSlot && !!pendingDeletes.inRowBar(undoSlot.key);
+  const selecting = select.active();
+  head.hidden = selecting;
   add.hidden = state.loaded && !any && !undoing;
-  tools.hidden = !any;
-  compare.hidden = state.sessions.length < 2;
-  compare.setAttribute('aria-pressed', String(state.picking));
-  const link = L.latestLink(state.sessions);
-  latest.hidden = !link;
-  if (link) { latest.href = link.href; latest.textContent = link.text; }
+  tools.hidden = !any || selecting;
   if (!state.loaded) {
     list.replaceChildren(...(state.failed ? [] : [skeleton({shapes: ['row', 'row', 'row'], label: 'Loading your recordings'})]));
     return;
@@ -274,39 +261,22 @@ function markOpen(open: string | null = parseRoute().arg) {
     else main?.removeAttribute('aria-current');
   }
 }
-window.addEventListener('hashchange', () => markOpen());
+window.addEventListener('hashchange', () => {
+  markOpen();
+  if (parseRoute().route !== 'recordings') select.leave(false);
+  else openLatest();
+});
 
 function render() {
   renderNotices();
-  renderPickBar();
   renderList();
 }
+// The rows' trash reads the connection when built (list-rows.ts), so the list follows it.
+for (const change of ['online', 'offline'] as const) window.addEventListener(change, () => { if (state.loaded) renderList(); });
 
 // Overlapping refreshes (a save in this tab, a change in another tab, a return to Studio) can
 // answer out of order, so only the latest call's answer is applied.
 let refreshes = 0;
-
-async function listAll() {
-  let data = await application.listSessions();
-  while (data.next_cursor) {
-    const page = await application.listSessions(data.next_cursor);
-    data = {...data, items: data.items.concat(page.items), next_cursor: page.next_cursor};
-  }
-  return data;
-}
-
-// The Practice filter needs the takes Practice saved; without them every row counts as a
-// recording and the rest of the library still loads.
-function practiceIds(): Promise<Record<string, boolean> | null> {
-  return Promise.resolve().then(() => application.listPracticeRecords()).then(data => {
-    const ids: Record<string, boolean> = {};
-    for (const record of data.items || []) if (record.session_id) ids[record.session_id] = true;
-    return ids;
-  }, error => {
-    console.warn('Practice takes did not load; the Practice filter keeps its last list.', error);
-    return null;
-  });
-}
 
 function refresh() {
   const call = ++refreshes;
@@ -324,10 +294,11 @@ function refresh() {
     const unchanged = state.loaded && !state.failed && JSON.stringify(next) === JSON.stringify({
       sessions: state.sessions, errored: state.errored, practice: state.practice, targets: state.targets, nearMargins: state.nearMargins,
     });
-    Object.assign(state, next, {loaded: true, failed: false});
-    state.picks = state.picks.filter(id => state.sessions.some(s => s.id === id));
+    Object.assign(state, next, {loaded: true, failed: false, withTime: L.sharedDays(next.sessions)});
+    select.prune(id => state.sessions.some(s => s.id === id));
     if (!unchanged) render();
     else if (undoSlot && !hasRows()) settleLastDelete();
+    openLatest();
   }, error => {
     if (call !== refreshes) return;
     // A loaded list stays on screen untouched, with the focus in it; with nothing loaded the
@@ -353,8 +324,8 @@ function removeLocal(sessionId: string) {
   const before = state.sessions.length + state.errored.length;
   state.sessions = state.sessions.filter(s => s.id !== sessionId);
   state.errored = state.errored.filter(e => e.id !== sessionId);
-  state.picks = state.picks.filter(id => id !== sessionId);
-  if (state.sessions.length + state.errored.length !== before) render();
+  select.prune(id => id !== sessionId);
+  if (state.sessions.length + state.errored.length !== before) { render(); openLatest(); }
 }
 
 // Drops a failed row the person just retried; true when it left.
@@ -419,7 +390,7 @@ export const studioLibrary = {
     state.callbacks = callbacks || {};
     render();
     void refresh();
-    // The page's uploads and retries show as rows here as well as on Home. A job that finishes
+    // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {
       if (event.type === 'progress') { patchJobRow(list, event.id, rowContext()); return; }
@@ -445,8 +416,8 @@ export const studioLibrary = {
   removeErrored,
   setErroredBusy,
   focusRow,
-  /** Focuses Compare, for leaving the compare view. */
-  focusCompare() { compare.focus(); },
+  /** Leaving the compare view: focus returns to Select, and a desktop list opens its latest recording again. */
+  leaveCompare() { selectButton.focus(); openLatest(); },
   markOpen,
   rows,
   indexOf,

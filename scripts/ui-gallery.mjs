@@ -4,9 +4,8 @@
 // Chromium runs muted, with MIC as its fake microphone when given. The server stops and the copy is
 // removed at the end, also when a step fails or the run is interrupted.
 //
-// STATES is the list of what is shot. Each entry runs on the page the previous entry left, once
-// per width and colour scheme, so a state that needs another one first (the recap after a running
-// take) follows it. An entry throws `Skip` when the data or the run cannot produce it.
+// The scenes are STATES in ui-gallery-states.mjs; this file copies the data, serves it, drives the
+// browser through them and writes the contact sheet.
 import { constants } from 'node:fs';
 import { chmod, cp, mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,128 +14,14 @@ import { parseArgs } from 'node:util';
 import { spawnSync } from 'node:child_process';
 import { chromium } from '@playwright/test';
 import { MUTED, fakeMicrophoneArgs } from '../tests/e2e/browsers.mjs';
-import { startInstalledApp } from '../tests/e2e/installed-app.mjs';
+import { buildInstalledFrontend, startInstalledApp } from '../tests/e2e/installed-app.mjs';
+import { STATES, Skip } from './ui-gallery-states.mjs';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const WIDTHS = [{ width: 390, height: 844 }, { width: 1280, height: 800 }, { width: 1920, height: 1080 }];
 const SCHEMES = ['dark', 'light'];
-const WAIT = 15_000;
-const PRACTICE_RUN_MS = 8_000;
-
-class Skip extends Error {}
-
 let stopping = false;
 
-const exact = { exact: true };
-const isPhone = page => page.viewportSize().width < 600;
-
-async function open(page, origin, hash) {
-  await page.goto(`${origin}/${hash}`);
-  await page.locator('body > header.va-header').waitFor({ timeout: WAIT });
-  await page.waitForLoadState('networkidle');
-}
-
-// Settings sections behind a Summary row on a phone and open beside an index elsewhere
-// (web/app/settings-index.ts). The browser-only ones stay hidden in the installed app.
-const SETTINGS_SECTIONS = ['Display', 'Analysis defaults', 'Remote access', 'Layout and setup'];
-
-function settingsSection(name) {
-  return {
-    surface: 'Settings',
-    name: `settings-${name.toLowerCase().replaceAll(' ', '-')}`,
-    title: `Settings — ${name}`,
-    async run(page, { origin }) {
-      await open(page, origin, '#settings');
-      const section = page.getByRole('region', { name: new RegExp(`^${name}\\b`) });
-      if (!await section.isVisible()) throw new Skip(`the ${name} section is not shown in this build`);
-      if (isPhone(page)) {
-        await section.getByRole('button').first().click();
-        return undefined;
-      }
-      await page.locator('.va-settings__index').getByRole('button', { name, ...exact }).click();
-      // Every section is open on a wider screen, so the whole page would repeat the index; the
-      // band of the page around the section is the picture.
-      return section;
-    },
-  };
-}
-
-const STATES = [
-  { surface: 'Home', name: 'home', title: 'Home',
-    async run(page, { origin }) {
-      await open(page, origin, '#home');
-      await page.locator('#home-view h1').first().waitFor({ timeout: WAIT });
-    } },
-  { surface: 'Studio', name: 'studio-library', title: 'Studio library',
-    async run(page, { origin }) {
-      await open(page, origin, '#studio');
-      await page.getByRole('heading', { name: 'Library', level: 1 }).waitFor({ timeout: WAIT });
-    } },
-  { surface: 'Studio', name: 'studio-reading', title: 'Studio — newest reading',
-    async run(page, { origin }) {
-      await open(page, origin, '#studio');
-      const latest = page.getByRole('link', { name: /^Latest: / });
-      if (!await latest.isVisible({ timeout: WAIT }).catch(() => false)) throw new Skip('the library has no recording to open');
-      await latest.click();
-      await page.locator('[data-block="reading"] .va-reading__title').waitFor({ timeout: 60_000 });
-      await page.waitForLoadState('networkidle');
-    } },
-  { surface: 'Studio', name: 'studio-compare-picking', title: 'Studio — Compare, two picked',
-    async run(page, { origin }) {
-      await open(page, origin, '#studio');
-      await page.getByRole('button', { name: 'Compare', ...exact }).click();
-      const rows = page.locator('.va-library .va-row__main');
-      if (await rows.count() < 2) throw new Skip('the library has fewer than two recordings');
-      await rows.nth(0).click();
-      await rows.nth(1).click();
-      await page.getByRole('button', { name: 'Compare these', ...exact }).waitFor({ timeout: WAIT });
-    } },
-  { surface: 'Practice', name: 'practice-idle', title: 'Practice — idle',
-    async run(page, { origin }) {
-      await open(page, origin, '#practice');
-      await page.getByRole('button', { name: 'Start', ...exact }).first().waitFor({ timeout: WAIT });
-    } },
-  // A running take fills the screen with fixed parts, which a full-page picture scatters, so it is
-  // shot as the screen shows it.
-  { surface: 'Practice', name: 'practice-running', title: 'Practice — running in Guide', viewport: true,
-    async run(page, { origin, mic }) {
-      if (!mic) throw new Skip('no MIC was given, so there is no voice to capture');
-      const pitch = page.locator('#practice-view .va-gauge[data-metric="pitch"] .lg-value');
-      await open(page, origin, '#practice');
-      await page.getByRole('group', { name: 'Feedback', ...exact }).getByRole('button', { name: 'Guide', ...exact }).click();
-      await page.getByRole('button', { name: 'Start', ...exact }).first().click();
-      const transport = page.locator('#practice-view .va-transport');
-      await transport.getByText('Recording', exact).waitFor({ timeout: WAIT });
-      await page.waitForTimeout(PRACTICE_RUN_MS);
-      if (!/\d/.test(await pitch.textContent() ?? '')) throw new Error(`no pitch read after ${PRACTICE_RUN_MS / 1000} s of MIC`);
-    } },
-  { surface: 'Practice', name: 'practice-recap', title: 'Practice — recap after Stop',
-    async run(page, { mic }) {
-      if (!mic) throw new Skip('no MIC was given, so no take ran');
-      const transport = page.locator('#practice-view .va-transport');
-      if (await transport.getAttribute('data-running') === null) throw new Skip('no take is running to stop');
-      await transport.getByRole('button', { name: 'Stop', ...exact }).click();
-      await page.locator('#practice-view [data-block="summary"]').waitFor({ timeout: 60_000 });
-    } },
-  { surface: 'Settings', name: 'settings', title: 'Settings',
-    async run(page, { origin }) {
-      await open(page, origin, '#settings');
-      await page.getByRole('heading', { name: 'Settings', level: 1 }).waitFor({ timeout: WAIT });
-    } },
-  ...SETTINGS_SECTIONS.map(settingsSection),
-  { surface: 'Settings', name: 'settings-benchmarks', title: 'Settings — Benchmarks',
-    async run(page, { origin }) {
-      await open(page, origin, '#benchmarks');
-      await page.getByRole('heading', { name: 'Benchmark Dashboard' }).waitFor({ timeout: WAIT });
-    } },
-  // A data folder with a profile chosen never opens first run on its own; Settings reopens it.
-  { surface: 'First run', name: 'first-run', title: 'First run',
-    async run(page, { origin }) {
-      await open(page, origin, '#settings');
-      await page.getByRole('button', { name: 'Run first-time setup again', ...exact }).click();
-      await page.getByRole('heading', { level: 1, name: 'Choose a starting point' }).waitFor({ timeout: WAIT });
-    } },
-];
 
 // The page's full width from just above `element` to just below it, in page coordinates. A clip
 // of the full-page picture keeps the fixed header at the top of the page, off the section.
@@ -237,21 +122,27 @@ ${sections}
 }
 
 async function shoot(browser, origin, mic, out, scheme, size, shots, log) {
-  const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce' });
+  // A phone-width context is a touch screen, as a phone is.
+  const context = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: 'reduce', hasTouch: size.width < 600 });
   const page = await context.newPage();
+  // Chromium ends the page's touch emulation at a full-page capture (pointer: coarse stops matching
+  // and maxTouchPoints reads 0), so a touch screen turns it back on after each one.
+  const touch = size.width < 600 ? await context.newCDPSession(page) : null;
   try {
     for (const state of STATES) {
       if (stopping) return;
       const key = `${state.name}|${scheme}|${size.width}`;
       const file = `${state.name}-${size.width}-${scheme}.png`;
       try {
+        // A scene returns the element to shoot a band around, 'viewport' for the screen as it is, or nothing.
         const element = await state.run(page, { origin, mic });
-        if (element) await page.screenshot({ path: resolve(out, file), fullPage: true, clip: await bandAround(page, element) });
-        else if (state.viewport) await page.screenshot({ path: resolve(out, file) });
+        if (element === 'viewport' || (!element && state.viewport)) await page.screenshot({ path: resolve(out, file) });
+        else if (element) await page.screenshot({ path: resolve(out, file), fullPage: true, clip: await bandAround(page, element) });
         else {
           await scrollThrough(page);
           await page.screenshot({ path: resolve(out, file), fullPage: true });
         }
+        await touch?.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
         shots.set(key, { file });
         log(`shot ${file}`);
       } catch (error) {
@@ -299,6 +190,7 @@ async function main() {
     const voice = mic && voiceFrom(mic, resolve(copy, 'microphone.wav'));
     if (voice) log(`microphone plays ${mic} from its first voiced sound`);
     // The data folder holds config.toml and preferences.json too, so it serves as both folders.
+    buildInstalledFrontend();
     app = await startInstalledApp({ dataDir: dataCopy, configDir: dataCopy });
     log(`serving ${app.origin}`);
     browser = await chromium.launch({ args: voice ? fakeMicrophoneArgs(voice) : MUTED.chromium.args });

@@ -42,7 +42,7 @@ _DOM_SCENARIOS = {
         "whisper_backend": "auto",
         "device": {"grant": True, "import_fails": True},
     },
-    # The same, where the preferences cannot be read after the import.
+    # The same, where the preferences cannot be read after the restore.
     "browser_device_prefs_unreadable": {
         "environment": "browser",
         "capabilities": _TRANSCRIPTION_NONE,
@@ -86,44 +86,86 @@ def test_browser_settings_reports_storage_use_and_the_persistence_answer(
     assert denied["persistButtonHidden"] is False
 
 
-def test_browser_settings_exports_and_imports_backups(settings_device: dict[str, dict]) -> None:
+def test_browser_settings_exports_and_restores_backups(settings_device: dict[str, dict]) -> None:
     rendered = settings_device["browser_device"]
     downloads = rendered["device"]["exportDownloads"]
     assert len(downloads) == 1 and downloads[0].startswith("vocal-analyzer-backup-")
     assert downloads[0].endswith(".vab")
     assert rendered["device"]["exportStatus"].startswith("Backup downloaded (12 bytes).")
     assert rendered["deviceLog"]["imported"] == ["old-phone.vab"]
-    assert rendered["device"]["importStatus"].startswith(
-        "Imported 2 recordings. Skipped 1 recording already on this device or deleted here"
+    assert rendered["device"]["importStatus"] == (
+        "Restored 2 recordings and 1 practice record. "
+        "Replaced your display choices and your pitch range."
     )
 
 
-def test_browser_settings_imports_a_backup_chosen_before_storage_opens(
+def test_browser_settings_names_what_a_restore_adds_and_replaces_before_it_writes(
     settings_device: dict[str, dict],
 ) -> None:
-    """A backup chosen while storage is still opening is imported once it opens (#642)."""
+    """SETTINGS.md, "Confirm sheet, then undo": the sheet comes from a dry run, and Cancel
+    restores nothing."""
+    device = settings_device["browser_device"]["device"]
+    sheet = {
+        "title": "Restore this backup?",
+        "body": "Adds 2 recordings and 1 practice record. "
+        "Skips 1 recording already on this device or deleted here. "
+        "Replaces these with the backup's: your display choices and your pitch range. "
+        "Undo takes it back right after.",
+        "buttons": ["Cancel", "Restore"],
+        "focused": "Cancel",
+    }
+    assert device["restoreSheets"] == [sheet, sheet]
+    assert device["statusUnderSheet"] == ""
+    assert device["declinedStatus"] == "Nothing was restored."
+    assert device["restoredAfterDeclining"] == []
+
+
+def test_browser_settings_undoes_a_restore_from_the_undo_bar(
+    settings_device: dict[str, dict],
+) -> None:
+    """Undo removes what the restore added, puts back the preferences, and names the
+    setting it kept because it changed after the restore."""
+    rendered = settings_device["browser_device"]
+    device = rendered["device"]
+    assert device["undoBar"] == "Restored old-phone.vab"
+    assert rendered["deviceLog"]["undone"] == ["old-phone.vab"]
+    assert device["undoStatus"] == (
+        "Undid the restore. Removed 2 recordings and 1 practice record. "
+        "Put back your display choices. Kept your pitch range, changed after the restore."
+    )
+    assert device["afterUndo"]["preferenceReads"] == 1
+    assert device["afterUndo"]["sharedResonanceUnit"] == "dispersion_hz"
+    assert device["afterUndo"]["shownResonanceUnit"] == "Hz"
+
+
+def test_browser_settings_restores_a_backup_chosen_before_storage_opens(
+    settings_device: dict[str, dict],
+) -> None:
+    """A backup chosen while storage is still opening is checked once it opens (#642)."""
     rendered = settings_device["browser_device_opens_late"]["device"]
-    assert rendered["beforeOpen"] == {"status": "Importing old-phone.vab…", "imported": []}
+    assert rendered["beforeOpen"] == {"status": "Checking old-phone.vab…", "imported": []}
     assert rendered["afterOpen"]["imported"] == ["old-phone.vab"]
-    assert rendered["afterOpen"]["status"].startswith("Imported 2 recordings.")
+    assert rendered["afterOpen"]["status"].startswith("Restored 2 recordings")
 
 
-def test_browser_settings_shows_why_an_import_failed(settings_device: dict[str, dict]) -> None:
+def test_browser_settings_shows_why_a_restore_failed(settings_device: dict[str, dict]) -> None:
     failed = settings_device["browser_device_import_fails"]
-    assert failed["device"]["importStatus"] == "Import failed: the file is not a backup"
+    assert failed["device"]["importStatus"] == "Restore failed: the file is not a backup"
+    assert failed["device"]["restoreSheets"] == []
+    assert failed["device"]["undoBar"] is None
     assert failed["deviceLog"]["imported"] == []
     unreadable = settings_device["browser_device_prefs_unreadable"]["device"]["importStatus"]
-    assert unreadable.startswith("Imported 2 recordings.")
+    assert unreadable.startswith("Restored 2 recordings")
     assert unreadable.endswith(
-        "The imported preferences could not be read (preferences are locked); "
+        "The restored preferences could not be read (preferences are locked); "
         "reload the page to apply them."
     )
 
 
-def test_browser_settings_applies_imported_preferences_without_a_page_reload(
+def test_browser_settings_applies_restored_preferences_without_a_page_reload(
     settings_device: dict[str, dict],
 ) -> None:
-    """The backup import wrote a VTL resonance unit to storage. Settings reads preferences
+    """The restore wrote a VTL resonance unit to storage. Settings reads preferences
     again through the shared store, so every surface and the Settings form show it."""
     rendered = settings_device["browser_device"]
     after_import = rendered["device"]["afterImport"]
@@ -137,7 +179,8 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
 ) -> None:
     device = settings_device["browser_device"]["device"]
     initial = device["initial"]
-    assert initial["packageTitles"] == ["Analysis runtime", "Model package speaker (version 2)"]
+    # The section's heading names the runtime, so only the other package has its own.
+    assert initial["packageTitles"] == ["Model package speaker (version 2)"]
     assert initial["packageStatus"][0] == (
         "Installed · 11 MB download · 25 MB of files on this device"
     )
@@ -146,10 +189,6 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
         "It downloads again the next time you analyze a recording."
     )
     assert "frees 26 MB" in initial["modelHelp"]
-    assert initial["runtimeLinks"] == [
-        ["Source code and licenses", "http://localhost/sources.html"],
-        ["Notices", "http://localhost/runtime/NOTICES.md"],
-    ]
     # Removal while an analysis or live recording holds the runtime says what is using it.
     assert device["inUseStatus"] == (
         "This package is in use by an analysis, a live recording or a download in this tab "

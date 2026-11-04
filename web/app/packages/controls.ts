@@ -8,7 +8,10 @@ export interface PackageControlsOptions {
   /** Where to install the package from. Without it only Remove is offered. */
   manifestUrl?: string;
   expectedManifestSha256?: string;
+  /** The package's name: the controls' heading and the download bar's label. */
   title: string;
+  /** False when the section around the controls already names the package, so they have no heading. */
+  heading?: boolean;
   installer?: PackageInstaller;
   /** Called after an install or removal succeeds. */
   onChange?: () => void;
@@ -31,7 +34,8 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   const cancel = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Cancel', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   const remove = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Remove package', className: 'btn-ghost rounded-xl px-4 h-10 text-sm', hidden: true });
   actions.append(install, cancel, remove);
-  section.append(heading, status, progress, actions);
+  if (options.heading === false) section.append(status, progress, actions);
+  else section.append(heading, status, progress, actions);
   let controller: AbortController | undefined;
   const { manifestUrl } = options;
 

@@ -5,9 +5,9 @@
  * Home still use, and the small reset link Practice's pitch target uses. Imported by input.css into the same `components` layer.
  */
 @layer components {
+  /* The page takes the content area's full width (Sophie, 1 Nov 2026); from 1600 px the sections
+     sit in two columns under Profile and bands. */
   .va-settings {
-    max-width: 1040px;
-    margin-inline: auto;
     padding: var(--space-8) var(--space-6) var(--space-14);
   }
   .va-settings__head {
@@ -102,6 +102,16 @@
   }
   .va-settings__more {
     display: none;
+  }
+  @media (min-width: 1600px) {
+    .va-settings__sections {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      column-gap: var(--space-10);
+    }
+    .va-settings__sections > .va-settings-profile {
+      grid-column: 1 / -1;
+    }
   }
   .va-summary {
     display: grid;

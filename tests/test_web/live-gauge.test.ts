@@ -46,7 +46,7 @@ test('a steady goal holds the D10 domain: 165-255 Hz draws 75-345 with the zone 
   // The zone runs from 255 Hz, (345 - 255) / 270 = 33.33 % from the top, down to 165 Hz at 66.67 %.
   const zone = q(gauge, '.lg-zone');
   assert.deepEqual([zone.hidden, zone.style.top, zone.style.height], [false, '33.33%', '33.33%']);
-  assert.deepEqual([...gauge.root.querySelectorAll('.lg-edge')].map(edge => edge.textContent), ['255 Hz', '165 Hz']);
+  assert.deepEqual([...gauge.root.querySelectorAll('.lg-edge')].map(edge => edge.textContent), ['255', '165']);
   show(210);
   // 210 Hz sits (345 - 210) / 270 = 50 % from the top.
   assert.deepEqual(read(gauge), { value: '210', cue: null, pill: 'inside your band', status: 'in', marker: '50%', overflow: null });
@@ -149,13 +149,13 @@ test('resonance is placed by canonical Hz and only then shown in cm', () => {
   assert.deepEqual([read(gauge).value, q(gauge, '.lg-unit').textContent, read(gauge).marker], ['17.5', 'cm', '50%']);
 });
 
-test('idle hides the marker, guide, target and spread and shows the resting word', () => {
+test('idle hides the marker, guide, target and spread and empties the number and the pill', () => {
   const { gauge, show } = pitchGauge({ low: 165, high: 255 });
   show(300, { spread: { low: 280, high: 320 }, center: 290 });
   assert.deepEqual(['.lg-marker', '.lg-guide', '.lg-target', '.lg-spread', '.lg-center'].map(s => q(gauge, s).hidden), [false, false, false, false, false]);
-  gauge.idle('Listening');
+  gauge.idle({ armed: true });
   assert.deepEqual(['.lg-marker', '.lg-guide', '.lg-target', '.lg-spread', '.lg-center'].map(s => q(gauge, s).hidden), [true, true, true, true, true]);
-  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['—', 'Listening', 'none']);
+  assert.deepEqual([read(gauge).value, read(gauge).pill, read(gauge).status], ['', '', 'none']);
 });
 
 test('the pill names a new state only after it has held for 150 ms', () => {
@@ -201,14 +201,31 @@ test('a contour frame draws its ribbon and marks it while the voice is on the pa
   assert.equal(gauge.root.querySelector('.lg-ribbon-centre')!.getAttribute('d'), 'M 0 50 L 100 50');
   show(229, { ribbon: { area: 'M 0 40 L 100 40 L 100 60 L 0 60 Z', centre: 'M 0 50 L 100 50', inside: false } });
   assert.equal(area.hasAttribute('data-inside'), false);
-  gauge.idle('Ready');
+  gauge.idle({ armed: false });
   assert.equal(area.getAttribute('d'), '');
 });
 
-test('idle marks the gauge so the readout hides its number until a take', () => {
-  const { gauge, show } = pitchGauge({ low: 165, high: 255 });
-  gauge.idle('Ready');
-  assert.equal(gauge.root.hasAttribute('data-idle'), true);
+test('the gauge is idle at rest, armed from Start, and live from its first number', () => {
+  const { gauge, frame, show } = pitchGauge({ low: 165, high: 255 });
+  const phase = () => gauge.root.getAttribute('data-phase');
+  assert.deepEqual([phase(), q(gauge, '.lg-placeholder').textContent, q(gauge, '.lg-name__label').textContent], ['idle', '– – –', 'Pitch']);
+  gauge.idle({ armed: true });
+  assert.equal(phase(), 'armed');
+  // A frame with nothing heard yet keeps it armed.
+  gauge.render(frame(210, { value: null, marker: null, atMs: 0 }));
+  assert.deepEqual([phase(), read(gauge).value], ['armed', '']);
   show(210);
-  assert.equal(gauge.root.hasAttribute('data-idle'), false);
+  assert.deepEqual([phase(), read(gauge).value, read(gauge).pill], ['live', '210', 'inside your band']);
+  gauge.idle({ armed: false });
+  assert.equal(phase(), 'idle');
+});
+
+test('the name row carries the host\'s Explain control and the notes sit between the readout and the plot', () => {
+  const explain = document.createElement('button');
+  const note = document.createElement('p');
+  const gauge = liveGauge({ metric: 'resonance', ...hz, explain, notes: [note] });
+  assert.equal(q(gauge, '.lg-name__label').textContent, 'Resonance');
+  assert.equal(explain.parentElement, q(gauge, '.lg-name'));
+  const parts = [...gauge.root.children];
+  assert.deepEqual([parts.indexOf(q(gauge, '.va-gauge__readout')), parts.indexOf(note), parts.indexOf(q(gauge, '.lg-plot'))], [1, 2, 3]);
 });

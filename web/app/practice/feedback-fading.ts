@@ -1,10 +1,13 @@
 /*
  * Feedback fading (guide/glance/blind): the saved mode, the mode a segment or a carryover stage
- * forces, and the segmented control that shows and sets it.
+ * forces, and Take settings' Feedback group that shows and sets it: the segmented control, the
+ * line on the chosen mode and the locked chip a stage that forces Blind shows in its place.
  */
+import { chip } from '../components/chip';
 import { segmented } from '../components/segmented';
 import { patchSurfaceDisplays, prefs as P, type Preferences } from '../prefs';
 import * as SP from '../session-plan-logic';
+import { el, setText } from '../shared/dom-helpers';
 import type { SegmentMachine } from './take-context';
 import type { PracticeState, PracticeUI } from './types';
 
@@ -13,6 +16,20 @@ export const FEEDBACK_CHOICES = [
   { value: "glance", label: "Glance" },
   { value: "blind", label: "Blind" },
 ] as const;
+
+// What each mode does, under the choice.
+const FEEDBACK_NOTES: Record<string, string> = {
+  guide: "Guide shows the number, your band and the trace while you speak. You can change this during a take.",
+  glance: "Glance keeps the band's fill and hides the number. Press and hold to peek.",
+  blind: "Blind hides the gauge. You listen; the numbers wait for the recap.",
+};
+
+// The locked chip a stage that forces Blind shows in place of the feedback choice.
+export function blindForStageChip() {
+  const node = chip({ text: "Blind for this stage", icon: "lock" });
+  node.setAttribute("role", "note");
+  return node;
+}
 
 // The saved surface feedback mode, defaulting to guide for a missing/unknown
 // value (keeps today's always-on gauges).
@@ -39,6 +56,8 @@ export interface FeedbackFadingHost {
 
 export function createFeedbackFading(host: FeedbackFadingHost) {
   const { state, ui } = host;
+  // Take settings' segmented control, once feedbackControl built it.
+  let modeChoice: HTMLElement | null = null;
   // Drive the fade from the effective mode: sets data-fb on the practice main
   // (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
   // segmented control. Stats keep accruing — only the visuals change.
@@ -66,6 +85,12 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
       btn.disabled = forced;
       btn.title = forced ? "This stage is ear-first — reviewed in the recap." : "";
     });
+    if (modeChoice) {
+      const stageLocked = SP.stageForcesBlind(host.stageKind());
+      modeChoice.hidden = stageLocked;
+      ui.feedbackLock.hidden = !stageLocked;
+      setText(ui.feedbackNote, FEEDBACK_NOTES[effective] ?? "");
+    }
     host.showMode(effective, forced);
   }
 
@@ -91,10 +116,13 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   }
 
   function feedbackControl() {
-    const control = segmented({ label: "Feedback", options: [...FEEDBACK_CHOICES], value: "guide", onChange: setFeedbackMode });
+    const control = modeChoice = segmented({ label: "Feedback", options: [...FEEDBACK_CHOICES], value: "guide", onChange: setFeedbackMode });
     ui.feedbackButtons = {};
     FEEDBACK_CHOICES.forEach(function (choice, i) { ui.feedbackButtons[choice.value] = control.children[i] as HTMLButtonElement; });
-    return control;
+    ui.feedbackLock = blindForStageChip();
+    ui.feedbackLock.hidden = true;
+    ui.feedbackNote = el("p", { class: "va-caption" });
+    return el("div", { class: "va-take-settings__feedback", children: [control, ui.feedbackLock, ui.feedbackNote] });
   }
 
   return { forcedFeedback, applyFeedbackMode, feedbackControl, setFeedbackMode };
