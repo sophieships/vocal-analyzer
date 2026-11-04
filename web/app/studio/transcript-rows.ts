@@ -12,7 +12,7 @@ import * as T from './transcript-rows-logic';
  * The reading's "Transcript" section (STUDIO.md, Reading item 4; RECORDINGS-COMPONENTS.md,
  * Transcript row): the header with its count caption, then one row per phrase: its time range,
  * its share inside the pitch band over a small bar, and its words, the ones that sat mostly
- * outside the band in bold. A wordless voiced stretch is a "No words" row. During playback the
+ * outside the band in bold unless most of the take's words did. A wordless voiced stretch is a "No words" row. During playback the
  * row and the word being spoken are marked and followed (transcript-follow.ts); the time plays the
  * phrase, a word seeks to itself, and with focus in the list ↑ and ↓ move to the phrase before or
  * after. On a phone the rows flow in the page, the first PHONE_ROWS at first, with "Show all N
@@ -44,6 +44,8 @@ export class TranscriptRows {
   _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
   _expanded = false;
+  // Set while most of the take's words sat outside the band, when no word is bold.
+  _plain = false;
   _time = -1;
   readonly editing: TranscriptEditing;
 
@@ -102,6 +104,7 @@ export class TranscriptRows {
     this._playing = null;
     this._current = null;
     this.editing.drawing(rows);
+    this._plain = T.mostlyOutside(rows);
     this._rows = rows.map((row, i) => this._rowView(row, i));
     const collapsed = rows.length > PHONE_ROWS && !this._expanded && !this.editing.touchEditing;
     const previous = this._list;
@@ -146,7 +149,7 @@ export class TranscriptRows {
     ] });
     const shown = this.editing.shown(row, index);
     const words = shown.words.map(word => el('span', {
-      class: 'va-trow__word' + (word.outside ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
+      class: 'va-trow__word' + (word.outside && !this._plain ? ' is-outside' : '') + (word.changed ? ' is-changed' : '') + (word.unsure ? ' is-unsure' : ''),
       text: word.text, attrs: { 'data-start': word.start },
     }));
     const text = !shown.words.length

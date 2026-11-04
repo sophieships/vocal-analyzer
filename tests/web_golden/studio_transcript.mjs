@@ -226,6 +226,12 @@ const cases = {
     view.setData({ ...REPORT, targets: {} });
     return describe(card);
   },
+  // Every word with voiced frames under or over the band: 140 to 150 Hz, then 300 Hz.
+  mostlyOutside() {
+    const { card, view } = mount();
+    view.setData({ ...REPORT, timeline: { pitch_contour: [[1.0, 150], [1.2, 150], [1.5, 150], [1.7, 140], [125, 300], [126, 300]] } });
+    return describe(card);
+  },
   manyRows() {
     const { card, view } = mount();
     const segments = Array.from({ length: 9 }, (_, i) => ({ text: "w" + i, start: i * 3, end: i * 3 + 1 }));
