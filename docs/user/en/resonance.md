@@ -18,7 +18,7 @@ Formants are tracked over the whole recording and summarised from the voiced mom
 
 ### Formant dispersion
 
-The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a Studio report. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
+The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
 
 ### Vocal tract length
 
@@ -38,7 +38,7 @@ With **Formant mode** set to **Both** in Settings, the app also finds vowels in 
 
 ### Whole recording and per vowel
 
-**Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what Home's trend, **Compare** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.
+**Formant dispersion** is always measured over the whole recording, also when per-vowel numbers exist. The whole-recording value is what the **Progress** trend, **Compare** and older recordings use, so it stays comparable over time; the per-vowel numbers add detail and never replace it.
 
 ## Reference bands
 
@@ -54,7 +54,7 @@ These bands come from the project's own review of published adult ranges, not fr
 
 ## When it's unreliable
 
-- **High pitch.** Above a median pitch of about 200 Hz, the harmonics are far apart and the formant tracker is less accurate, so Studio shows **High pitch makes formant tracking less accurate** under **Recording quality**. Treat resonance as approximate. When your pitch comes close to F1, the estimate is less certain again. This affects exactly the people training towards a higher voice, so compare recordings made at a similar pitch.
+- **High pitch.** Above a median pitch of about 200 Hz, the harmonics are far apart and the formant tracker is less accurate, so the report shows **High pitch makes formant tracking less accurate** under **Recording quality**. Treat resonance as approximate. When your pitch comes close to F1, the estimate is less certain again. This affects exactly the people training towards a higher voice, so compare recordings made at a similar pitch.
 - **Sample rate below 16 kHz.** No resonance numbers are measured.
 - **Noise, clipping and compression.** Noise and clipping make resonance less certain. Video-call audio shifts the formants even when pitch is unaffected; see [Record a good sample](/docs/recording#no-video-call-audio).
 - **Few vowels.** A recording of a single vowel or a few words measures those vowels, not your resonance in general. Read the same passage each time.

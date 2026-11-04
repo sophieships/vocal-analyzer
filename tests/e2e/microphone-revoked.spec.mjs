@@ -41,7 +41,7 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   });
   await page.goto(server.url);
   await startPracticeTake(page);
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
   await page.evaluate(() => {
     for (const stream of window.capturedStreams) for (const track of stream.getTracks()) track.dispatchEvent(new Event('ended'));

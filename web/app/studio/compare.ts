@@ -14,8 +14,8 @@ import {delta} from '../components/delta';
 import {player} from '../components/player';
 import {sectionHeader} from '../components/section-header';
 import {segmented} from '../components/segmented';
-import {CHANNEL_DISPLAY, channelRead} from '../home-channels';
-import * as HL from '../home-logic';
+import {CHANNEL_DISPLAY, channelRead} from '../metric-channels';
+import * as HL from '../metric-words';
 import {resonanceUnit} from '../prefs';
 import {clock, pairLabels} from '../recordings-format';
 import * as SL from '../settings-logic';
@@ -293,7 +293,7 @@ export function render(model: CompareModel) {
   document.getElementById('dashboard-main')?.prepend(host);
   syncTransport();
   state.overlay.draw();
-  shell.setBack({label: 'Library', title: 'Compare', onBack: () => model.onClose?.()});
+  shell.setBack({label: 'Recordings', title: 'Compare', onBack: () => model.onClose?.()});
   // The library, and the Compare that opened this, is hidden now.
   if (document.activeElement === document.body || !document.activeElement?.isConnected) heading.focus();
   return host;

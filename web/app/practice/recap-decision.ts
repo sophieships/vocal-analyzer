@@ -122,6 +122,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       return 'failed';
     }
     registry.call('onDiscard', state.take, state);
+    setStatus("Stopped.");
     state.lastSummary = null;
     host.showTakeNumbers();
     host.clearSessionPanel();

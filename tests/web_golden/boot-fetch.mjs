@@ -1,5 +1,5 @@
 // Canned API responses shared by the full-shell jsdom harnesses (render.mjs,
-// home_render.mjs, practice_watcher.mjs). The application validates every
+// surface_render.mjs, practice_watcher.mjs). The application validates every
 // response against web/app/application/schema.json, so these bodies must stay
 // valid instances of the contracts they answer for.
 

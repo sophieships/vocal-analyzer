@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { boot, drain, storedTake } from './practice-registry-fixture.mjs';
+import { openTakeSettings } from '../web_golden/practice-take-settings.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../../web/app/application/catalog.json', import.meta.url)));
 const chains = catalog.exercises.feminine_reference.items.find(item => item.id === 'resonance-target').sequences;
@@ -105,6 +106,8 @@ test('Pin reads the newest take of the current vowel and step from the live esti
     take('ee-other-estimator', 700, '2026-10-20T10:00:00Z', { chain_vowel: 'ee', chain_index: 1, chain_step: 1, dispersion_estimator: 'lpc_v0' }),
     take('oo', 900, '2026-10-10T10:00:00Z', { chain_vowel: 'oo', chain_index: 1, chain_step: 1 }),
   ]);
+  // The snapshot's controls are Take settings' Your mark; the sheet stays open over the page.
+  await openTakeSettings(c.window, c.click);
   const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
   const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
   // The reference on the resonance gauge's value axis: its line, its label and the live spread.
@@ -136,6 +139,7 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
       exercise_id: 'resonance-target', duration_seconds: 10, chain_vowel, chain_index: 1, chain_step: 1 });
     const { c, doc, pick } = await setup(t, [take('5c1d2e3f-0000-4000-8000-0000000000ee', 'ee'), take('5c1d2e3f-0000-4000-8000-00000000000f', 'oo')]);
     await pick('ee');
+    await openTakeSettings(c.window, c.click);
     if (pin) await c.click([...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === pin));
     await c.start();
     assert.equal(c.clients.at(-1).storedAtStart.context.snapshot_source_record_id, expected);
@@ -144,6 +148,7 @@ for (const [pin, expected] of [[null, null], ['Pin matching take', '5c1d2e3f-000
 
 test('a live snapshot keeps naming its vowel after the vowel changes; the next one replaces it', async t => {
   const { c, doc, pick } = await setup(t);
+  await openTakeSettings(c.window, c.click);
   const control = name => [...doc.querySelectorAll('.va-snapshot button')].find(node => node.textContent === name);
   const caption = () => doc.querySelector('.va-snapshot__caption').textContent;
   const sing = async values => {

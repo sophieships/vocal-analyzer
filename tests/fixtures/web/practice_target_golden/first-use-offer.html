@@ -1,9 +1,5 @@
 <section aria-label="Take recap" class="va-recap" data-block="summary" style="" tabindex="-1">
   <p class="va-recap__take">Chant take, 0:05</p>
-  <div class="va-recap__intro" hidden="">
-    <h2 class="va-section">Listen back first</h2>
-    <p class="va-caption">Hear it before you see anything about it.</p>
-  </div>
   <div class="va-take-player-slot">
     <div class="va-take-player">
       <button aria-label="Play the take" class="va-take-player__play" type="button">
@@ -13,7 +9,7 @@
       </button>
       <div class="va-take-player__body">
         <div class="va-take-player__wave">
-          <svg aria-hidden="true" class="va-waveform" preserveAspectRatio="none" viewBox="0 0 285 40">
+          <svg aria-hidden="true" class="va-waveform" preserveAspectRatio="none" viewBox="0 0 93 40">
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="0" y="10"></rect>
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="6" y="10"></rect>
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="12" y="10"></rect>
@@ -30,38 +26,6 @@
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="78" y="10"></rect>
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="84" y="10"></rect>
             <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="90" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="96" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="102" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="108" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="114" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="120" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="126" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="132" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="138" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="144" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="150" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="156" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="162" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="168" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="174" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="180" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="186" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="192" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="198" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="204" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="210" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="216" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="222" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="228" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="234" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="240" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="246" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="252" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="258" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="264" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="270" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="276" y="10"></rect>
-            <rect class="va-waveform__bar" height="20" rx="1.5" width="3" x="282" y="10"></rect>
           </svg>
         </div>
         <div class="va-take-player__times">
@@ -75,51 +39,82 @@
   </div>
   <p class="va-caption" hidden=""></p>
   <div></div>
-  <div class="va-recap__numbers">
-    <div class="va-recap__ear">
-      <p class="va-recap__ear-text" tabindex="-1">You skipped the rating.</p>
-      <button class="va-btn va-btn--quiet va-btn--dense" type="button">Rate it</button>
+  <div class="va-recap__rate">
+    <div aria-describedby="rating-2-caption" aria-labelledby="rating-2-question" class="va-rating" role="radiogroup">
+      <h3 class="va-rating__question" id="rating-2-question">How close did that sound to the voice you're building?</h3>
+      <p class="va-rating__caption" id="rating-2-caption">Go with your first impression after listening.</p>
+      <div class="va-rating__options">
+        <label class="va-rating__option">
+          <input aria-label="1 of 5, Far from it" class="va-rating__input" name="rating-2" type="radio" value="1" />
+          <span aria-hidden="true">1</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="2 of 5" class="va-rating__input" name="rating-2" type="radio" value="2" />
+          <span aria-hidden="true">2</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="3 of 5" class="va-rating__input" name="rating-2" type="radio" value="3" />
+          <span aria-hidden="true">3</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="4 of 5" class="va-rating__input" name="rating-2" type="radio" value="4" />
+          <span aria-hidden="true">4</span>
+        </label>
+        <label class="va-rating__option">
+          <input aria-label="5 of 5, Very close" class="va-rating__input" name="rating-2" type="radio" value="5" />
+          <span aria-hidden="true">5</span>
+        </label>
+      </div>
+      <div aria-hidden="true" class="va-rating__ends">
+        <span>Far from it</span>
+        <span>Very close</span>
+      </div>
     </div>
-    <div class="va-recap__standing">
-      <div class="va-band-scale" data-metric="pitch" data-size="standing">
-        <div class="bs-head">
-          <span class="bs-label">Median pitch</span>
-          <span class="bs-value">120 Hz</span>
-          <span class="bs-overflow">below the scale</span>
-          <span class="va-status-pill" data-status="out">50 Hz under your band</span>
+    <p class="va-recap__error" hidden="" role="alert"></p>
+  </div>
+  <div class="va-recap__numbers" tabindex="-1">
+    <div class="va-recap__figures">
+      <div class="va-recap__standing">
+        <div class="va-band-scale" data-metric="pitch" data-size="standing">
+          <div class="bs-head">
+            <span class="bs-label">Pitch</span>
+            <span class="bs-value">120 Hz</span>
+            <span class="bs-overflow">below the scale</span>
+            <span class="va-status-pill" data-status="out">50 Hz under your band</span>
+          </div>
+          <div aria-hidden="true" class="bs-track">
+            <span class="bs-rail"></span>
+            <span class="bs-band" style="left:33.33%;width:33.33%"></span>
+            <span class="bs-edge bs-edge--low" style="left:33.33%">170 Hz</span>
+            <span class="bs-edge" style="left:66.67%">190 Hz</span>
+            <span class="bs-connector" data-status="out" style="left:0%;width:33.33%"></span>
+            <span class="bs-dot" data-overflow="under" style="left:0%"></span>
+          </div>
         </div>
-        <div aria-hidden="true" class="bs-track">
-          <span class="bs-rail"></span>
-          <span class="bs-band" style="left:33.33%;width:33.33%"></span>
-          <span class="bs-edge bs-edge--low" style="left:33.33%">170 Hz</span>
-          <span class="bs-edge" style="left:66.67%">190 Hz</span>
-          <span class="bs-connector" data-status="out" style="left:0%;width:33.33%"></span>
-          <span class="bs-dot" data-overflow="under" style="left:0%"></span>
+        <div class="va-recap__deltas">
+          <p class="va-delta va-delta--plain">
+            <span>Your first take with this band.</span>
+          </p>
+        </div>
+        <p class="va-caption">This exercise's target, about 170–190 Hz. Default anchor (180 Hz)</p>
+      </div>
+      <div class="va-recap__stats">
+        <div class="va-stat">
+          <p class="va-stat__label">Time in your band</p>
+          <p class="va-stat__value va-num">0 %</p>
+          <p class="va-stat__caption">of 0:03 voiced time</p>
+        </div>
+        <div class="va-stat">
+          <p class="va-stat__label">On the contour</p>
+          <p class="va-stat__value va-num">0 %</p>
+          <p class="va-stat__caption">within 95 cents of the path</p>
+        </div>
+        <div class="va-stat" data-metric="resonance" data-placeholder="">
+          <p class="va-stat__label">Resonance</p>
+          <p class="va-stat__value va-num">– – – Hz</p>
+          <p class="va-stat__caption">Measured when you save and analyze.</p>
         </div>
       </div>
-      <p class="va-caption">This exercise's target, about 170–190 Hz. Default anchor (180 Hz)</p>
-    </div>
-    <div class="va-recap__stats">
-      <div class="va-stat">
-        <p class="va-stat__label">Time in your band</p>
-        <p class="va-stat__value va-num">0 %</p>
-        <p class="va-stat__caption">of voiced time</p>
-      </div>
-      <div class="va-stat">
-        <p class="va-stat__label">On the contour</p>
-        <p class="va-stat__value va-num">0 %</p>
-        <p class="va-stat__caption">within 95 cents of the path</p>
-      </div>
-      <div class="va-stat">
-        <p class="va-stat__label">Voiced time</p>
-        <p class="va-stat__value va-num">0:03</p>
-        <p class="va-stat__caption">of 0:05</p>
-      </div>
-    </div>
-    <div class="va-recap__deltas">
-      <p class="va-delta va-delta--plain">
-        <span>This one's your first for this exercise. Future takes will compare against it.</span>
-      </p>
     </div>
     <div>
       <div class="va-step-results">
@@ -132,6 +127,34 @@
       </div>
     </div>
     <div></div>
+    <div>
+      <div class="va-recap__lane">
+        <h2 class="va-section">Pitch through the take</h2>
+        <p class="va-caption">Under your band throughout.</p>
+        <p class="va-recap__lane-label">Pitch</p>
+        <div aria-hidden="true" class="va-recap__lane-plot">
+          <svg aria-hidden="true" class="va-recap__lane-svg" preserveAspectRatio="none" viewBox="0 0 640 100">
+            <g aria-hidden="true" class="va-band-lane">
+              <rect class="va-band-lane__fill" height="23.477855072068195" rx="6" width="640" x="0" y="8.333333333333314"></rect>
+              <line class="va-band-lane__edge" x1="0" x2="640" y1="8.333333333333314" y2="8.333333333333314"></line>
+              <line class="va-band-lane__edge" x1="0" x2="640" y1="31.81118840540151" y2="31.81118840540151"></line>
+            </g>
+            <path class="va-recap__lane-trace" d="M 4.2 91.7 L 8.5 91.7 L 12.7 91.7 L 17.0 91.7 L 21.2 91.7 L 25.4 91.7 L 29.7 91.7 L 33.9 91.7 L 38.1 91.7 L 42.4 91.7 L 46.6 91.7 L 50.9 91.7 L 55.1 91.7 L 59.3 91.7 L 63.6 91.7 L 67.8 91.7 L 72.1 91.7 L 76.3 91.7 L 80.5 91.7 L 84.8 91.7 L 89.0 91.7 L 93.2 91.7 L 97.5 91.7 L 101.7 91.7 L 106.0 91.7 L 110.2 91.7 L 114.4 91.7 L 118.7 91.7 L 122.9 91.7 L 127.2 91.7 L 131.4 91.7 L 135.6 91.7 L 139.9 91.7 L 144.1 91.7 L 148.3 91.7 L 152.6 91.7 L 156.8 91.7 L 161.1 91.7 L 165.3 91.7 L 169.5 91.7 L 173.8 91.7 L 178.0 91.7 L 182.3 91.7 L 186.5 91.7 L 190.7 91.7 L 195.0 91.7 L 199.2 91.7 L 203.4 91.7 L 207.7 91.7 L 211.9 91.7 L 216.2 91.7 L 220.4 91.7 L 224.6 91.7 L 228.9 91.7 L 233.1 91.7 L 237.4 91.7 L 241.6 91.7 L 245.8 91.7 L 250.1 91.7 L 254.3 91.7 L 258.5 91.7 L 262.8 91.7 L 267.0 91.7 L 271.3 91.7 L 275.5 91.7 L 279.7 91.7 L 284.0 91.7 L 288.2 91.7 L 292.5 91.7 L 296.7 91.7 L 300.9 91.7 L 305.2 91.7 L 309.4 91.7 L 313.6 91.7 L 317.9 91.7 L 322.1 91.7 L 326.4 91.7 L 330.6 91.7 L 334.8 91.7 L 339.1 91.7 L 343.3 91.7 L 347.5 91.7 L 351.8 91.7 L 356.0 91.7 L 360.3 91.7 L 364.5 91.7 L 368.7 91.7 L 373.0 91.7 L 377.2 91.7 L 381.5 91.7 L 385.7 91.7 L 389.9 91.7 L 394.2 91.7 L 398.4 91.7 L 402.6 91.7 L 406.9 91.7 L 411.1 91.7 L 415.4 91.7 L 419.6 91.7 L 423.8 91.7 L 428.1 91.7 L 432.3 91.7 L 436.6 91.7 L 440.8 91.7 L 445.0 91.7 L 449.3 91.7 L 453.5 91.7 L 457.7 91.7 L 462.0 91.7 L 466.2 91.7 L 470.5 91.7 L 474.7 91.7 L 478.9 91.7 L 483.2 91.7 L 487.4 91.7 L 491.7 91.7 L 495.9 91.7 L 500.1 91.7 L 504.4 91.7 L 508.6 91.7 L 512.8 91.7 L 517.1 91.7 L 521.3 91.7 L 525.6 91.7 L 529.8 91.7 L 534.0 91.7 L 538.3 91.7 L 542.5 91.7 L 546.8 91.7 L 551.0 91.7 L 555.2 91.7 L 559.5 91.7 L 563.7 91.7 L 567.9 91.7 L 572.2 91.7 L 576.4 91.7 L 580.7 91.7 L 584.9 91.7 L 589.1 91.7 L 593.4 91.7 L 597.6 91.7 L 601.9 91.7 L 606.1 91.7 L 610.3 91.7 L 614.6 91.7 L 618.8 91.7 L 623.0 91.7 L 627.3 91.7 L 631.5 91.7 L 635.8 91.7"></path>
+          </svg>
+          <span class="va-recap__lane-edge" style="top:8.33%">190 Hz</span>
+          <span class="va-recap__lane-edge va-recap__lane-edge--low" style="top:31.81%">170 Hz</span>
+        </div>
+        <div aria-hidden="true" class="va-recap__lane-axis">
+          <span style="left:0%">0:00.0</span>
+          <span style="left:16.56%">0:00.5</span>
+          <span style="left:33.11%">0:01.0</span>
+          <span style="left:49.67%">0:01.5</span>
+          <span style="left:66.23%">0:02.0</span>
+          <span style="left:82.78%">0:02.5</span>
+          <span data-end="" style="left:99.34%">0:03.0</span>
+        </div>
+      </div>
+    </div>
   </div>
   <div>
     <div class="va-target-decision">
@@ -142,17 +165,11 @@
       </div>
     </div>
   </div>
-  <div aria-label="The finished take" class="va-action-bar va-action-bar--recap" role="group">
-    <button class="va-btn va-btn--secondary" type="button">Discard</button>
-    <button class="va-btn va-btn--primary" type="button">Save and analyze</button>
-  </div>
   <p class="va-caption" style="display:none">Saving files this take and moves you to the next stage.</p>
   <p class="va-recap__error" role="alert" style="display:none"></p>
 </section>
-<aside class="practice-aside">
-  <p class="kicker mb-3">Exercise</p>
-  <p class="text-sm text-fog mt-2 leading-relaxed">Keep the tone narrow around your recent pitch anchor.</p>
-  <p class="text-xs text-fog2 mt-3 leading-relaxed" style="display:none"></p>
+<div class="va-practice__extras">
+  <p class="va-practice__session-context" hidden=""></p>
   <section aria-labelledby="vowel-chains-heading" class="va-vowel-chains" hidden="">
     <h3 class="va-vowel-chains__title" id="vowel-chains-heading">Vowel chains</h3>
     <div class="va-field">
@@ -173,7 +190,7 @@
     <p class="va-caption"></p>
     <p class="va-caption"></p>
   </section>
-  <div>
+  <div class="va-practice__extras-slot">
     <div class="va-target-provenance">
       <dl class="va-target-provenance__list">
         <dt class="va-target-provenance__label">Goal band</dt>
@@ -191,4 +208,4 @@
       </p>
     </div>
   </div>
-</aside>
+</div>

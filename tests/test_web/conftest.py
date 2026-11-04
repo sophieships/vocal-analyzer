@@ -24,8 +24,8 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.test_web.home_practice_harness import render_all
 from tests.test_web.practice_flow_harness import run_harness
+from tests.test_web.surface_harness import render_all
 from vocal_analyzer import pipeline
 from vocal_analyzer.config import persist_config_update
 from vocal_analyzer.storage.jobs import JobStore
@@ -122,5 +122,5 @@ def feminine_goal(tmp_path):
 
 @pytest.fixture(scope="session")
 def rendered_scenarios() -> dict[str, str]:
-    """Every home_practice scenario's serialized DOM, rendered once per session."""
+    """Every surfaces scenario's serialized DOM, rendered once per session."""
     return render_all()

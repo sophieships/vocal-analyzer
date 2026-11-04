@@ -1092,6 +1092,98 @@
       },
       "type": "object"
     },
+    "EditedTranscript": {
+      "properties": {
+        "consumed_by": {
+          "anyOf": [
+            {
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "job_id": {
+                  "type": "string"
+                },
+                "method_version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "method_version",
+                "job_id",
+                "at"
+              ],
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "edited_at": {
+          "type": "string"
+        },
+        "schema": {
+          "const": 1
+        },
+        "whisper_words": {
+          "items": {
+            "properties": {
+              "end": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "words": {
+          "items": {
+            "properties": {
+              "changed": {
+                "type": "boolean"
+              },
+              "end": {
+                "type": "number"
+              },
+              "start": {
+                "type": "number"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "start",
+              "end",
+              "changed"
+            ],
+            "type": "object"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema",
+        "edited_at",
+        "whisper_words",
+        "words",
+        "consumed_by"
+      ],
+      "type": "object"
+    },
     "EvidenceCatalog": {
       "properties": {
         "metrics": {
@@ -5114,6 +5206,10 @@
         "analysis_settings": {
           "$ref": "#/$defs/AnalysisSettings"
         },
+        "edited_word_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
         "input_sha256": {
           "anyOf": [
             {
@@ -5277,6 +5373,9 @@
               "type": "null"
             }
           ]
+        },
+        "transcript_source": {
+          "const": "edited"
         }
       },
       "required": [
@@ -5752,6 +5851,16 @@
     },
     "Session": {
       "properties": {
+        "edited_transcript": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditedTranscript"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "filename": {
           "anyOf": [
             {
@@ -7248,6 +7357,25 @@
       "title": "TranscriptResult",
       "type": "object"
     },
+    "TranscriptEdit": {
+      "additionalProperties": false,
+      "description": "The person's words for the whole recording, in order, one word per item.",
+      "properties": {
+        "words": {
+          "items": {
+            "$ref": "#/$defs/TypedWord"
+          },
+          "maxItems": 20000,
+          "title": "Words",
+          "type": "array"
+        }
+      },
+      "required": [
+        "words"
+      ],
+      "title": "TranscriptEdit",
+      "type": "object"
+    },
     "TranscriptSegment": {
       "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, per-word confidence, etc.). The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
       "properties": {
@@ -7270,6 +7398,45 @@
         "end"
       ],
       "title": "TranscriptSegment",
+      "type": "object"
+    },
+    "TypedWord": {
+      "additionalProperties": false,
+      "description": "One word as the person typed it, with the span in seconds of the row they typed it\ninto as an optional placement hint (both or neither, start <= end).",
+      "properties": {
+        "end": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "TypedWord",
       "type": "object"
     },
     "VoiceQualityPerceptionResult": {
@@ -7933,6 +8100,46 @@
               "minimum": 0,
               "type": "integer"
             },
+            "heapBytes": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "$ref": "#/$defs/EditedTranscript"
+            },
+            "type": {
+              "const": "edit-transcript-result"
+            },
+            "version": {
+              "const": 1
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "result",
+            "heapBytes"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
             "jobId": {
               "minLength": 1,
               "type": "string"
@@ -8027,6 +8234,9 @@
             },
             "config": {
               "$ref": "#/$defs/AppConfig"
+            },
+            "editedTranscript": {
+              "$ref": "#/$defs/EditedTranscript"
             },
             "filename": {
               "type": "string"
@@ -8279,6 +8489,68 @@
               "minLength": 1,
               "type": "string"
             },
+            "previous": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EditedTranscript"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "requestId": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "result": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/AnalysisReport"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": {
+              "const": "edit-transcript"
+            },
+            "version": {
+              "const": 1
+            },
+            "words": {
+              "items": {
+                "$ref": "#/$defs/TypedWord"
+              },
+              "maxItems": 20000,
+              "title": "Words",
+              "type": "array"
+            }
+          },
+          "required": [
+            "version",
+            "requestId",
+            "jobId",
+            "generation",
+            "type",
+            "previous",
+            "result",
+            "words"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "generation": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "jobId": {
+              "minLength": 1,
+              "type": "string"
+            },
             "requestId": {
               "minLength": 1,
               "type": "string"
@@ -8391,6 +8663,9 @@
     },
     "DocsLinks": {
       "$ref": "#/$defs/DocsLinks"
+    },
+    "EditedTranscript": {
+      "$ref": "#/$defs/EditedTranscript"
     },
     "EvidenceCatalog": {
       "$ref": "#/$defs/EvidenceCatalog"

@@ -11,7 +11,7 @@ import { boot, drain, exerciseScore, guidedBodies, lastRecord, recapNumbers, tex
 const HERE = dirname(fileURLToPath(import.meta.url));
 // The served Pitch Stair at 168/180/192 Hz with a 16 Hz tolerance (unscored-narrow-span).
 const NARROW_STAIR = JSON.parse(readFileSync(
-  resolve(HERE, "..", "fixtures/web/home_practice/practice_narrow_contour.json"), "utf8",
+  resolve(HERE, "..", "fixtures/web/surfaces/practice_narrow_contour.json"), "utf8",
 )).fetch.exercises.items[0];
 
 // The same Pitch Stair at 120/180/270 Hz, wide enough to be served scored.

@@ -12,6 +12,7 @@ import { renderSessionHeader } from './session-ladder';
 import type { LiveReadouts, PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
+import { syncTransportStatus } from './transport-status';
 import type { PracticeState } from './types';
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
@@ -89,6 +90,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   // as gaps, while the fixed slot cadence keeps the last-8-seconds axis true.
   state.trace.push(scoredPitchF0);
   if (state.trace.length > TRACE_LEN) state.trace.shift();
+  state.takeTrace.push(scoredPitchF0);
   var frameS = frame.duration_s != null ? frame.duration_s : 0.02;
   // Pitch dwell is per eligible voiced frame — ambiguous contextual holds
   // are omitted from both numerator and denominator.
@@ -99,7 +101,10 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   if (voiced) {
     state.voicedS += frameS;
     // The transport's clock starts at the first voiced frame (PRACTICE.md decision 8).
-    if (!state.voiceStartMs) state.voiceStartMs = nowMs;
+    if (!state.voiceStartMs) {
+      state.voiceStartMs = nowMs;
+      syncTransportStatus(surface); // Listening becomes Recording
+    }
   }
   state.audioS += frameS;
   if (packet && packet.input) state.clippedS += packet.input.clipping_fraction * frameS;
@@ -173,7 +178,7 @@ export function renderLive(surface: PracticeSurface) {
   var guide = ui.main.getAttribute("data-fb") === "guide" && !!takeBands(state).target;
   var elapsedS = L.takeElapsedS(state.voiceStartMs, nowMs);
   ui.transport.render({
-    elapsedS: elapsedS,
+    elapsedS: state.voiceStartMs ? elapsedS : null,
     inBandS: guide && state.voiceStartMs ? Math.min(state.inTargetS, elapsedS) : null,
     level: live.level,
   });

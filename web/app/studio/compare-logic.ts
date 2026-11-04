@@ -59,7 +59,7 @@ export function parseTimestamp(session: {timestamp?: string | null} | null | und
 
   // Parse a compare deep-link arg "<idA>/vs/<idB>" -> { aId, bId } or null.
   // The ids are opaque; only the "/vs/" infix marks a compare link, so a plain
-  // "#studio/<id>" arg (no infix) returns null and loads as a single session.
+  // "#recordings/<id>" arg (no infix) returns null and loads as a single session.
 export function parseCompareArg(arg: string | null | undefined) {
     if (arg == null) return null;
     var m = String(arg).match(/^(.+?)\/vs\/(.+)$/);
@@ -72,7 +72,7 @@ export function parseCompareArg(arg: string | null | undefined) {
 
   // Build the hash body for a compare deep link (no leading '#').
 export function compareArg(aId: string, bId: string) {
-    return "studio/" + aId + "/vs/" + bId;
+    return "recordings/" + aId + "/vs/" + bId;
   }
 
 type OverlayGrid = NonNullable<ReturnType<typeof sampleOverlay>>['pitch'];

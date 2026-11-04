@@ -9,6 +9,7 @@ export const BenchmarkPayload: ValidateFunction;
 export const Catalog: ValidateFunction;
 export const ConfigUpdate: ValidateFunction;
 export const DocsLinks: ValidateFunction;
+export const EditedTranscript: ValidateFunction;
 export const EvidenceCatalog: ValidateFunction;
 export const ExerciseLibrary: ValidateFunction;
 export const Job: ValidateFunction;

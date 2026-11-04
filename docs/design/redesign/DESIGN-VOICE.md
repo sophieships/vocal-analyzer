@@ -65,4 +65,4 @@ No verdict words: pass, score, feminine-leaning, good, bad, streak, missed. No p
 
 ## 9. Status
 
-The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: #1081 Home, #1082 Studio, #1083 Settings and first run, #1084 Practice and #1085 the phone folds, tracked in #899. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins.
+The design sessions are finished. Each surface's file in this folder is its spec, and the build runs surface by surface: #1081 Home, #1082 Studio, #1083 Settings and first run, #1084 Practice and #1085 the phone folds, tracked in #899. Where a session note in §8 or in a surface file's critique section disagrees with a decision above it, the decision wins. The 29 Oct 2026 UI overhaul (Sophie's decisions, recorded per surface) removed Home, renamed Studio to Recordings, added Progress, and replaced the header and the tab bar's centre circle with a sidebar and four plain tabs (DESIGN-SHELL.md §6); it ships surface by surface in the same way.

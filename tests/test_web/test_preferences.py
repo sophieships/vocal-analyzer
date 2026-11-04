@@ -259,7 +259,8 @@ def test_invalid_target_override_is_dropped_not_fatal() -> None:
 
 
 def test_home_studio_and_unknown_layout_surfaces_are_dropped() -> None:
-    """Home and Studio have one fixed layout, so one saved by an older build loads without it."""
+    """No page has a layout editor, so Home and Studio layouts saved by an older build load
+    without them."""
     prefs = preferences_from_dict(
         {
             "layout": {

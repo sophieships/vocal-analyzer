@@ -74,7 +74,7 @@ function freshWindow() {
       + '<div id="vowel-bars-panel" hidden><div id="vowel-bars-host"></div></div>'
       + '</div>'
       + '</body></html>',
-    { url: 'http://localhost/#studio', runScripts: 'dangerously', pretendToBeVisual: true },
+    { url: 'http://localhost/#recordings', runScripts: 'dangerously', pretendToBeVisual: true },
   );
   const { window } = dom;
   // jsdom has no layout; the families the card moves to are recorded instead.

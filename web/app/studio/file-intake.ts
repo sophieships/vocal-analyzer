@@ -59,8 +59,8 @@ interface IntakeHost {
 }
 
 /**
- * Studio's uploads: one audio file opens its report when it finishes; two or more go through the
- * upload queue Home uses. Also the question before the analysis runtime downloads, which an
+ * Recordings' uploads: one audio file opens its report when it finishes; two or more go through the
+ * upload queue. Also the question before the analysis runtime downloads, which an
  * upload, a re-run and a retry each ask.
  */
 export function studioIntake(host: IntakeHost) {
@@ -79,7 +79,7 @@ export function studioIntake(host: IntakeHost) {
   }
 
   // One audio file opens its report when it finishes. Two or more go through the upload
-  // queue Home uses: each is a row in the library, and the library shows the
+  // queue: each is a row in the library, and the library shows the
   // batch's summary when the last one finishes. The open report stays open.
   function handleFiles(files: File[]) {
     const uploadable = files.filter(isUploadableAudio);
@@ -99,12 +99,12 @@ export function studioIntake(host: IntakeHost) {
     }
 
     // A file dropped on another page asks in Studio. Opening Studio keeps the open recording.
-    if (host.shownRoute() !== 'studio') host.navigate('studio');
+    if (host.shownRoute() !== 'recordings') host.navigate('recordings');
     if (!await runtimeAgreed()) return;
 
     // An upload replaces the open recording, so the route drops its session first.
     host.closeSession();
-    host.navigate('studio');
+    host.navigate('recordings');
 
     const name = displayName({filename: file.name});
     notices.follow(name, 'Saving the recording…', {cancellable: false});

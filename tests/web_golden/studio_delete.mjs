@@ -15,14 +15,13 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import assert from "node:assert";
 
 import { JSDOM, VirtualConsole } from "jsdom";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
-const STATIC_DIR = resolve(REPO_ROOT, "src/vocal_analyzer/web/static");
 
 
 const html = `<!doctype html><html><body>
@@ -48,7 +47,9 @@ let fetchImpl = null;
 const dom = new JSDOM(html, {
   runScripts: "dangerously",
   virtualConsole,
-  url: pathToFileURL(resolve(STATIC_DIR, "index.html")).href,
+  // An http origin: the routes module rewrites an empty hash with replaceState, which jsdom
+  // refuses on a file: URL.
+  url: "http://localhost/index.html",
   beforeParse(window) {
     window.fetch = (...args) => fetchImpl(...args);
   },

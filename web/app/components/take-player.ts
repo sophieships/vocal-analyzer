@@ -14,6 +14,19 @@ export function takePlayer(props: { clock(seconds: number): string }) {
   const total = el('span', { class: 'va-take-player__time va-num', text: '0:00' });
   const wave = el('div', { class: 'va-take-player__wave' });
   let bars = waveform([]);
+  let levels: readonly number[] = [];
+  let progress = 0;
+  // One bar per 6 px of the wave's width, so the bars stay thin at every width; the player is
+  // hidden when a take arrives, so the count follows the width once it shows.
+  const rebuild = (width: number) => {
+    bars = waveform(levels, Math.max(16, Math.floor(width / 6)));
+    bars.setProgress(progress);
+    wave.replaceChildren(bars.root);
+  };
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(entries => {
+    const width = entries[0]?.contentRect.width ?? 0;
+    if (width > 0) rebuild(width);
+  }).observe(wave);
   const gone = el('p', { class: 'va-caption', text: "The take's audio is no longer available to play back.", attrs: { hidden: '' } });
   const body = el('div', { class: 'va-take-player__body', children: [wave, el('div', { class: 'va-take-player__times', children: [elapsed, total] })] });
   const player = el('div', { class: 'va-take-player', children: [play, body, audio] });
@@ -29,7 +42,8 @@ export function takePlayer(props: { clock(seconds: number): string }) {
   audio.addEventListener('pause', () => showPlaying(false));
   audio.addEventListener('timeupdate', () => {
     elapsed.textContent = clock(audio.currentTime);
-    bars.setProgress(audio.duration > 0 ? audio.currentTime / audio.duration : 0);
+    progress = audio.duration > 0 ? audio.currentTime / audio.duration : 0;
+    bars.setProgress(progress);
   });
   // With preload none, a missing source (the held take expired) surfaces only on Play.
   audio.addEventListener('error', () => { if (audio.getAttribute('src')) setGone(true); });
@@ -38,12 +52,13 @@ export function takePlayer(props: { clock(seconds: number): string }) {
     root,
     audio,
     /** A new take: its length and the input levels it recorded, with no source yet. */
-    setTake(durationS: number, levels: readonly number[]) {
+    setTake(durationS: number, take: readonly number[]) {
       audio.removeAttribute('src');
       showPlaying(false);
       setGone(false);
-      bars = waveform(levels);
-      wave.replaceChildren(bars.root);
+      levels = take;
+      progress = 0;
+      rebuild(wave.clientWidth);
       elapsed.textContent = '0:00';
       total.textContent = clock(durationS);
     },

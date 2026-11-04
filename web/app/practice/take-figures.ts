@@ -15,7 +15,7 @@ export function createTakeFigures(host: { state: PracticeState; ui: PracticeUI }
   // Every gauge idle, with its spoken readout and that readout's throttle cleared.
   function idleGauges() {
     state.gauges.forEach(function (g) {
-      g.renderIdle("Ready");
+      g.renderIdle(false);
       g._lastReadout = "";
       g._lastReadoutMs = 0;
       if (g.live) g.live.textContent = "";

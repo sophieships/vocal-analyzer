@@ -6,7 +6,6 @@
 import { application } from '../application/bootstrap';
 import { ApplicationError, type Contracts } from '../application/contracts';
 import type { Subscription } from '../application/operations';
-import { home } from '../home';
 import { jobEvents } from '../job-events';
 import { jobProgressText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
@@ -17,7 +16,7 @@ import type { PracticeUI } from './types';
 // the prior take's SSE follow and bumps a generation token that neuters any
 // callback — or in-flight probe — a superseded watcher has already scheduled.
 // Without this, take A's watcher/probe could resolve late and overwrite take
-// B's note. Mirrors home.ts's practiceWatchers map.
+// B's note.
 var savedAnalysisWatcher: Subscription | null = null;
 var savedAnalysisToken = 0;
 // True from a linked Save until its analysis reaches a terminal state.
@@ -38,28 +37,17 @@ export function startupStatus(msg: string) {
 }
 
 // Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
-// the note on "checking…" indefinitely (home.ts's probe has no analogue —
-// its rows just stay unresolved; this note is user-facing, so it must land).
+// the note on "checking…" indefinitely; this note is user-facing, so it must land.
 var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
 
 function refreshSavedAnalysisLists() {
-  // The take is now a done session: tell the surfaces that list it.
-  // Without this ping Home kept the practice card unlinked ("no Open
-  // in Studio") until the next hard navigation. Refresh each surface
-  // independently and swallow-and-log failures: one surface throwing must
-  // not skip the other, and neither may bubble into the probe chain and
-  // revert the just-set terminal note (it would be relabeled "probe failed").
-  try {
-    if (home && home.reload) {
-      home.reload();
-    }
-  } catch (err) {
-    console.warn("Practice saved-analysis Home refresh failed", err);
-  }
+  // The take is now a done session: tell the library, which lists it. A failure is logged and
+  // must not bubble into the probe chain and revert the just-set terminal note (it would be
+  // relabeled "probe failed").
   try {
     if (studioLibrary) studioLibrary.refresh();
   } catch (err) {
-    console.warn("Practice saved-analysis Studio refresh failed", err);
+    console.warn("Practice saved-analysis Recordings refresh failed", err);
   }
 }
 
@@ -96,7 +84,7 @@ function savedNote(ui: PracticeUI, token: number) {
   function showNeedsRefresh() {
     if (!settle()) return;
     ui.savedNoteText.textContent =
-      "Saved — refresh Home or Studio to check the full analysis status. ";
+      "Saved — refresh Recordings to check the full analysis status. ";
   }
   function showGone() {
     if (!settle()) return;
@@ -133,7 +121,7 @@ function probeAfterExhaustion(ui: PracticeUI, jobId: string, note: ReturnType<ty
 
 // After a linked Save, follow the analysis to its terminal state — no
 // surface shows errored jobs, so without this a failed analysis would be
-// presented as eternally "running". Same shared watcher Home uses for
+// presented as eternally "running". The shared watcher is used for
 // uploads (parse-guarded frames, capped reconnects).
 export function watchSavedAnalysis(ui: PracticeUI, jobId: string) {
   // Supersede the prior take: stop its SSE follow and claim a fresh

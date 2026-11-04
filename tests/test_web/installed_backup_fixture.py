@@ -1,5 +1,6 @@
 """Installed-app data for the backup tests: a temporary data and config folder with one saved
-session, one failed analysis, a practice record, a speaker reference and custom settings."""
+session (with an edited transcript), one failed analysis, a practice record, a speaker reference
+and custom settings."""
 
 from __future__ import annotations
 
@@ -14,6 +15,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from vocal_analyzer.config import persist_config_update
+from vocal_analyzer.models.edited_transcript import TimedWord, edit_transcript
+from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import save_enrollment
 from vocal_analyzer.storage.jobs import Job, JobStore
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
@@ -107,9 +110,10 @@ def _job_with_audio(store: JobStore, job: Job, audio: bytes) -> None:
 
 
 def seed(installed: InstalledData) -> None:
-    """One saved session (1,000 bytes of audio, a speaker vector, practice record rec-1), one
-    failed analysis (500 bytes), reference "me", the feminine profile, a 165-255 Hz pitch band
-    and resonance in cm (vtl_cm)."""
+    """One saved session (1,000 bytes of audio, a speaker vector, practice record rec-1, the
+    edited transcript "hi there" over Whisper's "hello"), one failed analysis (500 bytes),
+    reference "me", the feminine profile, a 165-255 Hz pitch band and resonance in cm
+    (vtl_cm)."""
     store = installed.store
     session = Job.new(
         id="session1", input={"record_id": "rec-1"}, filename="take.wav"
@@ -118,6 +122,13 @@ def seed(installed: InstalledData) -> None:
     save_session_embedding(
         store.session_embedding_path("session1"),
         SessionEmbedding(embedding=VECTOR, **SPEAKER),
+    )
+    save_edited_transcript(
+        store,
+        "session1",
+        edit_transcript(
+            [TimedWord("hello", 0.0, 0.8)], ["hi", "there"], edited_at="2026-10-01T10:05:00+00:00"
+        ),
     )
     failed = Job.new(
         id="failed1", input={"goal_profile": "feminine_reference"}, filename="failed.wav"
@@ -171,7 +182,7 @@ def restore(client: TestClient, backup: bytes, **params: str):
 
 
 def browser_import(backup: Path) -> dict:
-    """What a fresh browser store holds after importing ``backup``."""
+    """What a fresh browser store holds after restoring ``backup``."""
     if shutil.which("node") is None:
         pytest.skip("node is required to read the backup with the browser's reader")
     result = subprocess.run(

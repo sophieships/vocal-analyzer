@@ -18,21 +18,31 @@ def test_a_resonance_exercise_scores_against_its_dispersion_range(flow) -> None:
     exercise's own band (1100 Hz ± 90), labels the recap as live resonance,
     and leaves the onset frame the voicing gate refuses out of the resonance
     samples (three of the four gated frames inside), while the contour still
-    counts every resonance score frame (four of five within). The
-    header names the exercise and the take's length and holds no share, before
-    the numbers show and after."""
+    counts every resonance score frame (four of five within). The resonance
+    Standing stands in for the Resonance cell. The header names the exercise
+    and the take's length and holds no share, before the numbers show and
+    after."""
     case = flow["resonance_exercise_scores_against_its_dispersion_range"]
     assert case["headlineBeforeRating"] == "Resonance Target take, 0:10"
     assert case["headline"] == "Resonance Target take, 0:10"
     assert case["nextHeadline"] == "Resonance Target take, 0:10"
     assert case["stats"] == [
-        "Median pitch 200 Hz inside your band",
+        "Pitch 200 Hz inside your band",
         "Median live resonance 1110 Hz inside your band",
         "This exercise's target, about 1010\u20131190 Hz",
-        "Time in your band 75 % of voiced time",
+        "Time in your band 75 % of 0:04 voiced time",
         "On the contour 80 % within 90 Hz of the path",
-        "Voiced time 0:04 of 0:10",
     ]
+
+
+# An unscored Resonance Target take: no resonance band, so no time in a band and no resonance
+# Standing; the pitch Standing reads against the profile's band.
+UNSCORED_RESONANCE_STATS = [
+    "Pitch 200 Hz inside your band",
+    "This exercise is not scored, so the numbers above stand on their own.",
+    "Voiced time 0:02 of 0:10",
+    "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
+]
 
 
 def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flow) -> None:
@@ -42,11 +52,7 @@ def test_an_unscored_exercise_after_a_narrow_stair_shows_no_adherence_reason(flo
     does not carry over from the previous take."""
     case = flow["narrow_stair_then_resonance_target"]
     assert "On the contour — steps too close to score" in case["stairStats"]
-    assert case["resonanceStats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Resonance 1100 Hz live estimate, no band",
-        "Voiced time 0:02 of 0:10",
-    ]
+    assert case["resonanceStats"] == UNSCORED_RESONANCE_STATS
 
 
 @pytest.mark.parametrize(
@@ -61,11 +67,7 @@ def test_an_unscored_exercise_after_a_scored_take_shows_no_adherence(flow, case_
     adherence: the earlier take's tally does not carry over."""
     case = flow[case_name]
     assert any(stat.startswith("On the contour 75 % within ") for stat in case["contourStats"])
-    assert case["resonanceStats"] == [
-        "Median pitch 200 Hz inside your band",
-        "Resonance 1100 Hz live estimate, no band",
-        "Voiced time 0:02 of 0:10",
-    ]
+    assert case["resonanceStats"] == UNSCORED_RESONANCE_STATS
     assert case["savedExercise"] == "resonance-target"
     assert case["savedAdherence"] is None
 
@@ -77,14 +79,15 @@ def test_a_phrase_take_recaps_the_band_and_saves_no_adherence(flow) -> None:
     100%. The fixture's profile band, 165-255 Hz, would read 0%, and so would a
     count of the frames' within_target verdicts, which are all false. There is
     no On the contour cell, neither a percentage nor the reason text, and
-    Save stores no adherence."""
+    Save stores no adherence. The 3 s of voiced time is the band cell's
+    caption, and resonance waits for the analysis."""
     case = flow["phrase_scored_on_the_band"]
     assert case["headline"] == "Phrase, read a line take, 0:10"
     assert case["stats"] == [
-        "Median pitch 164 Hz inside your band",
+        "Pitch 164 Hz inside your band",
         "This exercise's target, about 162\u2013218 Hz",
-        "Time in your band 100 % of voiced time",
-        "Voiced time 0:03 of 0:10",
+        "Time in your band 100 % of 0:03 voiced time",
+        "Resonance \u2013 \u2013 \u2013 Hz Measured when you save and analyze.",
     ]
     assert case["savedExercise"] == "phrase-read"
     assert case["savedAdherence"] is None

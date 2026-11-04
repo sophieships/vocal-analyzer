@@ -1,14 +1,14 @@
 /*
- * The recap's comparisons: the take's time in the band against the recent average of comparable
- * earlier takes, its share on the contour against the last three, the ear's own last ratings, or
- * why there is nothing to compare. Only takes with a comparable context count (#954).
+ * The recap's comparisons: the take's median pitch against the last comparable take's as distance
+ * to the band, its share on the contour against the last three, and the ear's own last ratings.
+ * Only takes with a comparable context count (#954).
  */
 import * as L from '../practice-logic';
 import { comparableContexts } from './take-context';
-import type { Exercise, PracticeState } from './types';
+import type { PracticeState } from './types';
 
 type Records = PracticeState['practiceRecords'];
-export interface RecapDelta { kind: 'toward' | 'away' | 'steady' | 'plain'; text: string }
+export interface RecapDelta { kind: 'inside' | 'toward' | 'away' | 'steady' | 'plain'; text: string }
 
 const COUNT = ['', '', 'two ', 'three '];
 const lastTakes = (n: number) => 'your last ' + COUNT[n] + (n === 1 ? 'take' : 'takes');
@@ -28,24 +28,23 @@ function sameExercise(state: PracticeState): Records {
     || (record.exercise ?? null) === recap.exerciseTitle);
 }
 
-/** The time-in-band comparison, or the one line that says why there is none. */
-function bandDelta(state: PracticeState, percentInTarget: number | null, takeExercise: Exercise | null, targetLoadFailed: boolean): RecapDelta {
-  const recap = state.lastSummary!;
-  const comparable = state.practiceRecords.filter(record => comparableContexts(record.context, state.take));
-  const average = L.recentPercentAverage(comparable, recap.exerciseTitle);
-  if (percentInTarget != null && average != null) {
-    const recent = 'your recent ' + Math.round(average) + ' %';
-    return change(percentInTarget, average, 'time in your band than ' + recent, 'time in your band than ' + recent, 'time in your band as ' + recent);
-  }
-  const plain = (text: string): RecapDelta => ({ kind: 'plain', text });
-  if (takeExercise && takeExercise.scoring_enabled === false) return plain('This exercise is not scored, so the numbers above stand on their own.');
-  if (percentInTarget == null) return plain(targetLoadFailed
-    ? "Your pitch target couldn't be loaded, so this take wasn't scored against a band. The medians still stand."
-    : "No pitch band is targeted, so there's no time in your band to compare.");
-  if (state.practiceRecordsFailed) return plain("Couldn't load your recent takes to compare. The numbers above stand on their own.");
-  return plain(sameExercise(state).length
-    ? 'No earlier take with the same setup yet. This one starts the comparison.'
-    : "This one's your first for this exercise. Future takes will compare against it.");
+/** How far `hz` sits outside `band`; 0 inside it. */
+const outside = (hz: number, band: L.Band) => Math.max(0, band.low - hz, hz - band.high);
+
+/** The take's median pitch against the newest comparable take's, as distance to `band`; null with no band or no median. */
+function pitchDelta(state: PracticeState, band: L.Band | null): RecapDelta | null {
+  const median = state.lastSummary!.summary.medianPitch;
+  if (!band || median == null) return null;
+  if (state.practiceRecordsFailed) return { kind: 'plain', text: "Couldn't load your earlier takes." };
+  const last = state.practiceRecords.find(record => comparableContexts(record.context, state.take)
+    && typeof record.median_pitch_hz === 'number');
+  if (!last) return { kind: 'plain', text: 'Your first take with this band.' };
+  const now = outside(median, band), before = outside(last.median_pitch_hz!, band);
+  if (!now) return before ? { kind: 'inside', text: 'Into your band since last time' } : { kind: 'steady', text: 'Inside your band, like last time' };
+  if (Math.abs(now - before) <= 2) return { kind: 'steady', text: 'About where it was last time' };
+  const hz = Math.round(Math.abs(now - before));
+  return now < before ? { kind: 'toward', text: hz + ' Hz toward your band since last time' }
+    : { kind: 'away', text: hz + ' Hz away from your band since last time' };
 }
 
 /** The on-the-contour comparison against the last three comparable takes, when the take has a share. */
@@ -59,17 +58,17 @@ function contourDelta(state: PracticeState, adherence: number | null, where: str
   return change(adherence, average, where + ' than ' + last, where + ' than ' + last, where + ' as ' + last);
 }
 
-export function recapDeltas(state: PracticeState, takeExercise: Exercise | null, targetLoadFailed: boolean, where: string): RecapDelta[] {
-  const recap = state.lastSummary!;
-  const contour = contourDelta(state, recap.exerciseAdherence, where);
-  return [bandDelta(state, recap.summary.percentInTarget, takeExercise, targetLoadFailed), ...(contour ? [contour] : [])];
+/** The pitch comparison against `band`, then the on-the-contour one, each when the take has one. */
+export function recapDeltas(state: PracticeState, band: L.Band | null, where: string): RecapDelta[] {
+  return [pitchDelta(state, band), contourDelta(state, state.lastSummary!.exerciseAdherence, where)]
+    .filter((delta): delta is RecapDelta => delta !== null);
 }
 
-/** "You heard your last three takes as 3, 3 and 4.", from the newest three rated takes of this exercise, oldest first. */
-export function earHistory(state: PracticeState): string {
+/** "You heard your last three takes as 3, 3 and 4.", from the newest three rated takes of this exercise, oldest first; null with none. */
+export function earHistory(state: PracticeState): string | null {
   const ratings = sameExercise(state).map(record => record.self_rating).filter((value): value is number => typeof value === 'number')
     .slice(0, 3).reverse();
-  if (!ratings.length) return '';
+  if (!ratings.length) return null;
   const list = ratings.length === 1 ? String(ratings[0]) : ratings.slice(0, -1).join(', ') + ' and ' + ratings.at(-1);
-  return ' You heard ' + lastTakes(ratings.length) + ' as ' + list + '.';
+  return 'You heard ' + lastTakes(ratings.length) + ' as ' + list + '.';
 }

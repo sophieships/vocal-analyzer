@@ -11,7 +11,7 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expect(await reportNotices(page)).toHaveCount(0);
   // Analysis saves the session; there is no separate save step.
   await page.reload();
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   const rows = libraryRows(page);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('cmu-slt-a0001');
@@ -24,27 +24,22 @@ test('an uploaded WAV is analyzed and saved; after a reload its report opens and
   await expectPlayback(page);
 
   expect(await recordingFiles(page)).toHaveLength(1);
-  // A delete from the row's ⋯ sheet hides the row behind an 8 s undo bar; Undo brings it back.
-  const undoBar = page.getByRole('status').filter({ hasText: 'Deleted cmu-slt-a0001' });
-  const deleteRow = async () => {
-    await rows.first().getByRole('button', { name: 'More actions for cmu-slt-a0001' }).click();
-    await page.getByRole('dialog', { name: 'cmu-slt-a0001' }).getByRole('button', { name: 'Delete recording' }).click();
-  };
-  await deleteRow();
-  await expect(rows).toHaveCount(0);
-  await undoBar.getByRole('button', { name: 'Undo' }).click();
+  // The row's trash asks first; Cancel keeps the recording, Delete removes it at once.
+  const prompt = page.getByRole('dialog', { name: 'Delete this recording?' });
+  await rows.first().getByRole('button', { name: 'Delete cmu-slt-a0001' }).click();
+  await expect(prompt).toContainText('Its audio and its reading are deleted.');
+  await prompt.getByRole('button', { name: 'Cancel' }).click();
+  await expect(prompt).toBeHidden();
   await expect(rows).toHaveCount(1);
   expect(await recordingFiles(page)).toHaveLength(1);
-  await deleteRow();
+  await rows.first().getByRole('button', { name: 'Delete cmu-slt-a0001' }).click();
+  await prompt.getByRole('button', { name: 'Delete' }).click();
   await expect(rows).toHaveCount(0);
-  // The delete is sent when the bar closes; the pointer leaves the bar first, since hover holds it.
-  await page.locator('body').click({ position: { x: 1, y: 1 } });
-  await expect(undoBar).toBeHidden({ timeout: 15_000 });
   await expect.poll(() => recordingFiles(page)).toEqual([]);
   await page.reload();
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   // The library shows its empty state only once it has loaded the saved sessions.
-  await expect(page.getByRole('region', { name: 'Library' }).getByText('No recordings yet')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Recordings' }).getByText('No recordings yet')).toBeVisible();
   await expect(rows).toHaveCount(0);
   expect(await recordingFiles(page)).toEqual([]);
 });

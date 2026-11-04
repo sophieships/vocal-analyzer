@@ -1,0 +1,291 @@
+/*
+ * The reading's transcript rows (docs/design/redesign/STUDIO.md, Reading item 4;
+ * RECORDINGS-COMPONENTS.md, Transcript row), built by web/app/studio/transcript-rows.ts: the
+ * section header with its count caption, then a row per phrase: its time range, its share inside
+ * the pitch band over a small bar, and its words, the ones that sat mostly outside the band in
+ * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2.
+ * From 640 px the list is a window of seven rows and a cut eighth that scrolls on its own; on a
+ * phone the rows flow in the page, six at first, with "Show all N rows". After the words, an
+ * edited row has the "Edited" chip and "Show original", and every row of an editable reading the
+ * pencil "Edit words"; a row in edit mode is raised and holds its words in a box, "Was:" with
+ * Whisper's words, Restore original, Cancel and Done (TRANSCRIPT-EDITING.md).
+ */
+@layer components {
+  .va-transcript {
+    display: grid;
+    gap: var(--space-4);
+    padding: var(--space-6) 0;
+    color: var(--text-1);
+    font-family: var(--va-font-sans);
+  }
+  .va-transcript__rows {
+    position: relative;
+    display: grid;
+    /* Each row as tall as its content: in the scrolling window an auto row would shrink to the
+       56 px minimum, and an open row or a phrase on two lines would run over the next. */
+    grid-auto-rows: max-content;
+    /* The window scrolls itself. Anchored to a row inside it, the page would scroll by the
+       difference when an open row closes. */
+    overflow-anchor: none;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .va-trow {
+    display: grid;
+    grid-template-columns: 6.25rem 7rem minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+    min-height: 56px;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-control);
+  }
+  .va-trow.is-playing {
+    background: var(--surface-1);
+  }
+  /* The time plays from the phrase; its hit area reaches 44 px inside the row. */
+  .va-trow__time {
+    position: relative;
+    padding: 0;
+    border: 0;
+    border-radius: var(--va-radius-xs);
+    background: none;
+    color: var(--text-2);
+    font: var(--text-caption);
+    font-variant-numeric: var(--font-numeric);
+    text-align: left;
+    cursor: pointer;
+  }
+  .va-trow__time::after {
+    content: "";
+    position: absolute;
+    inset: calc((1.45em - var(--target-min)) / 2) 0;
+  }
+  .va-trow__time:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow__share {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+  .va-trow__pct {
+    color: var(--text-1);
+    font: var(--text-label);
+    font-variant-numeric: var(--font-numeric);
+  }
+  .va-trow__bar {
+    display: block;
+    width: 80px;
+    height: 3px;
+    border-radius: var(--radius-pill);
+    background: var(--line-2);
+    overflow: hidden;
+  }
+  .va-trow__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--status-in-ink);
+  }
+  /* A word with no break opportunity, longer than the column, wraps inside the column. */
+  .va-trow__words {
+    margin: 0;
+    font: var(--text-body);
+    overflow-wrap: anywhere;
+  }
+  .va-trow__words--none {
+    color: var(--text-2);
+  }
+  .va-trow__word {
+    border-radius: var(--va-radius-xs);
+    cursor: pointer;
+  }
+  .va-trow__word.is-outside {
+    color: var(--status-out-ink);
+    font-weight: 600;
+  }
+  .va-trow__word.is-current {
+    margin: 0 calc(-1 * var(--space-1));
+    padding: 0 var(--space-1);
+    background: var(--surface-2);
+    box-decoration-break: clone;
+  }
+  .va-trow__aside {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  .va-trow__edit {
+    border: 1px solid var(--line-2);
+    color: var(--text-1);
+  }
+  .va-trow.is-editing {
+    align-items: start;
+    padding-block: var(--space-3);
+    background: var(--surface-1);
+  }
+  .va-trow.is-editing .va-trow__time,
+  .va-trow.is-editing .va-trow__share {
+    align-self: center;
+  }
+  .va-trow__editor {
+    grid-column: 3 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+  }
+  .va-trow__input {
+    grid-column: 1 / -1;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--control-h);
+    padding: var(--space-2-5) var(--space-3-5);
+    border: 1.5px solid var(--text-2);
+    border-radius: var(--radius-control);
+    background: var(--surface-0);
+    color: var(--text-1);
+    font: var(--text-body);
+    resize: none;
+    field-sizing: content;
+  }
+  .va-trow__input:focus-visible {
+    outline: none;
+    box-shadow: var(--shadow-focus);
+  }
+  .va-trow__was {
+    margin: 0;
+    color: var(--text-2);
+    font: var(--text-caption);
+    overflow-wrap: anywhere;
+  }
+  .va-trow__restore {
+    justify-self: end;
+  }
+  .va-trow__edit-actions {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: var(--space-2);
+  }
+  .va-transcript__all {
+    justify-content: center;
+  }
+  @media (min-width: 640px) {
+    .va-transcript {
+      gap: var(--space-2);
+    }
+    /* The window: seven rows and half of the eighth, cut at the edge so more rows are seen to
+       follow; they scroll inside it, never the page. On a short window the reading's unit
+       (reading-unit.ts) drops the half row, then rows, never going under four. */
+    .va-transcript__rows {
+      max-height: calc((var(--transcript-rows, 7) + var(--transcript-cut, 0.5)) * 56px + var(--transcript-rows, 7) * var(--space-1));
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      container: transcript-rows / inline-size;
+    }
+    .va-transcript__all {
+      display: none;
+    }
+    /* In a transcript narrower than the frames' 900 px row (the reading at 1280 px), the chip
+       and Show original go under an edited row's words, which keep the column's width; the
+       pencil keeps the row's right edge. */
+    @container transcript-rows (max-width: 50rem) {
+      .va-trow:has(.va-trow__swap) {
+        grid-template-columns: 6.25rem 7rem auto minmax(0, 1fr) auto;
+        grid-template-areas: "time share words words edit" "time share chip swap edit";
+        row-gap: var(--space-1);
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__aside {
+        display: contents;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__time {
+        grid-area: time;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__share {
+        grid-area: share;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__words {
+        grid-area: words;
+      }
+      .va-trow:has(.va-trow__swap) .va-chip {
+        grid-area: chip;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__swap {
+        grid-area: swap;
+        justify-self: start;
+      }
+      .va-trow:has(.va-trow__swap) .va-trow__edit {
+        grid-area: edit;
+      }
+    }
+  }
+  @media (max-width: 639px) {
+    .va-trow {
+      grid-template-columns: auto auto minmax(0, 1fr) auto;
+      grid-template-areas: "time share chip edit" "words words words edit" "swap swap swap edit";
+      row-gap: var(--space-1);
+      column-gap: var(--space-3);
+      min-height: 70px;
+      padding: var(--space-3);
+    }
+    .va-trow__time {
+      grid-area: time;
+    }
+    .va-trow__share {
+      grid-area: share;
+      grid-auto-flow: column;
+      align-items: center;
+      gap: var(--space-2);
+    }
+    .va-trow__bar {
+      width: 56px;
+    }
+    .va-trow__words {
+      grid-area: words;
+    }
+    /* On a phone the chip follows the share, Show original sits under the words and the pencil
+       keeps the row's right edge. */
+    .va-trow__aside {
+      display: contents;
+    }
+    .va-trow__aside .va-chip {
+      grid-area: chip;
+      justify-self: start;
+    }
+    .va-trow__swap {
+      grid-area: swap;
+      justify-self: start;
+    }
+    .va-trow__edit {
+      grid-area: edit;
+      align-self: start;
+    }
+    .va-trow__editor {
+      grid-column: 1 / -1;
+    }
+    .va-trow__was {
+      grid-column: 1 / -1;
+    }
+    .va-trow__restore {
+      justify-self: start;
+    }
+    .va-trow__edit-actions {
+      grid-column: 2;
+    }
+    .va-trow__editor:not(:has(.va-trow__restore)) .va-trow__edit-actions {
+      grid-column: 1 / -1;
+    }
+    /* The open row needs the room the docked timeline would cover. */
+    :root:has(.va-trow.is-editing) .va-timeline[data-docked] {
+      display: none;
+    }
+    .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
+      display: none;
+    }
+  }
+}

@@ -39,7 +39,7 @@ export const SESSION_CASES = {
       entryShown: !ctx.ui.sessionEntryBtn.hidden,
       entryDisabled: ctx.ui.sessionEntryBtn.disabled,
       entry: text(ctx.ui.sessionEntryBtn),
-      context: shown(ctx.ui.sessionContext) ? text(ctx.ui.sessionContext) : null,
+      context: shown(ctx.ui.sessionContext) && !ctx.ui.sessionContext.hidden ? text(ctx.ui.sessionContext) : null,
     });
     const free = view();
     await ctx.click(ctx.ui.sessionEntryBtn);
@@ -51,7 +51,6 @@ export const SESSION_CASES = {
       rows: sheet.text,
       current: sheet.rows.map((row) => row.parentElement.getAttribute("aria-current")),
       disabled: sheet.rows.map((row) => row.disabled).concat(sheet.free.disabled),
-      feedback: [...sheet.sheet.querySelectorAll('[aria-label="Feedback"] button')].map((node) => [node.textContent, node.getAttribute("aria-pressed")]),
     };
     await ctx.click(sheet.rows[1]);
     const second = { ...view(), sheetClosed: !ctx.window.document.querySelector(".va-session-sheet") };
@@ -66,11 +65,10 @@ export const SESSION_CASES = {
     await ctx.click(sheet.rows[3]);
     const carryover = { ...view(), lock: ctx.ui.stageLock.hidden ? null : [text(ctx.ui.stageLock), ctx.ui.stageLock.getAttribute("role")] };
     sheet = await openSessionSheet(ctx);
-    const carryoverFeedback = text(sheet.sheet.querySelector(".va-session-sheet__feedback .va-chip"));
     await ctx.click(sheet.rows[0]);
     await ctx.pick("carryover-prompt"); // diverges from the active rung
     const divergentPick = view();
-    return { free, entered, opened, second, first, exited, carryover, carryoverFeedback, divergentPick };
+    return { free, entered, opened, second, first, exited, carryover, divergentPick };
   },
 
   async guided_ladder_take_lifecycle() {

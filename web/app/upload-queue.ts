@@ -9,8 +9,8 @@ import {displayName} from './recordings-format';
 
 /*
  * The analyses this page started: one job per uploaded file, followed to its end.
- * Home and the Studio library both draw a row per entry (Queued, Analyzing,
- * Couldn't finish), so an upload started on either surface shows on both. A
+ * The Recordings library draws a row per entry (Queued, Analyzing, Couldn't
+ * finish), whichever page the upload started on. A
  * batch (two or more files chosen together) also gets one summary when its last
  * file finishes. The batch lives only in this page: the server keeps no batch
  * record.
@@ -68,10 +68,10 @@ function emit(event: QueueEvent) {
   for (const listener of [...listeners]) listener(event);
 }
 
-// A recording over the length cap asks above Home, outside the list Home re-renders.
+// A recording over the length cap asks at the top of the page, outside any list that re-renders.
 const askAboutLength = lengthCapAsk(node => {
   node.classList.add('va-app-notice');
-  document.getElementById('home-view')!.before(node);
+  document.querySelector('body > header')!.after(node);
 });
 
 function uploadId(file: File) { return 'pending-' + file.name + '-' + file.size; }
@@ -190,7 +190,7 @@ const retrying = new Set<string>();
 
 /**
  * Runs a failed analysis again (`POST /jobs/{id}/analyze`), the one retry path of
- * Home and Studio. `agree` asks for the analysis runtime first. Resolves 'busy'
+ * Recordings. `agree` asks for the analysis runtime first. Resolves 'busy'
  * while the same job's retry is still in flight, 'declined' when the person said
  * no, 'queued' when the job is waiting for the analyzer (or already running) and
  * 'done' when it had already finished. A refusal rejects.

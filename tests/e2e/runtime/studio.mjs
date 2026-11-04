@@ -24,11 +24,11 @@ export function repeatedSpeech(times) {
 }
 
 // The recordings listed; an Undo bar standing in a deleted row's place is not one.
-export const libraryRows = page => page.getByRole('region', { name: 'Library' }).getByRole('listitem')
+export const libraryRows = page => page.getByRole('region', { name: 'Recordings' }).getByRole('listitem')
   .filter({ hasNot: page.locator('.va-undo') });
 
 export async function upload(page, file) {
-  await page.evaluate(() => { location.hash = '#studio'; });
+  await page.evaluate(() => { location.hash = '#recordings'; });
   await page.locator('#file-input').setInputFiles(file);
   await agreeToRuntimeDownload(page, page.locator('#studio-notices').locator('.va-notice--progress, .va-notice--error'));
 }
@@ -79,8 +79,8 @@ export async function reportNotices(page) {
 
 export const openSettings = page => page.evaluate(() => { location.hash = '#settings'; });
 
-// The Settings controls of the release's analysis runtime package.
-export const runtimePackage = page => page.locator('[data-package]').filter({ has: page.getByRole('heading', { name: 'Analysis runtime', exact: true }) });
+// The Settings controls of the release's analysis runtime package, the first package row.
+export const runtimePackage = page => page.locator('[data-package]').first();
 
 // Plays the open recording and waits until its playback position has advanced past one second.
 export async function expectPlayback(page) {
@@ -95,23 +95,22 @@ export async function expectPlayback(page) {
 // full analysis is ready. Needs a browser with a fake microphone.
 export async function savePracticeTake(page) {
   await startPracticeTake(page);
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   // A take shorter than one second of audio is not kept; wait for three seconds of it. The hidden
   // Studio view can show a matching duration of an analyzed recording, so only shown text counts.
   await expect(page.getByText(/^0:0[3-9]$/).filter({ visible: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Stop' }).click();
-  const recap = page.locator('[data-block="summary"]');
-  await expect(recap).toBeVisible();
-  await recap.getByRole('button', { name: 'Save and analyze' }).click();
+  await expect(page.locator('[data-block="summary"]')).toBeVisible();
+  await page.locator('.va-transport__actions').getByRole('button', { name: 'Save and analyze' }).click();
   await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
 }
 
-// The practice log's row of the one saved free-practice take on Home, once Home lists exactly one.
+// The library's row of the one saved free-practice take, once the library lists exactly one.
 export async function practiceLogRow(page) {
-  await page.evaluate(() => { location.hash = '#home'; });
-  const recordings = page.locator('[data-block="recordings"]');
-  await expect(recordings.getByRole('button', { name: 'More actions for Free practice' })).toHaveCount(1);
-  return recordings.locator('.va-row', { has: page.getByRole('button', { name: 'More actions for Free practice' }) });
+  await page.evaluate(() => { location.hash = '#recordings'; });
+  const library = page.getByRole('region', { name: 'Recordings' });
+  await expect(library.getByRole('button', { name: 'Delete Free practice' })).toHaveCount(1);
+  return library.locator('.va-row', { has: page.getByRole('button', { name: 'Delete Free practice' }) });
 }
 
 // The names of the recording files in the application's directory of the origin private file

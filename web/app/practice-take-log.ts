@@ -1,4 +1,4 @@
-// The take log Practice writes, recovery reads and a Home delete clears.
+// The take log Practice writes, recovery reads and a delete in Recordings clears.
 import { applicationMode } from './application/bootstrap';
 import { openTakeLog, type TakeLogOperations } from './storage/takes';
 import { memoryTakeLog } from './storage/memory-takes';

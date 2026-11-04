@@ -52,7 +52,7 @@ async function uploadSeveralFiles() {
   assert.deepStrictEqual(jobRowNames(doc), ["a", "b", "c"]);
   assert.deepStrictEqual(sources.map((s) => s.url),
     ["/api/v1/jobs/a/events", "/api/v1/jobs/b/events", "/api/v1/jobs/c/events"]);
-  assert.strictEqual(window.location.hash, "#studio", "no report opens for a batch");
+  assert.strictEqual(window.location.hash, "#recordings", "no report opens for a batch");
 
   sources[0].emit("done", JSON.stringify({ job_id: "a" }));
   sources[1].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed" }));
@@ -90,7 +90,7 @@ async function uploadSeveralFiles() {
   sources.at(-1).emit("done", JSON.stringify({ job_id: "solo" }));
   await drain();
   assert.strictEqual(server.count("GET", "/api/v1/jobs/solo"), 1, "one file opens its report");
-  assert.strictEqual(doc.getElementById("transport-title").textContent, "solo");
+  assert.strictEqual(doc.getElementById("reading-name").textContent, "solo");
 }
 
 const CASES = {

@@ -22,21 +22,44 @@ async function write(path, contents) {
 // A stand-in for the Pyodide loader that answers the Python the acoustic worker runs for live
 // capture and for opening a saved report: the version check, starting a live session with the
 // requested configuration, whose packet calls return no packets (with `voiced`, a voiced 200 Hz
-// frame for each of the first ten calls, so a take has a pitch and its recap offers Save), and
-// presenting a report, which returns it unchanged. With `exercises` (the catalog's exercise
-// libraries by goal profile), it also answers the exercise library with the one for the request's
-// goal profile. Any other Python, such as the practice targets, fails. Its WebAssembly memory is
-// one 64 KiB page, well under the size at which the scheduler retires a worker.
+// frame for each of the first ten calls, or as many as it gives, so a take has a pitch and its
+// recap offers Save), and presenting a report, which returns it unchanged. With `exercises` (the
+// catalog's exercise libraries by goal profile), it also answers the exercise library with the one
+// for the request's goal profile. With `analysis` (a report), it also saves a transcript edit and
+// analyses (editingAnswers). Any other Python, such as the practice targets, fails. Its WebAssembly
+// memory is one 64 KiB page, well under the size at which the scheduler retires a worker.
 //
-// A voiced 200 Hz realtime packet for each of the first ten chunks of a session, then none: the
-// take has a pitch, and the page then repaints no more than for an unvoiced take.
-const VOICED_PACKET = `index => {
+// A voiced 200 Hz realtime packet for each of the first `chunks` chunks of a session, then none:
+// the take has a pitch, and the page then repaints no more than for an unvoiced take.
+const voicedPackets = chunks => `index => {
   const t = index * 0.1;
-  return index >= 10 ? [] : [{ schema_version: 'realtime-packet-v2', packet_index: index, timestamp_s: t,
+  return index >= ${chunks} ? [] : [{ schema_version: 'realtime-packet-v2', packet_index: index, timestamp_s: t,
     input: { sample_count: 1600, duration_s: 0.1, rms: 0.1, peak: 0.3, clipping_fraction: 0 },
     frame: { timestamp_s: t, duration_s: 0.1, voiced: true, confidence: 'high', f0_hz: 200, rms_dbfs: -18 } }];
 }`;
-const fakePyodide = (voiced, exercises) => `export async function loadPyodide() {
+// The edit rule and an analysis, as the runtime's Python answers them for the transcript tests: an
+// edit gives each typed word the time of the Whisper word in its place, so a test changes words one
+// for one; an analysis returns `report`, with the edited words as its transcript when it has them,
+// and the provenance block the worker's request names (transcript_edit "1" for edited words).
+const editingAnswers = report => `
+      if (code.includes('edit_transcript_json(')) {
+        const { previous, result, words } = JSON.parse(globals.get('_browser_input'));
+        const whisper = previous?.whisper_words ?? result.transcript.segments.map(({ text, start, end }) => ({ text, start, end }));
+        return JSON.stringify({ schema: 1, edited_at: new Date().toISOString(), consumed_by: previous?.consumed_by ?? null, whisper_words: whisper,
+          words: words.map((word, index) => ({ text: word.text, start: whisper[index].start, end: whisper[index].end, changed: word.text !== whisper[index].text })) });
+      }
+      if (code.includes('analyze_json(')) {
+        const { editedTranscript: edited, provenance } = JSON.parse(globals.get('_browser_input'));
+        const report = ${JSON.stringify(report)};
+        return JSON.stringify({ report: { ...report,
+          transcript: edited ? { ...report.transcript, segments: edited.words.map(({ text, start, end }) => ({ text, start, end })) } : report.transcript,
+          provenance: { method_versions: edited ? { transcript_edit: '1' } : {}, analysis_settings: {},
+            input_sha256: provenance.input_sha256, stored_sha256: provenance.stored_sha256, runtime: provenance.runtime,
+            profile: { key: 'feminine_reference', target_bands: {}, target_directions: {}, overrides: {} },
+            ...(provenance.rerun_of ? { rerun_of: provenance.rerun_of } : {}),
+            ...(edited ? { transcript_source: 'edited', edited_word_count: edited.words.filter(word => word.changed).length } : {}) } } });
+      }`;
+const fakePyodide = (voiced, exercises, analysis) => `export async function loadPyodide() {
   const globals = new Map();
   return {
     FS: { writeFile() {}, unlink() {}, mkdirTree() {} },
@@ -47,13 +70,14 @@ const fakePyodide = (voiced, exercises) => `export async function loadPyodide() 
       if (code.includes('platform.python_version()')) return JSON.stringify(['3.13.2', '2.2.5', '0.4.7', '6.1.38']);
       if (code.includes('BrowserRealtimeSession(')) {
         let index = 0;
-        const packets = ${voiced ? VOICED_PACKET : '() => []'};
+        const packets = ${voiced ? voicedPackets(voiced === true ? 10 : voiced) : '() => []'};
         const accept = Object.assign(() => JSON.stringify(packets(index++)), { destroy() {} });
         const started = [globals.get('_live_config_json'), accept];
         return { get: index => started[index], destroy() {} };
       }
       if (code.includes('present_json(')) return JSON.stringify({ report: JSON.parse(globals.get('_browser_input')).report });
       ${exercises ? `if (code.includes('exercises_json(')) return JSON.stringify(${JSON.stringify(exercises)}[JSON.parse(globals.get('_browser_input')).config.goal_profile]);` : ''}
+      ${analysis ? editingAnswers(analysis) : ''}
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },
@@ -69,9 +93,10 @@ const EMPTY_WASM = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])
 // `assetBytes` is the size of each file of the package that Settings installs (the Pyodide
 // WebAssembly, the wheel and the application archive).
 // With `pyodide`, the runtime loads in the acoustic worker (see fakePyodide) and live capture runs;
-// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks,
-// and with `exercises` the runtime answers the exercise library, so Home shows its Next card.
-export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false, exercises = false } = {}) {
+// with `voiced` as well, live capture hears a voiced 200 Hz frame in each of its first ten chunks
+// (or as many as a number `voiced` gives), and with `exercises` the runtime answers the exercise
+// library; with `analysis` (a report) it saves transcript edits and analyses (editingAnswers).
+export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetBytes = 10, runtimeId = 'test-runtime', fill = 42, pyodide = false, voiced = false, exercises = false, analysis = null } = {}) {
   const libraries = exercises && (await readJson(resolve(ROOT, 'web/app/application/catalog.json'))).exercises;
   await write(resolve(runtime, 'LICENSES/fixture/COPYING'), LICENSE);
   await write(resolve(runtime, 'NOTICES.md'), NOTICES);
@@ -79,7 +104,7 @@ export async function writeRuntimeFixture(runtime, { sourceBytes = 10, assetByte
     'pyodide/pyodide.asm.wasm': Buffer.alloc(assetBytes, fill), 'wheel.whl': Buffer.alloc(assetBytes, fill), 'application.zip': Buffer.alloc(assetBytes, fill),
     'build-record.json': Buffer.alloc(10, fill), 'corresponding-source.tar.gz': Buffer.alloc(sourceBytes, fill),
     ...pyodide && {
-      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': fakePyodide(voiced, libraries),
+      'pyodide/pyodide.asm.wasm': EMPTY_WASM, 'pyodide/pyodide.asm.js': 'export {};\n', 'pyodide/pyodide.mjs': fakePyodide(voiced, libraries, analysis),
       'pyodide/python_stdlib.zip': Buffer.alloc(10, fill), 'pyodide/pyodide-lock.json': '{}', 'pyodide/numpy-2.2.5-fixture.whl': Buffer.alloc(10, fill),
     },
   };

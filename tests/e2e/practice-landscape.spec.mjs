@@ -3,7 +3,7 @@
 // ten voiced 200 Hz chunks, then silence, so the take keeps running after its voice.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, chooseTakeSetting, site, startPracticeTake } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -45,7 +45,7 @@ test('in Glance, holding Space peeks at the number and releasing it hides it aga
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(server.url + '#practice');
-  await page.getByRole('button', { name: 'Glance', exact: true }).click();
+  await chooseTakeSetting(page, 'Feedback', 'Glance');
   await startPracticeTake(page);
   const stop = transport(page).getByRole('button', { name: 'Stop', exact: true });
   await expect(stop).toBeVisible();

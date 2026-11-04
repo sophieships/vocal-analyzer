@@ -6,7 +6,7 @@ import '../web_golden/worker-url.mjs';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
 // The module builds its page-wide bar when it loads, so a page exists first.
-const shell = new JSDOM('<body></body>', { url: 'http://localhost/#home' });
+const shell = new JSDOM('<body></body>', { url: 'http://localhost/#practice' });
 Object.assign(globalThis, { window: shell.window, document: shell.window.document });
 const modules = async () => ({
   ...await import('../../web/app/pending-deletes'),
@@ -39,7 +39,7 @@ function fakeClock() {
 
 async function page() {
   const { createPendingDeletes } = await modules();
-  const dom = new JSDOM('<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>', { url: 'http://localhost/#home' });
+  const dom = new JSDOM('<body><ul><li><button id="r1">r1</button></li><li><button id="r2">r2</button></li></ul></body>', { url: 'http://localhost/#practice' });
   const clock = fakeClock();
   const pending = createPendingDeletes({
     window: dom.window,
@@ -215,11 +215,11 @@ test('leaving the screen sends the delete once, and a sub-route of the same scre
   const { dom, clock, pending } = await page();
   const events: string[] = [];
   pending.defer(item('s1', events));
-  dom.window.location.hash = '#home/recent';
+  dom.window.location.hash = '#practice/recent';
   dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
   await clock.advance(0);
   assert.deepEqual(events, ['hide s1']);
-  dom.window.location.hash = '#studio';
+  dom.window.location.hash = '#progress';
   dom.window.dispatchEvent(new dom.window.HashChangeEvent('hashchange'));
   await clock.advance(8000);
   assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);

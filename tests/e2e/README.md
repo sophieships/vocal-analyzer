@@ -19,8 +19,7 @@ files). The fixture runtime has the files and checksums that assembly verifies b
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
 loader that answers only the Python that live capture and opening a saved report run; with
-`exercises` as well, it answers the exercise library with the catalog's, so Home shows its Next
-row once the runtime is installed.
+`exercises` as well, it answers the exercise library with the catalog's.
 
 `offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device
@@ -30,7 +29,7 @@ through launch options; WebKit is skipped for the reason below.
 renderer through the DevTools protocol, and checks that the next page offers the take and
 removes it once it is downloaded and removed. It runs only in Chromium, which has that protocol.
 
-`runtime-on-demand.spec.mjs` opens Home and Practice in a new profile and checks that no runtime
+`runtime-on-demand.spec.mjs` opens Practice in a new profile and checks that no runtime
 file is requested, that Start shows the download with the size from the runtime manifest while
 only the manifest has been requested, and that the runtime downloads once the user agrees.
 
@@ -63,19 +62,19 @@ stylesheet, which the jsdom harnesses cannot apply. `redesign-tokens.spec.mjs` c
 value of every redesign token in both themes, and that the shipped hairline keeps its colour.
 Their tests that need the application to start skip in engines where
 `navigator.storage.getDirectory()` fails, as it does in Playwright's WebKit on macOS. The phone
-layout tests and the Home chart test seed saved sessions by importing a backup in Settings whose
+layout tests and the Progress chart test seed saved sessions by importing a backup in Settings whose
 report is `tests/fixtures/web/speech_report.json`, the analysis of
 `spikes/fixtures/cmu-slt-a0001.wav` without its waveform samples.
 
-The phone fold tests in `layout.spec.mjs` (#1085) open Home and a Studio reading in the
+The phone fold tests in `layout.spec.mjs` (#1085) open a reading in the
 CSS viewports #1085 measured on a 390 x 844 iPhone in the iOS Simulator, as the installed app
 and as a Safari tab, at 100% and at 125% page zoom, which divides the viewport by 1.25 (the
 constants at the top of the spec). They compare `getBoundingClientRect()` edges of the content
 and of the tab bar or the docked player (`phone-fold.mjs`). A case that overruns on the current
 layout is marked `test.fail()` with its measured overrun.
 
-The phone layout tests (`phone-layout.spec.mjs`) open Home, the Studio library, a Studio report, Practice idle, running
-and at its recap, and Settings at 375 and 390 px in the light and dark themes, and Home and
+The phone layout tests (`phone-layout.spec.mjs`) open Progress, the Recordings library, a reading, Practice idle, running
+and at its recap, and Settings at 375 and 390 px in the light and dark themes, and Progress and
 Practice again at 125% text size. In each state the page must not scroll sideways, each primary
 action must sit inside the viewport with nothing covering it, the sticky bars must stack under
 the rail, no text may be cut off by its own box or an ancestor that hides overflow, and Tab
@@ -87,16 +86,16 @@ controls are checked at 100% only. Playwright's
 Firefox does not apply the emulated color scheme to the release's cross-origin isolated pages,
 so the tests choose the theme as the theme toggle stores it.
 
-`text-fit.spec.mjs` (#1182) opens Home, the Studio library, a Studio report, Practice and Settings
+`text-fit.spec.mjs` (#1182) opens Progress, the Recordings library, a reading, Practice and Settings
 at 390, 1280 and 1920 px in the dark theme, after importing three recordings whose newest has a
-90-letter Georgian word in its transcript, which the phrase card's note quotes. On each page no
+90-letter Georgian word in its transcript, which the transcript rows show. On each page no
 word may break across lines when it fits on one line of its column, no segmented option may wrap
 its label when the whole label fits on one line of its column, the page must not scroll sideways,
 and no button's label may reach past its box. The column is the nearest block around the
 text that is neither inline, a button nor a flex item, since those take the width their siblings
 leave them. Words are split at spaces, hyphens, dashes and slashes.
 
-`studio-phone.spec.mjs` checks Studio's library and report pages at 375 and 390 px: opening a
+`studio-phone.spec.mjs` checks the Recordings library and report pages at 375 and 390 px: opening a
 report, Back to the library's scroll position and row, and a deep link. It seeds the library by
 importing a backup in Settings and opens reports through a release whose fixture runtime has the
 stand-in Pyodide loader, which presents a saved report unchanged.
@@ -106,8 +105,8 @@ idle and while a take runs, one button starts and stops the take, the exercise p
 while it runs and returns on Stop, and blind mode hides the trace. The take runs on the stand-in
 Pyodide loader and a fake microphone, so WebKit skips it.
 
-`help-link.spec.mjs` follows the rail's Help link from Home, Studio, Practice and Settings at
-desktop and phone width. Its release carries the browser help pages that global-setup builds,
+`help-link.spec.mjs` follows Settings' Help link from the sidebar's Settings at desktop width and
+the tab bar's at phone width. Its release carries the browser help pages that global-setup builds,
 so the page that opens has the docs layout.
 
 `accessible-names.spec.mjs` checks controls by the accessible name the browser computes,
@@ -139,7 +138,7 @@ reports whether the Content-Security-Policy there allows the steps the Pyodide l
 takes. In Firefox, Playwright cannot run `import()` inside `worker.evaluate`, so such
 checks run in files served by the release.
 
-`installed-app.mjs` starts the installed app from the checkout (`npm run build`, then `uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders). `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
+`installed-app.mjs` starts the installed app from the checkout (`uv run --extra web vocal-analyzer serve` on a free port with temporary data and config folders) on the bundle that `global-setup.mjs` builds once per run (`npm run build`); a build in each worker would empty the bundle's folder under another worker's server. `installed-backup-round-trip.spec.mjs` uses it, exports a backup of a saved recording from the browser release, previews and restores it through the installed API, imports the installed app's export into a new browser context, and undoes the restore. It runs in Chromium only; the format does not depend on the engine.
 
 `adaptive-target.mjs` is the golden run of cents scoring and the adaptive pitch target (#955):
 the first-use offer, a step proposed and discarded, the step saved with its context and the next

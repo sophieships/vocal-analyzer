@@ -1,29 +1,26 @@
 /*
- * The practice cockpit's body: the stage (the take's notices, the guided session's header, the exercise picker, which stays
- * through the recap, then the gauge panel, the microphone's recovery page or the recap, the status and sequence row, the saved note) beside the aside's exercise copy and session context.
+ * The practice cockpit's body, one column: the stage (the take's notices, the guided session's
+ * header, the exercise picker, which stays through the recap, then the gauge panel, the
+ * microphone's recovery page or the recap, the sequence row, the saved note), then the
+ * session context and the blocks the exercise modules add (slots.asideFooter).
  */
 import { el } from '../shared/dom-helpers';
-import { FREE_PRACTICE_COPY } from './session-ladder';
 import type { PracticeSurface } from './surface';
 
-function buildAside(surface: PracticeSurface) {
+// The blocks under the stage. The block takes no space while nothing in it shows (practice-layout.css).
+function buildExtras(surface: PracticeSurface) {
   const { ui } = surface;
-  ui.exerciseCopy = el("p", { class: "text-sm text-fog mt-2 leading-relaxed", text: FREE_PRACTICE_COPY });
-  // Guided-session context (the plan title, where this stage sits, and the server's rationale)
-  // beside the exercise it applies to.
-  ui.sessionContext = el("p", { class: "text-xs text-fog2 mt-3 leading-relaxed", style: "display:none", text: "" });
-  return el("aside", { class: "practice-aside", children: [
-    el("p", { class: "kicker mb-3", text: "Exercise" }),
-    ui.exerciseCopy,
-    ui.sessionContext,
-  ] });
+  // Guided-session context: the plan title, where this stage sits, and the server's rationale.
+  ui.sessionContext = el("p", { class: "va-practice__session-context", attrs: { hidden: "" }, text: "" });
+  ui.extras = el("div", { class: "va-practice__extras", children: [ui.sessionContext] });
+  return ui.extras;
 }
 
 export function buildHero(surface: PracticeSurface) {
   const { ui } = surface;
-  ui.takeRow = el("div", { class: "va-practice__take", children: [ui.status] });
+  ui.takeRow = el("div", { class: "va-practice__take" });
   return el("section", { class: "va-practice__body", attrs: { "data-block": "ring" }, children: [
     el("div", { class: "va-practice__stage", children: [ui.noticeSlot, ui.sessionBlock, ui.exercisePicker, ui.gaugePanel, surface.microphone.recovery, ui.takeRow, ui.recapPanel, ui.savedNote] }),
-    buildAside(surface),
+    buildExtras(surface),
   ] });
 }

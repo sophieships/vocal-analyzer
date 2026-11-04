@@ -8,7 +8,7 @@ import { expect, skipFirstRun, test } from '../fixtures.mjs';
 import { RUNS, adaptiveTargetRun, backupBody, press } from '../adaptive-target.mjs';
 import { fakeMicrophone, toneMicrophone } from '../browsers.mjs';
 import { startAfterRuntimeDownload } from '../releases.mjs';
-import { importBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
+import { restoreBackup, openSettingsSection, skipWithoutFileSystem } from '../seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 test.describe.configure({ mode: 'parallel' });
@@ -45,7 +45,7 @@ const browserMode = (browser, run) => ({
   origin,
   stored,
   async seedHistory(page, file) {
-    await importBackup(page, origin, file, pressRow(page));
+    await restoreBackup(page, origin, file, pressRow(page));
   },
   // The export of this profile, imported into a new one.
   async exportAndImport(page) {
@@ -60,7 +60,7 @@ const browserMode = (browser, run) => ({
     const context = await newProfile(browser, run);
     try {
       const fresh = await context.newPage();
-      await importBackup(fresh, origin, { name: 'adaptive-target.vab', mimeType: 'application/octet-stream', buffer }, pressRow(fresh));
+      await restoreBackup(fresh, origin, { name: 'adaptive-target.vab', mimeType: 'application/octet-stream', buffer }, pressRow(fresh));
       return (await stored(fresh)).preferences;
     } finally {
       await context.close();

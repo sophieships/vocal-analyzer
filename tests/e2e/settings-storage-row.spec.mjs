@@ -73,6 +73,6 @@ test('Settings shows the practice reminder button where it stays once Settings h
   await page.goto(`${process.env.E2E_ORIGIN}/#settings`);
   await expect(page.getByText('Pick a profile above to set your bands. Until then your three measurements show without one.')).toBeVisible();
   await expect(page.getByText(USAGE)).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Analysis runtime source code and licenses' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Source code and licenses' })).toBeVisible();
   expect(await page.evaluate(() => window.reminderTops)).toHaveLength(1);
 });

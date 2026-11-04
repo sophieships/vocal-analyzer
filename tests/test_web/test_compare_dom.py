@@ -1,6 +1,6 @@
 """jsdom render test for Studio's Compare (web/app/studio/compare.ts).
 
-Sibling to ``test_dom_golden.py`` and ``test_home_practice_dom.py``: those boot
+Sibling to ``test_dom_golden.py`` and ``test_practice_recap_dom.py``: those boot
 the full shell; this one drives ``tests/web_golden/compare_render.mjs``, which
 loads compare.ts and timeline.ts through tsx against a fresh jsdom window and
 renders the view from a canned model. The harness self-asserts (prints "OK" on success),

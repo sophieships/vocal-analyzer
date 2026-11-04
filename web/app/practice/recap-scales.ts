@@ -21,7 +21,7 @@ export interface RecapScaleInput {
 
 export function recapScales(input: RecapScaleInput): HTMLElement[] {
   const { medianPitch, medianDispersion, pitchBand, resonanceBand, margins } = input;
-  const scales = [bandScale({ metric: 'pitch', size: 'standing', label: 'Median pitch', value: medianPitch, band: pitchBand, unit: 'Hz',
+  const scales = [bandScale({ metric: 'pitch', size: 'standing', label: 'Pitch', value: medianPitch, band: pitchBand, unit: 'Hz',
     reading: bandReading('pitch', medianPitch, pitchBand, 'Hz', { marginSt: margins.pitch }), fallback: { min: PITCH_MIN, max: PITCH_MAX } })];
   if (resonanceBand) scales.push(bandScale({ metric: 'resonance', size: 'standing', label: 'Median live resonance', value: medianDispersion,
     band: resonanceBand, unit: 'Hz', reading: bandReading('resonance', medianDispersion, resonanceBand, 'Hz', { marginSt: margins.resonance }),

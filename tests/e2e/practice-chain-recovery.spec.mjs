@@ -4,8 +4,8 @@
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
-import { backupFile } from './seed.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { backupFile, confirmRestore } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -34,7 +34,7 @@ const savedChains = page => page.evaluate(async pinned => {
   return found;
 }, PINNED);
 
-// Imports one saved take of `vowel`, chain 2, step 4 with a live resonance reading, so Pin can use it.
+// Restores one saved take of `vowel`, chain 2, step 4 with a live resonance reading, so Pin can use it.
 async function seedPinnedTake(page, vowel) {
   const record = { id: PINNED, timestamp: '2026-10-01T10:00:00Z', duration_seconds: 10, percent_in_target: null,
     exercise: 'Resonance Target', exercise_id: 'resonance-target', exercise_adherence: null, dispersion_estimator: 'live_lpc_f1_f3_v1',
@@ -42,25 +42,31 @@ async function seedPinnedTake(page, vowel) {
     feedback_mode: null, stage_kind: null, plan_id: null, chain_vowel: vowel, chain_index: 2, chain_step: 4 };
   await page.goto(`${server.url}#settings`);
   await page.getByLabel('Backup file').setInputFiles(backupFile([], { settings: [{ key: `practice-record:${PINNED}`, value: record }] }));
-  await expect(page.getByText(/^No recordings were imported\. Preferences, settings and practice records/)).toBeVisible();
+  await confirmRestore(page);
+  await expect(page.getByText('Restored 1 practice record.')).toBeVisible();
 }
 
 // `pin` names the snapshot control clicked before Start, if any.
 async function startChainTake(page, pin) {
   await page.goto(`${server.url}#practice`);
   await chooseFeminineReference(page);
-  if (pin) await chooseChipOption(page, 'Live gauges', 'Resonance');
+  if (pin) await chooseTakeSetting(page, 'Show', 'Resonance');
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('resonance-target');
   await page.getByRole('combobox', { name: 'Vowel', exact: true }).selectOption('oo');
   await page.getByRole('button', { name: 'Chain 2', exact: true }).click();
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'More complex', exact: true }).click();
   await expect(page.getByText('oo · chain 2 · step 4 of 5', { exact: true })).toBeVisible();
-  if (pin) await page.getByRole('button', { name: pin, exact: true }).click();
+  // The snapshot's Pin controls are Take settings' Your mark.
+  if (pin) {
+    const sheet = await openTakeSettings(page);
+    await sheet.getByRole('button', { name: pin, exact: true }).click();
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  }
   const start = page.getByRole('button', { name: 'Start', exact: true });
   await expect(start).toBeEnabled();
   await start.click();
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
-  await expect(page.getByText('Listening…')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
   await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
 }

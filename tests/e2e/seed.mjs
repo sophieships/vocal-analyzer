@@ -1,5 +1,5 @@
-// Saved recordings for tests that need a library: a browser backup (web/app/storage/README.md)
-// imported in Settings, and the check that the browser can open the application store at all.
+// Saved recordings for tests that need a library: a browser backup (web/app/storage/BACKUP.md)
+// restored in Settings, and the check that the browser can open the application store at all.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,11 +19,12 @@ export function silentWav() {
   return { name: 'take.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) };
 }
 
-// A backup file of `sessions` (saved session records) and `settings` (stored key and value rows).
-// With `audio`, every session with `has_audio` keeps the silent recording above.
-export function backupFile(sessions, { audio = false, settings = [] } = {}) {
+// A backup file of `sessions` (saved session records), `settings` (stored key and value rows) and
+// `preferences` (sections beside schema_version). With `audio`, every session with `has_audio`
+// keeps a recording: the silent one above when `audio` is true, or `audio`'s WAV bytes.
+export function backupFile(sessions, { audio = false, settings = [], preferences = {} } = {}) {
   const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
-  const wav = audio ? silentWav().buffer : Buffer.alloc(0);
+  const wav = audio === true ? silentWav().buffer : audio || Buffer.alloc(0);
   const body = JSON.stringify({
     format: 'vocal-analyzer-backup', version: 1,
     sessions: sessions.map(session => ({
@@ -32,7 +33,7 @@ export function backupFile(sessions, { audio = false, settings = [] } = {}) {
       audioType: audio && session.has_audio ? 'audio/wav' : null,
       provenance: { settings: {}, config: {}, profile: {}, runtime: { id: 'seed', version: '1' }, models: [] },
     })),
-    preferences: { schema_version: 2 },
+    preferences: { schema_version: 2, ...preferences },
     settings,
     artifacts: audio ? [{ id: 'take', byteLength: wav.length, mediaType: 'audio/wav', sha256: sha256(wav) }] : [],
   });
@@ -58,20 +59,27 @@ export async function openSettingsSection(page, title, pressRow = row => row.cli
   if (await row.getAttribute('aria-expanded') === 'false') await pressRow(row);
 }
 
-// Imports `file` in Settings of the site at `origin` and waits for the confirmation. `pressRow`
-// opens the section on a phone (openSettingsSection).
-export async function importBackup(page, origin, file, pressRow) {
+// Restores `file` in Settings of the site at `origin`, pressing Restore in the Confirm sheet, and
+// waits for the confirmation. `pressRow` opens the section on a phone (openSettingsSection).
+export async function restoreBackup(page, origin, file, pressRow) {
   await page.goto(`${origin}#settings`);
   await openSettingsSection(page, 'Storage and backup', pressRow);
   await page.getByLabel('Backup file').setInputFiles(file);
-  await expect(page.getByText(/^Imported \d+ recordings?\./)).toBeVisible();
+  await confirmRestore(page);
   // Opening the section on a phone scrolled the page; the next route starts from the top.
   await page.evaluate(() => window.scrollTo(0, 0));
 }
 
+// Presses Restore in the sheet a chosen backup opens and waits until it says what it restored
+// (the undo bar's "Restored <file>" is not that line).
+export async function confirmRestore(page) {
+  await page.getByRole('dialog', { name: 'Restore this backup?' }).getByRole('button', { name: 'Restore', exact: true }).click();
+  await expect(page.getByText(/^Restored (\d|the backup;)/)).toBeVisible();
+}
+
 // The browser application opens its recording store in the origin private file system when it
 // starts. Playwright's WebKit rejects navigator.storage.getDirectory() with UnknownError on
-// macOS and has no navigator.storage on Linux, so Home stays on "Preferences unavailable" and a
+// macOS and has no navigator.storage on Linux, so the pages stay on "Preferences unavailable" and a
 // Practice feedback-mode change is reverted. Tests that need a started application skip where
 // the origin private file system is unavailable.
 export async function skipWithoutFileSystem(page, origin = '/') {

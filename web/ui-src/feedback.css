@@ -100,6 +100,12 @@
   .va-undo[hidden] {
     display: none;
   }
+  /* On a phone the bar at the page's foot sits above the tab bar. */
+  @media (max-width: 639px) {
+    .va-undo:not(.va-undo--row) {
+      bottom: calc(var(--tabbar-h) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+    }
+  }
   /* In a list it stands in the deleted row's place, the row's size and surface. */
   .va-undo--row {
     position: relative;
@@ -237,6 +243,29 @@
   }
   .va-confirm__actions .va-btn {
     flex: 1 1 10rem;
+  }
+  /* The delete prompts (Confirm delete): a centred dialog over the scrim from 640 px. */
+  @media (min-width: 640px) {
+    .va-sheet--dialog {
+      border: 1px solid var(--va-line);
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      left: 50%;
+      width: min(440px, calc(100% - 2 * var(--gutter)));
+      transform: translate(-50%, -50%);
+      border-radius: var(--radius-control);
+      animation: none;
+    }
+    .va-sheet--dialog .va-sheet__handle {
+      display: none;
+    }
+    .va-sheet--dialog .va-confirm__actions {
+      justify-content: flex-end;
+    }
+    .va-sheet--dialog .va-confirm__actions .va-btn {
+      flex: 0 0 auto;
+    }
   }
 
   /* — ⋯ action sheet — */

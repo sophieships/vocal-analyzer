@@ -8,7 +8,7 @@
 // (tests/test_web/test_practice_watcher_js.py) asserts the per-case text, so a
 // logic inversion (e.g. swapping showReady/showFailed) fails the suite.
 //
-// Sibling to home_render.mjs (the Home/Practice DOM snapshot harness). Where
+// Sibling to surface_render.mjs (the Progress/Practice DOM snapshot harness). Where
 // that one serializes static DOM, this one is *event-driven*: a capturing
 // FakeEventSource lets the test force SSE reconnect exhaustion, and a
 // programmable /jobs/{id} probe route lets it drive the probe to done / error
@@ -230,7 +230,7 @@ async function driveReadyThrowingRefresh() {
   });
   const note = hooks.ui.savedNoteText;
   note.textContent = "PENDING";
-  window.vaTestModules.home.reload = () => { throw new Error("home repaint boom"); };
+  window.vaTestModules.studioLibrary.refresh = () => { throw new Error("library repaint boom"); };
   hooks.watchSavedAnalysis("thrower");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);

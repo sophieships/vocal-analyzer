@@ -1,7 +1,7 @@
 """DOM render tests for the Practice surface's post-Stop recap.
 
-Each scenario under ``tests/fixtures/web/home_practice`` seeds the boot-time fetch bodies and
-a finished take; ``tests/web_golden/home_render.mjs`` drives practice.ts finishSession and
+Each scenario under ``tests/fixtures/web/surfaces`` seeds the boot-time fetch bodies and
+a finished take; ``tests/web_golden/surface_render.mjs`` drives practice.ts finishSession and
 serializes ``#practice-view``. The tests assert the branch each scenario forces: the recap
 headline and per-metric stats, the notice in place of the recap for a take that heard no voice,
 the comparison line and the guided-session controls.
@@ -14,9 +14,9 @@ import re
 
 import pytest
 
-from tests.test_web.home_practice_harness import scenario_dom
+from tests.test_web.surface_harness import scenario_dom
 
-pytestmark = pytest.mark.xdist_group(name="home_practice_dom")
+pytestmark = pytest.mark.xdist_group(name="surface_dom")
 
 
 def _save_button(dom: str) -> str:
@@ -42,34 +42,55 @@ def _stat(dom: str, label: str) -> tuple[str, str] | None:
     return (match.group(1), match.group(2)) if match else None
 
 
+def _delta(dom: str) -> tuple[str, str] | None:
+    """Return the (kind, text) of the recap's one comparison under the Standing."""
+    match = re.search(
+        r'<div class="va-recap__deltas">\s*<p class="va-delta va-delta--(\w+)">\s*'
+        r'(?:<span aria-hidden="true" class="va-delta__glyph"></span>\s*)?'
+        r"<span>([^<]*)</span>\s*</p>\s*</div>",
+        dom,
+    )
+    return (match.group(1), match.group(2)) if match else None
+
+
+# The Resonance cell's value until the saved analysis measures it: three en dashes and the unit.
+RESONANCE_PLACEHOLDER = "\u2013 \u2013 \u2013 Hz"
+
+
 # ── Practice: finishSession post-Stop summary ──────────────────────────────
 
 
 def test_practice_summary_renders_recap_for_voiced_take(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """finishSession renders the recap header, Standing, Stat cells and a visible Save.
+    """finishSession renders the recap header, Standing, Stat cells, Pitch through
+    the take and a visible Save.
 
     The seeded take has 8 pitch samples, 7 inside the 165-255 band, and 42 of
     its 60 voiced seconds inside it: 70 % would be the seconds, but the share
-    counts samples, 7 / 8 -> 88 %. The median of
-    {160,170,175,180,185,190,195,200} is (180+185)/2 = 182.5 -> "183 Hz". The
-    take ran 65 s -> "Sustained ah take, 1:05". The dispersion median of
-    {1180,1200,1250,1300} = 1225 rounds to the nearest 10 Hz, 1230, and live
-    resonance has no band. Skip to the numbers shows them.
+    counts samples, 7 / 8 -> 88 %, with the 60 voiced seconds as its caption.
+    The median of {160,170,175,180,185,190,195,200} is (180+185)/2 = 182.5 ->
+    "183 Hz". The take ran 65 s -> "Sustained ah take, 1:05". Resonance waits
+    for the saved analysis. The one sample outside the band, 160 Hz, is under
+    it. Skip to the numbers shows them.
     """
     dom = scenario_dom(rendered_scenarios, "practice_summary.json")
     assert 'data-block="summary"' in dom, "summary block missing"
     assert '<p class="va-recap__take">Sustained ah take, 1:05</p>' in dom
     assert re.search(
-        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">183 Hz</span>\s*'
+        r'<span class="bs-label">Pitch</span>\s*<span class="bs-value">183 Hz</span>\s*'
         r'<span class="va-status-pill" data-status="in">inside your band</span>',
         dom,
     )
     assert '<p class="va-caption">This exercise\'s target, about 165\u2013255 Hz</p>' in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of voiced time")
-    assert _stat(dom, "Resonance") == ("1230 Hz", "live estimate, no band")
-    assert _stat(dom, "Voiced time") == ("1:00", "of 1:05")
+    assert _stat(dom, "Time in your band") == ("88 %", "of 1:00 voiced time")
+    assert _stat(dom, "Resonance") == (RESONANCE_PLACEHOLDER, "Measured when you save and analyze.")
+    assert _stat(dom, "Voiced time") is None
+    assert re.search(
+        r'<h2 class="va-section">Pitch through the take</h2>\s*'
+        r'<p class="va-caption">Inside your band for most of the take, under it now and then\.</p>',
+        dom,
+    )
     # Save is shown for a voiced take; isolate the Save button markup so a
     # display:none on it (the empty-take branch) would fail this assertion.
     save = _save_button(dom)
@@ -101,19 +122,18 @@ def test_a_take_that_heard_no_voice_ends_in_a_notice_not_a_recap(
 def test_practice_summary_scores_no_resonance_against_the_offline_band(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """A take with a targeted resonance band and live dispersion samples
-    inside it: the recap reports the dispersion median (1230 Hz) as a Stat
-    cell with no band and no resonance score, while the pitch numbers still
-    render."""
+    """A pitch exercise's take with a targeted resonance band and live
+    dispersion samples inside it (median 1225 Hz): the Resonance cell waits for
+    the saved analysis and no resonance Standing is drawn, while the pitch
+    numbers still render."""
     dom = scenario_dom(rendered_scenarios, "practice_summary_resonance.json")
     assert 'data-block="summary"' in dom, "summary block missing"
-    assert _stat(dom, "Resonance") == ("1230 Hz", "live estimate, no band")
+    assert _stat(dom, "Resonance") == (RESONANCE_PLACEHOLDER, "Measured when you save and analyze.")
     assert 'data-metric="resonance" data-size="standing"' not in dom, (
         "the recap placed live resonance on a band"
     )
-    assert ">Median pitch<" in dom
-    assert _stat(dom, "Time in your band") == ("88 %", "of voiced time")
-    assert _stat(dom, "Voiced time") == ("0:35", "of 0:40")
+    assert '<span class="bs-label">Pitch</span>' in dom
+    assert _stat(dom, "Time in your band") == ("88 %", "of 0:35 voiced time")
 
 
 def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
@@ -132,8 +152,10 @@ def test_practice_blind_feedback_hides_gauges_but_stats_accumulate(
     assert 'data-fb="blind"' in dom, "blind feedback mode did not set data-fb"
     assert 'class="va-blind"' in dom, "the ear-first blind card is not in the DOM"
     assert "Just you and your ear." in dom, "blind card copy missing"
+    lead = '<p class="va-blind__lead">Listen to yourself without the numbers.'
+    assert lead + " Easy and unhurried is enough.</p>" in dom, "blind card lead missing"
     assert '<span class="va-transport__band" hidden="">' in dom, "Blind showed time inside the band"
-    # The feedback control itself renders the three modes.
+    # Take settings, opened from the transport, renders the three modes.
     for label in ("Guide", "Glance", "Blind"):
         assert f">{label}<" in dom, f"feedback control missing the {label} option"
 
@@ -142,12 +164,13 @@ def test_practice_ambiguous_pitch_is_absent_from_recap_scoring(
     rendered_scenarios: dict[str, str],
 ) -> None:
     """A prior-held reading keeps the live gauge voiced but never enters the
-    recap's median or in-band percentage."""
+    recap's median or in-band percentage. Of the four 1 s frames the voicing
+    gate drops the first, so the take has 0:03 of voiced time."""
     dom = scenario_dom(rendered_scenarios, "practice_pitch_ambiguity.json")
 
-    assert _stat(dom, "Time in your band") == ("50 %", "of voiced time")
+    assert _stat(dom, "Time in your band") == ("50 %", "of 0:03 voiced time")
     assert re.search(
-        r'<span class="bs-label">Median pitch</span>\s*<span class="bs-value">240 Hz</span>',
+        r'<span class="bs-label">Pitch</span>\s*<span class="bs-value">240 Hz</span>',
         dom,
     ), "ambiguous pitch leaked into the saved-summary median"
     assert ">67 %<" not in dom
@@ -250,7 +273,8 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
     """A carryover stage is ear-first by design: with the saved feedback mode
     explicitly "guide", arming the carryover rung must still force
     data-fb="blind" (gauges hidden, blind card shown) and lock the segmented
-    control (disabled buttons) so the fade cannot be toggled back mid-stage."""
+    control in Take settings (disabled buttons) so the fade cannot be toggled
+    back mid-stage."""
     dom = scenario_dom(rendered_scenarios, "practice_carryover_blind.json")
     assert 'data-fb="blind"' in dom, "carryover stage did not force blind"
     assert re.search(
@@ -260,7 +284,7 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
         re.S,
     ), "the locked Blind chip is missing"
     assert "Just you and your ear." in dom, "blind card missing on the carryover stage"
-    # The control is locked: every mode button disabled with the ear-first hint.
+    # Take settings' control is locked: every mode button disabled with the ear-first hint.
     assert dom.count("This stage is ear-first") >= 3, "feedback control not locked"
     # The selected pill tells the truth: Blind is enacted, so Blind reads
     # pressed — a disabled Guide showing aria-pressed="true" told the user
@@ -275,28 +299,22 @@ def test_practice_carryover_stage_forces_blind_over_saved_guide(
 def test_practice_recap_first_take_copy_when_no_records_exist(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """With a genuinely empty practice log the recap says this is the first
-    take for the exercise (nothing to compare against) — distinct from the
-    records-fetch-failure copy, which must never claim "your first"."""
+    """With a genuinely empty practice log the pitch comparison says this is the
+    first take with the band (nothing to compare against)."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_first_take.json")
     assert 'data-block="summary"' in dom, "recap block missing"
-    assert "your first for this exercise" in dom, "first-take fallback copy missing"
+    assert _delta(dom) == ("plain", "Your first take with this band.")
     # No held take in this scenario, so the listen-back player stays hidden.
     assert "/jobs/" not in dom, "no audio URL should render without a held take"
 
 
-def test_practice_recap_with_only_context_less_history_starts_the_comparison(
+def test_practice_recap_with_only_context_less_history_is_the_first_with_its_band(
     rendered_scenarios: dict[str, str],
 ) -> None:
-    """Records saved before take contexts existed are never comparable, so the
-    recap has nothing to average. The user has history for the exercise, so the
-    line says the comparison starts with this take instead of calling it the
-    first."""
+    """Records saved before take contexts existed are never comparable and carry
+    no median pitch, so this is the first take the band can compare against."""
     dom = scenario_dom(rendered_scenarios, "practice_recap_history_without_context.json")
-    assert "No earlier take with the same setup yet. This one starts the comparison." in dom, (
-        "context-less history line missing"
-    )
-    assert "your first for this exercise" not in dom, "a user with history was told it is a first"
+    assert _delta(dom) == ("plain", "Your first take with this band.")
 
 
 def test_narrow_moving_contour_reads_its_reason_instead_of_a_percentage(

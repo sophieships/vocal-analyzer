@@ -1,6 +1,6 @@
 // Microphone cases for practice_interruption_flow.mjs (SYSTEM-STATES.md §4 "Microphone"): the
 // sheet before the browser's first prompt, the recovery page for a blocked or missing microphone,
-// the Mic picker's choice and the idle input level. Each boots a browser that can capture
+// Take settings' Microphone choice and the idle input level, which the transport shows too. Each boots a browser that can capture
 // (installMicrophone); tests/test_web/test_practice_interruptions_js.py asserts on them.
 
 import { boot, deferred, drain, text } from "./practice_flow_fixture.mjs";
@@ -63,13 +63,20 @@ function sheet(ctx) {
   };
 }
 
+// Take settings' Microphone field (built once, whether or not the sheet is open) and the
+// transport's right end: the microphone's name and level there; a hidden part reads null.
 function picker(ctx) {
-  const root = ctx.window.document.querySelector(".va-mic");
-  const select = root.querySelector(".va-mic__select");
+  const field = ctx.ui.takeSettings.microphone;
+  const select = field.querySelector("select");
+  const shown = (node, read) => (node.hidden ? null : read(node));
+  const right = ctx.ui.transport.root;
   return {
-    name: text(root.querySelector(".va-mic__name")),
-    choices: select.hidden ? [] : [...select.options].map((option) => text(option)),
-    level: root.querySelector(".va-mic__level").hidden ? null : root.querySelector(".va-mic__fill").style.width,
+    name: text(select.selectedOptions[0]),
+    choices: [...select.options].map((option) => text(option)),
+    chooses: !select.disabled,
+    level: shown(field.querySelector(".va-mic__level"), () => field.querySelector(".va-mic__fill").style.width),
+    transport: shown(right.querySelector(".va-transport__device"), text),
+    transportLevel: shown(right.querySelector(".va-transport__level"), () => right.querySelector(".va-transport__fill").style.width),
   };
 }
 
@@ -83,8 +90,10 @@ function recovery(ctx) {
     heading: heading ? text(heading) : null,
     steps: [...root.querySelectorAll(".va-mic-recovery__steps li")].map(text),
     other: root.querySelector("select") ? [...root.querySelector("select").options].map((option) => text(option)) : [],
+    reveal: [...root.querySelectorAll("button")].map(buttonKind),
     links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href")]),
     circle: text(ctx.ui.transport.root.querySelector(".va-transport__label")),
+    transport: [".va-transport__title", ".va-transport__caption"].map((selector) => text(ctx.ui.transport.root.querySelector(selector))),
   };
 }
 
@@ -122,18 +131,23 @@ export const MICROPHONE_CASES = {
   },
 
   // A blocked microphone puts the steps for this browser in the gauge's place, with steps for the
-  // others one choice away, an upload link and Try again on the circle. Allowing it in the browser
-  // and pressing Try again starts the take.
+  // others behind a Quiet button that gives way to a browser Select, an upload link and Try again
+  // on the circle. Allowing it in the browser and pressing Try again starts the take.
   async microphone_blocked_shows_the_steps() {
     const mic = { permission: "denied", refuse: "NotAllowedError", devices: DEVICES, amplitude: 0.1 };
     const ctx = await bootWith(mic);
     ctx.ui.transportBtn.focus();
     await ctx.click(ctx.ui.transportBtn);
     const blocked = { ...recovery(ctx), sheet: sheet(ctx), clients: ctx.clients.length };
+    await press(ctx, ctx.window.document.querySelector(".va-mic-recovery"), "Steps for another browser");
     const other = ctx.window.document.querySelector(".va-mic-recovery").querySelector("select");
+    const revealed = { ...recovery(ctx), selectFocused: ctx.window.document.activeElement === other };
     other.value = "firefox";
     other.dispatchEvent(new ctx.window.Event("change"));
     const firefox = recovery(ctx);
+    other.value = "safari";
+    other.dispatchEvent(new ctx.window.Event("change"));
+    const safari = recovery(ctx);
     Object.assign(mic, { permission: "granted", refuse: null });
     await ctx.click(ctx.ui.transportBtn);
     const retried = {
@@ -141,10 +155,10 @@ export const MICROPHONE_CASES = {
       problem: ctx.ui.main.dataset.micProblem ?? null, recoveryEmpty: ctx.window.document.querySelector(".va-mic-recovery").childElementCount === 0,
       clients: ctx.clients.length,
     };
-    return { blocked, firefox, retried };
+    return { blocked, revealed, firefox, safari, retried };
   },
 
-  // No microphone: the same page without steps, and the picker says so.
+  // No microphone: the same page without steps, and the Microphone field says so.
   async microphone_missing_says_so() {
     const mic = { permission: "prompt", refuse: "NotFoundError", devices: [], amplitude: 0.1 };
     const ctx = await bootWith(mic);
@@ -154,7 +168,7 @@ export const MICROPHONE_CASES = {
     return { missing: { ...recovery(ctx), clients: ctx.clients.length, notices: notices(ctx) }, picker: picker(ctx) };
   },
 
-  // Once the site may use the microphone, the picker names it and offers the others, the idle
+  // Once the site may use the microphone, the field names it and offers the others, the idle
   // level follows it, and a take starts on the one chosen. A take, or leaving Practice, lets go of
   // the level's microphone.
   async microphone_choice_and_idle_level() {
@@ -163,7 +177,7 @@ export const MICROPHONE_CASES = {
     await drain();
     mic.frames.at(-1)();
     const idle = { picker: picker(ctx), requests: mic.requests.length };
-    const select = ctx.window.document.querySelector(".va-mic").querySelector(".va-mic__select");
+    const select = ctx.ui.takeSettings.microphone.querySelector("select");
     select.value = "usb";
     select.dispatchEvent(new ctx.window.Event("change"));
     await drain();
@@ -179,7 +193,7 @@ export const MICROPHONE_CASES = {
     ctx.client.cb.onStopped(null);
     await drain();
     const afterTake = { level: picker(ctx).level, open: mic.tracks.filter((track) => !track.stopped).length };
-    await ctx.navigate("home");
+    await ctx.navigate("progress");
     const away = { level: picker(ctx).level, open: mic.tracks.filter((track) => !track.stopped).length };
     return { idle, chosen, taking, afterTake, away };
   },

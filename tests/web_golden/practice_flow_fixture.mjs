@@ -10,14 +10,14 @@ import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { chooseOption } from "./practice-chips.mjs";
+import { chooseSetting } from "./practice-take-settings.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 // The guided-ladder exercise library (four exercises, one per stage kind, and
-// a four-stage session plan) shared with the home_render scenarios.
+// a four-stage session plan) shared with the surface_render scenarios.
 export const GUIDED_EXERCISES = JSON.parse(readFileSync(
-  resolve(REPO_ROOT, "tests/fixtures/web/home_practice/practice_guided_ladder.json"), "utf8",
+  resolve(REPO_ROOT, "tests/fixtures/web/surfaces/practice_guided_ladder.json"), "utf8",
 )).fetch.exercises;
 // A saved report as a backup carries it; the exercise library reads only its analysis.
 export const SAVED_REPORT = {
@@ -82,6 +82,9 @@ export async function boot(options = {}) {
   virtualConsole.on("warn", (...args) => logs.push(["warn", args.map(String).join(" ")]));
 
   const dom = await bootAppShell({
+    // Boot on Recordings: Practice builds its surface when its route first shows, and a case
+    // registers its practice modules before it navigates there.
+    url: "http://localhost/index.html#recordings",
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);
@@ -89,6 +92,8 @@ export async function boot(options = {}) {
       // jsdom lacks structuredClone; the preference store clones through it.
       window.structuredClone = structuredClone;
       window.EventSource = class { addEventListener() {} close() {} };
+      // jsdom implements no media playback; Recordings pauses its player when the route changes.
+      window.HTMLMediaElement.prototype.pause = function () {};
       window.fetch = async (input, init) => {
         const url = typeof input === "string" ? input : input.url;
         const method = (init && init.method) || "GET";
@@ -161,8 +166,7 @@ export async function boot(options = {}) {
     schema_version: "realtime-config-v1",
     enabled_metrics: ["levels", "pitch", "rolling_pitch", "sibilants", "quality", "resonance"],
   });
-  const refreshes = { home: 0, studio: 0 };
-  M.home.reload = () => { refreshes.home += 1; };
+  const refreshes = { studio: 0 };
   M.studioLibrary.refresh = () => { refreshes.studio += 1; };
 
   // The 4 s first-paint safety timer: captured so a case can fire it.
@@ -204,8 +208,8 @@ export async function boot(options = {}) {
       select.dispatchEvent(new window.Event("change", { bubbles: true }));
       await drain();
     },
-    // Choose the live gauges through the Metric chip's sheet.
-    chooseMetric: (label) => chooseOption(window, hooks.ui.metricChip, label, ctx.click),
+    // Choose the live gauges through Take settings' Show.
+    chooseMetric: (label) => chooseSetting(window, "Show", label, ctx.click),
     async startTake() {
       await ctx.click(hooks.ui.transportBtn);
       ctx.client.cb.onStarted({});
@@ -273,6 +277,9 @@ export function silent() {
 // router's `hidden` class.
 export function shown(node) {
   if (!node || !node.isConnected) return false;
+  // The recap's actions show in the transport only while it is in its recap state (practice-recap.css).
+  const actions = node.closest(".va-transport__actions");
+  if (actions && !actions.parentElement.hasAttribute("data-recap")) return false;
   for (let current = node; current; current = current.parentElement) {
     if (current.style.display === "none" || current.classList.contains("hidden")) return false;
   }
@@ -287,8 +294,9 @@ export function text(node) {
 // line naming the band they were scored on, then each Stat cell's label, value and caption.
 export function recapNumbers(ui) {
   const parts = (node, selectors) => selectors.map((part) => text(node.querySelector(part))).filter(Boolean).join(" ");
-  const scales = Array.from(ui.recapScales.children).map((node) => node.classList.contains("va-band-scale")
-    ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
+  const scales = Array.from(ui.recapScales.children).filter((node) => node !== ui.recapDelta)
+    .map((node) => node.classList.contains("va-band-scale")
+      ? parts(node, [".bs-label", ".bs-value", ".bs-overflow", ".va-status-pill"]) : text(node));
   const cells = Array.from(ui.summaryStats.children).map((node) => node.classList.contains("va-stat")
     ? parts(node, [".va-stat__label", ".va-stat__value", ".va-stat__caption"]) : text(node));
   return [...scales, ...cells];
@@ -304,9 +312,13 @@ export function snapshot(ctx) {
     startDisabled: !(text(ui.transportBtn) === "Start" && !ui.transportBtn.disabled),
     stopDisabled: !(text(ui.transportBtn) === "Stop" && !ui.transportBtn.disabled),
     selectDisabled: ui.exerciseSelect.disabled,
-    // The transport while a take runs: its time and, in Guide, the time inside the band.
+    // The transport: its state's title until the voice starts, then its time and, in Guide, the
+    // time inside the band. A hidden part reads null.
     transportRunning: ui.transport.root.hasAttribute("data-running"),
-    transportTime: text(ui.transport.root.querySelector(".va-transport__time")),
+    transportTitle: ui.transport.root.querySelector(".va-transport__title").hidden
+      ? null : text(ui.transport.root.querySelector(".va-transport__title")),
+    transportTime: ui.transport.root.querySelector(".va-transport__time").hidden
+      ? null : text(ui.transport.root.querySelector(".va-transport__time")),
     inBand: ui.transport.root.querySelector(".va-transport__band").hidden
       ? null : text(ui.transport.root.querySelector(".va-transport__band")),
     recapShown: shown(ui.recapPanel),
@@ -322,9 +334,13 @@ export function snapshot(ctx) {
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
     savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
-    targetText: text(ui.targetLine.value),
-    targetSource: text(ui.targetLine.source),
+    targetText: text(bandLine(ui, "value")),
   };
+}
+
+// A part of the pitch gauge's band line ("label", "value", "edit"), or null without a pitch gauge.
+export function bandLine(ui, part) {
+  return ui.gaugesRow.querySelector(".va-band-line__" + part);
 }
 
 export function gauges(ctx) {

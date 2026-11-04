@@ -14,7 +14,7 @@ test('after the update from release N to N+1, saved sessions stay and N+1 analyz
     expectSpeechMedian(await analyze(page, SPEECH_WAV));
     await expect.poll(() => installedManifestSha256(page, first.release.runtimeId)).toBe(first.release.runtimeManifestSha256);
     const next = await update(context, page, server, second);
-    await next.evaluate(() => { location.hash = '#studio'; });
+    await next.evaluate(() => { location.hash = '#recordings'; });
     await expect(libraryRows(next)).toHaveCount(1);
     expectSpeechMedian(await analyze(next, SPEECH_MP3));
     await expect(libraryRows(next)).toHaveCount(2);

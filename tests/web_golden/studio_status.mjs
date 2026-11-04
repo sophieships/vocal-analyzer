@@ -138,7 +138,7 @@ async function openReading() {
   assert.deepStrictEqual(read(slot), [], "the Empty state stands in for the reading; the slot shows nothing");
   assert.strictEqual(missing.querySelector(".va-empty__title").textContent, "This recording isn't in your library");
   assert.strictEqual(missing.querySelector(".va-empty__body").textContent, "Its link names a recording that isn't saved here.");
-  assert.strictEqual(doc.activeElement.textContent, "Library", "focus moves to Library");
+  assert.strictEqual(doc.activeElement.textContent, "Recordings", "focus moves to Recordings");
   doc.activeElement.click();
   assert.deepStrictEqual(calls, ["library"]);
 

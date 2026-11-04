@@ -103,7 +103,7 @@ def test_reading_headline_names_every_banded_metric_with_its_status(studio_runs:
     """
     on = studio_runs["reading"]["view"]
 
-    assert on["title"] == "Harbour reading · 15 Oct · 0:24"
+    assert on["title"] == "Harbour reading 15 Oct 0:24"
     assert on["headline"] == (
         "Your pitch sat inside your band; your resonance sat near your band, 15 Hz over; "
         "your expressiveness sat 1 ST under your band."

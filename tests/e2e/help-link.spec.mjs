@@ -14,11 +14,11 @@ for (const [form, viewport] of [['desktop', { width: 1280, height: 800 }], ['pho
   test(`at ${form} width Settings opens the user guide`, async ({ page }) => {
     await skipWithoutFileSystem(page, server.url);
     await page.setViewportSize(viewport);
-    await page.goto(`${server.url}#home`);
-    await expect(page.locator('#home-view')).toBeVisible();
-    // Desktop reaches Settings from the header's gear; phones from the tab bar.
+    await page.goto(`${server.url}#practice`);
+    await expect(page.locator('#practice-view')).toBeVisible();
+    // Desktop reaches Settings from the sidebar; phones from the tab bar.
     const settings = form === 'desktop'
-      ? page.locator('body > header.va-header').getByRole('link', { name: 'Settings', exact: true })
+      ? page.locator('body > aside.va-sidebar').getByRole('link', { name: 'Settings', exact: true })
       : page.locator('body > nav.va-tabbar').getByRole('link', { name: 'Settings', exact: true });
     await settings.click();
     await expect(page.locator('#settings-view')).toBeVisible();

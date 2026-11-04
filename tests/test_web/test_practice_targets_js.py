@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from tests.test_web.home_practice_harness import REPO_ROOT
+from tests.test_web.surface_harness import REPO_ROOT
 
 pytestmark = pytest.mark.xdist_group(name="practice_flow")
 
@@ -47,7 +47,7 @@ def test_a_goal_saved_in_settings_waits_for_the_take_to_end(flow) -> None:
 
 def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -> None:
     """With the feminine reference saved in the browser store, Practice and
-    Home paint its targets without touching the analysis runtime."""
+    paints its targets without touching the analysis runtime."""
     case = flow["targets_paint_without_the_runtime"]
     catalog = json.loads((REPO_ROOT / "web/app/application/catalog.json").read_text())
     goal = "feminine_reference"
@@ -56,7 +56,6 @@ def test_practice_and_home_paint_the_profile_targets_without_the_runtime(flow) -
     pitch = bands["pitch"]
     assert case["practice"]["targetText"] == f"{pitch['low']}\u2013{pitch['high']} Hz"
     assert case["practice"]["exercises"] == len(catalog["exercises"][goal]["items"])
-    assert case["homeTargets"] == bands
     assert case["runtimeCalls"] == []
 
 
@@ -100,7 +99,10 @@ def test_a_failed_first_target_load_runs_the_take_unscored_and_says_why(flow) ->
         "Couldn't load your target band — this take won't score pitch against a band."
     )
     assert case["gauge"]["edgesHidden"] is True
-    assert "couldn't be loaded" in case["recap"]["recapDelta"]
+    assert (
+        "Your pitch target couldn't be loaded, so this take wasn't scored against a band. "
+        "The medians still stand."
+    ) in case["recap"]["stats"]
     assert case["record"] == {"target_low": None, "target_high": None, "percent_in_target": None}
 
 
@@ -108,11 +110,14 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
     """A targets refresh that resolves mid-take moves the profile band to
     300-400 Hz. The take keeps scoring and showing 165-255 through the recap;
     Discard hands the aside back to the refreshed band. A startup that fails
-    before a recap also hands it back."""
+    before a recap also hands it back. Of the five 1 s frames sung, the voicing
+    gate drops the first, so the take has 0:04 of voiced time."""
     case = flow["take_keeps_its_bands_until_resolved"]
     assert case["midTake"]["targetText"] == "165\u2013255 Hz"
     assert case["recap"]["targetText"] == "165\u2013255 Hz"
-    assert "Time in your band 100 % of voiced time" in case["recap"]["stats"]
+    caption = "The median of the take, measured against your band, 165\u2013255 Hz."
+    assert caption in case["recap"]["stats"]
+    assert "Time in your band 100 % of 0:04 voiced time" in case["recap"]["stats"]
     assert case["afterDiscard"]["targetText"] == "300\u2013400 Hz"
 
     failed = flow["failed_startup_thaws_the_bands"]
@@ -121,15 +126,7 @@ def test_a_take_keeps_the_bands_it_started_with_until_it_resolves(flow) -> None:
 
 def test_the_target_line_says_when_the_band_is_custom(flow) -> None:
     case = flow["target_line_follows_overrides"]
-    assert case["profile"] == {
-        "label": "Pitch, your band",
-        "value": "165\u2013255 Hz",
-        "source": "",
-    }
+    assert case["profile"] == {"label": "Your band", "value": "165\u2013255 Hz"}
     # The fake server keeps serving the profile's band; the line names the override's source.
-    assert case["custom"] == {
-        "label": "Pitch, your band",
-        "value": "165\u2013255 Hz",
-        "source": "Your custom band",
-    }
-    assert case["editLinks"] == [["Edit", "#settings"]]
+    assert case["custom"] == {"label": "Your custom band", "value": "165\u2013255 Hz"}
+    assert case["editLinks"] == [["Edit", "#settings", "Edit your pitch band"]]

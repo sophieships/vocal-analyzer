@@ -1,7 +1,7 @@
 /*
  * The band lane (DESIGN-COMPONENTS.md, Charts): the person's band across a chart, a `--band-lane`
- * fill with 1 px solid `--text-3` edges at its low and high value. The SVG lane serves the Home
- * trend; the canvas edges serve the Studio timeline lanes and Compare, which keep their own fill.
+ * fill with 1 px solid `--text-3` edges at its low and high value. The SVG lane serves the Progress
+ * trend; the canvas edges serve the reading's timeline lanes and Compare, which keep their own fill.
  */
 import { svgEl } from '../shared/dom-helpers';
 

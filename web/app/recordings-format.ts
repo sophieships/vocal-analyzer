@@ -2,7 +2,7 @@ import { withoutAudioExtension } from "./application/upload-formats";
 
 // mm:ss ("3:29"). Negative durations clamp to 0 (an unclamped copy once
 // rendered "-1:59"); null/NaN return null so each surface picks its own
-// placeholder ("—" on Home, omitted in the rail).
+// placeholder ("—" in a row, omitted in the rail).
 export function clock(seconds: number | null | undefined) {
   if (seconds == null || isNaN(seconds)) return null;
   var s = Math.max(0, Math.round(seconds));
@@ -18,6 +18,15 @@ export function dateLabel(timestamp: string | number | Date | null | undefined) 
   if (isNaN(d.getTime())) return null;
   var label = d.getDate() + " " + MONTHS[d.getMonth()];
   return d.getFullYear() === new Date().getFullYear() ? label : label + " " + d.getFullYear();
+}
+
+// "7:42 pm": the time of day, shown beside a date that another recording shares.
+export function timeLabel(timestamp: string | number | Date | null | undefined) {
+  if (!timestamp) return null;
+  var d = new Date(timestamp);
+  if (isNaN(d.getTime())) return null;
+  var hours = d.getHours();
+  return (hours % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + (hours < 12 ? " am" : " pm");
 }
 
 const PRACTICE_PREFIX = "Practice — ";

@@ -23,6 +23,7 @@ import { select } from './components/select';
 import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
+import { parseRoute } from './studio/routes';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -165,8 +166,8 @@ function build() {
   ui.authKeyInput = accessKey.input;
   ui.authStatus = accessKey.status;
 
-  // An import can add preferences and settings. Reading them again applies them on every
-  // surface and redraws this page from them.
+  // A restore and its undo replace preferences and settings. Reading them again applies them on
+  // every surface and redraws this page from them.
   const device = buildDeviceSections(function () {
     return prefs.reload().then(load);
   }, refreshSummaries);
@@ -181,7 +182,7 @@ function build() {
     section("display", "Display", buildDisplaySection(refreshSummaries)),
     section("analysis", "Analysis defaults", [
       el("p", { class: "va-caption", text:
-        "Used by every new analysis and re-analysis from Home, Studio, and Practice. "
+        "Used by every new analysis and re-analysis from Recordings and Practice. "
         + "Results you already have keep the settings they were analyzed with. Most voices need no change." }),
       settingRow("Pitch range",
         "Where the analyzer looks for your pitch. Lower the floor if creaky low notes are missed; "
@@ -357,7 +358,7 @@ function activate() {
   const main = view.querySelector("main")!;
   load().then(function () { ui.outline.remove(); main.hidden = false; });
 }
-function isActive() { return (window.location.hash || "").replace(/^#/, "") === "settings"; }
+function isActive() { return parseRoute().route === "settings"; }
 window.addEventListener("hashchange", function () { if (isActive()) activate(); });
 if (isActive()) activate();
 

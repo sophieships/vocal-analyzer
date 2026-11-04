@@ -1,7 +1,7 @@
-"""The reading's transcript, rendered in jsdom.
+"""The reading's transcript rows, rendered in jsdom.
 
-Drives ``tests/web_golden/studio_transcript.mjs``, which renders web/app/studio/transcript.ts
-in fresh windows and prints the paragraph's words and wordless stretches in order.
+Drives ``tests/web_golden/studio_transcript.mjs``, which renders web/app/studio/transcript-rows.ts
+in fresh windows and prints the rows in order, what playback marks and what pressing seeks to.
 """
 
 from __future__ import annotations
@@ -12,44 +12,77 @@ import pytest
 
 from tests.test_web.practice_flow_harness import run_harness
 
-WORD = "va-transcript__word"
-GAP = "va-transcript__gap"
-
 
 @pytest.fixture(scope="module")
 def observed() -> dict[str, Any]:
     return run_harness("studio_transcript.mjs")
 
 
-def test_wordless_stretches_read_in_time_order_between_the_words(observed: dict[str, Any]) -> None:
-    case = observed["wordsAndGaps"]
+def test_rows_read_the_phrases_and_wordless_stretches_in_time_order(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["rowsAndCaption"]
     assert case["hidden"] is False
-    assert case["pieces"] == [
-        {"kind": WORD, "text": "Hello"},
-        {"kind": GAP, "text": "No words, 0:30\u20130:48"},
-        {"kind": GAP, "text": "No words, 1:24\u20131:39"},
-        {"kind": WORD, "text": "Moon."},
-        {"kind": GAP, "text": "No words, 5:30\u20135:35"},
+    assert case["caption"] == (
+        "2 phrases, plus 1 part with no words. Bold words sat mostly outside your band."
+    )
+    # "Hello" sat inside the band, "there," under it: the phrase is half inside, the word bold.
+    assert case["rows"] == [
+        {"kind": "phrase", "time": "0:01\u20130:02", "share": "50 % inside", "fill": "50%",
+         "words": ["Hello", "there,*"], "text": "Hello there,"},
+        {"kind": "no-words", "time": "0:30\u20130:48", "share": None, "fill": None,
+         "words": [], "text": "No words"},
+        {"kind": "phrase", "time": "2:05\u20132:06", "share": "100 % inside", "fill": "100%",
+         "words": ["Moon."], "text": "Moon."},
     ]
-    # Pressing a word plays from it; a wordless stretch is not a word to seek to.
-    assert case["seeks"] == [1.0, 124.92]
+    assert case["collapsed"] is False
+    assert case["showAll"] is None
+
+
+def test_playback_marks_the_row_and_the_word_being_spoken(observed: dict[str, Any]) -> None:
+    case = observed["playback"]
+    assert case["during"] == {"playing": ["0:01\u20130:02"], "current": ["there,"]}
+    assert case["silent"] == {"playing": ["0:30\u20130:48"], "current": []}
+    assert case["after"] == {"playing": [], "current": []}
+
+
+def test_the_time_plays_from_the_phrase_and_a_word_from_itself(observed: dict[str, Any]) -> None:
+    case = observed["seeks"]
+    assert case["seeks"] == [30.42, 124.92]
+    assert case["label"] == "Play from 0:30"
+
+
+def test_without_a_band_the_rows_carry_the_words_alone(observed: dict[str, Any]) -> None:
+    case = observed["withoutBand"]
+    assert case["caption"] == "2 phrases, plus 1 part with no words."
+    assert [row["share"] for row in case["rows"]] == [None, None, None]
+    assert case["rows"][0]["words"] == ["Hello", "there,"]
+
+
+def test_a_phone_shows_six_rows_until_show_all_or_playback_reaches_a_hidden_row(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["manyRows"]
+    assert case["before"] == {"collapsed": True, "showAll": "Show all 9 rows", "rows": 9}
+    assert case["afterPlayback"] == {"collapsed": False, "showAll": None}
+    assert observed["showAllPressed"] == {"collapsed": False, "showAll": None}
 
 
 def test_a_take_with_no_words_reads_its_wordless_stretch(observed: dict[str, Any]) -> None:
-    assert observed["onlyGaps"]["pieces"] == [{"kind": GAP, "text": "No words, 0:30\u20130:48"}]
+    case = observed["onlyGaps"]
+    assert case["caption"] == "1 part with no words."
+    assert [row["text"] for row in case["rows"]] == ["No words"]
 
 
-def test_a_transcript_saved_without_spans_reads_its_words(observed: dict[str, Any]) -> None:
-    assert observed["storedBeforeGaps"]["pieces"] == [{"kind": WORD, "text": "Hello"}]
-
-
-def test_a_transcript_with_no_words_and_no_stretch_hides_the_card(observed: dict[str, Any]) -> None:
+def test_a_transcript_with_no_words_and_no_stretch_hides_the_section(
+    observed: dict[str, Any],
+) -> None:
     case = observed["emptiedAfterWords"]
     assert case["hidden"] is True
-    assert case["pieces"] == []
+    assert case["rows"] == []
 
 
-def test_a_reading_without_a_transcript_hides_the_card(observed: dict[str, Any]) -> None:
+def test_a_reading_without_a_transcript_hides_the_section(observed: dict[str, Any]) -> None:
     case = observed["noTranscript"]
     assert case["hidden"] is True
-    assert case["pieces"] == []
+    assert case["rows"] == []

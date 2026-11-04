@@ -45,9 +45,9 @@
 
   /* The views stack above the glow (z-index 0); the grain (z-index 60)
      stays on top of everything. */
-  #home-view,
   #analyzer-view,
   #practice-view,
+  #progress-view,
   #settings-view,
   #benchmark-view,
   #release-links {

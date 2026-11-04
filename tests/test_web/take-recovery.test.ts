@@ -5,10 +5,10 @@ import { ApplicationError, validate } from '../../web/app/application/contracts'
 import { openTakeLog } from '../../web/app/storage/takes';
 import { createTakeRecovery } from '../../web/app/application/take-recovery';
 import { practiceRecord } from '../../web/app/application/take-records';
-import { deletePracticeChain } from '../../web/app/home-logic';
 import { memoryLocks } from './web-locks-fixture';
 import reportFixture from '../fixtures/web/speech_report.json';
 import { context, storage } from './take-context-fixture';
+import { restoreArchive } from '../../web/app/storage/restore';
 
 for (const stopped of [false, true]) test(`reload ${stopped ? 'after Stop' : 'mid-take'} saves the context identity and chain attribution`, async t => {
   const factory = new IDBFactory();
@@ -164,7 +164,7 @@ test('recovery accepts the completed session and practice record restored from b
   });
   await claim!.release();
   await source.app.createPracticeRecord(practiceRecord(context(), 3));
-  await target.store.importArchive(await source.store.exportArchive());
+  await restoreArchive(target.store, await source.store.exportArchive());
   assert.equal((await target.store.getSession('restored')).has_audio, true);
   assert.equal((await target.store.listJobs()).length, 0);
   const log = await openTakeLog({indexedDB: new IDBFactory(), locks: null}); t.after(() => log.close());
@@ -208,12 +208,13 @@ for (const runtime of ['browser', 'http'] as const) test(`${runtime}: a take who
       return saved;
     }});
   // The create lands but its response is lost, so the take stays offered with its held analysis;
-  // the user then deletes the record on Home.
+  // the user then deletes the record and its linked analysis.
   await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'), {code: 'NETWORK_ERROR'});
   lose = false;
   assert.deepEqual((await store.listJobs()).map(job => [job.id, job.status]), [['first-analysis', 'held']]);
   const [saved] = await store.listPracticeRecords();
-  await deletePracticeChain(app, saved, saved.session_id);
+  await app.deletePracticeRecord(saved.id);
+  if (saved.session_id) await app.deleteSession(saved.session_id);
 
   await assert.rejects(recovery.save('0f6c7e2a-3b1d-4c5e-9a8b-7d6e5f4a3b2c'),
     {code: 'practice_record_deleted', status: 409, message: "This take's record was deleted — it can't be saved again."});

@@ -2,7 +2,7 @@
 
 A practice record is NOT a full analysis session: it captures only a tiny
 summary — timestamp, exercise, duration, % of time in the target band, median
-pitch + dispersion, and the target band used — so it can surface on Home as its
+pitch + dispersion, and the target band used — so it can surface on Progress as its
 own type without entering the analysis-session continuity baseline / benchmarks.
 Saving a take can additionally run the full analysis on its audio. The record
 stores no analysis id: its analysis is the one whose ``record_id`` is the

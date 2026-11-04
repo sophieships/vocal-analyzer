@@ -1,18 +1,18 @@
 /*
- * The live gauges' panel (PRACTICE.md, Idle and Running): the exercise picker and the target line
- * above the gauges the ring block shows, the Glance caption and its peek, the Blind card, the cue
- * card, and the Feedback, Metric and Mic controls under them.
+ * The live gauges' panel (PRACTICE.md, Idle and Running): the gauges the ring block shows, the
+ * Glance caption and its peek, the Blind card and the cue card. The gauge choice is Take settings'
+ * Show (take-settings.ts).
  */
 import { prefs as P, type Preferences } from '../prefs';
 import { el, svgEl } from '../shared/dom-helpers';
 import { glancePeek } from './glance-peek';
-import { choiceChip } from './practice-controls';
 import { LISTEN_FOR } from './session-ladder';
-import { targetLine } from './target-line';
 import { CONTOUR_H, CONTOUR_W } from './exercise-contour';
 import { GAUGE_CHOICES, practiceLayoutBlocks } from './layout-choices';
+import { renderBandLine } from './goal-bands';
 import { makeGauge } from './live-gauges';
 import type { PracticeSurface } from './surface';
+import { buildTakeSettings, syncTakeSettings } from './take-settings';
 import type { PracticeState, PracticeUI } from './types';
 
 export function rebuildGauges(surface: PracticeSurface) {
@@ -23,20 +23,21 @@ export function rebuildGauges(surface: PracticeSurface) {
     .map(function (f) { return makeGauge(gaugeDefs[f], state); });
   while (ui.gaugesRow.firstChild) ui.gaugesRow.removeChild(ui.gaugesRow.firstChild);
   ui.gaugesRow.toggleAttribute("data-both", state.gauges.length > 1);
-  // The target line states the pitch band; resonance has no band, so it shows with a pitch gauge.
-  ui.targetLine.root.hidden = state.gaugeFields.indexOf("f0") < 0;
   state.gauges.forEach(function (g) {
     ui.gaugesRow.appendChild(g.root);
     g.updateBand();
-    g.renderIdle(state.running ? "Ready when you are" : "Ready");
+    g.renderIdle(state.running);
   });
+  renderBandLine(state);
   syncGaugePicker(state, ui);
+  syncTakeSettings(surface);
 }
 
-// The Metric chip names the saved gauge choice.
+// Take settings' Show choice presses the saved gauge choice.
 export function syncGaugePicker(state: PracticeState, ui: PracticeUI) {
   var choice = GAUGE_CHOICES.find(function (c) { return c.fields.join(",") === state.gaugeFields.join(","); });
-  if (choice && ui.metricChip) ui.metricChip.set(choice.key);
+  if (!choice || !ui.gaugeChoice) return;
+  GAUGE_CHOICES.forEach(function (c, i) { ui.gaugeChoice.children[i].setAttribute("aria-pressed", String(c === choice)); });
 }
 
 // Persist the gauge choice as the ring block's fields in the practice
@@ -80,18 +81,10 @@ function setGauges(surface: PracticeSurface, fields: string[]) {
 export function buildGaugePanel(surface: PracticeSurface) {
   const { ui } = surface;
   ui.gaugesRow = el("div", { class: "va-practice__gauges" });
-  ui.targetLine = targetLine();
-  // Feedback fading: Guide shows the gauges, Glance dims them, Blind hides them for an ear-first
-  // take. Persisted as surface_display.practice.feedback_mode.
-  ui.feedbackControl = surface.fading.feedbackControl();
-  // The gauge choice is persisted as the ring block's fields in preferences.layout.practice.
-  ui.metricChip = choiceChip({ title: "Live gauges", options: GAUGE_CHOICES.map(choice => ({ value: choice.key, label: choice.label })),
-    value: "pitch", kind: key => key === "both" ? "neutral" : key as "pitch" | "resonance",
-    onChange: key => setGauges(surface, GAUGE_CHOICES.find(choice => choice.key === key)!.fields) });
-  ui.gaugeControls = el("div", { class: "va-practice__controls", children: [
-    el("div", { class: "va-practice__feedback", children: [el("span", { class: "va-practice__feedback-label", text: "Feedback" }), ui.feedbackControl] }),
-    el("div", { class: "va-practice__inputs", children: [ui.metricChip.root, surface.microphone.picker] }),
-  ] });
+  // Feedback fading (Guide shows the gauges, Glance dims them, Blind hides them for an ear-first
+  // take; persisted as surface_display.practice.feedback_mode) and the gauge choice (persisted as
+  // the ring block's fields in preferences.layout.practice) are chosen in Take settings.
+  buildTakeSettings(surface, fields => setGauges(surface, fields));
   // Live exercise-contour strip: the target contour (neutral) with the observed trace on the
   // same exercise-time axis, and the running on-contour percentage. Shown only for an exercise
   // that has a contour; driven by packet.exercise. The trace takes the exercise metric's hue.
@@ -118,7 +111,7 @@ export function buildGaugePanel(surface: PracticeSurface) {
   ui.listenFor = el("p", { class: "va-blind__focus", text: LISTEN_FOR });
   ui.blindCard = el("div", { class: "va-blind", children: [
     el("p", { class: "va-blind__title", text: "Just you and your ear." }),
-    el("p", { class: "va-blind__lead", text: "Listen the way a friend would hear you. Easy and unhurried is enough." }),
+    el("p", { class: "va-blind__lead", text: "Listen to yourself without the numbers. Easy and unhurried is enough." }),
     el("div", { class: "va-blind__card", children: [ui.listenForLabel, ui.listenFor] }),
   ] });
   // External-focus cue card: the exercise's coaching cue, in outward-facing language. Hidden for
@@ -131,6 +124,6 @@ export function buildGaugePanel(surface: PracticeSurface) {
   // The stage's panel holds the live gauges while idle or running; the recap takes its place
   // once a take ends, so the whole decision reads in the space the gauges held.
   ui.gaugePanel = el("div", { class: "va-practice__panel", children: [
-    ui.targetLine.root, ui.gaugeZone, ui.blindCard, ui.gaugeControls, ui.cueCard,
+    ui.gaugeZone, ui.blindCard, ui.cueCard,
   ] });
 }

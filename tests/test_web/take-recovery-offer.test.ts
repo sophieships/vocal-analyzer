@@ -71,3 +71,11 @@ test('a Save refused because the record was deleted leaves Download and Discard'
   for (let i = 0; i < 100 && region.querySelectorAll('button').length === 3; i += 1) await new Promise(r => setTimeout(r, 1));
   assert.deepEqual([...region.querySelectorAll('button')].map(button => button.textContent), ['Download', 'Discard']);
 });
+
+test('a take started at 00:29 local time reads "12:29 am", as the recording rows write the time', async () => {
+  const { interruptedTake } = await import('../../web/app/take-recovery');
+  const startedAt = new Date(new Date().getFullYear(), 9, 11, 0, 29).toISOString();
+  const take = interruptedTake({ id: 'late', startedAt, durationSeconds: 3, label: null, savable: true, deleted: false },
+    {} as unknown as TakeRecovery);
+  assert.equal(take.description, 'A live take from 11 Oct, 12:29 am, 0:03 long, was recorded but not saved.');
+});
