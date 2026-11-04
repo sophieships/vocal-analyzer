@@ -25,7 +25,7 @@ on:
         type: boolean
         default: false
       revoke_shell_versions:
-        description: Shell versions of broken releases to revoke, separated by spaces (see docs/deploy/browser-pages-release.md)
+        description: Shell versions of broken releases to revoke, separated by spaces (see docs/deploy/browser-release-revocation.md)
         required: false
         type: string
 
