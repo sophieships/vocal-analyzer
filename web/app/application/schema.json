@@ -8782,6 +8782,9 @@
     "Targets": {
       "$ref": "#/$defs/Targets"
     },
+    "Transcript": {
+      "$ref": "#/$defs/Transcript"
+    },
     "WorkerEvent": {
       "$ref": "#/$defs/WorkerEvent"
     },

@@ -1480,6 +1480,7 @@ export interface ApplicationContracts {
   SimilarityTrajectory?: SimilarityTrajectoryView;
   TakeContext?: TakeContextView1;
   Targets?: Targets2;
+  Transcript?: TranscriptResult;
   WorkerEvent?: WorkerEvent;
   WorkerRequest?: WorkerRequest;
 }
