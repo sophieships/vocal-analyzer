@@ -65,7 +65,7 @@ Click a word in the **Transcript** and type: the playhead moves to the word and 
 
 A word the transcription was unsure of has a wavy underline: those are the words most likely to need correcting. Recordings transcribed before November 2026 show none until you re-analyze them. A word you changed is underlined with dots instead. Point at it, or tap it, to see what the transcription heard there, with **Restore this phrase** to put those words back. **Show Whisper's words** shows the transcription's words in every row.
 
-Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. **Re-analyze** at the top of the reading does the same.
+Your words are kept as you type; nothing is analyzed again until you ask. While your words differ from the ones the analysis used, **Re-analyze with your words** shows at the top of the transcript: it analyzes the recording again with them, so the per-vowel formants, the in-band share per phrase and the sibilant check use them. While it shows, it takes the place of **Re-analyze** at the top of the reading, which returns once an analysis has used your words.
 
 In the browser version the analyzer, which the reading already needed, also times your words. If it was removed from the browser after the reading opened, the first click on the words asks **Download the analyzer once?**, and **Not now** leaves the words as they were.
 
