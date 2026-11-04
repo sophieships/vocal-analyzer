@@ -156,6 +156,60 @@ export async function extractReleaseInputs(release, directory) {
   return paths;
 }
 
+// Protocol Buffers encoding, enough for the ONNX model below: varint and length-delimited fields.
+const varint = value => {
+  const bytes = [];
+  for (let rest = BigInt(value); ; rest >>= 7n) {
+    if (rest < 0x80n) { bytes.push(Number(rest)); return Buffer.from(bytes); }
+    bytes.push(Number(rest & 0x7fn) | 0x80);
+  }
+};
+const field = (number, value) => typeof value === 'number' || typeof value === 'bigint'
+  ? Buffer.concat([varint(number << 3), varint(value)])
+  : Buffer.concat([varint((number << 3) | 2), varint(Buffer.byteLength(value)), Buffer.from(value)]);
+const message = (...fields) => Buffer.concat(fields);
+
+// An ONNX model with the speaker model's interface, float32 [1, T, 80] in and [1, 256] out: the
+// mean over time of the 80 features times a fixed 80 × 256 matrix. ONNX Runtime runs it in the
+// real speaker worker in milliseconds.
+export function speakerModelFixture() {
+  const weights = Buffer.alloc(80 * 256 * 4);
+  for (let index = 0; index < 80 * 256; index++) weights.writeFloatLE(((index % 7) - 3) / 10, index * 4);
+  const tensorType = dims => field(1, message(field(1, 1), field(2, message(...dims.map(dim => field(1, typeof dim === 'string' ? field(2, dim) : field(1, dim)))))));
+  const graph = message(
+    field(1, message(field(1, 'features'), field(2, 'mean'), field(4, 'ReduceMean'),
+      field(5, message(field(1, 'axes'), field(8, 1), field(20, 7))), field(5, message(field(1, 'keepdims'), field(3, 0), field(20, 2))))),
+    field(1, message(field(1, 'mean'), field(1, 'weights'), field(2, 'embedding'), field(4, 'MatMul'))),
+    field(2, 'speaker-fixture'),
+    field(5, message(field(1, 80), field(1, 256), field(2, 1), field(8, 'weights'), field(9, weights))),
+    field(11, message(field(1, 'features'), field(2, tensorType([1, 'frames', 80])))),
+    field(12, message(field(1, 'embedding'), field(2, tensorType([1, 256])))),
+  );
+  return message(field(1, 8), field(7, graph), field(8, message(field(1, ''), field(2, 13))));
+}
+
+// A model package in the layout web/app/inference/speaker-package.py writes, under the pinned
+// package identity. With `runnable`, it holds speakerModelFixture and the ONNX Runtime files the
+// speaker worker loads, so the worker runs; otherwise each file is a few stand-in bytes.
+export async function writeSpeakerPackageFixture(directory, { runnable = false, version = 'LM-7bb2f06e9df1-114537c08f23-ort1.24.3' } = {}) {
+  const ort = name => readFile(resolve(ROOT, 'node_modules/onnxruntime-web/dist', name));
+  const contents = {
+    'voxceleb_resnet34_LM.onnx': runnable ? speakerModelFixture() : 'fixture model',
+    'ort-wasm-simd-threaded.wasm': runnable ? await ort('ort-wasm-simd-threaded.wasm') : EMPTY_WASM,
+    'ort-wasm-simd-threaded.mjs': runnable ? await ort('ort-wasm-simd-threaded.mjs') : 'export {};\n',
+    'CC-BY-4.0.txt': 'Fixture model licence',
+  };
+  const assets = [];
+  for (const [name, bytes] of Object.entries(contents)) {
+    await write(resolve(directory, name), bytes);
+    assets.push({ path: name, sha256: createHash('sha256').update(bytes).digest('hex'), size_bytes: Buffer.byteLength(bytes) });
+  }
+  const manifest = { schema_version: 1, kind: 'model', package_id: 'wespeaker_voxceleb_resnet34', version,
+    versions: { model: 'LM', 'onnxruntime-web': '1.24.3' }, assets, required_capabilities: ['webassembly', 'worker', 'crypto-subtle'] };
+  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(manifest));
+  return manifest;
+}
+
 export async function writeDocsFixture(docs) {
   await write(resolve(docs, 'manifest.json'), JSON.stringify({ index: 'Help', pitch: 'Pitch' }));
   await write(resolve(docs, 'index.html'), '<!doctype html><title>Help</title><a href="/docs/pitch">Pitch</a>');
@@ -185,8 +239,9 @@ export function buildBrowserApp(app) {
   if (build.status !== 0) throw new Error(`vite build failed:\n${build.stdout}${build.stderr}`);
 }
 
-export function assemble({ app, runtime, docs, output, previous, revoke = [] }) {
+export function assemble({ app, runtime, docs, output, speaker, previous, revoke = [] }) {
   return spawnSync(process.execPath, [resolve(ROOT, 'web/deploy/assemble.mjs'),
     '--app-dir', app, '--runtime-dir', runtime, '--docs-dir', docs, '--output', output,
+    ...speaker ? ['--speaker-package-dir', speaker] : [],
     ...previous ? ['--previous-release', previous] : [], ...revoke.flatMap(version => ['--revoke', version])], { encoding: 'utf8' });
 }

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { checkLimits, digest, localPath, MAX_FILE_BYTES } from '../../web/deploy/release.mjs';
 import { startPreview } from '../../web/deploy/preview.mjs';
-import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture } from '../e2e/release-fixture.mjs';
+import { APP_LICENSE, assemble, LICENSE, NOTICES, writeAppFixture, writeDocsFixture, writeRuntimeFixture, writeSpeakerPackageFixture } from '../e2e/release-fixture.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const execFileAsync = promisify(execFile);
@@ -161,6 +161,55 @@ test('a Pages preview of the release serves notices and sources, and 404 for unk
     }
     // check.mjs runs asynchronously: this process also serves the preview it requests.
     await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]);
+  } finally {
+    await preview?.close();
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a release publishes the speaker package under its manifest hash and names it in release.json', async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), 'pages-release-'));
+  let preview;
+  try {
+    const paths = { ...await fixtures(resolve(directory, 'first')), speaker: resolve(directory, 'speaker') };
+    await writeSpeakerPackageFixture(paths.speaker);
+    const manifestSha256 = await digest(resolve(paths.speaker, 'manifest.json'));
+    const assembled = assemble(paths);
+    assert.equal(assembled.status, 0, assembled.stderr);
+    const release = JSON.parse(await readFile(resolve(paths.output, 'release.json')));
+    // 13 bytes of model, an 8-byte WebAssembly module, an 11-byte runtime module and a 21-byte licence.
+    assert.deepEqual(release.speakerPackage, { packageId: 'wespeaker_voxceleb_resnet34@LM-7bb2f06e9df1-114537c08f23-ort1.24.3',
+      manifestUrl: `/models/${manifestSha256}/manifest.json`, manifestSha256, downloadBytes: 53 });
+    assert.equal(await readFile(resolve(paths.output, `models/${manifestSha256}/CC-BY-4.0.txt`), 'utf8'), 'Fixture model licence');
+    assert.ok((await readFile(resolve(paths.output, 'sources.html'), 'utf8')).includes(`href="/models/${manifestSha256}/CC-BY-4.0.txt"`));
+    const checked = command('check.mjs', ['--dir', paths.output]);
+    assert.equal(checked.status, 0, checked.stderr);
+    preview = await startPreview({ dir: paths.output });
+    const worker = await fetch(`${preview.url}/assets/speaker-worker/speaker.worker.js`);
+    assert.equal(worker.headers.get('content-security-policy'),
+      "default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self'; object-src 'none'; base-uri 'self'");
+    assert.match((await fetch(`${preview.url}${release.speakerPackage.manifestUrl}`)).headers.get('cache-control'), /immutable/);
+    await execFileAsync(process.execPath, [resolve(root, 'web/deploy/check.mjs'), '--url', preview.url]);
+    await preview.close();
+    preview = undefined;
+
+    // The next release replaces the package; tabs of this one still install it from there.
+    const next = { ...await fixtures(resolve(directory, 'next')), speaker: resolve(directory, 'next-speaker'), previous: paths.output };
+    await writeSpeakerPackageFixture(next.speaker, { version: 'next' });
+    assert.equal(assemble(next).status, 0);
+    assert.equal(await digest(resolve(next.output, `models/${manifestSha256}/manifest.json`)), manifestSha256);
+    assert.notEqual(JSON.parse(await readFile(resolve(next.output, 'release.json'))).speakerPackage.manifestSha256, manifestSha256);
+    assert.equal(command('check.mjs', ['--dir', next.output]).status, 0);
+
+    await writeFile(resolve(paths.speaker, 'ort-wasm-simd-threaded.mjs'), 'tampered');
+    const tampered = assemble({ ...paths, output: resolve(directory, 'tampered') });
+    assert.notEqual(tampered.status, 0);
+    assert.match(tampered.stderr, /Artifact integrity mismatch: ort-wasm-simd-threaded.mjs/);
+    await writeSpeakerPackageFixture(paths.speaker);
+    await writeFile(resolve(paths.speaker, 'extra.bin'), 'unlisted');
+    const unlisted = assemble({ ...paths, output: resolve(directory, 'unlisted') });
+    assert.notEqual(unlisted.status, 0);
+    assert.match(unlisted.stderr, /Unverified model package file: extra.bin/);
   } finally {
     await preview?.close();
     await rm(directory, { recursive: true, force: true });
