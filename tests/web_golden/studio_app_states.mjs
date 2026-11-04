@@ -1,6 +1,6 @@
 // jsdom cases for what the Studio shows while it works and when something fails: an upload
 // followed through its job events, a failed job with Try again and Delete, the open reading's
-// states (loading, a missing id, offline, a failed load, re-analysis), driven through the
+// states (loading, a missing id, offline, a failed load, re-analysis and the URL it leaves), driven through the
 // booted shell. studio_runtime_consent.mjs has the question before the analyzer downloads.
 //
 // Usage: node studio_app_states.mjs <case>   (prints "OK" on success)
@@ -9,7 +9,7 @@ import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
-import { RESULT } from "./studio_app_fixture.mjs";
+import { RESULT, sessionPayload, summary } from "./studio_app_fixture.mjs";
 import {
   FakeServer, TWO, boot, chooseFile, drain, hidden, libraryPage, notices, openSessions, operationError, runCase,
   setHash, undoBar, libraryOrder, libRow
@@ -225,6 +225,37 @@ async function readingWithoutAnalysis() {
   assert.deepStrictEqual(libraryOrder(doc), ["s1", "Undo bar"], "the Undo bar stands in its row's place");
 }
 
+// Re-analyze saves a new recording, n1, in s1's place. When it finishes, the URL names n1 in
+// place of s1 without a new history entry, n1's row is the open one, and a reload opens n1 (#1267).
+async function rerunUrlFollowsTheNewRecording() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/sessions/s1/jobs") return jsonResponse({ job_id: "n1" });
+    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
+    if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
+    return undefined;
+  });
+  const { window, doc, sources } = await boot(server);
+  await setHash(window, "recordings/s1");
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+  const entries = window.history.length;
+  doc.getElementById("reanalyze-btn").click();
+
+  await drain();
+  assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/n1/events");
+  server.library = { items: [summary("n1", "2026-06-02T10:00:00Z"), TWO.items[1]] };
+  sources.at(-1).emit("done", JSON.stringify({ job_id: "n1" }));
+  await drain();
+  assert.strictEqual(window.location.hash, "#recordings/n1", "the URL names the new recording");
+  assert.strictEqual(window.history.length, entries, "in the replaced one's place");
+  assert.deepStrictEqual(openSessions(doc), ["n1"]);
+  assert.strictEqual(libRow(doc, "n1").querySelector(".va-row__main").getAttribute("aria-current"), "page");
+  assert.strictEqual(libRow(doc, "s2").querySelector(".va-row__main").getAttribute("aria-current"), null);
+
+  const reloaded = await boot(server, {}, window.location.hash.slice(1));
+  assert.deepStrictEqual(openSessions(reloaded.doc), ["n1"], "a reload opens the new recording");
+}
+
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
@@ -233,6 +264,7 @@ const CASES = {
   "reading-missing-id": readingMissingId,
   "reading-load-fails": readingLoadFails,
   "reading-without-analysis": readingWithoutAnalysis,
+  "rerun-url-follows-the-new-recording": rerunUrlFollowsTheNewRecording,
 };
 
 runCase(CASES, process.argv[2]);

@@ -128,6 +128,18 @@ def test_without_a_band_the_rows_carry_the_words_alone(observed: dict[str, Any])
     assert case["rows"][0]["words"] == ["Hello", "there,"]
 
 
+def test_a_take_mostly_outside_the_band_has_no_bold_word_and_says_so(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["mostlyOutside"]
+    # All three words sat outside the band: none is bold, and the shares still read 0 %.
+    assert case["caption"] == (
+        "2 phrases, plus 1 part with no words. Most words sat outside your band."
+    )
+    assert [row["words"] for row in case["rows"]] == [["Hello", "there,"], [], ["Moon."]]
+    assert [row["share"] for row in case["rows"]] == ["0 % inside", None, "0 % inside"]
+
+
 def test_a_phone_shows_six_rows_until_show_all_or_playback_reaches_a_hidden_row(
     observed: dict[str, Any],
 ) -> None:
@@ -135,6 +147,18 @@ def test_a_phone_shows_six_rows_until_show_all_or_playback_reaches_a_hidden_row(
     assert case["before"] == {"collapsed": True, "showAll": "Show all 9 rows", "rows": 9}
     assert case["afterPlayback"] == {"collapsed": False, "showAll": None}
     assert observed["showAllPressed"] == {"collapsed": False, "showAll": None}
+
+
+def test_a_phone_counts_a_no_words_row_as_half_a_row(observed: dict[str, Any]) -> None:
+    case = observed["halfRows"]
+    # 3 x 0.5 + 4 = 5.5; a fifth phrase would make 6.5.
+    assert case["before"] == {
+        "collapsed": True,
+        "showAll": "Show all 9 rows",
+        "shown": ["No words", "No words", "No words", "w0", "w1", "w2", "w3"],
+    }
+    assert case["atFourth"] is True
+    assert case["atFifth"] is False
 
 
 def test_a_take_with_no_words_reads_its_wordless_stretch(observed: dict[str, Any]) -> None:

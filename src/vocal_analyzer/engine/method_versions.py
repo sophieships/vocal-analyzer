@@ -64,6 +64,19 @@ CONDITIONAL_METHOD_FIELDS: tuple[str, ...] = tuple(_REDUCED_ORDER_METHOD_VERSION
 # provenance under "transcript_edit", and the edited transcript in its consumed_by.
 TRANSCRIPT_EDIT_METHOD_VERSION: str = "1"
 
+# How each transcription backend makes recording-relative words, by
+# ``TranscriptResult.backend_name``; a transcript records its backend's entry as its
+# ``method_version``. faster-whisper and mlx: the library's word timestamps, with hallucinated
+# segments and non-words dropped (engine/transcript_cleanup.py). whisper.cpp, the browser
+# candidate that no build enables until #1255 admits it: token timestamps split into words
+# at word boundaries (web/app/inference/transcription-contract.ts reads its entry from the
+# generated catalog).
+TRANSCRIPTION_METHOD_VERSIONS: dict[str, str] = {
+    "faster-whisper": "1",
+    "mlx": "1",
+    "whisper.cpp": "1",
+}
+
 
 def analysis_method_versions(
     *, ceiling_search_ran: bool, reduced_order_search_ran: bool, per_vowel_only: bool

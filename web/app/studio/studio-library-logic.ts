@@ -116,8 +116,8 @@ export function comparePair(selected: string[], sessions: Dated[]) {
 
 const COUNT_WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
-/** What a delete prompt names: a recording with its caption pieces, or a failed analysis. */
-export interface Deletable { name: string; pieces: string[]; timestamp?: string | null; failed?: boolean }
+/** What a delete prompt names: a recording with its caption pieces, or a failed analysis; a Practice take's record goes too. */
+export interface Deletable { name: string; pieces: string[]; timestamp?: string | null; failed?: boolean; practice?: boolean }
 
 /** "from July" when every recording falls in one month (with the year outside this one), else "from 3 Jul to 28 Oct". */
 function spanOf(items: Deletable[], now: Date) {
@@ -134,20 +134,25 @@ function spanOf(items: Deletable[], now: Date) {
 /**
  * The delete prompt (RECORDINGS-COMPONENTS.md, Confirm delete): "Delete this recording?" naming it
  * with its caption, or "Delete 7 recordings?" with their count in words and the months they span.
+ * Practice takes add that their practice records go too.
  */
 export function deletePrompt(items: Deletable[], now = new Date()) {
+  const takes = items.filter(item => item.practice).length;
   if (items.length === 1) {
     const [item] = items;
     const body = item.failed
       ? item.name + '. Its file and its failed analysis are deleted.'
       : [item.name, ...item.pieces].join(', ') + '. Its audio and its reading are deleted.';
-    return { title: 'Delete this recording?', body: body + " This can't be undone." };
+    return { title: 'Delete this recording?', body: body + (takes ? ' Its practice record goes too.' : '') + " This can't be undone." };
   }
   const span = spanOf(items, now);
-  const count = COUNT_WORDS[items.length] ?? String(items.length);
+  const count = (n: number) => COUNT_WORDS[n] ?? String(n);
+  const records = takes === items.length ? ' Their practice records go too.'
+    : takes === 1 ? ' One is a Practice take; its practice record goes too.'
+    : takes ? ' ' + count(takes) + ' are Practice takes; their practice records go too.' : '';
   return {
     title: 'Delete ' + items.length + ' recordings?',
-    body: count + ' recordings' + (span ? ' from ' + span : '') + ". Their audio and their readings are deleted. This can't be undone.",
+    body: count(items.length) + ' recordings' + (span ? ' from ' + span : '') + '. Their audio and their readings are deleted.' + records + " This can't be undone.",
   };
 }
 

@@ -4728,6 +4728,10 @@
       }
     }
   },
+  "installed_limits": {
+    "analysis_max_seconds": null,
+    "live_max_seconds": 600.0
+  },
   "live_resonance_estimator": "live_lpc_f1_f3_v1",
   "near_margins": {
     "expressiveness": 0.5,
@@ -4866,5 +4870,10 @@
     "f0",
     "formant_dispersion",
     "pitch_expressiveness"
-  ]
+  ],
+  "transcription_method_versions": {
+    "faster-whisper": "1",
+    "mlx": "1",
+    "whisper.cpp": "1"
+  }
 }

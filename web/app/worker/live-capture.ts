@@ -1,4 +1,4 @@
-import { ANALYSIS_MAX_SECONDS, durationText } from '../application/audio-length';
+import { ANALYSIS_MAX_SECONDS, liveLimitMessage } from '../application/audio-length';
 import { ApplicationError, validate, validateSettings } from '../application/contracts';
 import type { AnalysisSettings, Contracts, ErrorInfo } from '../application/contracts';
 import type { LiveCapture, LiveEvent } from '../application/operations';
@@ -220,7 +220,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           if (samples.byteLength / 4 >= room) {
             const last = pcm16(new Float32Array(samples, 0, room)).buffer;
             chunks.push(last); sampleCount = maxSamples; log?.append(last);
-            interrupt(new ApplicationError('RESOURCE_EXHAUSTED', `Recording reached the limit of ${durationText(maxSamples / sampleRate)}.`));
+            interrupt(new ApplicationError('RESOURCE_EXHAUSTED', liveLimitMessage(maxSamples / sampleRate)));
             return;
           }
           const timestamp = sampleCount / sampleRate;

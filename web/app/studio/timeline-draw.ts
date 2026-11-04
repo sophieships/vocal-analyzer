@@ -5,6 +5,7 @@
  * playhead line. Colours come from timeline-palette.ts; nothing here reads state.
  */
 import { strokeBandLaneEdges } from '../components/band-lane';
+import type { Overflow } from '../components/band-domain';
 import type { Grid } from './timeline-math';
 import { STROKE, TL } from './timeline-palette';
 import type { RowWord, TranscriptRow } from './transcript-rows-logic';
@@ -21,24 +22,22 @@ export interface Lane { y: number; h: number; label: string }
 export interface View { start: number; end: number }
 export type XOf = (time: number) => number;
 
+/**
+ * A name or a number drawn over the lanes. Labels are drawn last (drawLabel), each on a --surface-0
+ * patch, so a contour, the pointer line or the playhead that crosses one passes under it.
+ */
+export interface Label { text: string; x: number; y: number; font: string; color: string; align: 'left' | 'right'; baseline: 'top' | 'middle' | 'bottom' }
+
 /** The lane's name at its top-left, in the metric's hue. */
-export function drawLaneLabel(ctx: CanvasRenderingContext2D, lane: Lane, color: string) {
-  ctx.font = LABEL_FONT;
-  ctx.fillStyle = color;
-  ctx.textBaseline = 'top';
-  ctx.textAlign = 'left';
-  ctx.fillText(lane.label, 0, lane.y);
+export function laneLabel(lane: Lane, color: string): Label {
+  return { text: lane.label, x: 0, y: lane.y, font: LABEL_FONT, color, align: 'left', baseline: 'top' };
 }
 
-/** The words lane's name at its left in axis type, when it ends 12 px before `room` (the first word's x); true when drawn. */
-export function drawWordsLabel(ctx: CanvasRenderingContext2D, lane: Lane, room: number) {
+/** The words lane's name at its left in axis type, when it ends 12 px before `room` (the first word's x). */
+export function wordsLabel(ctx: CanvasRenderingContext2D, lane: Lane, room: number): Label | null {
   ctx.font = AXIS_FONT;
-  if (ctx.measureText(lane.label).width + 12 > room) return false;
-  ctx.fillStyle = TL.axisText;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillText(lane.label, 0, lane.y + lane.h / 2);
-  return true;
+  if (ctx.measureText(lane.label).width + 12 > room) return null;
+  return { text: lane.label, x: 0, y: lane.y + lane.h / 2, font: AXIS_FONT, color: TL.axisText, align: 'left', baseline: 'middle' };
 }
 
 /** `y` moved onto the device pixel grid so a 1 px line fills whole device pixels. */
@@ -49,46 +48,34 @@ function crisp(y: number, dpr: number) {
 
 /**
  * The band as a strip across the lane: the --band-lane fill between two hairlines on the pixel
- * grid, with the edge values at the right edge, above the high edge and below the low edge.
+ * grid. Returns its edge values for the right edge, above the high edge and below the low edge.
  */
 export function drawBandStrip(ctx: CanvasRenderingContext2D, w: number, yHigh: number, yLow: number, labels: { high: string; low: string }, dpr = 1) {
   const top = crisp(yHigh, dpr), bottom = crisp(yLow, dpr);
   ctx.fillStyle = TL.band;
   ctx.fillRect(0, top, w, bottom - top);
   strokeBandLaneEdges(ctx, 0, w, top, bottom, TL.bandEdge);
-  drawEdgeValues(ctx, w, top - 3, bottom + 3, labels);
+  return [axisLabel(labels.high, w - 4, top - 3, 'bottom'), axisLabel(labels.low, w - 4, bottom + 3, 'top')];
 }
 
 /** Without a band the right edge names the highest value at the lane's top and the lowest at its foot. */
-export function drawExtentValues(ctx: CanvasRenderingContext2D, w: number, lane: Lane, labels: { high: string; low: string }) {
-  ctx.font = AXIS_FONT;
-  ctx.fillStyle = TL.axisText;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'top';
-  ctx.fillText(labels.high, w - 4, lane.y);
-  ctx.textBaseline = 'bottom';
-  ctx.fillText(labels.low, w - 4, lane.y + lane.h);
-  ctx.textAlign = 'left';
+export function extentLabels(w: number, lane: Lane, labels: { high: string; low: string }) {
+  return [axisLabel(labels.high, w - 4, lane.y, 'top'), axisLabel(labels.low, w - 4, lane.y + lane.h, 'bottom')];
 }
 
-function drawEdgeValues(ctx: CanvasRenderingContext2D, w: number, yAbove: number, yBelow: number, labels: { high: string; low: string }) {
-  ctx.font = AXIS_FONT;
-  ctx.fillStyle = TL.axisText;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'bottom';
-  ctx.fillText(labels.high, w - 4, yAbove);
-  ctx.textBaseline = 'top';
-  ctx.fillText(labels.low, w - 4, yBelow);
-  ctx.textAlign = 'left';
+function axisLabel(text: string, x: number, y: number, baseline: 'top' | 'bottom'): Label {
+  return { text, x, y, font: AXIS_FONT, color: TL.axisText, align: 'right', baseline };
 }
 
 /**
  * A smoothed contour from a fixed grid: the visible buckets (padded one each side by the caller)
- * are translated and joined with quadratic curves, clipped to the lane.
+ * are translated and joined with quadratic curves, clipped to the lane. Where two or more buckets
+ * in a row lie beyond the lane's axis on the same side, `at` holds them at its edge and that
+ * stretch is a straight dashed line, 4 px dashes 4 px apart, from the first to the last of them.
  */
 export function drawContour(
   ctx: CanvasRenderingContext2D, w: number, lane: Lane, grid: Grid, k0: number, k1: number,
-  xOf: XOf, yOf: (value: number) => number, color: string,
+  xOf: XOf, at: (value: number) => { y: number; overflow: Overflow }, color: string,
 ) {
   ctx.save();
   ctx.beginPath();
@@ -99,15 +86,27 @@ export function drawContour(
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.beginPath();
-  let prev: { x: number; y: number } | null = null;
+  const dashed: Array<{ x0: number; x1: number; y: number }> = [];
+  let prev: { x: number; y: number; overflow: Overflow } | null = null;
   for (let k = k0; k <= k1; k++) {
     const v = grid.values[k];
     if (v == null) { prev = null; continue; }
-    const x = xOf((k + 0.5) * grid.step), y = yOf(v);
-    if (!prev) ctx.moveTo(x, y);
+    const x = xOf((k + 0.5) * grid.step), { y, overflow } = at(v);
+    const run = dashed[dashed.length - 1];
+    if (prev && overflow && prev.overflow === overflow) {
+      // Beyond the axis on the side the last bucket was: the dashed stretch reaches here.
+      if (run && run.x1 === prev.x) run.x1 = x;
+      else { ctx.lineTo(prev.x, prev.y); dashed.push({ x0: prev.x, x1: x, y }); }
+      ctx.moveTo(x, y);
+    } else if (!prev) ctx.moveTo(x, y);
     else ctx.quadraticCurveTo(prev.x, prev.y, (prev.x + x) / 2, (prev.y + y) / 2);
-    prev = { x, y };
+    prev = { x, y, overflow };
   }
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  for (const run of dashed) { ctx.moveTo(run.x0, run.y); ctx.lineTo(run.x1, run.y); }
   ctx.stroke();
   ctx.restore();
 }
@@ -204,20 +203,22 @@ export function drawTimeAxis(ctx: CanvasRenderingContext2D, w: number, y: number
 }
 
 /**
- * A lane name, at the canvas's left edge, drawn again on a --surface-0 patch when the playhead at
- * `x` crosses it, so the line does not strike the name through.
+ * A label on a --surface-0 patch 16 px high, from 1 px before its text to 1 px after it; a
+ * right-aligned label's patch runs on to the canvas's right edge, 4 px past its text.
  */
-export function clearLabel(ctx: CanvasRenderingContext2D, x: number, label: { text: string; y: number; font: string; color: string; baseline: 'top' | 'middle' }) {
+export function drawLabel(ctx: CanvasRenderingContext2D, label: Label) {
   ctx.font = label.font;
   const width = ctx.measureText(label.text).width + 2;
-  if (x > width + STROKE.playhead) return;
   const height = 16;
+  const y = label.baseline === 'top' ? label.y - 1 : label.baseline === 'middle' ? label.y - height / 2 : label.y - height + 1;
   ctx.fillStyle = TL.bg;
-  ctx.fillRect(0, label.baseline === 'middle' ? label.y - height / 2 : label.y - 1, width, height);
+  if (label.align === 'left') ctx.fillRect(label.x, y, width, height);
+  else ctx.fillRect(label.x - width + 1, y, width + 3, height);
   ctx.fillStyle = label.color;
   ctx.textBaseline = label.baseline;
+  ctx.textAlign = label.align;
+  ctx.fillText(label.text, label.x, label.y);
   ctx.textAlign = 'left';
-  ctx.fillText(label.text, 0, label.y);
 }
 
 /** The pointer's line under the cursor readout: 1 px of --text-2 over the same span as the playhead. */

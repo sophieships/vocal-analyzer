@@ -24,6 +24,27 @@ test('comparison uses exposure, definition, supplied text and goal identity, ign
   assert.equal(comparableContexts(null, second), false);
 });
 
+test('takes without a sequence compare by their exposure intervals; older records without intervals by their saved mode', () => {
+  const whole = (start_s: number, end_s: number, mode: 'guide' | 'glance' | 'blind') => ({sequence_id: 'take', segment_id: 'take', start_s, end_s, mode});
+  const free = (intervals: ReturnType<typeof whole>[], saved_mode: 'guide' | 'blind' = 'guide') => {
+    const ctx = context();
+    ctx.exercise = null; ctx.score_method = null; ctx.supplied.text_ids = null;
+    ctx.feedback = {saved_mode, intervals, excluded_frames: 0};
+    return ctx;
+  };
+  const guideOnly = free([whole(0, 6, 'guide')]);
+  assert.equal(comparableContexts(guideOnly, free([whole(0, 9.5, 'guide')])), true);
+  assert.equal(comparableContexts(guideOnly, free([whole(0, 4, 'guide'), whole(4, 6, 'blind')])), false);
+  // A record saved before #956 has no intervals and compares by its saved mode: with another such record,
+  // and with a take that stayed in that one mode; never with a take that changed mode.
+  assert.equal(comparableContexts(free([]), free([])), true);
+  assert.equal(comparableContexts(free([]), free([], 'blind')), false);
+  assert.equal(comparableContexts(free([]), guideOnly), true);
+  assert.equal(comparableContexts(free([], 'blind'), free([whole(0, 5, 'blind')])), true);
+  assert.equal(comparableContexts(free([]), free([whole(0, 4, 'guide'), whole(4, 6, 'blind')])), false);
+  assert.equal(comparableContexts(free([], 'blind'), guideOnly), false);
+});
+
 test('free practice starts a UUID context without an exercise or score method', async () => {
   const ctx = await createTakeContext(null, null, {targets: {}, target_directions: {}}, 'custom_tracking_only', 'blind', null, null);
   assert.match(ctx.record_id, /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
