@@ -45,8 +45,16 @@ async function driveReferences(window, log) {
   const out = { listed: names(), listedStatus: status() };
   doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
   const file = doc.querySelector('input[aria-label="Reference audio"]');
+  const choose = Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === 'Choose audio file');
+  const chosenName = () => doc.getElementById(choose.getAttribute('aria-describedby')).textContent;
+  let pickerOpened = 0;
+  file.click = () => { pickerOpened += 1; };
+  out.beforeChoice = { pickerOpened, chosenName: chosenName() };
+  choose.click();
   Object.defineProperty(file, 'files', { configurable: true,
     value: [new window.File(['RIFF'], 'alto.wav', { type: 'audio/wav' })] });
+  file.dispatchEvent(new window.Event('change', { bubbles: true }));
+  out.afterChoice = { pickerOpened, chosenName: chosenName(), nameBesideButton: choose.nextElementSibling.textContent };
   Array.from(doc.querySelectorAll('button')).find((b) => b.textContent === 'Enroll').click();
   await waitFor(() => status() === 'Reference enrolled.');
   out.enrolled = { names: names(), status: status() };

@@ -74,6 +74,8 @@ export interface ApplicationOperations {
     cancel: boolean;
     /** The longest recording analyzed, in decoded seconds; null when there is no limit. */
     analysisMaxSeconds: number | null;
+    /** The longest live take, in seconds of captured audio; null when there is no limit. */
+    liveMaxSeconds: number | null;
     optional: Contracts['AppConfig']['capabilities'];
   }>;
   getProfiles(): Promise<Contracts['Profiles']>;

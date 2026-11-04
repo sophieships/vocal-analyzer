@@ -46,7 +46,8 @@ results and speaker enrollments as sensitive.
   `rerun_of` (the saved session's id) and `input_sha256` (that session's input hash, null for a
   session saved without one) beside its settings, so a retry through
   `POST /api/v1/jobs/{job_id}/analyze` stamps the same provenance. Uploads accept `.wav`, `.mp3`,
-  `.aif` and `.aiff` (any case); other suffixes return `422 validation_failed`. Uploads, including
+  `.aif`, `.aiff`, `.flac` and `.m4a` (any case); `.m4a` needs ffmpeg. Other suffixes return
+  `422 validation_failed`. Uploads, including
   speaker references, are capped at 500 MB and return `413 upload_too_large` above that.
 - `GET /api/v1/sessions` and `GET /api/v1/sessions/{session_id}` list and read completed sessions;
   `DELETE /api/v1/sessions/{session_id}` removes the job record and its artifacts.
@@ -64,8 +65,11 @@ results and speaker enrollments as sensitive.
   cosine scores against that reference within the newest usable model cohort, skipping and counting
   sessions whose sidecars are absent, malformed or from another model. Raw embeddings are never
   returned.
-- Nothing is deleted by age. Data stays in the data directory or Docker volume until removed through
-  the API, the UI or by hand.
+- Completed sessions are never deleted automatically. Errored analyses are deleted with their audio
+  once they have been errored for `errored_job_retention_days` (default 14; `0` disables it); the
+  server checks at startup and every 24 hours. An analysis with no progress for 30 minutes, or one
+  still running when the server restarts, becomes errored. An unsaved held Practice take is deleted
+  after 30 minutes without a save or discard, and at restart.
 
 ## Evidence status and settings
 

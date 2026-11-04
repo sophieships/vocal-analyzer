@@ -255,7 +255,6 @@ test('permission denial leaves capture idle and a later start can recover', asyn
 
 test('injected take writer receives metadata; failed stopped write reports status and preserves the job callback', async () => {
   const h = await microphone(); const updates = [], statuses = [], stops = [];
-  h.sandbox.__application.getCapabilities = async () => ({analysisMaxSeconds: null});
   const writer = { id: 'injected-log', append() {}, async flush() {},
     async update(patch) { updates.push(patch); if (patch.jobId) throw new Error('take storage failed'); } };
   const client = h.api.create({onStatus: value => statuses.push(value), onStopped: (id, notice) => stops.push([id, notice])});
@@ -270,7 +269,6 @@ test('injected take writer receives metadata; failed stopped write reports statu
 
 test('a take log that cannot be written ends a running take and keeps what was recorded', async () => {
   const h = await microphone(); const stops = []; const errors = [];
-  h.sandbox.__application.getCapabilities = async () => ({analysisMaxSeconds: null});
   const writer = { id: 'practice-log', append() {}, async flush() {}, async update() {} };
   const client = h.api.create({ onStopped: (jobId, notice) => stops.push([jobId, notice]), onError: error => errors.push(error) });
   const starting = client.start({take: writer}); await tick(); h.pcm(); await starting;

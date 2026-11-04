@@ -18,6 +18,7 @@ from threading import Lock
 from typing import Any, Final, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.engine.transcript_cleanup import (
     COMPRESSION_RATIO_THRESHOLD,
     LOGPROB_THRESHOLD,
@@ -169,4 +170,6 @@ def transcribe_mlx_whisper(
         model_name=model_name,
         vowel_formants=[],
         backend_name="mlx",
+        language=language or payload.get("language"),
+        method_version=TRANSCRIPTION_METHOD_VERSIONS["mlx"],
     )

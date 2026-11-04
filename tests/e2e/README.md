@@ -20,6 +20,10 @@ Pyodide, so analysis cannot run; tests that need the acoustic runtime must suppl
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
 loader that answers only the Python that live capture and opening a saved report run; with
 `exercises` as well, it answers the exercise library with the catalog's.
+The release also publishes a fixture speaker package: the real ONNX Runtime files and a small
+ONNX model with the speaker model's input and output shapes, so the real speaker worker runs
+under the release's policy. Its model is not the pinned one, so the application reports the
+installed package as incompatible.
 
 `offline-practice.spec.mjs` installs such a runtime, closes the server, reloads the page and
 runs a Practice live capture from a fake microphone. Chromium and Firefox get the fake device

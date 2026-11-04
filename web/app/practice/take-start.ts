@@ -6,7 +6,8 @@
 import type { Contracts } from '../application/contracts';
 import { practiceTakeLog, SITE_STORAGE_BLOCKED, takeLogInMemory } from '../practice-take-log';
 import { prefs as P } from '../prefs';
-import { MicrophoneError, realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
+import { MicrophoneError } from '../microphone-access';
+import { realtimeClient, type RealtimeCallbacks, type RealtimeController } from '../realtime-client';
 import { exerciseName } from '../recordings-format';
 import { runtimeUsableWithoutAsking } from '../runtime-consent';
 import * as SP from '../session-plan-logic';
@@ -22,7 +23,7 @@ import { registry } from './registry';
 import { startupStatus } from './saved-analysis';
 import { effectiveStageKind, setupExerciseContour } from './session-ladder';
 import type { PracticeSurface } from './surface';
-import { createTakeContext, segmentMachine } from './take-context';
+import { copyExposure, createTakeContext, segmentMachine } from './take-context';
 import { finishSession } from './take-finish';
 import { clearSessionPanel, confirmPracticeDownload, deleteHeldJob, resetTransport, showGauges, syncTransport } from './transport';
 
@@ -44,11 +45,13 @@ export async function freezeTake(surface: PracticeSurface) {
   state.takeTargetLoadFailed = state.targetLoadFailed;
   const selected = segmentMachine(exercise, { savedMode: SP.resolveFeedbackMode(savedFeedbackMode(P.get()), effectiveStageKind(state)), cursors: state.segmentCursors }, state.sequenceId);
   run.takeSegmentMachine = selected.machine;
-  selected.machine?.startTake();
+  run.takeExposure = selected.exposure;
+  selected.exposure.startTake();
   if (run.sequenceControls) run.sequenceControls.hidden = !selected.machine;
   const context = await createTakeContext(exercise, structuredClone(state.libraryProfile), structuredClone({ ...state.targets, targets: { ...state.targets.targets, pitch: state.target, resonance: state.resonanceTarget } }),
     state.goalProfile ?? null, savedFeedbackMode(P.get()), selected.machine, selected.sequence?.id ?? null, registry.takeContext(state));
   if (generation !== run.takeGeneration) return;
+  copyExposure(context, selected.exposure);
   state.take = context;
   surface.fading.applyFeedbackMode();
   updateBands(state);

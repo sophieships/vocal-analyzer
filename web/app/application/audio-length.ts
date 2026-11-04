@@ -6,7 +6,8 @@ import { analyzableFile } from './upload-formats';
  * The longest recording the browser analyzes, in decoded seconds. Analysis memory grows with the
  * audio's duration, not its file size: on an iPhone 13 Pro the page's peak footprint was about
  * 600 MB plus 7 MB per second of audio (#581), so 120 s peaks near 1.7 GB, which leaves room on
- * a 4 GB iPhone. Practice takes stop at this length and longer uploads are refused.
+ * a 4 GB iPhone. Live takes stop at this length (the browser's `liveMaxSeconds`), so every take
+ * can be analyzed whole, and longer uploads are refused.
  */
 export const ANALYSIS_MAX_SECONDS = 120;
 
@@ -23,6 +24,11 @@ export function durationText(seconds: number): string {
   return `${minutes} min ${rest} s`;
 }
 
+/** Why a live take ended at the runtime's `liveMaxSeconds`. */
+export function liveLimitMessage(maxSeconds: number): string {
+  return `Recording reached the limit of ${durationText(maxSeconds)}.`;
+}
+
 /** Rejects a recording longer than the browser analyzes, before anything is stored. */
 export async function checkAnalysisLength(file: Blob): Promise<void> {
   const seconds = await audioDurationSeconds(file);
@@ -34,18 +40,21 @@ export async function checkAnalysisLength(file: Blob): Promise<void> {
 
 /**
  * Starts an analysis, and when the recording is longer than the application analyzes, asks
- * whether to analyze its beginning instead. Resolves null when the person declines.
+ * whether to analyze its beginning instead, up to the limit the refusal reports
+ * (`details.max_seconds`). Resolves null when the person declines.
  */
 export async function startAnalysisWithinCap(
   application: { startAnalysis(file: File, settings: Contracts['AnalysisSettings'], original?: File): Promise<Contracts['JobAccepted']> },
-  file: File, settings: Contracts['AnalysisSettings'], ask: (message: string) => Promise<boolean>,
+  file: File, settings: Contracts['AnalysisSettings'], ask: (message: string, maxSeconds: number) => Promise<boolean>,
 ): Promise<Contracts['JobAccepted'] | null> {
   try {
     return await application.startAnalysis(file, settings);
   } catch (error) {
     if (!(error instanceof ApplicationError) || error.code !== 'AUDIO_TOO_LONG') throw error;
-    if (!await ask(`${error.message} Analyze the first ${durationText(ANALYSIS_MAX_SECONDS)}? Only that part of the recording is kept.`)) return null;
-    return application.startAnalysis(await firstSeconds(await analyzableFile(file), ANALYSIS_MAX_SECONDS), settings, file);
+    const maxSeconds = error.details?.max_seconds;
+    if (typeof maxSeconds !== 'number') throw error;
+    if (!await ask(`${error.message} Analyze the first ${durationText(maxSeconds)}? Only that part of the recording is kept.`, maxSeconds)) return null;
+    return application.startAnalysis(await firstSeconds(await analyzableFile(file), maxSeconds), settings, file);
   }
 }
 

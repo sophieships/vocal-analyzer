@@ -226,6 +226,12 @@ const cases = {
     view.setData({ ...REPORT, targets: {} });
     return describe(card);
   },
+  // Every word with voiced frames under or over the band: 140 to 150 Hz, then 300 Hz.
+  mostlyOutside() {
+    const { card, view } = mount();
+    view.setData({ ...REPORT, timeline: { pitch_contour: [[1.0, 150], [1.2, 150], [1.5, 150], [1.7, 140], [125, 300], [126, 300]] } });
+    return describe(card);
+  },
   manyRows() {
     const { card, view } = mount();
     const segments = Array.from({ length: 9 }, (_, i) => ({ text: "w" + i, start: i * 3, end: i * 3 + 1 }));
@@ -235,6 +241,21 @@ const cases = {
     const afterPlayback = describe(card);
     return { before: { collapsed: before.collapsed, showAll: before.showAll, rows: before.rows.length },
       afterPlayback: { collapsed: afterPlayback.collapsed, showAll: afterPlayback.showAll } };
+  },
+  // Three wordless stretches, then six phrases: on a phone 1.5 + 4 rows show at first.
+  halfRows() {
+    const { card, view } = mount();
+    const non_speech_spans = [0, 1, 2].map((i) => ({ start: i * 3, end: i * 3 + 2 }));
+    const segments = Array.from({ length: 6 }, (_, i) => ({ text: "w" + i, start: 9 + i * 3, end: 9 + i * 3 + 1 }));
+    view.setData({ transcript: { ...take, segments, non_speech_spans }, timeline: { pitch_contour: [] }, targets: band });
+    const rows = [...card.querySelectorAll(".va-trow")];
+    const before = { collapsed: describe(card).collapsed, showAll: describe(card).showAll,
+      shown: rows.filter((row) => !row.hasAttribute("data-beyond")).map((row) => row.querySelector(".va-trow__words").textContent) };
+    // Playback reaching the fifth phrase, the first row hidden, opens the list.
+    view.update(13.5);
+    const atFourth = describe(card).collapsed;
+    view.update(21.5);
+    return { before, atFourth, atFifth: describe(card).collapsed };
   },
   showAllPressed() {
     const { card, view } = mount();

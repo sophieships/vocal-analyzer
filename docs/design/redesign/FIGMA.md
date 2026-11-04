@@ -30,7 +30,7 @@ All Sections are "Ready for review". Each holds the screen in Dark and its Light
 - **Studio:** phone library, phone reading, desktop reading (rail, transport card, hero band-scales, timeline, transcript rows, Everything measured).
 - **Practice:** phone idle, running Guide, Glance, Blind, recap listen and rate, recap numbers; desktop running (pitch and resonance).
 - **Settings & first run:** first run steps 1, 2 and 4; Settings phone and desktop.
-- **System states:** analyzer download consent, analysis lifecycle, take recovery, microphone blocked, offline, deleted with undo, ⋯ action sheet, explain sheet.
+- **System states:** analyzer download consent, analysis lifecycle, take recovery, microphone blocked, offline, deleted with undo, explain sheet.
 - **Start here** lists the open questions and the library gaps found while building. Each surface page ends with a "Local components — promote to library" Section: patterns the library doesn't have yet (Band editor, Player strip, Phrase card, Waveform, Action bar, Sheet handle, Menu item and others).
 
 ## Conventions in the files

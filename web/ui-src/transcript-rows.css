@@ -6,7 +6,8 @@
  * bold. The row being played is raised to surface.1 and the word being spoken sits on surface.2;
  * once the person scrolls away from it, "Follow playback" sits at the edge nearest it
  * (transcript-follow.ts). From 640 px the list is a window of seven rows and a cut eighth that
- * scrolls on its own; on a phone the rows flow in the page, six at first, with "Show all N rows".
+ * scrolls on its own; on a phone the rows flow in the page, six at first (a "No words" row, 32 px
+ * tall, counting as half), with "Show all N rows".
  * Editable words take the text cursor; the row being corrected is raised with its words as text
  * in the same type (transcript-editing.ts). A word the person changed has a dotted underline and,
  * under it, the "Whisper heard" popover; a word Whisper was unsure of has a wavy one. On a touch
@@ -103,6 +104,13 @@
   }
   .va-trow__words--none {
     color: var(--text-2);
+    font: var(--text-caption);
+  }
+  /* A "No words" row: its time and "No words" on one line, 32 px on every width, so a wordless
+     stretch takes about half a row. */
+  .va-trow:has(> .va-trow__words--none) {
+    min-height: 32px;
+    padding-block: var(--space-1);
   }
   .va-trow__word {
     border-radius: var(--va-radius-xs);
@@ -276,6 +284,12 @@
     .va-trow__time {
       grid-area: time;
     }
+    .va-trow:has(> .va-trow__words--none) {
+      grid-template-areas: "time words";
+    }
+    .va-trow:has(> .va-trow__words--none) > .va-trow__share {
+      display: none;
+    }
     .va-trow__share {
       grid-area: share;
       grid-auto-flow: column;
@@ -318,7 +332,7 @@
     :root:has(.va-transcript[data-editing]) .va-timeline[data-docked] {
       display: none;
     }
-    .va-transcript__rows[data-collapsed] .va-trow:nth-child(n + 7) {
+    .va-transcript__rows[data-collapsed] .va-trow[data-beyond] {
       display: none;
     }
   }
