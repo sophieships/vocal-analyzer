@@ -5,7 +5,7 @@ import * as vowels from './vowel-charts';
 import type {AnalysisReport, DocsLinks} from '../application/generated';
 import type {Metric, Targets, Ranges, StudioReport, Tolerances, NearMargins} from './types';
 import {button} from '../components/button';
-import {canReanalyze, clearReading, metricExplain, renderReading, setReanalyze, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
+import {canReanalyze, clearReading, hideReanalyze, metricExplain, renderReading, setReanalyze, setReadingHandlers, type Recording, type ReadingHandlers} from './reading';
 /*
  * Studio results renderer. From one analysis result it renders the reading's top into
  * #studio-top (reading.ts: headline, hero band-scales) and, into #studio-bays,
@@ -379,4 +379,4 @@ import {canReanalyze, clearReading, metricExplain, renderReading, setReanalyze, 
     title.focus({ preventScroll: true });
   }
 
-  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording, setReanalyze, canReanalyze };
+  export const studio = { render: renderStudio, clear: clearStudio, setHandlers, setDocsLinks, setRecording, setReanalyze, hideReanalyze, canReanalyze };
