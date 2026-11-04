@@ -437,7 +437,7 @@ _REASON_DISPLAY: dict[str, str] = {
     "voice_quality_extraction_failed": "voice-quality extraction failed",
     "harmonics_invalid_pitch": "no usable median pitch for H1-H2",
     "harmonics_above_nyquist": "pitch too high for H1-H2 at this sample rate",
-    "model_not_installed": "not part of the browser version yet",
+    "model_not_installed": "speaker model not installed",
     "incompatible_model": "model trained on other measurement methods",
 }
 
@@ -448,7 +448,7 @@ def render_reasons(reasons: Sequence[str]) -> str:
 
 
 # Speaker-similarity reasons that the report shows in place of a value. The
-# browser build ships without the speaker model (#633), so its reports say so.
+# browser installs the speaker model from Settings; its reports say so without it.
 # Every other reason stays in ``metric_evidence`` only.
 _SHOWN_SPEAKER_REASONS: Final = frozenset({"model_not_installed"})
 

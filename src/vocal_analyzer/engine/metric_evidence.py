@@ -346,8 +346,8 @@ def build_metric_evidence(
         blocked the pipeline: ``speaker_similarity_disabled``,
         ``no_reference``, ``sample_rate_below_16khz``,
         ``onnxruntime_not_available``, ``model_not_downloaded``,
-        ``model_not_installed`` (browser build, which ships no speaker
-        model), ``enrollment_not_found``, ``enrollment_malformed``,
+        ``model_not_installed`` (browser version, whose speaker model is
+        not installed), ``enrollment_not_found``, ``enrollment_malformed``,
         ``embedding_model_mismatch``, ``model_integrity_mismatch``,
         ``audio_too_short``, ``embedding_unusable``, ``inference_failed``,
         or ``native_inference_not_loaded`` (an engine call without a
