@@ -95,10 +95,11 @@ assert.deepStrictEqual(bandEdges(trCm), ['14.9 cm', '13.5 cm'], 'the band edges 
 assert.strictEqual(trCm.resonanceText(1000), '17.5 cm', 'the readout reads in cm too');
 // Scale (D10): the cm band 13.46..14.89 cm (17500 / 1300 and 17500 / 1175) plus one band
 // width, 1.43 cm, on each side: 12.03..16.32 cm. The contour at 17.5 cm is beyond it, so it
-// draws at the lane's top edge.
+// draws at the lane's top edge as a dashed line, 4 px dashes 4 px apart.
+const dash = drawn.findIndex(([n, a]) => n === 'setLineDash' && a[0].join() === '4,4');
 assert.ok(
-  drawn.filter(([n, a]) => n === 'quadraticCurveTo' && Math.abs(a[3] - disp.y) < 1e-9).length > 1,
-  'a resonance beyond the cm scale is plotted at the lane edge'
+  dash >= 0 && drawn.slice(dash).some(([n, a]) => n === 'lineTo' && Math.abs(a[1] - disp.y) < 1e-9),
+  'a resonance beyond the cm scale is plotted at the lane edge, dashed'
 );
 
 // A contour whose dispersion dips below 700 Hz still converts: (F3 - F1) / 2 =
