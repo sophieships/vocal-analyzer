@@ -28,7 +28,7 @@ The report opens with the recording's name and date, then one sentence about eve
 
 The line under it, **Bands from your reference profile.**, says where the bands come from, and **Edit bands** opens Settings, where you change them. A saved recording is always read against your current bands.
 
-Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. The **?** button beside each name explains the measurement.
+Below are three scales, one per measurement. Each shows your band with its edge numbers, a dot for this take, and the value and status beside it. A value beyond the scale sits at its end, and the status says how far it is from your band. The **?** button beside each name explains the measurement.
 
 - **Pitch:** your median pitch, the middle of your pitch values over the voiced parts of the take, in Hz. See [Pitch](/docs/pitch#median-f0).
 - **Resonance:** your formant dispersion, the average spacing between your formants, in Hz. Higher values mean a shorter apparent vocal tract and a brighter sound. If you set **Resonance unit** to **cm** in Settings, the same number is shown as a length in cm, where shorter means brighter. See [Resonance](/docs/resonance#formant-dispersion).

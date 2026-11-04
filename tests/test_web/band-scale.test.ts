@@ -53,9 +53,22 @@ test('600 and 900 Hz both clamp to the top of 75-345 and keep their own numbers'
   assert.deepEqual(place(600, { min: 75, max: 345 }), { fraction: 1, overflow: 'over' });
   assert.deepEqual(place(900, { min: 75, max: 345 }), { fraction: 1, overflow: 'over' });
   assert.deepEqual(place(30, { min: 75, max: 345 }), { fraction: 0, overflow: 'under' });
-  // 600 - 255 = 345 and 900 - 255 = 645 Hz over the band.
-  assert.deepEqual(read(scale({ value: 600 })), { value: '600 Hz', cue: 'above the scale', pill: '345 Hz over your band', status: 'out', dot: '100%', overflow: 'over' });
-  assert.deepEqual(read(scale({ value: 900 })), { value: '900 Hz', cue: 'above the scale', pill: '645 Hz over your band', status: 'out', dot: '100%', overflow: 'over' });
+  // 600 - 255 = 345 and 900 - 255 = 645 Hz over the band. The status gives the distance, so no cue.
+  assert.deepEqual(read(scale({ value: 600 })), { value: '600 Hz', cue: null, pill: '345 Hz over your band', status: 'out', dot: '100%', overflow: 'over' });
+  assert.deepEqual(read(scale({ value: 900 })), { value: '900 Hz', cue: null, pill: '645 Hz over your band', status: 'out', dot: '100%', overflow: 'over' });
+});
+
+test('a value under the scale reads one status: the distance under the band, without "below the scale"', () => {
+  // 30 Hz clamps to the bottom of 75-345; 165 - 30 = 135 Hz under the band.
+  const node = scale({ size: 'hero', value: 30 });
+  assert.deepEqual(read(node), { value: '30 Hz', cue: null, pill: '135 Hz under your band', status: 'out', dot: '0%', overflow: 'under' });
+  assert.doesNotMatch(node.textContent!, /below the scale/);
+});
+
+test('without a band the pill gives no status, so a value beyond the fallback keeps its cue', () => {
+  // The 80-280 fallback: 40 Hz clamps to the bottom edge and 300 Hz to the top.
+  assert.deepEqual(read(scale({ band: null, value: 40 })), { value: '40 Hz', cue: 'below the scale', pill: 'no band', status: 'none', dot: '0%', overflow: 'under' });
+  assert.deepEqual(read(scale({ band: null, value: 300 })), { value: '300 Hz', cue: 'above the scale', pill: 'no band', status: 'none', dot: '100%', overflow: 'over' });
 });
 
 test('inside, the lozenge fills and the dot sits on the 75-345 scale', () => {
