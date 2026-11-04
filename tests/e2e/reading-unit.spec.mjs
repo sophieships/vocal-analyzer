@@ -88,9 +88,37 @@ test('pressing Play while the bar is pinned plays without scrolling the page', a
   await expect.poll(() => inViewport(play(page))).toBe(true);
   await expect(play(page)).toBeEnabled();
   const before = await page.evaluate(() => scrollY);
-  await play(page).click();
+  // A press where Play is drawn, as a pointer makes it: a locator's click scrolls the button clear
+  // of the page's bottom scroll padding first.
+  const box = await play(page).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
   expect(await page.evaluate(() => scrollY)).toBe(before);
+  // Tab from Play to the scrub stays on the bar, and the page stays where it was.
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('slider', { name: 'Seek within recording' })).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(before);
+});
+
+test('a row\'s time reached with Tab while the bar is pinned scrolls clear of the bar', async ({ page }) => {
+  await openFoldReading(page, server.url, { width: 1280, height: 800 }, longSpeechReport());
+  const bar = page.locator('#studio-player');
+  await expect(bar).toHaveAttribute('data-pinned', '');
+  // The first row's time that the pinned bar covers on load, and the time before it.
+  const covered = await page.evaluate(() => {
+    const top = document.getElementById('studio-player').getBoundingClientRect().top;
+    return [...document.querySelectorAll('.va-trow__time')].findIndex(time => time.getBoundingClientRect().bottom > top);
+  });
+  expect(covered).toBeGreaterThan(0);
+  const times = page.locator('.va-trow__time');
+  await times.nth(covered - 1).focus();
+  // Tab from the time before reaches the row's words or its time; Tab on until the time has focus.
+  for (let presses = 0; presses < 4 && !await times.nth(covered).evaluate(node => node === document.activeElement); presses += 1) {
+    await page.keyboard.press('Tab');
+  }
+  await expect(times.nth(covered)).toBeFocused();
+  const [time, pinned] = await Promise.all([times.nth(covered).boundingBox(), bar.boundingBox()]);
+  expect(time.y + time.height).toBeLessThanOrEqual(pinned.y);
 });
 
 test('on a phone the play bar reads the time of the total, and the timeline docks above it only while the transcript is on screen', async ({ page }) => {

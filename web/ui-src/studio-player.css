@@ -405,4 +405,12 @@
       scroll-padding-bottom: 50vh;
     }
   }
+  /* From 640 px the transport can be pinned to the window's foot; focus and scrolling stop above it:
+     its 44 px row, the 24 px under it and the 8 px band above Play. Focus on the bar itself drops
+     the padding, so moving between its controls does not scroll the page. */
+  @media (min-width: 640px) {
+    html:has(#analyzer-view:not(.hidden) #studio-player:not(.hidden)):not(:has(#studio-player :focus)) {
+      scroll-padding-bottom: calc(var(--target-min) + var(--space-6) + var(--space-2));
+    }
+  }
 }
