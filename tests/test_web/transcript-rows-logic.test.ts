@@ -177,3 +177,18 @@ test('a phone shows the first rows that count to at most six, a "No words" row c
   assert.equal(rowsWithin([silent, ...Array(5).fill(phrase), silent, phrase], 6), 7);
   assert.equal(rowsWithin([silent, silent], 6), 2);
 });
+
+test('a word Whisper wrote without a leading space joins the word before it, and no row ends between them', () => {
+  const report = { transcript: { ...take, segments: [] }, timeline: { pitch_contour: [] }, targets: {} };
+  const words = rowWords(report, [
+    { text: ' P', start: 0.6, end: 0.8 },
+    { text: '.D.,', start: 0.8, end: 1.2, joins_previous: true },
+    { text: ' was', start: 1.3, end: 1.5 },
+  ]);
+  assert.deepEqual(words.map(word => [word.text, word.joins_previous]), [['P', false], ['.D.,', true], ['was', false]]);
+  // A 0.8 s pause would end the row, but not before a word that joins the one before it.
+  const rows = transcriptRows({ transcript: { ...take, segments: [
+    seg('P', 0, 0.2), { ...seg('.D.,', 1, 1.2), joins_previous: true }, seg('was', 2, 2.2),
+  ] }, timeline: { pitch_contour: [] }, targets: {} });
+  assert.deepEqual(rows.map(row => row.words.map(word => word.text)), [['P', '.D.,'], ['was']]);
+});

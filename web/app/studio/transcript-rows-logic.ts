@@ -13,7 +13,9 @@ import type { Series } from './timeline-math';
  * the band, and each word whether most of its voiced frames sat outside the band; without a
  * band, or without voiced frames, those read null and the rows carry the words alone. A word
  * Whisper gave with a probability under UNSURE_BELOW reads as unsure, so the person knows where
- * to look; a word the person changed, or one whose probability is unknown, does not.
+ * to look; a word the person changed, or one whose probability is unknown, does not. A word Whisper
+ * wrote without a leading space (`joins_previous`) continues the word before it: the row reads
+ * the two with no space between, and no row ends between them.
  */
 
 export interface RowWord {
@@ -26,9 +28,11 @@ export interface RowWord {
   changed: boolean;
   /** True for a word Whisper gave with a probability under UNSURE_BELOW. */
   unsure: boolean;
+  /** True for a word that continues the word before it, read with no space between. */
+  joins_previous: boolean;
 }
 /** A timed word as a transcript, Whisper's or the person's edit, carries it; `probability` is Whisper's, 0..1, when known. */
-export interface TimedWord { text: string; start: number; end: number; changed?: boolean; probability?: number | null }
+export interface TimedWord { text: string; start: number; end: number; changed?: boolean; probability?: number | null; joins_previous?: boolean }
 export interface TranscriptRow {
   kind: 'phrase' | 'no-words';
   start: number;
@@ -109,8 +113,11 @@ function better(a: number[], b: number[]) {
 // A row over ROW_MAX_SECONDS or ROW_MAX_WORDS, split at its best break until each part is under both.
 function split(row: TimedWord[]): TimedWord[][] {
   if (row.length < 2 || (row.length <= ROW_MAX_WORDS && row[row.length - 1].end - row[0].start <= ROW_MAX_SECONDS)) return [row];
-  let best = 0;
-  for (let i = 1; i < row.length - 1; i++) if (better(breakRank(row, i), breakRank(row, best))) best = i;
+  let best = -1;
+  for (let i = 0; i < row.length - 1; i++) {
+    if (!row[i + 1].joins_previous && (best < 0 || better(breakRank(row, i), breakRank(row, best)))) best = i;
+  }
+  if (best < 0) return [row];
   return [...split(row.slice(0, best + 1)), ...split(row.slice(best + 1))];
 }
 
@@ -119,7 +126,7 @@ function phrasesOf(segments: TimedWord[]) {
   const phrases: TimedWord[][] = [];
   for (const segment of sorted) {
     const current = phrases[phrases.length - 1];
-    if (current && !endsRow(current[current.length - 1], segment)) current.push(segment);
+    if (current && (segment.joins_previous || !endsRow(current[current.length - 1], segment))) current.push(segment);
     else phrases.push([segment]);
   }
   return phrases.flatMap(split);
@@ -133,7 +140,7 @@ function bandShare(result: Report) {
   return (start: number, end: number) => (judged ? voicedShare(contour, judged, start, end) : null);
 }
 
-/** `words` as a row reads them: trimmed, each marked whether it sat mostly outside the band and whether Whisper was unsure of it. */
+/** `words` as a row reads them: trimmed, each marked whether it sat mostly outside the band, whether Whisper was unsure of it and whether it joins the word before it. */
 export function rowWords(result: Report, words: TimedWord[]): RowWord[] {
   const share = bandShare(result);
   return words.map(word => {
@@ -141,7 +148,8 @@ export function rowWords(result: Report, words: TimedWord[]): RowWord[] {
     const changed = word.changed === true;
     return { text: String(word.text).trim(), start: word.start, end: word.end,
       outside: own === null ? null : own < 0.5, changed,
-      unsure: !changed && typeof word.probability === 'number' && word.probability < UNSURE_BELOW };
+      unsure: !changed && typeof word.probability === 'number' && word.probability < UNSURE_BELOW,
+      joins_previous: word.joins_previous === true };
   });
 }
 

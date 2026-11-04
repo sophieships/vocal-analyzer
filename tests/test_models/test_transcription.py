@@ -51,6 +51,17 @@ def test_a_result_keeps_each_words_probability_through_storage():
     assert [segment.probability for segment in restored.segments] == [0.9, None]
 
 
+def test_a_continuing_word_is_stored_with_its_flag_and_an_older_word_reads_unchanged():
+    stored = TranscriptSegment(text=".D.,", start=0.8, end=1.2, joins_previous=True).to_dict()
+    older = {"text": "P", "start": 0.6, "end": 0.8, "probability": 0.9}
+
+    assert stored == {"text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True}
+    assert TranscriptSegment.from_dict(stored).joins_previous is True
+    # A word stored before the flag existed starts a new word and stores back as it was.
+    assert TranscriptSegment.from_dict(older).joins_previous is False
+    assert TranscriptSegment.from_dict(older).to_dict() == older
+
+
 def test_vowel_formant_round_trip():
     vf = VowelFormant(
         segment=TranscriptSegment(text="world", start=1.3, end=1.8),

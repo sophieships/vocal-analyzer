@@ -97,6 +97,8 @@ function focused(window) {
   return node.className + (node.dataset?.start ? "@" + node.dataset.start : "");
 }
 
+const _texts = (described) => described.rows.map((row) => row.text);
+
 function describe(card) {
   return {
     caption: card.querySelector(".va-caption")?.textContent ?? null,
@@ -222,6 +224,29 @@ const cases = {
     card.querySelector(".va-heard button").click();
     await settle();
     return { soon, hovered, away, focusedWord, escaped, restored: seen.puts.map((put) => put.words.map((word) => word.text)), focused: focused(window) };
+  },
+  async joinedWords() {
+    // Whisper wrote "P" then ".D.," without a leading space; the stored edit changed "My" to "Your".
+    const segments = [{ text: "My", start: 1.0, end: 1.2 }, { text: "P", start: 1.3, end: 1.5 },
+      { text: ".D.,", start: 1.5, end: 1.9, joins_previous: true }, WHISPER[2]];
+    const report = { ...REPORT, transcript: { ...REPORT.transcript, segments } };
+    const edited = { ...STORED, whisper_words: segments, words: [
+      { text: "Your", start: 1.0, end: 1.2, changed: true }, { text: "P", start: 1.3, end: 1.5, changed: false },
+      { text: ".D.,", start: 1.5, end: 1.9, changed: false, joins_previous: true }, { ...WHISPER[2], changed: false }] };
+    const whisper = mount({ report });
+    const rows = _texts(describe(whisper.card));
+    await pressAt(whisper.window, wordNode(whisper.card, "P"), { offset: 0 });
+    const opened = input(whisper.card).value;
+    press(whisper.window, input(whisper.card), "Escape");
+    await settle();
+    const yours = mount({ report, edited });
+    const editedRows = _texts(describe(yours.card));
+    wordNode(yours.card, "Your").focus();
+    const heard = yours.card.querySelector(".va-heard .va-heard__text")?.textContent ?? null;
+    yours.card.querySelector(".va-heard button").click();
+    await settle();
+    return { rows, opened, unchangedPuts: whisper.seen.puts.length, editedRows, heard,
+      restored: yours.seen.puts.map((put) => put.words.map((word) => word.text)) };
   },
   async rerunButton() {
     const consumed = mount({ edited: { ...STORED, consumed_by: { job_id: "j2", method_version: "1", at: "2026-10-31T10:00:00+00:00" } } });

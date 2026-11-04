@@ -1158,6 +1158,9 @@
               "end": {
                 "type": "number"
               },
+              "joins_previous": {
+                "type": "boolean"
+              },
               "probability": {
                 "maximum": 1,
                 "minimum": 0,
@@ -1187,6 +1190,9 @@
               },
               "end": {
                 "type": "number"
+              },
+              "joins_previous": {
+                "type": "boolean"
               },
               "start": {
                 "type": "number"
@@ -7458,11 +7464,16 @@
       "type": "object"
     },
     "TranscriptSegment": {
-      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
+      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. ``joins_previous`` is\ntrue for a word Whisper wrote without a leading space, so it continues the word before it\n(\"P\" then \".D.,\" reads \"P.D.,\"); ``to_dict`` writes it only when true, and a transcript\nstored before 4 Nov 2026 reads every word as a new one. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
       "properties": {
         "end": {
           "title": "End",
           "type": "number"
+        },
+        "joins_previous": {
+          "default": false,
+          "title": "Joins Previous",
+          "type": "boolean"
         },
         "probability": {
           "anyOf": [

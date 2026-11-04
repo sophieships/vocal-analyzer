@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Annotated
 
@@ -22,7 +22,10 @@ class TranscriptSegment:
     language detection, etc.). ``probability`` is Whisper's confidence in
     the word, 0..1, to the thousandth; it is None for a word Whisper did not
     give (an aligner's or the person's) and for transcripts stored before
-    Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
+    Whisper's probability was kept, and ``to_dict`` leaves it out then. ``joins_previous`` is
+    true for a word Whisper wrote without a leading space, so it continues the word before it
+    ("P" then ".D.," reads "P.D.,"); ``to_dict`` writes it only when true, and a transcript
+    stored before 4 Nov 2026 reads every word as a new one. The render-safe
     counterpart used by the Canvas timeline lives in
     ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
     stays narrower so the frontend payload shape is stable.
@@ -32,11 +35,14 @@ class TranscriptSegment:
     start: float  # seconds
     end: float  # seconds
     probability: WordProbability | None = None
+    joins_previous: bool = False
 
     def to_dict(self) -> dict:
         data = {"text": self.text, "start": self.start, "end": self.end}
         if self.probability is not None:
             data["probability"] = self.probability
+        if self.joins_previous:
+            data["joins_previous"] = True
         return data
 
     @classmethod
@@ -46,7 +52,17 @@ class TranscriptSegment:
             start=data["start"],
             end=data["end"],
             probability=data.get("probability"),
+            joins_previous=data.get("joins_previous") is True,
         )
+
+
+def joined_text(words: Iterable[TranscriptSegment]) -> str:
+    """The words as one text: a space between two words, none before a word that joins the
+    word before it."""
+    return "".join(
+        ("" if i == 0 or word.joins_previous else " ") + word.text
+        for i, word in enumerate(words)
+    )
 
 
 def check_word_intervals(segments: Sequence[TranscriptSegment]) -> None:

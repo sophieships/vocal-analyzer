@@ -31,7 +31,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.models.transcription import TranscriptResult, joined_text
 
 _MLX_MODEL_REPOS: Final[dict[str, str]] = {
     "tiny": "mlx-community/whisper-tiny-mlx",
@@ -162,10 +162,12 @@ def transcribe_mlx_whisper(
             "mlx-whisper result is missing a list-valued 'segments' payload."
         )
     segments = kept_words(
-        (_segment_from_payload(segment) for segment in segments_payload), language,
+        (_segment_from_payload(segment) for segment in segments_payload),
+        language,
+        payload.get("language"),
     )
     return TranscriptResult(
-        full_text=" ".join(segment.text for segment in segments),
+        full_text=joined_text(segments),
         segments=segments,
         model_name=model_name,
         vowel_formants=[],
