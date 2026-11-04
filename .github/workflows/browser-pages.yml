@@ -107,6 +107,13 @@ jobs:
           node --test tests/test_web/pages-release.test.mjs
           npm run build
           make docs-browser DOCS_OUTPUT="$RUNNER_TEMP/browser-docs"
+      # The pinned model revision; speaker-package.py refuses a file whose SHA-256 differs from the
+      # model manifest (engine/neural/manifest.py).
+      - name: Build the speaker model package
+        run: |
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/voxceleb_resnet34_LM.onnx" \
+            https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/f0c48c298fd835726c27956a5d617bad7115627e/voxceleb_resnet34_LM.onnx
+          uv run python web/app/inference/speaker-package.py "$RUNNER_TEMP/voxceleb_resnet34_LM.onnx" "$RUNNER_TEMP/speaker-package"
       # Tabs of the live release keep installing its runtime from this deployment, so the new
       # release carries it forward from a verified copy of the live origin, the only record of
       # what is deployed.
@@ -124,7 +131,7 @@ jobs:
           fi
           revoke=()
           for shell_version in $REVOKE_SHELL_VERSIONS; do revoke+=(--revoke "$shell_version"); done
-          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir "$RUNNER_TEMP/browser-docs" --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
+          node web/deploy/assemble.mjs --app-dir src/vocal_analyzer/web/build --runtime-dir "$RUNNER_TEMP/runtime-artifact/wasm-build/distribution" --docs-dir "$RUNNER_TEMP/browser-docs" --speaker-package-dir "$RUNNER_TEMP/speaker-package" --output "$RUNNER_TEMP/pages-release" "${previous[@]}" "${revoke[@]}"
           node web/deploy/check.mjs --dir "$RUNNER_TEMP/pages-release"
       - uses: actions/upload-artifact@v7
         with:
