@@ -10,6 +10,7 @@
 import type { TargetBandView } from '../application/generated';
 import { bandReading } from '../band-status';
 import { domainFor } from '../components/band-domain';
+import { clockSpan } from '../recordings-format';
 import type { Domain } from '../components/band-domain';
 import type { BandReading } from '../components/status-pill';
 import type { Series } from './timeline-math';
@@ -49,6 +50,16 @@ export function viewFor(cursor: number, span: number, duration: number): View {
   if (!(duration > 0) || span >= duration) return { start: 0, end: Math.max(0, duration || 0) };
   const start = Math.max(0, Math.min(duration - span, cursor - span / 2));
   return { start, end: start + span };
+}
+
+/**
+ * The time the phone's Phrase window centres on: the playhead, except before the first row, where
+ * the window holds the row's start FIT_PAD_SECONDS inside its left edge, so a take that opens on
+ * silence shows its first sound. The window moves with the playhead once it reaches that centre.
+ */
+export function compactCentre(rows: readonly TranscriptRow[], time: number, span: number) {
+  const first = rows[0];
+  return first ? Math.max(time, first.start + span / 2 - FIT_PAD_SECONDS) : time;
 }
 
 /**
@@ -118,9 +129,9 @@ export function caption(rows: TranscriptRow[], cursor: number, view: View, durat
   if (view.end - view.start >= duration) return 'Whole take, ' + clock(duration);
   if (short) return clock(view.start) + ' to ' + clock(view.end);
   const row = fitted ? shownRow(rows, cursor) : phraseAt(rows, cursor)?.row ?? null;
-  if (row?.kind === 'no-words') return 'No words, ' + clock(row.start) + ' to ' + clock(row.end);
+  if (row?.kind === 'no-words') return 'No words, ' + clockSpan(row.start, row.end, ' to ', clock);
   const phrase = row ? phraseAt(rows, (row.start + row.end) / 2) : null;
-  if (phrase) return 'Phrase ' + phrase.index + ', ' + clock(phrase.row.start) + ' to ' + clock(phrase.row.end);
+  if (phrase) return 'Phrase ' + phrase.index + ', ' + clockSpan(phrase.row.start, phrase.row.end, ' to ', clock);
   return clock(view.start) + ' to ' + clock(view.end);
 }
 

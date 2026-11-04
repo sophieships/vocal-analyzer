@@ -88,6 +88,16 @@ def test_the_window_follows_the_spoken_line_until_the_person_scrolls(
     assert case["pillAfterSeek"] is True
 
 
+def test_a_press_on_a_word_keeps_the_window_and_the_next_line_follows(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["pressHolds"]
+    # "Hello" 600 px down is on screen where it was pressed: no scroll, then or as it plays on.
+    assert case["pressed"] == 0
+    # "there," 640 px down is the next line: 640 - 300/3.
+    assert case["next"] == [{"top": 540, "behavior": "smooth"}]
+
+
 def test_the_window_holds_still_while_the_caret_is_in_the_transcript(
     observed: dict[str, Any],
 ) -> None:

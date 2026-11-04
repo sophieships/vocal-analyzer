@@ -31,6 +31,11 @@ assert.strictEqual(F.clock(-119), '0:00', 'negative durations clamp to zero');
 assert.strictEqual(F.clock(null), null);
 assert.strictEqual(F.clock(NaN), null);
 
+// clockSpan: a row's range, one time when both ends read the same second.
+assert.strictEqual(F.clockSpan(227, 232.4), '3:47\u20133:52');
+assert.strictEqual(F.clockSpan(9.1, 9.4), '0:09', 'a phrase inside one second');
+assert.strictEqual(F.clockSpan(30, 48, ' to '), '0:30 to 0:48');
+
 // dateLabel: day before month; the year only when it differs from today's.
 const thisYear = new Date();
 thisYear.setMonth(5, 7); // 7 Jun of the current year, local noon

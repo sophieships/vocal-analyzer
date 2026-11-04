@@ -4,8 +4,9 @@ import { el } from '../shared/dom-helpers';
 
 /*
  * "Whisper heard" (TRANSCRIPT-EDITING.md): pointing at or focusing a word the person changed, or
- * tapping it on a touch screen, shows Whisper's words for its row under the word, with "Restore
- * this phrase" while the words can be edited. It stays while the pointer or the focus is on the
+ * tapping it on a touch screen, shows Whisper's words for its row under the word, or above it where
+ * the transcript's window or the screen has no room below, with "Restore this phrase" while the
+ * words can be edited. It stays while the pointer or the focus is on the
  * word or on it; Escape, a press elsewhere or the rows drawing again close it.
  */
 
@@ -14,6 +15,22 @@ export interface Heard { line: string; restore: (() => void) | null }
 
 const SHOW_MS = 250;
 const HIDE_MS = 200;
+/** The popover's distance from the word. */
+const GAP_PX = 4;
+
+interface Span { top: number; bottom: number }
+
+/** True when the popover goes above the word: it would pass the foot of the visible `area` below it, and fits above. */
+export function heardAbove(word: Span, height: number, area: Span) {
+  return word.bottom + GAP_PX + height > area.bottom && word.top - GAP_PX - height >= area.top;
+}
+
+// What the person sees of the rows: the transcript's window where it scrolls (from 640 px), inside the screen.
+function visibleArea(row: HTMLElement): Span {
+  const rows = row.parentElement;
+  const box = rows && getComputedStyle(rows).overflowY !== 'visible' ? rows.getBoundingClientRect() : null;
+  return { top: Math.max(0, box?.top ?? 0), bottom: Math.min(window.innerHeight, box?.bottom ?? Infinity) };
+}
 
 export function heardPopover(host: HTMLElement, heardOf: (word: HTMLElement) => Heard | null) {
   const text = el('p', { class: 'va-heard__text' });
@@ -40,10 +57,12 @@ export function heardPopover(host: HTMLElement, heardOf: (word: HTMLElement) => 
     text.textContent = 'Whisper heard: ' + (heard.line || 'no words');
     restore.hidden = heard.restore === null;
     row.append(node);
-    // Under the word, kept inside the row.
+    // Under the word or above it, from the word's left, kept inside the row's width.
     const rowBox = row.getBoundingClientRect();
     const wordBox = target.getBoundingClientRect();
-    node.style.top = Math.round(wordBox.bottom - rowBox.top + 4) + 'px';
+    const height = node.offsetHeight;
+    const top = heardAbove(wordBox, height, visibleArea(row)) ? wordBox.top - GAP_PX - height : wordBox.bottom + GAP_PX;
+    node.style.top = Math.round(top - rowBox.top) + 'px';
     node.style.left = Math.round(Math.max(0, Math.min(wordBox.left - rowBox.left, rowBox.width - node.offsetWidth))) + 'px';
   }
   function hide() {

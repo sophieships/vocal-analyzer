@@ -3,7 +3,8 @@
  * correction 6 of 30 Oct 2026): from 640 px the transcript window, the timeline and its transport
  * fill one window height. The window shows ROWS transcript rows; when the unit is taller than the
  * window the gaps between the lanes narrow to TIGHT_GAP, then the lanes shrink to their floors, then
- * the half row goes, then rows, down to MIN_ROWS. Room left over grows the lanes up to MAX_SCALE. A
+ * rows go down to MIN_ROWS, then the half row, the cue that the list scrolls (Sophie, #1287 item 4,
+ * 3 Nov 2026). Room left over grows the lanes up to MAX_SCALE. A
  * scaled lane is rounded down, so the unit never runs past the window. A phone docks a compact
  * timeline instead.
  */
@@ -72,13 +73,13 @@ export function unitLayout({ height, chrome, rowCount, rowsHeight }: UnitInput):
     return { rows: ROWS, cut: true, lanes: { ...DESKTOP_LANES, gap: Math.floor((gaps - full) / 2) } };
   }
   const floors = LANE_FLOORS.pitch + LANE_FLOORS.resonance;
-  // Rows beyond the transcript's own count would not shorten the window. Under the floors the half
-  // row goes first, then a row, down to MIN_ROWS.
+  // Rows beyond the transcript's own count would not shorten the window. Under the floors rows go
+  // first, down to MIN_ROWS, and then the half row.
   let rows = Math.max(MIN_ROWS, Math.min(ROWS, rowCount));
   let cut = true;
   while (room(rows, TIGHT_GAP, cut) < floors) {
-    if (cut) cut = false;
-    else if (rows > MIN_ROWS) { rows--; cut = true; }
+    if (rows > MIN_ROWS) rows--;
+    else if (cut) cut = false;
     else break;
   }
   const scale = room(rows, TIGHT_GAP, cut) / full;

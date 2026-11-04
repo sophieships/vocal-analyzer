@@ -48,14 +48,16 @@ test('a window just short of full height narrows the gaps before it shrinks the 
 // With 20 px gaps the canvas's fixed parts are 110 px. The windows: seven rows and the half row 448,
 // seven 420, six and the half 388, six 360, five and the half 328, five 300, four and the half 268,
 // four 240.
-test('a short window shrinks the lanes to their floors, then drops the half row, then rows, keeping four', () => {
+test('a short window shrinks the lanes to their floors, then drops rows down to four, then the half row', () => {
   // 800 - 190 - 110 = 500: five rows and the half leave 172, the floors (100 + 72).
   assert.deepEqual(unitLayout({ height: 800, chrome: 190, rowCount: 46 }),
     { rows: 5, cut: true, lanes: { pitch: 100, resonance: 72, gap: 20, compact: false } });
-  // 950 - 234 - 110 = 606: seven and the half leave 158, under the floors; seven alone leave 186.
+  // 950 - 234 - 110 = 606: seven and the half leave 158, under the floors; six and the half leave
+  // 218, 218 / 260 of 150 and 110, 125.8 and 92.2, rounded down.
   assert.deepEqual(unitLayout({ height: 950, chrome: 234, rowCount: 46 }),
-    { rows: 7, cut: false, lanes: { pitch: 107, resonance: 78, gap: 20, compact: false } });
-  // 800 - 260 - 110 = 430: four and the half leave 162; four alone 190.
+    { rows: 6, cut: true, lanes: { pitch: 125, resonance: 92, gap: 20, compact: false } });
+  // 800 - 260 - 110 = 430: four and the half leave 162, under the floors, so at four rows the half
+  // row goes: four alone leave 190.
   assert.deepEqual(unitLayout({ height: 800, chrome: 260, rowCount: 46 }),
     { rows: 4, cut: false, lanes: { pitch: 109, resonance: 80, gap: 20, compact: false } });
   assert.deepEqual(unitLayout({ height: 500, chrome: 190, rowCount: 46 }),

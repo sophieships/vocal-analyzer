@@ -2,7 +2,7 @@ import type { AnalysisReport, Contracts } from '../application/contracts';
 import type { TypedWord } from '../application/operations';
 import { button, setButtonKind } from '../components/button';
 import { icon } from '../components/icons';
-import { clock } from '../recordings-format';
+import { clockSpan } from '../recordings-format';
 import * as E from './transcript-edit-logic';
 import { heardPopover, type Heard } from './transcript-heard';
 import { rowEditor } from './transcript-row-editor';
@@ -45,7 +45,7 @@ interface Rows {
   seek(time: number): void;
 }
 
-const range = (row: T.TranscriptRow) => clock(row.start) + '–' + clock(row.end);
+const range = (row: T.TranscriptRow) => clockSpan(row.start, row.end);
 const middle = (row: T.TranscriptRow) => (row.start + row.end) / 2;
 const coarse = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
