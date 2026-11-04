@@ -162,12 +162,26 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void, t
 
     currentJobId = data.job_id;
     currentSessionId = null;
-    subscribeToJob(data.job_id, { generation: eventGeneration }, then);
+    subscribeToJob(data.job_id, { generation: eventGeneration }, then ?? openRerun);
   } catch (err) {
     notices.done();
     notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
     studio.setReanalyze(true);
   }
+}
+
+// Opens a recording in place of the URL's, with no new history entry.
+function openInPlace(sessionId: string) {
+  window.history.replaceState(null, '', '#recordings/' + sessionId);
+  applyRoute('recordings', sessionId); // replaceState fires no hashchange
+}
+
+// A finished re-analysis is a new recording that replaces the one it ran on (#1267). A person
+// who left Recordings meanwhile finds its row there.
+function openRerun(jobId: string) {
+  if (shownRoute !== 'recordings') return;
+  openInPlace(jobId);
+  studioLibrary.markOpen();
 }
 
 function closeSession() {
@@ -194,10 +208,7 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onOpenLatest: (sessionId) => {
-      window.history.replaceState(null, '', '#recordings/' + sessionId);
-      applyRoute('recordings', sessionId); // replaceState fires no hashchange
-    },
+    onOpenLatest: openInPlace,
     onDelete: (sessionIds) => void deletes.now(sessionIds),
     onReanalyze: (sessionId) => void rerunSession(sessionId),
     onRetry: (jobId) => retryErroredJob(jobId),
