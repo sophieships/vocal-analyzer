@@ -2,7 +2,8 @@
 // opens its row with the caret in that word, Escape saves it, the changed word is underlined, and
 // "Re-analyze with your words" in the Transcript header asks the server to analyze with them. At
 // desktop width the open row keeps its place and its words' size, Enter saves it and opens the
-// next row, and the transport stays on screen once the header gains its controls. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
+// next row, and the transport stays on screen once the header gains its controls; a seek on the
+// timeline scrolls the window to the phrase there. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
 // screen and keeps the timeline from docking. The installed app runs from this checkout
 // (installed-app.mjs) with SPEECH_REPORT restored as take-1 and a long transcript as take-2;
 // transcript-edit-browser.spec.mjs has the browser build's counterpart. The flow does not depend
@@ -101,6 +102,25 @@ test('at desktop width an open row keeps its place and size, and Enter saves it 
   await expect(card.getByRole('button', { name: 'Re-analyze with your words' })).toBeVisible();
   await card.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
   await expect(page.locator('.va-player__play')).toBeInViewport({ ratio: 1 });
+});
+
+test('a seek on the timeline brings the phrase there into the transcript window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${app.origin}#recordings/take-2`);
+  const rows = page.locator('.va-trow');
+  await expect(rows).toHaveCount(12);
+  await page.locator('#timeline-container').getByRole('button', { name: 'Full', exact: true }).click();
+  // The take is 48 s and its twelfth phrase runs from 44.0 to 46.84 s, so 45.4 s is inside it.
+  const canvas = page.locator('#timeline-canvas');
+  const { width } = await canvas.boundingBox();
+  await canvas.click({ position: { x: width * 45.4 / 48, y: 100 } });
+  await expect(rows.nth(11)).toHaveClass(/is-playing/);
+  // The window shows four rows and part of a fifth; it scrolls until the twelfth is inside it.
+  await expect.poll(() => page.locator('.va-transcript__rows').evaluate(list => {
+    const view = list.getBoundingClientRect();
+    const row = list.querySelector('.va-trow.is-playing').getBoundingClientRect();
+    return row.top >= view.top && row.bottom <= view.bottom;
+  })).toBe(true);
 });
 
 test.describe('on a touch phone', () => {

@@ -38,6 +38,8 @@ export class TranscriptRows {
   _current: HTMLElement | null = null;
   // A press on a row's time (play: true) or a word, and ↑ or ↓.
   _seek: ((time: number, play: boolean) => void) | null = null;
+  // Set while a press in the rows seeks (_seekFromPress).
+  _pressing = false;
   _follow: TranscriptFollow;
   _onRows: ((rows: T.TranscriptRow[]) => void) | null = null;
   _result: Report | null = null;
@@ -53,15 +55,15 @@ export class TranscriptRows {
       result: () => this._result,
       render: () => this._render(),
       redraw: index => this._redraw(index),
-      seek: time => this._seek?.(time, false),
+      seek: time => this._seekFromPress(time, false),
     });
     host.addEventListener('click', event => {
       const target = event.target as Element;
       const time = target.closest<HTMLElement>('.va-trow__time');
-      if (time) { this._seek?.(parseFloat(time.dataset.start ?? ''), true); return; }
+      if (time) { this._seekFromPress(parseFloat(time.dataset.start ?? ''), true); return; }
       if (this.editing.click(event)) return;
       const start = parseFloat(target.closest<HTMLElement>('.va-trow__word')?.dataset.start ?? '');
-      if (!isNaN(start)) this._seek?.(start, false);
+      if (!isNaN(start)) this._seekFromPress(start, false);
     });
     host.addEventListener('keydown', event => this._step(event));
   }
@@ -180,7 +182,15 @@ export class TranscriptRows {
   update(time: number, seek = false) {
     this._time = time;
     if (seek) this._follow.attach();
-    this._mark(time, true);
+    this._mark(time, !this._pressing);
+    if (this._pressing) this._follow.hold();
+  }
+
+  // A seek from a press on a row's time or a word. The pressed line is on screen, so the window
+  // keeps its place while the seek marks it, and following goes on from the next line.
+  _seekFromPress(time: number, play: boolean) {
+    this._pressing = true;
+    try { this._seek?.(time, play); } finally { this._pressing = false; }
   }
 
   _mark(time: number, follow: boolean) {

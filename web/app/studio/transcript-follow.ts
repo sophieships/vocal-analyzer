@@ -6,8 +6,9 @@
  * (a jump under reduced motion). Scrolling that window or page by wheel, touch, scrollbar or key
  * stops the following, and while the recording plays "Follow playback" then sits at the edge
  * nearest the playing row with an arrow and the row's time; pressing it, or any seek, follows
- * again. Nothing moves while the caret is in the transcript. The numbers are in
- * transcript-follow-logic.ts.
+ * again. A seek from a press on a row's time or a word holds the pressed line where it is, since it
+ * is on screen, and following goes on from the next line. Nothing moves while the caret is in the
+ * transcript. The numbers are in transcript-follow-logic.ts.
  */
 import { icon } from '../components/icons';
 import { clock } from '../recordings-format';
@@ -78,6 +79,11 @@ export class TranscriptFollow {
     this._attached = true;
     this._line = null;
   }
+  /** The line marked now stays where it is; following goes on from the next line. */
+  hold() {
+    const by = this._scroller();
+    if (this._target && by) this._line = this._lineTop(by, this._target.line);
+  }
 
   /**
    * The playing row's element, the element whose line is followed (the word being spoken, or the
@@ -103,28 +109,32 @@ export class TranscriptFollow {
     this._place();
   }
 
+  // The line's top in the list's content, or on the page. A word's offsetTop counts from its row,
+  // which is positioned for the open row's "Whisper heard" box, so the top is measured from the
+  // list's box.
+  _lineTop(by: 'list' | 'page', line: HTMLElement) {
+    if (by === 'page') return Math.round(line.getBoundingClientRect().top + window.scrollY);
+    const list = this._list!;
+    return Math.round(line.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientTop + list.scrollTop);
+  }
+
   _follow() {
     const target = this._target;
     const by = this._scroller();
     const active = document.activeElement;
     if (!target || !by || (typing(active) && this._host.contains(active))) return;
     const behavior: ScrollBehavior = reducedMotion() ? 'auto' : 'smooth';
+    const top = this._lineTop(by, target.line);
+    if (top === this._line) return;
+    this._line = top;
     if (by === 'list') {
       const list = this._list!;
-      // The rows' list is positioned, so a word's or a row's offsetTop is within its content.
-      const top = target.line.offsetTop;
-      if (top === this._line) return;
-      this._line = top;
       const next = followTop(top, list.clientHeight, list.scrollHeight - list.clientHeight);
       if (typeof list.scrollTo === 'function') list.scrollTo({ top: next, behavior });
       else list.scrollTop = next;
       return;
     }
-    const lineTop = target.line.getBoundingClientRect().top;
-    const top = Math.round(lineTop + window.scrollY);
-    if (top === this._line) return;
-    this._line = top;
-    window.scrollBy({ top: bandDelta(lineTop, this._band()!), behavior });
+    window.scrollBy({ top: bandDelta(target.line.getBoundingClientRect().top, this._band()!), behavior });
   }
 
   _place() {

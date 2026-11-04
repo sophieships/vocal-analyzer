@@ -37,7 +37,12 @@ function scrollingList(card) {
 }
 
 const wordNode = (card, text) => [...card.querySelectorAll(".va-trow__word")].find((w) => w.textContent === text);
-const placeLine = (node, top) => Object.defineProperty(node, "offsetTop", { value: top, configurable: true });
+// A word `top` px down the list's content, laid out as the browser does: its offsetTop counts from
+// its row, which is positioned, and its box from the list's top (0 in jsdom, never scrolled).
+const placeLine = (node, top) => {
+  Object.defineProperty(node, "offsetTop", { value: 12, configurable: true });
+  node.getBoundingClientRect = () => ({ top, bottom: top + 24, left: 0, right: 40, width: 40, height: 24 });
+};
 const pillOf = (card) => {
   const pill = card.querySelector(".va-transcript__follow");
   return { hidden: pill.hidden, text: pill.textContent, label: pill.getAttribute("aria-label") };
@@ -159,6 +164,21 @@ const cases = {
     view.update(1.0, true);
     const sought = scrolls.slice(byKey);
     return { first: scrolls[0], onOneLine, detached, paused, pressed, byKey, sought, pillAfterSeek: pillOf(card).hidden };
+  },
+  pressHolds() {
+    const { card, view } = mount();
+    view.setData(REPORT);
+    const { scrolls } = scrollingList(card);
+    // As playback.ts does, a seek marks the time at once and follows again.
+    view.onSeek((time) => view.update(time, true));
+    placeLine(wordNode(card, "Hello"), 600);
+    placeLine(wordNode(card, "there,"), 640);
+    view.setPlaying(true);
+    wordNode(card, "Hello").click();
+    view.update(1.2);
+    const pressed = scrolls.length;
+    view.update(1.6);
+    return { pressed, next: scrolls };
   },
   caret() {
     const { window, card, view } = mount();
