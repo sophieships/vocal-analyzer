@@ -160,6 +160,30 @@ export function transcriptRows(result: Report, words: TimedWord[] = reportWords(
   return rows.sort((a, b) => a.start - b.start);
 }
 
+/**
+ * True when more than two thirds of the rows' words with a verdict sat mostly outside the band:
+ * then no word is bold, since the few plain words would read as the marked ones (Sophie, #1287 item 1).
+ */
+export function mostlyOutside(rows: TranscriptRow[]) {
+  const judged = rows.flatMap(row => row.words).filter(word => word.outside !== null);
+  return judged.filter(word => word.outside).length * 3 > judged.length * 2;
+}
+
+/**
+ * How many of `rows`, from the first, a count of `most` holds, a "No words" row counting as half
+ * a row (Sophie, #1287 item 3).
+ */
+export function rowsWithin(rows: TranscriptRow[], most: number) {
+  let count = 0;
+  let shown = 0;
+  for (const row of rows) {
+    count += row.kind === 'no-words' ? 0.5 : 1;
+    if (count > most) break;
+    shown += 1;
+  }
+  return shown;
+}
+
 /** True when the row holds a word of the person's edit that Whisper did not write there. */
 export function rowEdited(row: TranscriptRow) {
   return row.words.some(word => word.changed);
@@ -178,7 +202,9 @@ export function transcriptCaption(rows: TranscriptRow[], edited = rows.filter(ro
   if (silent) parts.push((phrases ? 'plus ' : '') + count(silent, 'part', 'parts') + ' with no words');
   let caption = parts.join(', ') + '.';
   if (edited) caption += ' You edited ' + edited + '.';
-  if (rows.some(row => row.words.some(word => word.outside))) caption += ' Bold words sat mostly outside your band.';
+  if (rows.some(row => row.words.some(word => word.outside))) {
+    caption += mostlyOutside(rows) ? ' Most words sat outside your band.' : ' Bold words sat mostly outside your band.';
+  }
   if (rows.some(row => row.words.some(word => word.unsure))) caption += ' Wavy underlines mark words Whisper was unsure of.';
   return caption;
 }

@@ -9,7 +9,7 @@ export const MAX_FILES = 20_000;
 // Paths that assembly writes or that Pages reserves; an application build must not contain them.
 export function isDeploymentPath(path) {
   return ['release.json', 'delivery.json', 'revoked-releases.json', '_headers', '_worker.js', '_redirects', 'sources.html', 'sources.js', '404.html'].includes(path)
-    || /^(runtime|sources|functions|docs)\//.test(path);
+    || /^(runtime|sources|models|functions|docs)\//.test(path);
 }
 
 export function localPath(root, name) {

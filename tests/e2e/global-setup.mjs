@@ -10,13 +10,17 @@ import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { startPreview } from '../../web/deploy/preview.mjs';
 import { buildInstalledFrontend } from './installed-app.mjs';
-import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writeRuntimeFixture } from './release-fixture.mjs';
+import { assemble, buildBrowserApp, buildBrowserDocs, extractReleaseInputs, writeRuntimeFixture, writeSpeakerPackageFixture } from './release-fixture.mjs';
 
 async function assembleRelease(directory, runtime) {
-  const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'), output: resolve(directory, 'release') };
+  const paths = { app: resolve(directory, 'app'), runtime: runtime ?? resolve(directory, 'runtime'), docs: resolve(directory, 'docs'),
+    speaker: resolve(directory, 'speaker'), output: resolve(directory, 'release') };
   buildBrowserApp(paths.app);
-  await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, 'assets/pyodide-worker/pyodide-policy-probe.js'));
+  for (const worker of ['pyodide-worker', 'speaker-worker']) {
+    await copyFile(resolve(import.meta.dirname, 'pyodide-policy-probe.js'), resolve(paths.app, `assets/${worker}/pyodide-policy-probe.js`));
+  }
   if (!runtime) await writeRuntimeFixture(paths.runtime);
+  await writeSpeakerPackageFixture(paths.speaker, { runnable: true });
   buildBrowserDocs(paths.docs);
   const assembled = assemble(paths);
   if (assembled.status !== 0) throw new Error(`Release assembly failed:\n${assembled.stderr}`);

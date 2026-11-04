@@ -56,6 +56,47 @@ test('Start persists context before packets; Next, feedback and Finish persist c
   await c.stop('second'); await c.discard();
 });
 
+// An exercise without a sequence (sovte-warmup in the fixture library, like Constant Pitch) and free
+// practice record their exposure on one implicit segment that covers the take (#956).
+test('a take without a sequence started in Guide and changed to Blind at 4.0 s stores both intervals', async t => {
+  const c = await boot(t); await c.activate(); await c.pick('sovte-warmup');
+  await c.start();
+  const client = c.clients.at(-1), id = c.hooks.state.take.record_id;
+  assert.deepEqual(plain(client.storedAtStart.context.feedback.intervals),
+    [{sequence_id: 'take', segment_id: 'take', start_s: 0, end_s: null, mode: 'guide'}]);
+  c.clock.capture = 4;
+  await c.click(c.hooks.ui.feedbackButtons.blind);
+  let row = await storedTake(c.window, id);
+  assert.deepEqual(plain(row.context.feedback.intervals), [
+    {sequence_id: 'take', segment_id: 'take', start_s: 0, end_s: 4, mode: 'guide'},
+    {sequence_id: 'take', segment_id: 'take', start_s: 4, end_s: null, mode: 'blind'},
+  ]);
+  c.clock.capture = 6.5;
+  await c.stop('changed');
+  row = await storedTake(c.window, id);
+  assert.deepEqual(plain(row.context.feedback.intervals), [
+    {sequence_id: 'take', segment_id: 'take', start_s: 0, end_s: 4, mode: 'guide'},
+    {sequence_id: 'take', segment_id: 'take', start_s: 4, end_s: 6.5, mode: 'blind'},
+  ]);
+  assert.equal(row.context.sequence_outcome, null);
+  assert.equal(row.context.supplied.sequence_id, null);
+  await c.discard();
+});
+
+test('a free-practice take with no mode change stores one interval that covers the take', async t => {
+  const c = await boot(t); await c.activate();
+  assert.equal(c.hooks.state.exercise, '');
+  await c.start();
+  const id = c.hooks.state.take.record_id;
+  c.clock.capture = 3.25;
+  await c.stop('free');
+  const row = await storedTake(c.window, id);
+  assert.equal(row.context.exercise, null);
+  assert.deepEqual(plain(row.context.feedback.intervals),
+    [{sequence_id: 'take', segment_id: 'take', start_s: 0, end_s: 3.25, mode: 'guide'}]);
+  await c.discard();
+});
+
 test('a rejected v1 start reloads the library once and reports the failure', async t => {
   const c = await boot(t); await c.activate(); await c.pick('phrase-read');
   c.hooks.state.exercisesById['phrase-read'].schema_version = 'exercise-definition-v1';
