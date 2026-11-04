@@ -353,7 +353,7 @@ async function renderScenario(scenarioPath) {
       throw new Error(`#${rootId} not found in DOM for ${scenarioPath}`);
     }
     let html = serialize(root);
-    // `"withDialog": true` appends the open dialog (an action sheet sits outside the view).
+    // `"withDialog": true` appends the open dialog (a sheet sits outside the view).
     if (scenario.withDialog) {
       const dialog = window.document.querySelector("[role='dialog']");
       if (!dialog) throw new Error(`withDialog found no open dialog in ${scenarioPath}`);

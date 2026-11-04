@@ -22,6 +22,7 @@ import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
+import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
@@ -266,7 +267,7 @@ const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   rerun: (sessionId, then) => void rerunSession(sessionId, then),
 });
 const deletes = createSessionDeletes({
-  application, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
+  application, forgetTake, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
   isOpen: (sessionId) => currentSessionId === sessionId,
   compareInvolves: (sessionId) => compare.involves(sessionId), exitCompare: () => comparison.exit(),
 });

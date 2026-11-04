@@ -36,7 +36,7 @@ Below are three scales, one per measurement. Each shows your band with its edge 
 
 When the recording limits how far a number can be trusted, its dot is hollow, its distance reads **about**, and a **Lower confidence** chip appears beside it. Its **?** button lists the reason under **In this recording**.
 
-On a phone, the header shows **‹ Library** to go back, the recording's name, **Add recording** and **⋯**, which holds **Delete recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
+On a phone, the header shows **‹ Library** to go back, the recording's name and **Add recording**. On a wide screen the library stays on the left of the report, with the open recording marked.
 
 ### Recording quality
 
