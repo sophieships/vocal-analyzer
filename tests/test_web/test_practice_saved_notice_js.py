@@ -51,7 +51,7 @@ def test_the_saved_notice_walks_the_analysis_to_its_reading(saved) -> None:
             "actions": ["Open", "Dismiss"],
         },
     }
-    assert case["progressTarget"] == "#recordings"
+    assert case["progressTarget"] == "#recordings/job-7"
     assert case["doneTarget"] == "#recordings/job-7"
     assert case["sameNode"] is True
     assert case["afterDismiss"] is None

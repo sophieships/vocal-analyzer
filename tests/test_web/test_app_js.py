@@ -316,6 +316,8 @@ def _run_load_audio_scenario(
         function errorMessage(error) {{return error.message;}}
         // The runtime is installed: opening a report asks nothing.
         const reportStandIn = {{show() {{}}, runtimeAgreed: async () => true}};
+        // No Practice take is analyzing (pending-reading.ts).
+        const pending = {{open: () => false}};
         const application = {{
           getSession: async () => (await fetch()).json(),
           sessionAudio: async id => ({{url: '/api/v1/sessions/' + id + '/audio',

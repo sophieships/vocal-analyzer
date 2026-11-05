@@ -95,8 +95,9 @@ function savedNote(ui: PracticeUI, token: number, jobId: string) {
       setNoticeProgress(node, fraction, caption);
       return;
     }
+    // Recordings lists the take from Save; its row opens the take's panel until the reading is ready.
     show(notice({ kind: "progress", title: "Analyzing your take", caption, fraction,
-      actions: [openRecordings("recordings"), dismiss] }));
+      actions: [openRecordings("recordings/" + jobId), dismiss] }));
   }
   // The terminal notices (ready, failed, needs refresh, gone) end the follow.
   // A progress event read before the terminal state but delivered after it

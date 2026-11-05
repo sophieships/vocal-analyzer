@@ -7,6 +7,16 @@
  * own page.
  */
 @layer components {
+  /* A Practice take's panel while its analysis runs (pending-reading.ts) */
+  .va-pending {
+    display: grid;
+    gap: var(--space-5);
+  }
+  .va-pending__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
   .va-reading {
     display: grid;
     gap: var(--space-4);

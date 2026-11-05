@@ -14,6 +14,7 @@ import {el, errorMessage} from '../shared/dom-helpers';
 import {application, applicationMode, device} from '../application/bootstrap';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
 import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices';
+import {pendingReading} from './pending-reading';
 import {createReportStandIn} from './report-stand-in';
 import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
@@ -95,6 +96,7 @@ let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
   const loadToken = ++studioLoadGeneration;
+  if (pending.open(sessionId)) return;
   if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
   let data;
   const presented = bands.presentedNow();
@@ -247,6 +249,9 @@ const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
   current: isCurrentLoad,
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
+// A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
+const pending = pendingReading({show(node) { hideResults(); currentSessionId = null; reportStandIn.show(node); },
+  reopen(id) { if (shownRoute === 'recordings' && shownArg === id) void loadSession(id); }});
 const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   newLoad: () => studioLoadGeneration += 1,
   leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },
