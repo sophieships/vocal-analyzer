@@ -21,6 +21,7 @@ sections:
     pages:
       - goal
       - practice
+      - practice-exercises
       - exercises
       - progress
       - your-data
