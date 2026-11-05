@@ -1,4 +1,4 @@
-import { applicationMode } from './application/bootstrap';
+import { applicationMode } from './application/mode';
 import type { Fact } from './components/fact-list';
 
 /** Where recorded and uploaded audio goes in this build. */
