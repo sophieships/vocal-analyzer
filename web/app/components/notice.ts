@@ -1,4 +1,4 @@
-import { el } from '../shared/dom-helpers';
+import { el, type Inline, inlineNodes } from '../shared/dom-helpers';
 import { button } from './button';
 import { icon, type IconName } from './icons';
 
@@ -16,7 +16,7 @@ interface NoticeProps {
   /** What happened, in the person's terms. */
   title: string;
   /** What it means for them, what is kept, and what to do. */
-  caption?: string;
+  caption?: Inline;
   /** A progress bar, a short list or a player. */
   body?: Node | null;
   /** At most two, the recovering one first. */
@@ -40,7 +40,7 @@ export function notice(props: NoticeProps): HTMLElement {
       el('span', { class: 'va-notice__icon', children: [icon(KIND_ICONS[props.kind])] }),
       el('div', { class: 'va-notice__text', children: [
         el('p', { class: 'va-notice__title', text: props.title }),
-        props.caption ? el('p', { class: 'va-notice__caption', text: props.caption }) : null,
+        props.caption ? el('p', { class: 'va-notice__caption', children: inlineNodes(props.caption) }) : null,
         props.body ? el('div', { class: 'va-notice__body', children: [props.body] }) : null,
       ] }),
       actions.length ? el('div', { class: 'va-notice__actions', children: actions.map(action => button({

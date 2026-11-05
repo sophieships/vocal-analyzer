@@ -80,7 +80,7 @@ function recovery(ctx) {
     steps: [...root.querySelectorAll(".va-mic-recovery__steps li")].map(text),
     other: root.querySelector("select") ? [...root.querySelector("select").options].map((option) => text(option)) : [],
     reveal: [...root.querySelectorAll("button")].map(buttonKind),
-    links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href")]),
+    links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href"), node.querySelector("svg")?.dataset.icon ?? null]),
     circle: text(ctx.ui.transport.root.querySelector(".va-transport__label")),
     transport: [".va-transport__title", ".va-transport__caption"].map((selector) => text(ctx.ui.transport.root.querySelector(selector))),
   };
@@ -114,7 +114,8 @@ export const MICROPHONE_CASES = {
     const mic = { permission: "prompt", devices: DEVICES, amplitude: 0.1, hold: deferred() };
     const ctx = await bootWith(mic, "https://studio-mac.tail1234.ts.net");
     await ctx.click(ctx.ui.transportBtn);
-    return { waiting: notices(ctx) };
+    const hosts = [...ctx.ui.noticeSlot.querySelectorAll(".va-notice__caption .va-host")].map(text);
+    return { waiting: notices(ctx), hosts };
   },
 
   // A blocked microphone puts the steps for this browser in the gauge's place, with steps for the

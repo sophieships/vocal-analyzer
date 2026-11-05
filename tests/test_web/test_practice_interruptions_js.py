@@ -85,7 +85,10 @@ def test_the_waiting_notice_names_the_computer_a_remote_page_sends_to(flow) -> N
     """On a page opened from another device, the waiting notice names the host
     that measures the voice and says this browser keeps a copy until Save or
     Discard."""
-    [waiting] = flow["microphone_waiting_on_another_host"]["waiting"]
+    case = flow["microphone_waiting_on_another_host"]
+    [waiting] = case["waiting"]
+    # The host and its full stop are one unit, so the name never breaks at its hyphen.
+    assert case["hosts"] == ["studio-mac.tail1234.ts.net."]
     assert waiting["caption"] == (
         "Choose Allow in its prompt to start. "
         + MICROPHONE_ON
@@ -115,7 +118,7 @@ def test_a_blocked_microphone_shows_this_browsers_steps_and_try_again(flow) -> N
         ],
         "other": [],
         "reveal": [["Steps for another browser", "quiet"]],
-        "links": [["Add a recording instead", "#recordings"]],
+        "links": [["Add a recording instead", "#recordings", "upload"]],
         "circle": "Try again",
         "transport": ["Microphone blocked", "Allow it in your browser, then try again."],
         "clients": 0,
@@ -158,7 +161,7 @@ def test_no_microphone_says_so_without_steps(flow) -> None:
         "steps": [],
         "other": [],
         "reveal": [],
-        "links": [["Add a recording instead", "#recordings"]],
+        "links": [["Add a recording instead", "#recordings", "upload"]],
         "circle": "Try again",
         "transport": ["No microphone", "Connect one, then try again."],
         "clients": 0,

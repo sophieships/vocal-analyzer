@@ -12,7 +12,7 @@ import { select } from '../components/select';
 import { followLevel, type MicrophoneError, microphoneError, microphonePermission, openMicrophone } from '../microphone-access';
 import { realtimeClient } from '../realtime-client';
 import { icon } from '../components/icons';
-import { el, setText } from '../shared/dom-helpers';
+import { el, inlineNodes, setText } from '../shared/dom-helpers';
 import { readViewState, writeViewState } from '../view-storage';
 
 type Browser = 'chrome' | 'firefox' | 'safari';
@@ -207,7 +207,7 @@ export function createMicrophone(host: {
     const focused = !!waiting && waiting === document.activeElement;
     waiting?.remove();
     waiting = on ? notice({ kind: 'progress', title: 'Waiting for your browser',
-      caption: 'Choose Allow in its prompt to start. ' + MICROPHONE_ON + ' ' + whereAudioGoes('voice') }) : null;
+      caption: ['Choose Allow in its prompt to start. ' + MICROPHONE_ON + ' ', ...inlineNodes(whereAudioGoes('voice'))] }) : null;
     if (waiting) {
       waiting.setAttribute('tabindex', '-1');
       host.noticeSlot.prepend(waiting);

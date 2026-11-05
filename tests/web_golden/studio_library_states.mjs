@@ -55,14 +55,19 @@ async function empty() {
     "Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.");
   const actions = [...library(doc).querySelectorAll("button")].filter(visible).map(text);
   assert.deepStrictEqual(actions, ["Add recording"], "the empty library has one action");
+  assert.strictEqual(library(doc).querySelector(".va-library__head button svg").dataset.icon, "upload",
+    "the head's Add recording carries the upload icon, as Practice's Add a recording instead does");
   assert.ok(!visible(library(doc).querySelector(".va-search")), "no search without rows");
 }
 
 // Opened from another device, the empty library's note names the computer the files go to.
 async function emptyOnAnotherHost() {
   const { doc } = await boot(new FakeServer({ items: [] }), {}, "recordings", { origin: "https://studio-mac.tail1234.ts.net" });
-  assert.strictEqual(text(library(doc).querySelector(".va-empty__note")),
+  const note = library(doc).querySelector(".va-empty__note");
+  assert.strictEqual(text(note),
     "Vocal Analyzer runs on studio-mac.tail1234.ts.net. This browser sends the files you add to that computer, which measures and saves them.");
+  assert.deepStrictEqual([...note.querySelectorAll(".va-host")].map(text), ["studio-mac.tail1234.ts.net."],
+    "the host and its full stop are one unit, so the name never breaks at its hyphen");
 }
 
 // A failed first load is an error Notice with Try again, never the empty state; Try again

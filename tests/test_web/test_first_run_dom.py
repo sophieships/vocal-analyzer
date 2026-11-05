@@ -180,6 +180,8 @@ def test_step_three_on_another_device_names_the_computer_the_voice_goes_to(
         ],
         ["Kept", "On that computer, in Vocal Analyzer's data folder, for your history"],
     ]
+    # The host and its full stop are one unit, so the name never breaks at its hyphen.
+    assert step["factHosts"] == ["studio-mac.tail1234.ts.net."]
 
 
 def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str, Any]) -> None:

@@ -1,5 +1,6 @@
 import { applicationMode } from './application/mode';
 import type { Fact } from './components/fact-list';
+import { el, type Inline } from './shared/dom-helpers';
 import { isLoopbackHost } from './microphone-access';
 
 /** Where the program that measures and saves the audio runs, from this page's point of view. */
@@ -15,12 +16,14 @@ function place(): Place {
  * build, from this page's host. A page forwarded to `localhost` from another computer reads as
  * this computer; the page cannot tell the difference.
  */
-export function whereAudioGoes(subject: 'voice' | 'files'): string {
+export function whereAudioGoes(subject: 'voice' | 'files'): Inline {
   return sentence(subject, place());
 }
 
-function sentence(subject: 'voice' | 'files', where: Place): string {
-  const host = window.location.hostname;
+function sentence(subject: 'voice' | 'files', where: Place): Inline {
+  // The host name and the full stop after it stay on one line, so the name never breaks at its
+  // own hyphens; only a name wider than the line breaks, anywhere.
+  const host = el('span', { class: 'va-host', text: window.location.hostname + '.' });
   const voice = subject === 'voice';
   switch (where) {
     case 'this browser':
@@ -33,9 +36,9 @@ function sentence(subject: 'voice' | 'files', where: Place): string {
         : 'Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.';
     case 'another host':
       return voice
-        ? `Vocal Analyzer runs on ${host}. This browser sends your voice to that computer, which measures and saves it. `
-          + 'Until you save or discard a take, this browser also keeps a copy.'
-        : `Vocal Analyzer runs on ${host}. This browser sends the files you add to that computer, which measures and saves them.`;
+        ? ['Vocal Analyzer runs on ', host, ' This browser sends your voice to that computer, which measures and saves it. '
+          + 'Until you save or discard a take, this browser also keeps a copy.']
+        : ['Vocal Analyzer runs on ', host, ' This browser sends the files you add to that computer, which measures and saves them.'];
   }
 }
 
