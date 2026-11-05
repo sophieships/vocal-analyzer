@@ -234,9 +234,21 @@ export const STATES = [
       await transport.getByRole('button', { name: 'Save and analyze', ...exact }).click();
       await page.locator('#practice-view .va-notice--progress').getByText('Analyzing your take', exact).waitFor({ timeout: WAIT });
     } },
+  { surface: 'Recordings', name: 'recordings-practice-pending', title: 'Recordings — a Practice take still analyzing',
+    async run(page, { mic }) {
+      if (!mic) throw new Skip('no MIC was given, so no take ran');
+      const progress = page.locator('#practice-view .va-notice--progress');
+      if (!(await progress.count())) throw new Skip('the take\'s analysis already finished');
+      await progress.getByRole('button', { name: 'Open in Recordings', ...exact }).click();
+      await page.locator('.va-pending').waitFor({ timeout: WAIT });
+      await page.locator('.va-pending > .va-caption').waitFor({ timeout: WAIT });
+      // The screen as it is: the analysis takes seconds, and scrolling through the page first could outlast it.
+      return 'viewport';
+    } },
   { surface: 'Practice', name: 'practice-saved-ready', title: 'Practice — saved, the full reading ready',
     async run(page, { mic }) {
       if (!mic) throw new Skip('no MIC was given, so no take ran');
+      await page.evaluate(() => { window.location.hash = 'practice'; });
       const notice = page.locator('#practice-view .va-practice__notices .va-notice');
       if (!(await notice.count())) throw new Skip('no take was saved');
       await page.locator('#practice-view .va-notice--finished').waitFor({ timeout: 180_000 });
