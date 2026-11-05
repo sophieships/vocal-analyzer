@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- On a screen 640 px or wider, Practice's take recap spans the page; once its numbers show it fills the window above the bar at the bottom, and **Pitch through the take** takes the height that leaves. The sidebar now stays expanded during the recap; it collapses only from **Start** until **Stop** ([The recap](/docs/practice#the-recap)).
 - On a screen 640 px or wider, the **Progress** chart spans the page and takes the height the window leaves, at least 320 px, so recordings close together in time are easier to tell apart ([The Progress trend](/docs/progress#the-progress-trend)).
 - After **Save and analyze**, Practice shows a notice at the top of the page, **Analyzing your take**, with the analysis's step and a bar; when it finishes it reads **The full reading is ready**, and **Open** shows the take's reading. It replaces the small line under the gauges ([Practise](/docs/practice#the-recap)).
 - A take saved in Practice shows in **Recordings** at once, with the analysis's progress. Opening it shows the take's pitch and time in your band from Practice, then the full reading when the analysis finishes ([Practise](/docs/practice#the-recap)).

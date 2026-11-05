@@ -74,7 +74,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Segmented | `.va-seg` | | `__btn` (`aria-pressed`) |
 | Select | `.va-select` in a `.va-select-box`, inside a `.va-field` with its `__label` | | the chevron is the box's `.va-icon` |
 | Sheet | `.va-sheet` in a `.va-sheet-layer` over `.va-scrim` | `--anchored` (the desktop popover) | `__handle`, `__header`, `__title`, `__caption`, `__body`, `__actions` (stacked buttons, the Primary first); the analyzer download consent is `.va-consent` with its facts in `.va-consent__facts` |
-| Sidebar (640 px and wider) | `.va-sidebar`, an `aside`; `--sidebar-w` is 240 px from 1280 px and 64 px below it or under `html[data-take]` | | `__brand` (a link to Practice), `__nav` (`aria-label="Main"`), `__link` (current link `.is-current` and `aria-current="page"`; Help is `__help`), `__label` (not drawn when collapsed), `__foot` (Help, the Offline chip, the theme toggle) |
+| Sidebar (640 px and wider) | `.va-sidebar`, an `aside`; `--sidebar-w` is 240 px from 1280 px and 64 px below it or under `html[data-take]` (from Start until Stop) | | `__brand` (a link to Practice), `__nav` (`aria-label="Main"`), `__link` (current link `.is-current` and `aria-current="page"`; Help is `__help`), `__label` (not drawn when collapsed), `__foot` (Help, the Offline chip, the theme toggle) |
 | Skeleton | `.va-skeleton` | | `__standing`, `__row`, `__chart` |
 | StartChoice (first run) | `.va-start-choice` (one button, named by its title and described by its caption) | | `__icon`, `__text`, `__title`, `__caption` |
 | Standing | `.va-standing` (`data-metric`) | | a standing-size BandScale and a Delta |
