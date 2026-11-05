@@ -68,7 +68,7 @@ def test_the_worker_request_provenance_becomes_the_report_block(tmp_path, sine_2
     assert block["analysis_settings"]["goal_profile"] == "feminine_reference"
     # A versioned field the engine leaves at its default reads "1" instead of being absent.
     assert block["method_versions"]["spread_hz"] == "4"
-    assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "3"
+    assert block["method_versions"]["formants.per_vowel.evidence.segment_count"] == "4"
 
 
 def test_a_job_without_hashes_writes_null_hashes_and_no_rerun(tmp_path, sine_200hz):

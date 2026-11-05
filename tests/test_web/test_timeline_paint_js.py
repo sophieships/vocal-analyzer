@@ -255,6 +255,31 @@ assert.deepStrictEqual(blockViews[blockViews.length - 1],
   { zoom: 'phrase', view: { start: 13.5, end: 20.5 }, caption: 'No words, 0:14 to 0:20' },
   'in a stretch without words the view fits it and the caption names it');
 
+// Nine words with a verdict, the playhead before them all. With 7 of 9 outside the band (more than
+// two thirds) the lane draws every word in --text-2, as the rows draw none bold; with 5 of 9 the
+// five outside keep --status-out-ink.
+const nine = (outsideCount) => [{ kind: 'phrase', start: 0.5, end: 3.2, inBand: 0.3,
+  words: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i']
+    .map((text, i) => word(text, 0.5 + i * 0.3, 0.7 + i * 0.3, i < outsideCount)) }];
+const laneFills = () => marks()
+  .filter((m) => m.name === 'fillText' && m.args[2] > words.y - 1 && m.args[2] < words.y + words.h
+    && m.args[0] !== 'Words')
+  .map((m) => m.args[0] + ' ' + m.fill);
+trWords.setCursorTime(0);
+painted.length = 0;
+trWords.setRows(nine(7));
+assert.deepStrictEqual(laneFills(), [
+  'a #b4b1bc', 'b #b4b1bc', 'c #b4b1bc', 'd #b4b1bc', 'e #b4b1bc',
+  'f #b4b1bc', 'g #b4b1bc', 'h #b4b1bc', 'i #b4b1bc',
+],
+  'most words outside the band: no word in the outside ink');
+painted.length = 0;
+trWords.setRows(nine(5));
+assert.deepStrictEqual(laneFills(), [
+  'a #a7abdd', 'b #a7abdd', 'c #a7abdd', 'd #a7abdd', 'e #a7abdd',
+  'f #b4b1bc', 'g #b4b1bc', 'h #b4b1bc', 'i #b4b1bc',
+], 'five of nine outside: those five keep the outside ink');
+
 console.log('OK');
 """
 
