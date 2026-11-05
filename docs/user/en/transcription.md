@@ -29,7 +29,7 @@ Settings → **Transcription** chooses the model size and the backend; `vocal-an
 
 ## First use downloads the model
 
-The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base` and 460 MB for `small`. Later analyses use the downloaded copy. Your recordings are never sent anywhere.
+The first analysis with a given model size downloads it from Hugging Face: about 75 MB for `tiny`, 140 MB for `base` and 460 MB for `small`. Later analyses use the downloaded copy. The download sends none of your audio: transcription runs on the computer that runs Vocal Analyzer, the same one that measures your voice.
 
 Models are kept in the Hugging Face cache: `$HF_HUB_CACHE`, else `$HF_HOME/hub`, else `~/.cache/huggingface/hub`. In Docker this is `/cache/huggingface/hub` in the `vocal-cache` volume, so the download happens once per volume.
 

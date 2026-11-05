@@ -1,8 +1,9 @@
 """Behaviour tests for what interrupts a Practice take, through jsdom.
 
 ``tests/web_golden/practice_interruption_flow.mjs`` boots the real Practice surface in a
-browser that can capture and drives the microphone's states (the sheet before the
-browser's prompt, a blocked or missing microphone, Take settings' Microphone and the idle level),
+browser that can capture and drives the microphone's states (the notice while the
+browser's prompt is open, a blocked or missing microphone, Take settings' Microphone and
+the idle level),
 a take that ended without Stop and kept its audio, and a take that heard no voice. Each
 case reports what shows, which action is primary, where focus is, and what happened to
 the take.
@@ -30,14 +31,21 @@ def flow() -> dict[str, Any]:
 # ── the microphone ─────────────────────────────────────────────────────────
 
 
-def test_the_first_start_explains_the_microphone_before_the_browser_asks(flow) -> None:
-    """While the browser has not been asked, Start opens a sheet with Allow
-    microphone as its primary action and asks the browser nothing. Not now
-    closes it and gives focus back to Start. Allow microphone shows a progress
-    notice while the browser's prompt is open, then starts the take on the
-    default microphone, releases the stream it opened to ask, and names the
-    microphones in Take settings' Microphone field."""
-    case = flow["microphone_sheet_before_the_first_prompt"]
+MICROPHONE_ON = (
+    "After you allow it, Practice turns the microphone on to show your level whenever Practice is"
+    " on screen between takes. It records from Start until you press Stop, the take reaches its"
+    " length limit or you leave the tab."
+)
+
+
+def test_the_first_start_asks_the_browser_and_says_where_the_voice_goes(flow) -> None:
+    """While the browser has not decided, Start asks it at once with no sheet of
+    its own. A progress notice holds focus while the browser's prompt is open and
+    says when the microphone is on and that, on this computer, the voice goes
+    nowhere else. Once allowed, the take starts on the default microphone, the
+    stream opened to ask is released, focus goes back to Start and Take settings'
+    Microphone field names the microphones."""
+    case = flow["microphone_start_asks_the_browser"]
     assert case["before"] == {
         "name": "Default microphone",
         "choices": ["Default microphone"],
@@ -46,28 +54,22 @@ def test_the_first_start_explains_the_microphone_before_the_browser_asks(flow) -
         "transport": None,
         "transportLevel": None,
     }
-    assert case["asked"] == {
-        "sheet": {
-            "label": "Allow microphone",
-            "title": "Practice listens through your microphone",
-            "buttons": [["Allow microphone", "primary"], ["Not now", "quiet"]],
-            "focused": "Allow microphone",
-        },
-        "requests": 0,
-        "clients": 0,
-    }
-    assert case["declined"] == {"sheet": None, "requests": 0, "clients": 0, "focusOnStart": True}
     assert case["waiting"] == {
         "notices": [
             {
                 "kind": "progress",
                 "title": "Waiting for your browser",
-                "caption": "Choose Allow in its prompt to start.",
+                "caption": "Choose Allow in its prompt to start. "
+                + MICROPHONE_ON
+                + " Vocal Analyzer runs on this computer. It measures and saves your voice here"
+                " and sends it nowhere else.",
                 "actions": [],
                 "focused": True,
             }
         ],
+        "requests": 1,
         "clients": 0,
+        "sheets": 0,
     }
     started = case["started"]
     assert started["notices"] == []
@@ -79,11 +81,28 @@ def test_the_first_start_explains_the_microphone_before_the_browser_asks(flow) -
     assert started["picker"]["choices"] == ["Built-in Microphone", "USB Microphone"]
 
 
+def test_the_waiting_notice_names_the_computer_a_remote_page_sends_to(flow) -> None:
+    """On a page opened from another device, the waiting notice names the host
+    that measures the voice and says this browser keeps a copy until Save or
+    Discard."""
+    case = flow["microphone_waiting_on_another_host"]
+    [waiting] = case["waiting"]
+    # The host and its full stop are one unit, so the name never breaks at its hyphen.
+    assert case["hosts"] == ["studio-mac.tail1234.ts.net."]
+    assert waiting["caption"] == (
+        "Choose Allow in its prompt to start. "
+        + MICROPHONE_ON
+        + " Vocal Analyzer runs on studio-mac.tail1234.ts.net. This browser sends your voice to"
+        " that computer, which measures and saves it. Until you save or discard a take, this"
+        " browser also keeps a copy."
+    )
+
+
 def test_a_blocked_microphone_shows_this_browsers_steps_and_try_again(flow) -> None:
     """A refusal named NotAllowedError is a warning, not an error: the recovery
     page takes the gauge's place with the steps for this browser (jsdom reads as
-    Chrome), a Quiet button that gives way to a Select of the browsers, an upload
-    link, and Try again on the circle. Once the browser allows it, Try again
+    Chrome), a Quiet button that gives way to a Select of the browsers, a link to
+    Recordings, and Try again on the circle. Once the browser allows it, Try again
     starts the take and focus goes back to the circle."""
     case = flow["microphone_blocked_shows_the_steps"]
     blocked = case["blocked"]
@@ -99,10 +118,9 @@ def test_a_blocked_microphone_shows_this_browsers_steps_and_try_again(flow) -> N
         ],
         "other": [],
         "reveal": [["Steps for another browser", "quiet"]],
-        "links": [["Upload a recording instead", "#recordings"]],
+        "links": [["Add a recording instead", "#recordings", "upload"]],
         "circle": "Try again",
         "transport": ["Microphone blocked", "Allow it in your browser, then try again."],
-        "sheet": None,
         "clients": 0,
     }
     revealed = case["revealed"]
@@ -143,7 +161,7 @@ def test_no_microphone_says_so_without_steps(flow) -> None:
         "steps": [],
         "other": [],
         "reveal": [],
-        "links": [["Upload a recording instead", "#recordings"]],
+        "links": [["Add a recording instead", "#recordings", "upload"]],
         "circle": "Try again",
         "transport": ["No microphone", "Connect one, then try again."],
         "clients": 0,

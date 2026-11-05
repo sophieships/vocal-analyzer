@@ -10,6 +10,14 @@ export interface ElementOptions<Tag extends keyof HTMLElementTagNameMap> {
   children?: Array<Node | null | undefined | false>;
 }
 
+/** A text slot's content: a string, or strings and nodes (such as a host name kept on one line). */
+export type Inline = string | Array<string | Node>;
+
+/** `content` as nodes to append, each string as a text node. */
+export function inlineNodes(content: Inline): Node[] {
+  return (typeof content === 'string' ? [content] : content).map(part => typeof part === 'string' ? document.createTextNode(part) : part);
+}
+
 export function el<Tag extends keyof HTMLElementTagNameMap>(
   tag: Tag, opts: ElementOptions<Tag> = {},
 ): HTMLElementTagNameMap[Tag] {

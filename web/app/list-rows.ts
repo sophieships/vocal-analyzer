@@ -1,4 +1,4 @@
-import {applicationMode} from './application/bootstrap';
+import {applicationMode} from './application/mode';
 import type {Contracts} from './application/contracts';
 import type {SessionSummary} from './application/generated';
 import {bandReading} from './band-status';
@@ -124,7 +124,10 @@ function jobCaption(id: string, entry: UploadEntry, state: J.JobRowState): Node[
   return [el('span', {class: 'va-row__status', text: words})];
 }
 
-/** A file this page is uploading or analyzing: its state, and while analyzing its bar and Cancel. */
+/**
+ * A file this page is uploading or analyzing: its state, and while analyzing its bar and Cancel.
+ * A Practice take's row opens its panel, the same as a recording's row opens its reading.
+ */
 export function jobRow(id: string, entry: UploadEntry, ctx: RowContext) {
   const state = jobState(entry);
   const name = F.displayName({filename: entry.filename});
@@ -133,8 +136,11 @@ export function jobRow(id: string, entry: UploadEntry, ctx: RowContext) {
   }) : null;
   cancel?.setAttribute('aria-label', 'Cancel analyzing ' + name);
   cancel?.classList.add('va-row__end');
+  const opens = entry.adopted && ctx.onSelect && !ctx.selecting;
   return listRow(state, {'data-job-id': id}, [
-    el('div', {class: 'va-row__main', children: rowText(name, jobCaption(id, entry, state))}),
+    opens ? el('button', {class: 'va-row__main', attrs: {type: 'button'}, on: {click: () => ctx.onSelect?.(id)},
+      children: rowText(name, jobCaption(id, entry, state))})
+      : el('div', {class: 'va-row__main', children: rowText(name, jobCaption(id, entry, state))}),
     state === 'analyzing' ? rowProgress(entry.fraction ?? 0) : null,
     cancel,
   ]);

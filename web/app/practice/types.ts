@@ -119,8 +119,6 @@ export interface PracticeUI {
   cueText: HTMLParagraphElement;
   cueCard: HTMLDivElement;
   gaugePanel: HTMLDivElement;
-  savedNoteText: HTMLSpanElement;
-  savedNote: HTMLParagraphElement;
   /** Free practice's entry to today's session. */
   sessionEntryBtn: HTMLButtonElement;
   /** The guided session's block above the picker: the session header and the locked chip. */

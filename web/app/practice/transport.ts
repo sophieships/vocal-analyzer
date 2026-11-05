@@ -21,7 +21,6 @@ import type { PracticeUI } from './types';
 export function showRecap(surface: PracticeSurface) {
   const { state, ui } = surface;
   ui.gaugePanel.style.display = "none";
-  ui.savedNote.style.display = "none";
   ui.recapPanel.style.display = "";
   ui.main.setAttribute("data-recap", "");
   renderSessionPlan(state, ui); // the rail locks while the recap decision pends
