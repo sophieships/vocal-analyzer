@@ -62,7 +62,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   connected-speech files under CC-BY-4.0. The `pvqd-pilot` benchmark suite is
   promoted to that full rated cohort using a committed metadata manifest of
   Mendeley file IDs, SHA256 hashes, sizes, source DOI/version, and rating-file
-  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v2` model
+  aliases; raw WAVs remain download-on-demand. The `pvqd-perception-v3` model
   predicts CAPE-V severity, roughness, breathiness, and strain from the
   analyzer's deterministic acoustic feature vector, with grouped held-out
   validation and runtime uncertainty. The evidence tier means external
@@ -126,7 +126,7 @@ Evidence reflects the documented corpus scope, never tolerance membership.
 - PVQD v4 natural-speech acoustic drift is tracked through the same
   download-on-demand `pvqd-pilot` suite used by the perception model. The
   acoustic benchmark rows remain continuity checks; the perceptual claim lives
-  only in the blessed `pvqd-perception-v2` model artifact and its held-out
+  only in the blessed `pvqd-perception-v3` model artifact and its held-out
   validation report.
 - `public-seed` remains the whole-recording continuity baseline for history
   and comparisons.

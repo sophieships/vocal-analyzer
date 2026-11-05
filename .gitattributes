@@ -22,8 +22,8 @@ tests/web_golden/package-lock.json linguist-generated
 # web/browser-runtime/README.md: uv pip compile <bare pins> --generate-hashes -o <this file>
 web/browser-runtime/build-requirements.txt linguist-generated
 # uv run python -m benchmarks.perception.pvqd_voice_quality <run_dir>
-benchmarks/perception/pvqd_voice_quality_v2_report.json linguist-generated
-src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v2.json linguist-generated
+benchmarks/perception/pvqd_voice_quality_v3_report.json linguist-generated
+src/vocal_analyzer/perception/artifacts/pvqd_voice_quality_v3.json linguist-generated
 # uv run python spikes/speaker_browser/compare.py <native.json> <browser.json> <output>
 spikes/speaker_browser/evidence.json linguist-generated
 spikes/speaker_browser/evidence-firefox.json linguist-generated
