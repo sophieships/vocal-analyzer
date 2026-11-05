@@ -7,6 +7,18 @@
  * own page.
  */
 @layer components {
+  /* A Practice take's panel while its analysis runs (pending-reading.ts) */
+  .va-pending {
+    display: grid;
+    gap: var(--space-5);
+    /* The reading column's own edges (.main-content). */
+    padding-block: 1.5rem;
+  }
+  .va-pending__stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
   .va-reading {
     display: grid;
     gap: var(--space-4);
@@ -205,6 +217,8 @@
     #analyzer-view .dashboard[data-studio-page="report"] {
       display: grid;
       grid-template-columns: 330px minmax(0, 1fr);
+      /* The notices take their own height; a short reading pane (a stand-in) starts at the top. */
+      grid-template-rows: auto 1fr;
       align-items: start;
       column-gap: var(--space-10);
       max-width: none;

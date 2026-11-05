@@ -51,7 +51,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
     await expect(sheet.locator('dl > div').first()).toHaveText(`Size${(size / 1000).toFixed(1)} KB, once`);
-    await expect(sheet).toContainText('Your voice is measured on this device. Nothing is uploaded.');
+    await expect(sheet).toContainText('Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.');
     await expect(sheet).toContainText('Measuring pitch, resonance and expressiveness');
     await expect(sheet.getByRole('button', { name: 'Download and continue' })).toBeFocused();
     expect(runtimeRequests.list()).toEqual([release.runtimeManifestUrl]);

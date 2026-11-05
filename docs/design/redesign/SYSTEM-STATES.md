@@ -15,7 +15,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Leaving the screen commits the deletion.
   - Deleting the open recording from inside a phone reading returns to the list, with the bar in that row's place.
 - **ConfirmSheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analysis runtime, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
-- **Sheet / dialog** for decisions the person started: runtime download consent, the microphone pre-prompt, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
+- **Sheet / dialog** for decisions the person started: runtime download consent, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the reading in Recordings, the Practice take): top of the content column.
@@ -28,7 +28,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **About the app** (offline, connection, server, access key): top of whichever surface is showing.
 - **One notice per subject.** A recording's lifecycle updates one notice in place: queued → uploading → analyzing (phase, step n of 4) → finished, failed or cancelled. A batch upload is one notice ("Analyzing 3 recordings — 1 done, 1 measuring resonance, 1 waiting").
 - **Order:** errors first, then progress, then warnings, newest first within each kind. At most two show on a phone and three on desktop; the rest fold into "Show N more updates".
-- **Finished** needs no notice where the result is visible: the row flips to its value, and the skeleton fills in. Practice's saved note turns into a finished notice, "The full reading is ready", with Open.
+- **Finished** needs no notice where the result is visible: the row flips to its value, and the skeleton fills in. Practice's saved take is one notice at the top of its content column: the progress notice "Analyzing your take", its caption the step ("Transcribing, step 2 of 4"; queued and the browser's loading are step 1, transcribing 2, analyzing 3, done 4), its bar the job's fraction, and Open in Recordings, which opens the take's panel there (STUDIO.md, Reading); the failed and warning notices' Open in Recordings opens it too. It becomes the finished notice "The full reading is ready", with Open to that recording's reading. A failure is the error notice "The full analysis failed" / "Your practice summary is saved."; a status it cannot read after the event stream ends is the warning "Couldn't check the full analysis", and a job that is gone the warning "The full analysis is no longer available". Each has Dismiss, stays until dismissed or until Start, and never takes focus. A newer Save replaces it.
 - **Warnings after loading are grouped** ("Two parts of this reading are missing", with one line per part). Retry sits on the notice.
 - Progress bars move only when the number moves. Nothing breathes.
 
@@ -49,8 +49,8 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Discard acts at once with undo. No question first.
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
 - **Microphone:**
-  - A pre-prompt sheet before the browser's prompt, shown while the browser has not decided, then a progress notice, "Waiting for your browser", while the prompt is up. Focus moves to the notice and back to Start when it goes.
-  - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Upload a recording instead".
+  - While the browser has not decided, Start opens the browser's own prompt directly. A progress notice, "Waiting for your browser", shows while the prompt is up. Its caption is "Choose Allow in its prompt to start.", then "After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.", then where the voice goes for this build and page host (DESIGN-VOICE.md "Where audio goes"). Focus moves to the notice and back to Start when it goes.
+  - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Add a recording instead".
   - No microphone: a warning, a picker reading "No microphone", and Try again on the circle, the same as Denied.
   - Disconnected mid-take: an error notice says what happened and what is kept, and takes focus. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge dims at the last value. A hidden tab ends the take the same way with a warning notice.
   - No voice: a take that heard no voice keeps nothing and ends in a warning, "No voice was heard in this take", with Back to exercises; the circle reads Try again.

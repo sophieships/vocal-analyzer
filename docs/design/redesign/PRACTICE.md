@@ -41,7 +41,6 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
 | Screen | Primary action |
 |---|---|
 | Idle | Start circle |
-| Permission explainer | Allow microphone |
 | Denied | Try again circle |
 | Armed or running | Stop circle |
 | Recap before rating | Play |
@@ -70,7 +69,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Picker sheet (today's session, free practice, nine exercises)
   - Pitch + resonance
 - **Starting:**
-  - Permission explainer
+  - Waiting for the browser's prompt
   - Armed / ready
   - Permission denied, with per-browser steps
 - **Running:**
@@ -91,7 +90,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Listen and rate
   - Numbers shown
   - Discard, asking first
-  - Saved, with the link to Recordings
+  - Saved, with the take's notice (Analyzing your take, then The full reading is ready)
   - No voiced audio
 - **Interruptions:**
   - Tab went inactive
@@ -127,7 +126,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The Mic picker names the microphone once the browser shares device names, after the first take's permission.
   - The status pill shipped as `.va-status-pill`; the canvas's `.pr-status` is not a class in the app (README.md).
 - Shipped with the microphone and interruptions (#1084, part 2):
-  - Start asks through the permission explainer only while the browser has not decided; a site that may already use the microphone starts at once. Not now leaves Practice at Idle.
+  - While the browser has not decided, Start opens the browser's own prompt at once, with the "Waiting for your browser" notice (SYSTEM-STATES.md §4); a site that may already use the microphone starts at once.
   - With permission, the Mic picker lists the inputs when there are two or more, and remembers the choice in this browser. The input level under it runs only at Idle, while Practice is the page on screen; a take, its finish and its decision release it.
   - Denied and No microphone put the recovery page in the gauge's place; the circle reads Try again and starts the take once the browser allows it. The denied steps follow this browser, with Steps for another browser to pick Chrome or Edge, Firefox or Safari.
   - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.

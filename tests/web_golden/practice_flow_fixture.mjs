@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
+import { savedNotice } from "./saved-notice.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { chooseSetting } from "./practice-take-settings.mjs";
 
@@ -67,7 +68,7 @@ class FakeClient {
 // `options.pendingPreferences` holds the preferences GET until
 // ctx.resolvePreferences(); `options.application(M, window)` returns the application
 // to install; `options.ops` overrides individual application operations
-// before Practice activates.
+// before Practice activates. `options.origin` is the page's origin, http://localhost by default.
 export async function boot(options = {}) {
   const bodies = defaultBootBodies();
   Object.assign(bodies, options.bodies || {});
@@ -84,7 +85,7 @@ export async function boot(options = {}) {
   const dom = await bootAppShell({
     // Boot on Recordings: Practice builds its surface when its route first shows, and a case
     // registers its practice modules before it navigates there.
-    url: "http://localhost/index.html#recordings",
+    url: (options.origin ?? "http://localhost") + "/index.html#recordings",
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);
@@ -335,7 +336,7 @@ export function snapshot(ctx) {
     saveDisabled: ui.saveBtn.disabled,
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
-    savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
+    savedNotice: savedNotice(ui)?.summary ?? null,
     targetText: text(bandLine(ui, "value")),
   };
 }

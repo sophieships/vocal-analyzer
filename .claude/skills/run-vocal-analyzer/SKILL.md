@@ -44,7 +44,7 @@ Use the repo's Playwright (`node_modules/.bin/playwright`, installed by `make we
 | Path | Do | Observe |
 |---|---|---|
 | Practice live pitch | `#practice` (first visit: the `Feminine reference` button), `Start` | the LIVE PITCH gauge in `#practice-view` reads `<n> Hz` and `Listening…` |
-| Practice take | the `Exercise` combobox (defaults to Free practice), `Start`, a few seconds, `Stop`, `Save and analyze` | `[data-block="summary"]` shows `Take recap` with % in band and median pitch, then `Saved — the full analysis is ready.` |
+| Practice take | the `Exercise` combobox (defaults to Free practice), `Start`, a few seconds, `Stop`, `Save and analyze` | `[data-block="summary"]` shows `Take recap` with % in band and median pitch, then the notice `The full reading is ready` |
 | Studio upload and timeline | `#analyze`, `page.locator('#file-input').setInputFiles(wav)` | `#studio-top` reads `Median pitch <n> Hz` within 240 s; the timeline draws under it; the `Recording library` complementary region gains a row |
 | Settings profile | `#settings`, change the `Base profile` combobox, `Save changes`, reload | the choice persists and Home's target band moves with it (feminine 165–255 Hz, masculine 90–155 Hz) |
 

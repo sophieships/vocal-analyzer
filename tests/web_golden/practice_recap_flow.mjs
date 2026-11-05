@@ -31,6 +31,7 @@ import {
   guidedBodies,
   errorLogs,
 } from "./practice_flow_fixture.mjs";
+import { savedNotice } from "./saved-notice.mjs";
 
 exitOnUnhandledRejection();
 
@@ -211,67 +212,21 @@ const CASES = {
     submit.resolve({ job_id: "job-1" });
     await drain();
     const saved = snapshot(ctx);
-    const link = ctx.ui.savedNote.querySelector("a");
+    const status = text(ctx.ui.status);
+    const focusedAfterSave = ctx.window.document.activeElement;
+    const noticeTookFocus = !!savedNotice(ctx.ui)?.node.contains(focusedAfterSave);
     const watcher = ctx.watchers[0];
     watcher.onEvent({ type: "done" });
     await drain();
     return {
-      inFlight, saved, sheetOpenedMidSave,
-      link: link ? { text: text(link), href: link.getAttribute("href") } : null,
+      inFlight, saved, sheetOpenedMidSave, status, noticeTookFocus,
       submitted: ctx.callsOf("submitHeldJob"),
       deletes: ctx.callsOf("deleteSession"),
       record: lastRecord(ctx),
       watched: ctx.watchers.map((w) => w.jobId),
-      noteAfterDone: text(ctx.ui.savedNoteText),
+      noticeAfterDone: savedNotice(ctx.ui)?.summary ?? null,
       refreshes: ctx.refreshes,
     };
-  },
-
-  // The saved note after a linked Save as the job events arrive, and the
-  // status of a Start pressed while that analysis runs, in each build.
-  async save_follows_analysis() {
-    const progress = (phase) => ({ type: "progress", progress: { phase, fraction: 0, message: phase, filename: null } });
-    const results = {};
-    for (const environment of ["browser", "http"]) {
-      const ctx = await boot({ environment });
-      await ctx.takeToRecap({ jobId: "job-1" });
-      await ctx.click(ctx.ui.saveBtn);
-      const notes = [text(ctx.ui.savedNoteText)];
-      const watcher = ctx.watchers[0];
-      for (const phase of ["queued", "loading", "analyzing"]) {
-        watcher.onEvent(progress(phase));
-        await drain();
-        notes.push(text(ctx.ui.savedNoteText));
-      }
-      await ctx.click(ctx.ui.transportBtn);
-      const waiting = text(ctx.ui.status);
-      ctx.client.cb.onStatus("Requesting microphone...");
-      await drain();
-      const clientHint = text(ctx.ui.status);
-      watcher.onEvent({ type: "done" });
-      watcher.onEvent(progress("analyzing")); // a stale read delivered late
-      await drain();
-      ctx.client.cb.onStarted({});
-      await drain();
-      const started = text(ctx.ui.status);
-      await ctx.click(ctx.ui.transportBtn);
-      ctx.client.cb.onStopped("job-2"); // no voice, so it is discarded without a recap
-      await drain();
-      await ctx.click(ctx.ui.transportBtn);
-      results[environment] = {
-        notes, noteAfterDone: text(ctx.ui.savedNoteText), waiting, clientHint, started,
-        afterDoneStart: text(ctx.ui.status),
-      };
-      closeWindow(ctx.window);
-    }
-    const failing = await boot({ environment: "browser" });
-    await failing.takeToRecap({ jobId: "job-1" });
-    await failing.click(failing.ui.saveBtn);
-    failing.watchers[0].onEvent({ type: "error", error: { code: "ENGINE_ERROR", message: "Acoustic worker crashed." } });
-    await drain();
-    await failing.click(failing.ui.transportBtn);
-    results.failed = { note: text(failing.ui.savedNoteText), startStatus: text(failing.ui.status) };
-    return results;
   },
 
   async save_submit_outcomes() {

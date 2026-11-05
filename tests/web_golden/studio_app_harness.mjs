@@ -104,8 +104,8 @@ export async function drain(rounds = 10) {
 // "throws" for a browser whose storage access throws (private mode). `now`, when given,
 // is the time `new Date()` and Date.now() read in the page. `wide` gives the page a
 // 1280 px viewport's media queries (jsdom has none): the sidebar layouts, and the library as the
-// reading's rail from 1024 px.
-export async function boot(server, storage = {}, hash = "recordings", { now, wide } = {}) {
+// reading's rail from 1024 px. `origin` is the page's origin, http://localhost by default.
+export async function boot(server, storage = {}, hash = "recordings", { now, wide, origin = "http://localhost" } = {}) {
   const virtualConsole = new VirtualConsole();
   virtualConsole.on("jsdomError", (err) => process.stderr.write(`[jsdom] ${err.message}\n`));
   virtualConsole.on("error", (...args) => process.stderr.write(`[console.error] ${args.map(String).join(" ")}\n`));
@@ -116,7 +116,7 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
   const undoTimers = new Map();
   const dom = await bootAppShell({
     // An http origin: jsdom refuses history.replaceState on file: URLs.
-    url: "http://localhost/index.html#" + hash,
+    url: origin + "/index.html#" + hash,
     virtualConsole,
     beforeParse(window) {
       if (now) installClock(window, () => now);

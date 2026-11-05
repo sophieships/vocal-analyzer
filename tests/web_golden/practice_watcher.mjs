@@ -4,7 +4,7 @@
 // Boots the Practice surface in jsdom (from the real index.html and the
 // bundled application), then drives watchSavedAnalysis() through each exhaustion->probe
 // outcome and the superseded-watcher guard, writing a JSON object to stdout
-// mapping each case name to the resulting saved-note text. The pytest wrapper
+// mapping each case name to the saved take's notice (kind, title, caption). The pytest wrapper
 // (tests/test_web/test_practice_watcher_js.py) asserts the per-case text, so a
 // logic inversion (e.g. swapping showReady/showFailed) fails the suite.
 //
@@ -129,6 +129,19 @@ async function buildPractice(sources, probeResponders) {
   return { window, hooks };
 }
 
+// The saved take's notice in Practice's notice slot as "kind | title | caption", or null.
+function savedNotice(hooks) {
+  const node = hooks.ui.noticeSlot.querySelector(".va-notice");
+  if (!node) return null;
+  const kind = [...node.classList].find((c) => c.startsWith("va-notice--")).slice("va-notice--".length);
+  const part = (name) => node.querySelector(".va-notice__" + name)?.textContent ?? "";
+  return [kind, part("title"), part("caption")].join(" | ");
+}
+
+function progressFrame(phase, fraction) {
+  return JSON.stringify({ phase, fraction, message: phase, filename: null });
+}
+
 async function drainMicrotasks(rounds) {
   for (let i = 0; i < rounds; i += 1) {
     await new Promise((r) => setImmediate(r));
@@ -149,17 +162,15 @@ function findSource(sources, jobId) {
 
 
 // Drive one exhaustion->probe outcome: install the probe responder, start the
-// watcher, exhaust its SSE stream, let the probe settle, and return the note.
+// watcher, exhaust its SSE stream, let the probe settle, and return the notice.
 async function driveOutcome(jobId, responder) {
   const sources = [];
   const probeResponders = { [jobId]: responder };
   const { hooks } = await buildPractice(sources, probeResponders);
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "PENDING";
-  hooks.watchSavedAnalysis(jobId);
+  hooks.watchSavedAnalysis(jobId, "Free practice");
   exhaust(findSource(sources, jobId));
   await drainMicrotasks(8);
-  return note.textContent;
+  return savedNotice(hooks);
 }
 
 // Drive a *direct* SSE terminal frame (the common case — the stream reports the
@@ -168,18 +179,31 @@ async function driveOutcome(jobId, responder) {
 async function driveDirectFrame(jobId, frameName, frameData) {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "PENDING";
-  hooks.watchSavedAnalysis(jobId);
+  hooks.watchSavedAnalysis(jobId, "Free practice");
   findSource(sources, jobId).emit(frameName, frameData);
   await drainMicrotasks(4);
-  return note.textContent;
+  return savedNotice(hooks);
+}
+
+// A probe that finds the job still running follows it again on a new stream; a second
+// exhaustion with the job still running ends on the refresh hint.
+async function driveStillRunning() {
+  const sources = [];
+  const { hooks } = await buildPractice(sources, { running: () => jsonResponse({ status: "analyzing" }) });
+  hooks.watchSavedAnalysis("running", "Free practice");
+  exhaust(findSource(sources, "running"));
+  await drainMicrotasks(8);
+  const streams = sources.filter((s) => s.url.includes("/jobs/running/events"));
+  const reconnected = { notice: savedNotice(hooks), streams: streams.length, firstClosed: streams[0].closed };
+  exhaust(streams[streams.length - 1]);
+  await drainMicrotasks(8);
+  return { reconnected, after: savedNotice(hooks) };
 }
 
 // The superseded-watcher guard: take A's watcher exhausts and its probe is in
 // flight when take B's Save starts a new watcher. When A's probe finally
 // resolves "done", the per-take generation token must stop it from clobbering
-// take B's note.
+// take B's notice, which B's own progress frame has moved to step 2.
 async function driveSuperseded() {
   const sources = [];
   let resolveProbeA;
@@ -188,78 +212,72 @@ async function driveSuperseded() {
     B: () => jsonResponse({ status: "analyzing" }),
   };
   const { hooks } = await buildPractice(sources, probeResponders);
-  const note = hooks.ui.savedNoteText;
 
   // Take A: start the watcher, exhaust it so its probe fires (and hangs,
-  // unresolved). The note now reads A's "checking…".
-  hooks.watchSavedAnalysis("A");
+  // unresolved). The notice now reads A's "checking…".
+  hooks.watchSavedAnalysis("A", "Free practice");
   exhaust(findSource(sources, "A"));
   await drainMicrotasks(4);
 
-  // Take B: a new Save supersedes A. Simulate B's own save note.
-  hooks.watchSavedAnalysis("B");
-  note.textContent = "TAKE_B_RUNNING";
+  // Take B: a new Save supersedes A, and B reaches transcribing.
+  hooks.watchSavedAnalysis("B", "Free practice");
+  findSource(sources, "B").emit("progress", progressFrame("transcribing", 0.35));
   await drainMicrotasks(2);
 
   // A's probe finally resolves "done" — its showReady must NO-OP under the
-  // generation guard, leaving take B's note intact.
+  // generation guard, leaving take B's notice intact.
   resolveProbeA(jsonResponse({ status: "done" }));
   await drainMicrotasks(8);
-  return note.textContent;
+  return { notice: savedNotice(hooks), count: hooks.ui.noticeSlot.querySelectorAll(".va-notice").length };
 }
 
 // An unavailable watcher transport reports the existing refresh hint.
 async function driveWatchJobFailure() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {});
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "RUNNING";
   window.vaTestModules.application.watchJob = () => { throw new Error("Watcher unavailable"); };
-  hooks.watchSavedAnalysis("nowatch");
+  hooks.watchSavedAnalysis("nowatch", "Free practice");
   await drainMicrotasks(2);
-  return note.textContent;
+  return savedNotice(hooks);
 }
 
-// A ready outcome whose post-ready list refresh throws: the terminal READY
-// note must survive. Without the swallow-and-log guard the refresh exception
-// would bubble into the probe's catch and revert the note to the refresh hint.
+// A ready outcome whose post-ready list refresh throws: the finished notice
+// must survive. Without the swallow-and-log guard the refresh exception
+// would bubble into the probe's catch and replace it with the refresh hint.
 async function driveReadyThrowingRefresh() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {
     thrower: () => jsonResponse({ status: "done" }),
   });
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "PENDING";
   window.vaTestModules.studioLibrary.refresh = () => { throw new Error("library repaint boom"); };
-  hooks.watchSavedAnalysis("thrower");
+  hooks.watchSavedAnalysis("thrower", "Free practice");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);
-  return note.textContent;
+  return savedNotice(hooks);
 }
 
-// The superseded guard against a *live* (not-yet-exhausted) take A: B's Save
-// must close A's still-open stream, and A's late "done" frame must neither be
-// delivered (stream closed) nor clobber B's note (generation guard). Returns
-// both the note and whether A's source was actually closed.
+// The superseded guard against a *live* (not-yet-exhausted) take A: Recordings
+// still follows A on its one stream after B's Save, and A's late "done" frame
+// must not clobber B's notice. Returns the notice and whether A's stream stayed
+// open until its done.
 async function driveSupersededLive() {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
-  const note = hooks.ui.savedNoteText;
 
-  hooks.watchSavedAnalysis("liveA");
+  hooks.watchSavedAnalysis("liveA", "Free practice");
   const sourceA = findSource(sources, "liveA");
   await drainMicrotasks(2);
 
-  // Take B supersedes A while A is still streaming.
-  hooks.watchSavedAnalysis("liveB");
-  note.textContent = "TAKE_B_RUNNING";
+  // Take B supersedes A while A is still streaming, and B reaches transcribing.
+  hooks.watchSavedAnalysis("liveB", "Free practice");
+  findSource(sources, "liveB").emit("progress", progressFrame("transcribing", 0.35));
   await drainMicrotasks(2);
 
-  // A late "done" on A's stream must be a no-op: the stream is closed, and even
-  // if it were delivered the generation guard drops the note write.
+  const openWhileRunning = !sourceA.closed;
+  // A's late "done" reaches the queue, which closes A's stream; B's notice stays.
   sourceA.emit("done", JSON.stringify({ job_id: "liveA" }));
   await drainMicrotasks(4);
-  return { note: note.textContent, sourceAClosed: sourceA.closed };
+  return { notice: savedNotice(hooks), openWhileRunning, closedAfterDone: sourceA.closed };
 }
 
 // A hung probe: the responder never resolves except on abort. Intercept the
@@ -268,12 +286,11 @@ async function driveHung() {
   const sources = [];
   const probeResponders = { hung: () => new Promise(() => {}) };
   const { window, hooks } = await buildPractice(sources, probeResponders);
-  const note = hooks.ui.savedNoteText;
-  note.textContent = "PENDING";
   // Capture the probe's timeout callback instead of scheduling it, so the test
   // controls exactly when the 10s abort fires.
   const realSetTimeout = window.setTimeout.bind(window);
   let abortTimer = null;
+  let checking = null;
   window.setTimeout = (fn, ms) => {
     if (ms === 10000) {
       abortTimer = fn;
@@ -282,9 +299,10 @@ async function driveHung() {
     return realSetTimeout(fn, ms);
   };
   try {
-    hooks.watchSavedAnalysis("hung");
+    hooks.watchSavedAnalysis("hung", "Free practice");
     exhaust(findSource(sources, "hung"));
     await drainMicrotasks(2); // let the probe fetch start and hang
+    checking = savedNotice(hooks);
     if (typeof abortTimer !== "function") {
       throw new Error("the saved-analysis probe did not arm a 10s timeout timer");
     }
@@ -293,7 +311,7 @@ async function driveHung() {
   } finally {
     window.setTimeout = realSetTimeout;
   }
-  return note.textContent;
+  return { checking, after: savedNotice(hooks) };
 }
 
 async function main() {
@@ -310,9 +328,7 @@ async function main() {
     // Exhaustion -> probe outcomes.
     results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
     results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
-    results.needs_refresh = await driveOutcome("running", () =>
-      jsonResponse({ status: "analyzing" }),
-    );
+    results.still_running = await driveStillRunning();
     results.http_500 = await driveOutcome("srverr", () =>
       jsonResponse({ code: "INTERNAL_ERROR", message: "boom" }, 500),
     );

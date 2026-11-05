@@ -48,7 +48,8 @@ export type InputHashes = Required<Pick<AnalysisProvenance, 'input_sha256' | 'st
  * file is cut from it (the over-length retry); a rerun passes the stored session's `sha256`, which
  * is null for a session saved before the input was hashed, and the session id it reruns.
  */
-export interface AnalysisSource { original?: File; sha256?: string | null; rerunOf?: string }
+/** `recordedAt` is the date of the take a rerun re-analyses; the rerun's session keeps it. */
+export interface AnalysisSource { original?: File; sha256?: string | null; rerunOf?: string; recordedAt?: string }
 
 /**
  * The hashes ADR 0004 records: `input_sha256` of the bytes the person gave the app, before any

@@ -2,11 +2,12 @@
 
 ``tests/web_golden/practice_recap_flow.mjs`` boots the real Practice surface, takes a
 take to its recap and clicks Save or Discard. The application operations are recording
-fakes, so each case reports what the user saw (saved note, recap, disabled controls,
+fakes, so each case reports what the user saw (the saved take's notice, recap, disabled controls,
 save errors) and what was sent (held-job submit/delete, the practice record). Every
 case runs in a fresh JSDOM.
 
-Sibling: ``test_practice_flow_js.py`` covers the rest of the take lifecycle.
+Sibling: ``test_practice_flow_js.py`` covers the rest of the take lifecycle, and
+``test_practice_saved_notice_js.py`` the saved take's notice as its analysis runs.
 """
 
 from __future__ import annotations
@@ -178,6 +179,9 @@ def test_discard_of_an_unsaved_take_asks_first_and_keep_it_keeps_the_take(flow) 
 
 # ── save ───────────────────────────────────────────────────────────────────
 
+# The saved take's notice right after Save, as "kind | title | caption".
+QUEUED = "progress | Analyzing your take | Waiting for the analyzer, step 1 of 4"
+
 
 def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     case = flow["save_linked"]
@@ -190,8 +194,9 @@ def test_save_submits_the_held_take_and_links_the_record(flow) -> None:
     assert (record["target_low"], record["target_high"]) == (165, 255)
     assert record["duration_seconds"] == 30
     saved = case["saved"]
-    assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
-    assert case["link"] == {"text": "See it in Recordings →", "href": "#recordings"}
+    assert saved["savedNotice"] == QUEUED
+    assert case["status"] == "Saved to your practice log."
+    assert case["noticeTookFocus"] is False
     assert saved["recapShown"] is False
     assert saved["gaugesShown"] is True
     assert saved["startDisabled"] is False
@@ -211,39 +216,8 @@ def test_a_linked_save_follows_the_analysis_and_refreshes_the_lists(flow) -> Non
     """The exhaustion/probe outcomes are covered in test_practice_watcher_js.py."""
     case = flow["save_linked"]
     assert case["watched"] == ["job-1"]
-    assert case["noteAfterDone"] == "Saved — the full analysis is ready. "
+    assert case["noticeAfterDone"] == "finished | The full reading is ready | "
     assert case["refreshes"] == {"studio": 1}
-
-
-def test_the_saved_note_follows_the_analysis_job_events(flow) -> None:
-    """After Save the note says the analysis is queued, then which phase it
-    is in, then that it is ready or failed."""
-    case = flow["save_follows_analysis"]
-    assert case["browser"]["notes"] == [
-        "Saved. Waiting for the analyzer to start… ",
-        "Saved. Waiting for the analyzer to start… ",
-        "Saved. Starting the analysis engine… ",
-        "Saved. Analyzing the recording… ",
-    ]
-    assert case["browser"]["noteAfterDone"] == "Saved — the full analysis is ready. "
-    assert case["failed"]["note"] == "Saved the summary — the full analysis failed. "
-
-
-def test_start_during_the_analysis_says_the_take_waits_for_it(flow) -> None:
-    """In the browser build live capture shares the acoustic worker with the
-    analysis, so a Start pressed while it runs waits for it and says so,
-    including through the client's own startup hints. Once the analysis
-    has ended, or on the native server, Start says nothing about waiting."""
-    wait = " The take will start when the running analysis finishes."
-    browser = flow["save_follows_analysis"]["browser"]
-    assert browser["waiting"] == "Requesting microphone…" + wait
-    assert browser["clientHint"] == "Requesting microphone..." + wait
-    assert browser["started"] == "The clock starts when you speak."
-    assert browser["afterDoneStart"] == "Requesting microphone…"
-    assert flow["save_follows_analysis"]["failed"]["startStatus"] == "Requesting microphone…"
-    native = flow["save_follows_analysis"]["http"]
-    assert native["waiting"] == "Requesting microphone…"
-    assert native["clientHint"] == "Requesting microphone..."
 
 
 def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
@@ -252,12 +226,10 @@ def test_save_submit_outcomes_decide_the_session_link(flow) -> None:
     leaves the recap open for another Save."""
     outcomes = flow["save_submit_outcomes"]
     for name in ("not_found", "conflict_error"):
-        assert outcomes[name]["after"]["savedNote"] == (
-            "Saved. Waiting for the analyzer to start… "
-        ), name
+        assert outcomes[name]["after"]["savedNotice"] == QUEUED, name
         assert outcomes[name]["watched"] == ["recovered-job"], name
     linked = outcomes["conflict_analyzing"]
-    assert linked["after"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
+    assert linked["after"]["savedNotice"] == QUEUED
     assert linked["watched"] == ["job-9"]
     failed = outcomes["server_error"]
     assert failed["after"]["recapShown"] is True
@@ -280,7 +252,7 @@ def test_save_failures_report_beside_the_button_and_retry_with_the_same_record_i
     assert case["refused"]["saveError"] == (
         "The server refused this session (HTTP 422) — it can't be saved as-is."
     )
-    assert case["saved"]["savedNote"] == "Saved. Waiting for the analyzer to start… "
+    assert case["saved"]["savedNotice"] == QUEUED
     assert len(case["errors"]) == 2
     assert all(message.startswith("Practice save failed") for message in case["errors"])
     ids = case["firstTakeIds"]
@@ -317,7 +289,7 @@ def test_a_save_retried_after_the_record_write_failed_submits_the_take_once_in_t
     saved = case["saved"]
     assert saved["recapShown"] is False
     assert saved["saveError"] is None
-    assert saved["savedNote"] == "Saved. Waiting for the analyzer to start… "
+    assert saved["savedNotice"] == QUEUED
     assert case["watched"] == [held]
     assert case["deletes"] == []
     assert case["jobStatus"] == "done"

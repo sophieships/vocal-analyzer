@@ -58,6 +58,12 @@ output carry a top-level `provenance` object beside `analysis`:
   source session is deleted and the rerun's session takes over its label and practice-record link; a
   failed or cancelled rerun leaves the source as it was. `rerun_of` stays as provenance and may name a
   session that no longer exists.
+  Amended 2026-11-04 (#1334): a rerun keeps its take's date. The installed rerun job is created with
+  the source job's `created_at`, and the browser rerun job with the source session's `timestamp`,
+  so a rerun of a rerun keeps the first take's date. The analysis time stays in the job's
+  `updated_at` (installed) and `created_at` (browser). Installed reruns made before this keep their
+  own `created_at`; a startup sweep gives one whose inherited practice record is older the record's
+  time, and a rerun with no record keeps its rerun date.
   Amended 2026-10-31: a session's edited transcript lives beside its report, in
   `jobs/<id>/edited-transcript.json` on the installed side (`storage/edited_transcripts.py`) and in the
   session row's `editedTranscript` in the browser; the report blob keeps schema `"2"`. A rerun with

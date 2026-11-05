@@ -102,7 +102,7 @@ export async function savePracticeTake(page) {
   await page.getByRole('button', { name: 'Stop' }).click();
   await expect(page.locator('[data-block="summary"]')).toBeVisible();
   await page.locator('.va-transport__actions').getByRole('button', { name: 'Save and analyze' }).click();
-  await expect(page.getByText('Saved — the full analysis is ready.')).toBeVisible();
+  await expect(page.getByText('The full reading is ready')).toBeVisible();
 }
 
 // The library's row of the one saved free-practice take, once the library lists exactly one.

@@ -434,6 +434,12 @@
   .va-empty .va-btn {
     margin-top: var(--space-2);
   }
+  /* A host name in running text, with its full stop: whole on one line while it fits, broken anywhere only when wider than the line. */
+  .va-host {
+    display: inline-block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
   .va-empty__note {
     max-width: 36rem;
     color: var(--text-2);

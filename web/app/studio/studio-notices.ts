@@ -27,6 +27,21 @@ export function jobProgressText(progress: Pick<Contracts['JobProgress'], 'phase'
   return PROGRESS[progress.phase] ?? PROGRESS.analyzing;
 }
 
+// The analysis's steps as SYSTEM-STATES.md counts them ("phase, step n of 4"); the fourth is done,
+// which a finished notice or the reading shows.
+const STEPS: Record<string, [words: string, step: number]> = {
+  queued: ['Waiting for the analyzer', 1],
+  loading: ['Starting the analyzer', 1],
+  transcribing: ['Transcribing', 2],
+  analyzing: ['Analyzing', 3],
+};
+
+/** "Transcribing, step 2 of 4". */
+export function jobStepText(phase: string): string {
+  const [words, step] = STEPS[phase] ?? STEPS.analyzing;
+  return words + ', step ' + step + ' of 4';
+}
+
 /** What a notice is about: the app or library, the job this page follows, or the open reading. */
 type Subject = 'app' | 'job' | 'reading';
 const RANK: Record<string, number> = {error: 0, offline: 0, progress: 1, warning: 2};
