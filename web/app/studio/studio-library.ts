@@ -160,7 +160,7 @@ interface ListItem {
 // list yet (both newest, with no time), then the listed failures and recordings.
 function items(ctx: RowContext): ListItem[] {
   return [
-    ...runningJobs().map(([id, entry]) => ({at: null, practice: false, name: {filename: entry.filename}, node: () => jobRow(id, entry, ctx)})),
+    ...runningJobs().map(([id, entry]) => ({at: null, practice: !!entry.adopted, name: {filename: entry.filename}, node: () => jobRow(id, entry, ctx)})),
     ...queueFailures(state.errored).map(failure => ({
       at: null, practice: false, name: failure.job,
       node: () => failedRow(failure.job, ctx, failure.hasJob ? undefined : () => uploadQueue.dismiss(failure.job.id)),
@@ -222,6 +222,11 @@ function renderRows() {
     return;
   }
   list.replaceChildren(...L.groupByWeek(shown, item => item.at, new Date()).map(weekSection));
+  markShown();
+}
+
+// The open row is marked only while its reading is the page.
+function markShown() {
   markOpen(document.getElementById('dashboard')?.dataset.studioPage === 'library' ? null : undefined);
 }
 
@@ -231,7 +236,9 @@ function renderRows() {
 function markOpen(open: string | null = parseRoute().arg) {
   for (const row of rows()) {
     const main = row.querySelector('.va-row__main');
-    if (row.getAttribute('data-session-id') === open) main?.setAttribute('aria-current', 'page');
+    // A Practice take still analyzing opens its panel from its job row.
+    const id = row.getAttribute('data-session-id') ?? row.getAttribute('data-job-id');
+    if (open !== null && id === open) main?.setAttribute('aria-current', 'page');
     else main?.removeAttribute('aria-current');
   }
 }
@@ -323,7 +330,8 @@ function rows() {
 }
 
 function rowOf(id: string) {
-  return [...rows()].find(row => row.getAttribute('data-session-id') === id || row.getAttribute('data-errored-id') === id) ?? null;
+  return [...rows()].find(row => [row.getAttribute('data-session-id'), row.getAttribute('data-errored-id'),
+    row.getAttribute('data-job-id')].includes(id)) ?? null;
 }
 
 /** Focuses a recording's row, for returning to the library from its reading. */
@@ -367,7 +375,7 @@ export const studioLibrary = {
     // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {
-      if (event.type === 'progress') { patchJobRow(list, event.id, rowContext()); return; }
+      if (event.type === 'progress') { if (patchJobRow(list, event.id, rowContext())) markShown(); return; }
       if (event.type === 'retried') { if (!removeErrored(event.id)) render(); return; }
       render();
       if (event.type === 'failed') noteFailure(event.id, event.name);

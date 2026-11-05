@@ -251,7 +251,7 @@ const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () =
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({show(node) { hideResults(); currentSessionId = null; reportStandIn.show(node); },
-  reopen(id) { if (shownRoute === 'recordings' && shownArg === id) void loadSession(id); }});
+  reopen(id) { if (shownRoute === 'recordings' && shownArg === id) void loadSession(id); }, retry: retryErroredJob});
 const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   newLoad: () => studioLoadGeneration += 1,
   leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },

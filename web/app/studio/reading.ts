@@ -168,6 +168,11 @@ function setBack(recording: Recording | null) {
   syncHeader();
 }
 
+/** Gives the phone header the reading's Back while a page stands in for a reading (pending-reading.ts). */
+export function showReadingBack() {
+  setBack(null);
+}
+
 /**
  * Renders the top of the reading into `host` and the phone's end-of-page actions into `end`,
  * replacing what was there.
