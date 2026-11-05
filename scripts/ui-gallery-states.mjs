@@ -226,6 +226,21 @@ export const STATES = [
       await recap.getByRole('radio', { name: /^3 of 5/ }).click();
       await recap.locator('.va-recap__lane').waitFor({ timeout: WAIT });
     } },
+  { surface: 'Practice', name: 'practice-saved-analyzing', title: 'Practice — saved, the take\'s analysis running',
+    async run(page, { mic }) {
+      if (!mic) throw new Skip('no MIC was given, so no take ran');
+      const transport = page.locator('#practice-view .va-transport');
+      if (!(await page.locator('#practice-view [data-block="summary"]').isVisible())) throw new Skip('no recap is open to save');
+      await transport.getByRole('button', { name: 'Save and analyze', ...exact }).click();
+      await page.locator('#practice-view .va-notice--progress').getByText('Analyzing your take', exact).waitFor({ timeout: WAIT });
+    } },
+  { surface: 'Practice', name: 'practice-saved-ready', title: 'Practice — saved, the full reading ready',
+    async run(page, { mic }) {
+      if (!mic) throw new Skip('no MIC was given, so no take ran');
+      const notice = page.locator('#practice-view .va-practice__notices .va-notice');
+      if (!(await notice.count())) throw new Skip('no take was saved');
+      await page.locator('#practice-view .va-notice--finished').waitFor({ timeout: 180_000 });
+    } },
   { surface: 'Settings', name: 'settings', title: 'Settings',
     async run(page, { origin }) {
       await open(page, origin, '#settings');
