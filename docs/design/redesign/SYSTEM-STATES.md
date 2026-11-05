@@ -15,7 +15,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Leaving the screen commits the deletion.
   - Deleting the open recording from inside a phone reading returns to the list, with the bar in that row's place.
 - **ConfirmSheet** only for actions that aren't deleting the person's data but change what the app can do or overwrite a lot: removing the analysis runtime, restoring a backup (agreed with Settings). It names exactly what is lost. Both buttons are secondary, "Keep it" comes first, and nothing is red.
-- **Sheet / dialog** for decisions the person started: runtime download consent, the microphone pre-prompt, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
+- **Sheet / dialog** for decisions the person started: runtime download consent, the explain sheet, the delete prompt. Bottom sheet on phones; a dialog (or anchored popover for explain) on desktop. Token `--scrim`: rgba(8,8,12,.55) dark, rgba(27,26,33,.35) light (the same values as Practice).
 
 ## 2. Where notices go, and how they stack
 - **About the open thing** (the reading in Recordings, the Practice take): top of the content column.
@@ -49,8 +49,8 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
   - Discard acts at once with undo. No question first.
   - After download, the notice reads "Downloaded, not saved here" with Save and analyze / Remove from this browser (also undo).
 - **Microphone:**
-  - A pre-prompt sheet before the browser's prompt, shown while the browser has not decided, then a progress notice, "Waiting for your browser", while the prompt is up. Focus moves to the notice and back to Start when it goes.
-  - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Upload a recording instead".
+  - While the browser has not decided, Start opens the browser's own prompt directly. A progress notice, "Waiting for your browser", shows while the prompt is up. Its caption is "Choose Allow in its prompt to start.", then "After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.", then where the voice goes for this build and page host (DESIGN-VOICE.md "Where audio goes"). Focus moves to the notice and back to Start when it goes.
+  - Denied: a warning plus a recovery page in place of the gauge, with browser-specific steps, Try again and "Add a recording instead".
   - No microphone: a warning, a picker reading "No microphone", and Try again on the circle, the same as Denied.
   - Disconnected mid-take: an error notice says what happened and what is kept, and takes focus. On a phone, the choice sits in Practice's action bar (Discard / Review the take) in place of the tab bar; on desktop the two actions sit on the notice. The gauge dims at the last value. A hidden tab ends the take the same way with a warning notice.
   - No voice: a take that heard no voice keeps nothing and ends in a warning, "No voice was heard in this take", with Back to exercises; the circle reads Try again.

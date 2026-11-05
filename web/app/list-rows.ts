@@ -1,4 +1,4 @@
-import {applicationMode} from './application/bootstrap';
+import {applicationMode} from './application/mode';
 import type {Contracts} from './application/contracts';
 import type {SessionSummary} from './application/generated';
 import {bandReading} from './band-status';

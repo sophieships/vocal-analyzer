@@ -25,15 +25,16 @@ function sameTake(stored: Contracts['PracticeRecord'], record: Contracts['Practi
  * `record_id` indexes of the jobs and sessions stores. Returns the analysis id per record id.
  */
 async function analysesByRecord(tx: IDBTransaction): Promise<Map<string, string>> {
-  const newest = new Map<string, { id: string; at: string }>();
-  const note = (recordId: unknown, id: string, at: string) => {
+  // Newest recording first, then newest analysis (`ran`), since a rerun keeps its take's timestamp.
+  const newest = new Map<string, { id: string; at: string; ran: string }>();
+  const note = (recordId: unknown, id: string, at: string, ran: string) => {
     const known = newest.get(String(recordId));
-    if (!known || at > known.at || (at === known.at && id > known.id)) newest.set(String(recordId), { id, at });
+    if (!known || at > known.at || (at === known.at && (ran > known.ran || (ran === known.ran && id > known.id)))) newest.set(String(recordId), { id, at, ran });
   };
   for (const row of await request<StoredJob[]>(tx.objectStore('jobs').index('record_id').getAll()))
-    note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '');
+    note(row.job.input?.record_id, row.job.id, row.job.created_at ?? '', row.job.created_at ?? '');
   for (const row of await request<StoredSession[]>(tx.objectStore('sessions').index('record_id').getAll()))
-    note(row.recordId, row.session.id, row.session.timestamp);
+    note(row.recordId, row.session.id, row.session.timestamp, row.session.result?.analysis.timestamp ?? '');
   return new Map([...newest].map(([recordId, { id }]) => [recordId, id]));
 }
 

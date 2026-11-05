@@ -1,5 +1,5 @@
 import {device} from '../application/bootstrap';
-import {audioPrivacy} from '../audio-privacy';
+import {whereAudioGoes} from '../audio-privacy';
 import type {Contracts} from '../application/contracts';
 import type {SessionSummary} from '../application/generated';
 import {button} from '../components/button';
@@ -208,7 +208,7 @@ function renderRows() {
   if (!any) {
     list.replaceChildren(emptyState({
       title: 'No recordings yet', body: 'Add a recording to see its pitch, resonance and expressiveness against your bands.',
-      action: {label: 'Upload a recording', onPress: () => state.callbacks.onUpload?.()}, note: audioPrivacy(),
+      action: {label: 'Add recording', onPress: () => state.callbacks.onUpload?.()}, note: whereAudioGoes('files'),
     }));
     return;
   }

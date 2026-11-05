@@ -68,7 +68,7 @@ class FakeClient {
 // `options.pendingPreferences` holds the preferences GET until
 // ctx.resolvePreferences(); `options.application(M, window)` returns the application
 // to install; `options.ops` overrides individual application operations
-// before Practice activates.
+// before Practice activates. `options.origin` is the page's origin, http://localhost by default.
 export async function boot(options = {}) {
   const bodies = defaultBootBodies();
   Object.assign(bodies, options.bodies || {});
@@ -85,7 +85,7 @@ export async function boot(options = {}) {
   const dom = await bootAppShell({
     // Boot on Recordings: Practice builds its surface when its route first shows, and a case
     // registers its practice modules before it navigates there.
-    url: "http://localhost/index.html#recordings",
+    url: (options.origin ?? "http://localhost") + "/index.html#recordings",
     virtualConsole,
     beforeParse(window) {
       installClock(window, () => clock.now);

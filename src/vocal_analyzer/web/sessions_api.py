@@ -318,21 +318,21 @@ async def rerun_session(
     require_audio_suffix(original_filename)
     store = analysis_runtime._get_job_store()
     rerun_audio = store.artifact_path(job_id, original_filename)
+    job = Job.new(
+        id=job_id,
+        input={
+            **settings.model_dump(mode="json", exclude_none=True),
+            "rerun_of": plan.rerun_of,
+            "input_sha256": plan.input_sha256,
+            "transcript_source": transcript_source,
+        },
+        audio_path=store.stored_audio_path(rerun_audio),
+        filename=original_filename,
+        label=session.label,
+    )
     try:
-        store.create(
-            Job.new(
-                id=job_id,
-                input={
-                    **settings.model_dump(mode="json", exclude_none=True),
-                    "rerun_of": plan.rerun_of,
-                    "input_sha256": plan.input_sha256,
-                    "transcript_source": transcript_source,
-                },
-                audio_path=store.stored_audio_path(rerun_audio),
-                filename=original_filename,
-                label=session.label,
-            )
-        )
+        # A job's created_at is its recording's date, so the re-run keeps the take's.
+        store.create(replace(job, created_at=session.created_at))
     except Exception as exc:
         logger.exception("Failed to persist rerun job for session %s.", session_id)
         raise RaisedApiError(

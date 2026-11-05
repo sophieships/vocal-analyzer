@@ -16,7 +16,7 @@ import assert from "node:assert";
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { FOUR, at, buttonNamed, headings, library, noticeTitles, rowNames, text, visible } from "./studio_library_fixture.mjs";
-import { FakeServer, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
+import { FakeServer, boot, deletePrompt, drain, libRow, openSessions, runCase, setHash } from "./studio_app_harness.mjs";
 import { summary } from "./studio_app_fixture.mjs";
 
 exitOnUnhandledRejection();
@@ -43,17 +43,31 @@ async function loading() {
   assert.strictEqual(rowNames(doc).length, 4);
 }
 
-// An empty library is one Empty state with its single Upload action; the header's Add
-// recording, the search and the filters wait for the first row.
+// An empty library is one Empty state with its single Add recording action and a note on where
+// added files go; the header's Add recording, the search and the filters wait for the first row.
 async function empty() {
   const { doc } = await at(new FakeServer({ items: [] }));
   const state = library(doc).querySelector(".va-empty");
   assert.strictEqual(text(state.querySelector(".va-empty__title")), "No recordings yet");
   assert.strictEqual(text(state.querySelector(".va-empty__body")),
     "Add a recording to see its pitch, resonance and expressiveness against your bands.");
+  assert.strictEqual(text(state.querySelector(".va-empty__note")),
+    "Vocal Analyzer runs on this computer. It measures and saves the files you add here and sends them nowhere else.");
   const actions = [...library(doc).querySelectorAll("button")].filter(visible).map(text);
-  assert.deepStrictEqual(actions, ["Upload a recording"], "the empty library has one action");
+  assert.deepStrictEqual(actions, ["Add recording"], "the empty library has one action");
+  assert.strictEqual(library(doc).querySelector(".va-library__head button svg").dataset.icon, "upload",
+    "the head's Add recording carries the upload icon, as Practice's Add a recording instead does");
   assert.ok(!visible(library(doc).querySelector(".va-search")), "no search without rows");
+}
+
+// Opened from another device, the empty library's note names the computer the files go to.
+async function emptyOnAnotherHost() {
+  const { doc } = await boot(new FakeServer({ items: [] }), {}, "recordings", { origin: "https://studio-mac.tail1234.ts.net" });
+  const note = library(doc).querySelector(".va-empty__note");
+  assert.strictEqual(text(note),
+    "Vocal Analyzer runs on studio-mac.tail1234.ts.net. This browser sends the files you add to that computer, which measures and saves them.");
+  assert.deepStrictEqual([...note.querySelectorAll(".va-host")].map(text), ["studio-mac.tail1234.ts.net."],
+    "the host and its full stop are one unit, so the name never breaks at its hyphen");
 }
 
 // A failed first load is an error Notice with Try again, never the empty state; Try again
@@ -274,6 +288,7 @@ async function offlineDelete() {
 runCase({
   loading,
   empty,
+  "empty-on-another-host": emptyOnAnotherHost,
   "list-error": listError,
   "rows-and-weeks": rowsAndWeeks,
   routing,
