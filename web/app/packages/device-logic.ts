@@ -1,6 +1,7 @@
 import type { InstallProgress } from './installer';
 import { packageAssets, type PackageManifest } from './manifest';
 import type { StorageUsage } from '../storage/blobs';
+import type { SpeakerCapability } from '../inference/speaker';
 import type { RestoreSummary, RestoreUndo } from '../storage/restore';
 
 // Copy and arithmetic for the browser-only storage, backup and package controls.
@@ -44,6 +45,21 @@ export function runtimeHelp(unpackedBytes: number | null | 'damaged'): string {
   if (unpackedBytes === 'damaged') return `${about} Its downloaded files no longer verify; it downloads again the next time you analyze a recording.`;
   if (unpackedBytes === null) return `${about} It is not downloaded yet; it downloads the first time you analyze a recording.`;
   return `${about} Removing the analysis runtime frees ${formatBytes(unpackedBytes)}. It downloads again the next time you analyze a recording.`;
+}
+
+/**
+ * Help for the release's speaker-similarity model. `downloadBytes` is what installing it
+ * downloads; `unsupported` names what the browser lacks, as BrowserSpeakerInference checks it.
+ */
+export function speakerModelHelp(capability: SpeakerCapability, downloadBytes: number): string {
+  const about = 'Adds speaker similarity to each new analysis: how alike your voice sounds across recordings, to a speaker-recognition model.';
+  switch (capability.state) {
+    case 'available': return `${about} Removing it keeps your results and references; analyses go without it until you install it again.`;
+    case 'uninstalled': return `${about} Installing it downloads ${formatBytes(downloadBytes)} once.`;
+    case 'unsupported': return 'This browser cannot run the speaker model: it needs WebAssembly and web workers.';
+    case 'incompatible': return `This version of Vocal Analyzer cannot use the installed model (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
+    case 'failed': return `The installed model could not be used (${capability.reason ?? 'unknown reason'}). Remove it, then install it again.`;
+  }
 }
 
 /** Help for an installed package other than the current release's analysis runtime; `manifest` is null when the package is damaged. */

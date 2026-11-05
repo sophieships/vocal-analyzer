@@ -136,8 +136,8 @@ painted.length = 0;
 trWords._setHover(null);
 assert.deepStrictEqual(lines(), [['#f1eff4', 2, 300]], 'the pointer line goes with the pointer');
 
-// The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each is drawn
-// again over a --surface-0 patch. At 1.5 s it crosses none, and each name is drawn once.
+// The playhead at 0:00 crosses the lane names ("Pitch" is 5 x 6 = 30 px wide here): each name is
+// drawn once, after the playhead, on a --surface-0 patch 1 px wider than the text each side.
 const labelPaints = (name) => marks()
   .filter((m) => m.name === 'fillText' && m.args[0] === name).length;
 painted.length = 0;
@@ -146,10 +146,38 @@ assert.deepStrictEqual(
   marks().filter((m) => m.name === 'fillRect' && m.args[0] === 0 && m.args[1] === pitchLane.y - 1)
     .map((m) => [m.fill, m.args[2], m.args[3]]),
   [['#141319', 32, 16]], 'a --surface-0 patch under the pitch lane name');
-assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [2, 2, 2]);
-painted.length = 0;
-trWords.setCursorTime(1.5);
 assert.deepStrictEqual(['Pitch', 'Resonance', 'Words'].map(labelPaints), [1, 1, 1]);
+
+// The docked phone timeline (56 and 48 px lanes, 12 px apart, named inside their top-left) on a
+// 390 px canvas, the voice at 300 Hz and the playhead at 2 s (x 195, clear of the names). With the
+// 165-255 Hz band the axis runs 75-345 Hz, so 300 Hz sits at y = 56 - 225/270 x 56 = 9.3, through
+// "Pitch" (y 0 to 13). The contour is stroked first; the name follows straight after its
+// --surface-0 patch at (0, -1), 32 x 16. The band's high edge, 255 Hz, sits at y 18.7, on the
+// pixel grid 19.5; its number "255 Hz" (36 px) is drawn bottom-aligned at (386, 16.5) on a patch
+// from x 386 - 36 - 1 = 349 to the canvas's edge (41 px) and from y 16.5 - 15 = 1.5, also after
+// the contour.
+const trPhone = renderer(390);
+trPhone.setLayout({ pitch: 56, resonance: 48, gap: 12, compact: true });
+trPhone.setData(
+  { duration: 4, pitch_contour: Array.from({ length: 80 }, (_, i) => [i / 20, 300]),
+    formant_tracks: [], word_segments: [] },
+  { pitch: pitchRange },
+  { pitch: { low: 165, high: 255 } },
+);
+painted.length = 0;
+trPhone.setCursorTime(2);
+const phone = marks();
+const contour = phone.findIndex((m) => m.name === 'stroke' && m.stroke === TL.pitch);
+const textAt = (text) => phone.findIndex((m) => m.name === 'fillText' && m.args[0] === text);
+assert.ok(contour >= 0, 'the pitch contour is stroked');
+for (const [text, patch] of [['Pitch', [0, -1, 32, 16]], ['255 Hz', [349, 1.5, 41, 16]]]) {
+  const at = textAt(text);
+  assert.ok(at > contour, `${text} is drawn after the contour`);
+  const before = phone.slice(0, at).filter((m) => !m.name.startsWith('=')).at(-1);
+  assert.deepStrictEqual([before.name, before.fill, ...before.args],
+    ['fillRect', '#141319', ...patch],
+    `${text} sits on a --surface-0 patch`);
+}
 
 // New rows (the person stored "harbor" in place of "harbour") repaint the words lane at once.
 painted.length = 0;

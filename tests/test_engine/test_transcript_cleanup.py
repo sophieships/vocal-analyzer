@@ -6,7 +6,13 @@ from unittest.mock import MagicMock, patch
 
 import numpy as np
 
-from vocal_analyzer.engine.transcript_cleanup import find_non_speech_spans
+from vocal_analyzer.engine._whisper_faster import clear_whisper_model_cache
+from vocal_analyzer.engine.transcript_cleanup import (
+    WhisperSegment,
+    WhisperWord,
+    find_non_speech_spans,
+    kept_words,
+)
 from vocal_analyzer.engine.transcription import transcribe_audio
 from vocal_analyzer.models.transcription import (
     NonSpeechSpan,
@@ -93,6 +99,51 @@ def test_language_tag_reaches_whisper_as_its_primary_subtag():
     assert kwargs["language"] is None
 
 
+def _joins(words):
+    return [(word.text, word.joins_previous) for word in words]
+
+
+INITIALS = WhisperSegment([
+    WhisperWord(" My", 0.0, 0.2),
+    WhisperWord(" dog,", 0.2, 0.5),
+    WhisperWord(" P", 0.6, 0.8),
+    WhisperWord(".D.,", 0.8, 1.2),
+    WhisperWord(" was", 1.3, 1.5),
+])
+
+
+def test_a_word_whisper_wrote_without_a_leading_space_joins_the_word_before_it():
+    assert _joins(kept_words([INITIALS], "en")) == [
+        ("My", False), ("dog,", False), ("P", False), (".D.,", True), ("was", False),
+    ]
+
+
+def test_a_word_after_a_dropped_word_or_segment_does_not_join():
+    dropped_word = WhisperSegment([WhisperWord(" \u0294", 0.0, 0.2), WhisperWord("ok", 0.2, 0.4)])
+    loop = WhisperSegment([WhisperWord(" so", 1.0, 1.2)], compression_ratio=17.0)
+    after_loop = WhisperSegment([WhisperWord("on", 1.2, 1.4)])
+    assert _joins(kept_words([dropped_word, loop, after_loop], "en")) == [
+        ("ok", False), ("on", False),
+    ]
+
+
+def test_no_word_joins_in_a_language_whisper_writes_without_spaces():
+    words = WhisperSegment([WhisperWord("\u4f60", 0.0, 0.2), WhisperWord("\u597d", 0.2, 0.4)])
+    assert _joins(kept_words([words], "zh")) == [("\u4f60", False), ("\u597d", False)]
+    assert _joins(kept_words([words], None, "zh")) == [("\u4f60", False), ("\u597d", False)]
+
+
+def test_mlx_keeps_a_continuing_word_and_reads_it_joined():
+    result, _ = _transcribe_mlx([
+        _segment([(" My", 0.0, 0.2), (" dog,", 0.2, 0.5), (" P", 0.6, 0.8), (".D.,", 0.8, 1.2)]),
+    ])
+    assert result.full_text == "My dog, P.D.,"
+    assert result.to_dict()["segments"][2:] == [
+        {"text": "P", "start": 0.6, "end": 0.8},
+        {"text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True},
+    ]
+
+
 @dataclass
 class _FasterWord:
     start: float
@@ -149,3 +200,20 @@ def test_transcript_saved_before_non_speech_spans_loads_without_them():
     assert TranscriptResult.from_dict(transcript.to_dict()).non_speech_spans == [
         NonSpeechSpan(30.42, 47.98)
     ]
+
+
+def test_faster_whisper_keeps_a_continuing_word_and_reads_it_joined():
+    segments = [
+        _FasterSegment(" P.D.,", [_FasterWord(0.6, 0.8, " P"), _FasterWord(0.8, 1.2, ".D.,")],
+                       1.1, -0.3, 0.2),
+    ]
+    module = MagicMock()
+    module.WhisperModel.return_value.transcribe.return_value = (iter(segments), MagicMock())
+    clear_whisper_model_cache()
+    with patch(
+        "vocal_analyzer.engine._whisper_faster._require_faster_whisper", return_value=module,
+    ):
+        result = transcribe_audio(Path("take.wav"), "tiny", backend="faster-whisper")
+    clear_whisper_model_cache()
+    assert result.full_text == "P.D.,"
+    assert _joins(result.segments) == [("P", False), (".D.,", True)]

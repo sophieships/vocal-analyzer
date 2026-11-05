@@ -365,6 +365,58 @@ def test_whisper_words_probabilities_read_back_and_an_older_edit_reads_without_t
     ]
 
 
+INITIALS_REPORT = {
+    "transcript": {
+        "segments": [
+            {"text": "dog,", "start": 0.2, "end": 0.5},
+            {"text": "P", "start": 0.6, "end": 0.8},
+            {"text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True},
+            {"text": "was", "start": 1.3, "end": 1.5},
+        ]
+    }
+}
+
+
+def test_a_word_typed_as_whispers_joined_words_read_keeps_those_words_unchanged():
+    edited = apply_transcript_edit(
+        None, INITIALS_REPORT, [PlacedWord("dog,"), PlacedWord("P.D.,"), PlacedWord("was")],
+        edited_at="t",
+    )
+
+    assert edited.changed_word_count == 0
+    assert edited.to_dict()["words"] == [
+        {"text": "dog,", "start": 0.2, "end": 0.5, "changed": False},
+        {"text": "P", "start": 0.6, "end": 0.8, "changed": False},
+        {"text": ".D.,", "start": 0.8, "end": 1.2, "changed": False, "joins_previous": True},
+        {"text": "was", "start": 1.3, "end": 1.5, "changed": False},
+    ]
+    assert edited.to_dict()["whisper_words"][2] == {
+        "text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True,
+    }
+    assert edited.transcript_result().full_text == "dog, P.D., was"
+
+
+def test_an_edit_stored_before_joined_words_reads_and_stores_back_as_it_was():
+    stored = {
+        "schema": 1,
+        "edited_at": "2026-11-02T09:00:00Z",
+        "whisper_words": [
+            {"text": "P", "start": 0.6, "end": 0.8, "probability": 0.9},
+            {"text": ".D.,", "start": 0.8, "end": 1.2},
+        ],
+        "words": [
+            {"text": "P", "start": 0.6, "end": 0.8, "changed": False},
+            {"text": ".D.,", "start": 0.8, "end": 1.2, "changed": False},
+        ],
+        "consumed_by": None,
+    }
+
+    edited = EditedTranscript.from_dict(stored)
+
+    assert edited.to_dict() == stored
+    assert edited.transcript_result().full_text == "P .D.,"
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -375,6 +427,7 @@ def test_whisper_words_probabilities_read_back_and_an_older_edit_reads_without_t
         {"whisper_words": [{"text": "hi", "start": float("nan"), "end": 0.5}]},
         {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": 1.5}]},
         {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "probability": "high"}]},
+        {"whisper_words": [{"text": "hi", "start": 0, "end": 0.5, "joins_previous": 1}]},
         {"consumed_by": {"method_version": "1", "job_id": "abc"}},
     ],
 )

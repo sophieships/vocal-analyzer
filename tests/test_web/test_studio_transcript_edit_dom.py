@@ -172,6 +172,19 @@ def test_a_changed_word_shows_what_whisper_heard_and_restores_the_phrase(
     assert case["focused"] == "va-trow__time@1"
 
 
+def test_a_word_whisper_continued_reads_joined_in_the_row_the_open_row_and_whisper_heard(
+    observed: dict[str, Any],
+) -> None:
+    case = observed["joinedWords"]
+    assert case["rows"] == ["My P.D.,", "No words", "Moon."]
+    assert case["opened"] == "My P.D.,"
+    # Leaving the row as it opened saves nothing.
+    assert case["unchangedPuts"] == 0
+    assert case["editedRows"] == ["Your P.D.,", "No words", "Moon."]
+    assert case["heard"] == "Whisper heard: My P.D.,"
+    assert case["restored"] == [["My", "P.D.,", "Moon."]]
+
+
 def test_re_analyze_with_your_words_shows_while_the_analysis_used_other_words(
     observed: dict[str, Any],
 ) -> None:

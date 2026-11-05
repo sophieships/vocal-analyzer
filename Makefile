@@ -120,8 +120,9 @@ web-test: $(NODE_DEPS) $(GOLDEN_DEPS) ## Run the node test files (tests/test_web
 	node_modules/.bin/tsx --test tests/test_web/*.test.ts tests/test_web/*.test.mjs
 
 .PHONY: check-contracts
-check-contracts: $(NODE_DEPS) ## Verify the generated application validators and types match schema.json
+check-contracts: $(NODE_DEPS) ## Verify the generated application validators, types and acoustic constants match their sources
 	node web/app/application/generate.mjs --check
+	uv run python scripts/generate_acoustics_ts.py --check
 
 .PHONY: web-e2e-install
 web-e2e-install: ## Install the Playwright browsers that web-e2e uses
@@ -305,6 +306,10 @@ bench-corridor: bench-compare ## Run sustained-vowel with the formant-ceiling se
 .PHONY: bench-repeatability
 bench-repeatability: ## Measure headline-metric spread across re-encodes of the public corpus (takes minutes)
 	uv run python -m benchmarks.repeatability --output benchmarks/.artifacts/repeatability.json $(REPEATABILITY_ARGS)
+
+.PHONY: bench-neural-pitch
+bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
+	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
 
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance

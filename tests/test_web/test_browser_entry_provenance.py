@@ -18,6 +18,8 @@ RUNTIME = {
     "application_sha256": "c" * 64,
 }
 
+UNHASHED = {"input_sha256": None, "stored_sha256": None, "rerun_of": None, "runtime": RUNTIME}
+
 
 def _browser_entry():
     spec = importlib.util.spec_from_file_location(
@@ -173,6 +175,27 @@ def test_the_edit_entry_diffs_against_the_previous_edits_whisper_words():
     assert edited["consumed_by"] == previous["consumed_by"]
 
 
+def test_the_edit_entry_keeps_a_word_that_joins_the_word_before_it():
+    report = {
+        "transcript": {
+            "segments": [
+                {"text": "P", "start": 0.6, "end": 0.8},
+                {"text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True},
+            ]
+        }
+    }
+
+    edited = _edit(previous=None, result=report, words=[{"text": "P.D.,"}])
+
+    assert edited["whisper_words"][1] == {
+        "text": ".D.,", "start": 0.8, "end": 1.2, "joins_previous": True,
+    }
+    assert edited["words"] == [
+        {"text": "P", "start": 0.6, "end": 0.8, "changed": False},
+        {"text": ".D.,", "start": 0.8, "end": 1.2, "changed": False, "joins_previous": True},
+    ]
+
+
 def test_the_edit_entry_keeps_whispers_probabilities():
     report = {
         "transcript": {
@@ -203,3 +226,22 @@ def test_a_refused_edit_answers_with_the_routes_validation_error(result, words, 
     assert _edit(previous=None, result=result, words=words) == {
         "error": {"code": "validation_failed", "message": message}
     }
+
+
+def test_the_block_records_a_fixed_formant_ceiling_and_no_preprocessing(tmp_path, sine_200hz):
+    report = _analyze(
+        tmp_path, sine_200hz, settings={"max_formant_hz": 5000, "preprocess": False},
+        provenance=UNHASHED,
+    )
+
+    settings = report["provenance"]["analysis_settings"]
+    assert (settings["max_formant_hz"], settings["preprocess"]) == (5000, False)
+    assert report["analysis_settings"] == settings
+    assert report["analysis"]["formants"]["whole_recording"]["formant_ceiling_hz"] == 5000.0
+
+
+def test_the_block_records_the_default_ceiling_choice_and_preprocessing(tmp_path, sine_200hz):
+    report = _analyze(tmp_path, sine_200hz, provenance=UNHASHED)
+    settings = report["provenance"]["analysis_settings"]
+
+    assert (settings["max_formant_hz"], settings["preprocess"]) == (None, True)

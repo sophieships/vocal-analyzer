@@ -13,6 +13,8 @@ export interface PackageControlsOptions {
   /** False when the section around the controls already names the package, so they have no heading. */
   heading?: boolean;
   installer?: PackageInstaller;
+  /** Removes the package; without it the installer removes it. */
+  remove?: () => Promise<void>;
   /** Called after an install or removal succeeds. */
   onChange?: () => void;
 }
@@ -95,7 +97,7 @@ export function createPackageControls(options: PackageControlsOptions): { elemen
   cancel.addEventListener('click', () => controller?.abort());
   remove.addEventListener('click', () => {
     remove.disabled = true;
-    void installer.remove(options.id).then(refresh).then(() => options.onChange?.())
+    void (options.remove ?? (() => installer.remove(options.id)))().then(refresh).then(() => options.onChange?.())
       .catch(error => { status.textContent = error instanceof PackageInUseError ? packageInUseText() : errorMessage(error); }).finally(() => { remove.disabled = false; });
   });
   const ready = refresh().catch(error => { status.textContent = errorMessage(error); });

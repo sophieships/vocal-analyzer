@@ -7,6 +7,7 @@ import '../web_golden/worker-url.mjs';
 import { createDeviceOperations, type RuntimeRelease } from '../../web/app/application/device';
 import { recordingFile } from '../../web/app/application/wav';
 import type { PackageInstaller } from '../../web/app/packages/installer';
+import type { BrowserSpeakerInference } from '../../web/app/inference/speaker';
 import type { TakeRecovery } from '../../web/app/application/take-recovery';
 import { context, storage } from './take-context-fixture';
 
@@ -21,7 +22,7 @@ test('an interrupted Practice take whose log never got its job id and an interru
   const { store, app } = await storage(t);
   installApplication(app);
   installDevice(createDeviceOperations({
-    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {},
+    store, packages: {} as PackageInstaller, release: {} as RuntimeRelease, watchRuntimeDownload: () => () => {}, downloadRuntime: async () => {}, speaker: {} as BrowserSpeakerInference,
     locks: null, now: () => Date.now() + 11 * 60_000,
   }));
   // Practice logs the take, the worker holds its recording under the take's record id, and the

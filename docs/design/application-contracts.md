@@ -25,6 +25,18 @@ and rerunning its analysis use the same operations.
 The HTTP server exposes no active-job cancellation endpoint; capabilities report
 `cancel: false`, and `cancelJob` rejects with `CAPABILITY_UNSUPPORTED`.
 
+`getCapabilities` reports each runtime's duration limits in seconds, `null` meaning
+none: `analysisMaxSeconds` for an upload and `liveMaxSeconds` for a live take. The
+browser reports 120 for both (`ANALYSIS_MAX_SECONDS` in `application/audio-length.ts`,
+from the iPhone memory measurement in #581). The installed app reports no analysis
+limit and the realtime session's `DEFAULT_MAX_SESSION_DURATION_S` (600) as its live
+limit, which `scripts/dump_browser_catalog.py` writes into `catalog.json`
+(`installed_limits`) for the HTTP adapter. Uploads in both builds ask before cutting a
+recording to the limit the refusal reports (`startAnalysisWithinCap`), and the live
+capture (`realtime-client.ts`) ends a take at `liveMaxSeconds` with the same message in
+both builds; each adapter also enforces its own limit. The user guide's comparison table
+(`docs/user/en/index.md`) lists both limits per build.
+
 ## Canonical sources and generation
 
 `scripts/dump_application_contracts.py` exports JSON Schema from the Python
@@ -45,6 +57,7 @@ model or wire envelope:
 VOCAL_ANALYZER_DATA_DIR=/tmp/va-contract-data \
 VOCAL_ANALYZER_CONFIG_DIR=/tmp/va-contract-config \
 uv run python scripts/dump_application_contracts.py
+uv run python scripts/generate_acoustics_ts.py
 npm run contracts:generate
 make check-contracts
 npm run contracts:test
@@ -54,8 +67,11 @@ uv run pytest -q tests/test_web/test_application_contracts.py tests/test_web/tes
 The Python contract test checks that the committed schema matches the exporter and
 runs the TypeScript adapter against real FastAPI responses produced with the test
 suite's mocked analysis pipeline.
-`make check-contracts` (`generate.mjs --check`, also run in CI) fails when the
-committed declarations or validators differ from what `schema.json` generates.
+`make check-contracts` (also run in CI) fails when the committed declarations or
+validators differ from what `schema.json` generates (`generate.mjs --check`), or when
+`web/app/application/acoustics.generated.ts` differs from the constants in
+`models/acoustics.py` (`scripts/generate_acoustics_ts.py --check`). TypeScript imports
+those constants from that module and holds no copy of its own (ADR 0005).
 JSON-shaped metadata bags retain `unknown` values; scientific fields, event variants
 and operations have explicit generated types. Unknown worker variants or versions fail before dispatch.
 

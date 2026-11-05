@@ -19,10 +19,14 @@ npm run contracts:test
 node --test tests/test_web/pages-release.test.mjs
 VITE_APPLICATION_MODE=browser npm run build
 VOCAL_ANALYZER_DATA_DIR=/tmp/vocal-pages-data VOCAL_ANALYZER_CONFIG_DIR=/tmp/vocal-pages-config make docs-browser DOCS_OUTPUT=/tmp/vocal-pages-docs
+curl --fail --location -o /tmp/voxceleb_resnet34_LM.onnx \
+  https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM/resolve/f0c48c298fd835726c27956a5d617bad7115627e/voxceleb_resnet34_LM.onnx
+uv run python web/app/inference/speaker-package.py /tmp/voxceleb_resnet34_LM.onnx /tmp/vocal-speaker-package
 node web/deploy/assemble.mjs \
   --app-dir src/vocal_analyzer/web/build \
   --runtime-dir /tmp/vocal-wasm-build/distribution \
   --docs-dir /tmp/vocal-pages-docs \
+  --speaker-package-dir /tmp/vocal-speaker-package \
   --output /tmp/vocal-pages-release \
   --previous-release /tmp/vocal-live-release
 node web/deploy/check.mjs --dir /tmp/vocal-pages-release
@@ -41,8 +45,18 @@ writes it to a new directory:
 node web/deploy/check.mjs --url "$LIVE_ORIGIN" --save /tmp/vocal-live-release
 ```
 
+`--speaker-package-dir` names the speaker-similarity model package that
+`speaker-package.py` builds from the pinned model ([WeSpeaker](../neural/wespeaker.md#browser-package)).
+Assembly checks every file of the package against its manifest and refuses a file the
+manifest does not list. It publishes the package unchanged under
+`/models/<manifest-sha256>/` and names it in `/release.json` as `speakerPackage`: its
+`packageId`, `manifestUrl`, `manifestSha256` and `downloadBytes`, the sum of its asset
+sizes. With `--previous-release`, a speaker package of the live release that this release
+replaces stays published, as its runtime does. Without the option the release has no
+speaker package.
+
 `--revoke <shell version>` withdraws a broken release; see
-[Revoke a broken release](#revoke-a-broken-release).
+[Revoke a broken release](browser-release-revocation.md).
 
 The output directory must be new. `make docs-browser` renders the help pages with the
 canonical reference bands and leaves out the pages marked `versions: installed`, so the
@@ -119,10 +133,11 @@ from `release.json`, so both are reachable before and during the runtime downloa
 Preserve all parts, licenses, notices, manifest, and build materials for every
 publicly distributed runtime release.
 
-Optional model packages need their own measured immutable assets and installer
-contracts. The current release has a same-origin network policy. A package larger
-than the Pages cap must have a tested chunk installer or an explicitly configured
-static origin. For an external static R2 origin, set an exact allowed origin in CSP,
+The speaker package's model is larger than one asset may be, so `speaker-package.py`
+splits it into 24 MiB parts that the package installer verifies and joins. Its licence and
+notice texts are `.txt` assets of the package, and the sources page links them. The
+current release has a same-origin network policy. Another package larger than the Pages
+cap must use the same parts or an explicitly configured static origin. For an external static R2 origin, set an exact allowed origin in CSP,
 configure CORS for the app origins and required range headers, and verify CORP and
 cache headers using real installer traffic before publishing that package. The core
 source-archive splitting mechanism does not implement model reassembly.
@@ -136,7 +151,10 @@ WASM compilation (`wasm-unsafe-eval`) but not JavaScript evaluation; workers may
 same-origin and blob URLs. Only the Pyodide worker scripts, which Vite emits under
 `/assets/pyodide-worker/`, get a separate policy that also allows `unsafe-eval` and
 blob: module scripts: `runtime.ts` imports the verified Pyodide loader from blob: URLs,
-and the pinned Emscripten glue evaluates generated JavaScript. A worker takes its policy
+and the pinned Emscripten glue evaluates generated JavaScript. The speaker worker, which Vite
+emits under `/assets/speaker-worker/`, gets a policy that allows blob: module scripts and
+WebAssembly but not `unsafe-eval`: ONNX Runtime imports the speaker package's verified
+runtime module from a blob: URL. A worker takes its policy
 from its own response, so `_headers` removes the page policy for those scripts
 (`! Content-Security-Policy`) before setting theirs; otherwise Pages appends the second
 value and the browser enforces both. `connect-src 'self'` restricts network destinations.
@@ -152,7 +170,7 @@ local file APIs. `tests/e2e/network-audit.spec.mjs` checks that upload, a Practi
 backup export and reload make only same-origin GET requests for release files.
 
 Entry pages, release inventories, and the root package service worker revalidate over HTTP. Fingerprinted
-Vite assets, the runtime directory, and source parts have one-year immutable caching.
+Vite assets, the runtime directory, model packages, and source parts have one-year immutable caching.
 Unfingerprinted public helper scripts retain Pages' normal validation behavior.
 `_headers` targets static responses; introducing a Function would require reviewing
 its response headers separately. Header rules avoid duplicate Cache-Control values,
@@ -199,8 +217,8 @@ node web/deploy/check.mjs --url "$PREVIEW_ORIGIN"
 ```
 
 The origin checker downloads all published assets, verifies hashes and reconstructed
-source, and asserts HTTPS, MIME, isolation, cache, and CSP headers, the Pyodide worker
-policy, and 404 responses for unknown paths. Cloudflare Access
+source, and asserts HTTPS, MIME, isolation, cache, and CSP headers, the Pyodide and speaker
+worker policies, and 404 responses for unknown paths. Cloudflare Access
 must be configured to admit the smoke browser and asset verifier if the preview is
 protected. This command does not log into Access. Repeat it against the final hostname
 after promotion. Pages can normalize `.html` paths; both the source page and its
@@ -278,46 +296,3 @@ backup in an isolated profile before rollback. If the schema is incompatible, sh
 a forward fix or provide a validated export/import path. Record the deployment and
 release IDs selected for rollback, then repeat fresh-load, saved-session, offline,
 report, microphone, and request-audit checks.
-
-## Revoke a broken release
-
-An installed application updates when its page code registers the new service worker.
-If a deployed release's page fails before it does that (for example, a startup error
-in the application bundle), its installed worker keeps serving the broken shell from
-cache, and deploying a fixed release does not reach those visitors. Revoke the broken
-release in that case. A release whose page still loads does not need revocation: the
-next release installs and activates when its tabs close.
-
-Revocation does not depend on the broken page code. On each navigation to `/` or
-`/index.html`, an installed worker fetches `/revoked-releases.json`; if the list contains its own shell version, it
-unregisters and reloads its pages, which then load the deployed release from the
-network. A visitor who is offline keeps the broken release until they next open the
-application online.
-
-1. Find the broken release's shell version, the `version` field of its
-   `shell-manifest.json`. While it is live:
-
-   ```sh
-   curl --fail --silent "$LIVE_ORIGIN/shell-manifest.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version'
-   ```
-
-   Otherwise read `shell-manifest.json` in its retained release package.
-2. Build the fixed release. Run the Pages workflow with `live_origin` set as usual and
-   `revoke_shell_versions` set to that version (separate several with spaces). By hand,
-   add `--revoke <shell version>` to the `assemble.mjs` command above, together with
-   `--previous-release`. Assembly rejects a value that is not a 64-character hex SHA-256.
-3. Check that the package lists it:
-
-   ```sh
-   cat /tmp/vocal-pages-release/revoked-releases.json
-   ```
-
-4. Deploy and verify the package as in [Preview, smoke, and production](#preview-smoke-and-production),
-   then confirm the deployed list with
-   `curl --fail "$ORIGIN/revoked-releases.json"`.
-5. In a browser profile that still has the broken release installed, open the application
-   online. The page reloads once and shows the new release: `/release.json` in that tab
-   reports the new `releaseId`.
-
-The list is carried into every later release assembled with `--previous-release`, so a
-revocation stays in effect.

@@ -53,6 +53,31 @@ def test_changes_the_parity_matrix_does_not_read_skip_browser_runtime(path: str)
     assert not needs_browser_runtime([path])
 
 
+# ADR 0007's application-boundary parity cases (test_runtime_parity_cases.py and
+# runtime-parity-cases.test.ts) run in the full suite, so the shell and storage owners of
+# both builds select it. The browser-runtime matrix reads none of these files.
+@pytest.mark.parametrize(
+    "path",
+    [
+        "src/vocal_analyzer/web/sessions_api.py",
+        "src/vocal_analyzer/web/results_view.py",
+        "src/vocal_analyzer/web/session_embedding_sidecar.py",
+        "src/vocal_analyzer/web/analysis_runtime.py",
+        "src/vocal_analyzer/storage/jobs.py",
+        "src/vocal_analyzer/storage/session_embeddings.py",
+        "web/app/application/browser.ts",
+        "web/app/application/browser-bootstrap.ts",
+        "web/app/storage/database.ts",
+        "web/app/inference/speaker-analysis.ts",
+        "web/app/inference/speaker-history.ts",
+        "tests/fixtures/web/runtime-parity-cases.json",
+    ],
+)
+def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
+    assert needs_full_suite([path])
+    assert not needs_browser_runtime([path])
+
+
 def test_practice_docs_only_skips_browser_runtime() -> None:
     assert not needs_browser_runtime(["docs/user/en/practice.md"])
 

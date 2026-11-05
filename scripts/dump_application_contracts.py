@@ -289,17 +289,22 @@ def build_schema() -> dict:
     )
     # models/edited_transcript.py: the person's words, timed against Whisper's.
     word = {"text": string, "start": number, "end": number}
+    joins = {"joins_previous": boolean}
     definitions["EditedTranscript"] = obj(
         {
             "schema": {"const": 1},
             "edited_at": string,
             "whisper_words": array(
                 obj(
-                    {**word, "probability": {"type": "number", "minimum": 0, "maximum": 1}},
+                    {
+                        **word,
+                        "probability": {"type": "number", "minimum": 0, "maximum": 1},
+                        **joins,
+                    },
                     list(word),
                 )
             ),
-            "words": array(obj({**word, "changed": boolean})),
+            "words": array(obj({**word, "changed": boolean, **joins}, [*word, "changed"])),
             "consumed_by": nullable(
                 obj({"method_version": string, "job_id": string, "at": string})
             ),
@@ -417,6 +422,7 @@ def build_schema() -> dict:
                 "Preferences",
                 "PreferencesPatch",
                 "AnalysisReport",
+                "Transcript",
                 "RealtimeConfig",
                 "RealtimeStart",
                 "RealtimePacket",

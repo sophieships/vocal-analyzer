@@ -74,6 +74,13 @@ _DOM_SCENARIOS = {
     # The installed app lists one enrolled reference; the user enrolls another
     # and deletes the first.
     "references": {"capabilities": _MLX, "references": ["voice"], "drive_references": True},
+    # The same in the browser version.
+    "browser_references": {
+        "environment": "browser",
+        "capabilities": _TRANSCRIPTION_NONE,
+        "references": ["voice"],
+        "drive_references": True,
+    },
     # mlx not installed, but the saved backend (auto) still resolves.
     "mlx_missing_saved_auto": {"capabilities": _MLX},
     # the saved backend itself is the unavailable one.
@@ -306,11 +313,19 @@ def test_browser_settings_hides_native_controls(settings_page: dict[str, dict]) 
     assert settings_page["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
 
 
+@pytest.mark.parametrize("scenario", ["references", "browser_references"])
 def test_settings_enrolls_and_deletes_speaker_references(
-    settings_page: dict[str, dict],
+    settings_page: dict[str, dict], scenario: str
 ) -> None:
-    rendered = settings_page["references"]["references"]
+    rendered = settings_page[scenario]["references"]
     assert rendered["listed"] == ["voice"]
+    # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
+    assert rendered["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
+    assert rendered["afterChoice"] == {
+        "pickerOpened": 1,
+        "chosenName": "alto.wav",
+        "nameBesideButton": "alto.wav",
+    }
     assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
     assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
     assert rendered["calls"] == [
@@ -320,12 +335,6 @@ def test_settings_enrolls_and_deletes_speaker_references(
         ["delete", "voice"],
         ["list"],
     ]
-
-
-def test_browser_settings_does_not_ask_for_speaker_references(
-    settings_page: dict[str, dict],
-) -> None:
-    assert settings_page["browser"]["deviceLog"]["referenceCalls"] == []
 
 
 def test_word_gated_is_offered_only_with_a_transcription_backend(

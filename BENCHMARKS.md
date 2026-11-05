@@ -23,6 +23,7 @@ Contents: [Layout](#layout) · [Suites](#suites) · [Commands](#commands) ·
   `history.py`, `baseline_audit.py` (`make bench-audit`), `baseline_delta.py`.
 - `repeatability.py`: headline-metric spread across re-encodes of the public corpus, the evidence
   for [the band-edge tolerance](docs/design/band-edge-tolerance.md) (`make bench-repeatability`).
+- `neural_pitch.py`: SwiftF0 pitch candidate ([benchmarks/NEURAL_PITCH.md](benchmarks/NEURAL_PITCH.md)).
 - `corridor_survey.py`: per-WAV formant-ceiling selection survey (see [Corridor Legs](#corridor-legs)).
 - `perf/`: speed and memory harness. `validation/`: external acoustic anchors and comparators
   (PTDB-TUG, SpAA-LAB, synthetic formants, PVQD, openSMILE exports). `perception/`: PVQD CAPE-V

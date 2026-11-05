@@ -3,23 +3,26 @@
 The installed app and the browser version store one shape (``schema`` 1). ``whisper_words``
 keeps the words Whisper gave, for "Show original", each with Whisper's ``probability`` (0..1)
 when the report it came from stored one; ``words`` holds the person's words, each timed by
-``time_edited_words`` and without a probability; ``consumed_by`` names the re-analysis that
+``time_edited_words`` and without a probability. A word of either list with ``joins_previous``
+continues the word before it, as Whisper wrote it ("P" then ".D.,"); the person reads and types
+the two as one word, "P.D.,". ``consumed_by`` names the re-analysis that
 ran with the words, or is null. Edits are newer than that analysis when ``edited_at`` is later
 than ``consumed_by.at``.
 
 The timing rule: a word the person left as Whisper wrote it keeps Whisper's start and end and
-``changed`` false. A run of changed words (replaced, inserted or deleted, found by a word-level
-diff of the texts) takes the time span of the Whisper words it replaces, and its words share
-that span in proportion to their character counts, with ``changed`` true. A run that replaces
-no Whisper word (an insertion) is placed by the words' hints (``PlacedWord``): consecutive words
-with the same hint share that span by character count, a word without a hint joining the group
-before it (or the first group), and each span is clamped to the gap between the Whisper words
-on either side of the insertion. An insertion with no hints takes a zero-length span at the end
-of the word before it, or at the start of the first word when it opens the recording. Words
-the diff matches ignore their hints for timing. When every word has a hint (the reading sends its
-row's span on each), the diff pairs a word only with a Whisper word in that row's reach, from the
-middle of the gap before the row to the middle of the gap after it, so a phrase said several
-times keeps each saying's times. Forced alignment (#1236) will replace this rule.
+``changed`` false, and a word they left as Whisper's joined words read keeps those words. A run
+of changed words (replaced, inserted or deleted, found by a word-level diff of the texts) takes
+the time span of the Whisper words it replaces, and its words share that span in proportion to
+their character counts, with ``changed`` true. A run that replaces no Whisper word (an
+insertion) is placed by the words' hints (``PlacedWord``): consecutive words with the same hint
+share that span by character count, a word without a hint joining the group before it (or the
+first group), and each span is clamped to the gap between the Whisper words on either side of
+the insertion. An insertion with no hints takes a zero-length span at the end of the word before
+it, or at the start of the first word when it opens the recording. Words the diff matches ignore
+their hints for timing. When every word has a hint (the reading sends its row's span on each),
+the diff pairs a word only with a Whisper word in that row's reach, from the middle of the gap
+before the row to the middle of the gap after it, so a phrase said several times keeps each
+saying's times. Forced alignment (#1236) will replace this rule.
 
 A save (``apply_transcript_edit``) times the person's words against the Whisper words of the
 recording's stored edit, or else of its report (the client never sends them), and keeps the
@@ -42,6 +45,7 @@ from vocal_analyzer.models.transcription import (
     TranscriptResult,
     TranscriptSegment,
     WordProbability,
+    joined_text,
 )
 
 EDITED_TRANSCRIPT_SCHEMA: Literal[1] = 1
@@ -62,9 +66,11 @@ class TimedWord:
 
 @dataclass(frozen=True)
 class WhisperTimedWord(TimedWord):
-    """One word Whisper gave; ``probability`` is Whisper's, or None when the report had none."""
+    """One word Whisper gave; ``probability`` is Whisper's, or None when the report had none,
+    and ``joins_previous`` is the report's (``TranscriptSegment``)."""
 
     probability: WordProbability | None = None
+    joins_previous: bool = False
 
 
 @dataclass(frozen=True)
@@ -83,9 +89,18 @@ class PlacedWord:
 
 @dataclass(frozen=True)
 class EditedWord(TimedWord):
-    """One of the person's words; ``changed`` is true when Whisper did not write it there."""
+    """One of the person's words; ``changed`` is true when Whisper did not write it there, and
+    ``joins_previous`` when it is a Whisper word kept as written that joins the word before it."""
 
     changed: bool
+    joins_previous: bool = False
+
+
+@dataclass(frozen=True)
+class _Written(TimedWord):
+    """A word as the person reads and types it: one Whisper word and the words that join it."""
+
+    parts: tuple[WhisperTimedWord, ...]
 
 
 @dataclass(frozen=True)
@@ -119,9 +134,13 @@ class EditedTranscript:
 
     def transcript_result(self) -> TranscriptResult:
         """The person's words as the transcript an analysis takes in place of Whisper's."""
+        segments = [
+            TranscriptSegment(word.text, word.start, word.end, joins_previous=word.joins_previous)
+            for word in self.words
+        ]
         return TranscriptResult(
-            full_text=" ".join(word.text for word in self.words),
-            segments=[TranscriptSegment(word.text, word.start, word.end) for word in self.words],
+            full_text=joined_text(segments),
+            segments=segments,
             model_name=EDITED_MODEL_NAME,
             vowel_formants=[],
         )
@@ -131,7 +150,7 @@ class EditedTranscript:
             "schema": self.schema,
             "edited_at": self.edited_at,
             "whisper_words": [_whisper_dict(word) for word in self.whisper_words],
-            "words": [{**_timed_dict(word), "changed": word.changed} for word in self.words],
+            "words": [_edited_dict(word) for word in self.words],
             "consumed_by": None
             if self.consumed_by is None
             else {
@@ -160,7 +179,9 @@ class EditedTranscript:
             if not isinstance(item.get("changed"), bool):
                 raise ValueError("edited transcript words need a boolean changed")
             word = _timed(item, "words")
-            words.append(EditedWord(word.text, word.start, word.end, item["changed"]))
+            words.append(
+                EditedWord(word.text, word.start, word.end, item["changed"], _joins(item, "words"))
+            )
         return cls(
             edited_at=_text(data.get("edited_at"), "edited_at"),
             whisper_words=tuple(
@@ -172,12 +193,13 @@ class EditedTranscript:
 
 
 def time_edited_words(
-    whisper_words: Sequence[TimedWord], typed: Sequence[str | PlacedWord]
+    whisper_words: Sequence[WhisperTimedWord], typed: Sequence[str | PlacedWord]
 ) -> tuple[EditedWord, ...]:
     """Time the person's words ``typed`` against ``whisper_words`` (the module's rule); a plain
     string is a word without a hint.
 
-    Whisper's texts are compared without their surrounding whitespace. Raises ``ValueError``
+    Whisper's texts are compared without their surrounding whitespace, a word and the words
+    that join it as one text. Raises ``ValueError``
     when a text is empty or holds whitespace, since each text is one word, or when a hint is
     not a pair of finite seconds with start <= end.
     """
@@ -188,20 +210,39 @@ def time_edited_words(
         if not _valid_hint(word):
             raise ValueError("a word's start and end must both be finite seconds, start <= end")
     texts = [word.text for word in placed]
-    matcher = SequenceMatcher(None, *_diff_keys(whisper_words, placed), autojunk=False)
+    written = _written(whisper_words)
+    matcher = SequenceMatcher(None, *_diff_keys(written, placed), autojunk=False)
     timed: list[EditedWord] = []
     for tag, i1, i2, j1, j2 in matcher.get_opcodes():
         if tag == "equal":
             timed.extend(
-                EditedWord(text, word.start, word.end, False)
-                for text, word in zip(texts[j1:j2], whisper_words[i1:i2], strict=True)
+                EditedWord(part.text.strip(), part.start, part.end, False, k > 0)
+                for word in written[i1:i2]
+                for k, part in enumerate(word.parts)
             )
         elif i2 == i1 and any(word.hint for word in placed[j1:j2]):
-            timed.extend(_placed(placed[j1:j2], _gap(whisper_words, i1)))
+            timed.extend(_placed(placed[j1:j2], _gap(written, i1)))
         elif j2 > j1:
-            start, end = _replaced_span(whisper_words, i1, i2)
+            start, end = _replaced_span(written, i1, i2)
             timed.extend(_spread(texts[j1:j2], start, end))
     return tuple(timed)
+
+
+def _written(whisper_words: Sequence[WhisperTimedWord]) -> list[_Written]:
+    """Whisper's words as the person reads them: each word with the words that join it."""
+    groups: list[list[WhisperTimedWord]] = []
+    for word in whisper_words:
+        if word.joins_previous and groups:
+            groups[-1].append(word)
+        else:
+            groups.append([word])
+    return [
+        _Written(
+            "".join(part.text.strip() for part in parts), parts[0].start, parts[-1].end,
+            tuple(parts),
+        )
+        for parts in groups
+    ]
 
 
 def _diff_keys(
@@ -253,7 +294,8 @@ def utc_now() -> str:
 
 def report_words(result: Mapping[str, Any] | None) -> tuple[WhisperTimedWord, ...]:
     """The words a report carries: its transcript's, or its timeline's aligned words, each
-    with the ``probability`` the report stored for it (a timeline word has none).
+    with the ``probability`` and ``joins_previous`` the report stored for it (a timeline word
+    has neither).
 
     The same choice as the reading's rows (``web/app/studio/transcript-rows-logic.ts``).
     """
@@ -263,7 +305,11 @@ def report_words(result: Mapping[str, Any] | None) -> tuple[WhisperTimedWord, ..
     )
     return tuple(
         WhisperTimedWord(
-            word["text"], float(word["start"]), float(word["end"]), _probability(word)
+            word["text"],
+            float(word["start"]),
+            float(word["end"]),
+            _probability(word),
+            word.get("joins_previous") is True,
         )
         for word in words
         if isinstance(word, dict)
@@ -374,7 +420,24 @@ def _whisper_dict(word: WhisperTimedWord) -> dict[str, Any]:
     data = _timed_dict(word)
     if word.probability is not None:
         data["probability"] = word.probability
+    if word.joins_previous:
+        data["joins_previous"] = True
     return data
+
+
+def _edited_dict(word: EditedWord) -> dict[str, Any]:
+    data = {**_timed_dict(word), "changed": word.changed}
+    if word.joins_previous:
+        data["joins_previous"] = True
+    return data
+
+
+def _joins(item: Mapping[str, Any], field: str) -> bool:
+    """A stored word's ``joins_previous``, false when absent."""
+    value = item.get("joins_previous", False)
+    if not isinstance(value, bool):
+        raise ValueError(f"edited transcript {field} joins_previous must be a boolean")
+    return value
 
 
 def _probability(item: Mapping[str, Any]) -> float | None:
@@ -389,7 +452,9 @@ def _whisper_word(item: Mapping[str, Any]) -> WhisperTimedWord:
     word = _timed(item, "whisper_words")
     if item.get("probability") is not None and _probability(item) is None:
         raise ValueError("edited transcript whisper_words probability must be a number in 0..1")
-    return WhisperTimedWord(word.text, word.start, word.end, _probability(item))
+    return WhisperTimedWord(
+        word.text, word.start, word.end, _probability(item), _joins(item, "whisper_words")
+    )
 
 
 def _text(value: object, field: str) -> str:

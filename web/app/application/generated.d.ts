@@ -129,9 +129,11 @@ export type AdaptivePitch = boolean | null;
 export type AlignmentBackend = ("transcript" | "mfa") | null;
 export type AlignmentLanguage = string | null;
 export type FormantMode = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz = number | null;
 export type OptimizeFormantCeiling = boolean | null;
 export type PitchCeiling = number | null;
 export type PitchFloor = number | null;
+export type Preprocess = boolean | null;
 export type SpeakerReference = string | null;
 /**
  * Where a metric should appear in a typical dashboard layout.
@@ -182,11 +184,14 @@ export type WaveformSamples = number[];
 export type WordSegments1 = WordSegment[];
 export type BackendName1 = string | null;
 export type FullText = string;
+export type Language1 = string | null;
+export type MethodVersion = string | null;
 export type ModelName1 = string;
 export type End3 = number;
 export type Start3 = number;
 export type NonSpeechSpans = NonSpeechSpan[];
 export type End4 = number;
+export type JoinsPrevious = boolean;
 export type Probability = number | null;
 export type Start4 = number;
 export type Text1 = string;
@@ -723,6 +728,7 @@ export type AlignmentLanguage1 = string | null;
 export type ChannelCount1 = number;
 export type EnabledMetrics1 = ("levels" | "pitch" | "rolling_pitch" | "sibilants" | "quality" | "resonance")[];
 export type FormantMode2 = ("whole" | "per_vowel" | "both") | null;
+export type MaxFormantHz1 = number | null;
 export type MinLevelDbfs1 = number;
 export type OptimizeFormantCeiling1 = boolean | null;
 export type PacketDurationS1 = number;
@@ -730,6 +736,7 @@ export type PitchCeiling2 = number | null;
 export type PitchCeilingHz1 = number;
 export type PitchFloor2 = number | null;
 export type PitchFloorHz1 = number;
+export type Preprocess1 = boolean | null;
 export type RollingWindowS1 = number;
 export type SampleRateHz1 = number;
 export type SpeakerReference1 = string | null;
@@ -1478,6 +1485,7 @@ export interface ApplicationContracts {
   SimilarityTrajectory?: SimilarityTrajectoryView;
   TakeContext?: TakeContextView1;
   Targets?: Targets2;
+  Transcript?: TranscriptResult;
   WorkerEvent?: WorkerEvent;
   WorkerRequest?: WorkerRequest;
 }
@@ -1892,10 +1900,12 @@ export interface AnalysisSettings {
   formant_mode?: FormantMode;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
+  max_formant_hz?: MaxFormantHz;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling;
   pitch_ceiling?: PitchCeiling;
   pitch_floor?: PitchFloor;
+  preprocess?: Preprocess;
   sibilant_method?: ("off" | "energy" | "word_gated") | null;
   speaker_reference?: SpeakerReference;
   speaker_similarity_method?: ("off" | "cosine") | null;
@@ -1987,10 +1997,20 @@ export interface TimelineData {
 }
 /**
  * Complete transcription result with optional per-segment formants.
+ *
+ * The one transcript shape every transcription backend produces: the installed app's
+ * faster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables
+ * until #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the
+ * backend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;
+ * ``language`` is the Whisper language code they were decoded in. ``backend_name`` is None
+ * for the person's edited words; ``language`` and ``method_version`` are None for those and
+ * for a transcript stored before 4 Nov 2026, and ``to_dict`` leaves them out then.
  */
 export interface TranscriptResult {
   backend_name?: BackendName1;
   full_text: FullText;
+  language?: Language1;
+  method_version?: MethodVersion;
   model_name: ModelName1;
   non_speech_spans?: NonSpeechSpans;
   segments: Segments;
@@ -2011,13 +2031,17 @@ export interface NonSpeechSpan {
  * language detection, etc.). ``probability`` is Whisper's confidence in
  * the word, 0..1, to the thousandth; it is None for a word Whisper did not
  * give (an aligner's or the person's) and for transcripts stored before
- * Whisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe
+ * Whisper's probability was kept, and ``to_dict`` leaves it out then. ``joins_previous`` is
+ * true for a word Whisper wrote without a leading space, so it continues the word before it
+ * ("P" then ".D.," reads "P.D.,"); ``to_dict`` writes it only when true, and a transcript
+ * stored before 4 Nov 2026 reads every word as a new one. The render-safe
  * counterpart used by the Canvas timeline lives in
  * ``vocal_analyzer.models.timeline.WordSegment`` and intentionally
  * stays narrower so the frontend payload shape is stable.
  */
 export interface TranscriptSegment {
   end: End4;
+  joins_previous?: JoinsPrevious;
   probability?: Probability;
   start: Start4;
   text: Text1;
@@ -2108,6 +2132,7 @@ export interface EditedTranscript {
   schema: 1;
   whisper_words: {
     end: number;
+    joins_previous?: boolean;
     probability?: number;
     start: number;
     text: string;
@@ -2115,6 +2140,7 @@ export interface EditedTranscript {
   words: {
     changed: boolean;
     end: number;
+    joins_previous?: boolean;
     start: number;
     text: string;
   }[];
@@ -2713,6 +2739,7 @@ export interface RealtimeConfig1 {
   formant_mode?: FormantMode2;
   goal_profile?:
     ("feminine_reference" | "masculine_reference" | "androgynous_reference" | "custom_tracking_only") | null;
+  max_formant_hz?: MaxFormantHz1;
   min_level_dbfs?: MinLevelDbfs1;
   model?: ("tiny" | "base" | "small" | "medium") | null;
   optimize_formant_ceiling?: OptimizeFormantCeiling1;
@@ -2721,6 +2748,7 @@ export interface RealtimeConfig1 {
   pitch_ceiling_hz?: PitchCeilingHz1;
   pitch_floor?: PitchFloor2;
   pitch_floor_hz?: PitchFloorHz1;
+  preprocess?: Preprocess1;
   profile?: string;
   rolling_window_s?: RollingWindowS1;
   sample_rate_hz?: SampleRateHz1;

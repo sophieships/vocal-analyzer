@@ -25,6 +25,14 @@ test('a save sends every row\'s words in order, the typed rows\' words in place 
   assert.deepEqual(transcriptBody(rows, new Map([[0, '']])), [{ text: 'Moon.', start: 60, end: 61 }]);
 });
 
+test('a word that joins the word before it follows it with no space, in the line and in a save', () => {
+  const words = [word('My', 0, 0.2), word('P', 0.3, 0.5), { ...word('.D.,', 0.5, 0.9), joins_previous: true }];
+  assert.equal(lineOf(words), 'My P.D.,');
+  assert.deepEqual(transcriptBody([{ start: 0, end: 0.9, words }], new Map()), [
+    { text: 'My', start: 0, end: 0.9 }, { text: 'P.D.,', start: 0, end: 0.9 },
+  ]);
+});
+
 test('Whisper\'s words in a row are the ones whose middle falls inside the row\'s span', () => {
   const whisper = [word('the', 0.9, 1.3), word('raindrops', 1.2, 1.6), word('air', 1.9, 2.5)];
   // Middles 1.1, 1.4 and 2.2 against 1.0–2.0.

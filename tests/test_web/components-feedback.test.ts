@@ -1,12 +1,11 @@
 // Render tests for the feedback components in web/app/components/: the Notice, the Undo bar,
-// the bottom sheet with its Confirm, action and Explain sheets, the Evidence tier, and the
+// the bottom sheet with its Confirm and Explain sheets, the Evidence tier, and the
 // length-cap Warning notice.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { evidence } from '../../web/app/application/catalog.json';
-import { openActionSheet } from '../../web/app/components/action-sheet';
 import { confirmSheet } from '../../web/app/components/confirm-sheet';
 import { openExplainSheet } from '../../web/app/components/explain-sheet';
 import { notice } from '../../web/app/components/notice';
@@ -124,35 +123,6 @@ test('Tab and Shift+Tab stay inside an open sheet', () => {
   press('Escape');
 });
 
-test('choosing an action sheet item closes the sheet, returns focus, then runs the item', () => {
-  const from = opener();
-  const chosen: string[] = [];
-  openActionSheet({ title: 'reading-week-3.wav', caption: 'Oct 15 · 0:03', opener: from, items: [
-    { label: 'Delete recording', icon: 'trash-2', onSelect: () => chosen.push(doc.activeElement === from ? 'focus back' : 'focus lost') },
-  ] });
-  const sheet = dialog()!;
-  assert.equal(sheet.querySelector('h2')!.textContent, 'reading-week-3.wav');
-  assert.equal(sheet.querySelector('.va-sheet__caption')!.textContent, 'Oct 15 · 0:03');
-  assert.equal(doc.activeElement!.textContent, 'Delete recording');
-  (doc.activeElement as HTMLElement).click();
-  assert.equal(dialog(), null);
-  assert.deepEqual(chosen, ['focus back']);
-});
-
-test('an unavailable action sheet item is disabled, says why, and runs nothing', () => {
-  const chosen: string[] = [];
-  openActionSheet({ title: 'reading-week-3.wav', opener: opener(), items: [
-    { label: 'Delete recording', icon: 'trash-2', unavailable: 'needs the server', onSelect: () => chosen.push('deleted') },
-  ] });
-  const item = dialog()!.querySelector<HTMLButtonElement>('.va-menu-item')!;
-  assert.equal(item.disabled, true);
-  assert.equal(item.textContent, 'Delete recordingneeds the server');
-  assert.equal(item.querySelector('.va-menu-item__note')!.textContent, 'needs the server');
-  item.click();
-  assert.deepEqual(chosen, []);
-  press('Escape');
-});
-
 test('the explain sheet keeps its order and lights the catalog tier of each metric', () => {
   const read = (key: string) => {
     openExplainSheet({
@@ -213,7 +183,7 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
   const host = doc.createElement('div');
   doc.body.replaceChildren(host);
   const ask = lengthCapAsk(node => host.append(node));
-  const first = ask('This recording is 2 min 30 s long.');
+  const first = ask('This recording is 2 min 30 s long.', 120);
   const shown = host.querySelector('.va-notice--warning')!;
   assert.equal(shown.querySelector('.va-notice__title')!.textContent, 'This recording is 2 min 30 s long.');
   assert.deepEqual(buttonsOf(shown), ['Analyze the first 2 minutes', 'Cancel']);
@@ -222,7 +192,9 @@ test('the length-cap notice offers to continue first, then Cancel, and leaves on
   assert.equal(await first, true);
   assert.equal(host.childElementCount, 0);
 
-  const second = ask('This recording is 3 min long.');
+  // The offer names the limit the refusal reported.
+  const second = ask('This recording is 3 min long.', 90);
+  assert.deepEqual(buttonsOf(host.querySelector('.va-notice--warning')!), ['Analyze the first 1 min 30 s', 'Cancel']);
   host.querySelectorAll('button')[1].click();
   assert.equal(await second, false);
   assert.equal(host.childElementCount, 0);

@@ -28,7 +28,7 @@ A backup file is the only copy of your data outside this browser.
 
 ## Back up
 
-Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was cancelled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it.
+Settings → **Storage and backup** → **Export backup** downloads one file, `vocal-analyzer-backup-` followed by the date and `.vab`. It holds every recording with its audio and results, your preferences and settings, and your practice records. A recording whose analysis failed, was cancelled or hadn't finished when you exported is in the backup too, and after a restore it is listed as a **Couldn't finish** row, ready to try again. It doesn't include the analysis runtime, which the app downloads again when it needs it, or the speaker model, which you install again in Settings.
 
 Export a backup regularly, and keep it somewhere other than this browser. The file contains recordings of your voice, so treat it as private. The backup is the only way to save data out of the browser version; there is no download for a single recording.
 
@@ -42,8 +42,9 @@ A restore adds the recordings, practice records and speaker references that aren
 
 ## Delete
 
-- **One recording or practice take:** **⋯** on its row in **Recordings**, then **Delete recording**. Deleting removes its analysis and audio.
+- **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
 - **The analysis runtime:** remove it under Settings → **Analysis runtime** to free space; the app downloads it again for your next analysis.
+- **The speaker model:** **Remove package** under Settings → **Analysis runtime** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
 - **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
 
 A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.

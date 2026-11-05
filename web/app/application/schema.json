@@ -572,6 +572,20 @@
             }
           ]
         },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Formant Hz"
+        },
         "model": {
           "anyOf": [
             {
@@ -626,6 +640,18 @@
           ],
           "default": null,
           "title": "Pitch Floor"
+        },
+        "preprocess": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preprocess"
         },
         "sibilant_method": {
           "anyOf": [
@@ -1132,6 +1158,9 @@
               "end": {
                 "type": "number"
               },
+              "joins_previous": {
+                "type": "boolean"
+              },
               "probability": {
                 "maximum": 1,
                 "minimum": 0,
@@ -1161,6 +1190,9 @@
               },
               "end": {
                 "type": "number"
+              },
+              "joins_previous": {
+                "type": "boolean"
               },
               "start": {
                 "type": "number"
@@ -4945,6 +4977,20 @@
             }
           ]
         },
+        "max_formant_hz": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 8000.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Formant Hz"
+        },
         "min_level_dbfs": {
           "default": -50.0,
           "title": "Min Level Dbfs",
@@ -5019,6 +5065,18 @@
           "default": 75.0,
           "title": "Pitch Floor Hz",
           "type": "number"
+        },
+        "preprocess": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Preprocess"
         },
         "profile": {
           "type": "string"
@@ -7309,7 +7367,7 @@
       "type": "object"
     },
     "Transcript": {
-      "description": "Complete transcription result with optional per-segment formants.",
+      "description": "Complete transcription result with optional per-segment formants.\n\nThe one transcript shape every transcription backend produces: the installed app's\nfaster-whisper and mlx, and the browser's whisper.cpp candidate, which no build enables\nuntil #1255 admits it. ``model_name``, ``backend_name`` and ``method_version`` (the\nbackend's entry in ``TRANSCRIPTION_METHOD_VERSIONS``) identify how the words were made;\n``language`` is the Whisper language code they were decoded in. ``backend_name`` is None\nfor the person's edited words; ``language`` and ``method_version`` are None for those and\nfor a transcript stored before 4 Nov 2026, and ``to_dict`` leaves them out then.",
       "properties": {
         "backend_name": {
           "anyOf": [
@@ -7326,6 +7384,30 @@
         "full_text": {
           "title": "Full Text",
           "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "method_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Method Version"
         },
         "model_name": {
           "title": "Model Name",
@@ -7382,11 +7464,16 @@
       "type": "object"
     },
     "TranscriptSegment": {
-      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
+      "description": "A single word or segment from the transcript with timing info.\n\nThis is the engine-level Whisper output. It is expected to grow\nover time as more Whisper metadata becomes useful (no_speech_prob,\nlanguage detection, etc.). ``probability`` is Whisper's confidence in\nthe word, 0..1, to the thousandth; it is None for a word Whisper did not\ngive (an aligner's or the person's) and for transcripts stored before\nWhisper's probability was kept, and ``to_dict`` leaves it out then. ``joins_previous`` is\ntrue for a word Whisper wrote without a leading space, so it continues the word before it\n(\"P\" then \".D.,\" reads \"P.D.,\"); ``to_dict`` writes it only when true, and a transcript\nstored before 4 Nov 2026 reads every word as a new one. The render-safe\ncounterpart used by the Canvas timeline lives in\n``vocal_analyzer.models.timeline.WordSegment`` and intentionally\nstays narrower so the frontend payload shape is stable.",
       "properties": {
         "end": {
           "title": "End",
           "type": "number"
+        },
+        "joins_previous": {
+          "default": false,
+          "title": "Joins Previous",
+          "type": "boolean"
         },
         "probability": {
           "anyOf": [
@@ -8757,6 +8844,9 @@
     },
     "Targets": {
       "$ref": "#/$defs/Targets"
+    },
+    "Transcript": {
+      "$ref": "#/$defs/Transcript"
     },
     "WorkerEvent": {
       "$ref": "#/$defs/WorkerEvent"

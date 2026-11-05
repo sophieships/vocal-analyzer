@@ -1,7 +1,8 @@
 /*
  * The reading's unit on screen (STUDIO.md, Reading items 1, 4 and 5; reading-unit-logic.ts holds the
  * numbers). From 640 px the transcript window, the timeline and the transport under it are sized
- * together to one window height. On a phone the timeline docks above the play bar while the
+ * together to one window height, and the transport is pinned to the window's foot while its place
+ * is below the edge. On a phone the timeline docks above the play bar while the
  * transcript is in the top half of the screen (brief answer 2), so the first screen keeps the
  * name, the headline and the three numbers; while it is docked the page follows playback in the
  * band between the header and the docked timeline (followBand).
@@ -41,9 +42,10 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
       parts.transcript.style.removeProperty('--transcript-cut');
       return;
     }
-    // The unit runs from the first section's top to the transport section's lower edge.
+    // The unit runs from the first section's top to the transport section's lower edge in its place
+    // under the timeline, wherever the pinned transport is drawn.
     const top = (showsTranscript ? parts.transcript : parts.timeline).getBoundingClientRect().top;
-    const bottom = parts.player.getBoundingClientRect().bottom;
+    const bottom = parts.timeline.getBoundingClientRect().bottom + parts.player.offsetHeight;
     const chrome = bottom - top - (showsTranscript ? rows.offsetHeight : 0) - parts.canvas.offsetHeight;
     const layout = unitLayout({ height: window.innerHeight, chrome, rowCount: showsTranscript ? rows.children.length : 0,
       rowsHeight: showsTranscript ? rows.scrollHeight : undefined });
@@ -64,6 +66,15 @@ export function bindReadingUnit(parts: UnitParts, renderer: TimelineRenderer) {
     ? new IntersectionObserver(entries => setDocked(entries[entries.length - 1].isIntersecting), { rootMargin: `-${HEADER_PX}px 0px -50% 0px` })
     : null;
   observer?.observe(parts.transcript);
+  // From 640 px the transport sticks 1 px past the window's foot while its place is below the edge
+  // (studio-player.css), so pinned it never shows whole and its lower edge is under the window's.
+  const pin = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(entries => {
+      const { boundingClientRect, rootBounds } = entries[entries.length - 1];
+      parts.player.toggleAttribute('data-pinned', rootBounds !== null && boundingClientRect.bottom > rootBounds.bottom);
+    }, { threshold: [0, 1] })
+    : null;
+  pin?.observe(parts.player);
 
   let pending = false;
   function refit() {

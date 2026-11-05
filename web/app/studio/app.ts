@@ -17,11 +17,12 @@ import {jobProgressText, readingSkeleton, studioNotices} from './studio-notices'
 import {createReportStandIn} from './report-stand-in';
 import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
-import {retryFailedJob} from '../upload-queue';
 import {studioIntake} from './file-intake';
 import type {AnalysisReport, Contracts} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
+import {erroredRetry} from './errored-retry';
+import {forgetTake} from '../practice-take-log';
 import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
@@ -73,6 +74,7 @@ const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => r
   put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
   reanalyze: () => void reanalyzeOpen(),
 });
+playback.transcript.editing.onRerun(shown => studio.hideReanalyze(shown));
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     playback.release();
@@ -161,12 +163,26 @@ async function rerunSession(sessionId: string, then?: (jobId: string) => void, t
 
     currentJobId = data.job_id;
     currentSessionId = null;
-    subscribeToJob(data.job_id, { generation: eventGeneration }, then);
+    subscribeToJob(data.job_id, { generation: eventGeneration }, then ?? openRerun);
   } catch (err) {
     notices.done();
     notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
     studio.setReanalyze(true);
   }
+}
+
+// Opens a recording in place of the URL's, with no new history entry.
+function openInPlace(sessionId: string) {
+  window.history.replaceState(null, '', '#recordings/' + sessionId);
+  applyRoute('recordings', sessionId); // replaceState fires no hashchange
+}
+
+// A finished re-analysis is a new recording that replaces the one it ran on (#1267). A person
+// who left Recordings meanwhile finds its row there.
+function openRerun(jobId: string) {
+  if (shownRoute !== 'recordings') return;
+  openInPlace(jobId);
+  studioLibrary.markOpen();
 }
 
 function closeSession() {
@@ -187,44 +203,13 @@ function closeSession() {
   }
 }
 
-// Try again on a failed job, through the shared retry path (upload-queue.ts).
-async function retryErroredJob(jobId: string, known = 'the recording') {
-  let outcome;
-  const name = studioLibrary.labelOf(jobId) || known;
-  try {
-    outcome = await retryFailedJob(jobId, () => runtimeAgreed(), () => {
-      studioLibrary.setErroredBusy(jobId, true);
-      notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable});
-    });
-  } catch (error) {
-    notices.done();
-    notices.problem('Couldn\'t try ' + name + ' again', errorMessage(error));
-    studioLibrary.setErroredBusy(jobId, false);
-    return;
-  }
-  if (outcome === 'busy' || outcome === 'declined') return;
-  studioLibrary.removeErrored(jobId);
-  if (outcome === 'done') {
-    notices.done();
-    void studioLibrary.refresh();
-    return;
-  }
-  eventGeneration += 1;
-  currentJobId = jobId;
-  currentSessionId = null;
-  subscribeToJob(jobId, { generation: eventGeneration });
-}
-
 if (studioLibrary) {
   studioLibrary.init({
     onSelect: (sessionId) => {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onOpenLatest: (sessionId) => {
-      window.history.replaceState(null, '', '#recordings/' + sessionId);
-      applyRoute('recordings', sessionId); // replaceState fires no hashchange
-    },
+    onOpenLatest: openInPlace,
     onDelete: (sessionIds) => void deletes.now(sessionIds),
     onReanalyze: (sessionId) => void rerunSession(sessionId),
     onRetry: (jobId) => retryErroredJob(jobId),
@@ -249,6 +234,14 @@ const intake = studioIntake({
   follow(jobId) { currentJobId = jobId; subscribeToJob(jobId, {generation: eventGeneration}); },
 });
 const {runtimeAgreed, open: triggerUpload} = intake;
+const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable,
+  follow(jobId) {
+    eventGeneration += 1;
+    currentJobId = jobId;
+    currentSessionId = null;
+    subscribeToJob(jobId, {generation: eventGeneration});
+  },
+});
 
 const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
 const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
@@ -266,7 +259,7 @@ const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
   rerun: (sessionId, then) => void rerunSession(sessionId, then),
 });
 const deletes = createSessionDeletes({
-  application, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
+  application, forgetTake, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
   isOpen: (sessionId) => currentSessionId === sessionId,
   compareInvolves: (sessionId) => compare.involves(sessionId), exitCompare: () => comparison.exit(),
 });

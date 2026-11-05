@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 
 from vocal_analyzer.engine.install_hints import TRANSCRIPTION_INSTALL_HINT
+from vocal_analyzer.engine.method_versions import TRANSCRIPTION_METHOD_VERSIONS
 from vocal_analyzer.engine.transcript_cleanup import (
     COMPRESSION_RATIO_THRESHOLD,
     LOGPROB_THRESHOLD,
@@ -32,7 +33,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
-from vocal_analyzer.models.transcription import TranscriptResult
+from vocal_analyzer.models.transcription import TranscriptResult, joined_text
 
 _DEFAULT_DEVICE = "cpu"
 _DEFAULT_COMPUTE_TYPE = "int8"
@@ -204,7 +205,7 @@ def transcribe_faster_whisper(
     # decoder work per step with no measurable transcript-quality gain
     # on this pipeline's fixtures.
     with cached.transcribe_lock:
-        segments_iter, _info = cached.model.transcribe(
+        segments_iter, info = cached.model.transcribe(
             str(audio_path),
             word_timestamps=True,
             beam_size=1,
@@ -215,13 +216,17 @@ def transcribe_faster_whisper(
             no_speech_threshold=NO_SPEECH_THRESHOLD,
         )
         segments = kept_words(
-            [_segment_from_payload(segment) for segment in segments_iter], language,
+            [_segment_from_payload(segment) for segment in segments_iter],
+            language,
+            info.language,
         )
 
     return TranscriptResult(
-        full_text=" ".join(segment.text for segment in segments),
+        full_text=joined_text(segments),
         segments=segments,
         model_name=model_name,
         vowel_formants=[],
         backend_name="faster-whisper",
+        language=language or info.language,
+        method_version=TRANSCRIPTION_METHOD_VERSIONS["faster-whisper"],
     )

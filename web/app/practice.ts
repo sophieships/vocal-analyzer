@@ -89,6 +89,7 @@ const run: TakeRun = {
   takePractice: {},
   endingFeedback: null,
   takeSegmentMachine: null,
+  takeExposure: null,
   takeGeneration: 0,
   sequenceControls: undefined,
   recapAudioArtifact: null,
@@ -97,7 +98,7 @@ const run: TakeRun = {
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
   setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
 const figures = createTakeFigures({ state, ui });
-const fading = createFeedbackFading({ state, ui, machine: () => run.takeSegmentMachine,
+const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
   showMode: (mode, locked) => ui.feedbackChip?.set(mode, locked) });
 const { applyFeedbackMode } = fading;

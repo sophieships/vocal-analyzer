@@ -1,6 +1,6 @@
 // Correcting the reading's words in the installed app (TRANSCRIPT-EDITING.md): a click on a word
 // opens its row with the caret in that word, Escape saves it, the changed word is underlined, and
-// "Re-analyze with your words" in the Transcript header asks the server to analyze with them. At
+// "Re-analyze with your words" in the Transcript header, which hides the head's Re-analyze, asks the server to analyze with them. At
 // desktop width the open row keeps its place and its words' size, Enter saves it and opens the
 // next row, and the transport stays on screen once the header gains its controls; a seek on the
 // timeline scrolls the window to the phrase there. On a touch phone "Edit" makes a tap place the caret, keeps the header with Done on
@@ -10,23 +10,12 @@
 // on the engine, so it runs in Chromium only, which also keeps the installed build to one.
 import { expect, test } from './fixtures.mjs';
 import { startInstalledApp } from './installed-app.mjs';
-import { SPEECH_REPORT, backupFile } from './seed.mjs';
+import { SPEECH_REPORT, backupFile, longSpeechReport } from './seed.mjs';
 
 const LINE = 'Author of The Danger Trail, Philip Steels, etc.';
 const FIXED = 'Author of The Danger Trail, Philip Steele, etc.';
 // Where "Steels," sits in LINE.
 const STEELS = [LINE.indexOf('Steels,'), LINE.indexOf('Steels,') + 'Steels,'.length];
-
-// SPEECH_REPORT's one phrase twelve times, 4 s apart: twelve rows, more than the window shows.
-function longReport() {
-  const report = structuredClone(SPEECH_REPORT);
-  const words = report.transcript.segments;
-  report.transcript.segments = Array.from({ length: 12 }, (_, n) => words.map(word => (
-    { ...word, start: word.start + 4 * n, end: word.end + 4 * n }))).flat();
-  report.transcript.full_text = report.transcript.segments.map(word => word.text).join(' ');
-  report.timeline.duration = 48;
-  return report;
-}
 
 let app;
 
@@ -37,7 +26,7 @@ test.beforeAll(async ({ browserName, request }) => {
   const take = (n, result) => ({ id: `take-${n}`, filename: `take-${n}.wav`, label: null,
     timestamp: `2026-10-0${n}T10:00:00.000Z`, has_audio: true, result });
   const restored = await request.post(`${app.origin}/api/v1/backup/restore`,
-    { multipart: { file: backupFile([take(1, SPEECH_REPORT), take(2, longReport())], { audio: true }) } });
+    { multipart: { file: backupFile([take(1, SPEECH_REPORT), take(2, longSpeechReport())], { audio: true }) } });
   expect(restored.status()).toBe(200);
 });
 
@@ -59,8 +48,10 @@ test('a word clicked and corrected is underlined, and Re-analyze with your words
   await expect(page.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
   await expect(page.locator('#transcript-card .va-caption')).toHaveText('1 phrase. You edited 1. Click a word to play from it or correct it.');
 
-  await expect(page.locator('#reanalyze-btn')).toHaveText('Re-analyze');
+  // One button per action: the head's Re-analyze goes while the header offers its own.
   const rerunButton = page.locator('#transcript-card').getByRole('button', { name: 'Re-analyze with your words' });
+  await expect(rerunButton).toBeVisible();
+  await expect(page.locator('#reanalyze-btn')).toBeHidden();
   await expect(rerunButton).toBeEnabled();
   const rerun = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/v1/sessions/take-1/jobs'));
   await rerunButton.click();
@@ -155,5 +146,10 @@ test.describe('on a touch phone', () => {
     await expect(card).not.toHaveAttribute('data-editing', '');
     await expect(row.locator('.va-trow__word.is-changed')).toHaveText(['Steele,']);
     await expect(card.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
+    // The pair at the end of the page keeps All measurements alone while the header offers Re-analyze.
+    await expect(card.getByRole('button', { name: 'Re-analyze with your words' })).toBeVisible();
+    const end = page.locator('#studio-end');
+    await expect(end.getByRole('button', { name: 'All measurements' })).toBeVisible();
+    await expect(end.getByRole('button', { name: 'Re-analyze' })).toBeHidden();
   });
 });

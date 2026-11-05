@@ -115,8 +115,13 @@ The browser build can run the same model as an optional installed package.
 `BrowserSpeakerInference` (`web/app/inference/speaker.ts`) runs the ONNX file
 in a dedicated ONNX Runtime Web 1.24.3 worker with the CPU/WASM provider and
 one thread, after the acoustic worker computes the shared features. The
-browser release does not ship this package, so the browser app reports
-speaker similarity as not available.
+browser release publishes the package under `/models/<manifest-sha256>/` and
+names it in `release.json` as `speakerPackage`
+([browser release](../deploy/browser-pages-release.md#assemble-a-release)).
+Settings → Analysis runtime installs and removes it with the shared package
+controls (`web/app/settings-device.ts`); removal goes through
+`BrowserSpeakerInference.remove`, which stops a running inference first.
+Until it is installed, a browser analysis records `model_not_installed`.
 
 Build the package from the pinned local model and `npm ci` dependencies:
 
@@ -126,8 +131,9 @@ uv run python web/app/inference/speaker-package.py /path/to/voxceleb_resnet34_LM
 
 The output directory must be empty. Files over 24 MiB are split into hashed
 parts for static hosting; logical-file metadata keeps the original size and
-SHA-256, and `readPackageFile` reconstructs and verifies the bytes. Publish the
-directory and pass its `manifest.json` URL to `PackageInstaller.install`. The
+SHA-256, and `readPackageFile` reconstructs and verifies the bytes. Release
+assembly publishes the directory (`--speaker-package-dir`); its `manifest.json`
+URL is what `PackageInstaller.install` takes. The
 package holds 26,530,309 bytes of model weights, 12,361,745 bytes of WASM and
 24,274 bytes of runtime module code, plus the model attribution
 (`WESPEAKER-MODEL-NOTICE.txt`), the CC BY 4.0 licence text the

@@ -1,7 +1,7 @@
 /*
  * The band-scale (DESIGN-COMPONENTS.md §4): a value against a band on a horizontal rail, in the
  * Inline, Standing and Hero sizes. Positions are canonical (Hz or ST); `format` only changes the
- * numbers shown, so a VTL cm display keeps the Hz axis (17500 / Hz makes cm run the other way).
+ * numbers shown, so a VTL cm display keeps the Hz axis (cm falls as Hz rises, so the axis would run the other way).
  * The status comes in as a reading from bandReading (web/app/band-status.ts).
  */
 import { el } from '../shared/dom-helpers';
@@ -76,7 +76,8 @@ export function bandScale(props: BandScaleProps): HTMLElement {
         props.explain ? el('span', { class: 'bs-title', children: [el('span', { class: 'bs-label', text: props.label }), props.explain] })
           : el('span', { class: 'bs-label', text: props.label }),
         el('span', { class: 'bs-value', text: value === null ? '—' : format(value) }),
-        overflow ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
+        // One status per scale: a pill that gives the distance to the band replaces the cue.
+        overflow && reading.state === 'none' ? el('span', { class: 'bs-overflow', text: overflowText(overflow) }) : null,
         value === null ? null : statusPill(reading),
         value !== null && props.lowConfidence ? chip({ text: 'Lower confidence' }) : null,
       ] }),

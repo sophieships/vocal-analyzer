@@ -162,6 +162,9 @@ docs = [
     "mistune>=3.0",
     "PyYAML>=6.0",
 ]
+# Benchmark-only candidate pitch tracker for benchmarks/neural_pitch.py (#1279). It needs the
+# `neural` extra for onnxruntime; it is not part of any install the product uses.
+pitch-bench = ["swift-f0==0.3.0"]
 
 [tool.coverage.run]
 source = ["vocal_analyzer", "benchmarks"]

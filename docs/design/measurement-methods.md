@@ -126,6 +126,25 @@ It is a stored field and has no method version: no measurement reads it, and tim
 and the words kept are unchanged. Transcripts stored earlier have no `probability`, and
 a word an aligner or the person gave has none.
 
+From 4 Nov 2026 a transcript word Whisper wrote without a leading space carries
+`joins_previous`: it continues the word before it, and the transcript's text joins the two
+with no space. It has no method version for the same reason: timings and the words kept are
+unchanged. In a language Whisper writes without spaces (Chinese, Japanese, Thai, Lao,
+Burmese, Cantonese) no word carries it. Transcripts stored earlier have no `joins_previous`.
+
+From 4 Nov 2026 a transcript also names how its words were made: `model_name`,
+`backend_name`, `method_version` (the backend's entry in
+`TRANSCRIPTION_METHOD_VERSIONS`, `engine/method_versions.py`) and `language`, the
+Whisper language code it was decoded in. Every backend writes this one shape
+(`models/transcription.TranscriptResult`): faster-whisper and mlx in the installed app,
+and the browser's whisper.cpp candidate, which no build enables until #1255 admits it
+(`web/app/inference/transcription-contract.ts` reads its method version from the
+generated catalog). A backend's words must be recording-relative intervals, finite,
+`0 <= start <= end` and in start order (`check_word_intervals`); a backend that returns
+others fails the transcription step and the report says so. The candidate's own timing
+gate is stricter (positive length, no overlap, within the recording). Transcripts stored
+earlier, and the person's edited words, have no `method_version` or `language`.
+
 ## Stored provenance
 
 The browser runtime runs the same Python engine, so its results carry the same
