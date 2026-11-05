@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "bench/1330-rebless-sustained-vowel",
+    "dirty": false,
+    "sha": "a0e3bb1fc4a1e55dae97e98b5d914389a50c73f4",
+    "short_sha": "a0e3bb1fc"
+  },
+  "subset": "all",
+  "suite": "sustained-vowel",
+  "timestamp": "2026-11-05T07:27:32.557972+00:00"
+}
