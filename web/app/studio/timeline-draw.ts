@@ -113,12 +113,12 @@ export function drawContour(
 
 /**
  * The words lane at a readable zoom: each word at its start time, a word that sat mostly outside
- * the band in the outside ink, the word being spoken on a --surface-2 box with --text-1 text. Where
+ * the band in the outside ink unless `plain` (most of the take's words did), the word being spoken on a --surface-2 box with --text-1 text. Where
  * two words would overlap the later one is left out, except that the word being spoken is always
  * drawn and its neighbours give way to it. Returns the left edge of the first word drawn
  * (Infinity when none is), so the lane's name is drawn only where no word is.
  */
-export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf) {
+export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, rows: TranscriptRow[], view: View, cursor: number, xOf: XOf, plain: boolean) {
   ctx.font = WORD_FONT;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
@@ -146,7 +146,7 @@ export function drawWords(ctx: CanvasRenderingContext2D, w: number, lane: Lane, 
       ctx.fillStyle = TL.wordBg;
       ctx.fillRect(word.x - 4, lane.y, word.width + 8, lane.h);
     }
-    ctx.fillStyle = word.current ? TL.wordCurrentText : word.outside ? TL.outside : TL.wordText;
+    ctx.fillStyle = word.current ? TL.wordCurrentText : word.outside && !plain ? TL.outside : TL.wordText;
     ctx.fillText(word.text, word.x, mid);
     lastEnd = word.x + word.width + WORD_GAP;
     first = Math.min(first, word.x);

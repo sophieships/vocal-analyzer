@@ -1,0 +1,12 @@
+{
+  "baseline_name": "sustained-vowel-v20-androgynous-145-175",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261105T072732Z-a0e3bb1fc",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 10,
+  "warnings": []
+}

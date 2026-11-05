@@ -11,7 +11,8 @@ Two references, both scored with the PTDB-TUG REF frame metrics
 Every recording goes through the analysis pipeline's input path (``load_audio`` then the 16 kHz
 ``preprocess_audio``), and the baseline is ``extract_pitch_frame_track`` with its shipped adaptive
 bounds at a 10 ms step. The candidate's 16 ms frames are sampled onto the reference grid by
-nearest frame centre, so both methods are scored on the same frames.
+nearest frame centre, so every method is scored on the same frames. ``hybrid`` keeps the
+baseline's voicing and lets SwiftF0 choose each voiced frame's octave (``benchmarks.pitch_hybrid``).
 
 The candidate needs the benchmark-only dependency group:
 ``uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch --help``.
@@ -37,6 +38,7 @@ import parselmouth
 from benchmarks import download
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.paths import ARTIFACTS_DIR
+from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
 from benchmarks.validation import ptdb_tug
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
@@ -54,7 +56,7 @@ WIDE_CEILING_HZ = 600.0
 DEFAULT_AGREEMENT_CENTS = 50.0
 # candidate_ungated keeps the candidate's pitch on every frame whatever its confidence, so its
 # pitch can be scored on frames its voicing gate drops; its voicing columns carry no meaning.
-METHODS = ("baseline", "candidate", "candidate_ungated")
+METHODS = ("baseline", "candidate", "candidate_ungated", "hybrid")
 TIMED_METHODS = ("baseline", "candidate")
 
 T = TypeVar("T")
@@ -188,9 +190,13 @@ def _method_tracks(
     sound: parselmouth.Sound,
     detector: Any,
     runs: int,
-) -> tuple[dict[str, Track], dict[str, list[float]]]:
+    rule: HybridRule,
+) -> tuple[dict[str, Track], dict[str, list[float]], dict[str, float]]:
+    bounds: dict[str, float] = {}
+
     def baseline() -> Track:
         track = extract_pitch_frame_track(sound, time_step=GRID_STEP_S)
+        bounds.update(floor_hz=track.effective_floor_hz, ceiling_hz=track.effective_ceiling_hz)
         return Track(track.times_s, np.nan_to_num(track.frequencies_hz, nan=0.0))
 
     def candidate() -> Any:
@@ -201,12 +207,21 @@ def _method_tracks(
     result, timings["candidate"] = _timed(candidate, runs)
     times = result.timestamps + sound.xmin
     voiced = result.confidence >= SWIFT_F0_VOICED_CONFIDENCE
+    ungated = Track(times, np.asarray(result.pitch_hz, dtype=float))
+    grid = baseline_track.times_s
+    hybrid = hybrid_octave_hz(
+        baseline_track.hz,
+        nearest_frame_values(ungated, grid),
+        nearest_frame_values(Track(times, np.asarray(result.confidence, dtype=float)), grid),
+        rule,
+    )
     tracks = {
         "baseline": baseline_track,
         "candidate": Track(times, np.where(voiced, result.pitch_hz, 0.0)),
-        "candidate_ungated": Track(times, np.asarray(result.pitch_hz, dtype=float)),
+        "candidate_ungated": ungated,
+        "hybrid": Track(grid, hybrid),
     }
-    return tracks, timings
+    return tracks, timings, bounds
 
 
 def _timing_summary(seconds: Sequence[float], duration_s: float) -> dict[str, float | int]:
@@ -231,11 +246,12 @@ def evaluate_take(
     runs: int,
     segments: Sequence[Segment],
     tolerance_cents: float,
+    rule: HybridRule = NEAREST_OCTAVE,
 ) -> dict[str, Any]:
-    """Score both methods on one labelled take, with frame rows for its segments."""
+    """Score every method on one labelled take, with frame rows for its segments."""
     sound = _load(path)
     labels = wide_reference_labels(sound, tolerance_cents)
-    tracks, timings = _method_tracks(sound, detector, runs)
+    tracks, timings, bounds = _method_tracks(sound, detector, runs, rule)
     sampled = {name: nearest_frame_values(tracks[name], labels.times_s) for name in METHODS}
     duration = sound.get_total_duration()
     segment_rows = []
@@ -265,6 +281,7 @@ def evaluate_take(
         "take_id": take_id,
         "duration_s": round(duration, 3),
         "reference": "wide_fixed_range_praat_ac_cc_agreement",
+        "baseline_bounds": bounds,
         "metrics": {name: labelled_frame_metrics(labels.hz, sampled[name]) for name in METHODS},
         "timing": {name: _timing_summary(timings[name], duration) for name in TIMED_METHODS},
         "segments": segment_rows,
@@ -276,8 +293,10 @@ def ptdb_entries() -> list[Any]:
     return [e for e in GOLD_STANDARD_MANIFEST.entries if e.archive_key == "ptdb_tug_speech_data"]
 
 
-def evaluate_ptdb(detector: Any, *, runs: int, limit: int | None) -> dict[str, Any]:
-    """Score both methods on the PTDB-TUG REF rows, per row and pooled over every frame."""
+def evaluate_ptdb(
+    detector: Any, *, runs: int, limit: int | None, rule: HybridRule = NEAREST_OCTAVE
+) -> dict[str, Any]:
+    """Score every method on the PTDB-TUG REF rows, per row and pooled over every frame."""
     rows = []
     pooled: dict[str, list[np.ndarray]] = {name: [] for name in ("reference", *METHODS)}
     for entry in ptdb_entries()[:limit]:
@@ -286,13 +305,9 @@ def evaluate_ptdb(detector: Any, *, runs: int, limit: int | None) -> dict[str, A
             ptdb_tug.parse_reference_track(ptdb_tug.reference_sidecar_path(path).read_text())
         )
         sound = _load(path)
-        tracks, timings = _method_tracks(sound, detector, runs)
+        tracks, timings, bounds = _method_tracks(sound, detector, runs, rule)
         grid = tracks["baseline"].times_s
-        estimates = {
-            "baseline": tracks["baseline"].hz,
-            "candidate": nearest_frame_values(tracks["candidate"], grid),
-            "candidate_ungated": nearest_frame_values(tracks["candidate_ungated"], grid),
-        }
+        estimates = {name: nearest_frame_values(tracks[name], grid) for name in METHODS}
         for name in METHODS:
             aligned_estimate, aligned_reference = ptdb_tug._center_align(estimates[name], reference)
             pooled[name].append(aligned_estimate)
@@ -302,6 +317,7 @@ def evaluate_ptdb(detector: Any, *, runs: int, limit: int | None) -> dict[str, A
             {
                 "entry_id": entry.entry_id,
                 "duration_s": round(duration, 3),
+                "baseline_bounds": bounds,
                 "metrics": {
                     name: ptdb_tug.pitch_reference_metrics(list(reference), estimates[name])
                     for name in METHODS
@@ -350,6 +366,7 @@ def render_summary(results: dict[str, Any]) -> str:
         + "---|" * (len(_SUMMARY_COLUMNS) + 3)
     )
     lines = ["# Neural pitch benchmark", "", f"Runs per recording: {results['runs']}", ""]
+    lines += [f"Hybrid rule: {results['hybrid_rule']}", ""]
     for take in results["takes"]:
         ambiguous = take["metrics"]["baseline"]["ambiguous_frames"]
         lines += [
@@ -408,6 +425,18 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--runs", type=int, default=3, help="Timed runs per method and recording.")
     parser.add_argument("--threads", type=int, default=None, help="ONNX Runtime intra-op threads.")
     parser.add_argument("--agreement-cents", type=float, default=DEFAULT_AGREEMENT_CENTS)
+    parser.add_argument(
+        "--hybrid-tolerance-cents",
+        type=float,
+        default=None,
+        help="Move a hybrid frame's octave only within this many cents of SwiftF0.",
+    )
+    parser.add_argument(
+        "--hybrid-min-confidence",
+        type=float,
+        default=None,
+        help="Move a hybrid frame's octave only at this SwiftF0 confidence or more.",
+    )
     parser.add_argument("--output", type=Path, default=None, help="Run directory to write.")
     return parser.parse_args(argv)
 
@@ -415,6 +444,7 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> None:
     args = _parse_args(argv)
     detector = load_candidate(args.threads)
+    rule = HybridRule(args.hybrid_tolerance_cents, args.hybrid_min_confidence)
     git = git_metadata()
     output = (
         args.output or ARTIFACTS_DIR / "neural-pitch" / f"{timestamp_slug()}-{git['short_sha']}"
@@ -429,6 +459,7 @@ def main(argv: Sequence[str] | None = None) -> None:
             "threads": args.threads,
         },
         "baseline": "extract_pitch_frame_track adaptive bounds, 10 ms step, 16 kHz input",
+        "hybrid_rule": rule.describe(),
         "agreement_cents": args.agreement_cents,
         "runs": args.runs,
         "environment": {
@@ -448,12 +479,13 @@ def main(argv: Sequence[str] | None = None) -> None:
                 runs=args.runs,
                 segments=args.segment,
                 tolerance_cents=args.agreement_cents,
+                rule=rule,
             )
             for take_id, path in args.take
         ],
     }
     if not args.no_ptdb:
-        results["ptdb"] = evaluate_ptdb(detector, runs=args.runs, limit=args.ptdb_limit)
+        results["ptdb"] = evaluate_ptdb(detector, runs=args.runs, limit=args.ptdb_limit, rule=rule)
     write_json(output / "results.json", results)
     (output / "summary.md").write_text(render_summary(results))
     print(output)
