@@ -133,7 +133,7 @@ function savedNote(ui: PracticeUI, token: number, jobId: string) {
   function showNeedsRefresh() {
     if (!settle()) return;
     show(notice({ kind: "warning", title: "Couldn't check the full analysis",
-      caption: "Your practice summary is saved. Recordings shows how the analysis is going.",
+      caption: "Your practice summary is saved. After a reload, Recordings lists the take once its analysis ends.",
       actions: [openRecordings("recordings"), dismiss] }));
   }
   function showGone() {

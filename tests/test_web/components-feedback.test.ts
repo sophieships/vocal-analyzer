@@ -64,6 +64,23 @@ test('a progress notice carries a bar that moves in place with its caption', () 
   assert.equal(notice({ kind: 'finished', title: 'Done' }).querySelector('[role="progressbar"]'), null);
 });
 
+test('a progress update with the same caption leaves the live region\'s text alone', async () => {
+  const node = notice({ kind: 'progress', title: 'Analyzing your take', caption: 'Transcribing, step 2 of 4', fraction: 0.35 });
+  doc.body.replaceChildren(node);
+  const changes: MutationRecord[] = [];
+  const observer = new dom.window.MutationObserver((records: MutationRecord[]) => changes.push(...records));
+  observer.observe(node.querySelector('.va-notice__caption')!, { childList: true, characterData: true, subtree: true });
+  setNoticeProgress(node, 0.5, 'Transcribing, step 2 of 4');
+  await new Promise(r => setImmediate(r));
+  assert.equal(changes.length, 0);
+  assert.equal(node.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'), '50');
+  setNoticeProgress(node, 0.7, 'Analyzing, step 3 of 4');
+  await new Promise(r => setImmediate(r));
+  observer.disconnect();
+  assert.equal(changes.length, 1);
+  assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'Analyzing, step 3 of 4');
+});
+
 test('the offline notice opens once when the connection drops, and Got it, the chip and the connection move it', () => {
   const header = doc.createElement('header');
   doc.body.replaceChildren(header);

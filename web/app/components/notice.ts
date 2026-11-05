@@ -50,7 +50,8 @@ export function setNoticeProgress(node: HTMLElement, fraction: number, caption?:
   const bar = node.querySelector('.va-notice__bar');
   if (bar) setBar(bar, fraction);
   const text = node.querySelector('.va-notice__caption');
-  if (text && caption !== undefined) text.textContent = caption;
+  // The notice is a live region: rewriting the same words would have a screen reader repeat them.
+  if (text && caption !== undefined && text.textContent !== caption) text.textContent = caption;
 }
 
 // Notice: icon, title, caption, optional body and up to two actions. Error is the only red in
