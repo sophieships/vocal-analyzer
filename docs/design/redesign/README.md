@@ -12,7 +12,8 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [COMPARE.md](COMPARE.md) | Compare, two takes side by side (split from STUDIO.md) |
 | [TRANSCRIPT-EDITING.md](TRANSCRIPT-EDITING.md) | Correcting the reading's words in place: click to type, Edit on touch, the changed-word underline and Whisper heard, Re-analyze with your words |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
-| [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Blocked, and the Practice component classes |
+| [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |
+| [PRACTICE-COMPONENTS.md](PRACTICE-COMPONENTS.md) | Practice's component classes (ActionBar, LiveGauge, Transport, TakeSettings, …) |
 | [SETTINGS.md](SETTINGS.md) | Settings and first run (Session 4) |
 | [SYSTEM-STATES.md](SYSTEM-STATES.md) | Notices, undo, sheets, empty states and the shell (Session 5) |
 | [FIGMA.md](FIGMA.md) | How the Figma files are organised and how they map to these files |
@@ -65,7 +66,7 @@ A row marked *planned* has not shipped yet: its names come from the Design Syste
 | Notice | `.va-notice`; a notice about the app sits in a `.va-app-notice` slot, Practice's in `.va-practice__notices` and Recordings' in `.va-studio-notices` | `--progress`, `--warning`, `--error`, `--offline`, `--finished` | `__icon`, `__text`, `__title`, `__caption`, `__body` (a row of buttons in it is `__controls`), `__actions` (each action Secondary unless it says Primary or Quiet) |
 | NumberInput | `.va-field` (an invalid value sets `aria-invalid` on the input) | | `__label`, `__box`, `__input`, `__unit`, `__message`; a band's two fields `.va-band-fields` |
 | Player (Recordings reading) | `.va-player`: the Transport card from 640 px, the strip docked above the TabBar below it | | `__play`, `__actions` (`__speed`), `__track`, `__scrub` (`role="slider"`), `__rail`, `__fill`, `__knob`, `__times` (`__now`, `__total`) |
-| Practice components | the rows for Practice's components (ActionBar, LiveGauge, Transport, TakeSettings, …) are in [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) §Classes | | |
+| Practice components | the rows for Practice's components (ActionBar, LiveGauge, Transport, TakeSettings, …) are in [PRACTICE-COMPONENTS.md](PRACTICE-COMPONENTS.md) | | |
 | RadioOption | `.va-radio` in a `.va-radio-group` (`role="radiogroup"`) | `.va-radio-group--rows` (plain rows in one card) | `__mark`, `__text`, `__label`, `__caption`, `__preview` |
 | Reading (Recordings) | `.va-reading` | | `__head` (`__title` with `__name` and `__when`, and `__actions` with `data-place="head"`), `__headline`, `__provenance`, `__heroes`, `__references`, `__quality`, `__quality-title`; on a phone the actions render again at the end of the page in `.va-reading__end` (`data-place="end"`) |
 | SaveStatus | `.va-save` (`data-state`: `idle`, `saving`, `saved`, `failed`) | | `__effect` |

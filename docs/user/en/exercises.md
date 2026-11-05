@@ -6,7 +6,7 @@ category: how-to
 
 # How exercises are scored
 
-The pitch exercises in [Practise](/docs/practice#the-exercises) check, moment by moment, whether your pitch is within a tolerance of the target line. This page gives each exercise's tolerance and explains how the **Constant Pitch** and **Chant** target moves between takes.
+The [pitch exercises](/docs/practice-exercises) in Practise check, moment by moment, whether your pitch is within a tolerance of the target line. This page gives each exercise's tolerance and explains how the **Constant Pitch** and **Chant** target moves between takes.
 
 ## Cents tolerance
 

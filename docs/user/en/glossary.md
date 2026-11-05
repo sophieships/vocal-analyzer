@@ -14,7 +14,7 @@ Each measurement below shows the same text as its **i** button in the report's *
 - **[Compare](/docs/progress#compare)**: two takes on one page, older and newer, with how far pitch, resonance and expressiveness moved against your bands.
 - **[Everything measured](/docs/first-result#everything-measured)**: every measurement of a take, grouped into the **Pitch**, **Resonance**, **Weight & quality** and **Spectral & sibilants** families, with the vowel charts and what couldn't be measured.
 - **[Evidence dots](/docs/first-result#evidence-dots)**: the coloured dot on each cell, which says how well the measurement itself has been checked, not how listeners hear your voice.
-- **[Exercise adherence](/docs/practice#the-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
+- **[Exercise adherence](/docs/practice-exercises)**: the share of time your live pitch stayed close to a scored exercise's target line.
 - **[F0](/docs/pitch)**: fundamental frequency, how many times per second your vocal folds vibrate, which you hear as pitch.
 - **[Formant](/docs/resonance)**: a frequency your vocal tract amplifies; F1 is the lowest, and the spacing between formants is the resonance number.
 - **[Guide, Glance and Blind](/docs/practice#guide-glance-and-blind)**: Practice's feedback modes, which show the gauges, dim them, or hide them so you practise by ear.

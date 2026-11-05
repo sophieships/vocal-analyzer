@@ -99,6 +99,39 @@
     margin-block: min(0px, (1lh - 44px) / 2);
     font-weight: 600;
   }
+  /* Idle from 640 px: the band line ends the name row, the empty plot takes the height under the
+     placeholder and "Your pitch shows here as you speak." sits under the plot (#1298). */
+  @media (min-width: 640px) {
+    .va-gauge[data-metric="pitch"][data-phase="idle"] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="idle"] > .lg-name {
+      grid-area: 1 / 1;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="idle"] > .va-band-line {
+      grid-area: 1 / 2;
+      align-self: center;
+    }
+    /* Pitch alone spans the page, so its band line follows the name instead of ending the row,
+       where it would sit at the window's edge. */
+    .va-practice__gauges:not([data-both]) .va-gauge[data-metric="pitch"][data-phase="idle"] {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--space-6);
+    }
+    .va-practice__gauges:not([data-both]) .va-gauge[data-metric="pitch"][data-phase="idle"] > .va-band-line {
+      justify-self: start;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="idle"] > .va-gauge__readout {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="idle"] > .lg-plot {
+      grid-area: 3 / 1 / 4 / -1;
+    }
+    .va-gauge[data-metric="pitch"][data-phase="idle"] > .lg-note:not(.va-band-line) {
+      grid-area: 4 / 1 / 5 / -1;
+    }
+  }
   /* Armed from 640 px: the band line sits beside the dimmed placeholder, the name row gives way,
      and the empty plot takes the row under them. */
   @media (min-width: 640px) {

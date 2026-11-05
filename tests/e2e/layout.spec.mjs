@@ -210,7 +210,8 @@ test('at phone width the Progress Metric control keeps its four segments on one 
 });
 
 // At desktop width free practice is one column: the exercise's target block sits under the stage
-// at the stage's width, and names the goal band apart from this exercise's target (#954, X04).
+// from its left edge at the 45 rem reading measure (720 px; the stage is wider at 1280, #1298), and
+// names the goal band apart from this exercise's target (#954, X04).
 test('at desktop width Practice is one column and names the goal band under the stage beside the exercise target', async ({ page }) => {
   await skipWithoutFileSystem(page);
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -225,7 +226,8 @@ test('at desktop width Practice is one column and names the goal band under the 
   const box = await extras.boundingBox();
   expect(box.y).toBeGreaterThanOrEqual(stage.y + stage.height);
   expect(Math.abs(box.x - stage.x)).toBeLessThanOrEqual(1);
-  expect(Math.abs(box.width - stage.width)).toBeLessThanOrEqual(1);
+  expect(stage.width).toBeGreaterThan(720);
+  expect(Math.abs(box.width - 720)).toBeLessThanOrEqual(1);
   // Free practice has no target block, so the block takes no space.
   await page.getByRole('combobox', { name: 'Exercise', exact: true }).selectOption('');
   await expect(extras).toBeHidden();
