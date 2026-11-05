@@ -13,8 +13,8 @@ get a PVQD perception rating, so this bundle is the one that carries the
 - Self-comparison against the new baseline: 296 files, 0 failures, 0 warnings, with the
   four CAPE-V ratings compared at 5 points each.
 - 275 files get a rating (271 externally validated, 4 experimental through the reduced-order
-  retry) and 21 are refused for low signal quality, the same counts as `pvqd-perception-v2`
-  on the same audio.
+  retry) and 21 get none. Under `pvqd-perception-v2` the same audio gives the same counts and
+  the same 21 unrated files.
 - Every acoustic value is identical to the corridor-on run at `a0e3bb1fc` that trained the
   model; only the predictions differ.
 
