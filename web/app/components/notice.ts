@@ -17,8 +17,10 @@ interface NoticeProps {
   title: string;
   /** What it means for them, what is kept, and what to do. */
   caption?: string;
-  /** A progress bar, a short list or a player. */
+  /** A short list or a player. */
   body?: Node | null;
+  /** A progress notice's bar, 0 to 1; setNoticeProgress moves it. */
+  fraction?: number;
   /** At most two, the recovering one first. */
   actions?: NoticeAction[];
 }
@@ -27,6 +29,29 @@ interface NoticeProps {
 const KIND_ICONS: Record<NoticeKind, IconName> = {
   progress: 'loader-circle', warning: 'triangle-alert', error: 'circle-x', offline: 'wifi-off', finished: 'check',
 };
+
+const percent = (fraction: number) => Math.max(0, Math.min(100, Math.round(fraction * 100)));
+
+function progressBar(fraction: number, label: string) {
+  const bar = el('div', { class: 'va-notice__bar', attrs: { role: 'progressbar', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100' },
+    children: [el('i')] });
+  setBar(bar, fraction);
+  return bar;
+}
+
+function setBar(bar: Element, fraction: number) {
+  const value = percent(fraction);
+  bar.setAttribute('aria-valuenow', String(value));
+  (bar.firstElementChild as HTMLElement).style.width = value + '%';
+}
+
+/** Moves a progress notice's bar and, when given, rewrites its caption, keeping the notice and its focus. */
+export function setNoticeProgress(node: HTMLElement, fraction: number, caption?: string) {
+  const bar = node.querySelector('.va-notice__bar');
+  if (bar) setBar(bar, fraction);
+  const text = node.querySelector('.va-notice__caption');
+  if (text && caption !== undefined) text.textContent = caption;
+}
 
 // Notice: icon, title, caption, optional body and up to two actions. Error is the only red in
 // the app and is role=alert; the other kinds are role=status. Events: each action's onPress.
@@ -41,6 +66,7 @@ export function notice(props: NoticeProps): HTMLElement {
       el('div', { class: 'va-notice__text', children: [
         el('p', { class: 'va-notice__title', text: props.title }),
         props.caption ? el('p', { class: 'va-notice__caption', text: props.caption }) : null,
+        props.fraction === undefined ? null : progressBar(props.fraction, props.title),
         props.body ? el('div', { class: 'va-notice__body', children: [props.body] }) : null,
       ] }),
       actions.length ? el('div', { class: 'va-notice__actions', children: actions.map(action => button({
