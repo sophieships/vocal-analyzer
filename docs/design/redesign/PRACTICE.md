@@ -91,7 +91,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Listen and rate
   - Numbers shown
   - Discard, asking first
-  - Saved, with the link to Recordings
+  - Saved, with the take's notice (Analyzing your take, then The full reading is ready)
   - No voiced audio
 - **Interruptions:**
   - Tab went inactive

@@ -10,7 +10,6 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { errorMessage } from '../shared/dom-helpers';
-import { jobProgressText } from '../studio/studio-notices';
 import type { TakeWriter } from '../application/take-log';
 import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
@@ -156,16 +155,14 @@ export function createRecapDecision(host: RecapDecisionHost) {
       if (!saved) throw new Error('The practice record was not saved.');
       registry.call('onSaved', saved, state);
       setStatus("Saved to your practice log.");
-      // Hand the bay back to the gauges, ready for the next take, with a
-      // quiet confirmation under the transport that says where the save went.
-      ui.savedNoteText.textContent = "Saved. " + jobProgressText({ phase: "queued" }) + " ";
+      // Hand the bay back to the gauges, ready for the next take; the saved take's notice
+      // follows its analysis at the top of the column.
       host.watchSavedAnalysis(s.heldJobId);
       state.lastSummary = null;
-      host.clearSessionPanel(); // the take lives in the log/saved note now, not the panel
+      host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
       host.showGauges();
       host.advanceStage(); // move the ladder to the next rung after a saved take
       host.loadPracticeRecords(); // keep the recap delta fresh for the next take
-      ui.savedNote.style.display = "";
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
       if (ratingFailed) { failure = errorMessage(err); return; }

@@ -136,12 +136,6 @@ function build() {
   buildSessionControls(surface);
   buildGaugePanel(surface);
   ui.recapPanel = buildRecap(ui, decision);
-  // After a save, where the take went: the saved take is a recording.
-  ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
-  ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
-    ui.savedNoteText,
-    el("a", { class: "edit-pencil", text: "See it in Recordings →", attrs: { href: "#recordings" } }),
-  ] });
   main.append(ui.storageNotice, buildHero(surface));
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
