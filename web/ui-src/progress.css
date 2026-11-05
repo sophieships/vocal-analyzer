@@ -1,7 +1,9 @@
 /*
  * Progress (docs/design/redesign/PROGRESS.md), built by web/app/progress.ts and
  * web/app/progress/trend.ts: the page title, then the trend full width with its Metric and Range
- * controls, the chart, the legend and the compare link. The Delta (components/delta.ts), which
+ * controls, the chart, the legend and the compare link. From 640 px the page spans the width
+ * between the sidebar and its margin and is one window tall, and the chart takes the height the
+ * rest leaves, at least 320 px. The Delta (components/delta.ts), which
  * Compare and Practice's recap also draw, and the inline link keep their rules here.
  */
 @layer components {
@@ -82,9 +84,39 @@
 }
 
 @layer utilities {
+  @media (min-width: 640px) {
+    main.va-progress {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-5);
+      max-width: none;
+      min-height: calc(100dvh - var(--shell-top));
+      padding: var(--space-10) var(--space-8) var(--space-8);
+    }
+    main.va-progress > .va-trend {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+      gap: var(--space-5);
+      padding: 0;
+    }
+    main.va-progress .va-section-header {
+      row-gap: var(--space-5);
+    }
+    /* trend-chart.ts redraws the chart at this box's size (its `fill`). */
+    main.va-progress .va-trend-chart {
+      flex: 1 1 320px;
+      min-height: 320px;
+    }
+  }
   @media (min-width: 1280px) {
     main.va-progress {
       padding-inline: var(--space-12);
+    }
+  }
+  @media (min-width: 1600px) {
+    main.va-progress {
+      padding-inline: calc(2 * var(--space-8));
     }
   }
   @media (max-width: 639px) {

@@ -5,8 +5,11 @@
  * highest value drawn. A value beyond the domain clamps to its edge and its dot carries
  * `data-overflow`. The chart is drawn at its rendered width so its 11 px labels stay 11 px on a
  * phone: first at WIDTH, then again by a ResizeObserver once layout gives it a width (jsdom has
- * none, so it stays WIDTH wide there).
+ * none, so it stays WIDTH wide there). With `fill`, from 640 px it is also drawn at the height its
+ * layout gives it (Progress's chart takes the height the window leaves); on a phone, and without
+ * `fill`, it is 220 px tall, 208 px under 600 px wide.
  */
+import { phoneLayout } from '../phone-layout';
 import { svgEl } from '../shared/dom-helpers';
 import { place, type Domain } from './band-domain';
 import { bandLaneSvg } from './band-lane';
@@ -29,6 +32,8 @@ export interface TrendChartProps {
   format(value: number): string;
   /** A date on the time axis, from ms since the epoch; null draws no label. */
   dateLabel(ms: number): string | null;
+  /** From 640 px, draw at the height the stylesheet gives the chart rather than 220 px. */
+  fill?: boolean;
 }
 
 const WIDTH = 736, PAD_RIGHT = 44, PAD_TOP = 8, PAD_BOTTOM = 28;
@@ -39,15 +44,18 @@ export function methodBreaks(points: TrendPoint[]) {
 }
 
 export function trendChart(props: TrendChartProps): SVGSVGElement {
-  let chart = draw(props, WIDTH);
+  let chart = draw(props, WIDTH, fixedHeight(WIDTH));
   if (typeof ResizeObserver !== 'function') return chart;
-  let drawn = WIDTH;
+  let drawn = WIDTH + 'x' + fixedHeight(WIDTH);
   const observer = new ResizeObserver(entries => {
     if (!chart.isConnected) { observer.disconnect(); return; }
     const width = Math.round(entries[0].contentRect.width);
-    if (!width || width === drawn) return;
-    drawn = width;
-    const next = draw(props, width);
+    if (!width) return;
+    const fills = props.fill === true && phoneLayout?.matches === false;
+    const height = fills ? Math.round(entries[0].contentRect.height) : fixedHeight(width);
+    if (!height || width + 'x' + height === drawn) return;
+    drawn = width + 'x' + height;
+    const next = draw(props, width, height);
     observer.unobserve(chart);
     chart.replaceWith(next);
     chart = next;
@@ -57,8 +65,11 @@ export function trendChart(props: TrendChartProps): SVGSVGElement {
   return chart;
 }
 
-function draw(props: TrendChartProps, W: number): SVGSVGElement {
-  const H = W < 600 ? 208 : 220;
+function fixedHeight(width: number) {
+  return width < 600 ? 208 : 220;
+}
+
+function draw(props: TrendChartProps, W: number, H: number): SVGSVGElement {
   const plotW = W - PAD_RIGHT, plotH = H - PAD_TOP - PAD_BOTTOM;
   const { from, to } = props.time;
   const x = (t: number) => to === from ? plotW / 2 : (t - from) / (to - from) * plotW;

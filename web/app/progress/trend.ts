@@ -98,6 +98,7 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       label: channel.label + ' trend' + (band ? ', against your band ' + format(cm ? band.high : band.low) + '–' + format(cm ? band.low : band.high) + ' ' + unit : ''),
       domain: similarity ? toDomain(M.similarityDomain(drawn.map(p => p.v))) : trendDomain(drawn.map(p => p.v), band, near),
       time: days === null ? { from: Math.min(...times), to: Math.max(...times) } : { from: input.now - days * DAY_MS, to: input.now },
+      fill: true,
     });
   }
   if (everyRecording.length === 1 && !similarity) notes.push('Your trend starts with your next recording.');
