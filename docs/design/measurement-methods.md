@@ -52,18 +52,18 @@ and `h1_a3_db` are version `"2"`: the resonator response correction changed.
 
 ## Reduced-order formant search
 
-The surplus-pole search (#878) evaluates one fewer Burg pole pair when the
-original order's plausible coarse candidates all have an F2 or F3 median
-bandwidth above 600 Hz. The default original order is five pole pairs; the
-additional order is four. A broad fitted resonance can occupy an F2/F3 slot
+The surplus-pole search (#878, #1129) evaluates one fewer Burg pole pair when
+the original order's coarse winner has any F1–F3 median bandwidth above
+600 Hz. The default original order is five pole pairs; the additional order
+is four. A broad fitted resonance can occupy an F1–F3 slot
 between the source's resonances, displacing their indices on strongly tilted
 synthetic vowels. Reducing the fitted order gives the selector a candidate
 without that extra pole.
 
-Each order uses its own coarse-candidate consensus for its existing refinement
-or rescue pass. The final ranking uses one consensus over the plausible coarse
-candidates from both orders, retaining every evaluated fit. Ranking keeps the
-existing squared, median-normalized F1–F3 roughness, missing-frame penalty,
+Each order uses its own plausible coarse-candidate consensus for its existing
+refinement or rescue pass and its final identity cost. The final ranking
+retains every evaluated fit. Ranking keeps the existing squared,
+median-normalized F1–F3 roughness, missing-frame penalty,
 plausibility floor, identity cost and bandwidth cost. Ties prefer the lower
 ceiling, then the original order. The winning Burg object supplies every
 downstream formant measurement. Whole-recording dispersion remains the fitted
@@ -72,7 +72,7 @@ VTL remains its existing unit conversion.
 
 The new versions apply only when the additional order is evaluated, recorded
 by `PreparedFormantAnalysis.reduced_order_search_ran`. They also apply when the
-original order wins, because the candidate set and final consensus changed.
+original order wins, because the additional order participated in selection.
 An ordinary corridor search retains its previous methods; fixed ceilings and
 the pitch heuristic retain theirs.
 
@@ -104,11 +104,22 @@ identify the estimator change.
 
 The packaged PVQD perception model pins the earlier harmonic, dispersion/VTL
 and per-vowel methods and lists the expanded-order versions as
-`experimental_method_versions` (#1128). After an expanded-order search its four
+`experimental_method_versions` (#1128). After an expanded-order search, available
 CAPE-V predictions (severity, roughness, breathiness and strain) carry the
-experimental evidence status, because no rated recording was measured with the
-expanded search (`docs/validation.md`). Ordinary corridor analyses retain their
-prior model compatibility.
+experimental evidence status, because the artifact was validated only on the
+earlier input methods (`docs/validation.md`). Ordinary corridor analyses retain
+their prior model compatibility.
+
+The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
+PVQD recordings and a method-identity change on 1 of 505 speech analyses.
+Anchor stamps increased from 44 to 55 of 96; prior holdout-render stamps
+remained 44 of 81. Raw evidence:
+
+- PVQD: `<agent notes>`.
+- Speech S1 and controls: `<agent notes>`.
+- Speech S4: `<agent notes>`, `<agent notes>`, and `<agent notes>`.
+- Anchors: `<agent notes>` and `<agent notes>`.
+- Holdout renders: `<agent notes>` and `<agent notes>`.
 
 Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.
 It is a stored field and has no method version: no measurement reads it, and timings
