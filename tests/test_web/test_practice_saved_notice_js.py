@@ -60,7 +60,7 @@ def test_the_saved_notice_walks_the_analysis_to_its_reading(saved) -> None:
         "bar": None,
         "actions": actions,
     }
-    assert case["failedTarget"] == "#recordings"
+    assert case["failedTarget"] == "#recordings/job-8"
     assert case["afterStart"] is None
 
 

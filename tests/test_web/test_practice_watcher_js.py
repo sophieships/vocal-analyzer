@@ -4,8 +4,9 @@ Sibling to ``test_practice_recap_dom.py`` (which snapshots static surface DOM)
 and ``test_job_events_js.py`` (which unit-tests the shared SSE watcher). This
 one is *event-driven*: it boots the real Practice surface in jsdom via
 ``tests/web_golden/practice_watcher.mjs``, forces the saved-analysis SSE
-stream to exhaust its reconnects, and drives the post-exhaustion probe to each
-terminal outcome — asserting the saved take's notice the user actually sees.
+stream to exhaust its reconnects, and drives the upload queue's status probe
+after the lost stream to each outcome, asserting the saved take's notice the user
+actually sees.
 
 Because the assertions are on the rendered notice (not a string grep of the
 source), a logic inversion regresses the suite: swapping ``showReady`` and
@@ -15,8 +16,8 @@ Covered (the #408 follow-up gaps):
     - the direct SSE terminal path (the common case): a live `done`/`error`
       frame drives the notice via the watcher's own onDone/onError wiring.
     - exhaustion -> probe outcomes: ready (done) / failed (error) /
-      needs-refresh (still running) / non-404 HTTP error / probe-error
-      (network failure).
+      still running (followed again, then the refresh hint on a second loss) /
+      non-404 HTTP error / probe-error (network failure).
     - the status-probe timeout: a hung probe resolves to a terminal notice
       instead of staying on "checking…" forever.
     - a 404 probe: the job is gone/expired -> an accurate terminal notice, not
@@ -134,9 +135,19 @@ def test_probe_error_status_shows_failed(outcomes: dict[str, object]) -> None:
     assert outcomes["failed"] == FAILED
 
 
-def test_probe_still_running_shows_needs_refresh(outcomes: dict[str, object]) -> None:
-    """A still-running job (queued/analyzing) -> the refresh hint."""
-    assert outcomes["needs_refresh"] == NEEDS_REFRESH
+def test_probe_still_running_follows_the_job_again_then_shows_needs_refresh(
+    outcomes: dict[str, object],
+) -> None:
+    """A still-running job is followed again on a second stream and the notice shows
+    its step from the status; a second loss with the job still running is the refresh hint."""
+    assert outcomes["still_running"] == {
+        "reconnected": {
+            "notice": "progress | Analyzing your take | Analyzing, step 3 of 4",
+            "streams": 2,
+            "firstClosed": True,
+        },
+        "after": NEEDS_REFRESH,
+    }
 
 
 def test_probe_non_404_http_error_shows_needs_refresh(outcomes: dict[str, object]) -> None:

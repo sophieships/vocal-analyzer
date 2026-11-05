@@ -4,7 +4,7 @@
  * the worker.
  */
 import { application } from '../application/bootstrap';
-import { ApplicationError, type Contracts } from '../application/contracts';
+import type { Contracts } from '../application/contracts';
 import { notice, setNoticeProgress } from '../components/notice';
 import { jobStepText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
@@ -14,8 +14,8 @@ import type { PracticeUI } from './types';
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
 // a time (this surface shows a single saved-take notice), so a new Save stops
 // reading the prior take's events and bumps a generation token that neuters any
-// callback — or in-flight probe — a superseded watcher has already scheduled.
-// Without this, take A's watcher/probe could resolve late and overwrite take
+// callback a superseded watcher has already scheduled.
+// Without this, take A's events could arrive late and overwrite take
 // B's notice.
 var savedAnalysisWatcher: { close(): void } | null = null;
 var savedAnalysisToken = 0;
@@ -36,13 +36,9 @@ export function startupStatus(msg: string) {
     : msg;
 }
 
-// Ceiling for the post-exhaustion probe so a hung GET /jobs/{id} can't pin
-// the notice on "checking…" indefinitely; it is user-facing, so it must land.
-var SAVED_ANALYSIS_PROBE_TIMEOUT_MS = 10000;
-
 function refreshSavedAnalysisLists() {
   // The take is now a done session: tell the library, which lists it. A failure is logged and
-  // must not bubble into the probe chain and replace the just-set terminal notice.
+  // must not bubble into the queue's event handler and replace the just-set terminal notice.
   try {
     if (studioLibrary) studioLibrary.refresh();
   } catch (err) {
@@ -70,6 +66,7 @@ export function dismissSavedNotice() {
   shownNotice = null;
 }
 
+// Recordings lists the take from Save, and #recordings/<id> opens its panel until the reading is ready.
 function openRecordings(route: string) {
   return { label: "Open in Recordings", onPress: () => { window.location.hash = route; } };
 }
@@ -95,7 +92,6 @@ function savedNote(ui: PracticeUI, token: number, jobId: string) {
       setNoticeProgress(node, fraction, caption);
       return;
     }
-    // Recordings lists the take from Save; its row opens the take's panel until the reading is ready.
     show(notice({ kind: "progress", title: "Analyzing your take", caption, fraction,
       actions: [openRecordings("recordings/" + jobId), dismiss] }));
   }
@@ -128,13 +124,13 @@ function savedNote(ui: PracticeUI, token: number, jobId: string) {
   function showFailed() {
     if (!settle()) return;
     show(notice({ kind: "error", title: "The full analysis failed", caption: "Your practice summary is saved.",
-      actions: [openRecordings("recordings"), dismiss] }));
+      actions: [openRecordings("recordings/" + jobId), dismiss] }));
   }
   function showNeedsRefresh() {
     if (!settle()) return;
     show(notice({ kind: "warning", title: "Couldn't check the full analysis",
       caption: "Your practice summary is saved. After a reload, Recordings lists the take once its analysis ends.",
-      actions: [openRecordings("recordings"), dismiss] }));
+      actions: [openRecordings("recordings/" + jobId), dismiss] }));
   }
   function showGone() {
     if (!settle()) return;
@@ -144,37 +140,12 @@ function savedNote(ui: PracticeUI, token: number, jobId: string) {
   return { current, showProgress, showChecking, showReady, showFailed, showNeedsRefresh, showGone };
 }
 
-function probeAfterExhaustion(jobId: string, note: ReturnType<typeof savedNote>) {
-  if (!note.current()) return;
-  note.showChecking();
-  // Time-bound the probe: a hung request must resolve to a terminal notice
-  // rather than leaving "checking…" on screen forever. AbortError lands in
-  // the catch below, which degrades to the refresh hint.
-  let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new Error("Saved analysis probe timed out")), SAVED_ANALYSIS_PROBE_TIMEOUT_MS);
-  });
-  Promise.race([application.getJob(jobId), timeout])
-    .then(job => {
-      if (job.status === "done") note.showReady();
-      else if (job.status === "error") note.showFailed();
-      else note.showNeedsRefresh();
-    })
-    .catch((error: unknown) => {
-      if (!note.current()) return;
-      if (error instanceof ApplicationError && error.status === 404) { note.showGone(); return; }
-      console.warn("Practice saved-analysis probe failed", error);
-      note.showNeedsRefresh();
-    })
-    .finally(() => clearTimeout(timer));
-}
-
 // After a linked Save, follow the analysis to its terminal state, so a failed
 // analysis is never presented as eternally "running". The upload queue's
 // watcher (capped reconnects) follows it, the same as an upload.
 export function watchSavedAnalysis(ui: PracticeUI, jobId: string, name: string) {
   // Supersede the prior take: stop reading its events and claim a fresh
-  // generation; the queue still follows it for Recordings. Any callback the old watcher/probe already queued sees a
+  // generation; the queue still follows it for Recordings. Any callback the old watcher already queued sees a
   // stale token and no-ops instead of clobbering this take's notice.
   if (savedAnalysisWatcher) savedAnalysisWatcher.close();
   savedAnalysisWatcher = null;
@@ -197,13 +168,15 @@ export function watchSavedAnalysis(ui: PracticeUI, jobId: string, name: string) 
     if (event.type === "changed" || event.id !== jobId) return;
     const entry = uploadQueue.jobs.get(jobId);
     if (event.type === "progress") {
-      if (entry) note.showProgress({ phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
+      // After a lost stream the queue asks the job's status before the row says anything.
+      if (entry?.checking) note.showChecking();
+      else if (entry) note.showProgress({ phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
       return;
     }
     if (event.type === "done") note.showReady();
     else if (event.type === "failed") {
-      // The stream ran out of reconnects: ask for the job's status once.
-      if (entry?.code === "CONNECTION_LOST") probeAfterExhaustion(jobId, note);
+      if (entry?.code === "CONNECTION_LOST") note.showNeedsRefresh();
+      else if (entry?.code === "JOB_GONE") note.showGone();
       else {
         // Keep the server's diagnostic rather than dropping it behind the generic notice.
         console.warn("Practice saved-analysis failed", entry?.code, entry?.message);

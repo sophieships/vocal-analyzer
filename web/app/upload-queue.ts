@@ -29,6 +29,10 @@ export interface UploadEntry {
   phase?: string;
   /** A job another surface created (a Practice take's analysis) that the page follows. */
   adopted?: true;
+  /** True while the page asks the job's status after its event stream was lost. */
+  checking?: true;
+  /** Set once the page has followed the job again after a lost stream; a second loss fails the row. */
+  reconnected?: true;
   message?: string;
   code?: string;
   /** False while the file is still being uploaded and the entry is keyed by a temporary id. */
@@ -130,6 +134,69 @@ function startBatch(keys: Array<{key: string; filename: string; jobId: string | 
   batch = {id: ++batches, files: new Map(keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}]))};
 }
 
+// Jobs another surface created that this page follows (adopt); Try again keeps them adopted.
+const adoptedIds = new Set<string>();
+// Ceiling for the status check after a lost stream, so a hung request cannot keep a row checking.
+const PROBE_TIMEOUT_MS = 10000;
+const LOST = {code: 'CONNECTION_LOST', message: ''};
+
+function finish(jobId: string) {
+  jobs.delete(jobId);
+  settleBatch(jobId, 'done', jobId);
+  emit({type: 'done', id: jobId});
+}
+
+function fail(jobId: string, filename: string, error: {code: string; message?: string}) {
+  const entry = jobs.get(jobId) || {filename, status: 'error', hasJob: true};
+  entry.status = 'error';
+  entry.code = error.code;
+  entry.message = error.code === 'CONNECTION_LOST'
+    ? 'Lost connection to the analyzer — reload to retry.'
+    : error.message || 'Analysis failed';
+  jobs.set(jobId, entry);
+  settleBatch(jobId, 'failed', jobId, error.code);
+  emit({type: 'failed', id: jobId, name: displayName({filename: entry.filename})});
+}
+
+// The event stream ran out of reconnects while the analyzer may still be working: ask for the
+// job's status once. Done and failed end the row as their events would; a job still running is
+// followed again, once; a status that cannot be read fails the row as a lost connection.
+function checkLostJob(jobId: string, filename: string) {
+  const entry = jobs.get(jobId);
+  if (!entry) { fail(jobId, filename, LOST); return; }
+  entry.checking = true;
+  emit({type: 'progress', id: jobId});
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('The job status check timed out')), PROBE_TIMEOUT_MS);
+  });
+  // A retry or a dismissal while the check runs replaced the entry; its answer is stale.
+  const stale = () => jobs.get(jobId) !== entry;
+  Promise.race([application.getJob(jobId), timeout]).then(job => {
+    if (stale()) return;
+    delete entry.checking;
+    if (job.status === 'done') finish(jobId);
+    else if (job.status === 'error') fail(jobId, filename, job.error ?? {code: 'ANALYSIS_FAILED'});
+    else if (!entry.reconnected) {
+      entry.reconnected = true;
+      // The status names the step until the stream reports progress again.
+      entry.phase = job.phase || job.status;
+      if (job.status !== 'queued') entry.status = 'analyzing';
+      watch(jobId, filename);
+      emit({type: 'progress', id: jobId});
+    } else fail(jobId, filename, LOST);
+  }, (error: unknown) => {
+    if (stale()) return;
+    delete entry.checking;
+    if (error instanceof ApplicationError && error.status === 404) {
+      fail(jobId, filename, {code: 'JOB_GONE', message: 'The analysis is no longer available.'});
+    } else {
+      console.warn('The job status check after a lost stream failed', error);
+      fail(jobId, filename, LOST);
+    }
+  }).finally(() => clearTimeout(timer));
+}
+
 function watch(jobId: string, filename: string) {
   subscriptions.get(jobId)?.close();
   // Closed on done or error, so no later event can bring back a row that has left.
@@ -142,25 +209,14 @@ function watch(jobId: string, filename: string) {
       entry.fraction = event.progress.fraction;
       entry.phase = event.progress.phase;
       emit({type: 'progress', id: jobId});
-    } else if (event.type === 'done') {
-      subscription.close();
-      subscriptions.delete(jobId);
-      jobs.delete(jobId);
-      settleBatch(jobId, 'done', jobId);
-      emit({type: 'done', id: jobId});
-    } else if (event.type === 'error') {
-      subscription.close();
-      subscriptions.delete(jobId);
-      const entry = jobs.get(jobId) || {filename, status: 'error', hasJob: true};
-      entry.status = 'error';
-      entry.code = event.error.code;
-      entry.message = event.error.code === 'CONNECTION_LOST'
-        ? 'Lost connection to the analyzer — reload to retry.'
-        : event.error.message || 'Analysis failed';
-      jobs.set(jobId, entry);
-      settleBatch(jobId, 'failed', jobId, event.error.code);
-      emit({type: 'failed', id: jobId, name: displayName({filename: entry.filename})});
+      return;
     }
+    if (event.type === 'reconnecting') return;
+    subscription.close();
+    subscriptions.delete(jobId);
+    if (event.type === 'done') finish(jobId);
+    else if (event.type === 'error' && event.error.code === 'CONNECTION_LOST') checkLostJob(jobId, filename);
+    else if (event.type === 'error') fail(jobId, filename, event.error);
   });
   subscriptions.set(jobId, subscription);
 }
@@ -256,7 +312,9 @@ export const uploadQueue = {
    * its one event stream.
    */
   adopt(jobId: string, name: string) {
-    if (jobs.has(jobId)) return;
+    adoptedIds.add(jobId);
+    // A failed entry is followed again (Try again); a running one keeps its stream.
+    if (jobs.has(jobId) && jobs.get(jobId)!.status !== 'error') return;
     jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, adopted: true});
     try {
       watch(jobId, name);
@@ -265,6 +323,9 @@ export const uploadQueue = {
       emit({type: 'changed'});
     }
   },
+
+  /** True for a job the page adopted (a Practice take), whether or not it still has an entry. */
+  isAdopted(jobId: string) { return adoptedIds.has(jobId); },
 
   /** Removes a failed upload that never reached the server; nothing else lists it. */
   dismiss(id: string) {
@@ -303,7 +364,7 @@ export const uploadQueue = {
     startBatch(requeued.map(job => ({key: job.id, filename: job.filename || job.id, jobId: job.id})));
     for (const job of requeued) {
       const filename = job.filename || job.label || job.id;
-      jobs.set(job.id, {filename, status: 'queued', hasJob: true});
+      jobs.set(job.id, {filename, status: 'queued', hasJob: true, ...(adoptedIds.has(job.id) ? {adopted: true as const} : {})});
       queued.push(job.id);
       emit({type: 'retried', id: job.id});
       watch(job.id, filename);

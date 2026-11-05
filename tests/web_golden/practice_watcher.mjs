@@ -185,6 +185,21 @@ async function driveDirectFrame(jobId, frameName, frameData) {
   return savedNotice(hooks);
 }
 
+// A probe that finds the job still running follows it again on a new stream; a second
+// exhaustion with the job still running ends on the refresh hint.
+async function driveStillRunning() {
+  const sources = [];
+  const { hooks } = await buildPractice(sources, { running: () => jsonResponse({ status: "analyzing" }) });
+  hooks.watchSavedAnalysis("running", "Free practice");
+  exhaust(findSource(sources, "running"));
+  await drainMicrotasks(8);
+  const streams = sources.filter((s) => s.url.includes("/jobs/running/events"));
+  const reconnected = { notice: savedNotice(hooks), streams: streams.length, firstClosed: streams[0].closed };
+  exhaust(streams[streams.length - 1]);
+  await drainMicrotasks(8);
+  return { reconnected, after: savedNotice(hooks) };
+}
+
 // The superseded-watcher guard: take A's watcher exhausts and its probe is in
 // flight when take B's Save starts a new watcher. When A's probe finally
 // resolves "done", the per-take generation token must stop it from clobbering
@@ -313,9 +328,7 @@ async function main() {
     // Exhaustion -> probe outcomes.
     results.ready = await driveOutcome("ready", () => jsonResponse({ status: "done" }));
     results.failed = await driveOutcome("failed", () => jsonResponse({ status: "error" }));
-    results.needs_refresh = await driveOutcome("running", () =>
-      jsonResponse({ status: "analyzing" }),
-    );
+    results.still_running = await driveStillRunning();
     results.http_500 = await driveOutcome("srverr", () =>
       jsonResponse({ code: "INTERNAL_ERROR", message: "boom" }, 500),
     );
