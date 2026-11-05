@@ -12,6 +12,7 @@ import { sectionHeader } from '../components/section-header';
 import { segmented } from '../components/segmented';
 import { methodBreaks, trendChart, type TrendPoint } from '../components/trend-chart';
 import { CHANNEL_DISPLAY, SIMILARITY_CHANNEL, channelBand } from '../metric-channels';
+import { phoneLayout } from '../phone-layout';
 import { icon } from '../components/icons';
 import * as M from './trend-math';
 import * as F from '../recordings-format';
@@ -98,7 +99,8 @@ export function trendSection(input: TrendInput): HTMLElement | null {
       label: channel.label + ' trend' + (band ? ', against your band ' + format(cm ? band.high : band.low) + '–' + format(cm ? band.low : band.high) + ' ' + unit : ''),
       domain: similarity ? toDomain(M.similarityDomain(drawn.map(p => p.v))) : trendDomain(drawn.map(p => p.v), band, near),
       time: days === null ? { from: Math.min(...times), to: Math.max(...times) } : { from: input.now - days * DAY_MS, to: input.now },
-      fill: true,
+      // From 640 px the chart takes the height the window leaves (PROGRESS.md); a phone keeps 208 px.
+      fill: () => phoneLayout?.matches === false,
     });
   }
   if (everyRecording.length === 1 && !similarity) notes.push('Your trend starts with your next recording.');

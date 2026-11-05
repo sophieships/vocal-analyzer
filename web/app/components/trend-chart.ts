@@ -5,11 +5,10 @@
  * highest value drawn. A value beyond the domain clamps to its edge and its dot carries
  * `data-overflow`. The chart is drawn at its rendered width so its 11 px labels stay 11 px on a
  * phone: first at WIDTH, then again by a ResizeObserver once layout gives it a width (jsdom has
- * none, so it stays WIDTH wide there). With `fill`, from 640 px it is also drawn at the height its
- * layout gives it (Progress's chart takes the height the window leaves); on a phone, and without
- * `fill`, it is 220 px tall, 208 px under 600 px wide.
+ * none, so it stays WIDTH wide there). While `fill` returns true it is also drawn at the height its
+ * layout gives it (Progress's chart takes the height the window leaves from 640 px); otherwise it
+ * is 220 px tall, 208 px under 600 px wide.
  */
-import { phoneLayout } from '../phone-layout';
 import { svgEl } from '../shared/dom-helpers';
 import { place, type Domain } from './band-domain';
 import { bandLaneSvg } from './band-lane';
@@ -32,8 +31,8 @@ export interface TrendChartProps {
   format(value: number): string;
   /** A date on the time axis, from ms since the epoch; null draws no label. */
   dateLabel(ms: number): string | null;
-  /** From 640 px, draw at the height the stylesheet gives the chart rather than 220 px. */
-  fill?: boolean;
+  /** Asked at each resize: true draws the chart at the height the stylesheet gives it rather than 220 px. */
+  fill?: () => boolean;
 }
 
 const WIDTH = 736, PAD_RIGHT = 44, PAD_TOP = 8, PAD_BOTTOM = 28;
@@ -51,7 +50,7 @@ export function trendChart(props: TrendChartProps): SVGSVGElement {
     if (!chart.isConnected) { observer.disconnect(); return; }
     const width = Math.round(entries[0].contentRect.width);
     if (!width) return;
-    const fills = props.fill === true && phoneLayout?.matches === false;
+    const fills = props.fill?.() === true;
     const height = fills ? Math.round(entries[0].contentRect.height) : fixedHeight(width);
     if (!height || width + 'x' + height === drawn) return;
     drawn = width + 'x' + height;
