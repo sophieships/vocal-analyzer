@@ -96,7 +96,7 @@ const run: TakeRun = {
   recapLock: null,
 };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(ui, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
@@ -136,12 +136,6 @@ function build() {
   buildSessionControls(surface);
   buildGaugePanel(surface);
   ui.recapPanel = buildRecap(ui, decision);
-  // After a save, where the take went: the saved take is a recording.
-  ui.savedNoteText = el("span", { text: "Saved to your practice log. ", attrs: { role: "status" } });
-  ui.savedNote = el("p", { class: "text-sm text-fog mt-5", style: "display:none", children: [
-    ui.savedNoteText,
-    el("a", { class: "edit-pencil", text: "See it in Recordings →", attrs: { href: "#recordings" } }),
-  ] });
   main.append(ui.storageNotice, buildHero(surface));
   surface.slots = {
     sessionPanel: ui.gaugePanel, transportRow: ui.takeRow, gaugeZone: ui.gaugeZone,
@@ -299,7 +293,7 @@ export const practiceTestHooks = {
   handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
-  watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
+  watchSavedAnalysis: (jobId: string, name: string) => watchSavedAnalysis(ui, jobId, name),
   renderGoalBand: () => renderGoalBand(state, ui),
   freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),

@@ -8,7 +8,7 @@ import test from 'node:test';
 import { evidence } from '../../web/app/application/catalog.json';
 import { confirmSheet } from '../../web/app/components/confirm-sheet';
 import { openExplainSheet } from '../../web/app/components/explain-sheet';
-import { notice } from '../../web/app/components/notice';
+import { notice, setNoticeProgress } from '../../web/app/components/notice';
 import { offlineNoticeSlot } from '../../web/app/components/offline-notice';
 import { undoBar } from '../../web/app/components/undo-bar';
 import { lengthCapAsk } from '../../web/app/length-cap-notice';
@@ -49,6 +49,36 @@ test('a notice is an alert only for an error, and keeps its actions in the given
   assert.throws(() => notice({ kind: 'error', title: 'x', actions: [
     { label: 'a', onPress() {} }, { label: 'b', onPress() {} }, { label: 'c', onPress() {} },
   ] }), RangeError);
+});
+
+test('a progress notice carries a bar that moves in place with its caption', () => {
+  const node = notice({ kind: 'progress', title: 'Analyzing your take', caption: 'Waiting', fraction: 0.354 });
+  const bar = node.querySelector('[role="progressbar"]')!;
+  assert.equal(bar.getAttribute('aria-label'), 'Analyzing your take');
+  assert.equal(bar.getAttribute('aria-valuenow'), '35');
+  setNoticeProgress(node, 1.2, 'Analyzing, step 3 of 4');
+  assert.equal(node.querySelector('[role="progressbar"]'), bar);
+  assert.equal(bar.getAttribute('aria-valuenow'), '100');
+  assert.equal((bar.firstElementChild as HTMLElement).style.width, '100%');
+  assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'Analyzing, step 3 of 4');
+  assert.equal(notice({ kind: 'finished', title: 'Done' }).querySelector('[role="progressbar"]'), null);
+});
+
+test('a progress update with the same caption leaves the live region\'s text alone', async () => {
+  const node = notice({ kind: 'progress', title: 'Analyzing your take', caption: 'Transcribing, step 2 of 4', fraction: 0.35 });
+  doc.body.replaceChildren(node);
+  const changes: MutationRecord[] = [];
+  const observer = new dom.window.MutationObserver((records: MutationRecord[]) => changes.push(...records));
+  observer.observe(node.querySelector('.va-notice__caption')!, { childList: true, characterData: true, subtree: true });
+  setNoticeProgress(node, 0.5, 'Transcribing, step 2 of 4');
+  await new Promise(r => setImmediate(r));
+  assert.equal(changes.length, 0);
+  assert.equal(node.querySelector('[role="progressbar"]')!.getAttribute('aria-valuenow'), '50');
+  setNoticeProgress(node, 0.7, 'Analyzing, step 3 of 4');
+  await new Promise(r => setImmediate(r));
+  observer.disconnect();
+  assert.equal(changes.length, 1);
+  assert.equal(node.querySelector('.va-notice__caption')!.textContent, 'Analyzing, step 3 of 4');
 });
 
 test('the offline notice opens once when the connection drops, and Got it, the chip and the connection move it', () => {

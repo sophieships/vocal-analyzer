@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
+import { savedNotice } from "./saved-notice.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { chooseSetting } from "./practice-take-settings.mjs";
 
@@ -335,7 +336,7 @@ export function snapshot(ctx) {
     saveDisabled: ui.saveBtn.disabled,
     discardDisabled: ui.discardBtn.disabled,
     saveError: shown(ui.saveError) ? text(ui.saveError) : null,
-    savedNote: shown(ui.savedNote) ? text(ui.savedNoteText) : null,
+    savedNotice: savedNotice(ui)?.summary ?? null,
     targetText: text(bandLine(ui, "value")),
   };
 }
