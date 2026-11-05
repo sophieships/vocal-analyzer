@@ -62,7 +62,7 @@ test('on a phone Discard and Save sit at the foot of the viewport and the take l
 
 // At 1920 x 1080 the recap keeps the sidebar expanded (DESIGN-SHELL.md decision 6, collapsed from
 // Start until Stop), spans the page 64 px inside its margins, 16 px from the window's top and the
-// transport, and Pitch through the take's plot takes the card's remaining height (#1298).
+// transport once rated, and Pitch through the take's plot takes the card's remaining height (#1298).
 test('at 1920 px the recap keeps the sidebar, spans the page and its plot takes the card height', async ({ page }) => {
   await skipWithoutFileSystem(page, server.url);
   await page.setViewportSize({ width: 1920, height: 1080 });
@@ -74,6 +74,9 @@ test('at 1920 px the recap keeps the sidebar, spans the page and its plot takes 
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
   await expect.poll(async () => (await sidebar.boundingBox()).width).toBe(240);
+  // Before the rating the card keeps its own height, well above the transport.
+  const [unrated, unratedBar] = await Promise.all([recap(page).boundingBox(), transport(page).boundingBox()]);
+  expect(unratedBar.y - (unrated.y + unrated.height)).toBeGreaterThan(200);
   await recap(page).getByRole('radiogroup').getByRole('radio', { name: '3 of 5', exact: true }).click();
   const plot = recap(page).locator('.va-recap__lane-plot');
   await expect(plot).toBeVisible();

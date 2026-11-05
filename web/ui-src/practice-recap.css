@@ -59,10 +59,11 @@
       --practice-inset: calc(2 * var(--space-8));
     }
   }
-  /* Where the page fills the window (practice-layout.css), the card fills the stage and Pitch
-     through the take's plot takes the card's remaining height, at least 80 px. */
+  /* Where the page fills the window (practice-layout.css), once the numbers show the card fills
+     the stage and Pitch through the take's plot takes the card's remaining height, at least 80 px.
+     Before the rating the card keeps its own height. */
   @media (min-width: 640px) and (min-height: 501px) {
-    .va-practice[data-recap] :is(.va-recap, .va-recap__numbers, .va-recap__numbers > :has(> .va-recap__lane), .va-recap__lane) {
+    .va-practice[data-recap] :is(.va-recap:has(.va-recap__numbers), .va-recap__numbers, .va-recap__numbers > :has(> .va-recap__lane), .va-recap__lane) {
       display: flex;
       flex: 1 0 auto;
       flex-direction: column;

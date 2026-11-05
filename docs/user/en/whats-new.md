@@ -10,7 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
-- On a screen 640 px or wider, Practice's take recap spans the page and fills the window above the bar at the bottom, and **Pitch through the take** takes the height that leaves. The sidebar now stays expanded during the recap; it collapses only from **Start** until **Stop** ([The recap](/docs/practice#the-recap)).
+- On a screen 640 px or wider, Practice's take recap spans the page; once its numbers show it fills the window above the bar at the bottom, and **Pitch through the take** takes the height that leaves. The sidebar now stays expanded during the recap; it collapses only from **Start** until **Stop** ([The recap](/docs/practice#the-recap)).
 - On a reading whose words sat mostly outside your pitch band, the **Timeline**'s words lane no longer colours nearly every word, as the transcript already marks none bold ([Timeline](/docs/first-result#timeline)).
 - On a screen 640 px or wider, a reading's play bar stays at the bottom of the window until you scroll down to its place under the timeline, so **Play** is on the first screen ([Timeline](/docs/first-result#timeline)).
 - On a reading's transcript, a stretch with no words is a short row, so a take that opens with one shows its first words sooner. A take spoken mostly outside your pitch band no longer marks nearly every word bold; the caption says most words sat outside your band. While **Re-analyze with your words** shows above the transcript, the reading's own **Re-analyze** is hidden, so each action has one button. In a transcript made from now on, initials the transcription splits in two, such as "P.D.", read as one word.

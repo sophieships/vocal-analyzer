@@ -81,7 +81,7 @@ In the browser version, the live numbers are computed in the browser tab. In the
 
 ## The recap
 
-After **Stop**, the gauges and the exercise list give way to the **Take recap**. On a screen 640 px or wider it fills the window above the bar at the bottom, and from 1280 px the sidebar keeps its labels, as on every other page:
+After **Stop**, the gauges and the exercise list give way to the **Take recap**. On a screen 640 px or wider it spans the page and, once its numbers show, fills the window above the bar at the bottom, and from 1280 px the sidebar keeps its labels, as on every other page:
 
 1. **Play** plays the take, over its waveform. On a phone a line above it names the exercise and the take's length, for example **Free practice take, 1:24**; on a wider screen the bar at the bottom of the window shows that line, with **Not saved yet.**
 2. "How close did that sound to the voice you're building?": pick 1 (**Far from it**) to 5 (**Very close**) by ear. Picking a rating shows the numbers at once; with the keyboard, the arrow keys move the choice and **Enter**, **Space** or **Tab** out of the ratings picks it. **Skip to the numbers** shows them without a rating. The rating stays on screen with your choice, and picking another rates the take again. Once you have rated earlier takes of the same exercise, the line under the question gives your last three ratings, for example **You heard your last three takes as 3, 3 and 4.**
