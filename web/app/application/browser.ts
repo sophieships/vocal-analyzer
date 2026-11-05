@@ -137,8 +137,8 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     await checkAnalysisLength(file);
     const provenance = jobProvenance(defaults.profiles, settings, await operations.getConfig(), (await readPreferences()).value, identity, models ?? [], await inputHashes(upload, file, source, sha256));
     const id = crypto.randomUUID();
-    const timestamp = new Date().toISOString();
-    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp, created_at: timestamp, updated_at: timestamp, input: {settings, ...(recordId ? { record_id: recordId } : {}), ...(transcriptSource ? { transcript_source: transcriptSource } : {})}, error: null}, file, provenance);
+    const now = new Date().toISOString();
+    const accepted = await store.createJob({id, status: mode, kind: 'analyze', filename: file.name, label, timestamp: source.recordedAt ?? now, created_at: now, updated_at: now, input: {settings, ...(recordId ? { record_id: recordId } : {}), ...(transcriptSource ? { transcript_source: transcriptSource } : {})}, error: null}, file, provenance);
     // A failed request leaves storage best-effort; the recording is already saved.
     if (requestPersistence) void requestPersistence().catch(error => console.warn('Persistent storage request failed', error));
     if (mode === 'queued' && accepted === id) void run(id);
@@ -227,7 +227,7 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       const ctx = await contextForUse();
       const {session: original, editedTranscript} = await ctx.store.getSessionRecord(id);
       if (transcriptSource === 'edited' && !editedTranscript) throw noEditedTranscript();
-      return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id}, transcriptSource);
+      return enqueue(new File([await ctx.store.sessionAudio(id)], original.filename ?? 'recording.wav'), settings, 'queued', original.label, undefined, {sha256: original.result?.provenance?.input_sha256 ?? null, rerunOf: id, recordedAt: original.timestamp}, transcriptSource);
     },
     async putSessionTranscript(id, words, runtimeUsable) {
       const ctx = await contextForUse();
