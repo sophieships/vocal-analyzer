@@ -66,6 +66,42 @@ test('on a desktop the transport reads Ready, Take settings holds the three sect
   await expect(transport(page)).not.toHaveAttribute('data-running');
 });
 
+// At 1920 x 1080 Idle has the running layout (#1298): the page spans the width inside the 64 px
+// inset, pitch two thirds and resonance one third, both plots drawn empty and level, running to
+// the foot of the window, with the band line at the end of pitch's name row.
+test('at 1920 px Idle draws both plots empty, level and to the foot of the window', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openPractice(page);
+  await chooseTakeSetting(page, 'Show', 'Both');
+  const gauge = metric => page.locator(`#practice-view .va-gauge[data-metric="${metric}"]`);
+  await expect(gauge('pitch')).toHaveAttribute('data-phase', 'idle');
+  await expect(gauge('pitch').locator('.lg-plot')).toBeVisible();
+  await expect(gauge('pitch').locator('.va-status-pill')).toBeHidden();
+  const plots = async () => Promise.all(['pitch', 'resonance'].map(m => gauge(m).locator('.lg-plot').boundingBox()));
+  const [pitch, resonance] = await plots();
+  const bar = await transport(page).boundingBox();
+  expect(pitch.x).toBe(240 + 64);
+  expect(resonance.x + resonance.width).toBeCloseTo(1920 - 64, 0);
+  expect(pitch.width).toBeGreaterThan(resonance.width * 1.9);
+  expect(resonance.y).toBeCloseTo(pitch.y, 0);
+  expect(resonance.y + resonance.height).toBeCloseTo(pitch.y + pitch.height, 0);
+  expect(pitch.height).toBeGreaterThan(450);
+  expect(bar.y - (pitch.y + pitch.height)).toBeLessThan(80);
+  // The transport ends at the window's foot (the browser build's licence links sit under it).
+  expect(bar.y + bar.height).toBeCloseTo(1080, 0);
+  const [name, band] = await Promise.all([gauge('pitch').locator('.lg-name').boundingBox(), gauge('pitch').locator('.va-band-line').boundingBox()]);
+  expect(band.y).toBeLessThan(name.y + name.height);
+  expect(band.x + band.width).toBeCloseTo(pitch.x + pitch.width, 0);
+  // Armed, the plots stay level and keep the window's height.
+  await startIntoSilence(page);
+  await expect(gauge('pitch')).toHaveAttribute('data-phase', 'armed');
+  const [armedPitch, armedResonance] = await plots();
+  expect(armedResonance.y).toBeCloseTo(armedPitch.y, 0);
+  expect(armedPitch.height).toBeGreaterThan(450);
+  await page.getByRole('button', { name: 'Stop', exact: true }).click();
+});
+
 test('on a phone the transport sits on the first screen with Settings beside Start, and the docked bar says 0:00 while it waits', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 390, height: 844 });

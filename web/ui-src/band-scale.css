@@ -342,8 +342,9 @@
   .va-gauge[data-phase="live"] .lg-unit {
     color: var(--lg-hue);
   }
-  /* Idle: the placeholder in text.3 at 55 %, no pill, no plot. Armed dims it further and draws
-     the empty plot. Live shows the number and the pill. The pitch number needs no label, so the
+  /* Idle: the placeholder in text.3 at 55 %, no pill; the plot draws empty from 640 px in a window
+     at least 501 px tall, and a phone or a shorter window has none. Armed dims the placeholder further and draws the empty plot. Live shows the number
+     and the pill. The pitch number needs no label, so the
      pitch name row gives way while live. */
   .va-gauge:not([data-phase="live"]) .lg-number {
     color: var(--text-3);
@@ -357,7 +358,6 @@
   }
   .va-gauge:not([data-phase="live"]) :is(.lg-value, .lg-overflow, .va-status-pill),
   .va-gauge[data-phase="live"] .lg-placeholder,
-  .va-gauge[data-phase="idle"] .lg-plot,
   .va-gauge[data-metric="pitch"][data-phase="live"] .lg-name,
   .va-gauge .va-status-pill:empty {
     display: none;
@@ -367,6 +367,11 @@
   .va-gauge[data-phase="armed"] .lg-note:not([data-when~="armed"]),
   .va-gauge[data-phase="live"] .lg-note:not([data-when~="live"]) {
     display: none;
+  }
+  @media (max-width: 639px), (max-height: 500px) {
+    .va-gauge[data-phase="idle"] .lg-plot {
+      display: none;
+    }
   }
   .lg-note {
     color: var(--text-2);

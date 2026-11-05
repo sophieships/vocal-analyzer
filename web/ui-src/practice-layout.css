@@ -78,6 +78,21 @@
     .va-practice[data-fb="blind"] .va-practice__panel {
       justify-content: center;
     }
+    /* The gauges take the panel's height and their plots the height the gauges leave, at Idle as
+       while a take runs (#1298). */
+    .gauge-zone {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+    }
+    .va-practice__gauges {
+      flex: 1 0 auto;
+    }
+    .va-practice .va-gauge[data-phase] > .lg-plot {
+      align-self: stretch;
+      height: auto;
+      min-height: 10rem;
+    }
   }
   .va-practice__panel,
   .va-practice__stage {
@@ -165,6 +180,44 @@
     .va-practice__gauges[data-both] {
       grid-template-columns: 2fr 1fr;
     }
+  }
+  /* From 640 px a gauge's last row before its foot is the plot, which takes the height left:
+     resonance has its name, number and note above it; pitch its number (and the band line while
+     armed). */
+  @media (min-width: 640px) {
+    .va-practice__gauge {
+      display: grid;
+    }
+    .va-gauge {
+      grid-template-rows: auto auto auto minmax(0, 1fr);
+    }
+    .va-gauge[data-metric="pitch"] {
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+  }
+  /* Side by side from 900 px, the two gauges share their rows so the plots start and end level:
+     pitch's name row, then three rows that hold pitch's number and resonance's name, number and
+     note, the plots, and pitch's foot. */
+  @media (min-width: 900px) {
+    .va-practice__gauges[data-both] {
+      grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
+      row-gap: var(--space-2);
+    }
+    .va-practice__gauges[data-both] > .va-practice__gauge,
+    .va-practice__gauges[data-both] .va-gauge[data-phase] {
+      grid-row: 1 / -1;
+      grid-template-rows: subgrid;
+    }
+    .va-practice__gauges[data-both] .va-gauge[data-phase] > .lg-name { grid-row: 1; grid-column: 1; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase] > .va-band-line { grid-row: 1; grid-column: 2; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase] > .va-gauge__readout { grid-row: 2 / 5; grid-column: 1 / -1; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase="armed"] > .va-gauge__readout { grid-column: 1; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase="armed"] > .va-band-line { grid-row: 2 / 5; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase] > .lg-plot { grid-row: 5; grid-column: 1 / -1; }
+    .va-practice__gauges[data-both] .va-gauge[data-phase] > .lg-note:not(.va-band-line) { grid-row: 6; grid-column: 1 / -1; }
+    .va-practice__gauges[data-both] .va-gauge[data-metric="resonance"][data-phase] > .lg-name { grid-row: 2; }
+    .va-practice__gauges[data-both] .va-gauge[data-metric="resonance"][data-phase] > .va-gauge__readout { grid-row: 3; }
+    .va-practice__gauges[data-both] .va-gauge[data-metric="resonance"][data-phase] > .lg-note { grid-row: 4; }
   }
   /* Both gauges on a phone held upright share one screen with the transport: the pitch plot is
      shorter and the resonance plot a strip, as the 29 Oct 2026 frames draw them. */

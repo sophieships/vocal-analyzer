@@ -11,9 +11,9 @@
  * changes at a readable rate: at most every 200 ms, and only for a move of 2 or more in the
  * canonical unit.
  * It has three phases (data-phase): idle shows the name row and the placeholder "– – –" with no
- * pill and no plot; armed (a take started, nothing heard yet) adds the empty plot with its edge
- * numbers; live shows the number, the pill and the trace. The host's notes say in data-when which
- * phases show them.
+ * pill, and from 640 px the empty plot (band-scale.css); armed (a take started, nothing heard yet)
+ * shows the empty plot with its edge numbers at every width; live shows the number, the pill and
+ * the trace. The host's notes say in data-when which phases show them.
  */
 import { el, setAttr, setText, svgEl } from '../shared/dom-helpers';
 import { domainFor, overflowText, place, type Domain } from './band-domain';
