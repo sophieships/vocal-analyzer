@@ -164,6 +164,29 @@ test('at phone width the Progress trend chart labels are at least 11 px', async 
   expect(await chart.locator('text').count()).toBeGreaterThan(0);
 });
 
+// On desktop the page is one window tall and the chart takes the height the title, the controls and
+// the legend leave (PROGRESS.md, #1298): at 1920 x 1080 the frame's chart is 801 px.
+test('at desktop width the Progress chart takes the height the window leaves', async ({ page }) => {
+  await skipWithoutFileSystem(page);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await restoreBackup(page, '/', reportBackup(['2026-09-01T00:00:00Z', '2026-09-10T00:00:00Z', '2026-09-20T00:00:00Z']));
+  await page.evaluate(() => { location.hash = '#progress'; });
+  const chart = page.locator('#progress-view .va-trend-chart');
+  await expect(chart).toBeVisible();
+  // The chart is redrawn at its rendered size after layout, so the drawn height is polled.
+  const drawnHeight = () => chart.evaluate(svg => svg.viewBox.baseVal.height);
+  await expect.poll(drawnHeight).toBeGreaterThan(700);
+  const box = await chart.boundingBox();
+  expect(Math.abs(box.height - await drawnHeight())).toBeLessThanOrEqual(1);
+  expect(box.width).toBeGreaterThan(1500);
+  // The page itself ends at the window's foot; the browser build's licence links follow it.
+  const pageBottom = await page.locator('#progress-view main').evaluate(main => main.getBoundingClientRect().bottom);
+  expect(pageBottom).toBe(1080);
+  // A shorter window gives the chart less height, down to 320 px.
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await expect.poll(drawnHeight).toBe(320);
+});
+
 // With two speaker-similarity points the Metric control offers a fourth option, Similarity
 // (progress/trend.ts). The browser release has no speaker similarity, so the test adds that segment
 // the way trend.ts does; the four segments then sit on one row at both phone widths.

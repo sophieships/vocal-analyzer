@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- On a screen 640 px or wider, the **Progress** chart spans the page and takes the height the window leaves, at least 320 px, so recordings close together in time are easier to tell apart ([The Progress trend](/docs/progress#the-progress-trend)).
 - After **Save and analyze**, Practice shows a notice at the top of the page, **Analyzing your take**, with the analysis's step and a bar; when it finishes it reads **The full reading is ready**, and **Open** shows the take's reading. It replaces the small line under the gauges ([Practise](/docs/practice#the-recap)).
 - A take saved in Practice shows in **Recordings** at once, with the analysis's progress. Opening it shows the take's pitch and time in your band from Practice, then the full reading when the analysis finishes ([Practise](/docs/practice#the-recap)).
 - **Start** in Practice now opens the browser's microphone prompt directly; the **Allow microphone** sheet before it is gone. While the prompt is open, Practice says when it uses the microphone and where your voice goes, and first run's privacy step and an empty **Recordings** say the same. A page opened on a phone or another device names the computer that measures your voice and says the phone keeps a copy of each take until you save or discard it. The empty **Recordings** button now reads **Add recording**, and the blocked-microphone page offers **Add a recording instead** ([Practise](/docs/practice)).
