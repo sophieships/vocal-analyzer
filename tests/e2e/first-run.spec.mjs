@@ -45,7 +45,7 @@ test('a new profile chooses its starting point in four steps and opens Practice 
   await expect(page.locator('.va-first-run__examples .va-band-scale')).toHaveCount(2);
 
   await continueTo(page, 'Your voice stays in this browser');
-  await expect(page.getByText('Your voice is measured on this device. Nothing is uploaded.')).toBeVisible();
+  await expect(page.getByText('Vocal Analyzer runs in this browser. It measures and saves your voice on this device and uploads nothing.')).toBeVisible();
 
   await continueTo(page, 'Where would you like to start?');
   await expect(page.getByRole('button', { name: 'Skip setup' })).toHaveCount(0);

@@ -49,6 +49,18 @@
   .va-notice--error .va-notice__body {
     color: var(--error-ink);
   }
+  .va-notice__bar {
+    height: 6px;
+    margin-top: var(--space-1);
+    border-radius: var(--radius-pill);
+    background: var(--surface-2);
+    overflow: hidden;
+  }
+  .va-notice__bar > i {
+    display: block;
+    height: 100%;
+    background: var(--accent-fill);
+  }
   .va-notice__controls {
     display: flex;
     flex-wrap: wrap;

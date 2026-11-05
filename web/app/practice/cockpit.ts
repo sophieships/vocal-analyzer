@@ -20,7 +20,7 @@ export function buildHero(surface: PracticeSurface) {
   const { ui } = surface;
   ui.takeRow = el("div", { class: "va-practice__take" });
   return el("section", { class: "va-practice__body", attrs: { "data-block": "ring" }, children: [
-    el("div", { class: "va-practice__stage", children: [ui.noticeSlot, ui.sessionBlock, ui.exercisePicker, ui.gaugePanel, surface.microphone.recovery, ui.takeRow, ui.recapPanel, ui.savedNote] }),
+    el("div", { class: "va-practice__stage", children: [ui.noticeSlot, ui.sessionBlock, ui.exercisePicker, ui.gaugePanel, surface.microphone.recovery, ui.takeRow, ui.recapPanel] }),
     buildExtras(surface),
   ] });
 }

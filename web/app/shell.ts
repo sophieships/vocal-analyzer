@@ -1,4 +1,4 @@
-import { applicationMode } from './application/bootstrap';
+import { applicationMode } from './application/mode';
 import { header, type HeaderBack } from './components/header';
 import { offlineNoticeSlot } from './components/offline-notice';
 import { sidebar } from './components/sidebar';
@@ -108,12 +108,12 @@ syncTheme();
 syncConnection();
 
 export const shell = {
-  /** Whether a take is in progress: Practice's transport replaces the tab bar on #practice and
-   *  the sidebar collapses to its icons, from Start until the recap resolves. */
-  setTransport(on: boolean) {
-    transportShown = on;
+  /** Practice's transport replaces the tab bar on #practice while `docked` (from Start until the
+   *  recap resolves); the sidebar collapses to its icons while `running` (from Start until Stop). */
+  setTransport(docked: boolean, running: boolean) {
+    transportShown = docked;
     syncTabs(parseRoute().route);
-    document.documentElement.toggleAttribute('data-take', on);
+    document.documentElement.toggleAttribute('data-take', running);
   },
   /** Whether the Recordings list is in Select mode: its Select bar replaces the tab bar on #recordings. */
   setSelectBar(on: boolean) {

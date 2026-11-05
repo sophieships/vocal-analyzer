@@ -1,7 +1,8 @@
 /*
  * Practice's recap (PRACTICE.md decision 11; PRACTICE-SCREENS.md §Recap): the card with the take's
  * line, the Take player with its Waveform, the Rating, the numbers as a Standing, Deltas and Stat
- * cells, Pitch through the take, and the transport's recap state with Discard and Save.
+ * cells, Pitch through the take, and the transport's recap state with Discard and Save. From 640 px
+ * the card spans the page and fills the window above the transport.
  * Imported by input.css into the same `components` layer.
  */
 @layer components {
@@ -35,6 +36,44 @@
     }
     .va-recap__take {
       display: none;
+    }
+  }
+  /* From 640 px the recap spans the page between the sidebar and its margin (64 px from 1600 px),
+     16 px under the window's top and above the transport, whose ends line up with the card's. */
+  @media (min-width: 640px) {
+    .va-practice[data-recap] .va-practice__body {
+      max-width: none;
+      padding-block: var(--space-4);
+    }
+    /* The take row with nothing shown (its sequence controls hidden) would add the stage's gap
+       above the card. */
+    .va-practice[data-recap] .va-practice__take:not(:has(> :not([hidden]))) {
+      display: none;
+    }
+    .va-transport[data-recap] {
+      padding-inline: var(--practice-inset);
+    }
+  }
+  @media (min-width: 1600px) {
+    #practice-view:has(> .va-practice[data-recap]) {
+      --practice-inset: calc(2 * var(--space-8));
+    }
+  }
+  /* Where the page fills the window (practice-layout.css), once the numbers show the card fills
+     the stage and Pitch through the take's plot takes the card's remaining height, at least 80 px.
+     Before the rating the card keeps its own height. */
+  @media (min-width: 640px) and (min-height: 501px) {
+    .va-practice[data-recap] :is(.va-recap:has(.va-recap__numbers), .va-recap__numbers, .va-recap__numbers > :has(> .va-recap__lane), .va-recap__lane) {
+      display: flex;
+      flex: 1 0 auto;
+      flex-direction: column;
+    }
+    .va-practice[data-recap] .va-recap__lane {
+      gap: var(--space-2);
+    }
+    .va-practice[data-recap] .va-recap__lane-plot {
+      flex: 1 0 80px;
+      height: auto;
     }
   }
   /* On a phone the take's line is the card's title (the 390 frame). */

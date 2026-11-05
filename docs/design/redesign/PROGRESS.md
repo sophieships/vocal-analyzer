@@ -1,6 +1,6 @@
 # Vocal Analyzer — Progress
 
-Progress is the trend page of the 29 Oct 2026 UI overhaul. It took Home's trend when Home was removed (Sophie, 29 Oct 2026); everything else Home drew is gone: the headline and standings (the reading in Recordings has them), the Next card, the eight-row list (the Recordings library is the list) and the first-visit block (first run and Practice cover it). The Figma wireframes are the "29 Oct — Progress (wireframe)" section of the App file's Explorations page at 390, 1280 and 1920 (FIGMA.md); Progress gets its own design pass after the Phase 1 surfaces, and until then this file is the spec.
+Progress is the trend page of the 29 Oct 2026 UI overhaul. It took Home's trend when Home was removed (Sophie, 29 Oct 2026); everything else Home drew is gone: the headline and standings (the reading in Recordings has them), the Next card, the eight-row list (the Recordings library is the list) and the first-visit block (first run and Practice cover it). The desktop frames are the "#1298 desktop width, 4 Nov" section (166:45584) of the App file's Explorations page at 1280 and 1920; the earlier wireframes are the "29 Oct — Progress (wireframe)" section of the App file's Explorations page at 390, 1280 and 1920 (FIGMA.md); Progress gets its own design pass after the Phase 1 surfaces, and until then this file is the spec.
 
 ## Page
 
@@ -21,7 +21,7 @@ Carried over from Home unchanged (its code is `web/app/progress/trend.ts` and `t
 - One recording: a single dot on the lane and "Your trend starts with your next recording." Tracking only: lines, no lane, and the right edge names the lowest and highest value drawn; the axis spans them plus a tenth of their spread.
 - When a metric's measurement method changes, the line breaks there and the trend says "Pitch measurement corrected: …".
 - With two or more speaker-similarity points the Metric control gains a fourth option, Similarity (no band, with its reference named under the chart), so the one place that plots similarity stays. On a phone the segments' side padding narrows to 6 px so the four keep one row at 100 % text.
-- The chart is 220 px tall on desktop. On phones it is one column at the gutters.
+- On desktop (from 640 px) the page spans the width between the sidebar and its margin (48 px from 1280 px, 64 px from 1600 px) and is one window tall: the chart takes the height the window leaves under the title, the controls and the legend, at least 320 px (Sophie, #1298, 4 Nov 2026; Figma section 166:45584). On phones the chart is 208 px tall, one column at the gutters.
 
 ## Open
 

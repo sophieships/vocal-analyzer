@@ -12,6 +12,7 @@ from vocal_analyzer.config import load_config
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.errors import CODE_JOB_NOT_COMPLETE
+from vocal_analyzer.web.practice_records import load_practice_records
 
 logger = logging.getLogger(__name__)
 
@@ -188,6 +189,49 @@ def reconcile_abandoned_jobs() -> None:
             )
         except (RuntimeError, JobSchemaError):
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
+
+
+def date_reruns_by_their_takes() -> None:
+    """Give each re-run saved before #1334 the date of the take it re-ran.
+
+    Those re-runs kept the day they were made, and the take they replaced is deleted, so its
+    date survives only on the practice record the re-run inherited: a re-run whose record is
+    older than it takes the record's time, the moment the take was saved. A re-run of an
+    upload has no record and keeps the day it was made. Re-runs made since carry the take's
+    date from creation, so they never qualify. Only a qualifying row's blob is read.
+    """
+    store = analysis_runtime._get_job_store()
+    try:
+        saved_at = {record.id: record.timestamp for record in load_practice_records()}
+        take_of = {
+            job_id: saved_at[record_id]
+            for record_id, job_id in store.analyses_by_record().items()
+            if record_id in saved_at
+        }
+        cursor: str | None = None
+        candidates: list[tuple[str, str]] = []
+        while True:
+            rows, cursor = store.list_session_headlines(
+                kind="analyze", status="done", label_set=True, limit=200, cursor=cursor,
+                skip_read_errors=True,
+            )
+            candidates += [
+                (row.id, take_of[row.id]) for row in rows if row.id in take_of
+                and datetime.fromisoformat(take_of[row.id]) < datetime.fromisoformat(row.created_at)
+            ]
+            if cursor is None:
+                break
+    except (OSError, sqlite3.Error):
+        logger.exception("Failed to read sessions to date re-runs by their takes.")
+        return
+    for job_id, taken in candidates:
+        try:
+            job = store.get(job_id)
+            if job is not None and "rerun_of" in job.input:
+                store.update(job_id, created_at=taken, updated_at=job.updated_at)
+                logger.info("Dated re-run %s by its take, %s.", job_id, taken)
+        except (OSError, sqlite3.Error, JobSchemaError):
+            logger.exception("Failed to date re-run %s by its take.", job_id)
 
 
 def prune_errored_jobs(

@@ -21,7 +21,6 @@ import type { PracticeUI } from './types';
 export function showRecap(surface: PracticeSurface) {
   const { state, ui } = surface;
   ui.gaugePanel.style.display = "none";
-  ui.savedNote.style.display = "none";
   ui.recapPanel.style.display = "";
   ui.main.setAttribute("data-recap", "");
   renderSessionPlan(state, ui); // the rail locks while the recap decision pends
@@ -41,7 +40,8 @@ export function showGauges(surface: PracticeSurface) {
 // take starts up (Start clicked, no server ack yet), while Stop finishes, and while a recap
 // pends: the recap holds one decision (Save or Discard), and a Start mid-decision would abandon
 // the unsaved take and strand its held job. On phones the transport takes the tab bar's place
-// from Start until the recap resolves; the Running header shows on #practice while a take runs.
+// from Start until the recap resolves; the sidebar collapses from Start until Stop; the Running
+// header shows on #practice while a take runs.
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
   var btn = ui.transportBtn;
@@ -57,7 +57,7 @@ export function syncTransport(surface: PracticeSurface) {
   // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
   // an interruption notice before it carries its own actions.
   ui.transport.root.toggleAttribute("data-recap", recapPending && ui.main.hasAttribute("data-recap"));
-  shell.setTransport(docked);
+  shell.setTransport(docked, live);
   // A guided take's Running header is the session header, which opens the session sheet.
   var guided = !!state.sessionMachine && !state.sessionMachine.view().free;
   if (state.running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");

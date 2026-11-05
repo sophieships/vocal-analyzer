@@ -20,7 +20,7 @@ import { handlePacket } from './live-feed';
 import { updateBands } from './live-gauges';
 import { closeInterruption } from './interruptions';
 import { registry } from './registry';
-import { startupStatus } from './saved-analysis';
+import { dismissSavedNotice, startupStatus } from './saved-analysis';
 import { effectiveStageKind, setupExerciseContour } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure, createTakeContext, segmentMachine } from './take-context';
@@ -114,7 +114,7 @@ function startTake(surface: PracticeSurface) {
   // must not switch the band under samples already scored against
   // another, and the recap must narrate the take's own load story.
   const freezing = freezeTake(surface);
-  ui.savedNote.style.display = "none";
+  dismissSavedNotice();
   // Every callback below is identity-guarded: it acts only while THIS
   // client is still state.client. A superseded client's terminals can land
   // arbitrarily late — the canonical case is a startup abandoned during

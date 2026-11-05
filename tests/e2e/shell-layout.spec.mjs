@@ -67,8 +67,8 @@ test('at tablet width the sidebar collapses to its icons', async ({ page }) => {
   }
 });
 
-// While a take is in progress (html[data-take], set by Practice from Start until the recap
-// resolves) the sidebar collapses at every width, and expands again when the take ends.
+// While a take runs (html[data-take], set by Practice from Start until Stop) the sidebar collapses
+// at every width, and expands again at Stop.
 test('at desktop width the sidebar collapses while a take is in progress', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/#practice');
