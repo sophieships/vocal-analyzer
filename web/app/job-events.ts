@@ -1,4 +1,5 @@
-import { application, applicationMode } from './application/bootstrap';
+import { application } from './application/bootstrap';
+import { applicationMode } from './application/mode';
 import type { Contracts, ErrorInfo } from './application/contracts';
 export interface JobWatchError {transient?: boolean; exhausted?: boolean; message?: string; payload?: ErrorInfo}
 export interface JobHandlers {

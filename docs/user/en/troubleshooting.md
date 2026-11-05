@@ -75,7 +75,7 @@ Some variation between takes is normal. Large jumps usually come from a change i
 
 | Message | What to do |
 |---|---|
-| **Your browser blocked the microphone** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Upload a recording instead** opens **Recordings**. |
+| **Your browser blocked the microphone** | The page lists the steps for your browser; **Steps for another browser** shows them for Chrome or Edge, Firefox and Safari. Allow the microphone, then press **Try again**. **Add a recording instead** opens **Recordings**. |
 | **No microphone was found.** | Connect a microphone, then press **Try again**. |
 | **No voice was heard in this take** | Nothing was kept. Check which microphone **Microphone** in **Take settings** names, then press **Try again**. |
 | **Microphone capture requires a secure context.** | Open the app at an `https://` address. The installed app also works at `localhost`. |

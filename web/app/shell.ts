@@ -1,4 +1,4 @@
-import { applicationMode } from './application/bootstrap';
+import { applicationMode } from './application/mode';
 import { header, type HeaderBack } from './components/header';
 import { offlineNoticeSlot } from './components/offline-notice';
 import { sidebar } from './components/sidebar';

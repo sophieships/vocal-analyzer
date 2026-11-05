@@ -4,12 +4,15 @@
 export class MicrophoneError extends Error {
   constructor(readonly problem: 'denied' | 'missing', message: string) { super(message); }
 }
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
+/** True for a host name that reaches this computer: `localhost`, a `.localhost` name, a 127.x.x.x address or `[::1]` (as `location.hostname` gives it). */
+export function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
+}
 export function audioConstructor(): typeof AudioContext | undefined {
   return globalThis.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 }
 export function detectSupport(): { ok: boolean; reason?: string } {
-  if (!window.isSecureContext && !LOCAL_HOSTS.has(window.location.hostname)) return { ok: false, reason: 'Microphone capture requires a secure context.' };
+  if (!window.isSecureContext && !isLoopbackHost(window.location.hostname)) return { ok: false, reason: 'Microphone capture requires a secure context.' };
   if (!navigator.mediaDevices?.getUserMedia) return { ok: false, reason: 'This browser does not expose microphone capture.' };
   if (!audioConstructor()) return { ok: false, reason: 'This browser does not support AudioContext.' };
   if (!globalThis.AudioWorkletNode) return { ok: false, reason: 'This browser does not support AudioWorklet.' };

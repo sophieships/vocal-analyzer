@@ -50,7 +50,7 @@ Drawn on 30 Oct 2026 and built on 31 Oct 2026 (PR 4b). The order is decision 11'
 
 ## Microphone blocked
 
-- The browser refused after Start. The picker stays; in the gauges' place: the Warning notice "Your browser blocked the microphone" / "Practice needs it to hear you. Nothing was recorded.", the heading "Allow the microphone in Chrome or Edge" (this browser's name), three numbered steps for it, "Steps for another browser" (quiet; it reveals the browser choice) and the Secondary button "Upload a recording instead".
+- The browser refused after Start. The picker stays; in the gauges' place: the Warning notice "Your browser blocked the microphone" / "Practice needs it to hear you. Nothing was recorded.", the heading "Allow the microphone in Chrome or Edge" (this browser's name), three numbered steps for it, "Steps for another browser" (quiet; it reveals the browser choice) and the Secondary button "Add a recording instead".
 - The transport reads "Microphone blocked" / "Allow it in your browser, then try again." with the Try again circle and Settings; a phone reads "Blocked" / "Allow the microphone.". No microphone reads "No microphone" / "Connect one, then try again.", the notice "No microphone was found." / "Connect a microphone, then press Try again." and the upload button. No take is in progress, so the sidebar is expanded and the phone shows the tab bar.
 
 ## Classes
@@ -66,7 +66,7 @@ Practice's rows of README.md's component table, moved here on 31 Oct 2026 when t
 | ChoiceChip (Practice) | `.va-choice-chip`, a Chip that opens a Sheet with one Segmented choice (the Running header's Feedback chip) | | |
 | ContourStrip (Practice) | `.va-contour-strip` (`data-metric`: `pitch`, `resonance`), under the live gauges in a contour exercise | | `__head`, `__label`, `__value` (the on-contour share, or why no frame scores), `__plot` (SVG: `__target` in a neutral, `__trace` and `__dot` in the metric's hue) |
 | ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__text`, `__title`, `__caption`, `__select` (the native select over them) |
-| Microphone (Practice) | `.va-mic`, the input level: in the transport's right slot at Idle and under Take settings' Microphone Select | | `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main; the explainer sheet `.va-mic-sheet`, its buttons in the Sheet's `__actions` |
+| Microphone (Practice) | `.va-mic`, the input level: in the transport's right slot at Idle and under Take settings' Microphone Select | | `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main |
 | Peek (Practice) | `.va-practice__peek`, the "Hold to peek" button under the gauge while a take runs in Glance | | |
 | Rating (Practice recap) | `.va-rating` (`role="radiogroup"`, labelled by its question and described by its caption) | | `__question`, `__caption`, `__options`, `__option` (the label a finger presses), `__input` (the native radio), `__ends` |
 | Recap (Practice) | `.va-recap` (`aria-label="Take recap"`) | | `__take` (the take's line, phones only), `__rate`, `__error`, `__numbers` (in the page only after the rating or Skip), `__figures` (two columns from 900 px), `__standing`, `__stats`, `__deltas`, `__lane` (Pitch through the take) with `__lane-label`, `__lane-plot`, `__lane-svg`, `__lane-trace`, `__lane-edge` (`--low`) and `__lane-axis` |

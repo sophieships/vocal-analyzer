@@ -8,8 +8,8 @@ const root = fileURLToPath(new URL("../../", import.meta.url));
 // Bundle a module graph into a classic script that assigns its exports to
 // `globalName`, the form jsdom's runScripts executes. `entry` is a path
 // relative to the repository root, or `{contents}` for an inline module whose
-// imports resolve from the repository root.
-export async function bundleModule(entry, globalName) {
+// imports resolve from the repository root. `mode` is the build, http (installed) by default.
+export async function bundleModule(entry, globalName, { mode = "http" } = {}) {
   const input = typeof entry === "string"
     ? {entryPoints: [resolve(root, entry)]}
     : {stdin: {contents: entry.contents, resolveDir: root}};
@@ -23,7 +23,7 @@ export async function bundleModule(entry, globalName) {
     // A classic script has no import.meta. Worker entry URLs resolve against
     // the page instead; jsdom has no Worker, so nothing loads them.
     define: {
-      "import.meta.env.VITE_APPLICATION_MODE": '"http"',
+      "import.meta.env.VITE_APPLICATION_MODE": JSON.stringify(mode),
       "import.meta.url": "location.href",
     },
     plugins: [{

@@ -1,5 +1,5 @@
 // Microphone cases for practice_interruption_flow.mjs (SYSTEM-STATES.md §4 "Microphone"): the
-// sheet before the browser's first prompt, the recovery page for a blocked or missing microphone,
+// notice while the browser's first prompt is open, the recovery page for a blocked or missing microphone,
 // Take settings' Microphone choice and the idle input level, which the transport shows too. Each boots a browser that can capture
 // (installMicrophone); tests/test_web/test_practice_interruptions_js.py asserts on them.
 
@@ -44,7 +44,7 @@ function installMicrophone(window, mic) {
   window.cancelAnimationFrame = (id) => { mic.frames[id - 1] = null; };
 }
 
-const bootWith = (mic) => boot({ beforeParse: (window) => installMicrophone(window, mic) });
+const bootWith = (mic, origin) => boot({ origin, beforeParse: (window) => installMicrophone(window, mic) });
 
 const DEVICES = [
   { kind: "audioinput", deviceId: "default", label: "Default - Built-in Microphone" },
@@ -52,18 +52,7 @@ const DEVICES = [
   { kind: "audiooutput", deviceId: "speakers", label: "Built-in Speakers" },
 ];
 
-function sheet(ctx) {
-  const node = ctx.window.document.querySelector(".va-mic-sheet");
-  if (!node) return null;
-  return {
-    label: node.getAttribute("aria-label"),
-    title: text(node.querySelector(".va-sheet__title")),
-    buttons: [...node.querySelectorAll("button")].map(buttonKind),
-    focused: text(ctx.window.document.activeElement),
-  };
-}
-
-// Take settings' Microphone field (built once, whether or not the sheet is open) and the
+// Take settings' Microphone field (built once) and the
 // transport's right end: the microphone's name and level there; a hidden part reads null.
 function picker(ctx) {
   const field = ctx.ui.takeSettings.microphone;
@@ -91,33 +80,23 @@ function recovery(ctx) {
     steps: [...root.querySelectorAll(".va-mic-recovery__steps li")].map(text),
     other: root.querySelector("select") ? [...root.querySelector("select").options].map((option) => text(option)) : [],
     reveal: [...root.querySelectorAll("button")].map(buttonKind),
-    links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href")]),
+    links: [...root.querySelectorAll("a")].map((node) => [text(node), node.getAttribute("href"), node.querySelector("svg")?.dataset.icon ?? null]),
     circle: text(ctx.ui.transport.root.querySelector(".va-transport__label")),
     transport: [".va-transport__title", ".va-transport__caption"].map((selector) => text(ctx.ui.transport.root.querySelector(selector))),
   };
 }
 
 export const MICROPHONE_CASES = {
-  // The first Start explains the microphone before the browser asks; Not now asks nothing and
-  // gives focus back to Start; Allow microphone waits on the browser's prompt, then starts.
-  async microphone_sheet_before_the_first_prompt() {
-    const mic = { permission: "prompt", devices: DEVICES, amplitude: 0.1 };
+  // While the browser has not decided, Start asks it at once: the waiting notice says when the
+  // microphone is on and where the voice goes while its prompt is open, then the take starts.
+  async microphone_start_asks_the_browser() {
+    const mic = { permission: "prompt", devices: DEVICES, amplitude: 0.1, hold: deferred() };
     const ctx = await bootWith(mic);
     const doc = ctx.window.document;
     const before = picker(ctx);
     ctx.ui.transportBtn.focus();
     await ctx.click(ctx.ui.transportBtn);
-    const asked = { sheet: sheet(ctx), requests: mic.requests.length, clients: ctx.clients.length };
-    await press(ctx, doc.querySelector(".va-mic-sheet"), "Not now");
-    const declined = {
-      sheet: sheet(ctx), requests: mic.requests.length, clients: ctx.clients.length,
-      focusOnStart: doc.activeElement === ctx.ui.transportBtn,
-    };
-    mic.hold = deferred();
-    ctx.ui.transportBtn.focus();
-    await ctx.click(ctx.ui.transportBtn);
-    await press(ctx, doc.querySelector(".va-mic-sheet"), "Allow microphone");
-    const waiting = { notices: notices(ctx), clients: ctx.clients.length };
+    const waiting = { notices: notices(ctx), requests: mic.requests.length, clients: ctx.clients.length, sheets: doc.querySelectorAll("dialog, [role=dialog]").length };
     mic.hold.resolve();
     await drain();
     const focusBack = doc.activeElement === ctx.ui.transportBtn;
@@ -127,7 +106,16 @@ export const MICROPHONE_CASES = {
       notices: notices(ctx), clients: ctx.clients.length, released: mic.tracks.map((track) => track.stopped),
       picker: picker(ctx), deviceId: ctx.client.starts[0].deviceId ?? null, focusBack,
     };
-    return { before, asked, declined, waiting, started };
+    return { before, waiting, started };
+  },
+
+  // On a page opened from another device, the waiting notice names the computer the voice goes to.
+  async microphone_waiting_on_another_host() {
+    const mic = { permission: "prompt", devices: DEVICES, amplitude: 0.1, hold: deferred() };
+    const ctx = await bootWith(mic, "https://studio-mac.tail1234.ts.net");
+    await ctx.click(ctx.ui.transportBtn);
+    const hosts = [...ctx.ui.noticeSlot.querySelectorAll(".va-notice__caption .va-host")].map(text);
+    return { waiting: notices(ctx), hosts };
   },
 
   // A blocked microphone puts the steps for this browser in the gauge's place, with steps for the
@@ -138,7 +126,7 @@ export const MICROPHONE_CASES = {
     const ctx = await bootWith(mic);
     ctx.ui.transportBtn.focus();
     await ctx.click(ctx.ui.transportBtn);
-    const blocked = { ...recovery(ctx), sheet: sheet(ctx), clients: ctx.clients.length };
+    const blocked = { ...recovery(ctx), clients: ctx.clients.length };
     await press(ctx, ctx.window.document.querySelector(".va-mic-recovery"), "Steps for another browser");
     const other = ctx.window.document.querySelector(".va-mic-recovery").querySelector("select");
     const revealed = { ...recovery(ctx), selectFocused: ctx.window.document.activeElement === other };
@@ -164,7 +152,6 @@ export const MICROPHONE_CASES = {
     const ctx = await bootWith(mic);
     ctx.ui.transportBtn.focus();
     await ctx.click(ctx.ui.transportBtn);
-    await press(ctx, ctx.window.document.querySelector(".va-mic-sheet"), "Allow microphone");
     return { missing: { ...recovery(ctx), clients: ctx.clients.length, notices: notices(ctx) }, picker: picker(ctx) };
   },
 
