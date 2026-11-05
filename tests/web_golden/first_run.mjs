@@ -121,7 +121,7 @@ async function run(scenario) {
   virtualConsole.on("error", (...args) => errors.push(`[console.error] ${args.map(String).join(" ")}`));
   const server = fakeServer(scenario);
   const dom = await bootAppShell({
-    url: "http://localhost/index.html#" + (scenario.hash || ""),
+    url: (scenario.origin || "http://localhost") + "/index.html#" + (scenario.hash || ""),
     virtualConsole,
     beforeParse(window) {
       window.fetch = server.fetch;
@@ -147,6 +147,7 @@ const TO_STEP_4 = [...PICK_FEMININE, { press: "Continue", snap: "step2" }, { pre
 
 const SCENARIOS = {
   walk_through: { steps: [...TO_STEP_4, { press: "Back", snap: "back" }, { press: "Continue" }, { press: "Go to Practice instead" }] },
+  on_another_host: { origin: "https://studio-mac.tail1234.ts.net", steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue", snap: "step3" }] },
   skip_on_step_1: { steps: [{ press: "Skip setup" }] },
   skip_on_step_2: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Skip setup" }] },
   skip_on_step_3: { steps: [...PICK_FEMININE, { press: "Continue" }, { press: "Continue" }, { press: "Skip setup" }] },

@@ -30,7 +30,11 @@ def test_start_opens_the_consent_sheet_before_the_first_take(flow) -> None:
         "facts": [
             ["Size", "22 MB, once"],
             ["Kept", "In this browser, for later visits and offline use"],
-            ["Privacy", "Your voice is measured on this device. Nothing is uploaded."],
+            [
+                "Privacy",
+                "Vocal Analyzer runs in this browser. It measures and saves your voice on this"
+                " device and uploads nothing.",
+            ],
             ["For", "Measuring pitch, resonance and expressiveness"],
         ],
         "buttons": ["Download and continue", "Not now"],

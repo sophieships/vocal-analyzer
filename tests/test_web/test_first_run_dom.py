@@ -25,6 +25,7 @@ WORKER_URL_HOOKS = REPO_ROOT / "tests" / "web_golden" / "worker-url.mjs"
 
 SCENARIOS = [
     "walk_through",
+    "on_another_host",
     "skip_on_step_1",
     "skip_on_step_2",
     "skip_on_step_3",
@@ -149,17 +150,36 @@ def test_tracking_only_reads_as_one_rail_and_dot(runs: dict[str, Any]) -> None:
 
 
 def test_step_three_states_where_the_voice_stays(runs: dict[str, Any]) -> None:
+    """On the computer that runs Vocal Analyzer, the voice stays on it."""
     step = runs["walk_through"]["step3"]
     assert step["heading"] == "Your voice stays on your computer"
     assert step["facts"] == [
         [
             "Privacy",
-            "Your voice is measured by Vocal Analyzer on the computer that runs it. "
-            "Nothing is sent anywhere else.",
+            "Vocal Analyzer runs on this computer. It measures and saves your voice here "
+            "and sends it nowhere else.",
+        ],
+        ["Kept", "On this computer, in Vocal Analyzer's data folder, for your history"],
+    ]
+    assert step["configUpdates"] == []
+
+
+def test_step_three_on_another_device_names_the_computer_the_voice_goes_to(
+    runs: dict[str, Any],
+) -> None:
+    """Opened from another device, step 3 says the voice goes to the host that
+    runs Vocal Analyzer and that this browser keeps a copy until Save or Discard."""
+    step = runs["on_another_host"]["step3"]
+    assert step["heading"] == "Your voice goes to the computer running Vocal Analyzer"
+    assert step["facts"] == [
+        [
+            "Privacy",
+            "Vocal Analyzer runs on studio-mac.tail1234.ts.net. This browser sends your voice "
+            "to that computer, which measures and saves it. Until you save or discard a take, "
+            "this browser also keeps a copy.",
         ],
         ["Kept", "On that computer, in Vocal Analyzer's data folder, for your history"],
     ]
-    assert step["configUpdates"] == []
 
 
 def test_leaving_step_three_saves_the_profile_and_marks_it_chosen(runs: dict[str, Any]) -> None:

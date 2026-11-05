@@ -2,14 +2,13 @@
  * Practice's microphone (SYSTEM-STATES.md §4 "Microphone"; #1084 item 2): Take settings'
  * Microphone field, which names the microphone and chooses it once the browser shares device
  * names, with the input level under it while Practice is idle (the transport shows the same name and
- * level); the one-time sheet before the browser's own prompt; and the recovery page in place of the
+ * level); the notice while the browser's own prompt is open; and the recovery page in place of the
  * gauge when the browser blocks the microphone or has none.
  */
-import { audioPrivacy } from '../audio-privacy';
+import { whereAudioGoes } from '../audio-privacy';
 import { button } from '../components/button';
 import { notice } from '../components/notice';
 import { select } from '../components/select';
-import { openSheet } from '../components/sheet';
 import { followLevel, type MicrophoneError, microphoneError, microphonePermission, openMicrophone } from '../microphone-access';
 import { realtimeClient } from '../realtime-client';
 import { icon } from '../components/icons';
@@ -43,9 +42,12 @@ const STEPS: Record<Browser, string[]> = {
 
 // The chosen microphone's device id, remembered in this browser.
 const DEVICE_KEY = 'va.practice.microphone';
-// What the Select reads with no named input: before the browser shares names, or with none found.
+// When Practice has the microphone on, the same in every build; the waiting notice says it.
+const MICROPHONE_ON = 'After you allow it, Practice turns the microphone on to show your level whenever Practice is on screen '
+  + 'between takes. It records from Start until you press Stop, the take reaches its length limit or you leave the tab.';
 const uploadInstead = () => el('a', { class: 'va-btn va-btn--secondary', attrs: { href: '#recordings' },
-  children: [icon('upload', 18), el('span', { text: 'Upload a recording instead' })] });
+  children: [icon('upload', 18), el('span', { text: 'Add a recording instead' })] });
+// What the Select reads with no named input: before the browser shares names, or with none found.
 const unnamed = (missing: boolean) => el('option', { text: missing ? 'No microphone' : 'Default microphone', attrs: { value: '' } });
 
 function thisBrowser(): Browser {
@@ -154,20 +156,6 @@ export function createMicrophone(host: {
     if (idleLevel !== null) showLevel(null);
   }
 
-  // The one-time explainer before the browser's prompt. Resolves true for Allow microphone.
-  function explain(opener: HTMLElement | null) {
-    return new Promise<boolean>(resolve => {
-      let allowed = false;
-      const allow = button({ label: 'Allow microphone', kind: 'primary', onPress: () => { allowed = true; sheet.close(); } });
-      const sheet = openSheet({ label: 'Allow microphone', opener, initialFocus: allow, className: 'va-mic-sheet', onClose: () => resolve(allowed),
-        content: [
-          el('h2', { class: 'va-sheet__title', text: 'Practice listens through your microphone' }),
-          el('p', { class: 'va-sheet__body', text: 'Your browser asks next. Practice uses the microphone only while this page is open. ' + audioPrivacy() }),
-          el('div', { class: 'va-sheet__actions', children: [allow, button({ label: 'Not now', kind: 'quiet', onPress: () => sheet.close() })] }),
-        ] });
-    });
-  }
-
   function showProblem(problem: MicrophoneError['problem']) {
     problemOpener ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const denied = problem === 'denied';
@@ -218,7 +206,8 @@ export function createMicrophone(host: {
   function wait(on: boolean, opener: HTMLElement | null) {
     const focused = !!waiting && waiting === document.activeElement;
     waiting?.remove();
-    waiting = on ? notice({ kind: 'progress', title: 'Waiting for your browser', caption: 'Choose Allow in its prompt to start.' }) : null;
+    waiting = on ? notice({ kind: 'progress', title: 'Waiting for your browser',
+      caption: 'Choose Allow in its prompt to start. ' + MICROPHONE_ON + ' ' + whereAudioGoes('voice') }) : null;
     if (waiting) {
       waiting.setAttribute('tabindex', '-1');
       host.noticeSlot.prepend(waiting);
@@ -247,14 +236,13 @@ export function createMicrophone(host: {
     watch(watcher: { name(): void; level(value: number | null): void }) { watchers.push(watcher); },
     /**
      * Resolves true when a take may open the microphone: the site may use it, or the browser just
-     * allowed it after the explainer. A block or a missing microphone shows the recovery page.
+     * allowed it at its prompt. A block or a missing microphone shows the recovery page.
      */
     async ready(opener: HTMLElement | null): Promise<boolean> {
       if (!capturable()) return true;
       // Device names mean the site may already use the microphone, whatever the Permissions API says.
       if (!granted) await refresh();
       const permission = granted ? 'granted' : await microphonePermission();
-      if (permission === 'prompt' && !granted && !await explain(opener)) return false;
       quiet();
       if (permission === 'granted') { clearProblem(); return true; }
       wait(permission === 'prompt', opener);

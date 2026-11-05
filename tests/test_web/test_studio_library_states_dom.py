@@ -12,6 +12,7 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_library_states.mjs"
 CASES = [
     "loading",
     "empty",
+    "empty-on-another-host",
     "list-error",
     "rows-and-weeks",
     "routing",

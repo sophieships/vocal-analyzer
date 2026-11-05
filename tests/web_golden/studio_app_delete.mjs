@@ -157,8 +157,8 @@ async function deleteOnlySession() {
   const empty = doc.querySelector("#studio-library .va-empty");
   assert.ok(empty, "the Empty state shows");
   assert.strictEqual(empty.querySelector("h2").textContent, "No recordings yet");
-  assert.strictEqual(doc.activeElement, empty.querySelector("button"), "focus moves to Upload a recording");
-  assert.strictEqual(doc.activeElement.textContent, "Upload a recording");
+  assert.strictEqual(doc.activeElement, empty.querySelector("button"), "focus moves to Add recording");
+  assert.strictEqual(doc.activeElement.textContent, "Add recording");
 }
 
 // A practice record the installed app's /practice-records answers, linked to `sessionId`.
