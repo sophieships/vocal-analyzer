@@ -38,25 +38,11 @@
       display: none;
     }
   }
-  /* From 640 px the recap spans the page between the sidebar and its margin (64 px from 1600 px),
-     16 px under the window's top and above the transport, whose ends line up with the card's. */
+  /* From 640 px the recap sits 16 px under the window's top and above the transport; the page's
+     width and side inset come from practice-layout.css. */
   @media (min-width: 640px) {
     .va-practice[data-recap] .va-practice__body {
-      max-width: none;
       padding-block: var(--space-4);
-    }
-    /* The take row with nothing shown (its sequence controls hidden) would add the stage's gap
-       above the card. */
-    .va-practice[data-recap] .va-practice__take:not(:has(> :not([hidden]))) {
-      display: none;
-    }
-    .va-transport[data-recap] {
-      padding-inline: var(--practice-inset);
-    }
-  }
-  @media (min-width: 1600px) {
-    #practice-view:has(> .va-practice[data-recap]) {
-      --practice-inset: calc(2 * var(--space-8));
     }
   }
   /* Where the page fills the window (practice-layout.css), once the numbers show the card fills
