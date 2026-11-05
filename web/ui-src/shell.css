@@ -10,8 +10,8 @@
  */
 
 /* The top edge sticky bars dock under: nothing from 640 px, the phone header under it. The
-   sidebar's width: 240 px from 1280 px, its icons alone below that and while a take is in
-   progress (html[data-take], shell.setTransport). */
+   sidebar's width: 240 px from 1280 px, its icons alone below that and while a take runs, from
+   Start until Stop (html[data-take], shell.setTransport). */
 :root {
   --shell-top: 0px;
 }
@@ -271,7 +271,7 @@
 }
 
 @layer utilities {
-  /* Collapsed (under 1280 px, or while a take is in progress): the icons alone; the labels stay
+  /* Collapsed (under 1280 px, or while a take runs): the icons alone; the labels stay
      in the DOM as the links' names. */
   @container va-sidebar (max-width: 100px) {
     .va-sidebar__label {

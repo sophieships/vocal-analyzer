@@ -120,25 +120,29 @@ async function currentPage() {
   assert.deepStrictEqual(current(doc, ".va-sidebar a"), ["Practice"]);
 }
 
-// A take in progress: the transport takes the tab bar's place on Practice only, and the sidebar
-// collapses to its icons (html[data-take]) until the recap resolves. Practice itself owns the flag
-// (syncTransport), so the test flips it while on another page and reads it on return.
+// A take in progress: the transport takes the tab bar's place on Practice only, from Start until
+// the recap resolves, and the sidebar collapses to its icons (html[data-take]) from Start until
+// Stop, so the recap has the expanded sidebar. Practice itself owns the flags (syncTransport), so
+// the test flips them while on another page and reads them on return.
 async function transportState() {
   const { window, doc } = await boot("recordings");
   const { shell } = window.vaTestModules;
   const tabs = doc.querySelector("body > nav.va-tabbar");
-  shell.setTransport(true);
+  shell.setTransport(true, true);
   assert.strictEqual(tabs.hidden, false, "another page keeps its tab bar while the take runs");
   assert.ok(doc.documentElement.hasAttribute("data-take"), "the sidebar collapses on every page");
   await setHash(window, "progress");
   assert.strictEqual(tabs.hidden, false);
-  shell.setTransport(false);
+  shell.setTransport(false, false);
   assert.ok(!doc.documentElement.hasAttribute("data-take"));
   await setHash(window, "practice");
   assert.strictEqual(tabs.hidden, false, "an idle Practice shows the tab bar");
-  shell.setTransport(true);
+  shell.setTransport(true, true);
   assert.strictEqual(tabs.hidden, true, "the transport replaces the tab bar on Practice");
-  shell.setTransport(false);
+  shell.setTransport(true, false);
+  assert.strictEqual(tabs.hidden, true, "the recap's transport keeps the tab bar's place");
+  assert.ok(!doc.documentElement.hasAttribute("data-take"), "the sidebar expands for the recap");
+  shell.setTransport(false, false);
   assert.strictEqual(tabs.hidden, false);
 }
 
