@@ -10,6 +10,12 @@ installs on top of the `neural` extra; `uv.lock` pins the wheel by hash and the 
   scored with the PTDB-TUG REF frame metrics on the same 10 ms frames. Candidate frames are voiced
   at confidence 0.5 or more; `candidate_ungated` keeps its pitch on every frame so octave and fine
   error can be read on frames its voicing gate drops.
+- `hybrid` keeps the baseline's voicing frame for frame and lets SwiftF0 choose the octave: each
+  baseline-voiced value becomes `baseline × 2^k`, k in {-1, 0, +1}, the k closest in cents to
+  SwiftF0's ungated pitch on that frame (`benchmarks/pitch_hybrid.py`). By default the rule has no
+  tolerance and ignores SwiftF0's confidence; `--hybrid-tolerance-cents C` moves the octave only
+  when the moved value lands within C cents of SwiftF0, and `--hybrid-min-confidence P` only on
+  frames where SwiftF0's confidence is P or more. The rule is written into the results.
 - References: the 24 PTDB-TUG gold-standard rows (downloaded on first use; `--no-ptdb` skips
   them), and local takes passed as `--take ID=PATH`, labelled by wide fixed-range (60–600 Hz)
   Praat AC and CC agreement within 50 cents (`--agreement-cents`). Frames where AC and CC

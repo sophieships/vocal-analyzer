@@ -116,6 +116,12 @@ def test_evaluate_take_scores_both_methods_on_the_same_labelled_frames(tmp_path:
     assert [segment["label"] for segment in result["segments"]] == ["middle"]
     middle = result["segments"][0]["frames"][10]
     assert middle["candidate"] == 300.0
+    # The hybrid keeps the baseline's voicing but takes the doubling detector's octave.
+    assert (
+        result["metrics"]["hybrid"]["mutually_voiced_frames"] == baseline["mutually_voiced_frames"]
+    )
+    assert result["metrics"]["hybrid"]["octave_error_rate"] == 1.0
+    assert middle["hybrid"] == pytest.approx(300.0, rel=0.01)
     assert middle["label_hz"] == pytest.approx(150.0, rel=0.01)
 
 
