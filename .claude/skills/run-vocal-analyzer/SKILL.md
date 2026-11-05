@@ -26,7 +26,7 @@ uv run vocal-analyzer serve --port $PORT --no-open    # run_in_background; pick 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # 200 when up
 ```
 
-Sophie's own instance is the launchd service `com.vocal-analyzer.serve` on 127.0.0.1:8642, log at `~/Library/Logs/vocal-analyzer/serve.log`, restarted from the main checkout with `make service-install` and checked with `make service-verify` (secret in `~/.config/vocal-analyzer/service.env`). Read it, never upload to it: it holds real sessions.
+Sophie's own instance is the launchd service `com.vocal-analyzer.serve` on 127.0.0.1:8642, log at `~/Library/Logs/vocal-analyzer/serve.log`, restarted from the main checkout with `make service-install` and checked with `make service-verify` (secret in `~/.config/vocal-analyzer/service.env`). Read it, never upload to it: it holds real sessions. The one write to it is the restore in section 6.
 
 ## 3. CLI
 
@@ -54,4 +54,21 @@ For every page and its main states at 390, 1280 and 1920 px, dark and light, run
 
 ## 5. Evidence and teardown
 
-Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started, delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.
+Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each path, plus `notes.md` beside them with the port, commit (`git rev-parse --short HEAD`), the data directory and what each screenshot shows. Then stop the server you started (on a copy of Sophie's data, do section 6 first), delete the two temp directories and run `find "$REAL" -newer "$MARKER"`. Done means: every path in the table has a screenshot showing its Observe column, the server is down, and that `find` prints nothing.
+
+## 6. Keep takes recorded on a test app
+
+A test app on a copy of Sophie's data holds the takes Sophie records there and nowhere else. Before stopping it:
+
+1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with Sophie's app on 127.0.0.1:8642. If the copy has none that 8642 lacks, stop it.
+2. Export a backup of Sophie's app first, into a new folder `~/Library/Application Support/vocal-analyzer-backups/<date>-<topic>/` (`mkdir -p`, then `curl -o <that folder>/before.vab http://127.0.0.1:8642/api/v1/backup`).
+3. Export the test app's backup the same way: `GET http://127.0.0.1:$PORT/api/v1/backup`.
+4. Dry-run its restore into Sophie's app. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real, as happened on 4 Nov 2026. A write needs a same-origin `Origin` header, and 8642 also needs `X-Vocal-Auth` with `VOCAL_WEB_SECRET` from `~/.config/vocal-analyzer/service.env`:
+   ```sh
+   curl -X POST -H 'Origin: http://127.0.0.1:8642' -H "X-Vocal-Auth: $VOCAL_WEB_SECRET" \
+     -F file=@test.vab 'http://127.0.0.1:8642/api/v1/backup/restore?dry_run=true'
+   ```
+   The answer reads `"dry_run": true`; `false` means it restored.
+5. Restore for real (the same call without `?dry_run=true`) only if the dry run's `replaced` list is empty. Otherwise ask Sophie, because a restore replaces her preferences and scalar settings with the backup's.
+6. A re-analysis done in the copy comes across as a second recording of the same audio.
+7. Report what came across: the `added` counts, and each new recording's label and time.
