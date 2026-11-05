@@ -11,6 +11,7 @@ import { TL, refreshPalette } from './timeline-palette';
 import * as V from './timeline-view';
 import { canvasHeight, DESKTOP_LANES, LABEL_H, WORDS_H } from './reading-unit-logic';
 import type { LaneLayout } from './reading-unit-logic';
+import { mostlyOutside } from './transcript-rows-logic';
 import type { TranscriptRow } from './transcript-rows-logic';
 
 export type TimelineRanges = NonNullable<AnalysisReport['ranges']>;
@@ -39,6 +40,8 @@ export class TimelineRenderer {
   targets: Record<string, TargetBandView | null> | null = null;
   dpr = 1;
   rows: TranscriptRow[] = [];
+  /** Set while most of the take's words sat outside the band, when the words lane gives no word the outside ink, as the rows give none bold. */
+  plainWords = false;
   duration = 0;
   pitchSeries: Series = [];
   dispersionSeries: Series = [];
@@ -76,6 +79,7 @@ export class TimelineRenderer {
     this.ranges = ranges;
     this.targets = targets || null;
     this.rows = [];
+    this.plainWords = false;
     const full = !this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
@@ -96,6 +100,7 @@ export class TimelineRenderer {
    */
   setRows(rows: TranscriptRow[]) {
     this.rows = rows;
+    this.plainWords = mostlyOutside(rows);
     if (!this.data) return;
     // The Phrase view fits a row, so new rows can move it.
     this._updateView();
@@ -258,7 +263,7 @@ export class TimelineRenderer {
     const view = { start: this.viewStart, end: this.viewEnd };
     const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
     if (words) {
-      const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
+      const first = D.drawWords(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t), this.plainWords);
       const name = D.wordsLabel(ctx, this.tracks.words, first);
       if (name) labels.push(name);
     } else D.drawPhraseBlocks(ctx, w, this.tracks.words, this.rows, view, this.cursorTime, t => this._timeToX(t));
