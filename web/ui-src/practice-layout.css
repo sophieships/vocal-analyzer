@@ -244,4 +244,11 @@
     font-size: 0.8125rem;
     line-height: 1.5;
   }
+  /* The page spans the window from 640 px, so its blocks of prose keep a reading measure of 45 rem:
+     the exercise's cue card and the aside (vowel chains, session context, goal band and target). */
+  @media (min-width: 640px) {
+    .va-practice :is(.cue-card, .va-practice__extras) {
+      max-width: 45rem;
+    }
+  }
 }

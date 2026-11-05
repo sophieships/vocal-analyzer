@@ -113,6 +113,15 @@
       grid-area: 1 / 2;
       align-self: center;
     }
+    /* Pitch alone spans the page, so its band line follows the name instead of ending the row,
+       where it would sit at the window's edge. */
+    .va-practice__gauges:not([data-both]) .va-gauge[data-metric="pitch"][data-phase="idle"] {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--space-6);
+    }
+    .va-practice__gauges:not([data-both]) .va-gauge[data-metric="pitch"][data-phase="idle"] > .va-band-line {
+      justify-self: start;
+    }
     .va-gauge[data-metric="pitch"][data-phase="idle"] > .va-gauge__readout {
       grid-area: 2 / 1 / 3 / -1;
     }

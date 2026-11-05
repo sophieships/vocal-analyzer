@@ -305,7 +305,7 @@
   /* The live readout (PRACTICE.md decision 3): 96 px on a phone, 128 px wider, in the metric hue
      with tabular figures. Resonance beside pitch reads smaller, under its name. The placeholder
      "– – –" takes the number's place and size until the first voiced frame, so nothing moves when
-     the number arrives; resonance's placeholder is smaller still. */
+     the number arrives; on a phone resonance's placeholder is smaller still. */
   .lg-value,
   .lg-placeholder {
     color: var(--lg-hue);
@@ -323,6 +323,15 @@
   }
   .va-gauge[data-metric="resonance"] .lg-placeholder {
     font-size: 1.5rem;
+  }
+  /* From 640 px resonance's placeholder takes its number's 48 px, and its unit is 16 px (#1298). */
+  @media (min-width: 640px) {
+    .va-gauge[data-metric="resonance"] .lg-placeholder {
+      font-size: 3rem;
+    }
+    .va-gauge[data-metric="resonance"] .lg-unit {
+      font-size: 1rem;
+    }
   }
   /* The placeholder draws three thin dashes: a regular weight, the gaps a little tighter than
      the font's spaces. Its line box is the number's (the same size and line height). */

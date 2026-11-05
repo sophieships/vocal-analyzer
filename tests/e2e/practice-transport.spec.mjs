@@ -102,6 +102,31 @@ test('at 1920 px Idle draws both plots empty, level and to the foot of the windo
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
 });
 
+// Pitch alone spans the page, so its band line follows the name instead of ending the row, and the
+// placeholder keeps the frame's size (#1298).
+test('at 1920 px with pitch alone the band line sits beside the name', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openPractice(page);
+  await chooseTakeSetting(page, 'Show', 'Pitch');
+  const gauge = page.locator('#practice-view .va-gauge[data-metric="pitch"]');
+  await expect(gauge).toHaveAttribute('data-phase', 'idle');
+  const [name, band] = await Promise.all([gauge.locator('.lg-name').boundingBox(), gauge.locator('.va-band-line').boundingBox()]);
+  expect(band.x).toBeGreaterThan(name.x + name.width);
+  expect(band.x - (name.x + name.width)).toBeLessThan(64);
+  expect(band.y).toBeLessThan(name.y + name.height);
+});
+
+test("at 1920 px Idle draws resonance's placeholder at 48 px with a 16 px unit", async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openPractice(page);
+  await chooseTakeSetting(page, 'Show', 'Both');
+  const resonance = page.locator('#practice-view .va-gauge[data-metric="resonance"]');
+  await expect(resonance.locator('.lg-placeholder')).toHaveCSS('font-size', '48px');
+  await expect(resonance.locator('.lg-unit')).toHaveCSS('font-size', '16px');
+});
+
 test('on a phone the transport sits on the first screen with Settings beside Start, and the docked bar says 0:00 while it waits', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit has no fake microphone');
   await page.setViewportSize({ width: 390, height: 844 });
