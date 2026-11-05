@@ -10,18 +10,35 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-5, 1.25rem);
-    max-width: 1180px;
-    margin-inline: auto;
     padding: var(--space-4, 1rem) var(--practice-inset) var(--space-8, 2rem);
   }
   /* The page's side inset, shared with the transport so its ends line up with the content: 16 px,
-     and 48 px from 1280 px as Progress has. */
+     48 px from 1280 px as Progress has, and 64 px from 1600 px. The page spans the width between
+     the sidebar and the inset (#1298). */
   #practice-view {
     --practice-inset: 16px;
   }
   @media (min-width: 1280px) {
     #practice-view {
       --practice-inset: 48px;
+    }
+  }
+  @media (min-width: 1600px) {
+    #practice-view {
+      --practice-inset: calc(2 * var(--space-8));
+    }
+  }
+  /* From 640 px the take row with nothing shown (its sequence controls hidden) adds no gap, and in
+     a window at least 501 px tall the exercise picker sits 40 px under its top, at Idle and while a
+     take runs. */
+  @media (min-width: 640px) {
+    .va-practice__take:not(:has(> :not([hidden]))) {
+      display: none;
+    }
+  }
+  @media (min-width: 640px) and (min-height: 501px) {
+    .va-practice:not([data-recap]) .va-practice__body {
+      padding-top: var(--space-10);
     }
   }
   /* A phone's Practice page fills at least the first screen under the header and above the tab

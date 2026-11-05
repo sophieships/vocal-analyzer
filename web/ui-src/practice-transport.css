@@ -109,7 +109,7 @@
       position: sticky;
       bottom: 0;
       z-index: 20;
-      padding-inline: max(var(--practice-inset), calc((100% - 1180px) / 2 + var(--practice-inset)));
+      padding-inline: var(--practice-inset);
       background: var(--surface-1);
       border-top: 1px solid var(--va-line);
     }
