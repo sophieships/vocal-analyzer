@@ -10,6 +10,7 @@ import { authErrorMessage } from '../shared/auth-fetch';
 import { setButtonKind } from '../components/button';
 import { confirmSheet } from '../components/confirm-sheet';
 import { errorMessage } from '../shared/dom-helpers';
+import { exerciseName } from '../recordings-format';
 import type { TakeWriter } from '../application/take-log';
 import { practiceTakeLog } from '../practice-take-log';
 import { createTakeRecovery, TAKE_RECORD_DELETED } from '../application/take-recovery';
@@ -33,7 +34,8 @@ export interface RecapDecisionHost {
   showTakeNumbers(): void;
   advanceStage(): void;
   loadPracticeRecords(): void;
-  watchSavedAnalysis(jobId: string): void;
+  /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
+  watchSavedAnalysis(jobId: string, name: string): void;
 }
 
 export function createRecapDecision(host: RecapDecisionHost) {
@@ -157,7 +159,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       setStatus("Saved to your practice log.");
       // Hand the bay back to the gauges, ready for the next take; the saved take's notice
       // follows its analysis at the top of the column.
-      host.watchSavedAnalysis(s.heldJobId);
+      host.watchSavedAnalysis(s.heldJobId, exerciseName(saved.exercise));
       state.lastSummary = null;
       host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
       host.showGauges();

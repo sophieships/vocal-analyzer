@@ -167,7 +167,7 @@ async function driveOutcome(jobId, responder) {
   const sources = [];
   const probeResponders = { [jobId]: responder };
   const { hooks } = await buildPractice(sources, probeResponders);
-  hooks.watchSavedAnalysis(jobId);
+  hooks.watchSavedAnalysis(jobId, "Free practice");
   exhaust(findSource(sources, jobId));
   await drainMicrotasks(8);
   return savedNotice(hooks);
@@ -179,7 +179,7 @@ async function driveOutcome(jobId, responder) {
 async function driveDirectFrame(jobId, frameName, frameData) {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
-  hooks.watchSavedAnalysis(jobId);
+  hooks.watchSavedAnalysis(jobId, "Free practice");
   findSource(sources, jobId).emit(frameName, frameData);
   await drainMicrotasks(4);
   return savedNotice(hooks);
@@ -200,12 +200,12 @@ async function driveSuperseded() {
 
   // Take A: start the watcher, exhaust it so its probe fires (and hangs,
   // unresolved). The notice now reads A's "checking…".
-  hooks.watchSavedAnalysis("A");
+  hooks.watchSavedAnalysis("A", "Free practice");
   exhaust(findSource(sources, "A"));
   await drainMicrotasks(4);
 
   // Take B: a new Save supersedes A, and B reaches transcribing.
-  hooks.watchSavedAnalysis("B");
+  hooks.watchSavedAnalysis("B", "Free practice");
   findSource(sources, "B").emit("progress", progressFrame("transcribing", 0.35));
   await drainMicrotasks(2);
 
@@ -221,7 +221,7 @@ async function driveWatchJobFailure() {
   const sources = [];
   const { window, hooks } = await buildPractice(sources, {});
   window.vaTestModules.application.watchJob = () => { throw new Error("Watcher unavailable"); };
-  hooks.watchSavedAnalysis("nowatch");
+  hooks.watchSavedAnalysis("nowatch", "Free practice");
   await drainMicrotasks(2);
   return savedNotice(hooks);
 }
@@ -235,34 +235,34 @@ async function driveReadyThrowingRefresh() {
     thrower: () => jsonResponse({ status: "done" }),
   });
   window.vaTestModules.studioLibrary.refresh = () => { throw new Error("library repaint boom"); };
-  hooks.watchSavedAnalysis("thrower");
+  hooks.watchSavedAnalysis("thrower", "Free practice");
   exhaust(findSource(sources, "thrower"));
   await drainMicrotasks(8);
   return savedNotice(hooks);
 }
 
-// The superseded guard against a *live* (not-yet-exhausted) take A: B's Save
-// must close A's still-open stream, and A's late "done" frame must neither be
-// delivered (stream closed) nor clobber B's notice (generation guard). Returns
-// both the notice and whether A's source was actually closed.
+// The superseded guard against a *live* (not-yet-exhausted) take A: Recordings
+// still follows A on its one stream after B's Save, and A's late "done" frame
+// must not clobber B's notice. Returns the notice and whether A's stream stayed
+// open until its done.
 async function driveSupersededLive() {
   const sources = [];
   const { hooks } = await buildPractice(sources, {});
 
-  hooks.watchSavedAnalysis("liveA");
+  hooks.watchSavedAnalysis("liveA", "Free practice");
   const sourceA = findSource(sources, "liveA");
   await drainMicrotasks(2);
 
   // Take B supersedes A while A is still streaming, and B reaches transcribing.
-  hooks.watchSavedAnalysis("liveB");
+  hooks.watchSavedAnalysis("liveB", "Free practice");
   findSource(sources, "liveB").emit("progress", progressFrame("transcribing", 0.35));
   await drainMicrotasks(2);
 
-  // A late "done" on A's stream must be a no-op: the stream is closed, and even
-  // if it were delivered the generation guard drops the notice.
+  const openWhileRunning = !sourceA.closed;
+  // A's late "done" reaches the queue, which closes A's stream; B's notice stays.
   sourceA.emit("done", JSON.stringify({ job_id: "liveA" }));
   await drainMicrotasks(4);
-  return { notice: savedNotice(hooks), sourceAClosed: sourceA.closed };
+  return { notice: savedNotice(hooks), openWhileRunning, closedAfterDone: sourceA.closed };
 }
 
 // A hung probe: the responder never resolves except on abort. Intercept the
@@ -284,7 +284,7 @@ async function driveHung() {
     return realSetTimeout(fn, ms);
   };
   try {
-    hooks.watchSavedAnalysis("hung");
+    hooks.watchSavedAnalysis("hung", "Free practice");
     exhaust(findSource(sources, "hung"));
     await drainMicrotasks(2); // let the probe fetch start and hang
     checking = savedNotice(hooks);

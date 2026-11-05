@@ -22,8 +22,9 @@ Covered (the #408 follow-up gaps):
     - a 404 probe: the job is gone/expired -> an accurate terminal notice, not
       the refresh hint.
     - the superseded-watcher guard, for both an exhausted prior take and a
-      still-live one (the live case also asserts its stream was closed): a
-      superseded take's late "done" cannot overwrite the current take's notice.
+      still-live one (Recordings keeps following the live one on its one
+      stream): a superseded take's late "done" cannot overwrite the current
+      take's notice.
 """
 
 from __future__ import annotations
@@ -192,18 +193,14 @@ def test_superseded_watcher_cannot_overwrite_current_notice(outcomes: dict[str, 
     assert outcomes["superseded"] == {"notice": TRANSCRIBING, "count": 1}
 
 
-def test_superseded_live_watcher_is_closed_and_cannot_overwrite(
+def test_superseded_live_take_keeps_its_stream_and_cannot_overwrite(
     outcomes: dict[str, object],
 ) -> None:
-    """Superseding a still-live take closes its stream and protects the notice.
-
-    Take A is still streaming (not exhausted) when take B's Save supersedes it.
-    B must close A's EventSource (so the connection can't linger), and A's late
-    "done" frame must not overwrite take B's notice — severed stream + generation
-    guard together. This is the exact scenario the close() fix exists for; the
-    exhaustion-based `superseded` case above can't reach it (A is already
-    closed by the reconnect cap).
+    """Take A is still streaming when take B's Save supersedes it. Recordings
+    still lists A, so its one stream stays open until A's "done", which closes it;
+    that late "done" must not overwrite take B's notice (generation guard).
     """
     result = outcomes["superseded_live"]
-    assert result["sourceAClosed"] is True, "superseding did not close take A's live stream"
+    assert result["openWhileRunning"] is True
+    assert result["closedAfterDone"] is True
     assert result["notice"] == TRANSCRIBING, "take A's late done clobbered take B's notice"

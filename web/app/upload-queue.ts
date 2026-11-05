@@ -17,6 +17,7 @@ import {displayName} from './recordings-format';
  */
 
 export interface UploadEntry {
+  /** The file's name, or the display name of a job the page adopted. */
   filename: string;
   /** Queued until the analyzer reports progress on it. */
   status: 'queued' | 'analyzing' | 'error';
@@ -24,6 +25,10 @@ export interface UploadEntry {
   progress?: string;
   /** The analyzer's progress, 0–1. */
   fraction?: number;
+  /** The analyzer's phase ("transcribing"), once it reports one. */
+  phase?: string;
+  /** A job another surface created (a Practice take's analysis) that the page follows. */
+  adopted?: true;
   message?: string;
   code?: string;
   /** False while the file is still being uploaded and the entry is keyed by a temporary id. */
@@ -135,6 +140,7 @@ function watch(jobId: string, filename: string) {
       entry.status = 'analyzing';
       if (event.progress.message) entry.progress = event.progress.message;
       entry.fraction = event.progress.fraction;
+      entry.phase = event.progress.phase;
       emit({type: 'progress', id: jobId});
     } else if (event.type === 'done') {
       subscription.close();
@@ -242,6 +248,22 @@ export const uploadQueue = {
       }
       emit({type: 'changed'});
     });
+  },
+
+  /**
+   * Follows a job another surface already created (a Practice take's analysis) as one of the
+   * page's own, named `name` until its recording is listed. A job the page already follows keeps
+   * its one event stream.
+   */
+  adopt(jobId: string, name: string) {
+    if (jobs.has(jobId)) return;
+    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, adopted: true});
+    try {
+      watch(jobId, name);
+    } finally {
+      if (!subscriptions.has(jobId)) jobs.delete(jobId);
+      emit({type: 'changed'});
+    }
   },
 
   /** Removes a failed upload that never reached the server; nothing else lists it. */

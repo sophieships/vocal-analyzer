@@ -5,20 +5,19 @@
  */
 import { application } from '../application/bootstrap';
 import { ApplicationError, type Contracts } from '../application/contracts';
-import type { Subscription } from '../application/operations';
-import { jobEvents } from '../job-events';
 import { notice, setNoticeProgress } from '../components/notice';
 import { jobStepText } from '../studio/studio-notices';
 import { studioLibrary } from '../studio/studio-library';
+import { uploadQueue } from '../upload-queue';
 import type { PracticeUI } from './types';
 
 // Saved-analysis watcher lifecycle. Only one take's analysis is followed at
-// a time (this surface shows a single saved-take notice), so a new Save closes
-// the prior take's SSE follow and bumps a generation token that neuters any
+// a time (this surface shows a single saved-take notice), so a new Save stops
+// reading the prior take's events and bumps a generation token that neuters any
 // callback — or in-flight probe — a superseded watcher has already scheduled.
 // Without this, take A's watcher/probe could resolve late and overwrite take
 // B's notice.
-var savedAnalysisWatcher: Subscription | null = null;
+var savedAnalysisWatcher: { close(): void } | null = null;
 var savedAnalysisToken = 0;
 // True from a linked Save until its analysis reaches a terminal state.
 var savedAnalysisRunning = false;
@@ -169,13 +168,12 @@ function probeAfterExhaustion(jobId: string, note: ReturnType<typeof savedNote>)
     .finally(() => clearTimeout(timer));
 }
 
-// After a linked Save, follow the analysis to its terminal state — no
-// surface shows errored jobs, so without this a failed analysis would be
-// presented as eternally "running". The shared watcher is used for
-// uploads (parse-guarded frames, capped reconnects).
-export function watchSavedAnalysis(ui: PracticeUI, jobId: string) {
-  // Supersede the prior take: stop its SSE follow and claim a fresh
-  // generation. Any callback the old watcher/probe already queued sees a
+// After a linked Save, follow the analysis to its terminal state, so a failed
+// analysis is never presented as eternally "running". The upload queue's
+// watcher (capped reconnects) follows it, the same as an upload.
+export function watchSavedAnalysis(ui: PracticeUI, jobId: string, name: string) {
+  // Supersede the prior take: stop reading its events and claim a fresh
+  // generation; the queue still follows it for Recordings. Any callback the old watcher/probe already queued sees a
   // stale token and no-ops instead of clobbering this take's notice.
   if (savedAnalysisWatcher) savedAnalysisWatcher.close();
   savedAnalysisWatcher = null;
@@ -192,23 +190,29 @@ export function watchSavedAnalysis(ui: PracticeUI, jobId: string) {
   const note = savedNote(ui, token, jobId);
   note.showProgress({ phase: "queued", fraction: 0 });
 
-  try {
-    savedAnalysisWatcher = jobEvents.watchJob(jobId, {
-      onProgress: note.showProgress,
-      onDone: note.showReady,
-      onError: function (info) {
-        if (info.transient) return;
-        if (info.exhausted) {
-          probeAfterExhaustion(jobId, note);
-          return;
-        }
-        // Terminal server error frame: keep the diagnostic (job-events carries
-        // the server's message/payload) rather than dropping it behind the
-        // generic note — otherwise a failure's cause is unrecoverable.
-        console.warn("Practice saved-analysis failed", info.message, info.payload);
+  // Recordings lists the take while it runs: the page's upload queue follows the job, on the one
+  // event stream for it, and this notice reads the queue's events.
+  const stop = uploadQueue.subscribe(event => {
+    if (event.type === "changed" || event.id !== jobId) return;
+    const entry = uploadQueue.jobs.get(jobId);
+    if (event.type === "progress") {
+      if (entry) note.showProgress({ phase: entry.phase ?? "analyzing", fraction: entry.fraction ?? 0 });
+      return;
+    }
+    if (event.type === "done") note.showReady();
+    else if (event.type === "failed") {
+      // The stream ran out of reconnects: ask for the job's status once.
+      if (entry?.code === "CONNECTION_LOST") probeAfterExhaustion(jobId, note);
+      else {
+        // Keep the server's diagnostic rather than dropping it behind the generic notice.
+        console.warn("Practice saved-analysis failed", entry?.code, entry?.message);
         note.showFailed();
-      },
-    });
+      }
+    }
+  });
+  savedAnalysisWatcher = { close: stop };
+  try {
+    uploadQueue.adopt(jobId, name);
   } catch (error) {
     console.warn("Practice saved-analysis watcher could not attach", error);
     note.showNeedsRefresh();

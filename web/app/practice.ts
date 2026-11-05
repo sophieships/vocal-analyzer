@@ -96,7 +96,7 @@ const run: TakeRun = {
   recapLock: null,
 };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: jobId => watchSavedAnalysis(ui, jobId) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(ui, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
@@ -293,7 +293,7 @@ export const practiceTestHooks = {
   handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,
-  watchSavedAnalysis: (jobId: string) => watchSavedAnalysis(ui, jobId),
+  watchSavedAnalysis: (jobId: string, name: string) => watchSavedAnalysis(ui, jobId, name),
   renderGoalBand: () => renderGoalBand(state, ui),
   freezeTake: () => freezeTake(surface),
   segmentAction: (action: 'next' | 'previous' | 'finish') => segmentAction(surface, action),
