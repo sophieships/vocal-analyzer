@@ -33,6 +33,7 @@ from ._harness import (
 _REAL_PREPARE = pipeline.prepare_analysis_workspace
 OWNS = [
     ("DELETE", "/api/v1/sessions/{session_id}"),
+    ("GET", "/api/v1/jobs"),
     ("GET", "/api/v1/jobs/{job_id}"),
     ("GET", "/api/v1/jobs/{job_id}/audio"),
     ("GET", "/api/v1/jobs/{job_id}/events"),

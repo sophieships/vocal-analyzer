@@ -10,6 +10,7 @@ from typing import Literal
 from vocal_analyzer.storage.jobs import Job
 from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.web.dto.jobs import ActiveJobList, ActiveJobView
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,
     CODE_JOB_NOT_FOUND,
@@ -22,6 +23,23 @@ from vocal_analyzer.web.errors import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def list_active_jobs() -> ActiveJobList:
+    store = analysis_runtime._get_job_store()
+    items = []
+    for row in store.list_active(kind="analyze"):
+        if row.status == "held":
+            continue
+        job = store.get(row.id)
+        if job is None or job.status not in {"queued", "transcribing", "analyzing"}:
+            continue
+        progress = analysis_runtime._job_event_payload(job)
+        items.append(ActiveJobView(
+            id=job.id, name=job.label or job.filename or job.id,
+            phase=progress["phase"], fraction=progress["fraction"], session_id=job.id,
+        ))
+    return ActiveJobList(items=tuple(items))
 
 
 def _schema_unsupported_error(exc: JobSchemaError, *, resource: str) -> RaisedApiError:

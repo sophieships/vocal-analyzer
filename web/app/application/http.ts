@@ -228,6 +228,7 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
     submitHeldJob: (id) =>
       json('/jobs/' + segment(id) + '/analyze', 'JobAccepted', { method: 'POST' }),
     getJob: (id) => json('/jobs/' + segment(id), 'Job'),
+    listActiveJobs: () => json('/jobs?status=active', 'ActiveJobList'),
     async hasAnalysis(id) {
       try { await json('/jobs/' + segment(id), 'Job'); return true; }
       catch (error) {

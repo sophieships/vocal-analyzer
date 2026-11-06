@@ -32,6 +32,7 @@ from vocal_analyzer.web.audio_policy import (
     require_audio_suffix,
 )
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+from vocal_analyzer.web.dto.jobs import ActiveJobList
 from vocal_analyzer.web.dto.take_context import RecordId
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_SAVE_FAILED,
@@ -221,6 +222,13 @@ async def upload_audio(
         analysis_runtime._submit_analysis(job_id, audio_path, plan)
 
     return JSONResponse({"job_id": job_id})
+
+
+@jobs_router.get("/jobs")
+async def list_jobs(status: Literal["active"] = "active") -> ActiveJobList:
+    """List queued and running analyses available to follow."""
+    job_maintenance.expire_jobs()
+    return await asyncio.to_thread(job_records.list_active_jobs)
 
 
 @jobs_router.get("/jobs/{job_id}", responses={404: {"model": ApiErrorEnvelope}})
