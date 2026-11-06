@@ -256,51 +256,52 @@ envelope; unhandled errors return a generic message and are logged. `format_pyda
 `scrub_pydantic_errors` are shared by both validation paths. The user guide and static
 files are outside this contract.
 
-**Settings DTO.** `web/dto/analysis_settings.py:AnalysisSettings` (frozen) is the one
-contract for per-analysis settings, consumed by `POST /api/v1/jobs` and
-`POST /api/v1/sessions/{id}/jobs`. Field rules live there, not in route handlers.
+**Settings DTO.** Frozen `web/dto/analysis_settings.py:AnalysisSettings` owns per-analysis
+settings and field rules for `POST /api/v1/jobs` and `POST /api/v1/sessions/{id}/jobs`.
 
 ---
 
 ## 8. Web application
 
-`web/app.py:create_app` registers the validation handler and the routers below, then
-mounts the static UI, so the user-guide router serves `/docs` and `/docs/` first.
+`web/app.py:create_app` registers the validation handler and routers before mounting
+the static UI, so the user guide handles `/docs` and `/docs/`.
 Swagger UI: `/api/docs`; ReDoc: `/api/redoc`; schema: `/api/openapi.json`.
 
 | Router | Prefix | Role |
 |--------|--------|------|
 | `web/api.py:router` | `/api/v1` | Config, preferences, exercises, profiles, `evidence-status`, `docs-links`, `health` |
-| `web/practice_api.py:practice_router` | `/api/v1` | Practice records |
 | `web/jobs_api.py:jobs_router` | `/api/v1` | Upload, status, SSE progress, audio, held jobs; worker in `web/analysis_runtime.py` |
+| `web/practice_api.py:practice_router` | `/api/v1` | Practice records |
 | `web/sessions_api.py:sessions_router` | `/api/v1` | Saved sessions: list, detail, audio, rerun, delete |
 | `web/references_api.py:references_router` | `/api/v1` | Speaker references |
+| `web/transcript_api.py:transcript_router` | `/api/v1` | Edit saved-session transcript words |
+| `web/backup_api.py:backup_router` | `/api/v1` | Backup export, restore and undo |
 | `web/benchmark_api.py:benchmark_router` | `/api/v1/benchmarks` | Read-only benchmark dashboard data; guards run ids against path traversal |
 | `web/realtime_api.py:realtime_router` | `/api/v1` | Live-preview WebSocket (§9) |
 | `web/docs_router.py:docs_router` | none | Pre-rendered user guide from `src/vocal_analyzer/web/docs/en` |
 
 `RevalidatingStaticFiles` serves `/`: hashed assets immutable for a year, other files `no-cache`.
-Each analysis sends the browser three payloads: `AnalysisResult`, timeline and
+Each analysis sends three browser payloads: `AnalysisResult`, timeline and
 transcript.
 
-**Stores.** `config.toml` holds scalar settings (`goal_profile`, `show_classification`,
-Whisper); `preferences.json` holds structured preferences (`target_overrides`, per-surface
-`layout`, `display`) behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py` validates
-layouts and feeds `catalog.json`. `web/practice_records.py` is a capped practice
-store. `web/docs_registry.py` maps each metric key to a user-guide page; a test fails if a
-metric has no entry.
+**Stores.** Scalar settings (`goal_profile`, `show_classification`, Whisper) live in
+`config.toml`; structured preferences (`target_overrides`, per-surface `layout`, `display`)
+live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py`
+validates layouts and feeds `catalog.json`. `web/practice_records.py` caps stored practice
+records. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
+keys.
 
 **Request security.** `web/security.py` gates HTTP mutations and the WebSocket handshake on
-`VOCAL_WEB_SECRET` when it is set ([api/README.md](api/README.md#access-key)); the server
+`VOCAL_WEB_SECRET` when set ([api/README.md](api/README.md#access-key)); the server
 never echoes the credential subprotocol, and origin checks alone are not authentication.
 Audio routes enforce managed-root containment, fixed MIME types, `nosniff` and a sandbox CSP.
 
 **UI.** Strict TypeScript in `web/app/`, built by Vite from
 `src/vocal_analyzer/web/static/index.html` into `src/vocal_analyzer/web/build/`. Four
 hash routes (`#practice`, `#recordings`, `#progress`, `#settings`) plus a developer
-benchmark view. Pure logic lives in `*-logic.ts` and `*-math.ts` modules tested without a
-DOM; rendering uses `createElement` and `textContent`, never raw-HTML setters. Styling is
-Tailwind v4, compiled by `make web-build`.
+benchmark view. `*-logic.ts` and `*-math.ts` hold pure logic tested without a DOM;
+rendering uses `createElement` and `textContent`, never raw-HTML setters.
+Tailwind v4 styling is compiled by `make web-build`.
 
 The UI calls one `ApplicationOperations` interface (`web/app/application/`), chosen at build
 time by `VITE_APPLICATION_MODE`:
@@ -308,14 +309,13 @@ time by `VITE_APPLICATION_MODE`:
 - `http` (default): the FastAPI routers above.
 - `browser`: analysis in a Web Worker (`web/app/worker/`) on Pyodide with the pinned
   Parselmouth build; sessions, recordings and preferences in IndexedDB and OPFS
-  (`web/app/storage/`); the runtime as a hash-verified package served offline by a service
-  worker (`web/app/packages/`). The speaker-similarity code in `web/app/inference/` is
-  wired (`web/app/application/browser-bootstrap.ts` and the acoustic worker), but it needs
-  an installed speaker package, which neither the app nor a release installs, so
-  the browser build reports the model as `model_not_installed`. The
-  transcription code there is not connected, so the browser build reports no
-  transcription backend. Releases are assembled by
-  `web/deploy/` ([the Pages release guide](deploy/browser-pages-release.md)).
+  (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
+  (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
+  `web/app/application/browser-bootstrap.ts` and the acoustic worker. Neither app nor
+  release installs the speaker package it needs, so the browser reports
+  `model_not_installed`. Transcription there is unconnected; the browser reports no
+  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
+  guide](deploy/browser-pages-release.md)).
 
 ---
 
