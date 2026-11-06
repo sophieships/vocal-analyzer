@@ -31,8 +31,9 @@ from vocal_analyzer.native_inference import (
 )
 from vocal_analyzer.pipeline import PipelineCancelledError
 from vocal_analyzer.storage.atomic import locked_file
-from vocal_analyzer.storage.jobs import Job, JobStore
-from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import uploads
 from vocal_analyzer.web.analysis_workers import resolve_analysis_workers
 from vocal_analyzer.web.audio_policy import require_audio_suffix

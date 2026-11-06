@@ -9,7 +9,7 @@ import pytest
 
 from tests.helpers.web_api import _enter_analysis_patches, _session_items
 from vocal_analyzer.storage.backup_archive import read_archive
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.practice_records import append_practice_record
 
@@ -29,7 +29,7 @@ class _Clock(datetime):
 @pytest.fixture
 def clock(monkeypatch) -> type[_Clock]:
     monkeypatch.setattr(_Clock, "moment", datetime(2026, 10, 28, 20, 14, tzinfo=UTC), raising=False)
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.datetime", _Clock)
+    monkeypatch.setattr("vocal_analyzer.storage.job_rows.datetime", _Clock)
     return _Clock
 
 
@@ -121,3 +121,16 @@ def test_startup_dates_an_older_practice_rerun_by_its_practice_record(client):
     assert dated["old-rerun"].updated_at == "2026-10-30T19:53:11+00:00"
     listed = [s["id"] for s in _session_items(client)]
     assert listed == ["held", "upload-rerun", "take", "old-rerun"]
+
+
+def test_a_records_newest_analysis_of_one_recording_date_is_the_one_analysed_later(client):
+    store = analysis_runtime._get_job_store()
+    for job_id, analysed in (("b-source", "2026-10-28T20:15:00+00:00"),
+                             ("a-rerun", "2026-10-30T19:55:00+00:00")):
+        job = Job.new(id=job_id, input={"record_id": "rec"}, filename="take.wav").with_updates(
+            status="done", phase="done", label="Take",
+            created_at="2026-10-28T20:14:00+00:00", updated_at=analysed,
+        )
+        store.create(job)
+
+    assert store.analyses_by_record() == {"rec": "a-rerun"}

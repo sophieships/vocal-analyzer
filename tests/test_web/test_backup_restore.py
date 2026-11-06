@@ -30,7 +30,7 @@ from vocal_analyzer.models.edited_transcript import WhisperTimedWord, edit_trans
 from vocal_analyzer.storage import restore_journal
 from vocal_analyzer.storage.edited_transcripts import save_edited_transcript
 from vocal_analyzer.storage.enrollments import list_enrollments, save_enrollment
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web import backup_api, backup_restore
 from vocal_analyzer.web.app import create_app

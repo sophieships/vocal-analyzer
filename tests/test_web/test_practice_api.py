@@ -14,7 +14,7 @@ from unittest.mock import patch
 import pytest
 from starlette.responses import Response
 
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime, practice_api
 
 _WESPEAKER_ARTIFACT_SHA256 = "7bb2f06e9df17cdf1ef14ee8a15ab08ed28e8d0ef5054ee135741560df2ec068"

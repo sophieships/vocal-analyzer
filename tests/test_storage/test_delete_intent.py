@@ -8,7 +8,8 @@ from pathlib import Path
 import pytest
 
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 
 
 def test_sweep_reclaims_marked_orphan_dirs_and_keeps_live_jobs(tmp_path: Path) -> None:

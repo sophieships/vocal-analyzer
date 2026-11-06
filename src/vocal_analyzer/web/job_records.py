@@ -7,8 +7,8 @@ import logging
 from pathlib import Path
 from typing import Literal
 
-from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.errors import (
     CODE_AUDIO_NOT_FOUND,

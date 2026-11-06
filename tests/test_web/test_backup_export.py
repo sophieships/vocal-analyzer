@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.test_web.installed_backup_fixture import REPORT, browser_import, isolate, seed
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import backup_api
 from vocal_analyzer.web.app import create_app
 

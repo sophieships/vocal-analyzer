@@ -18,8 +18,8 @@ from starlette.responses import FileResponse, Response
 from vocal_analyzer.models.edited_transcript import utc_now
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.delete_intent import DeleteIntentError
-from vocal_analyzer.storage.jobs import Job
-from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.summaries import presentation
 from vocal_analyzer.web import (
     analysis_runtime,

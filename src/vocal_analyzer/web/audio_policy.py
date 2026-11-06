@@ -7,7 +7,7 @@ from starlette.responses import FileResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from vocal_analyzer.engine.audio import FFMPEG_EXTENSIONS, FFMPEG_MISSING_MESSAGE, ffmpeg_available
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web.errors import (
     CODE_VALIDATION_FAILED,
     ApiError,

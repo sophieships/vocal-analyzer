@@ -342,10 +342,9 @@ def analyze(
         # the tuple and mask the real failure.
         import sqlite3
 
-        from vocal_analyzer.storage.jobs import Job, JobStore
-        from vocal_analyzer.storage.jobs import (
-            UnsupportedSchemaVersionError as JobSchemaError,
-        )
+        from vocal_analyzer.storage.job_rows import Job
+        from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
+        from vocal_analyzer.storage.jobs import JobStore
 
         try:
             storage = JobStore()

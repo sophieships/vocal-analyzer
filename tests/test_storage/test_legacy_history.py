@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 
 from vocal_analyzer.cli.migrate_cmd import migrate_storage
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 
 
 def _write_history(root: Path, *session_ids: str) -> Path:

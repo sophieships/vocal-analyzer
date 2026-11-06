@@ -28,7 +28,7 @@ from vocal_analyzer.models.results import (
     VowelSegment,
     WholeRecordingFormantAnalysis,
 )
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime
 
 WEB_RUNTIME = "vocal_analyzer.web.analysis_runtime"
