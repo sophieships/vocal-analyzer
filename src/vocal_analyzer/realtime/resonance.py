@@ -15,15 +15,26 @@ Two entry points, different roles:
 Both share the same per-frame formant estimator (``_voiced_frame_formants``)
 and median aggregation (``_median_resonance_estimate``), so the batch function
 stays a faithful oracle for the streaming one.
+
+The per-frame LPC fit and the peak filter that turns its poles into F1 to F3 are
+``realtime/formant_peaks.py``, with ``inspect_frame_formants`` as the
+diagnostic view of one frame.
 """
 
 from __future__ import annotations
 
 from collections import deque
-from math import isfinite, log, pi
+from math import isfinite
 
 import numpy as np
 
+from vocal_analyzer.realtime.formant_peaks import (
+    DEFAULT_FORMANT_CEILING_HZ,
+    MIN_VOICED_CONFIDENCE,
+    SHIPPED_PEAK_FILTER,
+    PeakFilter,
+    estimate_frame_formants,
+)
 from vocal_analyzer.realtime.models import RealtimeReasonCode, RealtimeResonanceEstimate
 from vocal_analyzer.realtime.pitch import estimate_f0
 from vocal_analyzer.realtime.ring_buffer import FrameScheduler, MonoRingBuffer
@@ -34,8 +45,6 @@ MIN_RESONANCE_WINDOW_S = 0.120
 FRAME_DURATION_S = 0.030
 HOP_DURATION_S = 0.020
 RESONANCE_WINDOW_S = 0.300
-DEFAULT_FORMANT_CEILING_HZ = 5_500.0
-MIN_VOICED_CONFIDENCE = 0.30
 
 
 def estimate_live_resonance(
@@ -45,6 +54,7 @@ def estimate_live_resonance(
     formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
     min_voiced_frames: int = 3,
     min_rms: float = 1e-4,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
 ) -> RealtimeResonanceEstimate:
     """Return experimental live resonance values from a trailing voiced window.
 
@@ -85,6 +95,7 @@ def estimate_live_resonance(
             sample_rate_hz=sample_rate_hz,
             formant_ceiling_hz=formant_ceiling_hz,
             min_rms=min_rms,
+            peak_filter=peak_filter,
         )
         if row is not None:
             formant_rows.append(row)
@@ -102,6 +113,7 @@ def _voiced_frame_formants(
     sample_rate_hz: int,
     formant_ceiling_hz: float,
     min_rms: float,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
 ) -> tuple[float, float, float] | None:
     """Estimate one voiced frame's (F1, F2, F3), or ``None`` if unusable.
 
@@ -112,11 +124,12 @@ def _voiced_frame_formants(
     pitch = estimate_f0(frame, sample_rate_hz=sample_rate_hz, min_rms=min_rms)
     if not pitch.voiced or pitch.confidence < MIN_VOICED_CONFIDENCE:
         return None
-    return _estimate_frame_formants(
+    return estimate_frame_formants(
         frame,
         sample_rate_hz=sample_rate_hz,
         formant_ceiling_hz=formant_ceiling_hz,
         min_rms=min_rms,
+        peak_filter=peak_filter,
     )
 
 
@@ -170,6 +183,7 @@ class StreamingResonanceAccumulator:
         window_duration_s: float = RESONANCE_WINDOW_S,
         formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
         min_voiced_frames: int = 3,
+        peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
     ) -> None:
         if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
             raise ValueError("sample_rate_hz must be an integer")
@@ -189,6 +203,7 @@ class StreamingResonanceAccumulator:
         self.window_duration_s = float(window_duration_s)
         self.formant_ceiling_hz = float(formant_ceiling_hz)
         self.min_voiced_frames = min_voiced_frames
+        self.peak_filter = peak_filter
         self._frame_size = max(1, round(FRAME_DURATION_S * sample_rate_hz))
         self._buffer = MonoRingBuffer(
             sample_rate_hz=sample_rate_hz,
@@ -230,6 +245,7 @@ class StreamingResonanceAccumulator:
                 sample_rate_hz=self.sample_rate_hz,
                 formant_ceiling_hz=self.formant_ceiling_hz,
                 min_rms=min_rms,
+                peak_filter=self.peak_filter,
             )
             self._rows.append((position.timestamp_s, row))
             self._trim_expired(position.timestamp_s)
@@ -249,60 +265,6 @@ class StreamingResonanceAccumulator:
         cutoff_s = latest_timestamp_s - self.window_duration_s
         while self._rows and self._rows[0][0] < cutoff_s:
             self._rows.popleft()
-
-
-def _estimate_frame_formants(
-    frame: np.ndarray,
-    *,
-    sample_rate_hz: int,
-    formant_ceiling_hz: float,
-    min_rms: float = 1e-4,
-) -> tuple[float, float, float] | None:
-    centered = frame - float(np.mean(frame))
-    if float(np.sqrt(np.mean(np.square(centered)))) <= max(min_rms, 1e-4):
-        return None
-    emphasized = np.append(centered[0], centered[1:] - (0.97 * centered[:-1]))
-    windowed = emphasized * np.hamming(len(emphasized))
-    order = min(max(8, sample_rate_hz // 1_000 + 2), len(windowed) // 2 - 1)
-    if order < 3:
-        return None
-    coeffs = _lpc_coefficients(windowed, order)
-    if coeffs is None:
-        return None
-    roots = np.roots(coeffs)
-    candidates: list[float] = []
-    for root in roots:
-        if np.imag(root) <= 0:
-            continue
-        frequency_hz = float(np.angle(root) * sample_rate_hz / (2.0 * pi))
-        bandwidth_hz = -0.5 * sample_rate_hz * log(abs(root)) / pi
-        if 90.0 < frequency_hz < formant_ceiling_hz and 40.0 < bandwidth_hz < 1_200.0:
-            candidates.append(frequency_hz)
-    candidates = sorted(candidates)
-    if len(candidates) < 3:
-        return None
-    return candidates[0], candidates[1], candidates[2]
-
-
-def _lpc_coefficients(samples: np.ndarray, order: int) -> np.ndarray | None:
-    autocorr = np.correlate(samples, samples, mode="full")[len(samples) - 1 : len(samples) + order]
-    if len(autocorr) <= order or autocorr[0] <= 0:
-        return None
-    error = float(autocorr[0])
-    coeffs = np.zeros(order + 1, dtype=np.float64)
-    coeffs[0] = 1.0
-    for index in range(1, order + 1):
-        acc = float(autocorr[index] + np.dot(coeffs[1:index], autocorr[index - 1 : 0 : -1]))
-        reflection = -acc / error
-        if not isfinite(reflection) or abs(reflection) >= 1.0:
-            return None
-        previous = coeffs.copy()
-        coeffs[index] = reflection
-        coeffs[1:index] = previous[1:index] + reflection * previous[index - 1 : 0 : -1]
-        error *= 1.0 - (reflection * reflection)
-        if error <= 1e-12 or not isfinite(error):
-            return None
-    return coeffs
 
 
 def _formant_dispersion(f1: float, f2: float, f3: float) -> float:
