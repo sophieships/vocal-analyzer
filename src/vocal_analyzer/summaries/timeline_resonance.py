@@ -27,8 +27,8 @@ UnavailableReason: TypeAlias = Literal["no_tracks", "malformed_tracks", "short_s
 class F1F3Summary:
     """The median F1-F3 row value of a take, or the reason there is none."""
 
-    estimator: str
-    value_hz: float | None
+    estimator: str  # noqa: V107
+    value_hz: float | None  # noqa: V107
     support_s: float
     """Usable rows times the frame step, in seconds to the millisecond."""
     unavailable_reason: UnavailableReason | None
@@ -38,7 +38,7 @@ class F1F3Summary:
 class F1F3Resonance:
     """The per-row F1-F3 series the timeline draws and the take's summary."""
 
-    row_estimator: str
+    row_estimator: str  # noqa: V107
     series: list[tuple[float, float | None]]
     summary: F1F3Summary
 
