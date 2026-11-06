@@ -20,7 +20,7 @@ The take's time starts with your voice: after **Start** the gauge reads **Ready 
 
 ## Today's session
 
-Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase, read a line** (2 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill is the one for whichever of pitch and resonance your recent recordings are furthest from your target band on, measured as a share of the band edge: **Resonance Target** for resonance, **Pitch Glide** for pitch. Until you have analyzed recordings, and with the tracking-only profile, the drill is **Pitch Glide**. The line under the plan says which way the plan works, and never pushes away from your profile.
+Practice opens in free practice. **Today's session** starts a four-stage plan: a warmup (2 minutes), a drill (3 minutes), **Phrase, read a line** (2 minutes) and **Carryover, say it like you'd say it** (2 minutes). The drill is always **Pitch Glide**. The line under the plan says which way it works on your pitch, and never pushes away from your profile. **Resonance Target** stays in the exercise list when you want it.
 
 Saving a take moves you to the next stage; discarding it keeps you on the same stage so you can do it again. The bar above the exercise shows the stages and how many are done; while a take runs it names the stage and shows the take's time against the stage's length, such as 0:48 of 2:00, and on a phone it takes the header's place. Press it to open the session: choose a stage to go to it, set **Feedback**, or press **Switch to free practice** to leave the plan. Those wait while a take runs or until you save or discard it. The plan's progress is not kept after you leave the page.
 

@@ -10,7 +10,7 @@ Practice's rows of README.md's component table, kept apart because README.md and
 | Blind card (Practice) | `.va-blind` | | `__title`, `__lead`, `__card`, `__label`, `__focus` |
 | ChoiceChip (Practice) | `.va-choice-chip`, a Chip that opens a Sheet with one Segmented choice (the Running header's Feedback chip) | | |
 | ContourStrip (Practice) | `.va-contour-strip` (`data-metric`: `pitch`, `resonance`), under the live gauges in a contour exercise | | `__head`, `__label`, `__value` (the on-contour share, or why no frame scores), `__plot` (SVG: `__target` in a neutral, `__trace` and `__dot` in the metric's hue) |
-| ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__text`, `__title`, `__caption`, `__select` (the native select over them) |
+| ExercisePicker (Practice) | `.va-exercise-picker` (`data-guided` in a session) | | `__main`, `__text`, `__head` (`__title` and, for a resonance exercise, the "Experimental" `.va-chip`), `__caption`, `__select` (the native select over them) |
 | Microphone (Practice) | `.va-mic`, the input level: in the transport's right slot at Idle and under Take settings' Microphone Select | | `__level`, `__fill`; the recovery page `.va-mic-recovery` (`__heading`, `__steps`) shows while `data-mic-problem` is on Practice's main |
 | Peek (Practice) | `.va-practice__peek`, the "Hold to peek" button under the gauge while a take runs in Glance | | |
 | Rating (Practice recap) | `.va-rating` (`role="radiogroup"`, labelled by its question and described by its caption) | | `__question`, `__caption`, `__options`, `__option` (the label a finger presses), `__input` (the native radio), `__ends` |

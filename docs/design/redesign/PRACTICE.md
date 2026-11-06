@@ -156,6 +156,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - The sheet's Feedback is the one mode Practice remembers for every exercise (#1084); a carryover stage shows the locked "Blind for this stage" chip in its place and under the header.
   - While a take runs or its recap waits for Save or Discard, the sheet's stages and "Switch to free practice" are disabled, and the sheet says they open again once the take is saved or discarded.
   - Only Save advances; Discard keeps the stage. The session-complete screen that lists each stage as saved or discarded is not built yet.
-  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Bright & steady", then "Today's session: Bright & steady, 1 of 4 done" once a stage is saved.
+  - In free practice the entry is a Secondary Dense button under the picker: "Today's session is ready: Lift & steady", then "Today's session: Lift & steady, 1 of 4 done" once a stage is saved.
   - The Stepper's segments follow the library's Stepper on every surface, first run included: done in ink, current in text.3, upcoming in surface.2.
+- Today's session, the resonance cues, Resonance Target's targets and the Experimental labels since 5 Nov 2026: [PRACTICE-RESONANCE.md](PRACTICE-RESONANCE.md).
 - Reduced motion: marker and trace still move (they are data). The zone and pill cross-fades go to 0 ms.
