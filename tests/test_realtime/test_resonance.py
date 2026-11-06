@@ -9,15 +9,18 @@ import pytest
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
 from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
+from vocal_analyzer.realtime import formant_peaks
 from vocal_analyzer.realtime import resonance as resonance_module
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
-from vocal_analyzer.realtime.models import RealtimeConfig
-from vocal_analyzer.realtime.resonance import (
+from vocal_analyzer.realtime.formant_peaks import (
     SHIPPED_PEAK_FILTER,
     PeakFilter,
+    inspect_frame_formants,
+)
+from vocal_analyzer.realtime.models import RealtimeConfig
+from vocal_analyzer.realtime.resonance import (
     StreamingResonanceAccumulator,
     estimate_live_resonance,
-    inspect_frame_formants,
 )
 
 
@@ -304,7 +307,7 @@ def test_pole_bandwidth_is_the_poles_minus_3_db_width():
     measured = above_half_power[-1] - above_half_power[0]
 
     assert measured == pytest.approx(102.9, abs=1.5)
-    assert resonance_module._pole_bandwidth_hz(root, rate) == pytest.approx(measured, abs=1.5)
+    assert formant_peaks._pole_bandwidth_hz(root, rate) == pytest.approx(measured, abs=1.5)
 
 
 def test_peak_filter_bounds_are_strict_in_pole_bandwidth():
