@@ -13,9 +13,10 @@ from vocal_analyzer.realtime.formant_peaks import (
 )
 
 
-def test_pole_bandwidth_is_the_poles_minus_3_db_width():
-    """The peak filter's bandwidth unit is the pole's -3 dB width: sweep a two-pole resonator's
-    power response and read the width off the curve. For r = 0.98 at 16 kHz the width is
+def test_pole_bandwidth_matches_the_minus_3_db_width_of_a_narrow_pole():
+    """The peak filter's bandwidth unit is the conventional pole bandwidth, which for a narrow
+    isolated pole is close to its -3 dB width: sweep a two-pole resonator's power response and
+    read the width off the curve. For r = 0.98 at 16 kHz the width is
     -16000 ln(0.98) / pi = 102.9 Hz; the old code reported half of that."""
     rate = 16_000
     root = 0.98 * np.exp(2j * np.pi * 1_000.0 / rate)

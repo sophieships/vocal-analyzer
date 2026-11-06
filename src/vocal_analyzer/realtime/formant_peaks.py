@@ -25,10 +25,10 @@ MIN_CANDIDATE_FREQUENCY_HZ = 90.0
 class PeakFilter:
     """Which LPC poles count as formant candidates.
 
-    A pole of radius ``r`` at sample rate ``fs`` has the -3 dB bandwidth
-    ``B = -fs * ln(r) / pi`` (Smith, *Introduction to Digital Filters*,
-    "Bandwidth of One Pole"; Praat's ``LPC: To Spectrum (slice)`` reports the
-    same quantity). Both bounds are strict and in that unit. A pole whose
+    Bandwidth is the conventional pole bandwidth ``B = -fs * ln(r) / pi`` of a
+    pole of radius ``r`` at sample rate ``fs``, approximately the -3 dB width of
+    a narrow isolated peak (Smith, *Introduction to Digital Filters*, "Bandwidth
+    of One Pole"). Both bounds are strict and in that unit. A pole whose
     frequency or bandwidth is not finite is rejected as ``"non_finite"``. Until
     November 2026 this module compared ``B / 2`` against 40..1200, which selects
     exactly the same poles as ``SHIPPED_PEAK_FILTER``.
@@ -239,7 +239,7 @@ def _lpc_order(sample_rate_hz: int) -> int:
 
 
 def _pole_bandwidth_hz(root: complex, sample_rate_hz: int) -> float:
-    """The -3 dB bandwidth of an LPC pole: ``-fs * ln|root| / pi`` (see ``PeakFilter``)."""
+    """The conventional pole bandwidth ``-fs * ln|root| / pi`` (see ``PeakFilter``)."""
     return -sample_rate_hz * log(abs(root)) / pi
 
 

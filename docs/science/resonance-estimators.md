@@ -25,13 +25,12 @@ The live frame estimator fits an order-18 autocorrelation LPC to each 30 ms
 frame and calls the three lowest accepted poles F1–F3. A pole is accepted by a
 `PeakFilter` in `realtime/formant_peaks.py`: its frequency must sit strictly between
 90 Hz and the ceiling and its bandwidth strictly inside the filter's bounds.
-Bandwidth is the pole's -3 dB width, `B = -fs ln|r| / π` for radius `r` at
-sample rate `fs` (Smith, *Introduction to Digital Filters*, "Bandwidth of One
-Pole"; Praat's `LPC: To Spectrum (slice)` reports the same quantity). A pole
-whose frequency or bandwidth is not finite gets its own rejected verdict,
-`non_finite`. Until
-November 2026 the code compared `B / 2` against 40..1200; `SHIPPED_PEAK_FILTER`
-is 80..2400 Hz in `B` and selects exactly the same poles, so
+Bandwidth is the conventional pole bandwidth, `B = -fs ln|r| / π` for radius
+`r` at sample rate `fs`, approximately the −3 dB width of a narrow isolated
+peak (Smith, *Introduction to Digital Filters*, "Bandwidth of One Pole"). A
+pole whose frequency or bandwidth is not finite gets its own rejected verdict,
+`non_finite`. Until November 2026 the code compared `B / 2` against 40..1200;
+`SHIPPED_PEAK_FILTER` is 80..2400 Hz in `B` and selects exactly the same poles, so
 `live_lpc_f1_f3_v1` keeps its name and its stored values keep their meaning.
 `inspect_frame_formants` lists every pole of a frame with its verdict.
 
