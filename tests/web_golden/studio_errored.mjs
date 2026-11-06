@@ -60,7 +60,7 @@ installApplication({...application, listSessions: async (cursor) => {
   const response = await fetchImpl('/api/v1/sessions' + (cursor ? '?cursor=' + cursor : ''));
   if (!response.ok) throw new Error('Session list failed');
   return response.json();
-}, listPracticeRecords: async () => ({items: []})});
+}, listPracticeRecords: async () => ({items: []}), listActiveJobs: async () => ({items: []})});
 const {studioLibrary: Lib} = require(resolve(REPO_ROOT, 'web/app/studio/studio-library.ts'));
 
 function erroredRows() {

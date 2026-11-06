@@ -97,6 +97,8 @@ let focusBackAfterRender = false;
 
 async function loadSession(sessionId: string) {
   const loadToken = ++studioLoadGeneration;
+  await studioLibrary.activeJobs;
+  if (loadToken !== studioLoadGeneration) return;
   if (pending.open(sessionId)) return;
   if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
   let data;

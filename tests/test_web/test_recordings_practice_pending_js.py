@@ -184,6 +184,6 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
         "warning",
         "Couldn't check the full analysis",
         "Your practice summary is saved. "
-        "After a reload, Recordings lists the take once its analysis ends.",
+        "Reload to check the analysis in Recordings.",
         PRACTICE_ACTIONS,
     ]

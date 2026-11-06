@@ -18,7 +18,7 @@ import {uploadQueue} from '../upload-queue';
 import {batchNotice, showErrored} from '../list-notices';
 import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
 import {parseTimestamp} from './compare-logic';
-import {listAll, practiceIds} from './library-data';
+import {adoptActiveJobs, listAll, practiceIds} from './library-data';
 import {libraryUndoSlot} from './library-undo-slot';
 import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
@@ -368,10 +368,12 @@ function noteFailure(id: string, name: string) {
 }
 
 export const studioLibrary = {
+  activeJobs: Promise.resolve(),
   init(callbacks: LibraryCallbacks) {
     state.callbacks = callbacks || {};
     render();
     void refresh();
+    this.activeJobs = adoptActiveJobs();
     // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {

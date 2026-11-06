@@ -98,6 +98,8 @@ export interface ApplicationOperations {
    */
   putSessionTranscript(id: string, words: TypedWord[], runtimeUsable: () => Promise<boolean>): Promise<Contracts['EditedTranscript']>;
   submitHeldJob(id: string): Promise<Contracts['JobAccepted']>;
+  /** Queued and running analyses, including jobs started by another page. */
+  listActiveJobs(): Promise<Contracts['ActiveJobList']>;
   getJob(id: string): Promise<Contracts['Job']>;
   hasAnalysis(id: string): Promise<boolean>;
   watchJob(

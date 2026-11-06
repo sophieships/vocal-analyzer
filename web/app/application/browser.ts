@@ -245,6 +245,13 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
       return {job_id: id};
     },
     async getJob(id) { return (await contextForUse()).store.getJob(id); },
+    async listActiveJobs() {
+      const jobs = await (await contextForUse()).store.listJobs();
+      return {items: jobs.filter(job => ['queued', 'analyzing', 'transcribing'].includes(job.status)).map(job => ({
+        id: job.id, name: job.label || job.filename || job.id, session_id: job.id,
+        phase: progress.get(job.id)?.phase ?? job.status, fraction: progress.get(job.id)?.fraction ?? 0,
+      }))};
+    },
     async hasAnalysis(id) { return (await contextForUse()).store.hasAnalysis(id); },
     watchJob(id, callback) {
       let callbacks = listeners.get(id); if (!callbacks) {callbacks = new Set(); listeners.set(id, callbacks);} callbacks.add(callback);

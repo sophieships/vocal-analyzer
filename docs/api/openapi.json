@@ -1,6 +1,59 @@
 {
   "components": {
     "schemas": {
+      "ActiveJobList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActiveJobView"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ActiveJobList",
+        "type": "object"
+      },
+      "ActiveJobView": {
+        "additionalProperties": false,
+        "properties": {
+          "fraction": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Fraction",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phase": {
+            "title": "Phase",
+            "type": "string"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phase",
+          "fraction",
+          "session_id"
+        ],
+        "title": "ActiveJobView",
+        "type": "object"
+      },
       "ApiErrorEnvelope": {
         "description": "Wire schema shared by explicit and framework-generated API errors.",
         "properties": {
@@ -4329,6 +4382,56 @@
       }
     },
     "/api/v1/jobs": {
+      "get": {
+        "description": "List queued and running analyses available to follow.",
+        "operationId": "list_jobs_api_v1_jobs_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "const": "active",
+              "default": "active",
+              "title": "Status",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveJobList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorEnvelope"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "summary": "List Jobs"
+      },
       "post": {
         "description": "Accept an audio file upload + optional analysis settings.\n\nSettings come from the dashboard sidebar form as multipart fields\n(via ``_analysis_settings_form``) and flow into ``AnalysisConfig``\noverrides. Omitted fields keep their dataclass defaults so legacy\nclients (and the existing test fixtures) continue to work without\nsending any settings.",
         "operationId": "upload_audio_api_v1_jobs_post",
