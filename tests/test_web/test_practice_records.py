@@ -229,6 +229,28 @@ def test_legacy_records_without_guided_fields_load_as_none(tmp_path: Path) -> No
     assert record.plan_id is None
 
 
+def test_a_resonance_target_take_saved_with_a_band_still_loads(tmp_path: Path) -> None:
+    """Resonance Target takes once carried a band around the saved resonance; such a record
+    still loads with its band, exercise and plan as stored."""
+    path = tmp_path / "practice.db"
+    path.with_name("practice_records.json").write_text(
+        '[{"id": "older-resonance", "timestamp": "2026-10-20T09:00:00+00:00", '
+        '"duration_seconds": 30, "percent_in_target": 55, "exercise": "Resonance Target", '
+        '"exercise_id": "resonance-target", "median_dispersion_hz": 1105, '
+        '"target_low": 1000, "target_high": 1240, "stage_kind": "drill", '
+        '"plan_id": "guided-bright"}]',
+        encoding="utf-8",
+    )
+
+    [record] = load_practice_records(path)
+
+    assert record.exercise_id == "resonance-target"
+    assert (record.target_low, record.target_high) == (1000.0, 1240.0)
+    assert record.percent_in_target == 55.0
+    assert record.median_dispersion_hz == 1105.0
+    assert record.plan_id == "guided-bright"
+
+
 def test_out_of_range_self_rating_is_nulled_not_fatal_on_load(tmp_path: Path) -> None:
     """A corrupt self_rating costs the field, never the record: the rating is
     nulled (logged) and the rest of the summary survives — the same

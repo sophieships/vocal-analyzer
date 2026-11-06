@@ -1461,16 +1461,7 @@
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance Target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -1543,8 +1534,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -2510,16 +2500,7 @@
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance Target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -2592,8 +2573,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -3559,16 +3539,7 @@
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance Target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -3641,8 +3612,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {
@@ -4608,16 +4578,7 @@
           "stage_kind": "drill",
           "summary": "Explore live F1-F3 spacing without a score; offline baselines are not calibrated.",
           "syllable_points": [],
-          "targets": [
-            {
-              "time_s": 0.0,
-              "value": 1100.0
-            },
-            {
-              "time_s": 10.0,
-              "value": 1100.0
-            }
-          ],
+          "targets": [],
           "title": "Resonance Target",
           "tolerance": 120.0,
           "tolerance_unit": "hz"
@@ -4690,8 +4651,7 @@
         "pitch_anchor_hz": 180.0,
         "pitch_anchor_source": "default",
         "pitch_high_hz": 200.0,
-        "pitch_low_hz": 160.0,
-        "resonance_anchor_hz": 1100.0
+        "pitch_low_hz": 160.0
       },
       "schema_version": "exercise-library-v1",
       "session_plan": {

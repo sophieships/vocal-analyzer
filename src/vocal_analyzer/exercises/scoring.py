@@ -12,8 +12,13 @@ from vocal_analyzer.exercises.models import (
 )
 
 
-def target_value_at(exercise: ExerciseDefinition, timestamp_s: float) -> float:
-    """Interpolate the target value, looping after the exercise duration."""
+def target_value_at(exercise: ExerciseDefinition, timestamp_s: float) -> float | None:
+    """Interpolate the target value, looping after the exercise duration.
+
+    None for an exercise that prescribes no value (an unscored one may have no targets).
+    """
+    if not exercise.targets:
+        return None
     t = timestamp_s % exercise.duration_s
     previous = exercise.targets[0]
     for current in exercise.targets[1:]:
@@ -42,7 +47,8 @@ def score_exercise_frame(
     reasons: list[ExerciseReasonCode] = ["live_preview"]
     if exercise.metric == "formant_dispersion_hz":
         reasons.append("experimental_resonance")
-    if not exercise.scoring_enabled:
+    # A scored exercise always has targets (ExerciseDefinition), so `target` is None only unscored.
+    if not exercise.scoring_enabled or target is None:
         reasons.append("uncalibrated_estimator")
         return _unscored(exercise, timestamp_s, target, reasons)
     # Voicing is checked first: a silent frame is "unvoiced" on the wire even
@@ -105,7 +111,7 @@ def score_exercise_frame(
 def _unscored(
     exercise: ExerciseDefinition,
     timestamp_s: float,
-    target: float,
+    target: float | None,
     reasons: list[ExerciseReasonCode],
 ) -> ExerciseFrameScore:
     return ExerciseFrameScore(

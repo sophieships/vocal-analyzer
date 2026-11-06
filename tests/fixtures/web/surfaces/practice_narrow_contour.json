@@ -7,8 +7,7 @@
         "history_count": 4,
         "pitch_anchor_hz": 180,
         "pitch_low_hz": 168,
-        "pitch_high_hz": 192,
-        "resonance_anchor_hz": 1100
+        "pitch_high_hz": 192
       },
       "items": [
         {

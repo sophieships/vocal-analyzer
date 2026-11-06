@@ -27,14 +27,12 @@ from vocal_analyzer.exercises.scoring import (
 )
 from vocal_analyzer.exercises.targets import (
     DEFAULT_PITCH_ANCHOR_HZ,
-    DEFAULT_RESONANCE_ANCHOR_HZ,
     ExerciseTargetProfile,
     derive_exercise_target_profile,
 )
 
 __all__ = [
     "DEFAULT_PITCH_ANCHOR_HZ",
-    "DEFAULT_RESONANCE_ANCHOR_HZ",
     "EXERCISE_LIBRARY_SCHEMA_VERSION",
     "EXERCISE_SCHEMA_VERSION",
     "EXERCISE_SCORE_SCHEMA_VERSION",

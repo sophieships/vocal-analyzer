@@ -19,8 +19,7 @@
         "history_count": 2,
         "pitch_anchor_hz": 200,
         "pitch_low_hz": 165,
-        "pitch_high_hz": 255,
-        "resonance_anchor_hz": 1200
+        "pitch_high_hz": 255
       },
       "session_plan": {
         "schema_version": "session-plan-v1",

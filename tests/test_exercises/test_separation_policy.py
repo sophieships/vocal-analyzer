@@ -23,7 +23,6 @@ def _library(low: float, anchor: float, high: float) -> dict[str, ExerciseDefini
         pitch_anchor_hz=anchor,
         pitch_low_hz=low,
         pitch_high_hz=high,
-        resonance_anchor_hz=1100.0,
         history_count=4,
     )
     return {item.id: item for item in build_exercise_library(profile, FEMININE_REFERENCE)}
@@ -239,7 +238,6 @@ def test_exercise_library_serves_each_policy_name() -> None:
         pitch_anchor_hz=180.0,
         pitch_low_hz=168.0,
         pitch_high_hz=192.0,
-        resonance_anchor_hz=1100.0,
         history_count=4,
     )
     exercises = build_exercise_library(profile, FEMININE_REFERENCE)

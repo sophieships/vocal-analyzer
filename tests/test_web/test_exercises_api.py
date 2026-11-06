@@ -88,11 +88,10 @@ def test_exercises_endpoint_derives_targets_from_completed_analysis_history(clie
     assert payload["profile"]["pitch_anchor_hz"] == 205.0
     assert payload["profile"]["pitch_low_hz"] == 180.0
     assert payload["profile"]["pitch_high_hz"] == 230.0
-    assert payload["profile"]["resonance_anchor_hz"] == 1125.0
     assert "Skipping malformed analysis broken-analysis" in caplog.text
     by_id = {item["id"]: item for item in payload["items"]}
     assert by_id["constant-pitch"]["targets"][0]["value"] == 205.0
-    assert by_id["resonance-target"]["targets"][0]["value"] == 1125.0
+    assert by_id["resonance-target"]["targets"] == []
 
 
 def test_exercises_endpoint_skips_unreadable_history_job(client):

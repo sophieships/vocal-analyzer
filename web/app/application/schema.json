@@ -1648,8 +1648,15 @@
           "type": "number"
         },
         "target_value": {
-          "title": "Target Value",
-          "type": "number"
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Value"
         },
         "timestamp_s": {
           "title": "Timestamp S",
@@ -1771,17 +1778,12 @@
         "pitch_low_hz": {
           "title": "Pitch Low Hz",
           "type": "number"
-        },
-        "resonance_anchor_hz": {
-          "title": "Resonance Anchor Hz",
-          "type": "number"
         }
       },
       "required": [
         "pitch_anchor_hz",
         "pitch_low_hz",
         "pitch_high_hz",
-        "resonance_anchor_hz",
         "history_count"
       ],
       "title": "ExerciseTargetProfileView",

@@ -36,7 +36,6 @@ class ExerciseTargetProfileView(BaseDTO):
     pitch_anchor_hz: float
     pitch_low_hz: float
     pitch_high_hz: float
-    resonance_anchor_hz: float
     history_count: int
     pitch_anchor_source: PitchAnchorSource = "default"
 
@@ -46,7 +45,6 @@ class ExerciseTargetProfileView(BaseDTO):
             pitch_anchor_hz=profile.pitch_anchor_hz,
             pitch_low_hz=profile.pitch_low_hz,
             pitch_high_hz=profile.pitch_high_hz,
-            resonance_anchor_hz=profile.resonance_anchor_hz,
             history_count=profile.history_count,
             pitch_anchor_source=profile.pitch_anchor_source,
         )

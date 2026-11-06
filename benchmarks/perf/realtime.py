@@ -104,7 +104,6 @@ def measure_exercise_scoring_latency(
         pitch_anchor_hz=180.0,
         pitch_low_hz=150.0,
         pitch_high_hz=220.0,
-        resonance_anchor_hz=1100.0,
         history_count=3,
     )
     exercise = build_exercise_library(profile, FEMININE_REFERENCE)[0]

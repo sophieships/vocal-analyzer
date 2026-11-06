@@ -64,39 +64,30 @@ _PHRASE_READ_CUES: Final[dict[Direction, str]] = {
 }
 
 
-def _lever_direction(
-    goal: VoiceGoalProfile, metric: str, anchor_hz: float, *, has_history: bool
-) -> Direction:
-    """Return which way ``goal`` asks the ``metric`` lever to move from ``anchor_hz``.
-
-    A centred goal (androgynous) has no fixed direction, so it follows the user's
-    recorded anchor; with no history the anchor is a default, not the user, so the
-    direction stays neutral.
-    """
+def _goal_direction(goal: VoiceGoalProfile, metric: str) -> Direction:
+    """Return the direction a fixed-direction goal asks of ``metric``; any other goal is neutral."""
     target = goal.target_directions.get(metric)
     if target == "up":
         return "raise"
     if target == "down":
         return "lower"
-    if target == "center" and has_history:
-        state = goal.target_state(metric, anchor_hz)
+    return "neutral"
+
+
+def _pitch_direction(goal: VoiceGoalProfile, anchor_hz: float, *, has_history: bool) -> Direction:
+    """Return which way ``goal`` asks pitch to move from the user's pitch ``anchor_hz``.
+
+    A centred goal (androgynous) has no fixed direction, so it follows the user's
+    recorded anchor; with no history the anchor is a default, not the user, so the
+    direction stays neutral.
+    """
+    if goal.target_directions.get(PITCH_METRIC) == "center" and has_history:
+        state = goal.target_state(PITCH_METRIC, anchor_hz)
         if state == "below":
             return "raise"
         if state == "above":
             return "lower"
-    return "neutral"
-
-
-def _band_gap(goal: VoiceGoalProfile, metric: str, anchor_hz: float) -> float:
-    """Distance from ``anchor_hz`` to the goal band, as a fraction of the nearer edge."""
-    band = goal.target_bands.get(metric)
-    if band is None:
-        return 0.0
-    if anchor_hz < band.low:
-        return (band.low - anchor_hz) / band.low
-    if anchor_hz > band.high:
-        return (anchor_hz - band.high) / band.high
-    return 0.0
+    return _goal_direction(goal, PITCH_METRIC)
 
 
 def build_exercise_library(
@@ -105,21 +96,19 @@ def build_exercise_library(
 ) -> tuple[ExerciseDefinition, ...]:
     """Return adaptive exercises materialized from a user's own history profile.
 
-    Targets come from the user's history; the cue wording (and the glide's
+    Pitch targets come from the user's history; the cue wording (and the glide's
     direction) follows which way ``goal`` asks each lever to move.
     """
-    has_history = profile.history_count > 0
-    pitch_direction = _lever_direction(
-        goal, PITCH_METRIC, profile.pitch_anchor_hz, has_history=has_history
+    pitch_direction = _pitch_direction(
+        goal, profile.pitch_anchor_hz, has_history=profile.history_count > 0
     )
-    resonance_direction = _lever_direction(
-        goal, RESONANCE_METRIC, profile.resonance_anchor_hz, has_history=has_history
-    )
+    # The saved whole-recording resonance is not reliable enough to coach from (#1351), so
+    # resonance cues follow only a goal with a fixed direction; a centred goal reads neutral.
+    resonance_direction = _goal_direction(goal, RESONANCE_METRIC)
     anchor = profile.pitch_anchor_hz
     low = profile.pitch_low_hz
     high = profile.pitch_high_hz
     mid_high = anchor + ((high - anchor) * 0.6)
-    resonance = profile.resonance_anchor_hz
     # Every pitch exercise is scored in cents, the same musical distance at any pitch.
     pitch_exercise = partial(ExerciseDefinition, metric="pitch_hz", tolerance_unit="cents")
     return (
@@ -211,10 +200,8 @@ def build_exercise_library(
             duration_s=10.0,
             tolerance=LIVE_RESONANCE_TOLERANCE_HZ,
             scoring_enabled=False,
-            targets=(
-                ExerciseTargetPoint(0.0, resonance),
-                ExerciseTargetPoint(10.0, resonance),
-            ),
+            # No prescribed value: the reference is the person's own live snapshot.
+            targets=(),
             summary="Explore live F1-F3 spacing without a score; "
             "offline baselines are not calibrated.",
             cue=_RESONANCE_TARGET_CUES[resonance_direction],
@@ -302,29 +289,18 @@ def build_session_plan(
 ) -> SessionPlan:
     """Derive today's guided ladder from the user's history and goal profile.
 
-    Deterministic: the featured drill is the lever whose recent anchor sits
-    furthest outside the goal's band, so identical history and goal yield an
-    identical plan. With no history the drill is the scored pitch glide, since
-    the anchors are defaults rather than the user's voice. The choice only
-    *selects a suggestion* — it is never a score or a verdict.
+    Deterministic: identical history and goal yield an identical plan. The drill
+    is always the scored pitch glide; its direction follows the goal and, for a
+    centred goal, the user's pitch anchor. The choice only *selects a suggestion*
+    — it is never a score or a verdict.
     """
     by_id = {exercise.id: exercise for exercise in exercises}
     has_history = profile.history_count > 0
-    resonance_gap = _band_gap(goal, RESONANCE_METRIC, profile.resonance_anchor_hz)
-    pitch_gap = _band_gap(goal, PITCH_METRIC, profile.pitch_anchor_hz)
-    if has_history and resonance_gap > pitch_gap:
-        lever, anchor_hz, drill_id = (
-            RESONANCE_METRIC,
-            profile.resonance_anchor_hz,
-            "resonance-target",
-        )
-    else:
-        lever, anchor_hz, drill_id = PITCH_METRIC, profile.pitch_anchor_hz, "pitch-glide"
-    direction = _lever_direction(goal, lever, anchor_hz, has_history=has_history)
+    direction = _pitch_direction(goal, profile.pitch_anchor_hz, has_history=has_history)
 
     stage_specs = (
         ("sovte-warmup", _WARMUP_STAGE_S),
-        (drill_id, _DRILL_STAGE_S),
+        ("pitch-glide", _DRILL_STAGE_S),
         ("phrase-read", _PHRASE_STAGE_S),
         ("carryover-prompt", _CARRYOVER_STAGE_S),
     )
@@ -349,14 +325,14 @@ def build_session_plan(
             )
         )
 
-    plan_id, title, rationale = _plan_story(lever, direction, goal, has_history=has_history)
+    plan_id, title, rationale = _plan_story(direction, goal, has_history=has_history)
     return SessionPlan(plan_id=plan_id, title=title, rationale=rationale, stages=tuple(stages))
 
 
 def _plan_story(
-    lever: str, direction: Direction, goal: VoiceGoalProfile, *, has_history: bool
+    direction: Direction, goal: VoiceGoalProfile, *, has_history: bool
 ) -> tuple[str, str, str]:
-    """Return the plan id, title and rationale for the featured lever and direction."""
+    """Return the plan id, title and rationale for the pitch glide's direction."""
     if direction == "neutral":
         return (
             "guided-balanced",
@@ -367,18 +343,6 @@ def _plan_story(
             else "A balanced starter ladder — it will adapt as you log practice.",
         )
     band = goal.display_name.lower()
-    if lever == RESONANCE_METRIC:
-        plan_id, title, aim = (
-            ("guided-bright", "Bright & steady", "today leans brighter")
-            if direction == "raise"
-            else ("guided-warm", "Warm & steady", "today leans warmer and darker")
-        )
-        return (
-            plan_id,
-            title,
-            f"Built from your recent practice — resonance is furthest from your {band} "
-            f"band, so {aim}.",
-        )
     plan_id, title, aim = (
         ("guided-lift", "Lift & steady", "lifting pitch")
         if direction == "raise"
@@ -387,8 +351,7 @@ def _plan_story(
     return (
         plan_id,
         title,
-        f"Built from your recent practice — pitch is furthest from your {band} band, "
-        f"so today works on {aim}."
+        f"Built from your recent practice — today works on {aim} toward your {band} band."
         if has_history
         else f"A starter ladder that works on {aim} toward your {band} band — it will "
         "adapt as you log practice.",

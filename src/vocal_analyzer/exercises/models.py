@@ -171,12 +171,13 @@ class ExerciseDefinition:
             raise ValueError("unsupported exercise stage kind")
         object.__setattr__(self, "duration_s", positive("duration_s", self.duration_s))
         object.__setattr__(self, "tolerance", positive("tolerance", self.tolerance))
-        if not self.targets:
-            raise ValueError("targets must not be empty")
+        # An unscored exercise may prescribe no value; a scored one needs a target to score against.
+        if not self.targets and self.scoring_enabled:
+            raise ValueError("a scored exercise needs targets")
         targets = tuple(sorted(self.targets, key=lambda point: point.time_s))
-        if targets[0].time_s != 0.0:
+        if targets and targets[0].time_s != 0.0:
             raise ValueError("first target must start at 0.0s")
-        if targets[-1].time_s > self.duration_s:
+        if targets and targets[-1].time_s > self.duration_s:
             raise ValueError("target times must not exceed duration_s")
         object.__setattr__(self, "targets", targets)
         if self.tolerance_unit not in ("cents", "hz"):
@@ -210,7 +211,7 @@ class ExerciseDefinition:
         """
         if self.kind == "phrase_read":
             return "band-only"
-        if self.kind not in MOVING_PITCH_KINDS:
+        if self.kind not in MOVING_PITCH_KINDS or not self.targets:
             return None
         low = min(point.value for point in self.targets)
         high = max(point.value for point in self.targets)
@@ -278,7 +279,7 @@ class ExerciseFrameScore:
     exercise_id: str
     timestamp_s: float
     metric: ExerciseMetric
-    target_value: float
+    target_value: float | None
     observed_value: float | None
     error: float | None
     within_target: bool
@@ -298,7 +299,8 @@ class ExerciseFrameScore:
         if self.metric not in VALID_EXERCISE_METRICS:
             raise ValueError("unsupported exercise metric")
         object.__setattr__(self, "timestamp_s", non_negative("timestamp_s", self.timestamp_s))
-        object.__setattr__(self, "target_value", positive("target_value", self.target_value))
+        if self.target_value is not None:
+            object.__setattr__(self, "target_value", positive("target_value", self.target_value))
         if self.observed_value is not None:
             object.__setattr__(
                 self,
@@ -339,7 +341,11 @@ class ExerciseFrameScore:
             exercise_id=string(data, "exercise_id"),
             timestamp_s=finite("timestamp_s", data["timestamp_s"]),
             metric=string(data, "metric"),  # type: ignore[arg-type]
-            target_value=finite("target_value", data["target_value"]),
+            target_value=(
+                finite("target_value", data["target_value"])
+                if data.get("target_value") is not None
+                else None
+            ),
             observed_value=(
                 finite("observed_value", data["observed_value"])
                 if data.get("observed_value") is not None

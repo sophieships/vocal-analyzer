@@ -10,7 +10,6 @@ from typing import Final, Literal, TypeAlias
 from vocal_analyzer.models.results import AnalysisResult
 
 DEFAULT_PITCH_ANCHOR_HZ: Final[float] = 180.0
-DEFAULT_RESONANCE_ANCHOR_HZ: Final[float] = 1100.0
 MIN_PITCH_TARGET_HZ: Final[float] = 60.0
 MAX_PITCH_TARGET_HZ: Final[float] = 700.0
 MIN_PITCH_SPAN_HZ: Final[float] = 24.0
@@ -26,7 +25,6 @@ class ExerciseTargetProfile:
     pitch_anchor_hz: float
     pitch_low_hz: float
     pitch_high_hz: float
-    resonance_anchor_hz: float
     history_count: int
     pitch_anchor_source: PitchAnchorSource = "default"
 
@@ -35,7 +33,6 @@ class ExerciseTargetProfile:
             "pitch_anchor_hz": self.pitch_anchor_hz,
             "pitch_low_hz": self.pitch_low_hz,
             "pitch_high_hz": self.pitch_high_hz,
-            "resonance_anchor_hz": self.resonance_anchor_hz,
             "history_count": self.history_count,
             "pitch_anchor_source": self.pitch_anchor_source,
         }
@@ -57,12 +54,6 @@ def derive_exercise_target_profile(
     pitch_medians = [result.pitch.median for result in result_list if result.pitch.median > 0]
     pitch_lows = [result.pitch.min for result in result_list if result.pitch.min > 0]
     pitch_highs = [result.pitch.max for result in result_list if result.pitch.max > 0]
-    dispersions = [
-        whole.formant_dispersion_hz
-        for result in result_list
-        if (whole := result.formants.whole_recording) is not None
-        and whole.formant_dispersion_hz is not None
-    ]
 
     history_anchor = float(median(pitch_medians)) if pitch_medians else None
     source: PitchAnchorSource = "history" if history_anchor is not None else "default"
@@ -91,12 +82,10 @@ def derive_exercise_target_profile(
             observed_high = MAX_PITCH_TARGET_HZ
         observed_low = _clamp(observed_low, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
         observed_high = _clamp(observed_high, MIN_PITCH_TARGET_HZ, MAX_PITCH_TARGET_HZ)
-    resonance_anchor = float(median(dispersions)) if dispersions else DEFAULT_RESONANCE_ANCHOR_HZ
     return ExerciseTargetProfile(
         pitch_anchor_hz=round(anchor, 2),
         pitch_low_hz=round(max(60.0, observed_low), 2),
         pitch_high_hz=round(min(700.0, observed_high), 2),
-        resonance_anchor_hz=round(max(300.0, resonance_anchor), 2),
         history_count=len(result_list),
         pitch_anchor_source=source,
     )

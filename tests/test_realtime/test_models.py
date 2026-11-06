@@ -28,7 +28,6 @@ def _exercise():
         pitch_anchor_hz=180.0,
         pitch_low_hz=150.0,
         pitch_high_hz=220.0,
-        resonance_anchor_hz=1120.0,
         history_count=2,
     )
     library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}
@@ -40,7 +39,6 @@ def _resonance_exercise():
         pitch_anchor_hz=180.0,
         pitch_low_hz=150.0,
         pitch_high_hz=220.0,
-        resonance_anchor_hz=1120.0,
         history_count=2,
     )
     library = {e.id: e for e in build_exercise_library(profile, FEMININE_REFERENCE)}

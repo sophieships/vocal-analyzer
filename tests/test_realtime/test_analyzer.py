@@ -27,7 +27,6 @@ def _exercise():
             pitch_anchor_hz=180.0,
             pitch_low_hz=150.0,
             pitch_high_hz=220.0,
-            resonance_anchor_hz=1120.0,
             history_count=2,
         ),
         FEMININE_REFERENCE,
