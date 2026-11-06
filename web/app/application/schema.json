@@ -1,5 +1,58 @@
 {
   "$defs": {
+    "ActiveJobList": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ActiveJobView"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "ActiveJobList",
+      "type": "object"
+    },
+    "ActiveJobView": {
+      "additionalProperties": false,
+      "properties": {
+        "fraction": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Fraction",
+          "type": "number"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "string"
+        },
+        "session_id": {
+          "title": "Session Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "phase",
+        "fraction",
+        "session_id"
+      ],
+      "title": "ActiveJobView",
+      "type": "object"
+    },
     "AlignedVowelSegment": {
       "description": "A vowel phone interval normalized for future per-vowel analysis.",
       "properties": {
@@ -8743,6 +8796,9 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "properties": {
+    "ActiveJobList": {
+      "$ref": "#/$defs/ActiveJobList"
+    },
     "AnalysisReport": {
       "$ref": "#/$defs/AnalysisReport"
     },

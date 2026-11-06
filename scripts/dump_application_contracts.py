@@ -27,6 +27,7 @@ from vocal_analyzer.summaries.metric_registry import MetricDisplay
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
+from vocal_analyzer.web.dto.jobs import ActiveJobList
 from vocal_analyzer.web.dto.practice import (
     PracticeRecordCreate,
     PracticeRecordList,
@@ -257,6 +258,7 @@ def build_schema() -> dict:
     }
     model("RealtimePacket", RealtimePacket)
     definitions["JobAccepted"] = obj({"job_id": string})
+    model("ActiveJobList", ActiveJobList)
     definitions["JobProgress"] = obj(
         {
             "phase": string,
@@ -427,6 +429,7 @@ def build_schema() -> dict:
                 "RealtimeStart",
                 "RealtimePacket",
                 "JobAccepted",
+                "ActiveJobList",
                 "JobProgress",
                 "OperationError",
                 "Job",
