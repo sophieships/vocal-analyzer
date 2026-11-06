@@ -13,8 +13,11 @@ from vocal_analyzer.realtime import resonance as resonance_module
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.resonance import (
+    SHIPPED_PEAK_FILTER,
+    PeakFilter,
     StreamingResonanceAccumulator,
     estimate_live_resonance,
+    inspect_frame_formants,
 )
 
 
@@ -247,8 +250,10 @@ def test_live_tolerance_covers_frame_spread_on_klattwerk_vowels():
 
 
 def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():
-    """Diagnostic for the live snapshot reference (#925): the same estimator does not give the
-    same bias at another pitch, so Practice asks for the same vowel at a similar pitch."""
+    """Diagnostic for the live snapshot reference (#925): the shipped filter does not give the
+    same bias at another pitch, so Practice asks for the same vowel at a similar pitch. The
+    values pin the shipped filter's known behaviour; they are not the desired reading, which
+    is 982.5 Hz at every pitch (the narrow filter's test below)."""
     pytest.importorskip("klattwerk")
     from dataclasses import replace
 
@@ -268,3 +273,83 @@ def test_live_dispersion_moves_with_pitch_when_formants_are_fixed():
         estimates = _streamed_estimates(pcm / 32768.0, sample_rate_hz)
         medians[f0] = float(np.median([e.formant_dispersion_hz for e in estimates]))
     assert medians == {110: pytest.approx(964.4, abs=0.05), 180: pytest.approx(671.2, abs=0.05)}
+
+
+# The handoff's Case A (2026-11-05): pattern B of the within-take grid at 180 Hz, and the
+# same peaks raised 5 %. The configured F1-F3 spacing goes 925 -> 971.25 Hz.
+_CASE_A_PEAKS = (350.0, 900.0, 2200.0, 3200.0)
+
+
+def _case_a_take(scale: float):
+    return vowel_like_harmonic(
+        f0_hz=180.0,
+        sample_rate_hz=16_000,
+        duration_s=2.0,
+        formants_hz=tuple(peak * scale for peak in _CASE_A_PEAKS),
+        amplitude=0.5,
+        bandwidth_hz=180.0,
+    )
+
+
+def test_pole_bandwidth_is_the_poles_minus_3_db_width():
+    """The peak filter's bandwidth unit is the pole's -3 dB width: sweep a two-pole resonator's
+    power response and read the width off the curve. For r = 0.98 at 16 kHz the width is
+    -16000 ln(0.98) / pi = 102.9 Hz; the old code reported half of that."""
+    rate = 16_000
+    root = 0.98 * np.exp(2j * np.pi * 1_000.0 / rate)
+    hz = np.linspace(800.0, 1_200.0, 400_001)
+    z = np.exp(-2j * np.pi * hz / rate)
+    power = 1.0 / np.abs((1 - root * z) * (1 - np.conj(root) * z)) ** 2
+    above_half_power = hz[power >= power.max() / 2]
+    measured = above_half_power[-1] - above_half_power[0]
+
+    assert measured == pytest.approx(102.9, abs=1.5)
+    assert resonance_module._pole_bandwidth_hz(root, rate) == pytest.approx(measured, abs=1.5)
+
+
+def test_peak_filter_bounds_are_strict_in_pole_bandwidth():
+    """The shipped bounds are 80 and 2400 Hz of pole bandwidth (the old 40..1200 half-widths),
+    strict at both ends; the frequency floor and the ceiling are strict too."""
+    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 80.0, 5_500.0) == "bandwidth_below_floor"
+    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 80.01, 5_500.0) == "accepted"
+    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 2_399.9, 5_500.0) == "accepted"
+    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 2_400.0, 5_500.0) == "bandwidth_above_cap"
+    assert SHIPPED_PEAK_FILTER.verdict(90.0, 500.0, 5_500.0) == "below_frequency_floor"
+    assert SHIPPED_PEAK_FILTER.verdict(5_500.0, 500.0, 5_500.0) == "above_formant_ceiling"
+    with pytest.raises(ValueError, match="max_bandwidth_hz"):
+        PeakFilter("inverted", min_bandwidth_hz=100.0, max_bandwidth_hz=100.0)
+
+
+def test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak():
+    """Case A, the frame at 0.5 s: the pole at the configured 2200 Hz peak is fitted 58 Hz
+    wide, under the shipped 80 Hz floor, so the shipped pick slides F3 up to the next
+    accepted pole near 3106 Hz."""
+    samples = _case_a_take(1.0).samples
+    frame = samples[8_000 : 8_000 + 480]
+
+    shipped = inspect_frame_formants(
+        frame, sample_rate_hz=16_000, min_rms=10 ** (-50 / 20), peak_filter=SHIPPED_PEAK_FILTER
+    )
+    assert shipped.voiced and shipped.lpc_order == 18 and shipped.frame_samples == 480
+    third_peak = min(shipped.candidates, key=lambda c: abs(c.frequency_hz - 2_200.0))
+    assert third_peak.frequency_hz == pytest.approx(2_188.8, abs=0.1)
+    assert third_peak.bandwidth_hz == pytest.approx(58.4, abs=0.1)
+    assert third_peak.verdict == "bandwidth_below_floor"
+    assert shipped.outcome == "formants"
+    assert shipped.formants_hz == pytest.approx((368.5, 944.1, 3_106.3), abs=0.1)
+
+
+def test_frame_diagnostics_name_why_a_frame_gave_no_formants():
+    silent = silence(sample_rate_hz=16_000, duration_s=0.030).samples
+    noisy = deterministic_noise(sample_rate_hz=16_000, duration_s=0.030, amplitude=0.1).samples
+
+    quiet = inspect_frame_formants(silent, sample_rate_hz=16_000)
+    assert quiet.outcome == "below_level"
+    assert quiet.candidates == () and quiet.formants_hz is None and quiet.lpc_order == 0
+
+    unvoiced = inspect_frame_formants(noisy, sample_rate_hz=16_000)
+    assert unvoiced.outcome == "unvoiced" and not unvoiced.voiced
+    assert unvoiced.formants_hz is None
+    # The poles are still listed, so a missing estimate can be told from a wrong one.
+    assert len(unvoiced.candidates) >= 3
+    assert all(c.frequency_hz > 0 for c in unvoiced.candidates)

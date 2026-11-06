@@ -15,12 +15,19 @@ Two entry points, different roles:
 Both share the same per-frame formant estimator (``_voiced_frame_formants``)
 and median aggregation (``_median_resonance_estimate``), so the batch function
 stays a faithful oracle for the streaming one.
+
+``inspect_frame_formants`` is the diagnostic view of one frame: every LPC pole
+with its frequency, bandwidth and the verdict the peak filter gave it. It runs
+the same candidate code as the live path, so what it reports is what the live
+path selected.
 """
 
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import dataclass
 from math import isfinite, log, pi
+from typing import Literal
 
 import numpy as np
 
@@ -36,6 +43,131 @@ HOP_DURATION_S = 0.020
 RESONANCE_WINDOW_S = 0.300
 DEFAULT_FORMANT_CEILING_HZ = 5_500.0
 MIN_VOICED_CONFIDENCE = 0.30
+MIN_CANDIDATE_FREQUENCY_HZ = 90.0
+
+
+@dataclass(frozen=True)
+class PeakFilter:
+    """Which LPC poles count as formant candidates.
+
+    A pole of radius ``r`` at sample rate ``fs`` has the -3 dB bandwidth
+    ``B = -fs * ln(r) / pi`` (Smith, *Introduction to Digital Filters*,
+    "Bandwidth of One Pole"; Praat's ``LPC: To Spectrum (slice)`` reports the
+    same quantity). Both bounds are strict and in that unit. Until November 2026
+    this module compared ``B / 2`` against 40..1200, which selects exactly the
+    same poles as ``SHIPPED_PEAK_FILTER``.
+    """
+
+    name: str
+    min_bandwidth_hz: float
+    max_bandwidth_hz: float
+
+    def __post_init__(self) -> None:
+        if not isfinite(self.min_bandwidth_hz) or self.min_bandwidth_hz < 0:
+            raise ValueError("min_bandwidth_hz must be finite and non-negative")
+        if not isfinite(self.max_bandwidth_hz) or self.max_bandwidth_hz <= self.min_bandwidth_hz:
+            raise ValueError("max_bandwidth_hz must be finite and above min_bandwidth_hz")
+
+    def verdict(
+        self, frequency_hz: float, bandwidth_hz: float, formant_ceiling_hz: float
+    ) -> CandidateVerdict:
+        if frequency_hz <= MIN_CANDIDATE_FREQUENCY_HZ:
+            return "below_frequency_floor"
+        if frequency_hz >= formant_ceiling_hz:
+            return "above_formant_ceiling"
+        if bandwidth_hz <= self.min_bandwidth_hz:
+            return "bandwidth_below_floor"
+        if bandwidth_hz >= self.max_bandwidth_hz:
+            return "bandwidth_above_cap"
+        return "accepted"
+
+
+SHIPPED_PEAK_FILTER = PeakFilter("shipped_v1", min_bandwidth_hz=80.0, max_bandwidth_hz=2_400.0)
+"""The filter behind ``live_lpc_f1_f3_v1``.
+
+Autocorrelation LPC over a 30 ms Hamming frame fits a real low formant with a
+bandwidth of 40 to 80 Hz at some pitches, so this floor drops it and a broader
+pole above takes its slot: the pitch dependence #925 documents.
+"""
+
+CandidateVerdict = Literal[
+    "accepted",
+    "below_frequency_floor",
+    "above_formant_ceiling",
+    "bandwidth_below_floor",
+    "bandwidth_above_cap",
+]
+
+FrameOutcome = Literal["formants", "unvoiced", "below_level", "lpc_failed", "too_few_candidates"]
+
+
+@dataclass(frozen=True)
+class PoleCandidate:
+    """One positive-frequency LPC pole and what the peak filter made of it."""
+
+    frequency_hz: float
+    bandwidth_hz: float
+    verdict: CandidateVerdict
+
+
+@dataclass(frozen=True)
+class FrameFormantDiagnostics:
+    """Everything one frame's formant pick rests on, for test and debug tooling.
+
+    ``candidates`` lists every positive-frequency pole in frequency order;
+    ``formants_hz`` is the first three accepted ones when ``outcome`` is
+    ``"formants"``. ``lpc_order`` is 0 when no LPC ran.
+    """
+
+    sample_rate_hz: int
+    frame_samples: int
+    lpc_order: int
+    formant_ceiling_hz: float
+    peak_filter: str
+    voiced: bool
+    pitch_confidence: float
+    outcome: FrameOutcome
+    candidates: tuple[PoleCandidate, ...]
+    formants_hz: tuple[float, float, float] | None
+
+
+def inspect_frame_formants(
+    frame: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
+    min_rms: float = 1e-4,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
+) -> FrameFormantDiagnostics:
+    """Explain one frame's formant pick: voicing, every pole and its verdict.
+
+    The poles are listed even for an unvoiced frame, which the live path would
+    not analyze, so a missing estimate can be told apart from a wrong one.
+    """
+    mono = np.asarray(frame, dtype=np.float64)
+    pitch = estimate_f0(mono, sample_rate_hz=sample_rate_hz, min_rms=min_rms)
+    voiced = bool(pitch.voiced and pitch.confidence >= MIN_VOICED_CONFIDENCE)
+    outcome, order, candidates = _frame_candidates(
+        mono,
+        sample_rate_hz=sample_rate_hz,
+        formant_ceiling_hz=formant_ceiling_hz,
+        min_rms=min_rms,
+        peak_filter=peak_filter,
+    )
+    if outcome != "below_level" and not voiced:
+        outcome = "unvoiced"
+    return FrameFormantDiagnostics(
+        sample_rate_hz=sample_rate_hz,
+        frame_samples=len(mono),
+        lpc_order=order,
+        formant_ceiling_hz=formant_ceiling_hz,
+        peak_filter=peak_filter.name,
+        voiced=voiced,
+        pitch_confidence=float(pitch.confidence),
+        outcome=outcome,
+        candidates=candidates,
+        formants_hz=_first_three_accepted(candidates) if outcome == "formants" else None,
+    )
 
 
 def estimate_live_resonance(
@@ -45,6 +177,7 @@ def estimate_live_resonance(
     formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
     min_voiced_frames: int = 3,
     min_rms: float = 1e-4,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
 ) -> RealtimeResonanceEstimate:
     """Return experimental live resonance values from a trailing voiced window.
 
@@ -85,6 +218,7 @@ def estimate_live_resonance(
             sample_rate_hz=sample_rate_hz,
             formant_ceiling_hz=formant_ceiling_hz,
             min_rms=min_rms,
+            peak_filter=peak_filter,
         )
         if row is not None:
             formant_rows.append(row)
@@ -102,6 +236,7 @@ def _voiced_frame_formants(
     sample_rate_hz: int,
     formant_ceiling_hz: float,
     min_rms: float,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
 ) -> tuple[float, float, float] | None:
     """Estimate one voiced frame's (F1, F2, F3), or ``None`` if unusable.
 
@@ -117,6 +252,7 @@ def _voiced_frame_formants(
         sample_rate_hz=sample_rate_hz,
         formant_ceiling_hz=formant_ceiling_hz,
         min_rms=min_rms,
+        peak_filter=peak_filter,
     )
 
 
@@ -170,6 +306,7 @@ class StreamingResonanceAccumulator:
         window_duration_s: float = RESONANCE_WINDOW_S,
         formant_ceiling_hz: float = DEFAULT_FORMANT_CEILING_HZ,
         min_voiced_frames: int = 3,
+        peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
     ) -> None:
         if isinstance(sample_rate_hz, bool) or not isinstance(sample_rate_hz, int):
             raise ValueError("sample_rate_hz must be an integer")
@@ -189,6 +326,7 @@ class StreamingResonanceAccumulator:
         self.window_duration_s = float(window_duration_s)
         self.formant_ceiling_hz = float(formant_ceiling_hz)
         self.min_voiced_frames = min_voiced_frames
+        self.peak_filter = peak_filter
         self._frame_size = max(1, round(FRAME_DURATION_S * sample_rate_hz))
         self._buffer = MonoRingBuffer(
             sample_rate_hz=sample_rate_hz,
@@ -230,6 +368,7 @@ class StreamingResonanceAccumulator:
                 sample_rate_hz=self.sample_rate_hz,
                 formant_ceiling_hz=self.formant_ceiling_hz,
                 min_rms=min_rms,
+                peak_filter=self.peak_filter,
             )
             self._rows.append((position.timestamp_s, row))
             self._trim_expired(position.timestamp_s)
@@ -257,31 +396,66 @@ def _estimate_frame_formants(
     sample_rate_hz: int,
     formant_ceiling_hz: float,
     min_rms: float = 1e-4,
+    peak_filter: PeakFilter = SHIPPED_PEAK_FILTER,
 ) -> tuple[float, float, float] | None:
+    outcome, _order, candidates = _frame_candidates(
+        frame,
+        sample_rate_hz=sample_rate_hz,
+        formant_ceiling_hz=formant_ceiling_hz,
+        min_rms=min_rms,
+        peak_filter=peak_filter,
+    )
+    if outcome != "formants":
+        return None
+    return _first_three_accepted(candidates)
+
+
+def _frame_candidates(
+    frame: np.ndarray,
+    *,
+    sample_rate_hz: int,
+    formant_ceiling_hz: float,
+    min_rms: float,
+    peak_filter: PeakFilter,
+) -> tuple[FrameOutcome, int, tuple[PoleCandidate, ...]]:
+    """LPC-fit one frame and judge every positive-frequency pole.
+
+    Returns the outcome, the LPC order used (0 when none ran) and the poles in
+    frequency order. The outcome is ``"formants"`` only when at least three
+    poles were accepted.
+    """
     centered = frame - float(np.mean(frame))
     if float(np.sqrt(np.mean(np.square(centered)))) <= max(min_rms, 1e-4):
-        return None
+        return "below_level", 0, ()
     emphasized = np.append(centered[0], centered[1:] - (0.97 * centered[:-1]))
     windowed = emphasized * np.hamming(len(emphasized))
     order = min(max(8, sample_rate_hz // 1_000 + 2), len(windowed) // 2 - 1)
     if order < 3:
-        return None
+        return "lpc_failed", order, ()
     coeffs = _lpc_coefficients(windowed, order)
     if coeffs is None:
-        return None
-    roots = np.roots(coeffs)
-    candidates: list[float] = []
-    for root in roots:
+        return "lpc_failed", order, ()
+    candidates: list[PoleCandidate] = []
+    for root in np.roots(coeffs):
         if np.imag(root) <= 0:
             continue
         frequency_hz = float(np.angle(root) * sample_rate_hz / (2.0 * pi))
-        bandwidth_hz = -0.5 * sample_rate_hz * log(abs(root)) / pi
-        if 90.0 < frequency_hz < formant_ceiling_hz and 40.0 < bandwidth_hz < 1_200.0:
-            candidates.append(frequency_hz)
-    candidates = sorted(candidates)
-    if len(candidates) < 3:
-        return None
-    return candidates[0], candidates[1], candidates[2]
+        bandwidth_hz = _pole_bandwidth_hz(root, sample_rate_hz)
+        verdict = peak_filter.verdict(frequency_hz, bandwidth_hz, formant_ceiling_hz)
+        candidates.append(PoleCandidate(frequency_hz, bandwidth_hz, verdict))
+    candidates.sort(key=lambda candidate: candidate.frequency_hz)
+    accepted = sum(1 for candidate in candidates if candidate.verdict == "accepted")
+    return ("formants" if accepted >= 3 else "too_few_candidates"), order, tuple(candidates)
+
+
+def _pole_bandwidth_hz(root: complex, sample_rate_hz: int) -> float:
+    """The -3 dB bandwidth of an LPC pole: ``-fs * ln|root| / pi`` (see ``PeakFilter``)."""
+    return -sample_rate_hz * log(abs(root)) / pi
+
+
+def _first_three_accepted(candidates: tuple[PoleCandidate, ...]) -> tuple[float, float, float]:
+    accepted = [c.frequency_hz for c in candidates if c.verdict == "accepted"]
+    return accepted[0], accepted[1], accepted[2]
 
 
 def _lpc_coefficients(samples: np.ndarray, order: int) -> np.ndarray | None:
