@@ -50,6 +50,7 @@ from vocal_analyzer.summaries.presentation import (
     present_summary,
     serialize_range,
 )
+from vocal_analyzer.summaries.timeline_resonance import present_f1_f3_resonance
 from vocal_analyzer.visualizations.vowel_charts import render_vowel_bars_svg, render_vowel_space_svg
 
 logger = logging.getLogger(__name__)
@@ -310,14 +311,18 @@ def run_analysis_pipeline(
                     ),
                 }
 
+    timeline_payload = timeline.to_dict()
     report = {
         "analysis": result.to_dict(),
         "analysis_settings": dict(analysis_settings),
-        "timeline": timeline.to_dict(),
+        "timeline": timeline_payload,
         "alignment": alignment_data.to_dict(),
         "transcript": transcript_data,
         "transcript_status": transcript_status,
         **present_metrics(result, profile),
+        # The in-flight job view serves this report verbatim, so it carries the field that
+        # saved-session reads recompute from the stored timeline.
+        **present_f1_f3_resonance({"timeline": timeline_payload}),
         "metric_evidence": {
             name: evidence.to_dict() for name, evidence in result.metric_evidence.items()
         },

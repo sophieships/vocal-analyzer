@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.web_api import _seed_job
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = {
     "kind": "browser",
@@ -113,3 +115,62 @@ def test_a_report_without_a_block_presents_the_current_profile(browser_entry, fe
 
     assert report["targets"]["pitch"] == {"low": 145.0, "high": 175.0}
     assert report["presented_profile"]["key"] == "androgynous_reference"
+
+
+# Four rows 0.2 s apart, three usable: values 1000, 1200 and 1100 Hz, support 0.6 s.
+PRE_P4_TRACKS = [
+    [0.0, 500.0, 1500.0, 2500.0],
+    [0.2, 400.0, 2000.0, 2800.0],
+    [0.4, None, None, None],
+    [0.6, 300.0, 1500.0, 2500.0],
+]
+PRESENTED_RESONANCE = {
+    "row_estimator": "timeline_burg_f1_f3_v1",
+    "series": [[0.0, 1000.0], [0.2, 1200.0], [0.4, None], [0.6, 1100.0]],
+    "summary": {
+        "estimator": "timeline_burg_f1_f3_median_v1",
+        "value_hz": 1100.0,
+        "support_s": 0.6,
+        "unavailable_reason": None,
+    },
+}
+
+
+def _pre_p4(report: dict, tracks: object) -> dict:
+    """The report as a release before the F1-F3 summary stored it."""
+    stored = {key: value for key, value in report.items() if key != "resonance_f1_f3"}
+    return {**stored, "timeline": {**report["timeline"], "formant_tracks": tracks}}
+
+
+def test_an_old_report_gains_the_f1_f3_summary_on_read(browser_entry, feminine_report):
+    stored = _pre_p4(feminine_report, PRE_P4_TRACKS)
+
+    report = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+
+    assert report["resonance_f1_f3"] == PRESENTED_RESONANCE
+    assert report["analysis"]["formants"] == stored["analysis"]["formants"]
+
+
+def test_a_report_with_malformed_tracks_reads_unavailable(browser_entry, feminine_report):
+    stored = _pre_p4(feminine_report, [[0.0, 500.0, 1500.0]])
+
+    report = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+
+    assert report["resonance_f1_f3"]["series"] == []
+    assert report["resonance_f1_f3"]["summary"]["unavailable_reason"] == "malformed_tracks"
+
+
+def test_both_adapters_present_the_same_f1_f3_summary(browser_entry, feminine_report, client):
+    """The installed server's session read and the browser worker give one stored report the
+    same field."""
+    stored = _pre_p4(feminine_report, PRE_P4_TRACKS)
+    _seed_job("pre-p4", status="done", result=stored)
+
+    installed = client.get("/api/v1/sessions/pre-p4").json()["result"]
+    browser = _present(browser_entry, stored, "feminine_reference", NO_OVERRIDES)
+
+    assert installed["resonance_f1_f3"] == PRESENTED_RESONANCE
+    assert browser["resonance_f1_f3"] == installed["resonance_f1_f3"]
+    assert installed["analysis"]["formants"]["formant_dispersion_hz"] == (
+        stored["analysis"]["formants"]["formant_dispersion_hz"]
+    )

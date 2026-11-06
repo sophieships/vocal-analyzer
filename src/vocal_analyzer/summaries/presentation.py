@@ -25,6 +25,7 @@ from vocal_analyzer.summaries.metric_registry import (
     build_metric_displays,
     metric_display_to_dict,
 )
+from vocal_analyzer.summaries.timeline_resonance import present_f1_f3_resonance
 
 FRONTEND_RANGES: dict[str, MetricRanges] = {
     "pitch": PITCH_RANGES,
@@ -114,6 +115,7 @@ def present_report(
     return {
         **stored,
         **present_metrics(result, profile),
+        **present_f1_f3_resonance(stored),
         "summary": present_summary(result, profile, show_classification=show_classification),
     }
 

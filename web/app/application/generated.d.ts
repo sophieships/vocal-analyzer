@@ -179,6 +179,12 @@ export type ShortLabel = string;
 export type Tooltip = string;
 export type Unit = string;
 export type Value = number | null;
+export type RowEstimator = string;
+export type Series = [number, number | null][];
+export type Estimator = string;
+export type SupportS = number;
+export type UnavailableReason = ("no_tracks" | "malformed_tracks" | "short_support") | null;
+export type ValueHz = number | null;
 export type Duration1 = number;
 export type FormantTracks = [number, number | null, number | null, number | null][];
 export type IntensityContour = [number, number][];
@@ -1546,6 +1552,7 @@ export interface AnalysisReport {
       unit: string;
     };
   };
+  resonance_f1_f3?: F1F3Resonance;
   runtime_sha256?: string;
   summary?: string;
   target_directions?: {
@@ -1996,6 +2003,23 @@ export interface ReportProvenance {
       };
   stored_sha256: string | null;
   transcript_source?: "edited";
+}
+/**
+ * The per-row F1-F3 series the timeline draws and the take's summary.
+ */
+export interface F1F3Resonance {
+  row_estimator: RowEstimator;
+  series: Series;
+  summary: F1F3Summary;
+}
+/**
+ * The median F1-F3 row value of a take, or the reason there is none.
+ */
+export interface F1F3Summary {
+  estimator: Estimator;
+  support_s: SupportS;
+  unavailable_reason: UnavailableReason;
+  value_hz: ValueHz;
 }
 /**
  * Frame-by-frame contour data for the web timeline visualization.

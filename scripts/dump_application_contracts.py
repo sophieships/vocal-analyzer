@@ -24,6 +24,7 @@ from vocal_analyzer.models.timeline import AlignmentData, TimelineData
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.realtime.models import RealtimeConfig, RealtimePacket
 from vocal_analyzer.summaries.metric_registry import MetricDisplay
+from vocal_analyzer.summaries.timeline_resonance import F1F3Resonance
 from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
 from vocal_analyzer.web.dto.config import AppConfigView, ConfigUpdate
 from vocal_analyzer.web.dto.exercises import ExerciseLibraryView
@@ -216,6 +217,7 @@ def build_schema() -> dict:
             "analysis_settings": settings,
             "provenance": {"$ref": "#/$defs/ReportProvenance"},
             "timeline": model("Timeline", TimelineData),
+            "resonance_f1_f3": model("F1F3Resonance", F1F3Resonance),
             "alignment": model("Alignment", AlignmentData),
             "metrics": array(metric),
             "metric_evidence": {

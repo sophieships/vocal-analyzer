@@ -14,6 +14,7 @@ from vocal_analyzer.models.profiles import (
 )
 from vocal_analyzer.storage.saved_report import read_report
 from vocal_analyzer.summaries import presentation
+from vocal_analyzer.summaries.timeline_resonance import present_f1_f3_resonance
 from vocal_analyzer.web.preferences import load_preferences
 
 logger = logging.getLogger(__name__)
@@ -50,10 +51,12 @@ def _result_with_live_metrics(
     """Re-derive stored metric displays through the current goal profile and bands (ADR 0010)."""
     if not isinstance(stored, dict):
         return stored
+    resonance = present_f1_f3_resonance(stored)
     try:
         refreshed, result = read_report(stored)
         if result is None:
             return stored
+        refreshed.update(resonance)
         effective_profile = _current_effective_profile(show_classification=True)
         refreshed.update(presentation.present_metrics(result, effective_profile))
         refreshed["presented_profile"] = presentation.presented_profile(effective_profile)
@@ -72,6 +75,7 @@ def _result_with_live_metrics(
         # before they were resolved carries them for Compare.
         return {
             **stored,
+            **resonance,
             "method_versions": presentation.headline_method_versions(
                 stored["analysis"].get("analysis_method_version")
             ),

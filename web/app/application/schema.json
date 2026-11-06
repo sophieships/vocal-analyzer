@@ -305,6 +305,9 @@
           },
           "type": "object"
         },
+        "resonance_f1_f3": {
+          "$ref": "#/$defs/F1F3Resonance"
+        },
         "runtime_sha256": {
           "type": "string"
         },
@@ -1811,6 +1814,97 @@
         "classification"
       ],
       "title": "F0TiltCoherence",
+      "type": "object"
+    },
+    "F1F3Resonance": {
+      "description": "The per-row F1-F3 series the timeline draws and the take's summary.",
+      "properties": {
+        "row_estimator": {
+          "title": "Row Estimator",
+          "type": "string"
+        },
+        "series": {
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "number"
+              },
+              {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Series",
+          "type": "array"
+        },
+        "summary": {
+          "$ref": "#/$defs/F1F3Summary"
+        }
+      },
+      "required": [
+        "row_estimator",
+        "series",
+        "summary"
+      ],
+      "title": "F1F3Resonance",
+      "type": "object"
+    },
+    "F1F3Summary": {
+      "description": "The median F1-F3 row value of a take, or the reason there is none.",
+      "properties": {
+        "estimator": {
+          "title": "Estimator",
+          "type": "string"
+        },
+        "support_s": {
+          "title": "Support S",
+          "type": "number"
+        },
+        "unavailable_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "no_tracks",
+                "malformed_tracks",
+                "short_support"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Unavailable Reason"
+        },
+        "value_hz": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value Hz"
+        }
+      },
+      "required": [
+        "estimator",
+        "value_hz",
+        "support_s",
+        "unavailable_reason"
+      ],
+      "title": "F1F3Summary",
       "type": "object"
     },
     "FeedbackInterval": {
