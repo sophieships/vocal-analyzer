@@ -13,6 +13,7 @@ from vocal_analyzer.realtime import formant_peaks
 from vocal_analyzer.realtime import resonance as resonance_module
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.formant_peaks import (
+    NARROW_PEAK_FILTER,
     SHIPPED_PEAK_FILTER,
     PeakFilter,
     inspect_frame_formants,
@@ -35,7 +36,9 @@ def _stream_resonance(sample_rate_hz: int, duration_s: float = 0.6):
     return _streamed_estimates(vowel.samples, sample_rate_hz)
 
 
-def _streamed_estimates(samples: np.ndarray, sample_rate_hz: int):
+def _streamed_estimates(
+    samples: np.ndarray, sample_rate_hz: int, peak_filter: PeakFilter = SHIPPED_PEAK_FILTER
+):
     """Feed samples through the analyzer in ~20 ms wire packets; keep each
     packet's resonance estimate that carries a dispersion."""
     analyzer = StreamingAnalyzer(
@@ -44,6 +47,7 @@ def _streamed_estimates(samples: np.ndarray, sample_rate_hz: int):
             enabled_metrics=("levels", "pitch", "resonance"),
         )
     )
+    analyzer._resonance.peak_filter = peak_filter
     hop = round(sample_rate_hz * 0.02)
     estimates = []
     for start in range(0, len(samples), hop):
@@ -294,6 +298,21 @@ def _case_a_take(scale: float):
     )
 
 
+def _take_medians(samples: np.ndarray, peak_filter: PeakFilter) -> tuple[float, float]:
+    """Feed a 16 kHz take to the bare accumulator in 20 ms packets behind the -50 dBFS gate
+    and median the readings whose packet ends at 0.5 s or later: (dispersion, F3)."""
+    accumulator = StreamingResonanceAccumulator(sample_rate_hz=16_000, peak_filter=peak_filter)
+    dispersions, f3s = [], []
+    for start in range(0, len(samples), 320):
+        accumulator.add_samples(samples[start : start + 320], min_rms=10 ** (-50 / 20))
+        estimate = accumulator.metrics()
+        if (start + 320) / 16_000 < 0.5 or estimate.formant_dispersion_hz is None:
+            continue
+        dispersions.append(estimate.formant_dispersion_hz)
+        f3s.append(estimate.f3_median_hz)
+    return float(np.median(dispersions)), float(np.median(f3s))
+
+
 def test_pole_bandwidth_is_the_poles_minus_3_db_width():
     """The peak filter's bandwidth unit is the pole's -3 dB width: sweep a two-pole resonator's
     power response and read the width off the curve. For r = 0.98 at 16 kHz the width is
@@ -319,6 +338,8 @@ def test_peak_filter_bounds_are_strict_in_pole_bandwidth():
     assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 2_400.0, 5_500.0) == "bandwidth_above_cap"
     assert SHIPPED_PEAK_FILTER.verdict(90.0, 500.0, 5_500.0) == "below_frequency_floor"
     assert SHIPPED_PEAK_FILTER.verdict(5_500.0, 500.0, 5_500.0) == "above_formant_ceiling"
+    assert NARROW_PEAK_FILTER.verdict(1_000.0, 0.5, 5_500.0) == "accepted"
+    assert NARROW_PEAK_FILTER.verdict(1_000.0, 800.0, 5_500.0) == "bandwidth_above_cap"
     with pytest.raises(ValueError, match="max_bandwidth_hz"):
         PeakFilter("inverted", min_bandwidth_hz=100.0, max_bandwidth_hz=100.0)
 
@@ -326,13 +347,17 @@ def test_peak_filter_bounds_are_strict_in_pole_bandwidth():
 def test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak():
     """Case A, the frame at 0.5 s: the pole at the configured 2200 Hz peak is fitted 58 Hz
     wide, under the shipped 80 Hz floor, so the shipped pick slides F3 up to the next
-    accepted pole near 3106 Hz."""
+    accepted pole near 3106 Hz. The narrow filter keeps it and reads F3 at 2189 Hz."""
     samples = _case_a_take(1.0).samples
     frame = samples[8_000 : 8_000 + 480]
 
     shipped = inspect_frame_formants(
         frame, sample_rate_hz=16_000, min_rms=10 ** (-50 / 20), peak_filter=SHIPPED_PEAK_FILTER
     )
+    narrow = inspect_frame_formants(
+        frame, sample_rate_hz=16_000, min_rms=10 ** (-50 / 20), peak_filter=NARROW_PEAK_FILTER
+    )
+
     assert shipped.voiced and shipped.lpc_order == 18 and shipped.frame_samples == 480
     third_peak = min(shipped.candidates, key=lambda c: abs(c.frequency_hz - 2_200.0))
     assert third_peak.frequency_hz == pytest.approx(2_188.8, abs=0.1)
@@ -340,6 +365,29 @@ def test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak():
     assert third_peak.verdict == "bandwidth_below_floor"
     assert shipped.outcome == "formants"
     assert shipped.formants_hz == pytest.approx((368.5, 944.1, 3_106.3), abs=0.1)
+
+    assert [c.frequency_hz for c in narrow.candidates] == [
+        c.frequency_hz for c in shipped.candidates
+    ]
+    assert min(narrow.candidates, key=lambda c: abs(c.frequency_hz - 2_200.0)).verdict == "accepted"
+    assert narrow.formants_hz == pytest.approx((368.5, 944.1, 2_188.8), abs=0.1)
+
+
+def test_narrow_filter_follows_a_formant_shift_the_shipped_filter_reverses():
+    """Case A over the whole take: raising every configured peak 5 % moves the configured
+    spacing from 925 to 971.25 Hz. The shipped reading falls (its F3 is a wrong, broader
+    pole in both takes); the narrow reading rises by about the configured 46 Hz and stays
+    within 20 Hz of the configured spacing. The shipped values pin unchanged behaviour."""
+    takes = [_case_a_take(scale).samples for scale in (1.0, 1.05)]
+    shipped = [_take_medians(take, SHIPPED_PEAK_FILTER) for take in takes]
+    narrow = [_take_medians(take, NARROW_PEAK_FILTER) for take in takes]
+
+    assert [d for d, _f3 in shipped] == pytest.approx([1_352.0, 1_104.6], abs=0.1)
+    assert [f3 for _d, f3 in shipped] == pytest.approx([3_072.6, 2_585.8], abs=0.1)
+    assert narrow[0][0] == pytest.approx(925.0, abs=20.0)
+    assert narrow[1][0] == pytest.approx(971.25, abs=20.0)
+    assert narrow[1][0] - narrow[0][0] == pytest.approx(46.25, abs=10.0)
+    assert [f3 for _d, f3 in narrow] == pytest.approx([2_200.0, 2_310.0], abs=20.0)
 
 
 def test_frame_diagnostics_name_why_a_frame_gave_no_formants():
@@ -356,3 +404,36 @@ def test_frame_diagnostics_name_why_a_frame_gave_no_formants():
     # The poles are still listed, so a missing estimate can be told from a wrong one.
     assert len(unvoiced.candidates) >= 3
     assert all(c.frequency_hz > 0 for c in unvoiced.candidates)
+
+
+def test_narrow_filter_holds_dispersion_across_pitch_when_formants_are_fixed():
+    """The #925 case under the experimental narrow filter: the configured spacing is 982.5 Hz
+    at every pitch, and the reading stays within 30 Hz of it from 110 to 215 Hz, where the
+    shipped filter swings 293 Hz (its test above). 30 Hz is under the 46 Hz configured step of
+    the Case A pair and a tenth of that swing; it is a diagnostic bound, not a calibration."""
+    pytest.importorskip("klattwerk")
+    from dataclasses import replace
+
+    from vocal_analyzer.synthesis import render_sketch, sketch_from_targets
+
+    base = replace(
+        sketch_from_targets(
+            {"low": 120, "high": 120}, {"low": 1000, "high": 1000}, vowel="u", duration_s=5
+        ),
+        vowel=None,
+    )
+    assert base.formants_hz[:3] == (378.0, 997.0, 2343.0)
+    medians = {}
+    for f0 in (110, 145, 180, 215):
+        with wave.open(io.BytesIO(render_sketch(replace(base, f0_hz=f0)))) as rendered:
+            sample_rate_hz = rendered.getframerate()
+            pcm = np.frombuffer(rendered.readframes(rendered.getnframes()), dtype="<i2")
+        medians[f0] = float(
+            np.median(
+                [
+                    e.formant_dispersion_hz
+                    for e in _streamed_estimates(pcm / 32768.0, sample_rate_hz, NARROW_PEAK_FILTER)
+                ]
+            )
+        )
+    assert medians == pytest.approx({110: 982.5, 145: 982.5, 180: 982.5, 215: 982.5}, abs=30.0)

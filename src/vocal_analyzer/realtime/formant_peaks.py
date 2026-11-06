@@ -65,6 +65,16 @@ bandwidth of 40 to 80 Hz at some pitches, so this floor drops it and a broader
 pole above takes its slot: the pitch dependence #925 documents.
 """
 
+NARROW_PEAK_FILTER = PeakFilter("experimental_narrow", min_bandwidth_hz=0.0, max_bandwidth_hz=800.0)
+"""Experimental candidate, not the live path and never stamped on a record.
+
+No floor and an 800 Hz cap (0..400 in the old half-bandwidth unit). The cap was
+picked from 800, 1200 and 2400 on one klattwerk sweep (2026-11-05), so that
+sweep is tuning data; the harmonic-fixture grid and the one-speaker replay are
+separate checks. Remaining reversals are documented in
+``docs/science/resonance-estimators.md``.
+"""
+
 CandidateVerdict = Literal[
     "accepted",
     "below_frequency_floor",
