@@ -394,7 +394,7 @@ def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
         400: {"model": ApiErrorEnvelope},
         **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
-        413: {"model": ApiErrorEnvelope},
+        413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
     },
 )
 async def restore_backup(

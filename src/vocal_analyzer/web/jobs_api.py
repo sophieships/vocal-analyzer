@@ -119,7 +119,7 @@ def _analysis_settings_form(
     "/jobs",
     responses={
         **WRITE_GUARD_RESPONSES,
-        413: {"model": ApiErrorEnvelope},
+        413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
     },
 )
 async def upload_audio(
