@@ -38,9 +38,15 @@ Each metric family declares one canonical default field in
 `summaries/metric_registry.py` (`_FAMILY_DEFAULT_KEYS`), and every surface shows that
 field unless the user customises a surface. The defaults are: Pitch, `f0` (median F0);
 Resonance, `formant_dispersion`; Weight & quality, `hnr_db`; Spectral & sibilants,
-`alpha_ratio`. Resonance is formant dispersion in Hz on every surface, next to its target
-band. Vocal-tract length in cm is derived from dispersion and is only a display unit;
-F1–F3 are dispersion's inputs and appear as detail. There is no 0–100 resonance score:
+`alpha_ratio`. The resonance family's canonical value is whole-recording formant dispersion
+in Hz (D4, the slope over the F1–F4 medians): the report headline ("Resonance"), history,
+benchmarks and Compare's headline row show it, next to its target band. Vocal-tract length
+in cm is derived from dispersion and is only a display unit; F1–F3 medians are dispersion's
+inputs and appear as detail. F1–F3 spacing, (F3 − F1) / 2, is a separate named, descriptive
+quantity on the live gauge ("Live resonance · F1–F3"), the timeline and Compare's timeline
+rows, and the saved-take card ("Resonance (F1–F3)"). It follows the resonance unit setting
+like D4, and it is never shown with a band or a score
+(`docs/science/resonance-estimators.md`). There is no 0–100 resonance score:
 resonance has a target range, and a score where 100 is best would reward overshoot.
 Dispersion bands are continuity-oriented, with weaker perceptual validation than
 speaking F0 (`docs/validation.md`).

@@ -10,7 +10,33 @@ The timeline's `timeline_burg_f1_f3_v1` is **F1–F3 spacing**, `(F3-F1)/2`,
 requiring three finite ordered positive formants. It has no two-formant proxy
 and no whole-recording reference/target bands, including in the A/B overlay.
 For (400, 2000, 2800), both slopes are 1200 Hz; adding F4=3300 changes the
-whole-recording slope to 950 Hz while the contour stays 1200 Hz.
+whole-recording slope to 950 Hz while the contour stays 1200 Hz. Surfaces label
+it "Resonance (F1–F3)".
+
+`summaries/timeline_resonance.py` is its only implementation. A report gains the
+field `resonance_f1_f3` when it is presented (both adapters, and the pipeline's
+report for the in-flight job view), computed from the stored
+`report.timeline.formant_tracks`, so reports saved before the field existed gain
+it without re-analysis:
+
+- `series`: one `[time, value or null]` pair per stored row, by the row rule
+  above. The timeline and Compare draw it with their moving median, gap
+  bridging and decimation.
+- `summary`, estimator `timeline_burg_f1_f3_median_v1`: the median of the usable
+  row values before any smoothing (the mean of the two middle values for an even
+  count). Support is usable rows times the frame step, stated to the
+  millisecond. Stored times are rounded to 0.1 ms, so the step is recovered from
+  the grid: each consecutive time difference counts as the whole number of
+  median differences it is closest to, and the step is the span divided by that
+  count. The summary is unavailable, with `unavailable_reason`, when the tracks
+  are missing (`no_tracks`), malformed (`malformed_tracks`: a row that is not
+  four entries, a non-numeric value, or times that do not increase) or support
+  is below 0.5 s (`short_support`). The 0.5 s minimum guards against near-empty
+  summaries and has no accuracy evidence behind it.
+
+The summary is descriptive. It is not D4, it does not feed history,
+benchmarks, bands or scores, and it moves no stored number, so it carries no
+method version.
 
 Live `live_lpc_f1_f3_v1` is experimental **live F1–F3 spacing** from NumPy LPC,
 30 ms frames, 20 ms hop, 5500 Hz ceiling, and median F1–F3. It must not inherit
