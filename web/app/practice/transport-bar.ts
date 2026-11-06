@@ -10,6 +10,7 @@ import { phoneLayout } from '../phone-layout';
 import { clock } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
 import { blindForStageChip, FEEDBACK_CHOICES } from './feedback-fading';
+import { experimentalChip } from './gauge-defs';
 import { choiceChip, runningHeader } from './practice-controls';
 import { sessionHeader } from './session-header';
 import { enterGuidedSession, FREE_PRACTICE_COPY, renderSessionPlan, updateExerciseInfo } from './session-ladder';
@@ -83,6 +84,8 @@ export function buildTransportControls(surface: PracticeSurface) {
 export function buildSessionControls(surface: PracticeSurface) {
   const { ui } = surface;
   ui.exerciseTitle = el("h2", { class: "va-exercise-picker__title", text: "Free practice" });
+  ui.exerciseTag = experimentalChip();
+  ui.exerciseTag.hidden = true;
   ui.exerciseCopy = el("p", { class: "va-exercise-picker__caption", text: FREE_PRACTICE_COPY });
   ui.sessionEntryBtn = button({ label: "", kind: "secondary", dense: true, onPress: function () { enterGuidedSession(surface); } });
   ui.sessionEntryBtn.hidden = true;
@@ -97,7 +100,9 @@ export function buildSessionControls(surface: PracticeSurface) {
     children: [ui.sessionHeader.root, ui.stageLock] });
   ui.exercisePicker = el("div", { class: "va-exercise-picker", children: [
     el("div", { class: "va-exercise-picker__main", children: [
-      el("div", { class: "va-exercise-picker__text", children: [ui.exerciseTitle, ui.exerciseCopy] }), icon("chevron-down"), ui.exerciseSelect,
+      el("div", { class: "va-exercise-picker__text", children: [
+        el("div", { class: "va-exercise-picker__head", children: [ui.exerciseTitle, ui.exerciseTag] }), ui.exerciseCopy,
+      ] }), icon("chevron-down"), ui.exerciseSelect,
     ] }),
     ui.stageCaption, ui.sessionEntryBtn,
   ] });

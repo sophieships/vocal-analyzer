@@ -1,4 +1,5 @@
 import { bandReading } from '../band-status';
+import { chip } from '../components/chip';
 import * as L from '../practice-logic';
 import type { BandReading } from '../components/status-pill';
 import { ribbonPaths } from './contour-ribbon';
@@ -29,6 +30,9 @@ function movingContour(exercise: Exercise | null) {
 }
 
 export const RESONANCE_NO_BAND = 'Live resonance is a rougher estimate, so it has no band.';
+
+/** The "Experimental" chip beside a resonance name: the live gauge's and Resonance Target's. */
+export const experimentalChip = () => chip({ text: 'Experimental' });
 
 // The gauges the ring block can carry (catalog: ring.allowed_fields). Each
 // definition reads the live display and the take's bands through the sources

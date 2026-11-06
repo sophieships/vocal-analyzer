@@ -3,7 +3,7 @@
  * hidden polite live region that tells a screen reader what a sighted person reads. The gauge's
  * domain comes from the take's bands (updateBand), which stay frozen while a take runs, so the
  * scale holds still for the whole take. Each gauge names its metric with the Explain control; the
- * pitch gauge carries the band line, resonance says why it has no band.
+ * pitch gauge carries the band line, resonance says why it has no band and is labelled Experimental.
  */
 import { docs_links as docsLinks, evidence } from '../application/catalog.json';
 import { explainControl } from '../components/explain-control';
@@ -15,7 +15,7 @@ import { el } from '../shared/dom-helpers';
 import { METRICS } from '../settings-metrics';
 import { bandLine } from './band-line';
 import { CONTOUR_PAST_S } from './contour-ribbon';
-import { RESONANCE_NO_BAND } from './gauge-defs';
+import { experimentalChip, RESONANCE_NO_BAND } from './gauge-defs';
 import { registry } from './registry';
 import { gaugeNumeralText, gaugeUnitLabel } from './resonance-unit';
 import type { Gauge, GaugeDefinition, GaugeOptions, PracticeState } from './types';
@@ -51,10 +51,11 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   const band = metric === 'pitch' ? bandLine() : null;
   const notes = band
     ? [band.root, note('Your pitch shows here as you speak.', 'idle')]
-    // On a phone the idle resonance gauge is one line: "Resonance – – – Hz live estimate, no band".
+    // On a phone the idle resonance gauge is one line: "Resonance Experimental – – – Hz live estimate, no band".
     : [note('Live estimate, so it has no band.', 'idle', 'wide'), note('live estimate, no band', 'idle', 'narrow'),
       note(RESONANCE_NO_BAND, 'armed live')];
-  const view = liveGauge({ metric, numeral, unit, explain: explain(metric), notes });
+  const tag = band ? null : experimentalChip();
+  const view = liveGauge({ metric, numeral, unit, tag, explain: explain(metric), notes });
   const g = { def, view, hz: view.value, pill: view.pill, format: { numeral, unit }, bandLine: band } as Gauge;
   g.live = el('p', { class: 'sr-only', attrs: { 'aria-live': 'polite' } });
   g._lastReadout = '';
