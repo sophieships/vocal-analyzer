@@ -73,16 +73,10 @@ assert.ok(Math.abs(br[1][1] - 150) < 1e-9);
 assert.ok(Math.abs(br[2][1] - 200) < 1e-9);
 assert.ok(Math.abs(br[3][1] - 250) < 1e-9);
 
-// Both timeline surfaces share the same formant-dispersion derivation and
-// smoothing pipeline (no compare-only math fork).
-assert.deepStrictEqual(
-  M.formantDispersion([[0, 500, 1500, 2500], [1, 600, 1600, null], [2, null, null, null]]),
-  [[0, 1000], [1, null], [2, null]],
-);
-const prepared = M.smoothContours({
-  pitch_contour: spiky,
-  formant_tracks: [[0, 500, 1500, 2500], [0.01, 500, 1500, 4000], [0.02, 500, 1500, 2500]],
-});
+// Both timeline surfaces share one smoothing pipeline (no compare-only math
+// fork) over the report's F1-F3 series.
+const series = [[0, 1000], [0.01, 1750], [0.02, 1000]];
+const prepared = M.smoothContours({ pitch_contour: spiky }, series);
 assert.strictEqual(prepared.pitch[2][1], 100, 'canonical pitch smoothing is applied');
 assert.strictEqual(prepared.dispersion[1][1], 1000, 'canonical dispersion smoothing is applied');
 
@@ -204,19 +198,20 @@ def test_timeline_math(tmp_path: Path) -> None:
     assert "OK" in result.stdout
 
 
-def test_three_four_and_two_formant_estimators_share_fixture():
+def test_the_timeline_draws_the_series_the_report_carries_for_stored_rows():
+    """The stored rows the timeline once turned into F1-F3 values itself go through the
+    Python rule into the payload, and the lane draws the same smoothed contour from it."""
     import json
 
-    from vocal_analyzer.engine.formants import _compute_formant_dispersion_hz
+    from vocal_analyzer.summaries.timeline_resonance import f1_f3_resonance
 
-    formants = [(400, 2000, 2800, None), (400, 2000, 2800, 3300), (400, 2000, None, None)]
-    offline = [_compute_formant_dispersion_hz(f1=a, f2=b, f3=c, f4=d) for a, b, c, d in formants]
+    tracks = [[0, 500, 1500, 2500], [0.01, 500, 1500, 4000], [0.02, 500, 1500, 2500]]
+    series = f1_f3_resonance({"formant_tracks": tracks}).series
     script = (
-        "require('tsx/cjs'); const chartModule = require('./" + str(TIMELINE_MATH_JS) + "');"
-        "console.log(JSON.stringify(chartModule.formantDispersion("
-        + json.dumps([[i, *row[:3]] for i, row in enumerate(formants)])
-        + ")));"
+        "require('tsx/cjs'); const M = require('./" + str(TIMELINE_MATH_JS) + "');"
+        "console.log(JSON.stringify(M.smoothContours({}, " + json.dumps(series) + ").dispersion));"
     )
-    contour = json.loads(subprocess.check_output(["node", "-e", script], text=True))
-    assert offline == [1200, 950, None]
-    assert [row[1] for row in contour] == [1200, 1200, None]
+
+    drawn = json.loads(subprocess.check_output(["node", "-e", script], text=True))
+
+    assert drawn == [[0, 1000], [0.01, 1000], [0.02, 1000]]

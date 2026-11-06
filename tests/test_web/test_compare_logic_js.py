@@ -59,6 +59,13 @@ assert.strictEqual(overlay.duration, 10, 'timeline duration wins');
 assert.strictEqual(overlay.pitch.step, 0.1, 'grid step = duration / bucketCount');
 assert.ok(overlay.pitch.values.includes(100), 'resampling preserves the available pitch');
 assert.strictEqual(C.prepareOverlay({ timeline: {} }), null, 'missing duration -> no overlay');
+var spaced = C.prepareOverlay({
+  timeline: { duration: 1, pitch_contour: [] },
+  resonance: [[0, 1000], [0.1, 1750], [0.2, 1000]],
+});
+assert.deepStrictEqual(
+  spaced.dispersion, [[0, 1000], [0.1, 1000], [0.2, 1000]], 'the F1-F3 lane smooths the series'
+);
 
 console.log('OK');
 """

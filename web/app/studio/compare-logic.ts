@@ -36,7 +36,7 @@ export function prepareOverlay(session: CompareSide | null | undefined) {
     var data = side.timeline;
     var duration = Number(data?.duration || side.durationSeconds || 0);
     if (!(duration > 0)) return null;
-    var contours = M.smoothContours(data || {});
+    var contours = M.smoothContours(data || {}, side.resonance || null);
     return { duration: duration, pitch: contours.pitch, dispersion: contours.dispersion };
   }
 

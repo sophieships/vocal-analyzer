@@ -74,6 +74,7 @@ trWords.setData(
     formant_tracks: [],
     word_segments: [],
   },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
@@ -161,6 +162,7 @@ trPhone.setLayout({ pitch: 56, resonance: 48, gap: 12, compact: true });
 trPhone.setData(
   { duration: 4, pitch_contour: Array.from({ length: 80 }, (_, i) => [i / 20, 300]),
     formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );
@@ -218,6 +220,7 @@ const blockViews = [];
 trBlocks.onView((state) => blockViews.push(state));
 trBlocks.setData(
   { duration: 60, pitch_contour: [[0, 200]], formant_tracks: [], word_segments: [] },
+  null,
   { pitch: pitchRange },
   { pitch: { low: 165, high: 255 } },
 );

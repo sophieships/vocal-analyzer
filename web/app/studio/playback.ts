@@ -114,7 +114,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     hosts.timeline.classList.remove('hidden');
     try {
       if (!result.timeline) throw new Error('No timeline data.');
-      timeline.setData(result.timeline, result.ranges ?? {}, result.targets ?? {});
+      timeline.setData(result.timeline, result.resonance_f1_f3?.series ?? null, result.ranges ?? {}, result.targets ?? {});
       renderTimelineSection(hosts.timeline, timeline);
     } catch (err) {
       hosts.timeline.classList.add('hidden');

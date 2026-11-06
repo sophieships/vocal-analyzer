@@ -125,13 +125,14 @@ tr.render = function () {};
 const rows = [{ kind: 'phrase', start: 0, end: 1, words: [], inBand: 1 }];
 tr.setData(
   { duration: 10, pitch_contour: [], formant_tracks: [] },
+  null,
   ranges,
   { pitch: { low: 145, high: 175 } },
 );
 assert.deepStrictEqual(tr.targets, { pitch: { low: 145, high: 175 } });
 tr.setRows(rows);
 assert.strictEqual(tr.rows, rows);
-tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, ranges);
+tr.setData({ duration: 10, pitch_contour: [], formant_tracks: [] }, null, ranges);
 assert.strictEqual(tr.targets, null, 'missing targets normalize to null');
 assert.deepStrictEqual(tr.rows, [], 'a new recording starts with no rows');
 
@@ -152,6 +153,7 @@ tr2.setData(
     pitch_contour: Array.from({ length: 120 }, (_, i) => [i / 2, 150 + (i % 7)]),
     formant_tracks: [[0, 400, 1500, 2400], [30, 450, 1500, 2500]],
   },
+  [[0, 1000], [30, 1025]],
   ranges
 );
 assert.ok(tr2.sampled && tr2.sampled.pitch && tr2.sampled.disp && tr2.sampled.dispCm,
@@ -207,9 +209,10 @@ trDisp.setData(
   {
     duration: 12,
     pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
-    // (F3 - F1) / 2 = 1000 Hz throughout, so every contour vertex shares one y.
     formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
   },
+  // (F3 - F1) / 2 = 1000 Hz throughout, so every contour vertex shares one y.
+  Array.from({ length: 240 }, (_, i) => [i / 20, 1000]),
   { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
     formant_dispersion: dispRange }
 );
@@ -276,9 +279,10 @@ trOut.setData(
   {
     duration: 4.4,
     pitch_contour: Array.from({ length: 88 }, (_, i) => [i / 20, i < 44 ? 320 : 170]),
-    // (F3 - F1) / 2 = 600 Hz, then 1100 Hz.
     formant_tracks: Array.from({ length: 88 }, (_, i) => [i / 20, 400, 1400, i < 44 ? 1600 : 2600]),
   },
+  // (F3 - F1) / 2 = 600 Hz, then 1100 Hz.
+  Array.from({ length: 88 }, (_, i) => [i / 20, i < 44 ? 600 : 1100]),
   { pitch: { masculine: { low: 90 }, androgynous: { low: 155 }, feminine: { low: 165, high: 255 } },
     formant_dispersion: dispRange }
 );
@@ -317,6 +321,7 @@ function timeLabelsFor(duration, width) {
   });
   r.setData(
     { duration, pitch_contour: [[0, 180]], formant_tracks: [] },
+    null,
     { pitch: dispRange, formant_dispersion: dispRange }
   );
   let align = 'start';

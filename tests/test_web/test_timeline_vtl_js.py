@@ -79,6 +79,7 @@ trCm.setData(
     pitch_contour: Array.from({ length: 240 }, (_, i) => [i / 20, 180]),
     formant_tracks: Array.from({ length: 240 }, (_, i) => [i / 20, 400, 1400, 2400]),
   },
+  Array.from({ length: 240 }, (_, i) => [i / 20, 1000]),
   { pitch: pitchRange, formant_dispersion: dispRange },
   { resonance: { low: 1175, high: 1300 } }
 );
@@ -99,7 +100,7 @@ prefsCb();
 assert.deepStrictEqual(laneEdges(trCm), ['17.5 cm', '17.5 cm'], 'the edge values read in cm');
 assert.strictEqual(trCm.resonanceText(1000), '17.5 cm', 'the readout reads in cm too');
 
-// A contour whose dispersion dips below 700 Hz still converts: (F3 - F1) / 2 =
+// A contour whose F1-F3 series dips below 700 Hz still converts: (F3 - F1) / 2 =
 // (1600 - 400) / 2 = 600 Hz -> 17500 / 600 = 29.17 cm, past the engine's 25 cm
 // storage cap, then 1000 Hz -> 17.5 cm. Without a band the lane scales to its
 // extent, 17.5..29.17 cm, plus a tenth of the spread (1.167 cm) each side:
@@ -114,6 +115,7 @@ assert.doesNotThrow(() => trLow.setData(
       { length: 240 }, (_, i) => [i / 20, 400, 1400, i < 120 ? 1600 : 2400]
     ),
   },
+  Array.from({ length: 240 }, (_, i) => [i / 20, i < 120 ? 600 : 1000]),
   { pitch: pitchRange, formant_dispersion: dispRange }
 ));
 drawn.length = 0;

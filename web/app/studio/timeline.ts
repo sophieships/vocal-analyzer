@@ -74,8 +74,12 @@ export class TimelineRenderer {
     this._setupInteraction();
   }
 
-  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands, of which only the pitch band is drawn. The words come through setRows. */
-  setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
+  /**
+   * Loads a recording: its contours, its F1–F3 series (the report's resonance_f1_f3.series), the
+   * reference ranges that set the lanes' scale and the person's bands, of which only the pitch band
+   * is drawn. The words come through setRows.
+   */
+  setData(data: TimelineData, resonance: Series | null, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
     this.targets = targets || null;
@@ -84,7 +88,7 @@ export class TimelineRenderer {
     const full = !this.phrase && this.span >= this.duration;
     this.duration = data.duration || 0;
     refreshPalette();
-    const contours = M.smoothContours(data);
+    const contours = M.smoothContours(data, resonance);
     this.pitchSeries = contours.pitch;
     this.dispersionSeries = contours.dispersion;
     this.extents = { pitch: M.seriesExtent(contours.pitch), disp: M.seriesExtent(contours.dispersion) };

@@ -88,6 +88,7 @@ const model = {
       pitch_contour: [[0, 140], [10, 150], [20, null], [30, 160]],
       formant_tracks: [[0, 500, 1500, 2700], [15, 520, 1520, 2720], [30, 540, 1540, 2740]],
     },
+    resonance: [[0, 1100], [15, 1100], [30, 1100]],
     ranges: {
       pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
       formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },
@@ -102,6 +103,7 @@ const model = {
       pitch_contour: [[0, 150], [10, 170], [20, 180], [31, 165]],
       formant_tracks: [[0, 500, 1500, 2800], [15, 520, 1520, 2820], [31, 540, 1540, 2840]],
     },
+    resonance: [[0, 1150], [15, 1150], [31, 1150]],
     ranges: {
       pitch: { masculine: { low: 90, high: 155 }, androgynous: { low: 140, high: 180 }, feminine: { low: 165, high: 255 } },
       formant_dispersion: { masculine: { low: 850, high: 1200 }, androgynous: { low: 1050, high: 1300 }, feminine: { low: 1175, high: 1600 } },

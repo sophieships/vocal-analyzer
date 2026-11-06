@@ -1,4 +1,4 @@
-import type { AnalysisReport, MetricDisplay, SessionSummary, TimelineData } from '../application/generated';
+import type { AnalysisReport, F1F3Resonance, MetricDisplay, SessionSummary, TimelineData } from '../application/generated';
 export type Band = NonNullable<NonNullable<AnalysisReport["targets"]>[string]>;
 export type Targets = NonNullable<AnalysisReport["targets"]>;
 export type Ranges = NonNullable<AnalysisReport["ranges"]>;
@@ -18,7 +18,7 @@ export interface StudioReport extends Omit<AnalysisReport, 'metrics' | 'targets'
   metrics?: Metric[]; targets?: Targets; ranges?: Ranges;
 }
 export interface CompareSide extends Omit<SessionSummary, "timestamp"> {
-  timestamp?: string; metrics?: Metric[]; timeline?: TimelineData | null; durationSeconds?: number | null; ranges?: Ranges | null;
+  timestamp?: string; metrics?: Metric[]; timeline?: TimelineData | null; resonance?: F1F3Resonance['series'] | null; durationSeconds?: number | null; ranges?: Ranges | null;
   hasAudio?: boolean; audioUrl?: string; dateLabel?: string | null; title?: string;
 }
 export interface CompareModel {
