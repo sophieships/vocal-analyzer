@@ -13,6 +13,9 @@ const EXPLANATION = 'Pitch and resonance over the recording, with its words. The
   + 'your resonance band, a whole-recording measure, does not describe. The line across the lanes is where playback is. Press a lane to play from there; on the scrub, '
   + '← and → move 1 s and Shift with them 5 s. '
   + "A dashed line along a lane's edge: the voice was beyond the lane's range there, under it at the foot or over it at the top.";
+// Why the lane's number differs from the report's Resonance (decision B, 5 Nov 2026).
+const NOT_IS = 'Resonance (F1–F3) is not the Resonance number at the top of the report. The lane is half the distance from F1 to F3 '
+  + 'at each moment; Resonance fits a line through F1 to F4 over the whole recording, so the two can differ.';
 
 /**
  * The Timeline section around the canvas (STUDIO.md, Reading item 5): the header with its title,
@@ -37,7 +40,7 @@ export function renderTimelineSection(section: HTMLElement, timeline: TimelineRe
   head.replaceChildren(sectionHeader({
     title: 'Timeline', id: 'timeline-title',
     explain: explainControl({ metric: 'the timeline', onPress: opener => openExplainSheet({
-      key: 'timeline', name: 'Timeline', explanation: EXPLANATION, evidence: { metrics: [] } }, opener) }),
+      key: 'timeline', name: 'Timeline', explanation: EXPLANATION, notIs: NOT_IS, evidence: { metrics: [] } }, opener) }),
     controls: [out, into, zoom],
   }));
   head.querySelector('.va-section-header__title')!.appendChild(caption);
@@ -68,7 +71,7 @@ function showReadout(plot: HTMLElement, card: HTMLElement, hover: Hover | null) 
       r.pitch.status ? el('span', { class: 'va-timeline__readout-status', text: r.pitch.status }) : null,
     ] }) : null,
     r.resonance ? el('div', { class: 'va-timeline__readout-line', children: [
-      el('span', { class: 'va-timeline__readout-name', text: 'Resonance' }),
+      el('span', { class: 'va-timeline__readout-name', text: 'Resonance (F1–F3)' }),
       el('span', { class: 'va-timeline__readout-value', text: r.resonance }),
     ] }) : null,
   ];

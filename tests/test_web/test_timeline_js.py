@@ -229,7 +229,7 @@ const dispTexts = drawn
   .filter(([n, a]) => n === 'fillText' && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20)
   .map(([, a]) => a[0]);
 // The lane's name and edge numbers are drawn once, over the contour and the playhead.
-assert.deepStrictEqual(dispTexts, ['Resonance', '1000 Hz', '1000 Hz'],
+assert.deepStrictEqual(dispTexts, ['Resonance (F1\u2013F3)', '1000 Hz', '1000 Hz'],
   'without a band the right edge names the highest and lowest value');
 // The only fills in the lane are the patches under its name and numbers; a band strip spans
 // the canvas.

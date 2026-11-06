@@ -20,6 +20,10 @@ Formants are tracked over the whole recording and summarised from the voiced mom
 
 The spacing between neighbouring formants, estimated by fitting a straight line through F1 to F4 ([Reby 2003](/docs/sources#reby-2003); [Fitch 1997](/docs/sources#fitch-1997)). It is the number on the **Resonance** scale at the top of a report in **Recordings**. The caption reads **primary resonance metric**, followed by how far it is from your target band when you have one. It needs at least three formants; otherwise the cell is missing.
 
+### Resonance (F1–F3)
+
+The resonance lane of the **Timeline** and of **Compare** shows **Resonance (F1–F3)**: half the distance from F1 to F3 at each moment, drawn where all three formants were found in order. It leaves out F4, so it can differ from the **Resonance** number above, which fits a line through F1 to F4 over the whole recording. When **Resonance unit** is **cm**, it is shown in cm like the other resonance values.
+
 ### Vocal tract length
 
 The same number converted to centimetres: the speed of sound divided by twice the dispersion. It always moves opposite to dispersion and adds no new information; a shorter length is the same as a higher dispersion. **Resonance unit** in Settings shows resonance this way across the app; see [Set your goal](/docs/goal#resonance-in-hz-or-cm). Values above 25 cm are discarded together with the dispersion, because a human vocal tract is not that long.

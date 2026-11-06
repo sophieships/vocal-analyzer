@@ -60,7 +60,7 @@ export function createGaugeDefs(sources: GaugeSources): Record<string, GaugeDefi
     },
     formant_dispersion: {
       key: "formant_dispersion",
-      title: "Live resonance · dispersion",
+      title: "Live resonance · F1–F3",
       unit: "Hz",
       // Round the readout to 10 Hz: the live estimate's spread is tens of Hz,
       // so single-Hz digits would imply precision it doesn't have.

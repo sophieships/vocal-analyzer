@@ -25,7 +25,7 @@ async function setup(t) {
 
 test('the live resonance gauge names itself Experimental beside its name; pitch does not', async t => {
   const { nameRow } = await setup(t);
-  assert.deepEqual(nameRow('resonance'), ['Resonance', 'Experimental']);
+  assert.deepEqual(nameRow('resonance'), ['Live resonance · F1–F3', 'Experimental']);
   assert.deepEqual(nameRow('pitch'), ['Pitch']);
 });
 

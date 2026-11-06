@@ -69,7 +69,7 @@ export class TimelineRenderer {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Timeline requires a 2D canvas context');
     this.ctx = context;
-    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: 'Resonance' }, words: { y: 0, h: WORDS_H, label: 'Words' } };
+    this.tracks = { pitch: { y: 0, h: 0, label: 'Pitch' }, disp: { y: 0, h: 0, label: 'Resonance (F1–F3)' }, words: { y: 0, h: WORDS_H, label: 'Words' } };
     this._layout(DESKTOP_LANES);
     this._setupInteraction();
   }

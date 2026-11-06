@@ -17,9 +17,9 @@ def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> 
     case = flow["gauge_picker_persists_the_choice"]
     assert case["initial"] == ["Live pitch"]
     assert case["initialChip"] == ["Pitch"]
-    assert case["resonance"]["gauges"] == ["Live resonance · dispersion"]
+    assert case["resonance"]["gauges"] == ["Live resonance · F1\u2013F3"]
     assert case["resonance"]["chip"] == ["Resonance"]
-    assert case["both"] == ["Live pitch", "Live resonance · dispersion"]
+    assert case["both"] == ["Live pitch", "Live resonance · F1\u2013F3"]
     assert case["bothSplit"] is True
     # The band line states the pitch band, so it shows while a pitch gauge does.
     assert case["initialTargetLine"] is True
@@ -36,9 +36,9 @@ def test_take_settings_show_chooses_the_gauges_and_persists_the_choice(flow) -> 
 
 def test_a_gauge_click_before_preferences_load_still_lands_and_persists(flow) -> None:
     case = flow["gauge_click_before_preferences_load"]
-    assert case["beforeLoad"] == ["Live resonance · dispersion"]
+    assert case["beforeLoad"] == ["Live resonance · F1\u2013F3"]
     assert len(case["patches"]) == 1
-    assert case["afterLoad"] == ["Live resonance · dispersion"]
+    assert case["afterLoad"] == ["Live resonance · F1\u2013F3"]
 
 
 def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
@@ -50,7 +50,7 @@ def test_gauges_label_their_band_edges_and_round_resonance(flow) -> None:
     live_pitch, live_resonance = case["liveHz"]
     assert live_pitch["numeral"] == "200"
     assert (live_resonance["numeral"], live_resonance["unit"]) == ("1230", "Hz")
-    assert live_resonance["spoken"].startswith("Live resonance · dispersion 1230 Hz")
+    assert live_resonance["spoken"].startswith("Live resonance · F1\u2013F3 1230 Hz")
 
 
 def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
@@ -68,7 +68,7 @@ def test_live_resonance_is_never_judged_against_the_offline_band(flow) -> None:
         assert gauge["edgesHidden"] is True
     no_band = "Live resonance is a rougher estimate, so it has no band."
     assert (live_resonance["pill"], live_resonance["status"]) == ("", "none")
-    assert live_resonance["spoken"] == "Live resonance · dispersion 1230 Hz, " + no_band
+    assert live_resonance["spoken"] == "Live resonance · F1\u2013F3 1230 Hz, " + no_band
     assert (live_pitch["pill"], live_pitch["status"]) == ("inside your band", "in")
     assert live_pitch["spoken"] == "Live pitch 200 Hz, inside your band"
     assert case["noBandMentions"] == 1
@@ -81,7 +81,7 @@ def test_the_resonance_display_unit_switches_live_to_vtl_cm(flow) -> None:
     case = flow["resonance_readouts"]
     _, resonance = case["liveCm"]
     assert (resonance["numeral"], resonance["unit"]) == ("14.2", "cm")
-    assert resonance["spoken"].startswith("Live resonance · dispersion 14.2 cm")
+    assert resonance["spoken"].startswith("Live resonance · F1\u2013F3 14.2 cm")
 
 
 def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
@@ -121,7 +121,7 @@ def test_the_gauges_show_a_placeholder_at_rest_wait_armed_and_go_live_with_a_num
     }
     assert resonance == {
         "phase": "idle",
-        "name": "Resonance",
+        "name": "Live resonance · F1\u2013F3",
         "explain": "Explain resonance",
         "placeholder": "\u2013 \u2013 \u2013",
         "number": "",

@@ -396,9 +396,9 @@
     .lg-note--wide {
       display: none;
     }
-    /* Resonance on a phone: at rest one line, "Resonance Experimental – – – Hz live estimate, no band"; from
-       Start the row "Resonance Experimental 1004 Hz ?", the plot, then the note. Both rows wrap when
-       large text fills them. */
+    /* Resonance on a phone: at rest one row, "Live resonance · F1–F3 Experimental – – – Hz live estimate,
+       no band", wrapping when it is full; from Start the name row "Live resonance · F1–F3 Experimental ?",
+       wrapping the same way, the number under it, the plot, then the note. */
     .va-gauge[data-metric="resonance"] .lg-name {
       display: contents;
     }
@@ -413,9 +413,9 @@
     }
     .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) {
       align-items: center;
-      gap: var(--space-2) var(--space-3);
+      gap: var(--space-2);
     }
-    .va-gauge[data-metric="resonance"] .va-explain { order: 1; }
+    .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) .va-gauge__readout { order: 1; flex-basis: 100%; }
     .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) .lg-plot { order: 2; flex-basis: 100%; }
     .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) .lg-note { order: 3; flex-basis: 100%; }
   }

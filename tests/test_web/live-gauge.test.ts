@@ -224,7 +224,7 @@ test('the name row carries the host\'s Explain control and the notes sit between
   const explain = document.createElement('button');
   const note = document.createElement('p');
   const gauge = liveGauge({ metric: 'resonance', ...hz, explain, notes: [note] });
-  assert.equal(q(gauge, '.lg-name__label').textContent, 'Resonance');
+  assert.equal(q(gauge, '.lg-name__label').textContent, 'Live resonance · F1–F3');
   assert.equal(explain.parentElement, q(gauge, '.lg-name'));
   const parts = [...gauge.root.children];
   assert.deepEqual([parts.indexOf(q(gauge, '.va-gauge__readout')), parts.indexOf(note), parts.indexOf(q(gauge, '.lg-plot'))], [1, 2, 3]);

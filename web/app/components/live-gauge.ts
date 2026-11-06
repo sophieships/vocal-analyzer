@@ -140,7 +140,7 @@ export function liveGauge(props: {
   const pill = statusPill({ state: 'none', side: null, text: '', near: null });
   const root = el('div', { class: 'va-gauge', attrs: { 'data-metric': props.metric, 'data-status': 'none', 'data-phase': 'idle' }, children: [
     el('p', { class: 'lg-name', children: [
-      el('span', { class: 'lg-name__label', text: props.metric === 'pitch' ? 'Pitch' : 'Resonance' }), props.tag ?? null, props.explain ?? null,
+      el('span', { class: 'lg-name__label', text: props.metric === 'pitch' ? 'Pitch' : 'Live resonance · F1–F3' }), props.tag ?? null, props.explain ?? null,
     ] }),
     el('div', { class: 'va-gauge__readout', children: [
       el('span', { class: 'lg-number', children: [

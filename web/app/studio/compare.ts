@@ -143,7 +143,7 @@ class CompareOverlay {
     const plotWidth = width - this.plotX;
     const series = {a: C.sampleOverlay(this.prepared.a, plotWidth), b: C.sampleOverlay(this.prepared.b, plotWidth)};
     this.lane('pitch', 32, 'Pitch · Hz', series, targetFor(this.model, 'pitch'));
-    this.lane('dispersion', 148, 'Resonance · F1–F3 spacing (Hz)', series, null);
+    this.lane('dispersion', 148, 'Resonance (F1–F3)', series, null);
   }
 }
 

@@ -51,7 +51,7 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
   const band = metric === 'pitch' ? bandLine() : null;
   const notes = band
     ? [band.root, note('Your pitch shows here as you speak.', 'idle')]
-    // On a phone the idle resonance gauge is one line: "Resonance Experimental – – – Hz live estimate, no band".
+    // On a phone the idle resonance gauge is one row that wraps: "Live resonance · F1–F3 Experimental – – – Hz live estimate, no band".
     : [note('Live estimate, so it has no band.', 'idle', 'wide'), note('live estimate, no band', 'idle', 'narrow'),
       note(RESONANCE_NO_BAND, 'armed live')];
   const tag = band ? null : experimentalChip();
