@@ -397,11 +397,12 @@
       display: none;
     }
     /* Resonance on a phone: at rest one line, "Resonance Experimental – – – Hz live estimate, no band"; from
-       Start the row "Resonance Experimental 1004 Hz ?", the plot, then the note. */
+       Start the row "Resonance Experimental 1004 Hz ?", the plot, then the note. Both rows wrap when
+       large text fills them. */
     .va-gauge[data-metric="resonance"] .lg-name {
       display: contents;
     }
-    .va-gauge[data-metric="resonance"][data-phase="idle"] {
+    .va-gauge[data-metric="resonance"] {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
@@ -411,17 +412,12 @@
       display: none;
     }
     .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) {
-      grid-template-columns: auto auto auto minmax(0, 1fr);
-      grid-template-areas: "name tag readout explain" "plot plot plot plot" "note note note note";
       align-items: center;
-      column-gap: var(--space-3);
+      gap: var(--space-2) var(--space-3);
     }
-    .va-gauge[data-metric="resonance"] .lg-name__label { grid-area: name; }
-    .va-gauge[data-metric="resonance"] .lg-name > .va-chip { grid-area: tag; }
-    .va-gauge[data-metric="resonance"] .va-gauge__readout { grid-area: readout; }
-    .va-gauge[data-metric="resonance"] .va-explain { grid-area: explain; justify-self: start; }
-    .va-gauge[data-metric="resonance"] .lg-plot { grid-area: plot; }
-    .va-gauge[data-metric="resonance"] .lg-note { grid-area: note; }
+    .va-gauge[data-metric="resonance"] .va-explain { order: 1; }
+    .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) .lg-plot { order: 2; flex-basis: 100%; }
+    .va-gauge[data-metric="resonance"]:not([data-phase="idle"]) .lg-note { order: 3; flex-basis: 100%; }
   }
   /* Silence mid-take keeps the last number and pill at 40 %, never a 0, and hollows the marker. */
   .lg-value,
