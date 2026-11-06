@@ -18,7 +18,7 @@ import {uploadQueue} from '../upload-queue';
 import {batchNotice, showErrored} from '../list-notices';
 import {failedRow, jobRow, patchJobRow, queueFailures, runningJobs, sessionRow, type RowContext} from '../list-rows';
 import {parseTimestamp} from './compare-logic';
-import {listAll, practiceIds} from './library-data';
+import {adoptActiveJobs, listAll, practiceIds} from './library-data';
 import {libraryUndoSlot} from './library-undo-slot';
 import {parseRoute} from './routes';
 import * as L from './studio-library-logic';
@@ -261,7 +261,7 @@ let refreshes = 0;
 
 function refresh() {
   const call = ++refreshes;
-  return Promise.all([listAll(), practiceIds()]).then(([data, practice]) => {
+  return Promise.all([listAll(), practiceIds(), adoptActiveJobs()]).then(([data, practice]) => {
     if (call !== refreshes) return;
     // Rows behind the undo bar stay hidden until their delete is sent.
     const shown = (item: {id: string}) => !pendingDeletes.isPending('session:' + item.id);
@@ -368,10 +368,11 @@ function noteFailure(id: string, name: string) {
 }
 
 export const studioLibrary = {
+  activeJobs: Promise.resolve(),
   init(callbacks: LibraryCallbacks) {
     state.callbacks = callbacks || {};
     render();
-    void refresh();
+    this.activeJobs = refresh();
     // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {

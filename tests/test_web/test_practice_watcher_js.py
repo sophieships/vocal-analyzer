@@ -52,7 +52,7 @@ FAILED = "error | The full analysis failed | Your practice summary is saved."
 NEEDS_REFRESH = (
     "warning | Couldn't check the full analysis | "
     "Your practice summary is saved. "
-    "After a reload, Recordings lists the take once its analysis ends."
+    "Reload to check the analysis in Recordings."
 )
 GONE = "warning | The full analysis is no longer available | Your practice summary is saved."
 CHECKING = "progress | Analyzing your take | Checking how the analysis is going…"

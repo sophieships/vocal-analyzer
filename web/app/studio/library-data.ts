@@ -1,4 +1,10 @@
 import {application} from '../application/bootstrap';
+import {uploadQueue} from '../upload-queue';
+
+export async function adoptActiveJobs() {
+  const data = await application.listActiveJobs();
+  for (const job of data.items) uploadQueue.adopt(job.id, job.name);
+}
 
 /* What the Recordings library loads: every page of the session list, and the takes Practice saved. */
 

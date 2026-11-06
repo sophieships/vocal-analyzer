@@ -1,6 +1,9 @@
 """Active job discovery restores only submitted, unfinished analyses."""
 
+import pytest
+
 from tests.helpers.web_api import _seed_job
+from tests.test_web.test_studio_app_dom import HARNESS, run_studio_case
 from vocal_analyzer.web import analysis_runtime
 
 
@@ -25,3 +28,9 @@ def test_active_jobs_list_running_and_queued_until_they_finish(client):
     store.update("queued", status="error", phase="error")
 
     assert client.get("/api/v1/jobs?status=active").json() == {"items": []}
+
+
+@pytest.mark.requires_node
+@pytest.mark.parametrize("case", ["list", "panel"])
+def test_boot_restores_the_active_row_and_its_panel(case):
+    run_studio_case(HARNESS.with_name("recordings_active_jobs.mjs"), case)

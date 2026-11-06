@@ -6,6 +6,7 @@
 // Ordered [pattern, bodyKey] pairs; the first match wins. /similarity-trajectory
 // must precede the looser /sessions pattern.
 export const BOOT_ROUTES = [
+  [/\/api\/v1\/jobs\?status=active/, "activeJobs"],
   [/\/api\/v1\/config/, "config"],
   [/\/api\/v1\/docs-links/, "docsLinks"],
   [/\/api\/v1\/practice-records/, "practiceRecords"],
@@ -24,6 +25,7 @@ export const BOOT_ROUTES = [
 // the next scenario.
 export function defaultBootBodies() {
   return {
+    activeJobs: {items: []},
     config: {
       analysis_settings: {}, capabilities: {}, goal_profile: "feminine_reference", goal_profile_chosen: true,
       show_classification: true, supported_backends: [], supported_models: [],
