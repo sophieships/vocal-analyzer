@@ -285,10 +285,11 @@ Each analysis sends three browser payloads: `AnalysisResult`, timeline and
 transcript.
 
 **Stores.** Scalar settings (`goal_profile`, `show_classification`, Whisper) live in
-`config.toml`; structured preferences (`target_overrides`, per-surface `layout`,
-`display`) live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py` validates
-layouts and feeds `catalog.json`. `web/practice_records.py` caps stored practice
-records. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing keys.
+`config.toml`; structured preferences (`target_overrides`, per-surface `layout`, `display`)
+live in `preferences.json` behind GET/PATCH `/api/v1/preferences`. `web/ui_catalog.py`
+validates layouts and feeds `catalog.json`. `web/practice_records.py` caps stored practice
+records. `web/docs_registry.py` maps metric keys to user-guide pages; tests reject missing
+keys.
 
 **Request security.** `web/security.py` gates HTTP mutations and the WebSocket handshake on
 `VOCAL_WEB_SECRET` when set ([api/README.md](api/README.md#access-key)); the server
@@ -311,10 +312,10 @@ time by `VITE_APPLICATION_MODE`:
   (`web/app/storage/`); a service worker serves the hash-verified runtime package offline
   (`web/app/packages/`). Speaker similarity in `web/app/inference/` is wired through
   `web/app/application/browser-bootstrap.ts` and the acoustic worker. Neither app nor
-  release installs the speaker package it needs, so the browser reports `model_not_installed`.
-  Transcription there is unconnected; the browser reports no transcription backend.
-  Releases are assembled by
-  `web/deploy/` ([the Pages release guide](deploy/browser-pages-release.md)).
+  release installs the speaker package it needs, so the browser reports
+  `model_not_installed`. Transcription there is unconnected; the browser reports no
+  transcription backend. Releases are assembled by `web/deploy/` ([the Pages release
+  guide](deploy/browser-pages-release.md)).
 
 ---
 
