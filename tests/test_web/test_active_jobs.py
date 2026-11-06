@@ -31,6 +31,6 @@ def test_active_jobs_list_running_and_queued_until_they_finish(client):
 
 
 @pytest.mark.requires_node
-@pytest.mark.parametrize("case", ["list", "panel"])
+@pytest.mark.parametrize("case", ["list", "panel", "unlisted"])
 def test_boot_restores_the_active_row_and_its_panel(case):
     run_studio_case(HARNESS.with_name("recordings_active_jobs.mjs"), case)

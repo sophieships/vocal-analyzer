@@ -87,7 +87,6 @@ test('an older library answer arriving last does not replace a newer one', async
       answers.push(ids => resolve({ items: ids.map(id => ({ id, filename: `${id}.wav`, timestamp: '2026-10-11T00:00:00Z' })), errored: [], next_cursor: null }));
     }),
     listPracticeRecords: async () => ({ items: [] }),
-    listActiveJobs: async () => ({ items: [] }),
   } as unknown as ApplicationOperations);
 
   const older = studioLibrary.refresh();

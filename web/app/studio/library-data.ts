@@ -1,11 +1,6 @@
 import {application} from '../application/bootstrap';
 import {uploadQueue} from '../upload-queue';
 
-export async function adoptActiveJobs() {
-  const data = await application.listActiveJobs();
-  for (const job of data.items) uploadQueue.adopt(job.id, job.name);
-}
-
 /* What the Recordings library loads: every page of the session list, and the takes Practice saved. */
 
 /** The whole session list, page after page. */
@@ -30,5 +25,18 @@ export function practiceIds(): Promise<Record<string, boolean> | null> {
   }, error => {
     console.warn('Practice takes did not load; the Practice filter keeps its last list.', error);
     return null;
+  });
+}
+
+/**
+ * Follows the analyses the application is running, so a take saved before a reload or on another
+ * device shows as its row. When they do not load, the library still loads and each take shows
+ * once its analysis ends.
+ */
+export function adoptActiveJobs(): Promise<void> {
+  return Promise.resolve().then(() => application.listActiveJobs()).then(data => {
+    for (const job of data.items) uploadQueue.adopt(job.id, job.name);
+  }, error => {
+    console.warn('Active analyses did not load; Recordings lists each take once its analysis ends.', error);
   });
 }

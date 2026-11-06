@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {exitOnUnhandledRejection} from './app-shell.mjs';
 import {jsonResponse} from './boot-fetch.mjs';
 import {summary} from './studio_app_fixture.mjs';
-import {boot, drain, FakeServer, runCase} from './studio_app_harness.mjs';
+import {boot, drain, FakeServer, libraryOrder, openSessions, operationError, runCase, TWO} from './studio_app_harness.mjs';
 
 exitOnUnhandledRejection();
 
@@ -53,4 +53,26 @@ async function activeAtBoot(direct) {
   window.close();
 }
 
-runCase({list: () => activeAtBoot(false), panel: () => activeAtBoot(true)}, process.argv[2]);
+// A recording opens while the library is still loading, and when the active analyses do not load
+// the library and the recording still do.
+async function unlisted() {
+  const server = new FakeServer(TWO);
+  let release;
+  const listed = new Promise(resolve => {release = resolve;});
+  server.handlers.push(async (method, path) => {
+    if (method !== 'GET') return undefined;
+    if (path === '/api/v1/jobs') return operationError(503, 'SERVICE_UNAVAILABLE', 'Busy');
+    if (path === '/api/v1/sessions') await listed;
+    return undefined;
+  });
+  const {window, doc} = await boot(server, {}, 'recordings/s1');
+  assert.equal(server.count('GET', '/api/v1/sessions/s1'), 1);
+  assert.equal(doc.getElementById('reading-name').textContent, 's1');
+  release();
+  await drain();
+  assert.deepEqual(libraryOrder(doc), ['s1', 's2']);
+  assert.deepEqual(openSessions(doc), ['s1']);
+  window.close();
+}
+
+runCase({list: () => activeAtBoot(false), panel: () => activeAtBoot(true), unlisted}, process.argv[2]);

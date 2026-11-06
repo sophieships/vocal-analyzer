@@ -261,7 +261,7 @@ let refreshes = 0;
 
 function refresh() {
   const call = ++refreshes;
-  return Promise.all([listAll(), practiceIds(), adoptActiveJobs()]).then(([data, practice]) => {
+  return Promise.all([listAll(), practiceIds()]).then(([data, practice]) => {
     if (call !== refreshes) return;
     // Rows behind the undo bar stay hidden until their delete is sent.
     const shown = (item: {id: string}) => !pendingDeletes.isPending('session:' + item.id);
@@ -372,7 +372,8 @@ export const studioLibrary = {
   init(callbacks: LibraryCallbacks) {
     state.callbacks = callbacks || {};
     render();
-    this.activeJobs = refresh();
+    void refresh();
+    this.activeJobs = adoptActiveJobs();
     // The page's uploads and retries show as rows here. A job that finishes
     // or fails reloads the list: it is now a saved recording, or the server lists the failure.
     uploadQueue.subscribe(event => {
