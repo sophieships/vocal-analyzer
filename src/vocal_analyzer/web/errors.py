@@ -99,6 +99,10 @@ WRITE_GUARD_RESPONSES: dict[int | str, dict[str, Any]] = {
     403: {"model": ApiErrorEnvelope},
 }
 
+TOO_LARGE_RESPONSES: dict[int | str, dict[str, Any]] = {
+    413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
+}
+
 
 @dataclass(frozen=True)
 class ApiError:

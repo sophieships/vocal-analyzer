@@ -363,6 +363,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
             for operation in path.values():
                 response = operation.get("responses", {}).get("422")
                 if response is not None:
+                    response["description"] = "Validation Error"
                     response["content"]["application/json"]["schema"] = {
                         "$ref": "#/components/schemas/ApiErrorEnvelope"
                     }
