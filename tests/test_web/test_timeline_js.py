@@ -236,15 +236,29 @@ assert.strictEqual(
   0,
   'the resonance lane shades no band'
 );
-// With a resonance band the lane shades it and writes its edges at the right edge.
+// A resonance band among the targets changes nothing on the resonance lane: its contour is
+// the F1 to F3 spacing, which the whole-recording band does not describe (#520), so the lane
+// shades no strip and keeps naming its highest and lowest value, as Compare does.
 drawn.length = 0;
-trDisp.targets = { resonance: { low: 1175, high: 1300 } };
+trDisp.targets = { pitch: { low: 165, high: 255 }, resonance: { low: 1175, high: 1300 } };
 trDisp.render();
+assert.strictEqual(
+  drawn.filter(([n, a]) => n === 'fillRect' && inDisp(a[1]) && a[2] === trDisp.width).length,
+  0,
+  'the resonance lane shades no band from the targets either'
+);
 assert.deepStrictEqual(
   drawn.filter(([n, a]) => n === 'fillText' && a[1] === 396
     && a[2] >= disp.y - 20 && a[2] <= disp.y + disp.h + 20).map(([, a]) => a[0]),
-  ['1300 Hz', '1175 Hz'],
-  'the resonance band edges in Hz'
+  ['1000 Hz', '1000 Hz'],
+  'the resonance lane names its values, not the band edges'
+);
+const pitchLane = trDisp.tracks.pitch;
+assert.strictEqual(
+  drawn.filter(([n, a]) => n === 'fillRect' && a[1] >= pitchLane.y
+    && a[1] < pitchLane.y + pitchLane.h && a[2] === trDisp.width).length,
+  1,
+  'the pitch lane still shades its band'
 );
 
 // A voice outside the reference bands stays on its own lanes: the resonance

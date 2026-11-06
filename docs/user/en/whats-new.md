@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- The **Timeline**'s resonance lane no longer shades your resonance band. The line it draws is the spacing of your first three formants, which the band, a whole-recording measure over four formants, does not describe; **Compare** already drew it without one ([Timeline](/docs/first-result#timeline)).
 - On a screen 640 px or wider, Practice spans the page before and during a take, and the pitch and resonance plots fill the window down to the bar with **Start**. Before you start they show empty with your band, and **Your band** sits in the pitch gauge's top row ([Record a take](/docs/practice#record-a-take)).
 - On a screen 640 px or wider, Practice's take recap spans the page; once its numbers show it fills the window above the bar at the bottom, and **Pitch through the take** takes the height that leaves. The sidebar now stays expanded during the recap; it collapses only from **Start** until **Stop** ([The recap](/docs/practice#the-recap)).
 - On a screen 640 px or wider, the **Progress** chart spans the page and takes the height the window leaves, at least 320 px, so recordings close together in time are easier to tell apart ([The Progress trend](/docs/progress#the-progress-trend)).

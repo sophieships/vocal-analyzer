@@ -9,7 +9,7 @@ import {button} from '../components/button';
 import {el, errorMessage, triggerDownload} from '../shared/dom-helpers';
 
 /**
- * The Studio's notices and reading states (SYSTEM-STATES.md §2, STUDIO.md States): one notice per
+ * The Studio's notices and reading states (SYSTEM-STATES.md §2, READING-STATES.md): one notice per
  * subject at the top of the content column, errors first. The job this page follows (an upload,
  * a retry, a re-analysis) is one notice updated in place from saving to analyzing, and it becomes
  * "Couldn't finish <name>" when the job fails. Job phases and error codes are mapped to sentences

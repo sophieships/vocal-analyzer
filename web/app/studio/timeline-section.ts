@@ -8,8 +8,9 @@ import { el, setText } from '../shared/dom-helpers';
 import type { Hover, TimelineRenderer } from './timeline';
 import type { Zoom } from './timeline-view';
 
-const EXPLANATION = 'Pitch and resonance over the recording, with its words. The shading is your band, '
-  + 'and the line across the lanes is where playback is. Press a lane to play from there; on the scrub, '
+const EXPLANATION = 'Pitch and resonance over the recording, with its words. The shading on the pitch lane '
+  + 'is your band. The resonance lane has none: it draws the spacing of your first three formants, which '
+  + 'your resonance band, a whole-recording measure, does not describe. The line across the lanes is where playback is. Press a lane to play from there; on the scrub, '
   + '← and → move 1 s and Shift with them 5 s. '
   + "A dashed line along a lane's edge: the voice was beyond the lane's range there, under it at the foot or over it at the top.";
 

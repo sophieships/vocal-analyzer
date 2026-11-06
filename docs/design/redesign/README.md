@@ -10,6 +10,7 @@ This folder holds the spec for the redesigned web UI. It was imported on 2026-10
 | [RECORDINGS-COMPONENTS.md](RECORDINGS-COMPONENTS.md) | The Recordings components: Recording row, Select bar, Confirm delete, Transcript row, Timeline, Cursor readout (split from DESIGN-COMPONENTS.md §5) |
 | [STUDIO.md](STUDIO.md) | The reading (Session 2, as Studio; the page is Recordings since 29 Oct 2026) |
 | [COMPARE.md](COMPARE.md) | Compare, two takes side by side (split from STUDIO.md) |
+| [READING-STATES.md](READING-STATES.md) | The reading's states: loading, analyzing, failed, older analysis, missing id, warnings, no audio, low confidence (split from STUDIO.md) |
 | [TRANSCRIPT-EDITING.md](TRANSCRIPT-EDITING.md) | Correcting the reading's words in place: click to type, Edit on touch, the changed-word underline and Whisper heard, Re-analyze with your words |
 | [PRACTICE.md](PRACTICE.md) | Practice (Session 3): the live gauge's rules, contour exercises, the primary action per screen |
 | [PRACTICE-SCREENS.md](PRACTICE-SCREENS.md) | Practice's screens on the 29 Oct 2026 frames: Idle, Take settings, Waiting, Running, Recap, Blocked |

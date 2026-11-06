@@ -23,9 +23,10 @@ export interface Hover { x: number; time: number; readout: V.Readout }
 
 
 /**
- * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch and resonance
- * lanes with the person's band as a strip with its edge values, 2 px contours smoothed once at
- * load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
+ * Canvas timeline (STUDIO.md, Reading item 5; the 29 Oct 2026 frames): the pitch lane with the
+ * person's band as a strip with its edge values, the resonance lane with none (its contour is the
+ * F1–F3 spacing, which the whole-recording resonance band does not describe, #520), 2 px contours
+ * smoothed once at load (timeline-math), the words lane (words at a readable zoom, one block per phrase at a wide
  * one), the time axis and the playhead line. At Phrase the view fits the row being played and
  * turns to the next row as playback reaches it; otherwise it is a span of seconds kept around the
  * playhead (timeline-view.ts). Contours are resampled onto a fixed grid per span, so a pan only
@@ -73,7 +74,7 @@ export class TimelineRenderer {
     this._setupInteraction();
   }
 
-  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands. The words come through setRows. */
+  /** Loads a recording: its contours, the reference ranges that set the lanes' scale and the person's bands, of which only the pitch band is drawn. The words come through setRows. */
   setData(data: TimelineData, ranges: TimelineRanges, targets?: Record<string, TargetBandView | null> | null) {
     this.data = data;
     this.ranges = ranges;
@@ -252,14 +253,14 @@ export class TimelineRenderer {
     ctx.fillRect(0, 0, w, this.totalHeight);
     const grids = this.sampled;
     const cm = resonanceUnit() === 'vtl_cm';
-    const dispBand = this._laneBand(this.targets?.resonance);
     const labels = this._drawLane(this.tracks.pitch, grids?.pitch ?? null, TL.pitch, this.extents.pitch,
       this._laneBand(this.targets?.pitch), v => Math.round(v) + ' Hz');
+    // The resonance lane draws no band: the whole-recording band does not describe its F1–F3
+    // spacing (docs/science/resonance-estimators.md), so the lane scales to the values drawn.
     // In cm the extent inverts (a longer tract is a lower dispersion), so it is re-sorted.
     labels.push(...this._drawLane(this.tracks.disp, grids ? (cm ? grids.dispCm : grids.disp) : null, TL.disp,
       cm ? this.extents.disp.map(v => SL.vtlCm(v)!).sort((a, b) => a - b) : this.extents.disp,
-      cm && dispBand ? { low: SL.vtlCm(dispBand.high)!, high: SL.vtlCm(dispBand.low)! } : dispBand,
-      cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz'));
+      null, cm ? v => v.toFixed(1) + ' cm' : v => Math.round(v) + ' Hz'));
     const view = { start: this.viewStart, end: this.viewEnd };
     const words = w / (view.end - view.start) >= V.WORDS_PX_PER_SECOND;
     if (words) {

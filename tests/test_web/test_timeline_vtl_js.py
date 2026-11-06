@@ -1,10 +1,10 @@
 """Node-driven tests for the Studio timeline's resonance lane in vocal-tract length.
 
 With Settings' resonance unit at cm the timeline converts every dispersion
-contour frame, the lane extent, the reference bands and the band's edge labels
-through settings-logic.ts `vtlCm`. Instantiates TimelineRenderer with canvas/window stubs
-(no jsdom: the lane is canvas drawing) and reads back the recorded draw calls. Skips
-without node.
+contour frame, the lane extent and its edge labels through settings-logic.ts
+`vtlCm`. The lane draws no resonance band (#520), in either unit. Instantiates
+TimelineRenderer with canvas/window stubs (no jsdom: the lane is canvas drawing)
+and reads back the recorded draw calls. Skips without node.
 """
 
 from __future__ import annotations
@@ -54,8 +54,8 @@ function renderer() {
     style: {},
   });
 }
-// The resonance band's edge labels, written right-aligned 4 px from the right edge.
-function bandEdges(tr) {
+// The resonance lane's edge labels, written right-aligned 4 px from the right edge.
+function laneEdges(tr) {
   const disp = tr.tracks.disp;
   return drawn
     .filter(([n, a]) => n === 'fillText' && a[1] === 396
@@ -63,10 +63,10 @@ function bandEdges(tr) {
     .map(([, a]) => a[0]);
 }
 
-// A flip to cm repaints the loaded take with the band edges in cm and the
-// contour at 17500 / 1000 Hz = 17.5 cm (#757). The renderer's preferences
-// subscription is captured by constructing it while the store's subscribe is
-// replaced.
+// A flip to cm repaints the loaded take with the lane's edge values in cm and the
+// contour at 17500 / 1000 Hz = 17.5 cm (#757); a resonance band among the targets
+// draws nothing on this lane. The renderer's preferences subscription is captured by
+// constructing it while the store's subscribe is replaced.
 let prefsCb = null;
 const originalPrefsSubscribe = prefs.subscribe;
 const originalPrefsGet = prefs.get;
@@ -85,22 +85,19 @@ trCm.setData(
 const disp = trCm.tracks.disp;
 drawn.length = 0;
 trCm.render();
-assert.deepStrictEqual(bandEdges(trCm), ['1300 Hz', '1175 Hz'], 'Hz edges by default');
+// A constant 1000 Hz contour has no spread, so the lane names 1000 Hz at both edges.
+assert.deepStrictEqual(laneEdges(trCm), ['1000 Hz', '1000 Hz'], 'Hz edges by default');
+const inDisp = (y) => y >= disp.y && y < disp.y + disp.h;
+assert.strictEqual(
+  drawn.filter(([n, a]) => n === 'fillRect' && inDisp(a[1]) && a[2] === trCm.width).length,
+  0,
+  'the resonance band among the targets shades nothing on the lane'
+);
 drawn.length = 0;
 prefs.get = () => ({ display: { resonance_unit: 'vtl_cm' } });
 prefsCb();
-// 17500 / 1175 = 14.893... -> 14.9 cm at the top (a longer tract is a lower dispersion),
-// 17500 / 1300 = 13.46 -> 13.5 cm at the bottom.
-assert.deepStrictEqual(bandEdges(trCm), ['14.9 cm', '13.5 cm'], 'the band edges read in cm');
+assert.deepStrictEqual(laneEdges(trCm), ['17.5 cm', '17.5 cm'], 'the edge values read in cm');
 assert.strictEqual(trCm.resonanceText(1000), '17.5 cm', 'the readout reads in cm too');
-// Scale (D10): the cm band 13.46..14.89 cm (17500 / 1300 and 17500 / 1175) plus one band
-// width, 1.43 cm, on each side: 12.03..16.32 cm. The contour at 17.5 cm is beyond it, so it
-// draws at the lane's top edge as a dashed line, 4 px dashes 4 px apart.
-const dash = drawn.findIndex(([n, a]) => n === 'setLineDash' && a[0].join() === '4,4');
-assert.ok(
-  dash >= 0 && drawn.slice(dash).some(([n, a]) => n === 'lineTo' && Math.abs(a[1] - disp.y) < 1e-9),
-  'a resonance beyond the cm scale is plotted at the lane edge, dashed'
-);
 
 // A contour whose dispersion dips below 700 Hz still converts: (F3 - F1) / 2 =
 // (1600 - 400) / 2 = 600 Hz -> 17500 / 600 = 29.17 cm, past the engine's 25 cm
