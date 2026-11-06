@@ -110,9 +110,11 @@ class JobStore(JobStorage):
         return updated
 
     def analyses_by_record(self) -> dict[str, str]:
-        """The newest analysis of each practice record, keyed by the record's id."""
+        """The newest analysis of each practice record, keyed by the record's id: the latest
+        recording, then the latest analysis, since a re-run keeps its take's ``created_at``."""
         rows = self._connect().execute(
-            "SELECT record_id, id FROM jobs WHERE record_id IS NOT NULL ORDER BY created_at, id"
+            "SELECT record_id, id FROM jobs WHERE record_id IS NOT NULL "
+            "ORDER BY created_at, updated_at, id"
         )
         return {row["record_id"]: row["id"] for row in rows}
 
