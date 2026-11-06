@@ -19,6 +19,54 @@ the server (and the browser release's application layer) stamps this ID as its
 `dispersion_estimator`; clients cannot set it. A record without it has an
 unknown estimator.
 
+## Live peak filter and pole bandwidth
+
+The live frame estimator fits an order-18 autocorrelation LPC to each 30 ms
+frame and calls the three lowest accepted poles F1–F3. A pole is accepted by a
+`PeakFilter` in `realtime/formant_peaks.py`: its frequency must sit strictly between
+90 Hz and the ceiling and its bandwidth strictly inside the filter's bounds.
+Bandwidth is the pole's -3 dB width, `B = -fs ln|r| / π` for radius `r` at
+sample rate `fs` (Smith, *Introduction to Digital Filters*, "Bandwidth of One
+Pole"; Praat's `LPC: To Spectrum (slice)` reports the same quantity). Until
+November 2026 the code compared `B / 2` against 40..1200; `SHIPPED_PEAK_FILTER`
+is 80..2400 Hz in `B` and selects exactly the same poles, so
+`live_lpc_f1_f3_v1` keeps its name and its stored values keep their meaning.
+`inspect_frame_formants` lists every pole of a frame with its verdict.
+
+The shipped floor is the mechanism behind the pitch dependence #925 documents:
+on a 30 ms Hamming frame, LPC fits a real formant 40–80 Hz wide at some pitches,
+the floor drops it, and the next accepted pole takes its slot. On the within-take
+grid's pattern (350, 900, 2200, 3200) Hz at 180 Hz the pole at 2189 Hz is 58 Hz
+wide and rejected, so F3 reads 3106 Hz (`test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak`).
+
+`NARROW_PEAK_FILTER` (0..800 Hz in `B`, the 0..400 candidate of the 5 November
+2026 review) is an experimental option on `StreamingResonanceAccumulator` and
+`estimate_live_resonance`. It is not the live path, has no estimator ID and is
+never stamped on a record. Its cap was chosen on one klattwerk sweep, so that
+sweep is tuning data; the checks below are separate inputs, through the public
+API, at commit `1c54f4937` plus this change
+(`<agent notes>`):
+
+| Check | Shipped | Narrow |
+|---|---:|---:|
+| Harmonic fixtures, 50 conditions (two patterns × F0 80–210 Hz × scale 0.9–1.1, 2 s, median of readings ending 0.5–2.0 s): median \|error\| against configured (F3−F1)/2 | 100.0 Hz | 25.5 Hz |
+| Same, 90th percentile | 818.6 Hz | 202.5 Hz |
+| Same, 40 upward configured steps read upward / downward | 24 / 16 | 35 / 5 |
+| klattwerk /u/ (378, 997, 2343 Hz; configured 982.5 Hz) median at F0 110 / 145 / 180 / 215 Hz | 964.4 / 960.0 / 671.2 / 680.2 | 964.4 / 960.0 / 987.4 / 962.0 |
+
+The narrow filter's five remaining reversals are all in pattern (400, 2000,
+2800, 3300) at F0 80, 95 and 130 Hz. Their mechanism is the cap, not the floor:
+in the 840 Hz gap between F2 and F3 a surplus pole 500–550 Hz wide appears in
+about four frames in ten, passes the 800 Hz cap, and becomes F3 (at 130 Hz and
+scale 1.05, F3 reads 2150–2180 Hz in 29 of 74 frames and 2850–2930 Hz in the
+rest). The same pattern's true F3 is fitted 430–490 Hz wide, so a lower cap
+would trade one failure for another. The saved engine meets the same surplus
+poles and penalizes them in its ceiling search
+([measurement-methods.md](../design/measurement-methods.md)). Both filters
+produced a reading in all 50 conditions. These fixtures are configured
+Gaussian-envelope centres, not measured resonances; the 22-recording
+one-speaker replay in the review is reported, not reproduced here.
+
 ## Live tolerance from frame-to-frame spread
 
 The resonance exercise compares each live packet with a target on the live

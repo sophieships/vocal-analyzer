@@ -94,8 +94,10 @@ chain step and, for a value taken from the gauge, the pitch it was read at.
 Two readings from the same live estimator do not share one bias. The live estimate is
 (F3 - F1) / 2 from a short LPC window, and its error depends on pitch. With the formants held fixed, the reading falls from about
 964 Hz at 110 Hz to about 671 Hz at 180 Hz (`test_live_dispersion_moves_with_pitch_when_formants_are_fixed`
-in `tests/test_realtime/test_resonance.py`). The vowel and the sounds around it move the reading
-too. So the panel asks for the same vowel at a similar pitch, and Pin picks a saved take only when
+in `tests/test_realtime/test_resonance.py`): the shipped peak filter's 80 Hz bandwidth floor drops
+the fitted F3 pole at the higher pitch and a broader pole takes its slot
+([resonance-estimators.md](../science/resonance-estimators.md), Live peak filter). The vowel and the
+sounds around it move the reading too. So the panel asks for the same vowel at a similar pitch, and Pin picks a saved take only when
 it matches the current task:
 
 - Eligible takes have a finite `median_dispersion_hz` from the current live estimator
