@@ -48,6 +48,7 @@ from vocal_analyzer.web.errors import (
     CODE_REFERENCE_NOT_FOUND,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
+    TOO_LARGE_RESPONSES,
     WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
@@ -88,7 +89,7 @@ async def list_references() -> ReferenceList:
         400: {"model": ApiErrorEnvelope},
         **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
-        413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
+        **TOO_LARGE_RESPONSES,
         503: {"model": ApiErrorEnvelope},
     },
 )

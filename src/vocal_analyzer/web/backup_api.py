@@ -73,6 +73,7 @@ from vocal_analyzer.web.errors import (
     CODE_PRACTICE_HISTORY_UNREADABLE,
     CODE_RESTORE_UNDO_UNAVAILABLE,
     CODE_UPLOAD_TOO_LARGE,
+    TOO_LARGE_RESPONSES,
     WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
@@ -394,7 +395,7 @@ def _restore(path: Path, dry_run: bool, duplicates: str) -> dict[str, Any]:
         400: {"model": ApiErrorEnvelope},
         **WRITE_GUARD_RESPONSES,
         409: {"model": ApiErrorEnvelope},
-        413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
+        **TOO_LARGE_RESPONSES,
     },
 )
 async def restore_backup(

@@ -42,6 +42,7 @@ from vocal_analyzer.web.errors import (
     CODE_NO_FILE_PROVIDED,
     CODE_UPLOAD_TOO_LARGE,
     CODE_VALIDATION_FAILED,
+    TOO_LARGE_RESPONSES,
     WRITE_GUARD_RESPONSES,
     ApiError,
     ApiErrorEnvelope,
@@ -119,7 +120,7 @@ def _analysis_settings_form(
     "/jobs",
     responses={
         **WRITE_GUARD_RESPONSES,
-        413: {"model": ApiErrorEnvelope, "description": "Request Entity Too Large"},
+        **TOO_LARGE_RESPONSES,
     },
 )
 async def upload_audio(
