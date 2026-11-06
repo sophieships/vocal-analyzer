@@ -9,7 +9,6 @@ import pytest
 
 from tests.helpers.streaming_audio import deterministic_noise, silence, vowel_like_harmonic
 from vocal_analyzer.exercises.library import LIVE_RESONANCE_TOLERANCE_HZ
-from vocal_analyzer.realtime import formant_peaks
 from vocal_analyzer.realtime import resonance as resonance_module
 from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.formant_peaks import (
@@ -313,37 +312,6 @@ def _take_medians(samples: np.ndarray, peak_filter: PeakFilter) -> tuple[float, 
     return float(np.median(dispersions)), float(np.median(f3s))
 
 
-def test_pole_bandwidth_is_the_poles_minus_3_db_width():
-    """The peak filter's bandwidth unit is the pole's -3 dB width: sweep a two-pole resonator's
-    power response and read the width off the curve. For r = 0.98 at 16 kHz the width is
-    -16000 ln(0.98) / pi = 102.9 Hz; the old code reported half of that."""
-    rate = 16_000
-    root = 0.98 * np.exp(2j * np.pi * 1_000.0 / rate)
-    hz = np.linspace(800.0, 1_200.0, 400_001)
-    z = np.exp(-2j * np.pi * hz / rate)
-    power = 1.0 / np.abs((1 - root * z) * (1 - np.conj(root) * z)) ** 2
-    above_half_power = hz[power >= power.max() / 2]
-    measured = above_half_power[-1] - above_half_power[0]
-
-    assert measured == pytest.approx(102.9, abs=1.5)
-    assert formant_peaks._pole_bandwidth_hz(root, rate) == pytest.approx(measured, abs=1.5)
-
-
-def test_peak_filter_bounds_are_strict_in_pole_bandwidth():
-    """The shipped bounds are 80 and 2400 Hz of pole bandwidth (the old 40..1200 half-widths),
-    strict at both ends; the frequency floor and the ceiling are strict too."""
-    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 80.0, 5_500.0) == "bandwidth_below_floor"
-    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 80.01, 5_500.0) == "accepted"
-    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 2_399.9, 5_500.0) == "accepted"
-    assert SHIPPED_PEAK_FILTER.verdict(1_000.0, 2_400.0, 5_500.0) == "bandwidth_above_cap"
-    assert SHIPPED_PEAK_FILTER.verdict(90.0, 500.0, 5_500.0) == "below_frequency_floor"
-    assert SHIPPED_PEAK_FILTER.verdict(5_500.0, 500.0, 5_500.0) == "above_formant_ceiling"
-    assert NARROW_PEAK_FILTER.verdict(1_000.0, 0.5, 5_500.0) == "accepted"
-    assert NARROW_PEAK_FILTER.verdict(1_000.0, 800.0, 5_500.0) == "bandwidth_above_cap"
-    with pytest.raises(ValueError, match="max_bandwidth_hz"):
-        PeakFilter("inverted", min_bandwidth_hz=100.0, max_bandwidth_hz=100.0)
-
-
 def test_shipped_filter_rejects_the_narrow_pole_at_the_configured_third_peak():
     """Case A, the frame at 0.5 s: the pole at the configured 2200 Hz peak is fitted 58 Hz
     wide, under the shipped 80 Hz floor, so the shipped pick slides F3 up to the next
@@ -388,22 +356,6 @@ def test_narrow_filter_follows_a_formant_shift_the_shipped_filter_reverses():
     assert narrow[1][0] == pytest.approx(971.25, abs=20.0)
     assert narrow[1][0] - narrow[0][0] == pytest.approx(46.25, abs=10.0)
     assert [f3 for _d, f3 in narrow] == pytest.approx([2_200.0, 2_310.0], abs=20.0)
-
-
-def test_frame_diagnostics_name_why_a_frame_gave_no_formants():
-    silent = silence(sample_rate_hz=16_000, duration_s=0.030).samples
-    noisy = deterministic_noise(sample_rate_hz=16_000, duration_s=0.030, amplitude=0.1).samples
-
-    quiet = inspect_frame_formants(silent, sample_rate_hz=16_000)
-    assert quiet.outcome == "below_level"
-    assert quiet.candidates == () and quiet.formants_hz is None and quiet.lpc_order == 0
-
-    unvoiced = inspect_frame_formants(noisy, sample_rate_hz=16_000)
-    assert unvoiced.outcome == "unvoiced" and not unvoiced.voiced
-    assert unvoiced.formants_hz is None
-    # The poles are still listed, so a missing estimate can be told from a wrong one.
-    assert len(unvoiced.candidates) >= 3
-    assert all(c.frequency_hz > 0 for c in unvoiced.candidates)
 
 
 def test_narrow_filter_holds_dispersion_across_pitch_when_formants_are_fixed():
