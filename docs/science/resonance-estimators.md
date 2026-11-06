@@ -27,7 +27,9 @@ frame and calls the three lowest accepted poles F1–F3. A pole is accepted by a
 90 Hz and the ceiling and its bandwidth strictly inside the filter's bounds.
 Bandwidth is the pole's -3 dB width, `B = -fs ln|r| / π` for radius `r` at
 sample rate `fs` (Smith, *Introduction to Digital Filters*, "Bandwidth of One
-Pole"; Praat's `LPC: To Spectrum (slice)` reports the same quantity). Until
+Pole"; Praat's `LPC: To Spectrum (slice)` reports the same quantity). A pole
+whose frequency or bandwidth is not finite gets its own rejected verdict,
+`non_finite`. Until
 November 2026 the code compared `B / 2` against 40..1200; `SHIPPED_PEAK_FILTER`
 is 80..2400 Hz in `B` and selects exactly the same poles, so
 `live_lpc_f1_f3_v1` keeps its name and its stored values keep their meaning.

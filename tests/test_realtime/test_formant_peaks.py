@@ -58,3 +58,42 @@ def test_frame_diagnostics_name_why_a_frame_gave_no_formants():
     # The poles are still listed, so a missing estimate can be told from a wrong one.
     assert len(unvoiced.candidates) >= 3
     assert all(c.frequency_hz > 0 for c in unvoiced.candidates)
+
+
+@pytest.mark.parametrize("peak_filter", [SHIPPED_PEAK_FILTER, NARROW_PEAK_FILTER])
+@pytest.mark.parametrize(
+    ("frequency_hz", "bandwidth_hz"),
+    [
+        (1_000.0, float("nan")),
+        (1_000.0, float("inf")),
+        (float("nan"), 500.0),
+        (float("-inf"), 500.0),
+    ],
+)
+def test_peak_filter_rejects_a_pole_that_is_not_finite(peak_filter, frequency_hz, bandwidth_hz):
+    """NaN compares false against every bound, so without its own check a NaN bandwidth at a
+    valid frequency would fall through every rejection to "accepted"."""
+    assert peak_filter.verdict(frequency_hz, bandwidth_hz, 5_500.0) == "non_finite"
+
+
+@pytest.mark.parametrize("samples", [0, 1, 37])
+def test_frame_diagnostics_refuse_a_frame_too_short_for_the_lpc_order(samples):
+    """At 16 kHz the fit is order 18, which needs 38 samples; a shorter frame would be fitted
+    at a lower order than the live path uses."""
+    frame = np.sin(np.linspace(0.0, 20.0, samples))
+    with pytest.raises(ValueError, match="at least 38 samples at 16000 Hz"):
+        inspect_frame_formants(frame, sample_rate_hz=16_000)
+
+
+def test_frame_diagnostics_refuse_a_frame_that_is_not_1d_or_has_no_rate():
+    with pytest.raises(ValueError, match="1-D"):
+        inspect_frame_formants(np.zeros((2, 480)), sample_rate_hz=16_000)
+    with pytest.raises(ValueError, match="sample_rate_hz"):
+        inspect_frame_formants(np.zeros(480), sample_rate_hz=0)
+
+
+def test_frame_diagnostics_fit_the_full_order_at_the_shortest_accepted_frame():
+    frame = np.sin(2 * np.pi * 440.0 * np.arange(38) / 16_000) + 0.01 * np.arange(38)
+    diagnostics = inspect_frame_formants(frame, sample_rate_hz=16_000)
+    assert diagnostics.frame_samples == 38
+    assert diagnostics.lpc_order == 18

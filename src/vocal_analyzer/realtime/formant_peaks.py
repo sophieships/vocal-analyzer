@@ -28,9 +28,10 @@ class PeakFilter:
     A pole of radius ``r`` at sample rate ``fs`` has the -3 dB bandwidth
     ``B = -fs * ln(r) / pi`` (Smith, *Introduction to Digital Filters*,
     "Bandwidth of One Pole"; Praat's ``LPC: To Spectrum (slice)`` reports the
-    same quantity). Both bounds are strict and in that unit. Until November 2026
-    this module compared ``B / 2`` against 40..1200, which selects exactly the
-    same poles as ``SHIPPED_PEAK_FILTER``.
+    same quantity). Both bounds are strict and in that unit. A pole whose
+    frequency or bandwidth is not finite is rejected as ``"non_finite"``. Until
+    November 2026 this module compared ``B / 2`` against 40..1200, which selects
+    exactly the same poles as ``SHIPPED_PEAK_FILTER``.
     """
 
     name: str
@@ -46,6 +47,8 @@ class PeakFilter:
     def verdict(
         self, frequency_hz: float, bandwidth_hz: float, formant_ceiling_hz: float
     ) -> CandidateVerdict:
+        if not (isfinite(frequency_hz) and isfinite(bandwidth_hz)):
+            return "non_finite"
         if frequency_hz <= MIN_CANDIDATE_FREQUENCY_HZ:
             return "below_frequency_floor"
         if frequency_hz >= formant_ceiling_hz:
@@ -80,6 +83,7 @@ separate checks. Remaining reversals are documented in
 
 CandidateVerdict = Literal[
     "accepted",
+    "non_finite",
     "below_frequency_floor",
     "above_formant_ceiling",
     "bandwidth_below_floor",
@@ -131,8 +135,21 @@ def inspect_frame_formants(  # noqa: V103
 
     The poles are listed even for an unvoiced frame, which the live path would
     not analyze, so a missing estimate can be told apart from a wrong one.
+
+    Raises ``ValueError`` for a non-positive sample rate, or for a frame that is
+    not 1-D or holds fewer samples than the full LPC order at that rate needs
+    (38 at 16 kHz), because the fit would then run at a lower order than the
+    live path's and describe a different model.
     """
+    if sample_rate_hz <= 0:
+        raise ValueError("sample_rate_hz must be positive")
     mono = np.asarray(frame, dtype=np.float64)
+    min_samples = 2 * (_lpc_order(sample_rate_hz) + 1)
+    if mono.ndim != 1 or len(mono) < min_samples:
+        raise ValueError(
+            f"frame must be a 1-D array of at least {min_samples} samples "
+            f"at {sample_rate_hz} Hz; got shape {mono.shape}"
+        )
     pitch = estimate_f0(mono, sample_rate_hz=sample_rate_hz, min_rms=min_rms)
     voiced = bool(pitch.voiced and pitch.confidence >= MIN_VOICED_CONFIDENCE)
     outcome, order, candidates = _frame_candidates(
@@ -197,7 +214,7 @@ def _frame_candidates(
         return "below_level", 0, ()
     emphasized = np.append(centered[0], centered[1:] - (0.97 * centered[:-1]))
     windowed = emphasized * np.hamming(len(emphasized))
-    order = min(max(8, sample_rate_hz // 1_000 + 2), len(windowed) // 2 - 1)
+    order = min(_lpc_order(sample_rate_hz), len(windowed) // 2 - 1)
     if order < 3:
         return "lpc_failed", order, ()
     coeffs = _lpc_coefficients(windowed, order)
@@ -214,6 +231,11 @@ def _frame_candidates(
     candidates.sort(key=lambda candidate: candidate.frequency_hz)
     accepted = sum(1 for candidate in candidates if candidate.verdict == "accepted")
     return ("formants" if accepted >= 3 else "too_few_candidates"), order, tuple(candidates)
+
+
+def _lpc_order(sample_rate_hz: int) -> int:
+    """The LPC order a full frame at this rate is fitted with (18 at 16 kHz)."""
+    return max(8, sample_rate_hz // 1_000 + 2)
 
 
 def _pole_bandwidth_hz(root: complex, sample_rate_hz: int) -> float:
