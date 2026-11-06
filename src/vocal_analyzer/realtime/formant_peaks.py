@@ -65,7 +65,10 @@ bandwidth of 40 to 80 Hz at some pitches, so this floor drops it and a broader
 pole above takes its slot: the pitch dependence #925 documents.
 """
 
-NARROW_PEAK_FILTER = PeakFilter("experimental_narrow", min_bandwidth_hz=0.0, max_bandwidth_hz=800.0)
+# Research API: reached from the tests and the review scripts, never from the live path.
+NARROW_PEAK_FILTER = PeakFilter(  # noqa: V107
+    "experimental_narrow", min_bandwidth_hz=0.0, max_bandwidth_hz=800.0
+)
 """Experimental candidate, not the live path and never stamped on a record.
 
 No floor and an 800 Hz cap (0..400 in the old half-bandwidth unit). The cap was
@@ -106,17 +109,17 @@ class FrameFormantDiagnostics:
 
     sample_rate_hz: int
     frame_samples: int
-    lpc_order: int
+    lpc_order: int  # noqa: V107
     formant_ceiling_hz: float
     peak_filter: str
     voiced: bool
-    pitch_confidence: float
+    pitch_confidence: float  # noqa: V107
     outcome: FrameOutcome
     candidates: tuple[PoleCandidate, ...]
     formants_hz: tuple[float, float, float] | None
 
 
-def inspect_frame_formants(
+def inspect_frame_formants(  # noqa: V103
     frame: np.ndarray,
     *,
     sample_rate_hz: int,
