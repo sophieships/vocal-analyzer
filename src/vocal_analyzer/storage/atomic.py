@@ -8,7 +8,7 @@ previously duplicated (or missing) across the codebase:
   crash after it returns keeps the rename. Callers in
   ``config.py`` and ``web/preferences.py`` route their saves through it; the
   same tmp-file + ``os.replace`` pattern was already open-coded in
-  ``storage/jobs.py`` and ``storage/enrollments.py``.
+  ``storage/job_storage.py`` and ``storage/enrollments.py``.
 - :func:`fsync_directory` and :func:`mkdir_durable` — make a rename or a new
   directory entry durable by fsyncing the directory that holds it.
 - :func:`locked_file` — a process-local and OS-level advisory lock for the

@@ -11,7 +11,8 @@ import pytest
 
 from vocal_analyzer.cli.migrate_cmd import migrate_storage
 from vocal_analyzer.storage import deleted_jobs
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web.rerun_completion import replace_rerun_source
 
 

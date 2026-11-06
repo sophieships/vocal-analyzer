@@ -10,12 +10,8 @@ import typer
 from vocal_analyzer.cli.display import HistoryRow, console, render_comparison, render_history
 from vocal_analyzer.cli.presentation import load_presentation_profile
 from vocal_analyzer.models.results import AnalysisResult
-from vocal_analyzer.storage.jobs import (
-    Job,
-    JobReadError,
-    JobStore,
-    UnsupportedSchemaVersionError,
-)
+from vocal_analyzer.storage.job_rows import Job, JobReadError, UnsupportedSchemaVersionError
+from vocal_analyzer.storage.jobs import JobStore
 
 
 def _analysis_from_job(job: Job) -> AnalysisResult:

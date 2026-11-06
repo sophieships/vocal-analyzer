@@ -9,7 +9,7 @@ from contextlib import closing
 
 import pytest
 
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime
 
 

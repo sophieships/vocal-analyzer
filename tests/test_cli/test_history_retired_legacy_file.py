@@ -6,10 +6,11 @@ import json
 
 from typer.testing import CliRunner
 
-from tests.test_cli.test_history_cmd import _seed_session, _widen_console
+from tests.helpers.cli_analyze import _seed_session, _widen_console
 from vocal_analyzer.cli import history_cmd
 from vocal_analyzer.cli.app import app
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 
 runner = CliRunner()
 

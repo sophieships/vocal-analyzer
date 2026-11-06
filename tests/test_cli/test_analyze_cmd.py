@@ -16,9 +16,7 @@ from vocal_analyzer.engine.audio import (
     AudioTooShortError,
     UnusableAudioError,
 )
-from vocal_analyzer.storage.jobs import (
-    UnsupportedSchemaVersionError as JobSchemaError,
-)
+from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 
 runner = CliRunner()
 

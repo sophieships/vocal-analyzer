@@ -9,7 +9,7 @@ import pytest
 
 from tests.helpers.web_api import _enter_analysis_patches, _session_items
 from vocal_analyzer.storage.backup_archive import read_archive
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.practice_records import append_practice_record
 
@@ -29,7 +29,7 @@ class _Clock(datetime):
 @pytest.fixture
 def clock(monkeypatch) -> type[_Clock]:
     monkeypatch.setattr(_Clock, "moment", datetime(2026, 10, 28, 20, 14, tzinfo=UTC), raising=False)
-    monkeypatch.setattr("vocal_analyzer.storage.jobs.datetime", _Clock)
+    monkeypatch.setattr("vocal_analyzer.storage.job_rows.datetime", _Clock)
     return _Clock
 
 

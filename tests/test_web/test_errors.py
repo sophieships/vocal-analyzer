@@ -8,7 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, field_validator
 
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime as api_module
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.errors import (

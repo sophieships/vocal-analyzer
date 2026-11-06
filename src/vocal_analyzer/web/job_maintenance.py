@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from vocal_analyzer.config import load_config
-from vocal_analyzer.storage.jobs import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.errors import CODE_JOB_NOT_COMPLETE
 from vocal_analyzer.web.practice_records import load_practice_records

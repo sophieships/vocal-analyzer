@@ -13,7 +13,8 @@ import pytest
 
 from tests.helpers.fsync_trace import FsyncTrace
 from vocal_analyzer.storage.delete_intent import DeleteIntentError, mark_delete_intent
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 
 
 def _fix_trash_nonce(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -1,9 +1,13 @@
-"""The job index's kinds and statuses, and the rows read off the index without a blob read."""
+"""The persisted job model and its schema errors, the job index's kinds and
+statuses, and the rows read off the index without a blob read."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Literal
+import uuid
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
 
 JobKind = Literal["analyze"]
 # "held": the audio is finalized and durable but analysis is deliberately not
@@ -13,6 +17,131 @@ JobKind = Literal["analyze"]
 # remove. Save responds with 404 after that, and the client degrades to a
 # summary-only record.
 JobStatus = Literal["queued", "held", "transcribing", "analyzing", "done", "error"]
+
+
+SCHEMA_VERSION = "2"
+
+
+class UnsupportedSchemaVersionError(Exception):
+    """A persisted job carries a schema_version this code cannot read."""
+
+    def __init__(self, found: str, expected: str) -> None:
+        super().__init__(
+            f"Unsupported schema_version {found!r}; this build understands {expected!r}",
+        )
+        self.found = found
+        self.expected = expected
+
+
+class JobReadError(OSError):
+    """A persisted job blob exists but cannot be read as a valid job."""
+
+    def __init__(self, job_id: str, path: Path, message: str) -> None:
+        super().__init__(f"Failed to read job {job_id!r} from {path}: {message}")
+        self.job_id = job_id
+        self.path = path
+
+
+@dataclass(frozen=True)
+class Job:
+    id: str
+    kind: JobKind
+    status: JobStatus
+    phase: str
+    message: str | None
+    created_at: str
+    updated_at: str
+    input: dict[str, Any]
+    result: dict[str, Any] | None = None
+    result_path: str | None = None
+    error: dict[str, Any] | None = None
+    audio_path: str | None = None
+    label: str | None = None
+    filename: str | None = None
+    attempt: int = 0
+    #: ``{"code", "message"}`` when a completed analysis could not save its
+    #: speaker vector; the vector is recomputed on the next similarity read.
+    speaker_vector_error: dict[str, Any] | None = None
+    schema_version: str = SCHEMA_VERSION
+
+    @classmethod
+    def new(
+        cls,
+        *,
+        id: str | None = None,
+        kind: JobKind = "analyze",
+        input: dict[str, Any] | None = None,
+        audio_path: str | None = None,
+        filename: str | None = None,
+        label: str | None = None,
+    ) -> Job:
+        now = datetime.now(UTC).isoformat()
+        return cls(
+            id=id or uuid.uuid4().hex,
+            kind=kind,
+            status="queued",
+            phase="queued",
+            message="Queued for analysis",
+            created_at=now,
+            updated_at=now,
+            input=input or {},
+            audio_path=audio_path,
+            filename=filename,
+            label=label,
+        )
+
+    def with_updates(self, **fields: Any) -> Job:
+        fields.setdefault("updated_at", datetime.now(UTC).isoformat())
+        return replace(self, **fields)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "id": self.id,
+            "attempt": self.attempt,
+            "kind": self.kind,
+            "status": self.status,
+            "phase": self.phase,
+            "message": self.message,
+            "created_at": self.created_at,
+            "updated_at": self.updated_at,
+            "input": self.input,
+            "result_path": self.result_path,
+            "error": self.error,
+            "audio_path": self.audio_path,
+            "label": self.label,
+            "filename": self.filename,
+            "speaker_vector_error": self.speaker_vector_error,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Job:
+        found = data.get("schema_version")
+        if found != SCHEMA_VERSION:
+            raise UnsupportedSchemaVersionError(
+                found=str(found),
+                expected=SCHEMA_VERSION,
+            )
+        return cls(
+            id=str(data["id"]),
+            attempt=int(data.get("attempt", 0)),
+            kind=data["kind"],
+            status=data["status"],
+            phase=str(data.get("phase") or data["status"]),
+            message=data.get("message"),
+            created_at=str(data["created_at"]),
+            updated_at=str(data["updated_at"]),
+            input=dict(data.get("input") or {}),
+            result=None,
+            result_path=data.get("result_path"),
+            error=data.get("error"),
+            audio_path=data.get("audio_path"),
+            label=data.get("label"),
+            filename=data.get("filename"),
+            speaker_vector_error=data.get("speaker_vector_error"),
+            schema_version=str(found),
+        )
+
 
 
 @dataclass(frozen=True)

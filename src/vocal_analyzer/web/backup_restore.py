@@ -34,7 +34,8 @@ from vocal_analyzer.storage.enrollments import (
     list_enrollments,
     save_enrollment,
 )
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
 from vocal_analyzer.web import preferences as preferences_file

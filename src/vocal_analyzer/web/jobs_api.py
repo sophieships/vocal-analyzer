@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from starlette.responses import FileResponse, Response
 
 from vocal_analyzer.models.edited_transcript import utc_now
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web import (
     analysis_runtime,
     job_maintenance,

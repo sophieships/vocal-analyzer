@@ -20,7 +20,8 @@ import queue
 import pytest
 from fastapi.testclient import TestClient
 
-from vocal_analyzer.storage.jobs import Job, JobStore
+from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, job_maintenance
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.events import JobEvent, JobEventBus

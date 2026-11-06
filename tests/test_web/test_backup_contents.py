@@ -13,7 +13,7 @@ from tests.test_web.installed_backup_fixture import (
     restore,
 )
 from tests.test_web.installed_backup_fixture import REPORT as BASE_REPORT
-from vocal_analyzer.storage.jobs import Job
+from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.practice_records import append_practice_record, load_practice_records
 

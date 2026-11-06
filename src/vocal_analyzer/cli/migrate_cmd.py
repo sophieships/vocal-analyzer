@@ -14,12 +14,9 @@ from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
+from vocal_analyzer.storage.job_rows import Job, UnsupportedSchemaVersionError
 from vocal_analyzer.storage.job_trash import TRASH_SUFFIX_RE
-from vocal_analyzer.storage.jobs import (
-    Job,
-    JobStore,
-    UnsupportedSchemaVersionError,
-)
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.legacy_history import read_legacy_history
 from vocal_analyzer.storage.paths import DEFAULT_DATA_ROOT
 
