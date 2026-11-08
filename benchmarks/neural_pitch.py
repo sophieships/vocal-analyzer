@@ -1,7 +1,7 @@
 """Evaluate the SwiftF0 neural pitch tracker beside the shipped Praat pitch track (#1279).
 
 Two references, both scored with the PTDB-TUG REF frame metrics
-(``benchmarks.validation.ptdb_tug.pitch_reference_metrics``):
+(``benchmarks.validation.pitch_frame_metrics.pitch_reference_metrics``):
 
 - PTDB-TUG: the 24 gold-standard rows and their laryngograph REF tracks.
 - Labelled takes: local recordings labelled by wide fixed-range (60-600 Hz) Praat AC and CC
@@ -40,7 +40,7 @@ from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
 from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import pitch_frame_metrics, ptdb_tug
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
@@ -172,7 +172,7 @@ def wide_reference_labels(
 def labelled_frame_metrics(labels: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
     """Score an estimate against labels on the labelled (non-NaN) frames only."""
     keep = np.isfinite(labels)
-    metrics = ptdb_tug.pitch_reference_metrics(list(labels[keep]), estimated[keep])
+    metrics = pitch_frame_metrics.pitch_reference_metrics(list(labels[keep]), estimated[keep])
     metrics["ambiguous_frames"] = int((~keep).sum())
     return metrics
 
@@ -309,7 +309,9 @@ def evaluate_ptdb(
         grid = tracks["baseline"].times_s
         estimates = {name: nearest_frame_values(tracks[name], grid) for name in METHODS}
         for name in METHODS:
-            aligned_estimate, aligned_reference = ptdb_tug._center_align(estimates[name], reference)
+            aligned_estimate, aligned_reference = pitch_frame_metrics.center_align(
+                estimates[name], reference
+            )
             pooled[name].append(aligned_estimate)
         pooled["reference"].append(aligned_reference)
         duration = sound.get_total_duration()
@@ -319,7 +321,9 @@ def evaluate_ptdb(
                 "duration_s": round(duration, 3),
                 "baseline_bounds": bounds,
                 "metrics": {
-                    name: ptdb_tug.pitch_reference_metrics(list(reference), estimates[name])
+                    name: pitch_frame_metrics.pitch_reference_metrics(
+                        list(reference), estimates[name]
+                    )
                     for name in METHODS
                 },
                 "timing": {
@@ -332,7 +336,9 @@ def evaluate_ptdb(
         "reference": "ptdb_tug_laryngograph_ref",
         "rows": rows,
         "pooled_metrics": {
-            name: ptdb_tug.pitch_reference_metrics(pooled_reference, np.concatenate(pooled[name]))
+            name: pitch_frame_metrics.pitch_reference_metrics(
+                pooled_reference, np.concatenate(pooled[name])
+            )
             for name in METHODS
         }
         if rows
