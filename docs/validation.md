@@ -49,6 +49,13 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   masked where the two EGG estimates disagree. bdl and slt are the speakers
   of the public-seed continuity rows, so those recordings now have a
   reference without changing their audio.
+- Pitch on high and gliding voices has an EGG anchor in the Saarbrücken Voice
+  Database (`svd-egg`, exploratory, no baseline): 919 /a i u/ rows at high
+  pitch and as low-high-low glides from 233 healthy speakers balanced by sex
+  and age band, scored against an F0 track derived from the paired EGG
+  channel. One run on 8 Nov 2026: octave errors on 0.31% of high-vowel frames
+  (95% interval 0.04 to 0.67%; women 0.14%, men 0.47%) and 0.63% of glide
+  frames. Details in `benchmarks/validation/SVD_EGG.md`.
 - Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
   Vowels: licensed sustained-vowel recordings carry review-pinned
   whole-recording F1/F2/F3 medians for drift review. These are reproducibility

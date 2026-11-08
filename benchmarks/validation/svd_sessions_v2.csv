@@ -1,0 +1,269 @@
+session,sex,age_band,tasks
+12,female,18-29,
+15,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+24,female,18-29,u_h i_lhl a_lhl
+28,female,30-44,i_h u_h i_lhl a_lhl u_lhl
+29,male,45-59,i_h i_lhl a_lhl u_lhl
+30,female,45-59,i_lhl a_lhl u_lhl
+31,female,30-44,i_lhl a_lhl
+32,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+36,female,18-29,i_lhl a_lhl u_lhl
+37,female,18-29,i_lhl a_lhl u_lhl
+39,female,18-29,i_lhl a_lhl
+41,male,18-29,i_lhl a_lhl u_lhl
+42,female,18-29,i_h i_lhl a_lhl u_lhl
+45,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+47,female,30-44,u_h i_lhl a_lhl u_lhl
+61,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+63,male,30-44,a_h u_h i_lhl a_lhl u_lhl
+64,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+65,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+66,male,60-plus,i_h i_lhl a_lhl u_lhl
+67,male,45-59,i_h u_h i_lhl a_lhl u_lhl
+68,male,60-plus,i_lhl a_lhl u_lhl
+69,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+70,female,60-plus,i_h a_h i_lhl a_lhl u_lhl
+71,female,45-59,i_lhl a_lhl
+72,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+74,male,45-59,i_h i_lhl a_lhl u_lhl
+77,female,60-plus,i_h u_h i_lhl a_lhl u_lhl
+78,female,60-plus,i_h a_h u_h i_lhl a_lhl
+79,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+80,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+81,male,30-44,i_h u_h i_lhl a_lhl u_lhl
+82,female,45-59,i_h a_h i_lhl a_lhl u_lhl
+83,female,45-59,i_lhl a_lhl u_lhl
+84,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+85,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+86,female,60-plus,i_h u_h i_lhl a_lhl u_lhl
+87,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+88,female,45-59,i_h a_h i_lhl a_lhl u_lhl
+89,female,45-59,i_h a_h i_lhl a_lhl u_lhl
+90,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+91,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+92,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+93,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+94,female,45-59,i_h i_lhl a_lhl u_lhl
+95,female,45-59,i_h u_h i_lhl u_lhl
+96,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+99,female,60-plus,i_lhl a_lhl u_lhl
+100,male,60-plus,i_lhl a_lhl u_lhl
+102,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+104,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+112,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+113,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+116,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+132,male,18-29,i_h a_h i_lhl a_lhl u_lhl
+134,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+136,female,18-29,i_h i_lhl a_lhl u_lhl
+137,female,30-44,i_h a_h i_lhl a_lhl u_lhl
+153,female,60-plus,i_h a_h i_lhl a_lhl u_lhl
+156,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+157,female,45-59,i_lhl u_lhl
+158,female,30-44,
+680,male,18-29,i_h a_h u_h
+681,male,18-29,
+685,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+694,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+696,female,18-29,i_h a_h u_h
+697,female,18-29,i_h
+698,male,18-29,i_h
+701,male,18-29,
+705,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+710,female,18-29,
+732,female,18-29,i_h a_h u_h a_lhl
+735,female,18-29,i_h a_h u_h a_lhl
+736,female,18-29,i_h a_h u_h
+738,female,18-29,i_h a_h u_h
+743,female,30-44,i_h u_h i_lhl u_lhl
+782,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+803,male,under-18,i_h a_h
+804,male,under-18,
+805,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+806,male,18-29,i_h a_h u_h
+807,male,under-18,i_h i_lhl
+808,male,under-18,
+809,male,under-18,i_h a_h u_h
+811,male,18-29,u_lhl
+831,female,45-59,i_h a_h u_h i_lhl u_lhl
+832,female,under-18,i_h a_h
+833,female,under-18,
+835,female,under-18,
+836,female,under-18,
+837,female,under-18,
+839,female,under-18,a_h
+840,female,under-18,
+843,female,18-29,
+852,female,60-plus,a_h u_h i_lhl a_lhl u_lhl
+861,male,18-29,i_h a_h u_h
+862,male,18-29,
+865,female,18-29,
+941,male,45-59,i_h a_h u_h i_lhl
+942,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+943,male,45-59,i_h a_h u_h i_lhl
+945,male,45-59,i_h i_lhl
+951,male,30-44,i_h a_h i_lhl
+952,male,30-44,i_h a_lhl
+953,male,30-44,
+954,male,45-59,i_h a_h u_h u_lhl
+956,male,30-44,i_h u_h
+957,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+959,male,30-44,i_h a_h i_lhl u_lhl
+960,male,45-59,
+961,male,30-44,i_h a_h u_h
+962,female,30-44,i_h u_h
+963,male,30-44,i_h
+964,male,30-44,i_h a_h u_h
+965,male,30-44,i_h u_h i_lhl u_lhl
+967,male,18-29,i_h
+973,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+976,male,30-44,i_h a_h u_h u_lhl
+977,male,18-29,i_h a_h u_h
+978,male,30-44,i_h a_h u_h
+979,male,30-44,
+980,male,30-44,i_h u_h
+983,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+987,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+988,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+989,male,30-44,i_h a_h u_h
+993,male,18-29,i_h a_h u_h i_lhl u_lhl
+994,male,18-29,i_h a_h u_h i_lhl a_lhl
+997,male,30-44,i_h a_h i_lhl a_lhl u_lhl
+1002,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1003,male,30-44,i_h u_h i_lhl a_lhl u_lhl
+1004,male,30-44,u_h i_lhl a_lhl u_lhl
+1005,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1006,female,30-44,i_h a_h
+1007,male,30-44,i_h a_h u_h
+1008,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1009,male,30-44,i_lhl u_lhl
+1010,male,30-44,i_h a_h u_h i_lhl a_lhl
+1011,male,18-29,
+1012,male,18-29,i_h u_h u_lhl
+1015,male,30-44,i_h a_h i_lhl a_lhl u_lhl
+1017,male,30-44,i_lhl
+1019,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1021,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1022,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1024,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1025,male,30-44,i_h u_lhl
+1026,male,30-44,
+1027,male,45-59,i_h u_lhl
+1028,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1029,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1030,male,45-59,
+1031,male,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1032,male,30-44,a_h i_lhl a_lhl u_lhl
+1033,male,45-59,i_h i_lhl a_lhl u_lhl
+1034,male,18-29,i_h
+1061,male,18-29,i_h
+1062,male,30-44,
+1063,male,30-44,i_h a_h u_h i_lhl a_lhl
+1064,male,18-29,i_h u_h
+1066,female,18-29,i_h
+1067,female,30-44,a_h u_h i_lhl a_lhl u_lhl
+1070,male,30-44,i_h a_h u_h
+1071,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1075,male,30-44,a_lhl u_lhl
+1078,male,30-44,i_h a_h u_h
+1079,male,30-44,i_lhl a_lhl u_lhl
+1080,male,30-44,i_h a_h u_h i_lhl
+1081,male,30-44,i_h u_h
+1082,male,30-44,i_lhl a_lhl u_lhl
+1091,male,30-44,i_h a_h u_h i_lhl
+1092,male,30-44,
+1102,female,18-29,i_h
+1104,female,18-29,i_h a_h
+1105,female,30-44,a_h u_h
+1122,female,18-29,i_h a_h u_h
+1133,female,18-29,i_h a_h u_h
+1136,male,18-29,u_h a_lhl
+1141,male,18-29,i_h u_lhl
+1142,male,18-29,i_h u_h
+1143,male,18-29,i_h a_h u_h
+1148,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1167,female,18-29,i_h a_h u_h
+1169,female,18-29,i_h
+1171,female,under-18,i_h u_h i_lhl
+1174,female,under-18,i_h a_lhl
+1179,female,under-18,
+1181,male,30-44,
+1182,female,under-18,i_h a_h u_h u_lhl
+1184,female,under-18,i_h a_h u_h i_lhl
+1208,female,18-29,i_h a_h u_h
+1214,female,30-44,i_h a_h u_h
+1278,female,30-44,i_h a_h u_h i_lhl u_lhl
+1308,male,18-29,i_lhl a_lhl u_lhl
+1336,male,45-59,i_h u_h i_lhl a_lhl u_lhl
+1344,male,18-29,a_h u_h
+1345,male,18-29,i_h a_h u_h
+1349,female,18-29,i_h a_h
+1352,female,30-44,i_h a_h u_h
+1353,female,18-29,i_h a_h u_h
+1354,male,18-29,i_h a_h u_h
+1355,female,18-29,i_h a_h u_h
+1362,female,18-29,i_h a_h u_h i_lhl
+1377,male,18-29,i_h a_h u_h
+1460,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1506,female,18-29,i_h u_h
+1511,female,30-44,i_h a_h u_h
+1520,male,18-29,i_h a_h
+1523,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1524,male,18-29,i_h a_h u_h
+1541,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1543,female,under-18,i_h a_h u_h i_lhl a_lhl u_lhl
+1577,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1584,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1586,male,18-29,i_h a_h u_h a_lhl u_lhl
+1598,female,45-59,i_h a_h u_h a_lhl u_lhl
+1699,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1701,male,18-29,a_h u_h
+1702,male,18-29,u_h a_lhl
+1703,female,30-44,i_h a_h a_lhl
+1706,male,18-29,i_h a_h u_lhl
+1710,female,45-59,i_h
+1730,male,18-29,
+1736,male,30-44,i_h a_h u_h
+1738,male,18-29,i_lhl a_lhl u_lhl
+1740,female,18-29,a_h u_h i_lhl a_lhl u_lhl
+1815,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1837,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1841,male,18-29,i_h a_h u_h
+1842,male,18-29,i_h
+1856,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1860,female,30-44,i_h a_h i_lhl a_lhl u_lhl
+1865,female,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+1879,female,18-29,i_h a_h u_h
+1881,female,18-29,
+1918,male,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1920,female,18-29,i_h a_h u_h i_lhl a_lhl u_lhl
+1922,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+1956,male,60-plus,i_h u_h i_lhl a_lhl u_lhl
+1969,female,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+1974,male,60-plus,i_h a_h u_h i_lhl a_lhl u_lhl
+2038,female,18-29,
+2039,female,18-29,i_lhl a_lhl u_lhl
+2047,female,18-29,i_h a_h u_h a_lhl
+2108,female,45-59,u_h i_lhl a_lhl u_lhl
+2142,male,45-59,i_h a_h u_h i_lhl a_lhl u_lhl
+2163,female,30-44,
+2166,female,18-29,i_h
+2169,female,18-29,i_h
+2173,female,18-29,
+2181,male,18-29,i_h a_h u_h
+2197,male,18-29,
+2198,female,18-29,
+2202,male,18-29,i_h u_h i_lhl a_lhl u_lhl
+2209,female,30-44,i_lhl a_lhl u_lhl
+2244,male,60-plus,i_lhl a_lhl u_lhl
+2252,female,30-44,i_h a_h u_h i_lhl a_lhl u_lhl
+2255,female,18-29,
+2261,female,18-29,i_h a_h
+2263,female,18-29,i_h a_h u_h
+2278,female,45-59,
+2285,female,30-44,u_h
+2407,female,60-plus,a_h u_h
+2462,female,30-44,u_lhl
+2478,male,45-59,i_h u_h i_lhl a_lhl u_lhl
+2495,female,under-18,
+2561,female,45-59,u_h

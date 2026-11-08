@@ -9,6 +9,10 @@ ambiguous (NaN) and carries no reference. The agreed value is the dEGG reading.
 Callers choose the frame times (PTDB-TUG REF frame centres, a 10 ms grid shifted
 onto the EGG clock), so the same method serves every corpus. ``egg_f0_parameters``
 goes into each consumer's provenance.
+
+scipy is imported inside the two functions that filter and pick peaks. It is a
+dev-only dependency, and the installed web app imports this module through the
+benchmark runner (``run`` -> ``svd_reference``) without deriving any reference.
 """
 
 from __future__ import annotations
@@ -17,8 +21,6 @@ from dataclasses import dataclass
 
 import numpy as np
 import parselmouth
-from scipy.ndimage import maximum_filter1d
-from scipy.signal import butter, find_peaks, sosfiltfilt
 
 from benchmarks.validation.reference_tracks import DEFAULT_AGREEMENT_CENTS, Track, agreement_labels
 from benchmarks.validation.reference_tracks import nearest_frame_values as sample_track
@@ -82,6 +84,8 @@ def egg_f0_parameters(tolerance_cents: float = DEFAULT_AGREEMENT_CENTS) -> dict[
 
 def band_passed(samples: np.ndarray, sample_rate: float) -> np.ndarray:
     """Return the EGG with drift below voice F0 and noise above the dEGG band removed."""
+    from scipy.signal import butter, sosfiltfilt
+
     band = [EGG_HIGHPASS_HZ, min(EGG_LOWPASS_HZ, 0.45 * sample_rate)]
     sos = butter(4, band, "bandpass", fs=sample_rate, output="sos")
     return sosfiltfilt(sos, np.asarray(samples, dtype=float))
@@ -109,6 +113,9 @@ def closure_instants(
 
 
 def _degg_closures(filtered: np.ndarray, sample_rate: float, polarity: int) -> np.ndarray:
+    from scipy.ndimage import maximum_filter1d
+    from scipy.signal import find_peaks
+
     degg = polarity * np.diff(filtered)
     if degg.size == 0:
         return np.empty(0)

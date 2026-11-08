@@ -32,7 +32,13 @@ from benchmarks.transfer import (
     hash_file,
     verify_digest,
 )
-from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants, world_resynth
+from benchmarks.validation import (
+    klattwerk_anchors,
+    ptdb_tug,
+    svd,
+    synthetic_formants,
+    world_resynth,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +47,7 @@ DIRECT_SOURCE_FORMATS = {
     "hf_rows",
     "mendeley_public_dataset",
     "ptdb_tug_http",
+    "svd_zenodo_zip",
     "synthetic_formants",
     "klattwerk_anchors",
     "world_resynth",
@@ -64,6 +71,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "mendeley_public_dataset": ".json",
         "pinned_http_files": ".json",
         "ptdb_tug_http": ".json",
+        "svd_zenodo_zip": ".json",
         "synthetic_formants": ".json",
         "klattwerk_anchors": ".json",
         "world_resynth": ".json",
@@ -121,6 +129,8 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
         _copy_mendeley_entries(spec, manifest, [entry])
     elif spec.format in PER_ENTRY_MATERIALIZERS:
         PER_ENTRY_MATERIALIZERS[spec.format](spec, entry, raw_path, force=force)
+    elif spec.format == "svd_zenodo_zip":
+        svd.materialize_entries(spec, [(entry, raw_path)], archive_path(spec))
     elif spec.format == "zip":
         archive_file = download_archive(spec, force=force)
         _copy_zip_member(archive_file, entry, raw_path)
@@ -203,6 +213,11 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
                 raw_path = _raw_entry_path(manifest, entry)
                 PER_ENTRY_MATERIALIZERS[spec.format](spec, entry, raw_path, force=force)
                 resolved[entry.entry_id] = str(raw_path)
+            continue
+        if spec.format == "svd_zenodo_zip":
+            targets = [(entry, _raw_entry_path(manifest, entry)) for entry in pending]
+            svd.materialize_entries(spec, targets, archive_path(spec))
+            resolved.update({entry.entry_id: str(path) for entry, path in targets})
             continue
         retry_with_redownload = not force
         download_force = force
