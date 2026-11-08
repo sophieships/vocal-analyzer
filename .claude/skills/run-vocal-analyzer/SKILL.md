@@ -1,6 +1,6 @@
 ---
 name: run-vocal-analyzer
-description: Launch and drive Vocal Analyzer to see a change working in the real app, with screenshots as evidence. Use when asked to run, start or screenshot the app, or to confirm a change works beyond its tests. Covers the web UI on a private port, Sophie's service on 127.0.0.1:8642, and the CLI on a recording.
+description: Launch and drive Vocal Analyzer to see a change working in the real app, with screenshots as evidence. Use when asked to run, start or screenshot the app, or to confirm a change works beyond its tests. Covers the web UI on a private port, Sophie's service on the runner host, and the CLI on a recording.
 ---
 
 # Run Vocal Analyzer
@@ -26,7 +26,7 @@ uv run vocal-analyzer serve --port $PORT --no-open    # run_in_background; pick 
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:$PORT/   # 200 when up
 ```
 
-Sophie's own instance is the launchd service `com.vocal-analyzer.serve` on 127.0.0.1:8642, log at `~/Library/Logs/vocal-analyzer/serve.log`, restarted from the main checkout with `make service-install` and checked with `make service-verify` (secret in `~/.config/vocal-analyzer/service.env`). Read it, never upload to it: it holds real sessions. The one write to it is the restore in section 6.
+Sophie's own instance is the systemd user service `vocal-analyzer.service` on the Linux host `the runner host`, reached at `https://<tailnet host>:8642` or as `http://127.0.0.1:8642` over `ssh the runner host`. It runs a pinned commit from the slot checkout in `docs/deploy/personal-server.md` (log: `journalctl --user -u vocal-analyzer.service`; its `VOCAL_WEB_SECRET` in `~/.config/vocal-analyzer/service.env` on that host is empty, so the write guard is off) and moves to a new commit only through `make service-deploy`. The Mac's launchd service `com.vocal-analyzer.serve` is disabled. Read Sophie's instance, never upload to it: it holds real sessions. The one write to it is the restore in section 6.
 
 ## 3. CLI
 
@@ -60,10 +60,10 @@ Save `page.screenshot({ path: `${EVIDENCE}/<surface>-<state>.png` })` for each p
 
 A test app on a copy of Sophie's data holds the takes Sophie records there and nowhere else. Before stopping it:
 
-1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with Sophie's app on 127.0.0.1:8642. If the copy has none that 8642 lacks, stop it.
-2. Export a backup of Sophie's app first, into a new folder `~/Library/Application Support/vocal-analyzer-backups/<date>-<topic>/` (`mkdir -p`, then `curl -o <that folder>/before.vab http://127.0.0.1:8642/api/v1/backup`).
-3. Export the test app's backup the same way: `GET http://127.0.0.1:$PORT/api/v1/backup`.
-4. Dry-run its restore into Sophie's app. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real, as happened on 4 Nov 2026. A write needs a same-origin `Origin` header, and 8642 also needs `X-Vocal-Auth` with `VOCAL_WEB_SECRET` from `~/.config/vocal-analyzer/service.env`:
+1. List the recordings on both apps with `GET /api/v1/sessions` (follow `next_cursor` to the end) and the practice records with `GET /api/v1/practice-records`. Compare their `id`s with Sophie's app (`ssh the runner host curl -s http://127.0.0.1:8642/...`). If the copy has none that hers lacks, stop it.
+2. Export a backup of Sophie's app first, on the server, into a new folder `~/.local/share/vocal-analyzer-backups/<date>-<topic>/` (`ssh the runner host`, `mkdir -p`, then `curl -o <that folder>/before.vab http://127.0.0.1:8642/api/v1/backup`).
+3. Export the test app's backup the same way: `GET http://127.0.0.1:$PORT/api/v1/backup`, then `scp` it into that folder on `the runner host`.
+4. Dry-run its restore into Sophie's app, on the server over `ssh the runner host`. `dry_run` is a query parameter; sent as a form field it is ignored and the restore runs for real, as happened on 4 Nov 2026. A write needs a same-origin `Origin` header, plus `X-Vocal-Auth` with `VOCAL_WEB_SECRET` if `~/.config/vocal-analyzer/service.env` on that host sets a non-empty one:
    ```sh
    curl -X POST -H 'Origin: http://127.0.0.1:8642' -H "X-Vocal-Auth: $VOCAL_WEB_SECRET" \
      -F file=@test.vab 'http://127.0.0.1:8642/api/v1/backup/restore?dry_run=true'

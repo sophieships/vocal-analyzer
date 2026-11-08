@@ -35,6 +35,14 @@ needs fixing.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
   `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
 
+## Sophie's instance
+
+- Her app runs a pinned commit of `main` from the two-slot checkout in
+  `docs/deploy/personal-server.md`.
+- Agents deploy it with `make service-deploy` after a wave's PRs merge and when she
+  asks, never after each merge, and report the deployed commit.
+- Tests never write to that instance; they run their own server and data directory.
+
 ## Agent skills
 
 - Issues are GitHub Issues in this repo; `docs/agents/issue-tracker.md` has the `gh` conventions.
