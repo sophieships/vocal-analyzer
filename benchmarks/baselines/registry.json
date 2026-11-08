@@ -5,5 +5,7 @@
   "pvqd-pilot": "pvqd-rated-v0.5-androgynous-bin",
   "pvqd-pilot:corridor-on": "pvqd-rated-corridor-on-v1-perception-v3",
   "sustained-vowel": "sustained-vowel-v20-androgynous-145-175",
-  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v4-androgynous-145-175"
+  "sustained-vowel:corridor-on": "sustained-vowel-corridor-on-v4-androgynous-145-175",
+  "vocadito": "vocadito-v1-corrected-f0",
+  "world-resynth": "world-resynth-v1-imposed-f0"
 }

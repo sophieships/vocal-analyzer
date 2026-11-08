@@ -19,6 +19,7 @@ ArchiveFormat = Literal[
     "synthetic_formants",
     "klattwerk_anchors",
     "pinned_http_files",
+    "world_resynth",
 ]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
@@ -40,6 +41,7 @@ VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
     "synthetic_formants",
     "klattwerk_anchors",
     "pinned_http_files",
+    "world_resynth",
 )
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 

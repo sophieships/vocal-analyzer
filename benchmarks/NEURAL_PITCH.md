@@ -22,6 +22,9 @@ installs on top of the `neural` extra; `uv.lock` pins the wheel by hash and the 
   disagree, or only one is voiced, are ambiguous and left out. The labels come from Praat, so
   fine error and voicing on takes favour the Praat baseline; octave error is the comparison they
   support.
+- `--world` adds the 56 `world-resynth` rows against their imposed F0, with tables pooled by
+  contour and by source; `--vocadito` adds the 40 Vocadito excerpts against their corrected F0,
+  with a table per excerpt ([PITCH_REFERENCES.md](PITCH_REFERENCES.md)).
 - `--segment ID:LABEL:START-END` lists every frame of a window (label, baseline, candidate) for a
   close reading, such as a glide. `--runs` (default 3) repeats each method for the wall-time
   columns, reported as seconds per second of audio.

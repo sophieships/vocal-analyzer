@@ -1,0 +1,20 @@
+{
+  "artifact_dir": "<artifact-dir>",
+  "baseline_version": "v1-world-imposed-f0",
+  "corridor": "off",
+  "environment": {
+    "machine": "<machine>",
+    "parselmouth_version": "0.4.7",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "python_version": "3.11.14"
+  },
+  "git": {
+    "branch": "validation/1378-world-f0-vocadito",
+    "dirty": false,
+    "sha": "ac298d27ba1f4ef9d27938300273106a10629e40",
+    "short_sha": "ac298d27b"
+  },
+  "subset": "all",
+  "suite": "world-resynth",
+  "timestamp": "2026-11-08T19:48:05.288600+00:00"
+}

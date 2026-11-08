@@ -8,6 +8,8 @@ from benchmarks.manifest_munson_dolquist import ARCHIVES as MUNSON_DOLQUIST_ARCH
 from benchmarks.manifest_public import ARCHIVES as PUBLIC_SEED_ARCHIVES
 from benchmarks.manifest_pvqd_pilot import ARCHIVES as PVQD_PILOT_ARCHIVES
 from benchmarks.manifest_sustained_vowel import ARCHIVES as SUSTAINED_VOWEL_ARCHIVES
+from benchmarks.manifest_vocadito import ARCHIVES as VOCADITO_ARCHIVES
+from benchmarks.manifest_world_resynth import ARCHIVES as WORLD_RESYNTH_ARCHIVES
 
 
 def render_license_matrix() -> str:
@@ -20,6 +22,8 @@ def render_license_matrix() -> str:
         ("klattwerk-anchors", KLATTWERK_ARCHIVES),
         ("pvqd-pilot", PVQD_PILOT_ARCHIVES),
         ("munson-dolquist", MUNSON_DOLQUIST_ARCHIVES),
+        ("world-resynth", WORLD_RESYNTH_ARCHIVES),
+        ("vocadito", VOCADITO_ARCHIVES),
     ):
         for key, spec in sorted(archives.items()):
             rows.append(

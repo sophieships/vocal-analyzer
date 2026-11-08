@@ -60,6 +60,14 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `pvqd-pilot`: all 296 PVQD v4 human-rated connected-speech files, downloaded on demand from
   Mendeley Data and verified by per-file SHA256 and size. Natural-speech acoustic coverage for
   voice quality, not perceptual or clinical validation.
+- `world-resynth`: 56 pitch rows generated on demand: seven free-licence `public-open` and
+  `sustained-vowel` recordings resynthesised with WORLD under eight authored F0 contours (flat,
+  glides, voicing gaps, note steps, vibrato). The imposed F0 is the reference. Generation needs
+  the benchmark-only `pitch-bench` group (`pyworld-prebuilt`).
+- `vocadito`: 40 unaccompanied singing excerpts (Zenodo 5578807, CC-BY-4.0, one pinned ZIP),
+  scored against the musician-corrected F0 CSVs. Both pitch suites record
+  `result.pitch_reference` per row with the PTDB-TUG frame metrics
+  ([benchmarks/PITCH_REFERENCES.md](benchmarks/PITCH_REFERENCES.md)).
 - `private-local`: local-only holdout suite loaded from `benchmarks/private_local/manifest.json`.
 
 ## Commands

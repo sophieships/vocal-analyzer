@@ -167,9 +167,13 @@ docs = [
     "mistune>=3.0",
     "PyYAML>=6.0",
 ]
-# Benchmark-only candidate pitch tracker for benchmarks/neural_pitch.py (#1279). It needs the
-# `neural` extra for onnxruntime; it is not part of any install the product uses.
-pitch-bench = ["swift-f0==0.3.0"]
+# Benchmark-only pitch tooling: the SwiftF0 candidate for benchmarks/neural_pitch.py (#1279), which
+# needs the `neural` extra for onnxruntime, and the WORLD vocoder for the world-resynth suite
+# (#1378; pyworld-prebuilt ships the MIT pyworld as wheels). No product install uses this group.
+pitch-bench = [
+    "pyworld-prebuilt==0.3.6.post1",
+    "swift-f0==0.3.0",
+]
 
 [tool.coverage.run]
 source = ["vocal_analyzer", "benchmarks"]

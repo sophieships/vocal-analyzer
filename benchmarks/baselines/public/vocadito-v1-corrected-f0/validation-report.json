@@ -1,0 +1,399 @@
+{
+  "baseline_drift": [],
+  "comparison_status": "compared",
+  "corpus_provenance": [
+    {
+      "archive_key": "vocadito",
+      "commercial_use": true,
+      "format": "zip",
+      "license_spdx": "CC-BY-4.0",
+      "note": "Vocadito 40 solo-singing excerpts with corrected F0 CSVs (Zenodo 5578807, 58 MB).",
+      "redistribution": "attribution",
+      "url": "https://zenodo.org/api/records/5578807/files/vocadito.zip/content"
+    }
+  ],
+  "counts": {
+    "comparison_failures": 0,
+    "comparison_info": 0,
+    "comparison_warnings": 0,
+    "result_rows": 40,
+    "run_failures": 0,
+    "summary_failure_count": 0,
+    "summary_info_count": 0,
+    "summary_warning_count": 0
+  },
+  "entry_validation_boundaries": [
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-01"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-02"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-03"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-04"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-05"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-06"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-07"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-08"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-09"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-10"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-11"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-12"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-13"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-14"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-15"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-16"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-17"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-18"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-19"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-20"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-21"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-22"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-23"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-24"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-25"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-26"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-27"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-28"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-29"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-30"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-31"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-32"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-33"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-34"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-35"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-36"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-37"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-38"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-39"
+    },
+    {
+      "boundary": "Musician-corrected pYIN F0 on consumer-device singing; acoustic pitch only.",
+      "entry_id": "vocadito-40"
+    }
+  ],
+  "evidence_tiers": {
+    "audio_info.duration_seconds": "descriptive only",
+    "audio_info.estimated_snr_db": "descriptive only",
+    "audio_info.num_channels": "descriptive only",
+    "audio_info.sample_rate": "descriptive only",
+    "f0_tilt_coherence.coherence": "descriptive only",
+    "f0_tilt_coherence.score": "descriptive only",
+    "formants.f1_median": "externally anchored",
+    "formants.f2_median": "externally anchored",
+    "formants.f3_median": "externally anchored",
+    "formants.f4_median": "continuity-tested",
+    "formants.formant_ceiling_hz": "continuity-tested",
+    "formants.formant_dispersion_hz": "continuity-tested",
+    "formants.num_voiced_frames": "descriptive only",
+    "formants.per_vowel.aggregate.f1_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f2_median": "continuity-tested",
+    "formants.per_vowel.aggregate.f3_median": "continuity-tested",
+    "formants.per_vowel.coverage": "descriptive only",
+    "formants.per_vowel.evidence.mean_stability": "descriptive only",
+    "formants.per_vowel.evidence.segment_count": "descriptive only",
+    "formants.per_vowel.evidence.vowel_class_count": "descriptive only",
+    "formants.per_vowel.formant_ceiling_hz": "descriptive only",
+    "formants.vtl_cm": "continuity-tested",
+    "formants.whole_recording.f1_median": "externally anchored",
+    "formants.whole_recording.f2_median": "externally anchored",
+    "formants.whole_recording.f3_median": "externally anchored",
+    "formants.whole_recording.f4_median": "continuity-tested",
+    "formants.whole_recording.formant_ceiling_hz": "continuity-tested",
+    "formants.whole_recording.formant_dispersion_hz": "continuity-tested",
+    "formants.whole_recording.num_voiced_frames": "descriptive only",
+    "formants.whole_recording.vtl_cm": "continuity-tested",
+    "harmonicity.mean_hnr_db": "continuity-tested",
+    "intensity.mean_db": "continuity-tested",
+    "pitch.effective_ceiling_hz": "descriptive only",
+    "pitch.effective_floor_hz": "descriptive only",
+    "pitch.iqr_hz": "descriptive only",
+    "pitch.max": "externally anchored",
+    "pitch.mean": "externally anchored",
+    "pitch.median": "externally anchored",
+    "pitch.min": "externally anchored",
+    "pitch.p25_hz": "descriptive only",
+    "pitch.p5_hz": "descriptive only",
+    "pitch.p75_hz": "descriptive only",
+    "pitch.p95_hz": "descriptive only",
+    "pitch.percentage_voiced": "continuity-tested",
+    "pitch.pitch_dynamism_quotient": "descriptive only",
+    "pitch.range": "continuity-tested",
+    "pitch.std_dev": "continuity-tested",
+    "pitch.std_dev_semitones": "continuity-tested",
+    "pitch_reference.effective_ceiling_hz": "descriptive only",
+    "pitch_reference.effective_floor_hz": "descriptive only",
+    "pitch_reference.gross_pitch_error_threshold": "descriptive only",
+    "pitch_reference.metrics.estimated_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.false_voiced_rate": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_abs_bias_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_bias_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_mae_hz": "descriptive only",
+    "pitch_reference.metrics.fine_pitch_rmse_hz": "descriptive only",
+    "pitch_reference.metrics.frame_count": "descriptive only",
+    "pitch_reference.metrics.gross_pitch_error_rate": "descriptive only",
+    "pitch_reference.metrics.missing_rate": "descriptive only",
+    "pitch_reference.metrics.mutually_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.octave_error_rate": "descriptive only",
+    "pitch_reference.metrics.reference_voiced_frames": "descriptive only",
+    "pitch_reference.metrics.vuv_agreement": "descriptive only",
+    "pitch_reference.time_step_s": "descriptive only",
+    "sibilants.center_of_gravity_hz": "continuity-tested",
+    "sibilants.kurtosis": "continuity-tested",
+    "sibilants.segment_count": "descriptive only",
+    "sibilants.skewness": "continuity-tested",
+    "sibilants.spread_hz": "continuity-tested",
+    "sibilants.total_duration_s": "descriptive only",
+    "speaker_similarity.score": "experimental",
+    "spectral_tilt": "descriptive only",
+    "voice_quality.alpha_ratio_db": "descriptive only",
+    "voice_quality.corrected_h1_h2_db": "continuity-tested",
+    "voice_quality.cpps_db": "continuity-tested",
+    "voice_quality.h1_a3_db": "continuity-tested",
+    "voice_quality.hammarberg_index_db": "descriptive only",
+    "voice_quality.jitter_local_percent": "externally anchored",
+    "voice_quality.raw_h1_h2_db": "continuity-tested",
+    "voice_quality.shimmer_local_percent": "externally anchored",
+    "voice_quality.spectral_slope_db_per_oct": "descriptive only",
+    "voice_quality_perception.breathiness": "externally validated perception",
+    "voice_quality_perception.roughness": "externally validated perception",
+    "voice_quality_perception.severity": "externally validated perception",
+    "voice_quality_perception.strain": "externally validated perception"
+  },
+  "expected_value_aggregate": {
+    "metric_count": 0,
+    "metrics": {},
+    "note": "Aggregate agreement statistics summarize expected-value benchmark rows only; they are not population accuracy, perception, or clinical validation.",
+    "row_count": 0
+  },
+  "expected_value_deviations": [],
+  "license_lane": "public-open",
+  "non_claims": [
+    "No perceptual-correlation or listener-outcome prediction claim.",
+    "No gender-classification claim.",
+    "No transfeminine outcome-validation claim.",
+    "No pathology, clinical diagnosis, screening, or treatment guidance claim.",
+    "No speaker-verification or identity-validation claim.",
+    "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
+  ],
+  "pitch_reference_aggregate": {
+    "estimated_voiced_frames": {
+      "max": 3034.0,
+      "mean": 1389.875,
+      "n": 40
+    },
+    "false_voiced_rate": {
+      "max": 0.635952,
+      "mean": 0.149945,
+      "n": 40
+    },
+    "fine_pitch_abs_bias_hz": {
+      "max": 0.556524,
+      "mean": 0.107549,
+      "n": 40
+    },
+    "fine_pitch_bias_hz": {
+      "max": 0.227344,
+      "mean": -0.079163,
+      "n": 40
+    },
+    "fine_pitch_mae_hz": {
+      "max": 1.535859,
+      "mean": 0.786903,
+      "n": 40
+    },
+    "fine_pitch_rmse_hz": {
+      "max": 3.876702,
+      "mean": 1.824571,
+      "n": 40
+    },
+    "frame_count": {
+      "max": 3871.0,
+      "mean": 2038.45,
+      "n": 40
+    },
+    "gross_pitch_error_rate": {
+      "max": 0.521619,
+      "mean": 0.015102,
+      "n": 40
+    },
+    "missing_rate": {
+      "max": 0.317979,
+      "mean": 0.038571,
+      "n": 40
+    },
+    "mutually_voiced_frames": {
+      "max": 2953.0,
+      "mean": 1294.75,
+      "n": 40
+    },
+    "octave_error_rate": {
+      "max": 0.484479,
+      "mean": 0.013551,
+      "n": 40
+    },
+    "reference_voiced_frames": {
+      "max": 2964.0,
+      "mean": 1348.85,
+      "n": 40
+    },
+    "vuv_agreement": {
+      "max": 0.97954,
+      "mean": 0.924674,
+      "n": 40
+    }
+  },
+  "run_dir": "benchmarks/.artifacts/runs/20261108T194826Z-ac298d27b",
+  "run_metadata": {
+    "artifact_dir": "<artifact-dir>",
+    "baseline_version": "v1-corrected-f0",
+    "corridor": "off",
+    "environment": {
+      "machine": "<machine>",
+      "parselmouth_version": "0.4.7",
+      "platform": "macOS-27.0.1-arm64-arm-64bit",
+      "python_version": "3.11.14"
+    },
+    "git": {
+      "branch": "validation/1378-world-f0-vocadito",
+      "dirty": false,
+      "sha": "ac298d27ba1f4ef9d27938300273106a10629e40",
+      "short_sha": "ac298d27b"
+    },
+    "subset": "all",
+    "suite": "vocadito",
+    "timestamp": "2026-11-08T19:48:26.473228+00:00"
+  },
+  "schema_version": "validation-report-v2",
+  "stressor_aggregate": {},
+  "suite": "vocadito",
+  "validation_boundary": "Acoustic benchmark evidence only. These reports do not claim perceptual, listener, gender-classification, pathology, diagnostic, clinical, or outcome validation.",
+  "validation_scope": {
+    "continuity_tested": "Blessed benchmark suites check that descriptive acoustic outputs and recording-condition warnings remain stable within documented tolerances.",
+    "descriptive_only": "Metrics describe acoustic properties in the analyzed recording; they are not validated perceptual, demographic, clinical, or outcome predictors.",
+    "experimental": "Speaker similarity is a user-enrolled acoustic cue and is not speaker verification.",
+    "externally_anchored": "Selected acoustic pitch, formant, and synthetic voice-quality checks compare analyzer output with explicit acoustic references or generated fixtures.",
+    "not_validated": [
+      "No perceptual-correlation or listener-outcome prediction claim.",
+      "No gender-classification claim.",
+      "No transfeminine outcome-validation claim.",
+      "No pathology, clinical diagnosis, screening, or treatment guidance claim.",
+      "No speaker-verification or identity-validation claim.",
+      "No accent, dialect, language, device, or population robustness claim beyond the tested rows."
+    ]
+  },
+  "voice_quality_aggregate": {},
+  "warning_expectation_summary": {}
+}
