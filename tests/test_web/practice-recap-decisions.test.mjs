@@ -35,9 +35,9 @@ test('finalization displays the ending segment feedback through the final write'
   const writer = c.clients.at(-1).options.take, update = writer.update.bind(writer), pending = deferred();
   writer.update = async patch => { if (patch.practice) await pending.promise; return update(patch); };
   await c.stop('held');
-  assert.equal(c.hooks.state.finishing, true); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), false); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'blind');
   pending.resolve(); await drain();
-  assert.equal(c.hooks.state.finishing, false); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), true); assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   await c.discard();
 });
 
@@ -56,9 +56,9 @@ test('Stop opens the recap after ten seconds of hung context storage and Save ca
     return timeout.call(this, callback, delay, ...args);
   });
   await c.stop('deadline-job');
-  assert.equal(c.hooks.state.finishing, true);
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), false);
   deadlines.forEach(callback => callback()); await drain();
-  assert.equal(c.hooks.state.finishing, false);
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), true);
   assert.match(c.hooks.ui.status.textContent, /10 seconds/);
   assert.equal(c.hooks.ui.saveBtn.disabled, false);
   hang = false;
@@ -79,10 +79,10 @@ for (const terminal of ['automatic-stop', 'error']) test(`${terminal} retains en
   if (terminal === 'automatic-stop') c.clients.at(-1).cb.onStopped('automatic-held', { message: 'Recording limit reached.', cause: 'failure' });
   else void c.clients.at(-1).cb.onError('Microphone disconnected.');
   await drain();
-  const display = c.hooks.ui.main.getAttribute('data-fb'), {running, finishing} = c.hooks.state;
+  const display = c.hooks.ui.main.getAttribute('data-fb'), kind = c.hooks.take().kind, shown = c.hooks.ui.main.hasAttribute('data-recap');
   assert.equal(c.hooks.ui.transportBtn.disabled, true);
   pending.resolve(); await drain();
-  assert.equal(display, 'blind'); assert.equal(running, false); assert.equal(finishing, true);
+  assert.equal(display, 'blind'); assert.equal(kind, 'recap'); assert.equal(shown, false);
   assert.equal(c.hooks.ui.main.getAttribute('data-fb'), 'guide');
   assert.equal(c.hooks.state.lastSummary.feedbackMode, 'blind');
   await c.discard();
@@ -219,8 +219,7 @@ test('a take log write that fails mid-take stops the take and keeps what was rec
   writer.append(new ArrayBuffer(96000));
   await new Promise(resolve => setTimeout(resolve, 600)); await drain();
   assert.deepEqual(interrupts, ['Error: QuotaExceededError']);
-  assert.equal(c.hooks.state.running, false);
-  assert.equal(c.hooks.state.lastSummary.heldJobId, 'held');
+  assert.deepEqual([c.hooks.take().kind, c.hooks.take().heldJobId], ['recap', 'held']);
   const shown = c.hooks.ui.noticeSlot.querySelector('.va-notice');
   assert.equal(shown.querySelector('.va-notice__title').textContent, 'The recording could not be written to browser storage. QuotaExceededError');
   assert.equal(c.window.document.activeElement, shown);

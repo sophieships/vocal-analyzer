@@ -70,7 +70,7 @@ export const RECAP_GOAL_CASES = {
     await guidedTake(ctx);
     await saveGoalInSettings(ctx, "Masculine reference");
     await ctx.navigate("practice");
-    const finishing = { finishing: ctx.state.finishing, requests: server.requests() };
+    const finishing = { finishing: ctx.hooks.take().kind === 'stopping', requests: server.requests() };
     ctx.client.cb.onStopped("job-1");
     await drain();
     const waiting = { ...planView(ctx), requests: server.requests() };

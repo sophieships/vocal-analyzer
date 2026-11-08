@@ -11,6 +11,7 @@ import { takeBands } from './goal-bands';
 import { registry } from './registry';
 import type { PracticeSurface } from './surface';
 import type { Exercise, PracticeState, PracticeUI } from './types';
+import { recapPending, takeBusy } from './take-machine';
 
 // The active stage's kind, or null in free practice. This is what a saved
 // record carries as stage_kind — machine-only, so a free-practice take
@@ -37,7 +38,7 @@ export function effectiveStageKind(state: PracticeState) {
 // pending: a rung click mid-take would re-arm the exercise under a live
 // stream, and one mid-recap made Save mark the never-practiced rung done.
 export function railLocked(state: PracticeState) {
-  return state.running || state.starting || state.finishing || !!state.lastSummary;
+  return takeBusy(state) || recapPending(state);
 }
 
 // Free practice HAS scoring (the target-band tallies run on every take) — what
@@ -50,7 +51,7 @@ export const LISTEN_FOR = "Where the sound sits, and whether it feels easy";
 export function updateExerciseInfo(surface: PracticeSurface) {
   const { state, ui } = surface;
   if (!ui.exerciseTitle) return;
-  var exercise = (state.running || state.starting || state.finishing) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
+  var exercise = takeBusy(state) && state.take ? state.takeDefinition : state.exercisesById[state.exercise] ?? null;
   ui.exerciseTitle.textContent = exercise ? exercise.title : "Free practice";
   ui.exerciseCopy.textContent = exercise
     ? (exercise.summary || "Follow the live gauge — it scores this exercise as you go.")
@@ -89,7 +90,7 @@ var SESSION_COMPLETE_COPY =
 // The stage the header and the sheet mark current: the active one, except once every stage is
 // done and no take runs, when none is.
 export function currentStageIndex(state: PracticeState, v: ReturnType<ReturnType<typeof SP.createSessionMachine>["view"]>) {
-  return v.complete && !(state.running || state.starting) ? -1 : v.activeIndex;
+  return v.complete && !takeBusy(state) ? -1 : v.activeIndex;
 }
 
 // The session header's Stepper and line (PRACTICE.md decision 12). Between takes it reads
@@ -103,7 +104,7 @@ export function renderSessionHeader(state: PracticeState, ui: PracticeUI, nowMs 
   var done = v.stages.map(function (s) { return s.status === "done"; });
   var doneCount = done.filter(Boolean).length;
   var stage = v.activeStage;
-  var taking = stage && (state.running || state.starting) ? stage : null;
+  var taking = stage && takeBusy(state) ? stage : null;
   var time = clock(L.takeElapsedS(state.voiceStartMs, nowMs)) ?? "0:00";
   var model = {
     stages: v.stages.map(function (s) { return s.title; }),

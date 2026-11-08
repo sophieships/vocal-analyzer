@@ -133,6 +133,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - A take that ends without Stop keeps its audio: the notice (a Warning for a hidden tab, an Error otherwise) has Review the take and Discard, and the gauge stays dimmed behind it. Review the take opens the recap. On phones the action bar holds the same two buttons in the tab bar's place, and the notice's own buttons are hidden.
   - A take with no voiced frame is discarded and ends in the Warning "No voice was heard in this take", with Back to exercises (quiet); the circle reads Try again. A take that ends without Stop before any voice ends the same way.
   - The take's player in the recovery notice waits for the recap work (P3); the notice keeps Download.
+  - One take ends once (#1414): Stop waits up to 120 s for the save, then the recap opens with "Final analysis did not finish. Check History before recording again." A save that finishes while that recap is open, or after a failure the status line reported, gives the recap its player and "Not saved yet." A take whose startup reaches a hidden tab, or whose page is left, ends as "Practice take cancelled." with no recap.
 - Shipped with the recap (#1084, part 3), rebuilt on the frames on 31 Oct 2026 (PR 4b): PRACTICE-SCREENS.md §Recap.
 - Shipped with the running extras (#1084, part 4):
   - The number's rate (decision 3) is set in the live gauge for both metrics. The feed still smooths pitch over 150 ms, so the number of a moving voice changes about three times a second.

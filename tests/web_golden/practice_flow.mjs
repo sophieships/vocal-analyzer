@@ -43,6 +43,7 @@ import { GOAL_CASES } from "./practice_flow_goal_cases.mjs";
 import { RUNNING_CASES } from "./practice_flow_running_cases.mjs";
 import { RUNTIME_CONSENT_CASES } from "./practice_flow_runtime_consent_cases.mjs";
 import { SESSION_CASES } from "./practice_flow_session_cases.mjs";
+import { TAKE_END_CASES } from "./practice_flow_take_end_cases.mjs";
 import { TAKE_FIGURES_CASES } from "./practice_flow_take_figures_cases.mjs";
 import { TARGET_CASES } from "./practice_flow_target_cases.mjs";
 import { VOICING_CASES } from "./practice_flow_voicing_cases.mjs";
@@ -56,6 +57,7 @@ const CASES = {
   ...RUNNING_CASES,
   ...RUNTIME_CONSENT_CASES,
   ...SESSION_CASES,
+  ...TAKE_END_CASES,
   ...TAKE_FIGURES_CASES,
   ...TARGET_CASES,
   ...VOICING_CASES,

@@ -59,7 +59,7 @@ export const RUNNING_CASES = {
     return {
       peekText, held, duringHold, afterRelease, onButton, buttonPeek,
       starts: ctx.client.starts.length, stops: ctx.client.stops,
-      circle: text(ctx.ui.transportBtn), running: ctx.state.running,
+      circle: text(ctx.ui.transportBtn), running: ctx.hooks.take().kind === 'running',
     };
   },
 

@@ -8,6 +8,7 @@ import { el } from '../shared/dom-helpers';
 import * as SP from '../session-plan-logic';
 import { registry } from './registry';
 import type { PracticeState, PracticeUI } from './types';
+import { takeBusy } from './take-machine';
 
 export interface LibraryLoaderHost {
   state: PracticeState;
@@ -33,7 +34,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   // that rebuilds the plan, so the stage the take ran on stays until Save or Discard; an
   // items-only reload runs under the recap (pitch-target.ts marks the recap's target changed).
   function held(keepPlan?: boolean) {
-    return keepPlan ? state.running || state.starting || state.finishing : host.railLocked();
+    return keepPlan ? takeBusy(state) : host.railLocked();
   }
 
   // `reload` refetches a list already loaded or in flight: the plan and cues

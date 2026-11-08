@@ -96,7 +96,8 @@ A take is written to this browser's storage as you record it: every live take in
 - **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
 - **Live analysis stopped: …** (installed app) The live analysis failed during the take. The take so far is kept: **Review the take** opens its recap, or **Discard** it. Under one second, nothing is kept. Press **Start** for the next take.
-- **Final analysis did not finish. Check History before recording again.** Open **Recordings**; the take may have been saved and be waiting there.
+- **Final analysis did not finish. Check History before recording again.** Saving the take took longer than 2 minutes, so the recap opened without it. If the save finishes while the recap is open, the recap plays the take and reads **Not saved yet.**; otherwise open **Recordings**, where the take may be waiting.
+- **Practice take cancelled.** You left Practice, or the tab went to the background, before the take started. Press **Start** again.
 - **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
 - **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
 

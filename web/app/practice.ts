@@ -10,8 +10,9 @@ import type { PracticeState, PracticeUI } from './practice/types';
 import { applyResonanceUnit, loadTarget, pitchReading, renderGoalBand, resonanceUnit, takeBands } from './practice/goal-bands';
 import type { PracticeSurface, TakeRun } from './practice/surface';
 import { createLiveReadouts, handlePacket, renderLive } from './practice/live-feed';
-import { finishSession, loadPracticeRecords } from './practice/take-finish';
-import { freezeTake, start } from './practice/take-start';
+import { loadPracticeRecords } from './practice/take-finish';
+import { freezeTake, seedRecap, seedRunning, start } from './practice/take-start';
+import { takeBusy, takeState, type TakeInterruption } from './practice/take-machine';
 import { clearSessionPanel, persistExposure, segmentAction, setStartLabel, showGauges, stop, syncTransport } from './practice/transport';
 import { updateBands } from './practice/live-gauges';
 import { buildGaugePanel, rebuildGauges, syncGaugePicker } from './practice/gauge-panel';
@@ -22,7 +23,6 @@ import { setPeek } from './practice/glance-peek';
 import { createTakeFigures } from './practice/take-figures';
 import { watchSavedAnalysis } from './practice/saved-analysis';
 import { createMicrophone } from './practice/microphone';
-import type { TakeInterruption } from './practice/interruptions';
 import { prefs as P } from './prefs';
 import { el } from './shared/dom-helpers';
 import { runtimeUsableWithoutAsking } from './runtime-consent';
@@ -37,11 +37,7 @@ const view = document.getElementById("practice-view")!;
 // ── state ──────────────────────────────────────────────────────────────────
 var state: PracticeState = {
   ready: false,
-  running: false,
-  starting: false,
-  cancelStartup: false,
-  finishing: false,
-  client: null,
+  liveTake: null,
   target: null,
   targetLoadFailed: false,
   targetLoaded: false,
@@ -62,10 +58,8 @@ var state: PracticeState = {
   resonanceTrace: [],
   takeTrace: [],
   live: null,
-  heldJobId: null,
   startMs: 0,
   voiceStartMs: 0,
-  stoppedAtMs: 0,
   levels: [],
   voicedS: 0,
   pitchScoredS: 0, // voiced pitch time after uncertain prior overrides are removed
@@ -234,26 +228,14 @@ window.addEventListener("hashchange", function () {
   // visible transport anywhere (the sticky bar lives inside this view).
   // Stop the take instead: the server finalizes the audio into a held job
   // and the recap renders into the hidden view, waiting for the user's
-  // return — nothing is silently discarded. A startup-phase leave CANCELS:
-  // the cancelStartup token is set before the stop so every terminal the
-  // teardown can reach — a stop/discard ack, the too-short error frame a
-  // zero-audio stop provokes, or the start-promise rejection — resets the
-  // startup with the cancel story instead of minting a recap or blaming a
-  // recording that never existed (nothing was practiced, so there is
-  // nothing to decide about; a started ack racing the stop is refused by
-  // onStarted's own token check).
-  if (state.client && (state.running || state.starting) && !state.finishing) {
-    if (state.running) {
-      stop(surface);
-    } else {
-      state.cancelStartup = true;
-      state.client.stop();
-    }
-  }
+  // return — nothing is silently discarded. A startup-phase leave cancels:
+  // whichever terminal the teardown reaches ends the startup with the cancel
+  // story, and a started ack racing the stop is refused (take-machine.ts).
+  state.liveTake?.machine.dispatch({ type: "leave", atMs: Date.now() });
   if (ui.transport) syncTransport(surface); // the Running header belongs to #practice
 });
 // Space starts a take and Esc stops it while #practice shows; during a take Space peeks in Glance.
-takeKeys({ active: () => isActive() && !!ui.transport, taking: () => state.running || state.starting,
+takeKeys({ active: () => isActive() && !!ui.transport, taking: () => takeBusy(state),
   start: () => start(surface), stop: () => stop(surface), peek: on => { if (ui.main) setPeek(ui.main, on); } });
 
 // Follow the saved gauge choice (preferences.layout.practice ring fields)
@@ -289,7 +271,10 @@ export const practiceTestHooks = {
   reloadExercisesAfterTake,
   loadExercises,
   syncTransport: () => syncTransport(surface),
-  finishSession: (interruption?: TakeInterruption) => finishSession(surface, interruption),
+  /** Ends a take Stopped at `stoppedAtMs` into its recap, as its save would; resolves once it shows. */
+  finishSession: (end: { stoppedAtMs?: number | null; heldJobId?: string | null; interruption?: TakeInterruption } = {}) => seedRecap(surface, end),
+  seedRunning: () => seedRunning(surface),
+  take: () => takeState(state),
   handlePacket: (packet: Contracts["RealtimePacket"]) => handlePacket(surface, packet),
   renderLive: () => renderLive(surface),
   applyFeedbackMode: applyFeedbackMode,

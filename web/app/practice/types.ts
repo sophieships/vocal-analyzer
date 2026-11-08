@@ -1,8 +1,8 @@
 import type { Contracts } from '../application/contracts';
 import type * as L from '../practice-logic';
-import type { RealtimeController } from '../realtime-client';
 import type * as SP from '../session-plan-logic';
 import type { TakeContext } from './take-context';
+import type { LiveTake } from './take-machine';
 import type { LiveGauge, LiveScale } from '../components/live-gauge';
 import type { BandReading } from '../components/status-pill';
 import type { transport } from '../components/transport';
@@ -15,7 +15,7 @@ export type Exercise = Contracts['ExerciseLibrary']['items'][number];
 export type Recap = {
   duration: number; summary: ReturnType<typeof L.summarize>;
   exerciseTitle: string | null; exerciseId: string | null; exerciseAdherence: number | null; exerciseReason: string | null;
-  recordId: string; heldJobId: string | null; targetLow: number | null; targetHigh: number | null;
+  recordId: string; targetLow: number | null; targetHigh: number | null;
   feedbackMode: string; stageKind: string | null; planId: string | null;
 };
 export type GaugeDefinition = {key: string; title: string; unit: string; round?: number; min: number; max: number;
@@ -41,8 +41,9 @@ export interface Gauge {
   renderIdle(armed: boolean): void;
 }
 export interface PracticeState {
-  ready: boolean; running: boolean; starting: boolean; cancelStartup: boolean; finishing: boolean;
-  client: RealtimeController | null;
+  ready: boolean;
+  /** The newest take: its machine and realtime client (take-machine.ts); null before the first. */
+  liveTake: LiveTake | null;
   target: L.Band | null; resonanceTarget: L.Band | null; targetLoadFailed: boolean; targetLoaded: boolean;
   take: TakeContext | null;
   takeDefinition: Exercise | null; takeResonanceTarget: L.Band | null; takeTargetLoadFailed: boolean;
@@ -53,9 +54,9 @@ export interface PracticeState {
   /** The whole take's scored pitch, one slot per packet with null for a gap, for the recap's lane. */
   takeTrace: Array<number | null>;
   live: {pitchView: L.FeedbackView; centerView: L.RollingView; dispView: L.RollingView; level: number} | null;
-  heldJobId: string | null; startMs: number;
+  startMs: number;
   /** When the first voiced frame of the take arrived; 0 before it. The transport clock counts from it. */
-  voiceStartMs: number; stoppedAtMs: number;
+  voiceStartMs: number;
   /** The take's input level (0–1) per frame, for the recap's Waveform. */
   levels: number[]; voicedS: number; pitchScoredS: number; inTargetS: number; audioS: number; clippedS: number;
   gaugeFields: string[]; gauges: Gauge[];

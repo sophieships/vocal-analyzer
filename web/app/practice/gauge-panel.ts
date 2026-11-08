@@ -14,6 +14,7 @@ import { makeGauge } from './live-gauges';
 import type { PracticeSurface } from './surface';
 import { buildTakeSettings, syncTakeSettings } from './take-settings';
 import type { PracticeState, PracticeUI } from './types';
+import { takeLive } from './take-machine';
 
 export function rebuildGauges(surface: PracticeSurface) {
   const { state, ui, gaugeDefs } = surface;
@@ -26,7 +27,7 @@ export function rebuildGauges(surface: PracticeSurface) {
   state.gauges.forEach(function (g) {
     ui.gaugesRow.appendChild(g.root);
     g.updateBand();
-    g.renderIdle(state.running);
+    g.renderIdle(takeLive(state));
   });
   renderBandLine(state);
   syncGaugePicker(state, ui);

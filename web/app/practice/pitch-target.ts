@@ -19,6 +19,7 @@ import { bandValue } from './band-line';
 import { registerPracticeModule, type PracticeHost } from './registry';
 import type { TakeContext } from './take-context';
 import type { Exercise, PracticeState } from './types';
+import { stoppedAtMs, takeLive } from './take-machine';
 
 type Override = NonNullable<Contracts['Preferences']['target_overrides']>[string];
 type Outcome =
@@ -84,7 +85,7 @@ function renderAside() {
     targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' cents · about ' + Math.round(value / spread) + '–' + Math.round(value * spread) + ' Hz';
   } else if (steps) targetLine.textContent = hz(value) + ' ±' + def.tolerance + ' Hz';
   anchorText.textContent = anchorSource(source, anchor);
-  resetBtn.hidden = source !== 'saved' || state.running;
+  resetBtn.hidden = source !== 'saved' || takeLive(state);
 }
 
 /** The goal band or the anchor moved after `ctx` froze them. */
@@ -260,7 +261,7 @@ registerPracticeModule({
     // A fresh list after the take shows whether its anchor still holds, e.g. after its source
     // recordings were deleted in another tab; onLibraryLoaded then cancels the pending step.
     void host.reloadExercises(true);
-    const durationS = ((state.stoppedAtMs || Date.now()) - state.startMs) / 1000;
+    const durationS = ((stoppedAtMs(state) ?? Date.now()) - state.startMs) / 1000;
     evidence.qualityFine = L.takeQuality({ durationS, voicedS: state.voicedS,
       clippingFraction: state.audioS > 0 ? state.clippedS / state.audioS : 0 }).kind === 'fine';
   },

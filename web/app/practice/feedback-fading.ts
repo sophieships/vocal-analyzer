@@ -10,6 +10,7 @@ import * as SP from '../session-plan-logic';
 import { el, setText } from '../shared/dom-helpers';
 import type { SegmentMachine } from './take-context';
 import type { PracticeState, PracticeUI } from './types';
+import { takeBusy } from './take-machine';
 
 export const FEEDBACK_CHOICES = [
   { value: "guide", label: "Guide" },
@@ -61,14 +62,15 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
   // Drive the fade from the effective mode: sets data-fb on the practice main
   // (CSS dims/hides the gauge zone and reveals the blind card) and syncs the
   // segmented control. Stats keep accruing — only the visuals change.
-  function forcedFeedback(): 'blind' | 'guide' | null {
-    const feedback = (state.running || state.starting || state.finishing) && state.take && host.machine()?.current().feedback;
+  // `ending`: the take is being finished into its recap, which keeps the segment's display.
+  function forcedFeedback(ending = false): 'blind' | 'guide' | null {
+    const feedback = (ending || takeBusy(state)) && state.take && host.machine()?.current().feedback;
     return feedback === 'hidden' ? 'blind' : feedback === 'shown' ? 'guide' : null;
   }
 
   function applyFeedbackMode() {
     if (!ui.main || !SP) return;
-    var effective = state.finishing && host.endingFeedback()
+    var effective = host.endingFeedback()
       || SP.resolveFeedbackMode(state.feedbackMode, host.stageKind(), forcedFeedback());
     ui.main.setAttribute("data-fb", effective);
     var forced = forcedFeedback() !== null || SP.stageForcesBlind(host.stageKind());
@@ -104,8 +106,8 @@ export function createFeedbackFading(host: FeedbackFadingHost) {
     state.feedbackMode = mode;
     // A change during startup (the microphone prompt) applies to the take from its first frame.
     const machine = host.machine();
-    if (machine && (state.starting || state.running)) {
-      machine.setFeedback(SP.resolveFeedbackMode(mode, host.stageKind()), state.client?.captureClock.now() ?? 0);
+    if (machine && takeBusy(state)) {
+      machine.setFeedback(SP.resolveFeedbackMode(mode, host.stageKind()), state.liveTake?.client.captureClock.now() ?? 0);
       host.persistExposure();
     }
     applyFeedbackMode();
