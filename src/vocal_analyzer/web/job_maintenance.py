@@ -1,4 +1,5 @@
-"""Durable-job upkeep: the stale-job watchdog, startup reconcile and errored-job retention."""
+"""Durable-job upkeep: the stale-job watchdog, startup reconcile, owed re-run replacements and
+errored-job retention."""
 
 from __future__ import annotations
 
@@ -10,9 +11,11 @@ from datetime import UTC, datetime, timedelta
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
+from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.errors import CODE_JOB_NOT_COMPLETE
 from vocal_analyzer.web.practice_records import load_practice_records
+from vocal_analyzer.web.rerun_completion import replace_rerun_source
 
 logger = logging.getLogger(__name__)
 
@@ -189,6 +192,23 @@ def reconcile_abandoned_jobs() -> None:
             )
         except (RuntimeError, JobSchemaError):
             logger.exception("Reconcile: failed to flip abandoned job %s to error.", row.id)
+
+
+def finish_rerun_replacements(store: JobStore) -> None:
+    """Finish each replacement a stopped server left owed: a done re-run whose source session
+    is still saved replaces it now (ADR 0004).
+
+    The worker replaces the source right after the re-run's ``done`` write, so a crash between
+    the two, or a failure inside the replacement, leaves both sessions. This runs the same
+    ``replace_rerun_source``; once it has run, the query finds nothing.
+    """
+    try:
+        owed = store.reruns_with_saved_source()
+    except sqlite3.Error:
+        logger.exception("Failed to read the re-runs that still owe their replacement.")
+        return
+    for job_id in owed:
+        replace_rerun_source(store, job_id)
 
 
 def date_reruns_by_their_takes() -> None:
