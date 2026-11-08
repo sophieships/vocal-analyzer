@@ -25,3 +25,4 @@
 | `gold-standard` | `synthetic_formants` | `MIT` | true | `free` |
 | `klattwerk-anchors` | `klattwerk_anchors` | `MIT` | true | `free` |
 | `pvqd-pilot` | `pvqd_v4` | `CC-BY-4.0` | true | `attribution` |
+| `munson-dolquist` | `munson_dolquist_osf` | `CC-BY-4.0` | true | `attribution` |

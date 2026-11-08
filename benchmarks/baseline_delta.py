@@ -184,6 +184,7 @@ def _infer_suite_name(baseline_name: str) -> str:
         "public-open",
         "gold-standard",
         "pvqd-pilot",
+        "munson-dolquist",
     ):
         if baseline_name.startswith(suite + "-"):
             return suite
