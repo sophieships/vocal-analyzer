@@ -53,6 +53,10 @@ logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=resolve_analysis_workers())
 _event_bus = JobEventBus()
 _job_store: JobStore | None = None
+# The (job id, attempt) pairs this process has handed to the executor and whose
+# worker has not returned. A queued row outside it has no worker coming, so the
+# watchdog may error it; a restart starts empty and reconcile errors those rows.
+_submitted_attempts: set[tuple[str, int]] = set()
 
 
 def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
@@ -233,6 +237,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
     job = _get_job_store().submit(job_id)
     if job is None:
         return
+    _submitted_attempts.add((job_id, job.attempt))
     try:
         _executor.submit(
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
@@ -241,6 +246,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
             edited_transcript=plan.edited_transcript, edited_taken_at=plan.edited_taken_at,
         )
     except Exception as exc:
+        _submitted_attempts.discard((job_id, job.attempt))
         _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
         raise
 
@@ -442,3 +448,5 @@ def _run_analysis(
     except Exception as e:
         logger.exception("Web analysis failed for job %s.", job_id)
         _mark_job_terminal(job_id, attempt=attempt, status="error", error=f"Analysis failed: {e}")
+    finally:
+        _submitted_attempts.discard((job_id, attempt))

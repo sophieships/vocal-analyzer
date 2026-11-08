@@ -11,9 +11,130 @@ import pytest
 
 from tests.helpers.web_api import _corrupt_job_result, _seed_job
 from vocal_analyzer.web import analysis_runtime, job_maintenance
+from vocal_analyzer.web.dto.analysis_settings import AnalysisSettings
+
+STALE_AT = 0.0
+NOW = 10_000.0
 
 
-def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
+def _seed_running(job_id: str, *, attempt: int) -> str:
+    """Seed an ``analyzing`` job at ``attempt`` whose last progress write was at STALE_AT."""
+    _seed_job(job_id, status="analyzing", last_heartbeat=STALE_AT)
+    store = analysis_runtime._get_job_store()
+    seeded = store.get(job_id)
+    assert seeded is not None
+    store.update(job_id, attempt=attempt, updated_at=seeded.updated_at)
+    return seeded.updated_at
+
+
+def test_watchdog_leaves_a_queued_job_a_worker_holds(client, monkeypatch):
+    """A job waiting behind busy workers is not stalled: it has not started yet."""
+    _seed_job("waiting", status="queued", last_heartbeat=STALE_AT)
+    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", {("waiting", 0)})
+
+    job_maintenance.watchdog_check(now=NOW)
+
+    job = analysis_runtime._get_job_store().get("waiting")
+    assert job is not None
+    assert job.status == "queued"
+    assert job.attempt == 0
+
+
+def test_watchdog_errors_a_queued_job_whose_attempt_no_worker_holds(client, monkeypatch):
+    """Only the attempt handed to the executor counts; an older attempt's entry does not."""
+    _seed_job("stranded", status="queued", last_heartbeat=STALE_AT)
+    store = analysis_runtime._get_job_store()
+    seeded = store.get("stranded")
+    assert seeded is not None
+    store.update("stranded", attempt=3, updated_at=seeded.updated_at)
+    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", {("stranded", 2)})
+
+    job_maintenance.watchdog_check(now=NOW)
+
+    job = store.get("stranded")
+    assert job is not None
+    assert job.status == "error"
+    assert job.error is not None
+    assert job.error["code"] == "job_not_complete"
+
+
+def test_watchdog_leaves_a_job_that_wrote_progress_between_scan_and_flip(client, monkeypatch):
+    """A heartbeat keeps the status and the attempt, so only ``updated_at`` shows it."""
+    _seed_running("beating", attempt=1)
+    store = analysis_runtime._get_job_store()
+    original_list_active = store.list_active
+
+    def list_then_heartbeat(**kwargs):
+        rows = original_list_active(**kwargs)
+        analysis_runtime._update_job(
+            "beating", attempt=1, status="analyzing", progress="Analyzing pitch..."
+        )
+        return rows
+
+    monkeypatch.setattr(store, "list_active", list_then_heartbeat)
+
+    job_maintenance.watchdog_check(now=NOW)
+
+    job = store.get("beating")
+    assert job is not None
+    assert job.status == "analyzing"
+    assert job.attempt == 1
+
+
+def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, monkeypatch):
+    """A retry that lands between scan and flip with the same ``updated_at`` keeps running."""
+    scanned_updated_at = _seed_running("retried", attempt=1)
+    store = analysis_runtime._get_job_store()
+    original_list_active = store.list_active
+
+    def list_then_retry(**kwargs):
+        rows = original_list_active(**kwargs)
+        store.update("retried", attempt=2, updated_at=scanned_updated_at)
+        return rows
+
+    monkeypatch.setattr(store, "list_active", list_then_retry)
+
+    job_maintenance.watchdog_check(now=NOW)
+
+    job = store.get("retried")
+    assert job is not None
+    assert job.status == "analyzing"
+    assert job.attempt == 2
+
+
+def test_a_submitted_job_waits_queued_until_its_worker_ends(client, monkeypatch):
+    """Submit hands the attempt to the executor, so the watchdog leaves the waiting row
+    alone; once the worker returns without moving it, the row is stranded and errored."""
+    _seed_job("handed", status="held", last_heartbeat=STALE_AT)
+    monkeypatch.setattr(analysis_runtime, "_submitted_attempts", set())
+    handed: list[tuple] = []
+    monkeypatch.setattr(analysis_runtime._executor, "submit", lambda *a, **k: handed.append((a, k)))
+    store = analysis_runtime._get_job_store()
+    plan = analysis_runtime._plan_analysis(AnalysisSettings())
+
+    analysis_runtime._submit_analysis("handed", Path("voice.wav"), plan)
+    # A far-future sweep: the submit time is long past the timeout.
+    later = datetime(2100, 1, 1, tzinfo=UTC).timestamp()
+    job_maintenance.watchdog_check(now=later)
+
+    waiting = store.get("handed")
+    assert waiting is not None
+    assert (waiting.status, waiting.attempt) == ("queued", 1)
+
+    # The worker ends without a progress write (its first write was refused).
+    monkeypatch.setattr(analysis_runtime, "_update_job", lambda *a, **k: False)
+    (func, *args), kwargs = handed[0]
+    func(*args, **kwargs)
+    job_maintenance.watchdog_check(now=later)
+
+    stranded = store.get("handed")
+    assert stranded is not None
+    assert stranded.status == "error"
+
+
+def test_watchdog_skips_corrupt_jobs_and_errors_a_stranded_queued_job(client):
+    """A queued job that no worker holds (its submit raised after the move to queued)
+    is errored once stale, and a corrupt blob elsewhere does not stop the sweep."""
     now = datetime(2026, 6, 2, 12, tzinfo=UTC).timestamp()
     _seed_job("broken", status="done", result={"analysis": {}}, last_heartbeat=now)
     _corrupt_job_result("broken")
@@ -28,6 +149,8 @@ def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
     stuck = analysis_runtime._get_job_store().get("stuck")
     assert stuck is not None
     assert stuck.status == "error"
+    assert stuck.error is not None
+    assert stuck.error["code"] == "job_not_complete"
 
 
 def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):

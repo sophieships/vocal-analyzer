@@ -40,7 +40,8 @@ def test_expired_worker_cannot_replace_retry(tmp_path, monkeypatch, late_error, 
     with ThreadPoolExecutor(max_workers=1) as executor:
         old = executor.submit(old_worker)
         assert paused.wait(10)
-        job_maintenance.flip_stale_job_to_error("race", from_status="queued")
+        (scanned,) = store.list_active()
+        job_maintenance.flip_stale_job_to_error(scanned)
         if restart:
             store = JobStore(tmp_path)
             monkeypatch.setattr(runtime, "_job_store", store)
