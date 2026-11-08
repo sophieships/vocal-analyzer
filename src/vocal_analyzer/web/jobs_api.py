@@ -392,9 +392,9 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 #: Keys a job's ``input`` carries beside its analysis settings: the practice
 #: record a take belongs to, and for a rerun the original session, its input
 #: hash and whether it analyses Whisper's words or the edited ones, which a
-#: retried rerun keeps (ADR 0004).
+#: retried rerun keeps (ADR 0004), and when it took the edited words.
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
-    {"record_id", "rerun_of", "input_sha256", "transcript_source"}
+    {"record_id", "rerun_of", "input_sha256", "transcript_source", "transcript_taken_at"}
 )
 
 
@@ -459,13 +459,15 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             plan = replace(
                 plan, rerun_of=job.input["rerun_of"], input_sha256=job.input["input_sha256"]
             )
+        retried_input = job.input
         if job.input.get("transcript_source") == "edited":
-            # The source session keeps its edited transcript until a rerun completes.
+            # The source session keeps its edited transcript until a rerun completes, and
+            # the retry takes its words again now.
             plan = replace(
                 plan,
                 edited_transcript=transcript_api.rerun_transcript_edit(job.input["rerun_of"]),
-                edited_taken_at=utc_now(),
             )
+            retried_input = {**job.input, "transcript_taken_at": utc_now()}
     except (TypeError, ValueError, ValidationError) as exc:
         logger.exception("Job %s carries unusable analysis settings.", job_id)
         raise RaisedApiError(
@@ -488,6 +490,7 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
         phase="queued",
         message="Queued for analysis",
         error=None,
+        input=retried_input,
     )
     if transitioned is None:
         current = analysis_runtime._get_job_store().get(job_id)
