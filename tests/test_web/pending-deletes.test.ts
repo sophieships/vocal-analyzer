@@ -98,6 +98,17 @@ test('Undo cancels the delete and restores the row', async () => {
   assert.equal(pending.isPending('session:s1'), false);
 });
 
+test('Undo tells the delete it was undone after restoring it, and a failed commit does not', async () => {
+  const { clock, pending, bar } = await page();
+  const events: string[] = [];
+  pending.defer(item('s1', events, { undone: () => { events.push('undone s1'); } }));
+  (bar().querySelector('button') as HTMLButtonElement).click();
+  pending.defer(item('s2', events, { undone: () => { events.push('undone s2'); },
+    commit: async () => { events.push('commit s2'); throw new Error('500'); } }));
+  await clock.advance(8000);
+  assert.deepEqual(events, ['hide s1', 'restore s1', 'undone s1', 'hide s2', 'commit s2', 'restore s2', 'failed s2: 500']);
+});
+
 test('pagehide sends pending deletes at once', async () => {
   const { dom, clock, pending, bar } = await page();
   const events: string[] = [];
