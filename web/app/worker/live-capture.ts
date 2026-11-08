@@ -71,6 +71,9 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
       let state: 'starting' | 'running' | 'finalizing' | 'closed' = 'starting';
       let chunks: ArrayBuffer[] = [];
       let sampleCount = 0;
+      // Set by `discard`. A save in progress then reports nothing; a plain `close` still lets it
+      // report its job id or hand the take back.
+      let discarded = false;
       // A write failure after Stop is not reported: the take in memory is being saved, and a
       // failed save hands it back for download.
       const log = !finalize?.record_id ? options.takes?.begin({ sampleRate, maxSamples, settings: resolvedSettings, label: finalize?.label ?? null }, error => {
@@ -145,10 +148,10 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
         const file = recordingFile(chunks, sampleCount, sampleRate, 'realtime-session.wav');
         chunks = [];
         void options.finalize(file, resolvedSettings, finalize?.mode ?? 'analyze', finalize?.label, finalize?.record_id)
-          .then(result => { endLog(false); if (state !== 'closed') { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
+          .then(result => { endLog(false); if (!discarded) { state = 'closed'; onEvent({ type: 'stopped', jobId: result.job_id }); } })
           .catch(error => {
             endLog(true);
-            if (state === 'closed') return;
+            if (discarded) return;
             state = 'closed';
             const cause = errorInfo(error);
             onEvent({ type: 'error', recording: file, error: { code: cause.code,
@@ -236,7 +239,7 @@ export function createBrowserLiveRuntime(options: BrowserLiveOptions) {
           if (state !== 'running') { fail(new ApplicationError('CANCELLED', 'Recording cancelled before live analysis was ready.')); return; }
           save();
         },
-        discard() { if (state !== 'closed') { endLog(false); close(); onEvent({ type: 'discarded' }); } },
+        discard() { if (state !== 'closed') { discarded = true; endLog(false); close(); onEvent({ type: 'discarded' }); } },
         close,
       };
     },
