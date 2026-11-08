@@ -2,33 +2,42 @@
  * Audio playback controller using HTMLAudioElement.
  *
  * Provides play/pause, seeking, speed control, and current-time queries
- * for synchronising the timeline cursor.
+ * for synchronising the timeline cursor. Whether it plays is the element's own
+ * `paused`, and its `play` and `pause` events drive the frame loop and
+ * onPlayingChange, so a pause from the OS media keys or a device change shows.
  */
 
 export class AudioController {
   private _audio: HTMLAudioElement;
-  private _playing: boolean;
   private _speed: number;
   private _duration: number;
   private _onTimeUpdate: ((time: number) => void) | null;
   private _onEnded: (() => void) | null;
+  private _onPlayingChange: ((playing: boolean) => void) | null;
   private _rafId: number | null;
   constructor() {
     this._audio = new Audio();
     this._audio.crossOrigin = 'anonymous';
-    this._playing = false;
     this._speed = 1.0;
     this._duration = 0;
     this._onTimeUpdate = null;
     this._onEnded = null;
+    this._onPlayingChange = null;
     this._rafId = null;
 
     this._audio.addEventListener('loadedmetadata', () => {
       this._duration = this._audio.duration;
     });
 
+    this._audio.addEventListener('play', () => {
+      this._startAnimationLoop();
+      this._onPlayingChange?.(true);
+    });
+    this._audio.addEventListener('pause', () => {
+      this._stopAnimationLoop();
+      this._onPlayingChange?.(false);
+    });
     this._audio.addEventListener('ended', () => {
-      this._playing = false;
       this._stopAnimationLoop();
       if (this._onEnded) this._onEnded();
     });
@@ -104,28 +113,21 @@ export class AudioController {
 
   get duration() { return this._duration; }
   get currentTime() { return this._audio.currentTime; }
-  get playing() { return this._playing; }
+  get playing() { return !this._audio.paused; }
   get speed() { return this._speed; }
 
+  /** Rejects as the element's play() does: an AbortError when a pause interrupted it. */
   async play() {
     await this._audio.play();
-    this._playing = true;
-    this._startAnimationLoop();
   }
 
   pause() {
     this._audio.pause();
-    this._playing = false;
-    this._stopAnimationLoop();
   }
 
   async toggle() {
-    if (this._playing) {
-      this.pause();
-      return false;
-    }
-    await this.play();
-    return true;
+    if (this._audio.paused) await this.play();
+    else this.pause();
   }
 
   seek(time: number) {
@@ -148,10 +150,13 @@ export class AudioController {
 
   onTimeUpdate(fn: (time: number) => void) { this._onTimeUpdate = fn; }
   onEnded(fn: () => void) { this._onEnded = fn; }
+  /** Called from the element's `play` and `pause` events, whoever started or stopped it. */
+  onPlayingChange(fn: (playing: boolean) => void) { this._onPlayingChange = fn; }
 
   _startAnimationLoop() {
+    this._stopAnimationLoop();
     const loop = () => {
-      if (!this._playing) return;
+      if (this._audio.paused) return;
       if (this._onTimeUpdate) this._onTimeUpdate(this._audio.currentTime);
       this._rafId = requestAnimationFrame(loop);
     };

@@ -18,6 +18,8 @@ import { fileURLToPath } from "node:url";
 
 import { JSDOM, VirtualConsole } from "jsdom";
 
+import { installMediaStubs } from "./media-stubs.mjs";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, "..", "..");
 
@@ -36,7 +38,15 @@ const dom = new JSDOM(
   },
 );
 const { window } = dom;
-window.requestAnimationFrame = (cb) => { cb(0); return 0; };
+// A frame runs at once, so paints land in order; one asked for from inside a frame (a playing
+// take's frame loop) runs 16 ms later, or the loop would never return.
+let inFrame = false;
+window.requestAnimationFrame = (cb) => {
+  if (inFrame) return window.setTimeout(() => cb(16), 16);
+  inFrame = true;
+  try { cb(0); } finally { inFrame = false; }
+  return 0;
+};
 // Every canvas call and style assignment, in order, so a test can read what was painted.
 const canvasCalls = [];
 window.HTMLCanvasElement.prototype.getContext = function () {
@@ -50,8 +60,8 @@ window.HTMLCanvasElement.prototype.getBoundingClientRect = function () {
 };
 // jsdom leaves HTMLMediaElement play/pause/load unimplemented. Stub them so playback calls are
 // deterministic and don't trip the error guard; every Audio the view makes is kept in `made`.
-window.HTMLMediaElement.prototype.play = function () { this.plays = (this.plays || 0) + 1; return Promise.resolve(); };
-window.HTMLMediaElement.prototype.pause = function () {};
+const media = installMediaStubs(window);
+const plays = (audio) => media.played.filter((element) => element === audio).length;
 window.HTMLMediaElement.prototype.load = function () {};
 const made = [];
 function Audio() {
@@ -152,7 +162,7 @@ made[1].currentTime = 15.5;
 hear[0].click();
 await flush();
 assert.strictEqual(made[0].currentTime, 15, "Jun 24 seeks to Jul 4's place (half way)");
-assert.strictEqual(made[0].plays, 1, "switching from a playing take resumes on the other");
+assert.strictEqual(plays(made[0]), 1, "switching from a playing take resumes on the other");
 assert.strictEqual(section.querySelector(".va-player__total").textContent, "0:30");
 play.click();
 await flush();
@@ -160,7 +170,7 @@ made[0].currentTime = 7.5;
 hear[1].click();
 await flush();
 assert.strictEqual(made[1].currentTime, 7.75, "Jul 4 seeks to Jun 24's place (a quarter)");
-assert.strictEqual(made[1].plays, 1, "switching from a paused take does not start playback");
+assert.strictEqual(plays(made[1]), 1, "switching from a paused take does not start playback");
 
 // The overlay draws both takes in each lane's hue: the older (Jun 24) at the
 // --chart-older-take-alpha of .45, the newer solid (the dark tokens: no stylesheet here).

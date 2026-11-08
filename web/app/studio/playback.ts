@@ -38,7 +38,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     clock: seconds => clock(seconds) ?? '0:00',
     keyTime: seekTimeFromKey,
     onToggle() {
-      audio.toggle().then(setPlaying, failed);
+      audio.toggle().catch(failed);
     },
     onSpeed() { transport.setSpeed(audio.cycleSpeed()); },
     onSeek: seekTo,
@@ -60,12 +60,14 @@ export function createPlayback(hosts: PlaybackHosts) {
     transport.setPlaying(playing);
     transcript.setPlaying(playing);
   }
+  // A play() that a pause interrupted rejects with AbortError; the pause already showed.
   function failed(err: unknown) {
+    if (err instanceof DOMException && err.name === 'AbortError') return;
     setPlaying(false);
     hosts.problem('Couldn\'t play the recording', errorMessage(err));
   }
   function play() {
-    if (!audio.playing) audio.play().then(() => setPlaying(true), failed);
+    if (!audio.playing) audio.play().catch(failed);
   }
   /** A seek the person made: the loop moves to the row there and the transcript follows again. */
   function seekTo(time: number) {
@@ -82,6 +84,7 @@ export function createPlayback(hosts: PlaybackHosts) {
     transcript.update(time);
     syncTime();
   });
+  audio.onPlayingChange(setPlaying);
   audio.onEnded(() => {
     if (loop.ended()) {
       audio.play().catch(failed);

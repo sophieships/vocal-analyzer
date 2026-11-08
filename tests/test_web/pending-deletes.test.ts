@@ -246,6 +246,33 @@ test('rows stay pending until their own delete has been sent', async () => {
   assert.equal(pending.isPending('session:s1'), false);
 });
 
+test('a confirmed delete is sent at once with no bar, and its row stays pending until it settles', async () => {
+  const { clock, pending, bar } = await page();
+  const events: string[] = [];
+  let release!: () => void;
+  const sent = pending.send(item('s1', events, { commit: () => { events.push('commit s1'); return new Promise<void>(r => { release = r; }); } }));
+  assert.deepEqual(events, ['hide s1', 'commit s1']);
+  assert.equal(bar().hidden, true);
+  assert.equal(clock.waiting(), 0);
+  assert.equal(pending.isPending('session:s1'), true);
+  release();
+  await sent;
+  assert.equal(pending.isPending('session:s1'), false);
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'committed s1']);
+});
+
+test('a confirmed delete that fails restores its row with its error', async () => {
+  const { pending } = await page();
+  const events: string[] = [];
+  const restoredWhilePending: boolean[] = [];
+  await pending.send(item('s1', events, {
+    commit: async () => { events.push('commit s1'); throw new Error('500'); },
+    restore: () => { events.push('restore s1'); restoredWhilePending.push(pending.isPending('session:s1')); },
+  }));
+  assert.deepEqual(events, ['hide s1', 'commit s1', 'restore s1', 'failed s1: 500']);
+  assert.deepEqual(restoredWhilePending, [false], 'a refresh the restore starts lists the row again');
+});
+
 test('an in-row delete hands its list the bar, which stands in the row and leaves the page foot', async () => {
   const { doc, clock, pending, bar } = await page();
   const events: string[] = [];

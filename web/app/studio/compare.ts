@@ -198,13 +198,13 @@ function hear(key: TakeKey) {
 function togglePlay() {
   const current = state;
   if (!current) return;
-  current.audios[current.active].toggle().then(playing => { if (state === current) current.transport.setPlaying(playing); },
-    () => { if (state === current) current.transport.setPlaying(false); });
+  current.audios[current.active].toggle().catch(() => { if (state === current) current.transport.setPlaying(false); });
 }
 
 function audioFor(model: CompareModel, key: TakeKey) {
   const audio = new AudioController();
   audio.onTimeUpdate(() => { if (state?.active === key) syncTransport(); });
+  audio.onPlayingChange(playing => { if (state?.active === key) state.transport.setPlaying(playing); });
   audio.onEnded(() => { if (state?.active === key) state.transport.setPlaying(false); });
   const url = model[key].hasAudio ? model[key].audioUrl : undefined;
   if (url) {
