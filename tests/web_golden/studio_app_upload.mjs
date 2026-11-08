@@ -8,7 +8,7 @@ import assert from "node:assert";
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { RESULT } from "./studio_app_fixture.mjs";
-import { FakeServer, TWO, boot, drain, erroredRow, runCase } from "./studio_app_harness.mjs";
+import { FakeServer, TWO, boot, drain, erroredRow, openSessions, runCase } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
 
@@ -93,8 +93,35 @@ async function uploadSeveralFiles() {
   assert.strictEqual(doc.getElementById("reading-name").textContent, "solo");
 }
 
+// Answers POST /jobs with job-1, job-2, … in the order the uploads arrive.
+function numberedJobs(server) {
+  let jobs = 0;
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: `job-${++jobs}` });
+    return undefined;
+  });
+}
+
+// Dropping several files on Studio while a reading is open uploads them as rows
+// and leaves the reading open at its own address (#1405, hazard 14).
+async function uploadKeepsOpenReading() {
+  const server = new FakeServer(TWO);
+  numberedJobs(server);
+  const { window, doc } = await boot(server, {}, "recordings/s1");
+  await drain();
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+
+  dropFiles(window, ["a.wav", "b.wav"]);
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2);
+  assert.deepStrictEqual(jobRowNames(doc), ["a", "b"]);
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the reading's address stays");
+  assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading stays on screen");
+}
+
 const CASES = {
   "upload-several-files": uploadSeveralFiles,
+  "upload-keeps-open-reading": uploadKeepsOpenReading,
 };
 
 runCase(CASES, process.argv[2]);
