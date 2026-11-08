@@ -14,7 +14,7 @@ import parselmouth
 import pytest
 
 from benchmarks.models import ArchiveSpec
-from benchmarks.validation import egg_f0, svd, svd_reference
+from benchmarks.validation import csl, egg_f0, svd, svd_reference
 
 RATE = 50_000
 
@@ -29,7 +29,7 @@ def csl_bytes(samples: np.ndarray, rate: int = 50_000) -> bytes:
 
 
 def test_read_csl_returns_the_samples_and_rate() -> None:
-    samples, rate = svd.read_csl(csl_bytes(np.array([1, -2, 32767])))
+    samples, rate = csl.read_csl(csl_bytes(np.array([1, -2, 32767])))
 
     assert rate == 50_000
     assert samples.tolist() == [1, -2, 32767]
@@ -37,7 +37,7 @@ def test_read_csl_returns_the_samples_and_rate() -> None:
 
 def test_read_csl_rejects_other_containers() -> None:
     with pytest.raises(ValueError, match="FORMDS16"):
-        svd.read_csl(b"RIFF\x00\x00\x00\x00WAVE")
+        csl.read_csl(b"RIFF\x00\x00\x00\x00WAVE")
 
 
 def test_age_band_counts_completed_years() -> None:

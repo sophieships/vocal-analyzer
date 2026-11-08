@@ -4,7 +4,8 @@ The Zenodo record ships each condition as one ZIP; ``healthy.zip`` (6.0 GB) hold
 the normal-labelled sessions. Selected members are read with HTTP range requests
 against the ZIP's central directory, so only the chosen ``.nsp`` speech files and
 their ``-egg.egg`` partners reach the cache. Both are Kay CSL ``FORMDS16`` files at
-50 kHz; the EGG reference is derived at that rate before the speech is resampled.
+50 kHz, read by ``csl``; the EGG reference is derived at that rate before the speech is
+resampled.
 
 The committed session list carries session id, sex and age band; birth dates,
 recording dates and every health field stay out. The selected members' names, CRC-32
@@ -20,7 +21,6 @@ import hashlib
 import http.client
 import io
 import json
-import struct
 import time
 import urllib.error
 import urllib.request
@@ -31,11 +31,9 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-import parselmouth
-
 from benchmarks.download_io import _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry
+from benchmarks.validation import csl
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
 
 ZENODO_RECORD = "16874898"
@@ -134,35 +132,6 @@ class RangeReader(io.RawIOBase):
 def open_remote_zip(url: str = HEALTHY_ZIP_URL, size: int = HEALTHY_ZIP_SIZE) -> zipfile.ZipFile:
     """Open the remote ZIP; only the central directory is fetched until a member is read."""
     return zipfile.ZipFile(io.BufferedReader(RangeReader(url, size), RANGE_BUFFER_BYTES))
-
-
-def read_csl(payload: bytes) -> tuple[np.ndarray, int]:
-    """Decode a mono Kay CSL ``FORMDS16`` file into int16 samples and the sample rate."""
-    if payload[:8] != b"FORMDS16":
-        raise ValueError("Not a CSL FORMDS16 file")
-    position = 12
-    sample_rate: int | None = None
-    samples: np.ndarray | None = None
-    while position + 8 <= len(payload):
-        chunk_id = payload[position : position + 4]
-        (size,) = struct.unpack("<I", payload[position + 4 : position + 8])
-        body = payload[position + 8 : position + 8 + size]
-        if chunk_id in {b"HEDR", b"HDR8"}:
-            (sample_rate,) = struct.unpack("<i", body[20:24])
-        elif chunk_id == b"SDA_":
-            samples = np.frombuffer(body, dtype="<i2")
-        elif chunk_id in {b"SD_B", b"SDAB"}:
-            raise ValueError(f"CSL chunk {chunk_id!r} (second channel) is not supported")
-        position += 8 + size + (size & 1)
-    if sample_rate is None or samples is None:
-        raise ValueError("CSL file lacks a HEDR/HDR8 header or SDA_ data chunk")
-    return samples, sample_rate
-
-
-def read_sound(path: Path) -> parselmouth.Sound:
-    """Load a CSL file as a Praat sound at its native rate."""
-    samples, sample_rate = read_csl(path.read_bytes())
-    return parselmouth.Sound(samples.astype(float) / 32768.0, sampling_frequency=sample_rate)
 
 
 def member_names(session: str, task: str) -> tuple[str, str]:
@@ -386,8 +355,8 @@ def materialize_entries(
             source: dict[str, Any] = entry.reference_source or {}
             speech = archive.read(source["speech_member"])
             egg = archive.read(source["egg_member"])
-            speech_samples, speech_rate = read_csl(speech)
-            egg_samples, egg_rate = read_csl(egg)
+            speech_samples, speech_rate = csl.read_csl(speech)
+            egg_samples, egg_rate = csl.read_csl(egg)
             if speech_rate != egg_rate or speech_samples.size != egg_samples.size:
                 raise ValueError(
                     f"{entry.entry_id}: speech {speech_samples.size} samples at {speech_rate} Hz, "

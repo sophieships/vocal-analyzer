@@ -15,7 +15,7 @@ import parselmouth
 
 from benchmarks.neural_pitch import Track, nearest_frame_values
 from benchmarks.result_payloads import PitchReferencePayload
-from benchmarks.validation import egg_f0, svd
+from benchmarks.validation import csl, egg_f0, svd
 from benchmarks.validation.pitch_frame_metrics import (
     GROSS_PITCH_ERROR_THRESHOLD,
     pitch_reference_metrics,
@@ -53,7 +53,7 @@ def write_reference_sidecar(raw_path: Path) -> None:
     path = sidecar_path(raw_path)
     if path.exists() and json.loads(path.read_text()).get("method") == egg_f0.EGG_F0_METHOD:
         return
-    samples, rate = svd.read_csl(svd.egg_path(raw_path).read_bytes())
+    samples, rate = csl.read_csl(svd.egg_path(raw_path).read_bytes())
     reference = egg_f0.egg_reference(
         samples.astype(float) / 32768.0, rate, reference_times(samples.size, rate)
     )
