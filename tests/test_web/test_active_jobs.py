@@ -24,8 +24,8 @@ def test_active_jobs_list_running_and_queued_until_they_finish(client):
         {"id": "running", "name": "Free practice", "phase": "analyzing", "fraction": 0.7,
          "session_id": "running"},
     ]
-    store.update("running", status="done", phase="done")
-    store.update("queued", status="error", phase="error")
+    store.advance("running", expect=("analyzing", 0), to="done")
+    store.advance("queued", expect=("queued", 0), to="error")
 
     assert client.get("/api/v1/jobs?status=active").json() == {"items": []}
 

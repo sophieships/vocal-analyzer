@@ -181,7 +181,7 @@ def test_discard_keeps_a_take_that_a_save_or_retry_queued_first(
     audio = Path(store.get(job_id).audio_path)
     _after_the_route_reads_the_job(
         monkeypatch,
-        lambda: store.transition(job_id, from_status=status, status="queued", phase="queued"),
+        lambda: store.advance(job_id, expect=(status, 0), to="queued", bump_attempt=True),
     )
 
     resp = client.delete(f"/api/v1/sessions/{job_id}")

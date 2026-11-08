@@ -363,7 +363,9 @@ async def rerun_session(
             ),
         ) from exc
 
-    analysis_runtime._submit_analysis(job_id, rerun_audio, plan)
+    analysis_runtime._submit_analysis(
+        job_id, rerun_audio, plan, expect=(job.status, job.attempt)
+    )
 
     return JSONResponse({"job_id": job_id})
 

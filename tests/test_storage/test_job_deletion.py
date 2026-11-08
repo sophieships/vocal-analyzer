@@ -233,7 +233,8 @@ def test_update_cannot_resurrect_a_deleted_job(tmp_path: Path) -> None:
     store.create(Job.new(id="gone1", input={}))
     assert store.delete("gone1") is True
 
-    assert store.update("gone1", status="done", phase="done") is None
+    assert store.update("gone1", label="Renamed") is None
+    assert store.advance("gone1", expect=("queued", 0), to="analyzing") is None
 
     assert store.get("gone1") is None
     assert not (tmp_path / "jobs" / "gone1").exists()
@@ -269,9 +270,7 @@ def test_successful_retry_transition_keeps_audio_from_concurrent_retention(
 
     def run_transition() -> None:
         transitioned.append(
-            store.transition(
-                "retry-race", from_status="error", status="queued", phase="queued"
-            )
+            store.advance("retry-race", expect=("error", 0), to="queued", bump_attempt=True)
         )
 
     def run_delete() -> None:

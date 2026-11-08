@@ -19,11 +19,9 @@ NOW = 10_000.0
 
 def _seed_running(job_id: str, *, attempt: int) -> str:
     """Seed an ``analyzing`` job at ``attempt`` whose last progress write was at STALE_AT."""
-    _seed_job(job_id, status="analyzing", last_heartbeat=STALE_AT)
-    store = analysis_runtime._get_job_store()
-    seeded = store.get(job_id)
+    _seed_job(job_id, status="analyzing", last_heartbeat=STALE_AT, attempt=attempt)
+    seeded = analysis_runtime._get_job_store().get(job_id)
     assert seeded is not None
-    store.update(job_id, attempt=attempt, updated_at=seeded.updated_at)
     return seeded.updated_at
 
 
@@ -42,11 +40,8 @@ def test_watchdog_leaves_a_queued_job_a_worker_holds(client, monkeypatch):
 
 def test_watchdog_errors_a_queued_job_whose_attempt_no_worker_holds(client, monkeypatch):
     """Only the attempt handed to the executor counts; an older attempt's entry does not."""
-    _seed_job("stranded", status="queued", last_heartbeat=STALE_AT)
+    _seed_job("stranded", status="queued", last_heartbeat=STALE_AT, attempt=3)
     store = analysis_runtime._get_job_store()
-    seeded = store.get("stranded")
-    assert seeded is not None
-    store.update("stranded", attempt=3, updated_at=seeded.updated_at)
     monkeypatch.setattr(analysis_runtime, "_submitted_attempts", {("stranded", 2)})
 
     job_maintenance.watchdog_check(now=NOW)
@@ -67,7 +62,7 @@ def test_watchdog_leaves_a_job_that_wrote_progress_between_scan_and_flip(client,
     def list_then_heartbeat(**kwargs):
         rows = original_list_active(**kwargs)
         analysis_runtime._update_job(
-            "beating", attempt=1, status="analyzing", progress="Analyzing pitch..."
+            "beating", expect=("analyzing", 1), to="analyzing", message="Analyzing pitch..."
         )
         return rows
 
@@ -89,7 +84,10 @@ def test_watchdog_leaves_a_new_attempt_that_kept_the_scanned_timestamp(client, m
 
     def list_then_retry(**kwargs):
         rows = original_list_active(**kwargs)
-        store.update("retried", attempt=2, updated_at=scanned_updated_at)
+        store.advance(
+            "retried", expect=("analyzing", 1), to="analyzing", bump_attempt=True,
+            updated_at=scanned_updated_at,
+        )
         return rows
 
     monkeypatch.setattr(store, "list_active", list_then_retry)
@@ -112,7 +110,7 @@ def test_a_submitted_job_waits_queued_until_its_worker_ends(client, monkeypatch)
     store = analysis_runtime._get_job_store()
     plan = analysis_runtime._plan_analysis(AnalysisSettings())
 
-    analysis_runtime._submit_analysis("handed", Path("voice.wav"), plan)
+    analysis_runtime._submit_analysis("handed", Path("voice.wav"), plan, expect=("held", 0))
     # A far-future sweep: the submit time is long past the timeout.
     later = datetime(2100, 1, 1, tzinfo=UTC).timestamp()
     job_maintenance.watchdog_check(now=later)
@@ -259,7 +257,7 @@ def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client,
     def racing_list_active(**kwargs):
         rows = original_list_active(**kwargs)
         # The worker completes the job right after the sweep snapshots it stale.
-        store.update("racer", status="done", result={"ok": True})
+        store.advance("racer", expect=("analyzing", 0), to="done", result={"ok": True})
         return rows
 
     monkeypatch.setattr(store, "list_active", racing_list_active)

@@ -111,7 +111,7 @@ def watchdog_check(now: float | None = None) -> None:
 def flip_stale_job_to_error(row: ActiveJobRow) -> None:
     """Flip one stale job to ``error`` iff its row is unchanged since the scan.
 
-    The ``transition`` is guarded on the scanned status, attempt and
+    The ``advance`` is guarded on the scanned status, attempt and
     ``updated_at``, so a worker that completed, wrote progress or was retried
     after the scan keeps its job. Publishes the job-update event only when the
     transition wins; a lost race is a silent no-op (the winning writer already
@@ -119,13 +119,11 @@ def flip_stale_job_to_error(row: ActiveJobRow) -> None:
     """
     job_id = row.id
     try:
-        updated = analysis_runtime._get_job_store().transition(
+        updated = analysis_runtime._get_job_store().advance(
             job_id,
-            from_status=row.status,
-            expect_attempt=row.attempt,
+            expect=(row.status, row.attempt),
             expect_updated_at=row.updated_at,
-            status="error",
-            phase="error",
+            to="error",
             error={"code": CODE_JOB_NOT_COMPLETE, "message": WATCHDOG_STUCK_ERROR_MESSAGE},
         )
     except (OSError, sqlite3.Error, JobSchemaError):
@@ -197,9 +195,10 @@ def reconcile_abandoned_jobs() -> None:
                 )
             continue
         try:
-            analysis_runtime._update_job(
+            analysis_runtime._mark_job_terminal(
                 row.id,
-                status="error",
+                expect=(row.status, row.attempt),
+                to="error",
                 error="Process restarted before analysis completed.",
             )
         except (RuntimeError, JobSchemaError):

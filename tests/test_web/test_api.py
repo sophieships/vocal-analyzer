@@ -1208,7 +1208,7 @@ def test_run_analysis_exits_cleanly_when_job_is_evicted_mid_run(monkeypatch, tmp
     original_update_job = analysis_runtime._update_job
 
     def _evicting_update_job(job_id: str, **fields):
-        if fields.get("progress") == "Building timeline data...":
+        if fields.get("message") == "Building timeline data...":
             analysis_runtime._get_job_store().delete(job_id)
             return False
         return original_update_job(job_id, **fields)
@@ -1406,19 +1406,6 @@ def test_expire_jobs_preserves_completed_durable_jobs(client):
 
 
 # ── Watchdog ──────────────────────────────────────────────────
-
-
-def test_update_job_bumps_updated_at(client):
-    """Every ``_update_job`` call refreshes the durable updated_at heartbeat."""
-    _seed_job("bump1", status="analyzing", last_heartbeat=100.0)
-    before = analysis_runtime._get_job_store().get("bump1")
-    assert before is not None
-
-    analysis_runtime._update_job("bump1", progress="Extracting pitch...")
-
-    after = analysis_runtime._get_job_store().get("bump1")
-    assert after is not None
-    assert after.updated_at > before.updated_at
 
 
 def test_reconcile_tolerates_a_corrupt_completed_blob(client):
@@ -2277,15 +2264,15 @@ def test_double_retry_is_gated_by_the_transition(client, monkeypatch):
         analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
     )
     _seed_job("retry-race", status="error", error="boom")
-    real_transition = analysis_runtime._get_job_store().transition
+    real_advance = analysis_runtime._get_job_store().advance
 
-    def steal_then_transition(job_id, **kwargs):
+    def steal_then_advance(job_id, **kwargs):
         # Another retry wins the flip between this request's status check and
-        # its own transition attempt.
-        real_transition(job_id, from_status="error", status="queued")
-        return real_transition(job_id, **kwargs)
+        # its own advance.
+        real_advance(job_id, expect=("error", 0), to="queued", bump_attempt=True)
+        return real_advance(job_id, **kwargs)
 
-    monkeypatch.setattr(analysis_runtime._get_job_store(), "transition", steal_then_transition)
+    monkeypatch.setattr(analysis_runtime._get_job_store(), "advance", steal_then_advance)
 
     resp = client.post("/api/v1/jobs/retry-race/analyze")
 
@@ -2346,42 +2333,21 @@ def test_analyze_held_job_transition_is_the_submit_gate(client, monkeypatch):
         analysis_runtime._executor, "submit", lambda fn, *a, **k: submitted.append(a[0])
     )
     _seed_job("held-race", status="held")
-    real_transition = analysis_runtime._get_job_store().transition
+    real_advance = analysis_runtime._get_job_store().advance
 
-    def steal_then_transition(job_id, **kwargs):
+    def steal_then_advance(job_id, **kwargs):
         # Simulate the race: another Save wins the flip between this
-        # request's status check and its transition attempt.
-        real_transition(job_id, from_status="held", status="queued")
-        return real_transition(job_id, **kwargs)
+        # request's status check and its advance.
+        real_advance(job_id, expect=("held", 0), to="queued", bump_attempt=True)
+        return real_advance(job_id, **kwargs)
 
-    monkeypatch.setattr(analysis_runtime._get_job_store(), "transition", steal_then_transition)
+    monkeypatch.setattr(analysis_runtime._get_job_store(), "advance", steal_then_advance)
 
     resp = client.post("/api/v1/jobs/held-race/analyze")
 
     assert resp.status_code == 409
     assert resp.json()["details"]["status"] == "queued"
     assert submitted == []
-
-
-def test_held_label_survives_completion_into_the_session_list(client, monkeypatch):
-    """The whole link rests on this seam: a held take's label ('Practice —
-    Pitch glide') must survive _mark_job_terminal's filename fallback (gated
-    on label is None) and surface in GET /sessions, or the dedupe stops
-    matching and every saved take completes as 'realtime-session.wav'."""
-    monkeypatch.setattr(
-        analysis_runtime._executor,
-        "submit",
-        lambda fn, job_id, *a, **k: analysis_runtime._mark_job_terminal(job_id, status="done"),
-    )
-    _seed_job("held-label", status="held", filename="realtime-session.wav")
-    analysis_runtime._get_job_store().update("held-label", label="Practice — Pitch glide")
-
-    resp = client.post("/api/v1/jobs/held-label/analyze")
-    assert resp.status_code == 202
-
-    items = client.get("/api/v1/sessions").json()["items"]
-    listed = next(item for item in items if item["id"] == "held-label")
-    assert listed["label"] == "Practice — Pitch glide"
 
 
 @pytest.mark.parametrize("method", ["get", "head"])

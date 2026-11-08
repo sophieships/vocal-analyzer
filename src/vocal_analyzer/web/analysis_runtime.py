@@ -10,7 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Unpack
 
 from vocal_analyzer.config import load_config
 from vocal_analyzer.engine.alignment import DEFAULT_ALIGNMENT_LANGUAGE
@@ -31,7 +31,7 @@ from vocal_analyzer.native_inference import (
 from vocal_analyzer.pipeline import PipelineCancelledError
 from vocal_analyzer.storage import job_storage
 from vocal_analyzer.storage.atomic import locked_file
-from vocal_analyzer.storage.job_rows import Job
+from vocal_analyzer.storage.job_rows import Job, JobFieldUpdate, JobStatus
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import uploads
@@ -59,12 +59,14 @@ _job_store: JobStore | None = None
 _submitted_attempts: set[tuple[str, int]] = set()
 
 
-def _mark_job_terminal(job_id: str, *, status: str, error: str | None = None,
-                       attempt: int | None = None, result: dict[str, Any] | None = None) -> bool:
-    fields: dict[str, Any] = {"status": status, "error": error}
+def _mark_job_terminal(job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
+                       error: str | None = None, result: dict[str, Any] | None = None) -> bool:
+    fields: JobFieldUpdate = {
+        "error": None if error is None else {"code": CODE_JOB_NOT_COMPLETE, "message": error},
+    }
     if result is not None:
-        fields.update(result=result, progress="Complete")
-    return _update_job(job_id, attempt=attempt, **fields)
+        fields["result"], fields["message"] = result, "Complete"
+    return _update_job(job_id, expect=expect, to=to, **fields)
 
 
 def _job_to_snapshot(job: Job) -> dict[str, Any]:
@@ -133,31 +135,14 @@ def job_store_root() -> Path:
     return _job_store.root if _job_store is not None else job_storage.DEFAULT_ROOT
 
 
-def _update_job(job_id: str, *, attempt: int | None = None, **fields: Any) -> bool:
-    """Atomically update a durable job record if it still exists."""
-    store_fields: dict[str, Any] = {}
-    if "status" in fields:
-        store_fields["status"] = fields["status"]
-        store_fields.setdefault("phase", fields["status"])
-    if "phase" in fields:
-        store_fields["phase"] = fields["phase"]
-    if "progress" in fields:
-        store_fields["message"] = fields["progress"]
-    if "message" in fields:
-        store_fields["message"] = fields["message"]
-    if "result" in fields:
-        store_fields["result"] = fields["result"]
-    if "label" in fields:
-        store_fields["label"] = fields["label"]
-    if "error" in fields:
-        error = fields["error"]
-        store_fields["error"] = (
-            {"code": CODE_JOB_NOT_COMPLETE, "message": error} if isinstance(error, str) else error
-        )
-
+def _update_job(
+    job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
+    **fields: Unpack[JobFieldUpdate],
+) -> bool:
+    """Move a durable job from ``expect`` to ``to``; False when the row moved on or is gone."""
     try:
-        updated = _get_job_store().update(job_id, expected_attempt=attempt, **store_fields)
-    except JobSchemaError:
+        updated = _get_job_store().advance(job_id, expect=expect, to=to, **fields)
+    except (JobSchemaError, ValueError):
         raise
     except Exception as exc:
         logger.exception("Failed to update job %s.", job_id)
@@ -236,11 +221,20 @@ def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
     )
 
 
-def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None:
-    """Hand a prepared job to the shared analysis executor."""
-    job = _get_job_store().submit(job_id)
+def _submit_analysis(
+    job_id: str, audio_path: Path, plan: _AnalysisPlan, /, *, expect: tuple[JobStatus, int],
+    **fields: Unpack[JobFieldUpdate],
+) -> Job | None:
+    """Queue the job at ``expect`` under a new attempt and hand it to the analysis executor.
+
+    Returns the queued job, or None when the job moved on or is gone.
+    """
+    cleared: JobFieldUpdate = {"error": None, "speaker_vector_error": None, **fields}
+    job = _get_job_store().advance(
+        job_id, expect=expect, to="queued", bump_attempt=True, **cleared
+    )
     if job is None:
-        return
+        return None
     _submitted_attempts.add((job_id, job.attempt))
     try:
         _executor.submit(
@@ -251,8 +245,9 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
         )
     except Exception as exc:
         _submitted_attempts.discard((job_id, job.attempt))
-        _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
+        _mark_job_terminal(job_id, expect=("queued", job.attempt), to="error", error=str(exc))
         raise
+    return job
 
 
 def submit_analysis_job_from_audio(
@@ -310,13 +305,22 @@ def submit_analysis_job_from_audio(
                 phase="held",
                 message="Held — waiting for save",
             )
+        current = job
         if existing is None:
             store.create(job)
         else:
-            store.update(
-                job_id, status="error", error={"code": CODE_AUDIO_NOT_FOUND},
-                audio_path=job.audio_path, filename=job.filename, input=job.input, label=job.label,
-            )
+            # Errored until the audio is back, so a crash before the copy below leaves a
+            # job this path repairs on the next try.
+            current = existing
+            while (moved := store.advance(
+                job_id, expect=(current.status, current.attempt), to="error",
+                error={"code": CODE_AUDIO_NOT_FOUND}, audio_path=job.audio_path,
+                filename=job.filename, input=job.input, label=job.label,
+            )) is None:
+                if (reread := store.get(job_id)) is None:
+                    return job_id
+                current = reread
+            current = moved
         try:
             if move_audio:
                 shutil.move(str(audio_path), durable_audio)
@@ -327,13 +331,17 @@ def submit_analysis_job_from_audio(
                 store.delete(job_id)
             raise
 
-        if existing is not None:
-            store.update(
-                job_id, status=job.status, phase=job.phase, message=job.message, error=None
-            )
         if hold:
+            if existing is not None:
+                store.advance(
+                    job_id, expect=("error", current.attempt), to="held", message=job.message,
+                    error=None,
+                )
             return job_id
-        _submit_analysis(job_id, durable_audio, plan)
+        _submit_analysis(
+            job_id, durable_audio, plan, expect=(current.status, current.attempt),
+            message=job.message,
+        )
         return job_id
 
 
@@ -357,14 +365,24 @@ def _run_analysis(
     workers triggered without sidebar overrides keep the historical
     behaviour. ``whisper_model`` defaults to the persisted user config so
     the web flow mirrors the CLI default. ``attempt`` is the generation
-    :meth:`JobStore.submit` reserved for this worker; every write it makes is
+    :func:`_submit_analysis` reserved for this worker; every write it makes is
     fenced on that value. With ``edited_transcript`` the analysis runs with the
     person's words and Whisper does not run.
     """
+    # The status this worker last wrote; each write expects it at this worker's attempt.
+    status: JobStatus = "queued"
+
+    def step(to: JobStatus, message: str) -> bool:
+        nonlocal status
+        moved = _update_job(job_id, expect=(status, attempt), to=to, message=message)
+        if moved:
+            status = to
+        return moved
+
     try:
         # Loading audio is step 1 with queued (SYSTEM-STATES.md); the status moves on
         # only when transcription or analysis begins.
-        if not _update_job(job_id, attempt=attempt, progress="Loading audio..."):
+        if not step("queued", "Loading audio..."):
             return
 
         sound = load_audio(audio_path)
@@ -388,17 +406,14 @@ def _run_analysis(
             transcription = transcribe_for_analysis(
                 audio_path, job_id=job_id, model=effective_model, backend=effective_backend,
                 language=resolved_alignment_language, sibilant_method=config.sibilant_method,
-                begin=lambda: _update_job(
-                    job_id, attempt=attempt, status="transcribing",
-                    progress="Transcribing with Whisper...",
-                ),
+                begin=lambda: step("transcribing", "Transcribing with Whisper..."),
             )
         if transcription is None:
             return
         transcript, transcript_status = transcription
 
         def progress(message: str) -> None:
-            if not _update_job(job_id, attempt=attempt, status="analyzing", progress=message):
+            if not step("analyzing", message):
                 raise PipelineCancelledError()
 
         def resolve_speaker(workspace: AnalysisWorkspace) -> tuple[
@@ -435,7 +450,7 @@ def _run_analysis(
             return
 
         saved = _mark_job_terminal(
-            job_id, attempt=attempt, status="done", result=web_result_blob
+            job_id, expect=(status, attempt), to="done", result=web_result_blob
         )
         if saved and rerun_of is not None:
             replace_rerun_source(_get_job_store(), job_id)
@@ -443,9 +458,11 @@ def _run_analysis(
     except PipelineCancelledError:
         return
     except (AudioLoadError, AudioTooShortError, UnusableAudioError) as e:
-        _mark_job_terminal(job_id, attempt=attempt, status="error", error=str(e))
+        _mark_job_terminal(job_id, expect=(status, attempt), to="error", error=str(e))
     except Exception as e:
         logger.exception("Web analysis failed for job %s.", job_id)
-        _mark_job_terminal(job_id, attempt=attempt, status="error", error=f"Analysis failed: {e}")
+        _mark_job_terminal(
+            job_id, expect=(status, attempt), to="error", error=f"Analysis failed: {e}"
+        )
     finally:
         _submitted_attempts.discard((job_id, attempt))
