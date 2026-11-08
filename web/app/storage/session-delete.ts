@@ -1,6 +1,6 @@
 import type { Contracts } from '../application/contracts';
 import { jobRows, request } from './database';
-import type { Staging, StoredSession } from './types';
+import type { Staging, StoredJob, StoredSession } from './types';
 
 /** The object stores a transaction that deletes a session must hold. */
 export const SESSION_DELETE_STORES = ['sessions', 'session_summaries', 'jobs', 'tombstones', 'staging', 'settings'] as const;
@@ -28,14 +28,38 @@ export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedA
   return row;
 }
 
+/** What completing a rerun did to its recording's sessions: the ids it deleted, and the newest session it replaced. */
+export interface RerunCompletion {
+  discarded: boolean;
+  heir?: StoredSession;
+  deleted: string[];
+}
+
 /**
- * A completed rerun replaces the session it re-analysed (ADR 0004): deletes source `sourceId` inside
- * `tx` and returns its row, whose practice-record link and edited transcript the rerun's session
- * takes over (`carriedFields`). A source the person already deleted is left alone and returns undefined.
+ * Leaves the recording that rerun `row` re-analysed with one session, the newest rerun request's
+ * (ADR 0004), inside the transaction `tx` that completes `row`. With S the session the rerun was
+ * made from: a done rerun of S requested later discards `row`; else `row` replaces S when it is
+ * saved, else every done rerun of S (all requested earlier); with none of them left, the person
+ * deleted the recording and `row` is discarded. A rerun is requested at its job's `created_at`.
+ * Discarding deletes `row`'s session the way the person's delete does. `heir` is the newest session
+ * replaced, whose practice-record link and edited transcript the rerun takes over (`carriedFields`).
  */
-export async function replaceRerunSource(tx: IDBTransaction, sourceId: string | null | undefined, deletedAt: number): Promise<StoredSession | undefined> {
-  if (!sourceId || !await request(tx.objectStore('sessions').get(sourceId))) return undefined;
-  return deleteSessionRows(tx, sourceId, deletedAt);
+export async function replaceRerunSource(tx: IDBTransaction, row: StoredJob, deletedAt: number): Promise<RerunCompletion> {
+  const sourceId = row.provenance.rerun_of;
+  if (!sourceId) return { discarded: false, deleted: [] };
+  const requested = (job: StoredJob) => job.job.created_at ?? '';
+  const siblings = (await jobRows(tx.objectStore('jobs')))
+    .filter(other => other.job.id !== row.job.id && other.job.status === 'done' && other.provenance.rerun_of === sourceId)
+    .sort((a, b) => requested(a).localeCompare(requested(b)));
+  const newer = siblings.some(other => requested(other) > requested(row));
+  const replaced = newer ? [] : await request(tx.objectStore('sessions').get(sourceId)) ? [sourceId] : siblings.map(other => other.sessionId);
+  if (!replaced.length) {
+    await deleteSessionRows(tx, row.sessionId, deletedAt);
+    return { discarded: true, deleted: [row.sessionId] };
+  }
+  let heir: StoredSession | undefined;
+  for (const id of replaced) heir = await deleteSessionRows(tx, id, deletedAt);
+  return { discarded: false, heir, deleted: replaced };
 }
 
 /** The re-analysis that ran with the person's words: its method version, job and when it took them. */

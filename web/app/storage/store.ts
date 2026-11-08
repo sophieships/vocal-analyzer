@@ -216,10 +216,10 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
   }
-  /** `consumer` names this job as the analysis that ran with the edited words of the session it re-ran. */
+  /** `consumer` names this job as the user of its source's edited words. */
   async completeJob(id: string, generation: number, owner: string, session: Contracts['Session'], models?: AnalysisProvenance['models'], speakerVectorError: ErrorInfo | null = null, consumer?: EditConsumer): Promise<boolean> {
     session = structuredClone(validate('Session', session));
-    let source: string | undefined;
+    let deleted: string[] = [];
     const saved = await transaction(this.database, [...SESSION_DELETE_STORES], 'readwrite', async tx => {
       const jobs = tx.objectStore('jobs');
       const row: StoredJob | undefined = await request(jobs.get(id));
@@ -227,10 +227,11 @@ export class BrowserStore implements StoreMembers {
       if (session.id !== row.sessionId || !session.has_audio) throw new ApplicationError('SESSION_INVALID', 'Completed session must reference its recording and reserved session identity.');
       if (await request(tx.objectStore('sessions').get(session.id))) throw new ApplicationError('SESSION_EXISTS', 'This recording identity is already in use.');
       if (models) row.provenance = validateProvenance({ ...row.provenance, models });
-      const replaced = await replaceRerunSource(tx, row.provenance.rerun_of, this.now());
-      source = replaced?.session.id;
+      const rerun = await replaceRerunSource(tx, row, this.now());
+      ({ deleted } = rerun);
+      if (rerun.discarded) return true;
       await request(tx.objectStore('sessions').add({ session, audioId: row.audioId, audioType: row.audioType, models: row.provenance.models,
-        ...carriedFields(row.job.input?.record_id, replaced, consumer) } satisfies StoredSession, session.id));
+        ...carriedFields(row.job.input?.record_id, rerun.heir, consumer) } satisfies StoredSession, session.id));
       await request(tx.objectStore('session_summaries').put(summaryOf(session), session.id));
       row.job = { ...row.job, status: 'done', result: session.result, speaker_vector_error: speakerVectorError };
       row.owner = null; row.leaseUntil = 0;
@@ -238,7 +239,8 @@ export class BrowserStore implements StoreMembers {
       return true;
     });
     if (saved) { this.changed({ kind: 'sessions', id: session.id }); this.changed({ kind: 'jobs', id }); }
-    if (source) { this.changed({ kind: 'sessions', id: source }); await this.collectGarbage(); }
+    for (const id of deleted) this.changed({ kind: 'sessions', id });
+    if (deleted[0]) await this.collectGarbage();
     return saved;
   }
   async failJob(id: string, generation: number, owner: string, error: ErrorInfo): Promise<boolean> {
