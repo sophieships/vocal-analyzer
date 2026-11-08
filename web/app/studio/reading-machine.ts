@@ -143,8 +143,12 @@ export interface ReadingHost {
     pending(id: string, signal: AbortSignal, reopen: () => void): void;
     compare(a: string, b: string, signal: AbortSignal, events: {failed(): void; reanalyze(id: string): void}): void;
   };
-  /** The re-analysis: the words it uses (null when a save failed), the runtime question, and the request. */
-  settle(): Promise<TranscriptSource | null>;
+  /**
+   * The open recording's editing (transcript-edits.ts), told how a re-analysis with its words
+   * goes: `settle` resolves to the words it uses, null when a save failed.
+   */
+  words: {settle(): Promise<TranscriptSource | null>; started(): void; ended(ran: boolean): void};
+  /** The re-analysis: the runtime question and the request. */
   runtimeAgreed(): Promise<boolean>;
   rerun(id: string, words?: TranscriptSource): Promise<string>;
   /** The upload queue, which follows every job the page watches on its one event stream. */
@@ -164,9 +168,9 @@ export interface ReadingHost {
 // Follows `jobId`, named `name`, to its end under `signal` through the upload queue, which keeps
 // following it after the signal aborts: its notice shows the queue's steps, and the notice and the
 // subscription go when the signal aborts. `done` runs when it finishes; a failure shows the reason
-// in the notice's place, named as the notice named the job, and then dispatches `failed`.
-function follow(host: ReadingHost, jobId: string, name: string, node: HTMLElement, {signal, dispatch}: Effects<ReadingEvent>,
-  done: () => void, failed: ReadingEvent) {
+// in the notice's place, named as the notice named the job, and then runs `failed`.
+function follow(host: ReadingHost, jobId: string, name: string, node: HTMLElement, signal: AbortSignal,
+  done: () => void, failed: () => void) {
   const stop = host.jobs.subscribe(event => {
     if (event.type === 'changed' || event.id !== jobId) return;
     const entry = host.jobs.jobs.get(jobId);
@@ -176,19 +180,24 @@ function follow(host: ReadingHost, jobId: string, name: string, node: HTMLElemen
     } else if (event.type === 'done') done();
     else if (event.type === 'failed') {
       host.notices.failed(jobId, entry?.code ? {code: entry.code} : undefined);
-      dispatch(failed);
+      failed();
     }
   });
   signal.addEventListener('abort', () => { stop(); host.notices.done(node); }, {once: true});
   host.jobs.adopt(jobId, name, {row: false});
 }
 
-// A re-analysis of `id`: with the reading's words (`words` true), or Compare's. `done` opens its result.
-async function rerun(host: ReadingHost, id: string, words: boolean, effects: Effects<ReadingEvent>, done: (jobId: string) => void) {
-  const {signal, dispatch} = effects;
-  const source = words ? await host.settle() : undefined;
+// A re-analysis of `id`: with the reading's words (`words` true), or Compare's. `done` opens its
+// result. The reading's words turn read only while it starts and runs, and editable again when
+// it does not run.
+async function rerun(host: ReadingHost, id: string, words: boolean, {signal, dispatch}: Effects<ReadingEvent>, done: (jobId: string) => void) {
+  const failed = () => {
+    if (words) host.words.ended(false);
+    dispatch({type: 'rerun-failed'});
+  };
+  const source = words ? await host.words.settle() : undefined;
   if (signal.aborted) return;
-  if (source === null || !await host.runtimeAgreed()) { dispatch({type: 'rerun-failed'}); return; }
+  if (source === null || !await host.runtimeAgreed()) { failed(); return; }
   if (signal.aborted) return;
   const name = host.name(id);
   const node = host.notices.follow(name, 'Re-analyzing');
@@ -200,12 +209,13 @@ async function rerun(host: ReadingHost, id: string, words: boolean, effects: Eff
     if (signal.aborted) return;
     host.notices.done(node);
     host.notices.problem('Couldn\'t re-analyze ' + name, errorMessage(error));
-    dispatch({type: 'rerun-failed'});
+    failed();
     return;
   }
   if (signal.aborted) return;
   dispatch({type: 'rerun-started', jobId});
-  follow(host, jobId, name, node, effects, () => done(jobId), {type: 'rerun-failed'});
+  if (words) host.words.started();
+  follow(host, jobId, name, node, signal, () => { if (words) host.words.ended(true); done(jobId); }, failed);
 }
 
 async function opening(host: ReadingHost, id: string, {signal, dispatch}: Effects<ReadingEvent>) {
@@ -260,7 +270,7 @@ export function enter(host: ReadingHost) {
       case 'following': {
         host.view.clear();
         const node = host.notices.follow(state.name);
-        follow(host, state.jobId, state.name, node, effects, () => host.navigate('recordings/' + state.jobId, false), {type: 'job-failed'});
+        follow(host, state.jobId, state.name, node, effects.signal, () => host.navigate('recordings/' + state.jobId, false), () => dispatch({type: 'job-failed'}));
         return;
       }
       case 'opening':

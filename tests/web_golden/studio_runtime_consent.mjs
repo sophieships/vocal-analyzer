@@ -220,6 +220,34 @@ async function wordsAskBeforeRuntimeDownload() {
     [["Hello", "there"]]);
 }
 
+// Re-analyze settles the reading's words before it asks for the download. Not now runs nothing,
+// so the words are editable again.
+async function reanalyzeDeclinedLeavesWordsEditable() {
+  const words = [{ text: "Hi", start: 0.5, end: 0.9 }, { text: "there", start: 1.0, end: 1.4 }];
+  const result = { ...RESULT, transcript: { full_text: "Hi there", model_name: "small", vowel_formants: [], segments: words } };
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true, result });
+    if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  await setHash(window, "recordings/s1");
+  const runtime = absentRuntime();
+  window.vaTestModules.installDevice(runtime.device);
+  const rowWords = () => doc.querySelector("#transcript-card .va-trow__words");
+
+  assert.strictEqual(rowWords().getAttribute("tabindex"), "0", "the words take the caret");
+  doc.getElementById("reanalyze-btn").click();
+  await drain();
+  assert.strictEqual(readConsent(doc).title, "Download the analyzer once?", "a re-run asks first");
+  consentButton(doc, "Not now").click();
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 0, "a declined re-run starts no job");
+  assert.strictEqual(rowWords().getAttribute("tabindex"), "0", "the words are editable again");
+  assert.strictEqual(doc.getElementById("reanalyze-btn").disabled, false, "Re-analyze can be pressed again");
+}
+
 // Removing the runtime in Settings takes the agreement with it: the next upload asks again.
 async function asksAgainAfterRuntimeRemoved() {
   let uploads = 0;
@@ -261,6 +289,7 @@ const CASES = {
   "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
   "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "words-ask-before-runtime-download": wordsAskBeforeRuntimeDownload,
+  "reanalyze-declined-leaves-words-editable": reanalyzeDeclinedLeavesWordsEditable,
   "asks-again-after-runtime-removed": asksAgainAfterRuntimeRemoved,
 };
 

@@ -185,8 +185,8 @@ const reading = readingMachine({
     skeleton: id => { hideResults(); reportStandIn.show(readingSkeleton(nameOf(id))); },
     clear: () => { hideResults(); reportStandIn.show(null); },
     async render(id, session, signal) {
-      edits.open(id, session.edited_transcript);
-      signal.addEventListener('abort', () => { edits.leave(); playback.detach(); notices.clearReading(); }, {once: true});
+      edits.open(id, session.edited_transcript, signal);
+      signal.addEventListener('abort', () => { playback.detach(); notices.clearReading(); }, {once: true});
       reportStandIn.show(null);
       showRecording(session);
       // Presents the reading again when the goal or the bands change while it is open.
@@ -213,7 +213,7 @@ const reading = readingMachine({
       void comparison.open(a, b, signal, events);
     },
   },
-  settle: () => edits.settle(),
+  words: edits,
   runtimeAgreed: () => runtimeAgreed(),
   rerun: async (id, words) => (await application.rerunSession(id, await collectSettingsObject(), words)).job_id,
   jobs: uploadQueue,

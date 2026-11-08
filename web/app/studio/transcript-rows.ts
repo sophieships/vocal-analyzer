@@ -1,9 +1,9 @@
-import type { AnalysisReport, Contracts } from '../application/contracts';
+import type { AnalysisReport } from '../application/contracts';
 import { button } from '../components/button';
 import { sectionHeader } from '../components/section-header';
 import { clock, clockSpan } from '../recordings-format';
 import { el } from '../shared/dom-helpers';
-import { TranscriptEditing, type EditHooks, type RowView } from './transcript-editing';
+import { TranscriptEditing, type RowView } from './transcript-editing';
 import { TranscriptFollow, typing, type FollowBand } from './transcript-follow';
 import { spokenWord } from './transcript-follow-logic';
 import * as T from './transcript-rows-logic';
@@ -25,7 +25,6 @@ import * as T from './transcript-rows-logic';
 /** Rows a phone shows before "Show all N rows", a "No words" row counting as half. */
 const PHONE_ROWS = 6;
 
-type EditedTranscript = Contracts['EditedTranscript'];
 
 type Report = Pick<AnalysisReport, 'transcript' | 'timeline' | 'targets'>;
 
@@ -81,17 +80,11 @@ export class TranscriptRows {
   /** Hears the rows each time they render: the report's words, or the person's stored words in their place. */
   onRows(fn: (rows: T.TranscriptRow[]) => void) { this._onRows = fn; }
 
-  /** The person's edited transcript the rows read, and the hooks that make them editable (null: read only). Takes effect at the next setData. */
-  setEdit(edited: EditedTranscript | null, hooks: EditHooks | null) {
-    this.editing.set(edited, hooks);
-  }
-
   /** Renders a report's rows, or clears the section when it has no words and no wordless stretch. */
   setData(result: Report | null | undefined) {
     this._result = result ?? null;
     this._time = -1;
     this._follow.reset();
-    this.editing.reset();
     this._expanded = false;
     this._list = null;
     this._render();

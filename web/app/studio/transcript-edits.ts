@@ -1,7 +1,6 @@
 import type { Contracts } from '../application/contracts';
-import type { TranscriptSource, TypedWord } from '../application/operations';
+import type { TypedWord } from '../application/operations';
 import { errorMessage } from '../shared/dom-helpers';
-import { hasEdit } from './transcript-edit-logic';
 import type { EditHooks } from './transcript-editing';
 import type { TranscriptRows } from './transcript-rows';
 
@@ -10,9 +9,10 @@ import type { TranscriptRows } from './transcript-rows';
  * saves, and the re-analysis with the person's words. Every row the person leaves is saved at
  * once; nothing asks first and nothing re-analyzes on its own. "Re-analyze with your words" in
  * the Transcript header, or the head's Re-analyze, runs one re-analysis with the stored words,
- * the person's once they differ from Whisper's; the rows stay read only from then on, so a second
- * one cannot start from the same words. In the browser build the analysis runtime times the
- * stored words, so the first edit asks for its download where it is not installed.
+ * the person's once they differ from Whisper's. The rows stay read only until it opens as the
+ * new recording, or turn editable again when it does not run. In the browser build the analysis
+ * runtime times the stored words, so the first edit asks for its download where it is not
+ * installed.
  */
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -28,8 +28,7 @@ interface EditDeps {
 }
 
 export function transcriptEdits(deps: EditDeps) {
-  let open = false;
-
+  const editing = deps.rows.editing;
   const hooks = (id: string): EditHooks => ({
     begin: () => deps.runtimeAgreed(),
     async commit(words) {
@@ -43,31 +42,23 @@ export function transcriptEdits(deps: EditDeps) {
     reanalyze: () => deps.reanalyze(),
   });
 
-  /** Leaving the recording: a row left open is saved. */
-  function leave() {
-    if (!open) return;
-    open = false;
-    deps.rows.editing.leave();
-    deps.rows.setEdit(null, null);
-  }
-
   return {
-    /** The recording the reading opens, with its stored edit; call before its report renders. */
-    open(id: string | null, edited: EditedTranscript | null | undefined) {
-      leave();
-      open = id !== null;
-      deps.rows.setEdit(edited ?? null, id !== null ? hooks(id) : null);
-    },
-    leave,
     /**
-     * Ends editing for a re-analysis: saves a row left open, makes the rows read only and resolves
-     * to the words the re-analysis uses, the person's once they differ from Whisper's; null when a
-     * save failed.
+     * Opens recording `id`'s words for editing, with its stored edit, until `signal` aborts; call
+     * before its report renders. The abort saves a row left open once.
      */
-    async settle(): Promise<TranscriptSource | null> {
-      if (!await deps.rows.editing.settle()) return null;
-      open = false;
-      return hasEdit(deps.rows.editing.edited) ? 'edited' : 'whisper';
+    open(id: string, edited: EditedTranscript | null | undefined, signal: AbortSignal) {
+      editing.start(edited ?? null, hooks(id), signal);
     },
+    /**
+     * Settles the words for a re-analysis: saves a row left open, makes the rows read only and
+     * resolves to the words the re-analysis uses, the person's once they differ from Whisper's;
+     * null when a save failed.
+     */
+    settle: () => editing.settle(),
+    /** The re-analysis started. */
+    started: () => editing.started(),
+    /** The re-analysis ended; one that did not run leaves the words editable. */
+    ended: (ran: boolean) => editing.ended(ran),
   };
 }
