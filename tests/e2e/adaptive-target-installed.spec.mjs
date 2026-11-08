@@ -34,7 +34,15 @@ const installedMode = (app, request) => ({
     await page.reload();
     return (await this.stored()).preferences;
   },
-  startTake: (page, pressKey) => pressKey(page.getByRole('button', { name: 'Start', exact: true })),
+  // The native server analyzes a saved take while the next one records; the browser build makes
+  // the live take wait instead. On a loaded machine the live analysis then drops audio, and the
+  // adaptive target rightly calls the take too short or unclear to judge. Each take starts once no
+  // saved take is still being analyzed.
+  async startTake(page, pressKey) {
+    const analyzing = async () => (await (await request.get(`${app.origin}/api/v1/jobs`)).json()).items.length;
+    await expect.poll(analyzing, { timeout: 120_000 }).toBe(0);
+    await pressKey(page.getByRole('button', { name: 'Start', exact: true }));
+  },
 });
 
 for (const run of RUNS) {
