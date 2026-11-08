@@ -10,6 +10,7 @@ from pathlib import Path
 
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import CORPUS_DIR
+from benchmarks.validation import vocadito
 
 
 def _raw_entry_path(manifest: SuiteManifest, entry: CorpusEntry) -> Path:
@@ -65,6 +66,9 @@ def _copy_zip_members(
             for entry_id in matches:
                 entry, destination = remaining.pop(entry_id)
                 destination.parent.mkdir(parents=True, exist_ok=True)
+                sidecar = (entry.reference_source or {}).get("archive_sidecar")
+                if isinstance(sidecar, str):
+                    _copy_zip_sidecar(archive, member_name, sidecar, destination)
                 with archive.open(member_name) as source, destination.open("wb") as target:
                     shutil.copyfileobj(source, target)
                 resolved[entry.entry_id] = str(destination)
@@ -75,6 +79,23 @@ def _copy_zip_members(
         missing = ", ".join(entry.source_name for entry, _ in remaining.values())
         raise FileNotFoundError(f"Could not find {missing} inside {archive_file.name}")
     return resolved
+
+
+def _copy_zip_sidecar(
+    archive: zipfile.ZipFile, audio_member: str, sidecar: str, destination: Path
+) -> None:
+    """Extract an entry's reference file, written before its audio marks the entry present."""
+    candidates = [
+        name
+        for name in archive.namelist()
+        if Path(name).name == sidecar and not name.startswith("__MACOSX/")
+    ]
+    if len(candidates) != 1:
+        raise FileNotFoundError(
+            f"Expected one {sidecar} for {audio_member} inside the archive, found {len(candidates)}"
+        )
+    with archive.open(candidates[0]) as source:
+        vocadito.reference_sidecar_path(destination).write_bytes(source.read())
 
 
 def _copy_tar_member(archive_file: Path, entry: CorpusEntry, destination: Path, mode: str) -> None:

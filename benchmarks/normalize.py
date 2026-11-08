@@ -13,7 +13,7 @@ from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.validation import ptdb_tug, synthetic_formants
+from benchmarks.validation import ptdb_tug, synthetic_formants, vocadito
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 
 # The rate production analyses at. Audio above it is downsampled by production's own
@@ -59,6 +59,11 @@ def normalize_entry(
         _copy_ptdb_sidecars(raw_path, destination)
     if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "world_resynth"}:
         _copy_synthetic_sidecars(raw_path, destination)
+    if entry.dataset == "vocadito":
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        vocadito.reference_sidecar_path(destination).write_bytes(
+            vocadito.reference_sidecar_path(raw_path).read_bytes()
+        )
     if destination.exists() and not force and entry.dataset != "klattwerk_anchors":
         return destination
 

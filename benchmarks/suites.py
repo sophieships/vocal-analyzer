@@ -15,6 +15,7 @@ from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
 from benchmarks.manifest_pvqd_pilot import PVQD_PILOT_MANIFEST
 from benchmarks.manifest_sustained_vowel import SUSTAINED_VOWEL_MANIFEST
+from benchmarks.manifest_vocadito import VOCADITO_MANIFEST
 from benchmarks.manifest_world_resynth import WORLD_RESYNTH_MANIFEST
 from benchmarks.models import SuiteManifest
 from benchmarks.paths import BASELINES_DIR, PRIVATE_LOCAL_DIR, PUBLIC_BASELINES_DIR
@@ -28,6 +29,7 @@ Suite = Literal[
     "pvqd-pilot",
     "munson-dolquist",
     "world-resynth",
+    "vocadito",
     "private-local",
 ]
 
@@ -41,6 +43,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "pvqd-pilot",
     "munson-dolquist",
     "world-resynth",
+    "vocadito",
     "private-local",
 )
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke", "robustness")
@@ -162,6 +165,7 @@ def baseline_root(suite_name: str) -> Path:
         "pvqd-pilot",
         "munson-dolquist",
         "world-resynth",
+        "vocadito",
     }:
         return PUBLIC_BASELINES_DIR
     if suite == "private-local":
@@ -190,6 +194,8 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return load_munson_dolquist_manifest()
     if suite == "world-resynth":
         return WORLD_RESYNTH_MANIFEST
+    if suite == "vocadito":
+        return VOCADITO_MANIFEST
     if suite == "private-local":
         return load_private_local_manifest()
     assert_never(suite)
