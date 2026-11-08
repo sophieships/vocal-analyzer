@@ -1,12 +1,12 @@
 // The installed app run from this checkout: buildInstalledFrontend writes the installed frontend
 // bundle its startup check requires, then `uv run --extra web vocal-analyzer serve` listens on a
-// free port with its data and config folders in a new temporary directory, or in folders the
-// caller names.
+// free port with its data and config folders in a new temporary directory (temp-root.mjs), or in
+// folders the caller names.
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
-import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
+import { tempRoot } from './temp-root.mjs';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
@@ -40,7 +40,7 @@ export function buildInstalledFrontend() {
 // `configDir` it serves new temporary folders, which `close()` removes; folders the caller names
 // stay where they are. `close()` resolves once the server has exited.
 export async function startInstalledApp({ dataDir, configDir } = {}) {
-  const folders = dataDir ? null : await mkdtemp(resolve(tmpdir(), 'vocal-installed-'));
+  const folders = dataDir ? null : await mkdtemp(resolve(tempRoot(), 'vocal-installed-'));
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = spawn('uv', ['run', '--extra', 'web', 'vocal-analyzer', 'serve', '--host', '127.0.0.1', '--port', String(port), '--no-open'], {
