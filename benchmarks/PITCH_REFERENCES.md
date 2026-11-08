@@ -3,8 +3,10 @@
 Two suites score the shipped 10 ms pitch track with the PTDB-TUG frame metrics
 (`benchmarks.validation.ptdb_tug.pitch_reference_metrics`: voiced/unvoiced agreement, 20% gross
 error, octave error, fine bias, MAE and RMSE, missing and false-voiced rates). The reference is
-sampled at the track's frame times by nearest reference frame. Neither suite has a blessed
-baseline or frame thresholds yet; `benchmarks.run` records `result.pitch_reference` per row, and
+sampled at the track's frame times by nearest reference frame. The registry baselines are
+`world-resynth-v1-imposed-f0` and `vocadito-v1-corrected-f0` (Mac-blessed); they gate each row's
+whole-recording metrics. No frame-metric thresholds are set, so `benchmarks.run` records
+`result.pitch_reference` per row for the report without gating it, and
 `make bench-neural-pitch NEURAL_PITCH_ARGS="--world --vocadito --no-ptdb"` scores SwiftF0 and the
 hybrid beside the shipped path on the same rows ([NEURAL_PITCH.md](NEURAL_PITCH.md)).
 

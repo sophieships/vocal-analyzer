@@ -286,7 +286,16 @@ class TestTolerancesEndpoint:
 
 
 @pytest.mark.parametrize(
-    "suite", ["public-seed", "sustained-vowel", "gold-standard", "pvqd-pilot", "munson-dolquist"]
+    "suite",
+    [
+        "public-seed",
+        "sustained-vowel",
+        "gold-standard",
+        "pvqd-pilot",
+        "munson-dolquist",
+        "world-resynth",
+        "vocadito",
+    ],
 )
 @pytest.mark.parametrize("value", [None, "absent", 106.0])
 def test_dashboard_uses_pinned_comparator(
