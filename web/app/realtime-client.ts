@@ -20,7 +20,10 @@ export interface RealtimeCallbacks {
   onStarted?(config: Contracts['RealtimeConfig']): void;
   // `interruption` says why capture ended early when the take was saved after an
   // interruption rather than a Stop.
+  // A save that finishes after `close()` or a reported error still reports its job here.
   onStopped?(jobId: string | null, interruption?: Interruption): void;
+  // Capture ended before Stop and the take is being saved.
+  onInterrupted?(interruption: Interruption): void;
   onDiscarded?(): void;
   // `recording` is the unsaved take when saving it failed.
   onError?(message: string, recording?: File): void;
@@ -40,6 +43,8 @@ export interface RealtimeController {
   readonly captureClock: { now(): number };
   start(options?: RealtimeStartOptions): Promise<void>;
   stop(): void;
+  /** Releases the microphone and the capture; a save under way still reports its job. */
+  close(): void;
   /** Ends the take like a microphone interruption because its take log could not be written. */
   interrupt(error: unknown): void;
   getState(): RealtimeState;
@@ -72,13 +77,11 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   let clockWarning = false;
   const captureClock = { now: () => receivedFrames / sampleRate };
   let expectedSequence = 0;
-  let stopRequested = false;
   let rejectStart: ((error: Error) => void) | undefined;
   let audioReady: (() => void) | undefined;
   let timeout: ReturnType<typeof setTimeout> | undefined;
-  let hint: ReturnType<typeof setTimeout> | undefined;
+  // Why capture ended before Stop, for the take's `onStopped` and error message.
   let interruption: Interruption | undefined;
-  let saving = false;
   const visibility = () => { if (document.visibilityState === 'hidden' && state === 'running') interrupted('Recording stopped when the tab became inactive.', 'tab-hidden'); };
   const deviceChange = () => {
     const deviceId = stream?.getAudioTracks()[0]?.getSettings().deviceId;
@@ -87,7 +90,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       if (state === 'running' && !devices.some(device => device.kind === 'audioinput' && device.deviceId === deviceId)) interrupted('The selected microphone disconnected.');
     }).catch(error => interrupted(errorMessage(error)));
   };
-  function clearTimers() { if (timeout !== undefined) clearTimeout(timeout); if (hint !== undefined) clearTimeout(hint); timeout = undefined; hint = undefined; }
+  function clearTimers() { if (timeout !== undefined) clearTimeout(timeout); timeout = undefined; }
   function stopTracks() { stream?.getTracks().forEach(track => { track.onended = null; track.stop(); }); }
   function releaseMicrophone() {
     document.removeEventListener('visibilitychange', visibility);
@@ -105,23 +108,24 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
     if (state === 'starting' && active?.isOpen()) active.discard();
     active?.close();
     if (take) void take.flush().catch(error => callbacks.onStatus?.(errorMessage(error)));
-    state = 'idle'; stopRequested = false; interruption = undefined; saving = false;
+    state = 'idle'; interruption = undefined;
   }
-  function awaitFinalization() {
-    stopRequested = true; state = 'stopping'; clearTimers(); callbacks.onSaving?.();
-    timeout = setTimeout(() => { if (state === 'stopping') { cleanup(); callbacks.onError?.('Final analysis did not finish. Check History before recording again.'); } }, 120000);
-    hint = setTimeout(() => { if (state === 'stopping') callbacks.onStatus?.('Final analysis is still running. Keep this tab open or check History.'); }, 30000);
+  function awaitFinalization() { state = 'stopping'; clearTimers(); callbacks.onSaving?.(); }
+  function saveInterrupted(message: string, cause: Interruption['cause']) {
+    interruption = { message, cause };
+    releaseMicrophone(); awaitFinalization();
+    callbacks.onInterrupted?.(interruption);
+    callbacks.onStatus?.(message + ' Saving the recorded take...');
   }
   // A microphone-side failure after capture started finalizes the take like
   // Stop does. The PCM that revealed a gap is never sent, so the saved audio
-  // is contiguous.
+  // is contiguous. Once the microphone is released the take is being saved, and a later failure
+  // changes nothing.
   function interrupted(message: string, cause: Interruption['cause'] = 'failure') {
-    if (state === 'idle' || saving) return;
+    if (state === 'idle' || (state === 'stopping' && !worklet)) return;
     if ((state === 'running' || state === 'stopping') && capture?.isOpen()) {
-      interruption = { message, cause };
-      releaseMicrophone(); awaitFinalization();
-      callbacks.onStatus?.(message + ' Saving the recorded take...');
-      saving = true; capture.stop();
+      saveInterrupted(message, cause);
+      capture.stop();
       return;
     }
     cleanup(); callbacks.onError?.(message + ' The interrupted recording was not saved.');
@@ -137,17 +141,11 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       callbacks.onPacket?.(event.packet);
     }
     else if (event.type === 'started') started(event.config);
-    else if (event.type === 'interrupted') {
-      interruption = { message: event.error.message, cause: 'failure' }; saving = true;
-      releaseMicrophone(); awaitFinalization();
-      callbacks.onStatus?.(interruption.message + ' Saving the recorded take...');
-    }
+    else if (event.type === 'interrupted') saveInterrupted(event.error.message, 'failure');
     else if (event.type === 'stopped') {
       const notice = interruption;
       const writer = take;
       if (!writer) { cleanup(); callbacks.onStopped?.(event.jobId, notice); return; }
-      // The finalization limit covers the wait for `stopped`; the take log's flush ends the take.
-      clearTimers();
       void (async () => {
         if (writer) {
           if (event.jobId) await writer.update({ jobId: event.jobId });
@@ -173,10 +171,10 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
   }
   function finishStop() {
     if (state !== 'stopping') return;
-    stopTracks();
+    releaseMicrophone();
     if (!capture?.isOpen()) { cleanup(); callbacks.onError?.('Realtime connection was not ready to finalize.'); return; }
     callbacks.onStatus?.('Final analysis running...');
-    saving = true; capture.stop();
+    capture.stop();
   }
   function receivePcm(data: unknown) {
     if (!data || typeof data !== 'object' || !('type' in data)) return;
@@ -243,10 +241,10 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         const startedConfig = await wait(new Promise<Contracts['RealtimeConfig']>(resolve => {
           capture = application.startLive(config, event => {
             if (token === generation) handleEvent(event, resolve);
+            else if (event.type === 'stopped' && state === 'idle') callbacks.onStopped?.(event.jobId);
           }, options.finalize && { ...options.finalize, ...(take ? { record_id: take.id } : {}) });
         }));
         if (token !== generation) throw new CaptureCancelledError();
-        if (stopRequested) return;
         clearTimers();
         timeout = setTimeout(() => rejectStart?.(new Error('The microphone did not deliver audio. Check your audio device and try again.')), 10000);
         const firstAudio = new Promise<void>(resolve => { audioReady = resolve; });
@@ -282,6 +280,7 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       awaitFinalization();
       if (worklet) worklet.port.postMessage({ type: 'flush' }); else finishStop();
     },
+    close() { if (state !== 'idle') cleanup(); },
     interrupt(error) {
       if (state === 'starting' || state === 'running') interrupted(`The recording could not be written to browser storage. ${errorMessage(error)}`);
       else callbacks.onStatus?.(errorMessage(error));

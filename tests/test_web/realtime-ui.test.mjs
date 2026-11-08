@@ -3,7 +3,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { microphone, moduleCode, tick } from './realtime-ui-fixture.mjs';
 
-test('microphone uses actual source rate, resumes context, flushes final PCM before stop and retains finalization hint', async () => {
+test('microphone uses actual source rate, resumes context and flushes final PCM before stop', async () => {
   const h = await microphone(); const statuses = []; let started = false; let resolved = false;
   const client = h.api.create({ onStarted(config) { assert.equal(resolved, false); assert.equal(config.sample_rate_hz, 48000); started = true; }, onStatus: value => statuses.push(value) });
   await h.start(client); resolved = true;
@@ -13,9 +13,7 @@ test('microphone uses actual source rate, resumes context, flushes final PCM bef
   h.worklet().port.onmessage({ data: { type: 'pcm', buffer: new Float32Array([.2,.3]).buffer, sequence: 1, startFrame: 2, frameCount: 2, sampleRate: 48000 } });
   h.worklet().port.onmessage({ data: { type: 'flushed', totalFrames: 4 } });
   assert.equal(h.sent.length, 2); assert.equal(h.controls.includes('stop'), true);
-  [...h.timers.values()].find(timer => timer.delay === 30000).fn();
-  assert.match(statuses.at(-1), /still running/);
-  assert.ok([...h.timers.values()].some(timer => timer.delay === 120000));
+  assert.equal(statuses.at(-1), 'Final analysis running...');
   h.event({ type: 'stopped', jobId: 'saved' }); assert.equal(client.getState(), 'idle');
 });
 
