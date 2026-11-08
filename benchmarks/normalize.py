@@ -13,7 +13,7 @@ from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.paths import NORMALIZED_DIR, ensure_layout
 from benchmarks.reporting import write_json
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.validation import ptdb_tug, synthetic_formants, vocadito
+from benchmarks.validation import ptdb_tug, svd, svd_reference, synthetic_formants, vocadito
 from vocal_analyzer.engine.audio import PREPROCESS_TARGET_HZ, preprocess_audio
 
 # The rate production analyses at. Audio above it is downsampled by production's own
@@ -57,6 +57,8 @@ def normalize_entry(
                 return destination
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
+    if entry.dataset == "svd":
+        svd_reference.copy_sidecars(raw_path, destination)
     if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "world_resynth"}:
         _copy_synthetic_sidecars(raw_path, destination)
     if entry.dataset == "vocadito":
@@ -67,7 +69,7 @@ def normalize_entry(
     if destination.exists() and not force and entry.dataset != "klattwerk_anchors":
         return destination
 
-    sound = parselmouth.Sound(str(raw_path))
+    sound = svd.read_sound(raw_path) if entry.dataset == "svd" else parselmouth.Sound(str(raw_path))
     if sound.n_channels > 1:
         sound = sound.convert_to_mono()
     sound = preprocess_audio(sound)
@@ -80,6 +82,8 @@ def normalize_entry(
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV_32)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
+    if entry.dataset == "svd":
+        svd_reference.copy_sidecars(raw_path, destination)
     if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "world_resynth"}:
         _copy_synthetic_sidecars(raw_path, destination)
     if anchor_provenance is not None:

@@ -51,7 +51,7 @@ from benchmarks.suites import (
     subset_choices,
     suite_choices,
 )
-from benchmarks.validation import arctic_egg, ptdb_tug, vocadito, world_resynth
+from benchmarks.validation import arctic_egg, ptdb_tug, svd, svd_reference, vocadito, world_resynth
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -166,6 +166,8 @@ def _attach_reference_metrics(
         result["pitch_reference"] = arctic_egg.evaluate_reference_pitch(
             path, dict(reference_source)
         )
+    elif kind == svd.REFERENCE_KIND:
+        result["pitch_reference"] = svd_reference.evaluate_reference_pitch(path)
 
 
 def _build_failure_row(
