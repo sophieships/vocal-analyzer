@@ -61,3 +61,42 @@ def evaluate_track_reference(
             np.nan_to_num(track.frequencies_hz, nan=0.0),
         ),
     }
+
+
+def score_masked_reference(reference: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
+    """Score an estimate against a reference on the same grid; NaN reference frames are masked.
+
+    Masked frames are left out of every metric and counted in ``masked_frames``.
+    """
+    if reference.shape != estimated.shape:
+        raise ValueError("reference and estimated tracks must share one frame grid")
+    scored = np.isfinite(reference)
+    metrics = pitch_frame_metrics.pitch_reference_metrics(
+        reference[scored].tolist(), estimated[scored]
+    )
+    metrics["masked_frames"] = int((~scored).sum())
+    return metrics
+
+
+def evaluate_masked_reference(
+    audio_path: Path,
+    *,
+    method: str,
+    alignment: str,
+    time_step_s: float,
+    times_s: np.ndarray,
+    reference_hz: np.ndarray,
+) -> PitchReferencePayload:
+    """Score the shipped pitch track, read at the reference frame times, against the reference."""
+    sound = parselmouth.Sound(str(audio_path))
+    track = extract_pitch_frame_track(sound, time_step=time_step_s)
+    estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), times_s)
+    return {
+        "method": method,
+        "time_step_s": time_step_s,
+        "gross_pitch_error_threshold": pitch_frame_metrics.GROSS_PITCH_ERROR_THRESHOLD,
+        "alignment": alignment,
+        "effective_floor_hz": track.effective_floor_hz,
+        "effective_ceiling_hz": track.effective_ceiling_hz,
+        "metrics": score_masked_reference(reference_hz, estimated),
+    }

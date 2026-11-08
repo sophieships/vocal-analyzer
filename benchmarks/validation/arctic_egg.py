@@ -18,15 +18,10 @@ from functools import cache
 from pathlib import Path
 
 import numpy as np
-import parselmouth
 
 from benchmarks.result_payloads import PitchReferencePayload
-from benchmarks.validation.ptdb_tug import (
-    GROSS_PITCH_ERROR_THRESHOLD,
-    PITCH_REFERENCE_THRESHOLDS,
-    pitch_reference_metrics,
-)
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+from benchmarks.validation.ptdb_tug import PITCH_REFERENCE_THRESHOLDS
+from benchmarks.validation.reference_tracks import evaluate_masked_reference
 
 ARCTIC_EGG_SPEAKERS: tuple[str, ...] = ("bdl", "jmk", "slt")
 ARCTIC_EGG_SPEAKER_SEX: dict[str, str] = {"bdl": "male", "jmk": "male", "slt": "female"}
@@ -176,35 +171,17 @@ def reference_source(anchor: ArcticEggAnchor) -> dict[str, object]:
     }
 
 
-def score_track(reference: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
-    """Score an estimated track against a reference on the same grid, masked frames dropped."""
-    if reference.shape != estimated.shape:
-        raise ValueError("reference and estimated tracks must share one frame grid")
-    scored = np.isfinite(reference)
-    metrics = pitch_reference_metrics(reference[scored].tolist(), estimated[scored])
-    metrics["masked_frames"] = int((~scored).sum())
-    return metrics
-
-
 def evaluate_reference_pitch(audio_path: Path, source: dict[str, object]) -> PitchReferencePayload:
     """Compute frame-level metrics for one ARCTIC EGG row."""
-    # neural_pitch imports the suite manifests, and the gold-standard manifest imports this module.
-    from benchmarks.neural_pitch import Track, nearest_frame_values
-
     key = source.get("reference_key")
     if not isinstance(key, str):
         raise ValueError(f"ARCTIC EGG reference_source for {audio_path} has no reference_key")
     reference = reference_track(key)
-    sound = parselmouth.Sound(str(audio_path))
-    track = extract_pitch_frame_track(sound, time_step=FRAME_STEP_S)
-    grid = np.arange(reference.size) * FRAME_STEP_S
-    estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), grid)
-    return {
-        "method": "arctic_egg_frame_metrics_v1",
-        "time_step_s": FRAME_STEP_S,
-        "gross_pitch_error_threshold": GROSS_PITCH_ERROR_THRESHOLD,
-        "alignment": "reference grid in 0.95 WAV time; analyzer frame nearest each grid time",
-        "effective_floor_hz": track.effective_floor_hz,
-        "effective_ceiling_hz": track.effective_ceiling_hz,
-        "metrics": score_track(reference, estimated),
-    }
+    return evaluate_masked_reference(
+        audio_path,
+        method="arctic_egg_frame_metrics_v1",
+        alignment="reference grid in 0.95 WAV time; analyzer frame nearest each grid time",
+        time_step_s=FRAME_STEP_S,
+        times_s=np.arange(reference.size) * FRAME_STEP_S,
+        reference_hz=reference,
+    )

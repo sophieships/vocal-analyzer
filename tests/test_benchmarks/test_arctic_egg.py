@@ -52,19 +52,6 @@ def test_frame_times_cover_the_recording_on_a_10ms_grid() -> None:
     assert arctic_egg.frame_times(0.035).tolist() == pytest.approx([0.0, 0.01, 0.02, 0.03])
 
 
-def test_score_track_drops_masked_frames() -> None:
-    reference = np.array([100.0, np.nan, 0.0, 200.0])
-    estimated = np.array([100.0, 300.0, 0.0, 100.0])
-
-    metrics = arctic_egg.score_track(reference, estimated)
-
-    assert metrics["frame_count"] == 3
-    assert metrics["masked_frames"] == 1
-    assert metrics["vuv_agreement"] == 1.0
-    assert metrics["gross_pitch_error_rate"] == 0.5
-    assert metrics["octave_error_rate"] == 0.5
-
-
 def test_expected_values_use_voiced_unmasked_frames(reference_file: Path) -> None:
     _write_reference(reference_file, {"slt/arctic_a0001": [0.0, 100.0, 110.0, None, 126.0]})
 

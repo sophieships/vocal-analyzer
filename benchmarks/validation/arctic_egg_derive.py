@@ -40,9 +40,13 @@ from benchmarks.download import download_archive
 from benchmarks.manifest_public import ARCHIVES as PUBLIC_ARCHIVES
 from benchmarks.manifest_public import CMU_JMK_ARCHIVE
 from benchmarks.models import ArchiveSpec
-from benchmarks.neural_pitch import Track, nearest_frame_values
 from benchmarks.validation import arctic_egg, egg_f0
 from benchmarks.validation.arctic_egg_audit import speaker_summary
+from benchmarks.validation.reference_tracks import (
+    Track,
+    nearest_frame_values,
+    score_masked_reference,
+)
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 WAVEGG_DIGESTS = {
@@ -191,7 +195,7 @@ def derive_utterance(job: tuple[str, bytes, bytes, str, ChannelAudit, float]) ->
         "key": key,
         "original_sha256": hashlib.sha256(original_bytes).hexdigest(),
         "f0_hz": arctic_egg.encode_track(reference.f0_hz),
-        "analyzer": arctic_egg.score_track(reference.f0_hz, estimated),
+        "analyzer": score_masked_reference(reference.f0_hz, estimated),
         "pitchmark_f0_hz": egg_f0.cycle_f0(pitchmarks, grid)[voiced].tolist(),
         "reference_voiced_f0_hz": reference.f0_hz[voiced].tolist(),
         "pitchmark_offsets_s": offsets,
