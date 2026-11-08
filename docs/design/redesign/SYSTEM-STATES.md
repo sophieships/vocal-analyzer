@@ -57,7 +57,7 @@ The canvas "Vocal Analyzer — system states" draws every moment below at phone 
 - **Offline (browser build):** "You're offline" appears once, listing what still works (Practice, analyzing, Recordings, Progress, Settings, backups) and what waits (updates, Read more links). After "Got it", an "Offline" chip stays in the header and reopens the notice. With no runtime downloaded yet, uploads queue as "waits for a connection".
 - **Server unreachable (installed build):** an error notice that retries itself every few seconds and has a "Try now" button. The last-loaded view stays readable at reduced opacity, and actions that need the server say so ("Upload — needs the server"). A refused access key is its own error: "Your access key wasn't accepted", with Open Remote access.
 - **Destructive actions:**
-  - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an older runtime, reset one page's layout (per page, as Settings decided), delete a speaker reference.
+  - Undo for: delete recording, delete practice take, discard or remove a recovered take, remove an older runtime, **Reset all layouts** (Practice is the only page with a layout), delete a speaker reference, delete stray files.
   - ConfirmSheet for: remove the current runtime, restore a backup (followed by an undo, SETTINGS.md), and discard a recap's take that was never saved or downloaded ("Keep it" / "Discard the take"; PRACTICE.md decision 11). The take's audio exists nowhere else, so it asks first.
   - A recording is deleted from its row in the Recordings list (LIBRARY.md); a Practice take's delete takes its practice record too.
 - **Empty states** sit where the content will be.
@@ -89,7 +89,7 @@ Revised 29 Oct 2026 with the UI overhaul (DESIGN-SHELL.md §6 is the shell's spe
 - *Does every error say what happened and what to do, without apologising?* No apologies anywhere, but two errors failed:
   - "Couldn't analyze… it may be shorter than a second, or in a format…" guessed and offered a Retry that couldn't help. It's now a row-level failure naming the reported condition, with an action that can work.
   - The stacking example's error said only "The file is still in your library". It's now an access-key error that points to the fix.
-- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). Layout reset is per page with undo. The other confirms are removing the runtime and restoring a backup.
+- *Is undo available wherever something is deleted?* A recovered take uses undo. The recap's never-saved take asks first through the ConfirmSheet (#1084). **Reset all layouts** has undo. The other confirms are removing the runtime and restoring a backup.
 - *Does the phone shell keep Practice one tap away from everywhere?* From every page, yes. The deliberate exceptions are listed in §5. The circle's Start behaviour joined Practice's decision to the shell; since 29 Oct 2026 the circle is gone and Start is Practice's own (§5).
 
 ## 8. Open items

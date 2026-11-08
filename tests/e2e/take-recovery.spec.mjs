@@ -34,10 +34,11 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await expect(offer.getByRole('button', { name: 'Save and analyze' })).toBeVisible();
     const [download] = await Promise.all([reopened.waitForEvent('download'), offer.getByRole('button', { name: 'Download' }).click()]);
     expect(download.suggestedFilename()).toBe('unsaved-take.wav');
-    // A downloaded take is removed without a confirmation.
+    // A downloaded take is removed without a confirmation, when the undo bar closes 8 s later.
     await offer.getByRole('button', { name: 'Remove from this browser' }).click();
     await expect(offer).toBeHidden();
-    const logged = await reopened.evaluate(() => new Promise((resolve, reject) => {
+    await expect(reopened.locator('.va-undo')).toContainText('Removed the take from this browser');
+    const logged = () => reopened.evaluate(() => new Promise((resolve, reject) => {
       const opening = indexedDB.open('vocal-analyzer-takes');
       opening.onerror = () => reject(opening.error);
       opening.onsuccess = () => {
@@ -46,7 +47,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
         count.onerror = () => reject(count.error);
       };
     }));
-    expect(logged).toBe(0);
+    await expect.poll(logged, { timeout: 20000 }).toBe(0);
   } finally {
     await server.close();
   }

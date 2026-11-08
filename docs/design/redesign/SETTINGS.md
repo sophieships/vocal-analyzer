@@ -9,7 +9,7 @@ Canvas: "Vocal Analyzer — Settings and first run" (Claude Design canvas). Buil
 - Creating things is an action, not a setting: "Add reference", "Export backup", "Download now".
 
 ## Destructive actions: undo first, confirm only when undo can't exist
-- Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an old runtime version, reset a page layout.
+- Act at once with the 8 s undo bar: reset to profile (the link becomes "Undo reset"; the reset is saved when the bar ends, or when you leave Settings or the page), Restore defaults in Analysis (names what you had), delete a speaker reference, delete stray files, remove an old runtime version, **Reset all layouts**.
 - Confirm sheet, then undo: restoring a backup (the sheet says what is added and what is replaced; the undo bar after it removes what was added and puts your settings back).
 - Confirm sheet only: removing the current analysis runtime (re-downloadable, 42 MB).
 - No global "Reset to defaults".

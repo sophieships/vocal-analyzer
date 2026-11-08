@@ -34,6 +34,10 @@ async function runStep(window, step, faults) {
     node.dispatchEvent(new window.Event('change', { bubbles: true }));
   } else if (step.press) {
     buttonNamed(doc, step.press).click();
+  } else if (step.undo) {
+    // Presses the undo bar's Undo when the bar shows; the snapshots say whether it did.
+    const bar = doc.querySelector('.va-undo');
+    if (bar && !bar.hidden) buttonNamed(doc, 'Undo').click();
   } else if (step.radio) {
     const radio = Array.from(doc.querySelectorAll('[role="radio"]'))
       .find((node) => node.querySelector('.va-radio__label').textContent === step.radio);
@@ -122,7 +126,9 @@ async function render(scenario) {
   const snaps = {};
   for (const step of scenario.steps || []) {
     await runStep(window, step, faults);
-    if (step.snap) snaps[step.snap] = snapshotSettings(doc);
+    if (step.snap) {
+      snaps[step.snap] = { ...snapshotSettings(doc), preferencePatches: JSON.parse(JSON.stringify(deviceLog.preferencePatches)) };
+    }
   }
   const deviceResult = !device ? null
     : openStore ? await importBeforeStoreOpens(window, openStore, deviceLog)

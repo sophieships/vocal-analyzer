@@ -40,6 +40,8 @@ interface DeferredDelete {
   /** Puts the row back, after Undo or a failed commit. */
   restore(): void;
   committed?(): void;
+  /** Runs after restore() when the person pressed Undo. */
+  undone?(): void;
   failed?(error: unknown): void;
 }
 
@@ -143,6 +145,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     pending = null;
     hideBar(item, true);
     item?.restore();
+    item?.undone?.();
   }
 
   /** One bar at a time: a second delete sends the first. */

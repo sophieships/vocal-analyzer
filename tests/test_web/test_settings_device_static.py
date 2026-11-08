@@ -206,15 +206,47 @@ def test_browser_settings_lists_packages_with_size_links_and_removal(
     )
     assert "It is not downloaded yet" in device["afterRemoval"]["runtimeHelp"]
     assert device["afterRemoval"]["runtimeInstallVisible"] is True
+
+
+def test_removing_the_current_runtime_asks_first_and_keep_it_leaves_it_installed(
+    settings_device: dict[str, dict],
+) -> None:
+    device = settings_device["browser_device"]["device"]
+    assert device["runtimeSheets"][:1] == [
+        {
+            "title": "Remove the analysis runtime?",
+            "body": "It downloads again the next time you analyze a recording.",
+            "buttons": ["Keep it", "Remove the runtime"],
+            "focused": "Keep it",
+        }
+    ]
+    assert device["runtimeKept"] == {
+        "removed": [],
+        "status": "Installed · 11 MB download · 25 MB of files on this device",
+    }
+    assert len(device["runtimeSheets"]) == 3
+
+
+def test_removing_an_older_package_shows_the_undo_bar_and_removes_it_once_the_bar_ends(
+    settings_device: dict[str, dict],
+) -> None:
+    rendered = settings_device["browser_device"]
+    device = rendered["device"]
     # A model package this release does not publish can only be removed.
     assert device["modelButtons"] == ["Remove package"]
+    removed_runtime = ["runtime-1", "runtime-1"]
+    assert device["modelPending"] == {
+        "undoBar": "Removed Model package speaker (version 2)",
+        "entryShown": False,
+        "removed": removed_runtime,
+    }
+    assert device["modelUndone"] == {
+        "undoBar": None,
+        "entryShown": True,
+        "removed": removed_runtime,
+    }
     assert device["modelEntryPresent"] is False
-    assert settings_device["browser_device"]["deviceLog"]["removedPackages"] == [
-        "runtime-1",
-        "runtime-1",
-        "speaker@2",
-    ]
-
+    assert rendered["deviceLog"]["removedPackages"] == [*removed_runtime, "speaker@2"]
 
 
 def test_browser_settings_offers_the_releases_speaker_model_with_its_download_size(
@@ -254,7 +286,8 @@ def test_browser_settings_removes_the_installed_speaker_model_through_speaker_in
         "buttons": ["Install"],
     }
 
-def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confirmation(
+
+def test_browser_settings_downloads_stray_files_and_deletes_them_with_the_undo_bar(
     settings_device: dict[str, dict],
 ) -> None:
     rendered = settings_device["browser_device"]
@@ -266,12 +299,17 @@ def test_browser_settings_downloads_unindexed_files_and_deletes_only_after_confi
         "vocal-analyzer-file-file-b.ogg",
     ]
     assert device["unindexedStatus"] == "Downloaded 2 files."
-    assert device["confirms"][0] == {
-        "title": "Delete 2 stored files?",
-        "body": "Files you have not downloaded cannot be recovered.",
-        "buttons": ["Keep it", "Delete 2 stored files"],
-        "focused": "Keep it",
+    assert device["strayPending"] == {
+        "sheet": False,
+        "undoBar": "Deleted 2 stray files",
+        "rowHidden": True,
+        "removed": [],
     }
-    assert device["removedAfterDeclining"] == []
+    assert device["strayUndone"] == {
+        "sheet": False,
+        "undoBar": None,
+        "rowHidden": False,
+        "removed": [],
+    }
     assert rendered["deviceLog"]["removedFiles"] == ["file-a", "file-b"]
     assert device["unindexedHiddenAfterDelete"] is True

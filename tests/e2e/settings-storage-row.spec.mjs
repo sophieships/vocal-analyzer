@@ -85,7 +85,7 @@ const storedFiles = page => page.evaluate(async () => {
   return names.sort();
 });
 
-test('files without a database entry are deleted through the Confirm sheet and stay gone after a reload', async ({ page }) => {
+test('files without a database entry come back on Undo, are deleted when the undo bar closes, and stay gone after a reload', async ({ page }) => {
   await skipWithoutFileSystem(page, `${process.env.E2E_ORIGIN}/docs/`);
   // The help pages do not open the store, so two files can be written beside it with no row or staging record.
   await page.evaluate(async () => {
@@ -104,12 +104,18 @@ test('files without a database entry are deleted through the Confirm sheet and s
   await expect(row).toBeVisible();
   await expect(row.getByText(/^2 stored files have no entry in the browser database\./)).toBeVisible();
 
+  const bar = page.locator('.va-undo');
   await row.getByRole('button', { name: 'Delete files' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Delete 2 stored files?' });
-  await expect(sheet.getByText('Files you have not downloaded cannot be recovered.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Delete 2 stored files' }).click();
   await expect(row).toBeHidden();
-  expect(await storedFiles(page)).toEqual([]);
+  await expect(bar).toContainText('Deleted 2 stray files');
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(row).toBeVisible();
+  expect(await storedFiles(page)).toEqual(['stray-1', 'stray-2']);
+
+  await row.getByRole('button', { name: 'Delete files' }).click();
+  await expect(row).toBeHidden();
+  // The files are deleted when the undo bar closes, 8 s after Delete.
+  await expect.poll(() => storedFiles(page), { timeout: 20000 }).toEqual([]);
 
   await page.reload();
   await openSettingsSection(page, 'Storage and backup');

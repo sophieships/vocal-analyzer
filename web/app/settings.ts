@@ -16,7 +16,6 @@ import { loadedValue, saveChange } from './settings-save';
 import * as S from './settings-summaries';
 import { skeleton } from './components/skeleton';
 import { settingsLayout, type SettingsLayout } from './settings-index';
-import { button } from './components/button';
 import { chip } from './components/chip';
 import { numberField } from './components/field';
 import { select } from './components/select';
@@ -24,6 +23,7 @@ import { summaryRow, type SummaryRow } from './components/summary-row';
 import { notice } from './components/notice';
 import { saveStatus, type SaveStatus } from './components/save-status';
 import { parseRoute } from './studio/routes';
+import { buildLayoutResetRow, layoutResetSummary } from './settings-layout-reset';
 
 const view = document.getElementById('settings-view')!;
 interface SettingsControls {
@@ -83,7 +83,6 @@ const rows: Record<string, SummaryRow> = {};
 const status = {
   whisperModel: saveStatus(),
   whisperBackend: saveStatus(), pitchRange: saveStatus(), formantMode: saveStatus(), sibilant: saveStatus(),
-  layouts: saveStatus(),
 };
 
 // Shows `next` at once and saves it; a failed save puts back the value the stores hold.
@@ -204,9 +203,7 @@ function build() {
     section("remote", "Remote access", [accessKey.root], "native"),
     section("layout", "Layout and setup", [
       buildReminderSection(),
-      settingRow("Per-surface panel layout",
-        "Practice remembers which live gauges it shows. Reset puts it back to the standard gauges.",
-        button({ label: "Reset all layouts", kind: "secondary", dense: true, onPress: resetLayouts }), status.layouts.root),
+      buildLayoutResetRow(refreshSummaries),
     ]),
   ];
 
@@ -232,7 +229,7 @@ function refreshSummaries() {
   rows.storage.setSummary(S.storageSummary(shown.usage, shown.unindexed));
   rows.runtime.setSummary(S.runtimeSummary(shown.runtime, online));
   rows.remote.setSummary(S.remoteSummary(!!ui.authKeyInput.value.trim(), state.authRequired));
-  rows.layout.setSummary(S.layoutSummary(prefs.get()?.layout ?? undefined));
+  rows.layout.setSummary(layoutResetSummary());
   ui.layout.showOnline(online);
 }
 
@@ -248,17 +245,6 @@ function typedPitchRange() {
 function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
   void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, next,
     r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
-}
-
-function resetLayouts() {
-  status.layouts.saving();
-  prefs.patch({ layout: { practice: [] } }).then(function () {
-    status.layouts.saved();
-    refreshSummaries();
-  }).catch(function (err) {
-    console.warn("Layout reset failed", err);
-    status.layouts.failed("Your layouts are unchanged.", resetLayouts);
-  });
 }
 
 // ── sync controls to state ──────────────────────────────────────────────────

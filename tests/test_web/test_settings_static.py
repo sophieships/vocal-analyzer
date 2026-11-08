@@ -1,10 +1,11 @@
 """Behaviour coverage for the Settings surface (web/app/settings.ts) outside the profile and bands.
 
 These tests boot settings.ts under jsdom with a stubbed application, run each scenario's steps
-(change a select, a segment or a field, reset the layouts, load again after a
-failure) and read what the page shows: the head, each control's save status, the analysis
-defaults, the transcription and reference sections, and what the stub stores received. The
-profile and band editors are in test_settings_profile_bands_dom.py.
+(change a select, a segment or a field, load again after a failure) and read what the page
+shows: the head, each control's save status, the analysis defaults, the transcription section,
+and what the stub stores received. The profile and band editors are in
+test_settings_profile_bands_dom.py; the reference delete and the layout reset, with their undo
+bars, are in test_settings_undo_dom.py.
 """
 
 from __future__ import annotations
@@ -106,21 +107,10 @@ _DOM_SCENARIOS = {
         "capabilities": _TRANSCRIPTION_NONE,
         "steps": [{"change": "Pitch floor", "value": "90"}],
     },
-    "layouts_reset": {"capabilities": _MLX, "steps": [{"press": "Reset all layouts"}]},
     "load_fails_then_retry": {
         "capabilities": _MLX,
         "fail_first_capabilities": True,
         "steps": [{"snap": "failed"}, {"press": "Try again"}],
-    },
-    # The installed app lists one enrolled reference; the user enrolls another
-    # and deletes the first.
-    "references": {"capabilities": _MLX, "references": ["voice"], "drive_references": True},
-    # The same in the browser version.
-    "browser_references": {
-        "environment": "browser",
-        "capabilities": _TRANSCRIPTION_NONE,
-        "references": ["voice"],
-        "drive_references": True,
     },
     # mlx not installed, but the saved backend (auto) still resolves.
     "mlx_missing_saved_auto": {"capabilities": _MLX},
@@ -285,14 +275,6 @@ def test_browser_saves_analysis_defaults_and_offers_no_word_gating(
     assert "word_gated" in settings_page["analysis_saved"]["sibilantOptions"]
 
 
-def test_reset_all_layouts_says_saved_beside_it(settings_page: dict[str, dict]) -> None:
-    rendered = settings_page["layouts_reset"]
-    assert rendered["saves"]["Per-surface panel layout"] == SAVED_STATUS
-    assert {"layout": {"practice": []}} in rendered["deviceLog"][
-        "preferencePatches"
-    ]
-
-
 # ── whisper backend and the environment's sections ─────────────────────────
 
 
@@ -393,30 +375,6 @@ def test_picking_an_available_backend_saves_it_and_clears_the_warning(
 def test_browser_settings_hides_native_controls(settings_page: dict[str, dict]) -> None:
     assert settings_page["browser"]["nativeSectionsHidden"] is True
     assert settings_page["mlx_missing_saved_auto"]["nativeSectionsHidden"] is False
-
-
-@pytest.mark.parametrize("scenario", ["references", "browser_references"])
-def test_settings_enrolls_and_deletes_speaker_references(
-    settings_page: dict[str, dict], scenario: str
-) -> None:
-    rendered = settings_page[scenario]["references"]
-    assert rendered["listed"] == ["voice"]
-    # "Choose audio file" opens the labelled input's picker; the file's name then sits beside it.
-    assert rendered["beforeChoice"] == {"pickerOpened": 0, "chosenName": ""}
-    assert rendered["afterChoice"] == {
-        "pickerOpened": 1,
-        "chosenName": "alto.wav",
-        "nameBesideButton": "alto.wav",
-    }
-    assert rendered["enrolled"] == {"names": ["voice", "alto"], "status": "Reference enrolled."}
-    assert rendered["deleted"] == {"names": ["alto"], "status": "Reference deleted."}
-    assert rendered["calls"] == [
-        ["list"],
-        ["create", "alto", "alto.wav"],
-        ["list"],
-        ["delete", "voice"],
-        ["list"],
-    ]
 
 
 def test_word_gated_is_offered_only_with_a_transcription_backend(

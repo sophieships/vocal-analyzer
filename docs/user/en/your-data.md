@@ -43,12 +43,12 @@ A restore adds the recordings, practice records and speaker references that aren
 ## Delete
 
 - **One recording or practice take:** the trash on its row in **Recordings**, then **Delete**. Deleting removes its analysis and audio, and a Practice take's practice record.
-- **The analysis runtime:** remove it under Settings → **Analysis runtime** to free space; the app downloads it again for your next analysis.
+- **The analysis runtime:** **Remove package** under Settings → **Analysis runtime** to free space. It asks first, and the app downloads it again for your next analysis. A runtime or model from an earlier version goes at once, with **Undo**.
 - **The speaker model:** **Remove package** under Settings → **Analysis runtime** → **Speaker similarity model**. Results and speaker references stay; new analyses go without speaker similarity until you install it again.
 - **Everything:** clear the site's data in your browser's settings. Export a backup first if you might want it back.
 
 A delete waits 8 seconds: the row turns into a bar with **Undo**, which puts it back. In the installed app a delete needs the app's server; while the browser is offline, **Delete recording** is unavailable and says it needs the server.
 
-If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them.
+If the browser loses its database but keeps the recording files, Settings shows **Files without a database entry**. **Download files** saves them so you can analyze them again in **Recordings**; **Delete files** removes them, with **Undo** for 8 seconds.
 
 When storage is full, the app says **Storage is full. Export recordings, then delete recordings or downloaded models to free space.**

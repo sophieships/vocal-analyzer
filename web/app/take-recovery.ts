@@ -12,8 +12,8 @@ import { createTakeRecovery, TAKE_RECORD_DELETED } from './application/take-reco
 import type { InterruptedTake, TakeRecovery } from './application/take-recovery';
 import { el, errorMessage, triggerDownload } from './shared/dom-helpers';
 import { button } from './components/button';
-import { confirmSheet } from './components/confirm-sheet';
 import { notice } from './components/notice';
+import { pendingDeletes } from './pending-deletes';
 import { clock, dateLabel, timeLabel } from './recordings-format';
 
 /** One offered take and what its row's buttons do. */
@@ -58,9 +58,11 @@ export function heldTake(take: HeldTake): RecoverableTake {
 }
 
 // A Warning notice per take: the take's Download in its body, then Save and analyze and
-// Discard. Discarding a take that was never saved or downloaded asks first in the Confirm
-// sheet, since nothing can undo it. `discarded` runs after the take is deleted.
-function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
+// Discard (Remove from this browser after a download). Discard hides the take at once with the
+// undo bar and asks nothing (SYSTEM-STATES.md "Take recovery"); the take is deleted when the bar
+// ends or the page is left, and a delete cut off by the page closing leaves it offered next time.
+// `changed` runs when the take is hidden, shown again or deleted.
+function takeRow(take: RecoverableTake, changed: () => void): HTMLElement {
   // The notice is a status region, so a message here is announced.
   const status = el("p");
   let downloaded = false;
@@ -98,13 +100,21 @@ function takeRow(take: RecoverableTake, discarded: () => void): HTMLElement {
         caption: "Its analysis is running, and it appears with your recordings when it finishes." }));
       return null;
     }); } }] : []),
-    { label: "Discard", async onPress() {
-      if (!downloaded && !await confirmSheet({
-        title: "Discard this take?",
-        body: "It has not been saved or downloaded, so the recording is deleted for good.",
-        confirmLabel: "Discard the take",
-      })) return;
-      void act(async () => { await take.discard(); discarded(); return null; });
+    { label: "Discard", onPress() {
+      const removed = downloaded ? "Removed the take from this browser" : "Discarded the take";
+      status.textContent = "";
+      pendingDeletes.defer({
+        keys: [], label: "the take", undoMessage: removed,
+        hide() {
+          if (row.contains(document.activeElement)) pendingDeletes.focusUndo();
+          row.hidden = true;
+          changed();
+        },
+        commit: () => take.discard(),
+        restore() { row.hidden = false; changed(); },
+        committed() { row.remove(); changed(); },
+        failed(error) { status.textContent = errorMessage(error); },
+      });
     } },
   ];
   const row = notice({ kind: "warning", title: take.description, body: el("div", { children: [download, status] }), actions });
@@ -115,13 +125,12 @@ export function renderTakeRecovery(list: RecoverableTake[]): HTMLElement | null 
   if (!list.length) return null;
   const rows = el("div", { class: "grid gap-2" });
   const region = el("section", { class: "va-app-notice", attrs: { "aria-label": "Unsaved recordings" }, children: [rows] });
-  for (const take of list) {
-    const row = takeRow(take, () => {
-      row.remove();
-      if (!rows.childElementCount) region.remove();
-    });
-    rows.appendChild(row);
-  }
+  // The region shows while any take in it does, and goes with its last take.
+  const changed = () => {
+    if (!rows.childElementCount) region.remove();
+    else region.hidden = ![...rows.children].some(row => !(row as HTMLElement).hidden);
+  };
+  for (const take of list) rows.appendChild(takeRow(take, changed));
   return region;
 }
 
