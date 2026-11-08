@@ -11,6 +11,7 @@ of those default lanes until the terms are captured here.
 | Corpus | Primary source | SPDX | Commercial | Redistribution | Lane decision |
 | --- | --- | --- | --- | --- | --- |
 | CMU ARCTIC | https://www.festvox.org/cmu_arctic/ and the CMU ARCTIC license text mirrored in the dataset package | `LicenseRef-CMU-ARCTIC` | Yes | Yes (notice required) | `public-open` eligible |
+| CMU ARCTIC WAVEGG originals (bdl, jmk, slt) | http://festvox.org/cmu_arctic/cmu_arctic/orig/ (HTTP only; HTTPS refused on 2026-11-05 and 2026-11-08); `COPYING` inside each ZIP is the CMU ARCTIC license | `LicenseRef-CMU-ARCTIC` | Yes | Yes (notice required) | **Gold-standard lane eligible.** `benchmarks.validation.arctic_egg_derive` downloads the three digest-pinned ZIPs (about 1.1 GB together) and commits only our own derived 10 ms EGG F0 tracks for the 30 suite rows (`arctic_egg_reference_v1.json`); the rows analyze the 0.95 release WAVs, so a run needs only the 0.95 archives. clb and rms have no originals in the Festvox listing. |
 | RAVDESS | https://zenodo.org/records/1188976 | `CC-BY-NC-SA-4.0` | No (commercial license is separate) | Attribution + share-alike + non-commercial | `public-extended` only |
 | EmoV-DB | https://www.openslr.org/115/ and https://github.com/numediart/EmoV-DB/blob/master/LICENSE.md | no SPDX identifier (custom non-commercial text) | No | Research-only | `public-extended` only |
 | Thorsten-Voice 44 kHz | https://datacollective.mozillafoundation.org/datasets/cmm4de9w500ntmh073nx14k7p | `CC0-1.0` | Yes | Yes | `public-open` eligible |

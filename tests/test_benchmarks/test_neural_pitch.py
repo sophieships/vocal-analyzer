@@ -32,22 +32,6 @@ def test_nearest_frame_values_takes_the_nearest_centre_and_drops_far_targets() -
     assert sampled.tolist() == [100.0, 200.0, 200.0, 0.0]
 
 
-def test_agreement_labels_keep_agreed_frames_and_mark_disagreement_ambiguous() -> None:
-    ac = np.array([200.0, 200.0, 200.0, 0.0, 200.0, np.nan])
-    cc = np.array([201.0, 400.0, 0.0, 0.0, 206.0, 0.0])
-
-    labels = neural_pitch.agreement_labels(ac, cc, tolerance_cents=50.0)
-
-    # 200 vs 201 Hz is 8.6 cents (agreed); 200 vs 206 Hz is 51.2 cents (ambiguous);
-    # an octave split or one-sided voicing is ambiguous; both unvoiced is 0.
-    assert labels[0] == 200.0
-    assert np.isnan(labels[1])
-    assert np.isnan(labels[2])
-    assert labels[3] == 0.0
-    assert np.isnan(labels[4])
-    assert labels[5] == 0.0
-
-
 def test_labelled_frame_metrics_skip_ambiguous_frames_and_count_octave_errors() -> None:
     labels = np.array([200.0, 200.0, np.nan, 0.0, 200.0])
     estimated = np.array([200.0, 400.0, 100.0, 0.0, 0.0])

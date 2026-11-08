@@ -47,7 +47,8 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
 - `public-open`: CMU ARCTIC and Thorsten rows whose archive metadata permits commercial use and
   redistribution.
 - `sustained-vowel`: 10 sustained-vowel anchors for formant checks.
-- `gold-standard`: rows with manifest-level expected values: PTDB-TUG pitch, SpAA-LAB formants,
+- `gold-standard`: rows with manifest-level expected values: PTDB-TUG pitch, CMU ARCTIC EGG pitch,
+  SpAA-LAB formants,
   synthetic KlattGrid formants and synthetic voice-quality seeded-noise checks (see
   [Gold-standard comparison](#gold-standard-comparison)).
 - `klattwerk-anchors`: 96 exact-target synthetic cascade vowels from klattwerk 0.2.1 (MIT), pinned
@@ -230,6 +231,14 @@ licences are in `benchmarks/validation/CORPUS_SOURCING.md`. Mechanics a contribu
   missing and false-voiced rates), sampling the analyzer track at the REF 10 ms cadence and
   centre-aligning it to the REF frame count. The `pitch.mean` tolerance is wider than
   `pitch.median` because the mean is more sensitive to short octave errors.
+- **CMU ARCTIC EGG pitch** (30 rows `arctic-egg-{bdl,jmk,slt}-<utterance>`, ten utterances per
+  speaker, the first four being the public-seed continuity utterances): the rows analyze the same
+  0.95 release WAVs as public-seed and score them against the committed EGG F0 tracks in
+  `benchmarks/validation/arctic_egg_reference_v1.json`, so a run downloads only the 0.95 archives.
+  `uv run python -m benchmarks.validation.arctic_egg_derive --out <dir>` regenerates the tracks
+  from the Festvox WAVEGG originals (about 1.1 GB) and writes a channel, alignment, delay and
+  pitchmark audit to `<dir>`. Masked frames (where dEGG cycle F0 and Praat on the EGG disagree,
+  or only one is voiced) are left out of the frame metrics.
 - **SpAA-LAB formants** (`gold-standard-spaa-{female,male}-{a,e,i,o,u}`): review-pinned
   whole-recording F1–F3 medians from the `sustained-vowel-v15-clean-provenance` run. They are
   reproducibility anchors; `sustained-vowel` stays the continuity baseline.

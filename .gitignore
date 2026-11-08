@@ -71,6 +71,8 @@ tmp/
 # The product knip config the metrics ratchet measures with, and its baseline.
 !web/knip.json
 !scripts/metrics-baseline.json
+# EGG F0 tracks the gold-standard ARCTIC rows score against (benchmarks.validation.arctic_egg_derive).
+!benchmarks/validation/arctic_egg_reference_v1.json
 
 # Local benchmark artifacts and caches
 benchmarks/.cache/

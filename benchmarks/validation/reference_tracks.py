@@ -22,6 +22,10 @@ class Track:
     hz: np.ndarray
 
 
+# AC and CC agree when they read within this many cents of each other; an octave split is 1200.
+DEFAULT_AGREEMENT_CENTS = 50.0
+
+
 def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarray:
     """Sample a track at target times by nearest frame centre.
 
@@ -39,6 +43,29 @@ def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarra
     values = np.nan_to_num(source.hz[nearest], nan=0.0)
     distance = np.abs(source.times_s[nearest] - target_times_s)
     return np.where(distance <= hop / 2 + 1e-9, values, 0.0)
+
+
+def agreement_labels(
+    ac_hz: np.ndarray,
+    cc_hz: np.ndarray,
+    tolerance_cents: float = DEFAULT_AGREEMENT_CENTS,
+) -> np.ndarray:
+    """Combine AC and CC frames into labels: agreed F0, 0 for both unvoiced, NaN for ambiguous.
+
+    The agreed value is the AC reading.
+    """
+    ac = np.nan_to_num(np.asarray(ac_hz, dtype=float), nan=0.0)
+    cc = np.nan_to_num(np.asarray(cc_hz, dtype=float), nan=0.0)
+    ac_voiced = ac > 0.0
+    cc_voiced = cc > 0.0
+    both = ac_voiced & cc_voiced
+    cents = np.zeros_like(ac)
+    cents[both] = np.abs(1200.0 * np.log2(ac[both] / cc[both]))
+    labels = np.full(ac.shape, np.nan)
+    labels[~ac_voiced & ~cc_voiced] = 0.0
+    agreed = both & (cents <= tolerance_cents)
+    labels[agreed] = ac[agreed]
+    return labels
 
 
 def evaluate_track_reference(
@@ -60,4 +87,43 @@ def evaluate_track_reference(
             list(reference_on_grid(audio_path, track.times_s)),
             np.nan_to_num(track.frequencies_hz, nan=0.0),
         ),
+    }
+
+
+def score_masked_reference(reference: np.ndarray, estimated: np.ndarray) -> dict[str, float | int]:
+    """Score an estimate against a reference on the same grid; NaN reference frames are masked.
+
+    Masked frames are left out of every metric and counted in ``masked_frames``.
+    """
+    if reference.shape != estimated.shape:
+        raise ValueError("reference and estimated tracks must share one frame grid")
+    scored = np.isfinite(reference)
+    metrics = pitch_frame_metrics.pitch_reference_metrics(
+        reference[scored].tolist(), estimated[scored]
+    )
+    metrics["masked_frames"] = int((~scored).sum())
+    return metrics
+
+
+def evaluate_masked_reference(
+    audio_path: Path,
+    *,
+    method: str,
+    alignment: str,
+    time_step_s: float,
+    times_s: np.ndarray,
+    reference_hz: np.ndarray,
+) -> PitchReferencePayload:
+    """Score the shipped pitch track, read at the reference frame times, against the reference."""
+    sound = parselmouth.Sound(str(audio_path))
+    track = extract_pitch_frame_track(sound, time_step=time_step_s)
+    estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), times_s)
+    return {
+        "method": method,
+        "time_step_s": time_step_s,
+        "gross_pitch_error_threshold": pitch_frame_metrics.GROSS_PITCH_ERROR_THRESHOLD,
+        "alignment": alignment,
+        "effective_floor_hz": track.effective_floor_hz,
+        "effective_ceiling_hz": track.effective_ceiling_hz,
+        "metrics": score_masked_reference(reference_hz, estimated),
     }
