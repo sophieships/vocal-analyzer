@@ -1,6 +1,7 @@
 // The backup file (.vab): its limits, its manifest's shape and its reader. README.md
 // ("Backup format") describes the layout; interchange.ts exports and imports with it.
 import { ApplicationError, validate } from '../application/contracts';
+import { catalogDefaults } from '../application/catalog-defaults';
 import { validatePreferences } from './preferences';
 import { sha256 } from './blobs';
 import { EMBEDDINGS_KEY } from './import-merge';
@@ -151,7 +152,8 @@ export async function readArchive(blob: Blob): Promise<{ manifest: Manifest; art
     if (!item || typeof item.key !== 'string' || !item.key || item.key.length > 200 || settingsKeys.has(item.key)) invalid('Backup settings keys are invalid or duplicated.');
     settingsKeys.add(item.key);
     validateJson(item.value);
-    if (item.key === 'app-config') validate('AppConfig', item.value);
+    // The stored row holds what Settings saved; the app reads it over the catalog config, so it is checked that way.
+    if (item.key === 'app-config') validate('AppConfig', item.value && typeof item.value === 'object' && !Array.isArray(item.value) ? {...catalogDefaults.config, ...item.value} : item.value);
     if (item.key === EMBEDDINGS_KEY && (!Array.isArray(item.value)
       || item.value.some(row => !row || typeof row !== 'object' || typeof row.session_id !== 'string'))) invalid('Backup speaker vectors must each name a session.');
     if (item.key.startsWith(RECORD_KEY_PREFIX.PracticeRecord)) {
