@@ -80,3 +80,52 @@ test('a take started at 00:29 local time reads "12:29 am", as the recording rows
     {} as unknown as TakeRecovery);
   assert.equal(take.description, 'A live take from 11 Oct, 12:29 am, 0:03 long, was recorded but not saved.');
 });
+
+// SYSTEM-STATES.md "Take recovery": Discard and Remove from this browser act at once with the undo
+// bar and ask nothing first; the take is deleted only when the bar ends or the page goes away.
+async function offerWithUndo(downloadFirst: boolean) {
+  const { renderTakeRecovery } = await import('../../web/app/take-recovery');
+  const discards: string[] = [];
+  const region = renderTakeRecovery([{
+    description: 'A live take was recorded but not saved.',
+    save: null,
+    download: async () => ({ url: 'blob:take', release() {}, filename: 'unsaved-take.wav' }),
+    discard: async () => { discards.push('discard'); },
+  }])!;
+  document.body.appendChild(region);
+  // jsdom cannot follow the download link.
+  document.addEventListener('click', event => { if ((event.target as HTMLElement).tagName === 'A') event.preventDefault(); }, true);
+  const buttonNamed = (label: string) => [...region.querySelectorAll('button')].find(button => button.textContent === label)!;
+  if (downloadFirst) {
+    buttonNamed('Download').click();
+    for (let i = 0; i < 100 && !buttonNamed('Remove from this browser'); i += 1) await new Promise(r => setTimeout(r, 1));
+  }
+  const bar = () => document.querySelector<HTMLElement>('.va-undo');
+  const shown = () => ({
+    sheet: !!document.querySelector('.va-confirm'),
+    bar: bar() && !bar()!.hidden ? bar()!.querySelector('.va-undo__text')!.textContent : null,
+    offerShown: region.isConnected && !region.hidden && !(region.querySelector('.va-notice') as HTMLElement).hidden,
+    discards: [...discards],
+  });
+  return { region, buttonNamed, bar, shown, discards };
+}
+
+for (const [label, downloadFirst, message] of [
+  ['Discard', false, 'Discarded the take'],
+  ['Remove from this browser', true, 'Removed the take from this browser'],
+] as const) {
+  test(`${label} shows the undo bar with no sheet, Undo brings the offer back, and the take goes once the bar ends`, async () => {
+    const offer = await offerWithUndo(downloadFirst);
+    offer.buttonNamed(label).click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: message, offerShown: false, discards: [] });
+    [...offer.bar()!.querySelectorAll('button')].find(button => button.textContent === 'Undo')!.click();
+    await new Promise(r => setTimeout(r, 0));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: true, discards: [] });
+    offer.buttonNamed(label).click();
+    window.dispatchEvent(new window.Event('pagehide'));
+    for (let i = 0; i < 100 && offer.region.isConnected; i += 1) await new Promise(r => setTimeout(r, 1));
+    assert.deepEqual(offer.shown(), { sheet: false, bar: null, offerShown: false, discards: ['discard'] });
+    assert.equal(offer.region.isConnected, false);
+  });
+}
