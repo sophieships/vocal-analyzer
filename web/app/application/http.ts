@@ -395,6 +395,10 @@ export function createHttpApplication(transports: Partial<HttpEnvironment> = {})
               onEvent({ type: 'discarded' });
               close();
               break;
+            // Live analysis failed; the server is keeping the take and sends `stopped` or `error` next.
+            case 'interrupted':
+              onEvent({ type: 'interrupted', error: validate('OperationError', message.error) });
+              break;
             case 'error':
               onEvent({ type: 'error', error: validate('OperationError', message.error) });
               close();

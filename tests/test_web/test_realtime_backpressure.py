@@ -19,7 +19,7 @@ from vocal_analyzer.realtime.analyzer import StreamingAnalyzer
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.realtime.recorder import PcmRecorder
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import analysis_runtime, realtime_api, realtime_connection
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
@@ -288,7 +288,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
     async def never_returns(_connection: object) -> None:
         await asyncio.sleep(3600)
 
-    monkeypatch.setattr(realtime_api, "_discard_connection", never_returns)
+    monkeypatch.setattr(realtime_connection, "discard_connection", never_returns)
 
     writer_cancels: list[bool] = []
 
@@ -296,7 +296,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
         manager = RealtimeSessionManager(max_active_sessions=1)
         session = manager.create_session(RealtimeConfig(sample_rate_hz=16_000))
         assert manager.active_count == 1
-        connection = realtime_api._RealtimeConnection(
+        connection = realtime_connection.RealtimeConnection(
             session=session,
             recorder=SimpleNamespace(),  # type: ignore[arg-type]
             writer=SimpleNamespace(  # type: ignore[arg-type]
@@ -305,7 +305,7 @@ def test_drain_disconnect_cleanup_releases_slot_on_cancellation(monkeypatch) -> 
             settings=SimpleNamespace(),  # type: ignore[arg-type]
             final_audio_submitted=True,
         )
-        task = asyncio.ensure_future(realtime_api._drain_disconnect_cleanup(connection, None))
+        task = asyncio.ensure_future(realtime_connection.drain_disconnect_cleanup(connection, None))
         await asyncio.sleep(0.05)  # let the task park at the patched await
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
@@ -346,7 +346,7 @@ def test_realtime_disconnect_mid_stream_releases_session_slot(monkeypatch) -> No
 def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
     manager = RealtimeSessionManager(max_active_sessions=1)
     monkeypatch.setattr(realtime_api, "realtime_session_manager", manager)
-    original_sender = realtime_api._send_session_packets
+    original_sender = realtime_api.send_session_packets
     sender_calls = 0
 
     async def finish_first_sender(*args, **kwargs) -> None:
@@ -356,7 +356,7 @@ def test_realtime_sender_task_exit_releases_session_slot(monkeypatch) -> None:
             return
         await original_sender(*args, **kwargs)
 
-    monkeypatch.setattr(realtime_api, "_send_session_packets", finish_first_sender)
+    monkeypatch.setattr(realtime_api, "send_session_packets", finish_first_sender)
 
     with TestClient(create_app()) as client:
         with client.websocket_connect("/api/v1/realtime/ws") as websocket:

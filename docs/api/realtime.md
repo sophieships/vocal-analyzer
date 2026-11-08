@@ -264,8 +264,29 @@ it carries a `reason`:
 }
 ```
 
-`reason` is `duration_cap` (absolute or stream-duration cap) or `idle_timeout`
-(client stopped sending audio). An explicit `stop` has no `reason` field.
+`reason` is `duration_cap` (absolute or stream-duration cap), `idle_timeout`
+(client stopped sending audio) or `analysis_failed` (see [`interrupted`](#interrupted)).
+An explicit `stop` has no `reason` field.
+
+### `interrupted`
+
+```json
+{
+  "type": "interrupted",
+  "error": {
+    "code": "realtime_audio_invalid",
+    "message": "Live analysis stopped: analyzer exploded."
+  }
+}
+```
+
+When the live analyzer fails during a take, the server keeps the audio
+recorded so far. With at least one second recorded it sends `interrupted`,
+then finalizes the take and sends `stopped` with `"reason": "analysis_failed"`
+(and `"held": true` for a held take). With less than one second it discards
+the recording and sends one `error` with `realtime_audio_invalid` and the
+message "Live analysis stopped. Less than one second was recorded, so nothing
+was kept."
 
 ### `discarded`
 
@@ -292,7 +313,8 @@ field. Current realtime-specific codes are:
 - `realtime_protocol_error`: missing `start`, invalid JSON control message, or
   unsupported control message type.
 - `realtime_audio_invalid`: malformed PCM, non-finite samples, empty recording,
-  or too-short recording on an explicit `stop`. (Reaching a cap with too-short
+  too-short recording on an explicit `stop`, or a live analysis failure before
+  one second was recorded. (Reaching a cap with too-short
   audio is reported as `realtime_timeout` instead — see [Session Limits](#session-limits).)
 - `realtime_session_limit`: the conservative active-session limit is already in
   use.
