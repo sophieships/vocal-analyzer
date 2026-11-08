@@ -2,7 +2,8 @@
 
 ``tests/web_golden/practice_flow_running_cases.mjs`` boots the real Practice surface; these cases
 read the live number over a scripted run of frames on a fake clock and peek in Glance by Space and
-by a press and hold.
+by a press and hold. One case runs the real realtime client (``practice_live_client.mjs``) to end a
+take whose take log outlasts the finalization limit.
 """
 
 from __future__ import annotations
@@ -46,3 +47,16 @@ def test_space_in_guide_while_running_does_nothing_to_the_take(flow) -> None:
 def test_a_press_and_hold_on_the_gauge_or_its_button_peeks_until_released(flow) -> None:
     case = flow["press_and_hold_peeks_in_glance"]
     assert case == {"onButton": True, "released": False, "onGauge": True, "cancelled": False}
+
+
+def test_a_take_log_flush_outlasting_the_finalization_limit_ends_the_take_once(flow) -> None:
+    """Through the real realtime client: the take saved as held job-1 while its take log was still
+    flushing at 120 s. One end, one recap with no error over it, and Save submits job-1."""
+    case = flow["take_log_flush_outlasting_the_limit_ends_the_take_once"]
+    assert case == {
+        "ends": 1,
+        "status": "Not saved yet.",
+        "recap": True,
+        "stops": 1,
+        "submitted": [["job-1"]],
+    }
