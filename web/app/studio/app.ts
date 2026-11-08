@@ -198,6 +198,7 @@ function openRerun(jobId: string) {
 
 function closeSession() {
   edits.leave();
+  pending.leave();
   const openId = currentSessionId;
   shownArg = null;
   studioLoadGeneration += 1;
@@ -410,7 +411,7 @@ function applyRoute(route: string, arg: string | null = null) {
   // #studio is the library and never shows a reading on its own (#900): arriving there closes
   // the reading an argument opened (Back) or one left open when another surface was shown.
   const leavingReport = route === 'recordings' && !arg
-    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
+    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null || pending.showing() !== null);
   shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in

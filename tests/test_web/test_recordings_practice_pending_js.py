@@ -187,3 +187,22 @@ def test_an_unreadable_status_fails_the_row_and_practice_says_it_could_not_check
         "Reload to check the analysis in Recordings.",
         PRACTICE_ACTIONS,
     ]
+
+
+@pytest.mark.parametrize(
+    ("sequence", "row", "failed"),
+    [
+        ("failsAfterBack", None, ["Free practice", "Acoustic worker crashed."]),
+        ("retriedAfterBack", QUEUED_ROW, None),
+        ("backFromPractice", QUEUED_ROW, None),
+    ],
+)
+def test_a_left_panel_stays_closed(pending, sequence, row, failed) -> None:
+    """Back from the panel, then a failure or Try again on the take's row; or Practice and
+    back to Recordings: Recordings is the library, the panel stays closed, and the take's
+    row shows its state."""
+    case = pending["left_panel_stays_closed"][sequence]
+    assert case["page"] == "library"
+    assert case["panel"] is False
+    assert case["row"] == row
+    assert case["failed"] == failed

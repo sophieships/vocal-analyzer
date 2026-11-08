@@ -53,7 +53,8 @@ const measuring = () => el('div', {class: 'va-pending__stats', children: [
 ]});
 
 export function pendingReading(host: PendingReadingHost) {
-  // The panel on screen: the take, its progress notice while it runs, null once another opened.
+  // The panel on screen: the take, its progress notice while it runs, null once another opened
+  // or the person left it.
   let shown: {id: string; name: string; progress: HTMLElement | null} | null = null;
   // Each adopted take's failure, kept after the server lists it and the queue lets its entry go.
   const failures = new Map<string, Failure>();
@@ -122,5 +123,9 @@ export function pendingReading(host: PendingReadingHost) {
   return {
     /** True when `id` is a Practice take still analyzing or failed, whose panel now stands in for its reading. */
     open,
+    /** The person left the panel: a failure or a retry after this shows in the take's row and in Practice's notice. */
+    leave() { shown = null; },
+    /** The take whose panel shows, or null. */
+    showing(): string | null { return shown?.id ?? null; },
   };
 }
