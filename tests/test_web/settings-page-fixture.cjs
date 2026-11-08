@@ -1,7 +1,7 @@
 // The stub application the Settings DOM harness (settings-harness.cjs) installs, with its
 // profiles, preferences and the server's preferences merge, and readers for what the page shows:
 // the head, the save statuses, the profile, the band editors and the other sections' controls.
-const { waitFor } = require('./settings-device-fixture.cjs');
+const { settle, waitFor } = require('./settings-device-fixture.cjs');
 
 const profilesDoc = {
   profiles: [{
@@ -35,13 +35,17 @@ const prefsDoc = {
   display: { resonance_unit: 'dispersion_hz', default_timeline_zoom: 'phrase' },
 };
 
-// Enrolls "alto" through the form, then deletes the first listed reference,
-// reading the list and the status line after each step.
+// Enrolls "alto" through the form, then deletes the first listed reference: reads the list,
+// the undo bar and the calls while the bar is up and after Undo, then deletes it again and
+// leaves Settings, which sends the delete.
 async function driveReferences(window, log) {
   const doc = window.document;
   const names = () => Array.from(doc.querySelectorAll('#reference-list li'))
     .map((row) => row.querySelector('.va-setting__label').textContent);
   const status = () => doc.getElementById('reference-status').textContent;
+  const bar = doc.querySelector('.va-undo');
+  const barText = () => (bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null);
+  const shown = () => ({ names: names(), undoBar: barText(), calls: log.referenceCalls.map((call) => call.join(' ')) });
   const out = { listed: names(), listedStatus: status() };
   doc.querySelector('input[aria-label="Reference name"]').value = 'alto';
   const file = doc.querySelector('input[aria-label="Reference audio"]');
@@ -59,9 +63,18 @@ async function driveReferences(window, log) {
   await waitFor(() => status() === 'Reference enrolled.');
   out.enrolled = { names: names(), status: status() };
   doc.querySelector('#reference-list li button').click();
+  await settle();
+  out.pending = shown();
+  const undo = Array.from(bar.querySelectorAll('button')).find((b) => b.textContent === 'Undo');
+  if (!bar.hidden) undo.click();
+  await settle();
+  out.undone = shown();
+  doc.querySelector('#reference-list li button').click();
+  await settle();
+  window.location.hash = 'progress';
   await waitFor(() => status() === 'Reference deleted.');
   out.deleted = { names: names(), status: status() };
-  out.calls = log.referenceCalls;
+  out.calls = log.referenceCalls.map((call) => call.join(' '));
   return out;
 }
 
