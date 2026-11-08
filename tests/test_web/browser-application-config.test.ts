@@ -191,3 +191,17 @@ test('a Settings save stores no capabilities, and the saved config survives back
   app.dispose(); context.store.close();
   restored.dispose(); destination.context.store.close();
 });
+
+test('a first config read that settles the goal keeps a save that lands while it reads', async () => {
+  const lost: number[] = [];
+  for (let ticks = 0; ticks < 8; ticks++) {
+    const {context} = await setup();
+    const app = createBrowserApplication(context);
+    const save = app.updateConfig({pitch_floor: 90});
+    for (let i = 0; i < ticks; i++) await new Promise(resolve => setImmediate(resolve));
+    await Promise.all([save, app.getConfig()]);
+    if ((await app.getConfig()).analysis_settings.pitch_floor !== 90) lost.push(ticks);
+    app.dispose(); context.store.close();
+  }
+  assert.deepEqual(lost, []);
+});
