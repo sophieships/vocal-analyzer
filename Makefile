@@ -83,6 +83,10 @@ REV ?= origin/main
 service-deploy: ## Deploy REV (default origin/main) to the slot-a/slot-b service; rolls back on failure (docs/deploy/personal-server.md)
 	scripts/deploy_service.sh "$(REV)"
 
+.PHONY: service-backup
+service-backup: ## Export a .vab from the running service into the nightly backups folder, keeping the newest 7
+	scripts/backup_service.sh
+
 .PHONY: tailnet-on
 tailnet-on: ## Expose the local server to your tailnet over HTTPS (see docs/user/en/remote-access.md)
 	scripts/tailnet.sh on
