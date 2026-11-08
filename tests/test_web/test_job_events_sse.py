@@ -20,6 +20,7 @@ import queue
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.helpers.jobs import create_in_status
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.web import analysis_runtime, job_maintenance
@@ -52,7 +53,7 @@ def _seed(job_id: str, *, status: str, error: str | None = None) -> None:
         message=status.capitalize(),
         error=({"code": "job_not_complete", "message": error} if error else None),
     )
-    analysis_runtime._get_job_store().create(job)
+    create_in_status(analysis_runtime._get_job_store(), job)
 
 
 def _parse_sse(body: str) -> list[tuple[str, dict | None]]:

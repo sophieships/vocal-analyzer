@@ -70,7 +70,9 @@ def test_finalization_retry_repairs_crash_before_audio_copy(client, tmp_path, mo
     job = store.get(job_id)
     assert store.resolve_audio_path(job_id, job.audio_path).read_bytes() == b"durable recording"
     assert len(calls) == 1
-    store.update(job_id, status="error", error={"code": "audio_not_found"})
+    store.advance(
+        job_id, expect=("queued", job.attempt), to="error", error={"code": "audio_not_found"}
+    )
     analysis_runtime.submit_analysis_job_from_audio(
         source, filename="take.wav", record_id="crashed"
     )
@@ -98,8 +100,12 @@ def test_finalization_repair_fences_original_executor(client, tmp_path, monkeypa
     assert len(store.list()[0]) == 1
     assert submissions[0] == 1
     assert len(submissions) == 2
-    assert analysis_runtime._update_job(job_id, attempt=1, message="obsolete result") is False
-    assert analysis_runtime._update_job(job_id, attempt=submissions[1], message="current result")
+    assert not analysis_runtime._update_job(
+        job_id, expect=("queued", 1), to="queued", message="obsolete result"
+    )
+    assert analysis_runtime._update_job(
+        job_id, expect=("queued", submissions[1]), to="queued", message="current result"
+    )
     assert store.get(job_id).message == "current result"
     assert store.resolve_audio_path(job_id, store.get(job_id).audio_path).read_bytes() == (
         b"retained recording"

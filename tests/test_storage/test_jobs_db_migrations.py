@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.helpers.jobs import finish
 from vocal_analyzer.storage import migrations
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
@@ -145,7 +146,7 @@ def test_a_row_from_before_the_headline_columns_lists_its_headlines_from_the_blo
     }
     store = JobStore(tmp_path)
     store.create(Job.new(id="session-1", input={}, label="voice.wav"))
-    store.update("session-1", status="done", phase="done", result=result)
+    finish(store, "session-1", result=result)
     # Rebuild the table as it was before the ALTERs, at version 0.
     conn = store._connect()
     conn.executescript(

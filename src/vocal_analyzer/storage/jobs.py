@@ -10,14 +10,17 @@ import builtins
 import json
 import logging
 import sqlite3
-from typing import Any, Final
+from typing import Any, Final, Unpack
 
 from vocal_analyzer.models.session import SESSION_HEADLINE_KEYS
 from vocal_analyzer.storage.job_cursor import decode_cursor, encode_cursor
 from vocal_analyzer.storage.job_headlines import HEADLINE_COLUMNS, extract_headline_values
 from vocal_analyzer.storage.job_rows import (
+    EDGES,
+    INITIAL,
     ActiveJobRow,
     Job,
+    JobFieldUpdate,
     JobKind,
     JobReadError,
     JobStatus,
@@ -37,9 +40,10 @@ _TERMINAL_STATUSES: Final = ("done", "error")
 class JobStore(JobStorage):
     """SQLite index plus JSON job blobs under ``jobs/<id>/``."""
 
-    def _upsert_row(
-        self, conn: sqlite3.Connection, job: Job, *, expected_attempt: int | None = None,
+    def _write_row(
+        self, conn: sqlite3.Connection, job: Job, guard: str = "", params: tuple[Any, ...] = (),
     ) -> None:
+        """Write ``job``'s index columns onto its row, where the row also matches ``guard``."""
         columns: tuple[str, ...] = (
             "kind", "status", "phase", "message", "created_at", "updated_at",
             "label", "audio_path", "filename", "error_code", "schema_version", "attempt",
@@ -59,53 +63,83 @@ class JobStore(JobStorage):
             )
             values += (*extract_headline_values(job.result), json.dumps(versions))
         assignments = ", ".join(f"{column} = ?" for column in columns)
-        if expected_attempt is not None:
-            conn.execute(
-                f"UPDATE jobs SET {assignments} WHERE id = ? AND attempt = ?",
-                (*values, job.id, expected_attempt),
-            )
-        else:
-            placeholders = ", ".join("?" for _ in columns)
-            updates = ", ".join(f"{column}=excluded.{column}" for column in columns)
-            conn.execute(
-                f"INSERT INTO jobs (id, {', '.join(columns)}) VALUES (?, {placeholders}) "
-                f"ON CONFLICT(id) DO UPDATE SET {updates}",
-                (job.id, *values),
-            )
+        conn.execute(
+            f"UPDATE jobs SET {assignments} WHERE id = ?{guard}", (*values, job.id, *params)
+        )
 
     def create(self, job: Job) -> Job:
+        """Insert a new job, which starts in one of the :data:`INITIAL` statuses."""
+        if job.status not in INITIAL:
+            raise ValueError(f"A job cannot be created {job.status}")
+        return self.reindex(job)
+
+    def reindex(self, job: Job) -> Job:
+        """Insert the row of ``job`` in any status: ``migrate --rebuild-index`` restores
+        each job blob's row this way. Everything else creates through :meth:`create`."""
         with self._transaction() as conn:
             conn.execute(
                 "INSERT INTO jobs (id, kind, status, phase, created_at, updated_at) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
                 (job.id, job.kind, job.status, job.phase, job.created_at, job.updated_at),
             )
-            self._upsert_row(conn, job)
+            self._write_row(conn, job)
             self._write_blob(job)
             receipt = self.deletion_receipt(job.id)
             receipt.unlink(missing_ok=True)
         return job
 
     def update(
-        self, job_id: str, *, expected_attempt: int | None = None, **fields: Any
+        self, job_id: str, *, expected_attempt: int | None = None,
+        **fields: Unpack[JobFieldUpdate],
     ) -> Job | None:
-        # The row-gated get() runs inside the write transaction (same
-        # thread-local connection), so an update cannot resurrect a job that a
-        # concurrent delete already removed (``_write_blob`` would otherwise
-        # recreate the directory and ``_upsert_row`` would re-INSERT the row).
+        """Set fields other than status, phase and attempt; :meth:`advance` changes those."""
+        if unknown := fields.keys() - JobFieldUpdate.__annotations__.keys():
+            raise TypeError(f"update() cannot set {', '.join(sorted(unknown))}")
+        attempt = "" if expected_attempt is None else " AND attempt = ?"
+        params = () if expected_attempt is None else (expected_attempt,)
+        return self._write(job_id, attempt, params, dict(fields))
+
+    def advance(
+        self, job_id: str, *, expect: tuple[JobStatus, int], to: JobStatus,
+        bump_attempt: bool = False, expect_updated_at: str | None = None,
+        **fields: Unpack[JobFieldUpdate],
+    ) -> Job | None:
+        """Move a job at status ``expect[0]`` and attempt ``expect[1]`` to status ``to``.
+
+        The move must be one of :data:`EDGES`, or this raises ``ValueError``. The check and
+        the write share one ``BEGIN IMMEDIATE`` transaction, so of two writers that read the
+        same row only one moves it. ``expect_updated_at``, when given, must match too: a
+        progress write keeps the status and the attempt. Returns None, writing nothing, when
+        the row is missing or differs. ``bump_attempt`` reserves a new worker generation, and
+        a move to ``error`` always takes one, fencing the worker it ends.
+        """
+        if (expect[0], to) not in EDGES:
+            raise ValueError(f"No job edge {expect[0]} -> {to}")
+        guard = " AND status = ? AND attempt = ?"
+        params: tuple[Any, ...] = expect
+        if expect_updated_at is not None:
+            guard, params = guard + " AND updated_at = ?", (*expect, expect_updated_at)
+        changes: dict[str, Any] = {"status": to, "phase": to, **fields}
+        if bump_attempt or to == "error":
+            changes["attempt"] = expect[1] + 1
+        return self._write(job_id, guard, params, changes)
+
+    def _write(
+        self, job_id: str, guard: str, params: tuple[Any, ...], changes: dict[str, Any]
+    ) -> Job | None:
+        # The row check runs inside the write transaction, so a write cannot resurrect a job
+        # that a concurrent delete removed (``_write_blob`` would recreate its directory).
         with self._transaction() as conn:
-            row = conn.execute("SELECT attempt FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            if row is None or (expected_attempt is not None and row["attempt"] != expected_attempt):
-                return None
-            current = self.read_job_blob(job_id, include_result=False)
+            row = conn.execute(
+                f"SELECT 1 FROM jobs WHERE id = ?{guard}", (job_id, *params)
+            ).fetchone()
+            current = None if row is None else self.read_job_blob(job_id, include_result=False)
             if current is None:
                 return None
-            if fields.get("status") == "error" and expected_attempt is None:
-                fields["attempt"] = current.attempt + 1
-            if fields.get("status") == "done" and current.label is None:
-                fields.setdefault("label", current.filename or current.id)
-            updated = current.with_updates(**fields)
-            self._upsert_row(conn, updated, expected_attempt=row["attempt"])
+            if changes.get("status") == "done" and current.label is None:
+                changes.setdefault("label", current.filename or current.id)
+            updated = current.with_updates(**changes)
+            self._write_row(conn, updated, guard, params)
             self._write_blob(updated)
         return updated
 
@@ -141,63 +175,12 @@ class JobStore(JobStorage):
         if job is not None and "record_id" not in job.input:
             self.update(job_id, input={**job.input, "record_id": record_id})
 
-    def submit(self, job_id: str) -> Job | None:
-        """Reserve a new generation before handing work to an executor."""
-        with self._transaction() as conn:
-            current = self.get(job_id)
-            if current is None:
-                return None
-            updated = current.with_updates(
-                attempt=current.attempt + 1, status="queued", phase="queued", error=None,
-                speaker_vector_error=None,
-            )
-            self._upsert_row(conn, updated)
-            self._write_blob(updated)
-            return updated
-
     def attempt_is_current(self, job_id: str, attempt: int) -> bool:
         """Report whether the job still exists and still carries ``attempt``."""
         row = self._connect().execute(
             "SELECT attempt FROM jobs WHERE id = ?", (job_id,)
         ).fetchone()
         return row is not None and row["attempt"] == attempt
-
-    def transition(
-        self, job_id: str, *, from_status: JobStatus, expect_attempt: int | None = None,
-        expect_updated_at: str | None = None, **fields: Any,
-    ) -> Job | None:
-        """Update a job only if it is currently in ``from_status``.
-
-        The status check and the write share one transaction, so two
-        concurrent callers cannot both win the same transition (e.g. two Save
-        clicks both submitting a held job's analysis), and a transition
-        serialized after a delete sees the missing row instead of recreating
-        the job. ``expect_attempt`` and ``expect_updated_at``, when given, must
-        also match the row: a caller acting on a row it read earlier passes them
-        so a write since that read (a worker's progress write keeps the status
-        and the attempt) makes the transition lose. Returns the updated job, or
-        None when the job is missing or any expected value differs.
-        """
-        with self._transaction() as conn:
-            row = conn.execute(
-                "SELECT status, attempt, updated_at FROM jobs WHERE id = ?", (job_id,)
-            ).fetchone()
-            if (
-                row is None
-                or row["status"] != from_status
-                or (expect_attempt is not None and row["attempt"] != expect_attempt)
-                or (expect_updated_at is not None and row["updated_at"] != expect_updated_at)
-            ):
-                return None
-            current = self.get(job_id)
-            if current is None or current.status != from_status:
-                return None
-            if fields.get("status") == "error":
-                fields["attempt"] = current.attempt + 1
-            updated = current.with_updates(**fields)
-            self._write_blob(updated)
-            self._upsert_row(conn, updated)
-            return updated
 
     def _list_where(
         self,

@@ -165,7 +165,7 @@ async def upload_audio(
     store = analysis_runtime._get_job_store()
     audio_path = store.artifact_path(job_id, filename)
     try:
-        store.create(
+        created = store.create(
             Job.new(
                 id=job_id,
                 input=settings.model_dump(mode="json", exclude_none=True),
@@ -220,7 +220,9 @@ async def upload_audio(
             store.delete(job_id)
         job_id = accepted
     else:
-        analysis_runtime._submit_analysis(job_id, audio_path, plan)
+        analysis_runtime._submit_analysis(
+            job_id, audio_path, plan, expect=(created.status, created.attempt)
+        )
 
     return JSONResponse({"job_id": job_id})
 
@@ -481,21 +483,15 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
             ),
         ) from exc
 
-    # The transition IS the gate: two concurrent Saves/retries both read the
-    # same submittable status above, but only one wins this status-guarded flip
-    # — the loser answers from the job's actual state instead of double-
-    # submitting the executor. ``error=None`` clears the prior failure so a
-    # retried job carries no stale error dict once it re-queues.
-    transitioned = analysis_runtime._get_job_store().transition(
-        job_id,
-        from_status=job.status,
-        status="queued",
-        phase="queued",
-        message="Queued for analysis",
-        error=None,
-        input=retried_input,
+    # The status-and-attempt check IS the gate: two concurrent Saves/retries both read the
+    # same submittable job above, but only one queues it under a new attempt; the loser
+    # answers from the job's actual state instead of double-submitting the executor. The
+    # prior failure is cleared, so a retried job carries no stale error once it re-queues.
+    submitted = analysis_runtime._submit_analysis(
+        job_id, audio_path, plan, expect=(job.status, job.attempt),
+        message="Queued for analysis", input=retried_input,
     )
-    if transitioned is None:
+    if submitted is None:
         current = analysis_runtime._get_job_store().get(job_id)
         if current is None:
             raise RaisedApiError(
@@ -513,8 +509,4 @@ async def analyze_held_job(job_id: str) -> JSONResponse:
                 details={"status": current.status},
             ),
         )
-    # If this submit raises after the transition above, the job is queued with no
-    # worker holding its attempt; the watchdog errors such a job once it is 30
-    # minutes old, and retry and delete apply from there.
-    analysis_runtime._submit_analysis(job_id, audio_path, plan)
     return JSONResponse({"job_id": job_id}, status_code=202)

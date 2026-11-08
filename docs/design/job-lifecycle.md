@@ -7,19 +7,58 @@ reserved job on rejected uploads or failed copies. Duplicate IDs fail without
 touching the existing job's files.
 
 A new upload or rerun starts queued. A finalized realtime take may start held,
-awaiting Save (submit) or Discard (delete). Submission reserves a new integer
-`attempt` in SQLite before handing the worker to the executor:
+awaiting Save (submit) or Discard (delete). Restore, CLI `analyze` and `migrate`
+create finished sessions (done) and unfinished analyses (error). Submission
+reserves a new integer `attempt` in SQLite before handing the worker to the
+executor. The main path is
+held / error → queued → transcribing → analyzing → done / error.
 
+Every status change goes through `JobStore.advance`, a compare-and-set on the
+row's status and attempt that admits only the edges in `EDGES`
+(`storage/job_rows.py`); `JobStore.create` admits only the statuses in
+`INITIAL`. `scripts/dump_job_edges.py` draws both below, and
+`make check-contracts` fails when the diagram and the table differ:
+
+<!-- job-edges:begin -->
+```mermaid
+stateDiagram-v2
+    [*] --> queued
+    [*] --> held
+    [*] --> done
+    [*] --> error
+    queued --> queued
+    queued --> transcribing
+    queued --> analyzing
+    queued --> error
+    held --> queued
+    held --> error
+    transcribing --> transcribing
+    transcribing --> analyzing
+    transcribing --> done
+    transcribing --> error
+    analyzing --> analyzing
+    analyzing --> done
+    analyzing --> error
+    done --> error
+    error --> queued
+    error --> held
+    error --> error
 ```
-held / error → queued → transcribing → analyzing → done / error
-```
+<!-- job-edges:end -->
 
 A job stays queued while its worker loads the audio. A re-run with edited words
-skips transcription and goes from queued to analyzing.
+skips transcription and goes from queued to analyzing. A self-loop is a progress
+write, which keeps the status. A move to error always takes a new attempt.
+Re-finalizing a take whose audio is missing moves the job to error, from any
+status, until the audio is copied back, then to held or queued. Only
+`migrate --rebuild-index` inserts a row in another status, through
+`JobStore.reindex`, because it restores the row of a job blob that already
+exists.
 
 Workers carry their submitted attempt throughout execution. Every progress and
-terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`
-writer reservation, then uses an `UPDATE ... WHERE id = ? AND attempt = ?`.
+terminal write checks the row's status and attempt under SQLite's `BEGIN IMMEDIATE`
+writer reservation, then uses an
+`UPDATE ... WHERE id = ? AND status = ? AND attempt = ?`.
 Missing rows or mismatching attempts are silent no-ops, with no event published
 and no blob written; a worker whose attempt no longer matches the row is called
 fenced. The reservation serializes these writes against retries and deletion

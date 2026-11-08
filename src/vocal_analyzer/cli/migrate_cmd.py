@@ -322,7 +322,7 @@ def _migrate(
                             updated_at=timestamp,
                             result=result,
                         )
-                        # create() runs the row through JobStore._upsert_row,
+                        # create() runs the row through JobStore._write_row,
                         # which caches the denormalized headline columns from the
                         # result — so a rebuild also backfills them for existing
                         # sessions, retiring the session-listing blob fallback.
@@ -357,7 +357,7 @@ def _migrate(
                         stored_job = store.read_job_blob(job_id)
                         if stored_job is None:
                             continue
-                        store.create(stored_job)
+                        store.reindex(stored_job)
                         # A rebuilt job is live again by definition: clear any
                         # stale delete-intent marker (a delete aborted by the
                         # crash that cost the index) so it cannot re-arm the
