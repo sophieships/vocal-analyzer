@@ -23,3 +23,4 @@ earlier one is a new ADR; the earlier file keeps its number and its status becom
 | [0008](0008-hotspot-decomposition.md) | Decompose the four hotspots in a fixed order, each behind an existing gate | accepted | S6, S11, S5, S9 |
 | [0009](0009-benchmarks-outside-the-product.md) | The benchmark harness enters the product through one adapter and never imports the shells | accepted | S11, S5, S1 |
 | [0010](0010-saved-reports-use-current-bands.md) | A saved report is presented under the current goal profile and bands, like every other surface | accepted | S4, S2, S1 |
+| [0011](0011-explicit-lifecycles.md) | Lifecycles are explicit state machines: one state value, a pure `step`, effects owned by their state, compare-and-set durable transitions, boot reconcilers | accepted | S3, S12, S6, S11, S5 |
