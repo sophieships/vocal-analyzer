@@ -88,10 +88,11 @@ function go(step: number) {
 function next() {
   if (state.step < 2) return go(state.step + 1);
   const name = state.profiles.find(profile => profile.key === state.choice)?.display_name;
+  // The footer shows whether the profile is saving: busy while it is, idle again after a failure.
   void saveChange(status, {
-    apply() { state.busy = true; drawFooter(); },
+    value: true, read: () => state.busy,
+    show(busy) { state.busy = busy; drawFooter(); },
     save: () => saveGoalProfile(state.choice).then(() => { state.busy = false; go(3); }),
-    revert() { state.busy = false; drawFooter(); },
     inEffect: () => state.rerun ? 'Your profile is unchanged.' : `${name} is not saved yet; you are on tracking only.`,
   });
 }

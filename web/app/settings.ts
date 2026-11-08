@@ -12,7 +12,7 @@ import type { Contracts } from './application/contracts';
 import { analysisDefaults, FORMANT_MODES, SIBILANT_METHODS, type AnalysisDefaults } from './settings-analysis-defaults';
 import { buildProfileSection, loadProfileSection } from './settings-profile';
 import { buildDisplaySection, displayState, loadDisplay } from './settings-display';
-import { saveChange } from './settings-save';
+import { loadedValue, saveChange } from './settings-save';
 import * as S from './settings-summaries';
 import { skeleton } from './components/skeleton';
 import { settingsLayout, type SettingsLayout } from './settings-index';
@@ -89,12 +89,11 @@ const status = {
 // Shows `next` at once and saves it; a failed save puts back the value the stores hold.
 function saveSetting<T>(saving: SaveStatus, read: () => T, write: (value: T) => void, next: T,
   persist: (value: T) => Promise<unknown>, stillInEffect: (value: T) => string) {
-  const previous = read();
   return saveChange(saving, {
-    apply() { write(next); syncControls(); },
+    value: next, read,
+    show(value) { write(value); syncControls(); },
     save: () => persist(next),
-    revert() { write(previous); syncControls(); },
-    inEffect: () => stillInEffect(previous),
+    inEffect: stillInEffect,
   });
 }
 
@@ -237,6 +236,8 @@ function refreshSummaries() {
   ui.layout.showOnline(online);
 }
 
+const range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
+
 // ── interactions ────────────────────────────────────────────────────────────
 // The pitch range as typed, for the field being validated or saved to pair with the other one.
 function typedPitchRange() {
@@ -245,7 +246,6 @@ function typedPitchRange() {
 
 // Saves a range both fields accept; a field that does not says why under it (pitchField).
 function savePitchRange(next: { pitch_floor: number; pitch_ceiling: number }) {
-  var range = (a: AnalysisDefaults) => ({ pitch_floor: a.pitch_floor, pitch_ceiling: a.pitch_ceiling });
   void saveSetting(status.pitchRange, () => range(state.analysis), r => { Object.assign(state.analysis, r); }, next,
     r => application.updateConfig(r), r => "Still " + r.pitch_floor + "–" + r.pitch_ceiling + " Hz.");
 }
@@ -290,7 +290,11 @@ function showLoadFailure(failed: boolean) {
   })] : []));
 }
 
+// A load that a newer one has replaced draws nothing, so the newer stored values win.
+let latestLoad = 0;
+
 function load() {
+  const call = ++latestLoad;
   var prefsState = prefs.get();
   return Promise.all([
     application.getConfig(),
@@ -298,6 +302,7 @@ function load() {
     prefsState ? Promise.resolve(prefsState) : prefs.load(),
     application.getCapabilities(),
   ]).then(function ([cfg, prof, pr, capabilities]) {
+    if (call !== latestLoad) return;
     state.environment = capabilities.environment;
     ui.buildChip.replaceChildren(chip({ text: state.environment === "http" ? "Local server" : "Browser version" }));
     view.querySelectorAll<HTMLElement>("[data-native-settings]").forEach(section => {
@@ -314,9 +319,15 @@ function load() {
     state.supportedWhisperBackends = Array.isArray(cfg.supported_backends) && cfg.supported_backends.length
       ? cfg.supported_backends
       : [WHISPER_BACKEND_FALLBACK];
-    state.whisperModel = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
-    state.whisperBackend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
-    state.analysis = analysisDefaults(cfg.analysis_settings || {});
+    // A control whose save is in flight keeps showing that save's value.
+    const model = cfg.whisper_model || state.supportedWhisperModels[0] || WHISPER_MODEL_FALLBACK;
+    if (loadedValue(status.whisperModel, model)) state.whisperModel = model;
+    const backend = cfg.whisper_backend || WHISPER_BACKEND_FALLBACK;
+    if (loadedValue(status.whisperBackend, backend)) state.whisperBackend = backend;
+    const analysis = analysisDefaults(cfg.analysis_settings || {});
+    if (loadedValue(status.pitchRange, range(analysis))) Object.assign(state.analysis, range(analysis));
+    if (loadedValue(status.formantMode, analysis.formant_mode)) state.analysis.formant_mode = analysis.formant_mode;
+    if (loadedValue(status.sibilant, analysis.sibilant_method)) state.analysis.sibilant_method = analysis.sibilant_method;
     // A server that predates the capabilities field leaves this null, which
     // backendAvailability reads as all-available (never brick the selector).
     // A PRESENT-but-malformed report gets the same all-available treatment,
@@ -348,7 +359,7 @@ function load() {
     })]);
   }).catch(function (err) {
     console.warn("Settings load failed", err);
-    showLoadFailure(true);
+    if (call === latestLoad) showLoadFailure(true);
   });
 }
 

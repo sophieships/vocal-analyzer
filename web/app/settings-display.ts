@@ -9,7 +9,7 @@ import { segmented } from './components/segmented';
 import type { Preferences } from './prefs';
 import { setProfileDisplay } from './settings-profile';
 import { settingRow } from './settings-row';
-import { patchPreferences, saveChange } from './settings-save';
+import { loadedValue, patchPreferences, saveChange } from './settings-save';
 import { theme, type Appearance } from './theme';
 
 type ResonanceUnit = 'dispersion_hz' | 'vtl_cm';
@@ -45,8 +45,10 @@ export function buildDisplaySection(refresh: () => void): Node[] {
 
 /** Shows the saved choices from the preferences. */
 export function loadDisplay(saved: Preferences) {
-  state.resonanceUnit = saved.display?.resonance_unit === 'vtl_cm' ? 'vtl_cm' : 'dispersion_hz';
-  state.timelineZoom = saved.display?.default_timeline_zoom === 'full' ? 'full' : 'phrase';
+  const unit = saved.display?.resonance_unit === 'vtl_cm' ? 'vtl_cm' : 'dispersion_hz';
+  if (loadedValue(status.unit, unit)) state.resonanceUnit = unit;
+  const zoom = saved.display?.default_timeline_zoom === 'full' ? 'full' : 'phrase';
+  if (loadedValue(status.zoom, zoom)) state.timelineZoom = zoom;
   render();
 }
 
@@ -72,22 +74,20 @@ function render() {
 }
 
 function setUnit(unit: ResonanceUnit) {
-  const was = state.resonanceUnit;
   void saveChange(status.unit, {
-    apply() { state.resonanceUnit = unit; changed(); },
+    value: unit, read: () => state.resonanceUnit,
+    show(value) { state.resonanceUnit = value; changed(); },
     save: () => patchPreferences({ display: { resonance_unit: unit } }),
-    revert() { state.resonanceUnit = was; changed(); },
-    inEffect: () => 'Resonance still shows in ' + L.resonanceUnitLabel(was) + '.',
+    inEffect: saved => 'Resonance still shows in ' + L.resonanceUnitLabel(saved) + '.',
   });
 }
 
 function setZoom(zoom: TimelineZoom) {
-  const was = state.timelineZoom;
   void saveChange(status.zoom, {
-    apply() { state.timelineZoom = zoom; render(); },
+    value: zoom, read: () => state.timelineZoom,
+    show(value) { state.timelineZoom = value; render(); },
     save: () => patchPreferences({ display: { default_timeline_zoom: zoom } }),
-    revert() { state.timelineZoom = was; render(); },
-    inEffect: () => 'The timeline still opens at ' + (was === 'full' ? 'the full recording' : 'a phrase') + '.',
+    inEffect: saved => 'The timeline still opens at ' + (saved === 'full' ? 'the full recording' : 'a phrase') + '.',
   });
 }
 
@@ -95,9 +95,10 @@ function setZoom(zoom: TimelineZoom) {
 // always agree: each one's change redraws the other through va-theme-change.
 function setAppearance(choice: Appearance) {
   void saveChange(status.appearance, {
-    apply() {},
+    value: choice, read: () => theme.appearance(),
+    // The theme store is what the control shows, so drawing it again shows the saved choice.
+    show: render,
     save: async () => { theme.setAppearance(choice); },
-    revert: render,
     inEffect: () => 'The appearance is unchanged.',
   });
 }
