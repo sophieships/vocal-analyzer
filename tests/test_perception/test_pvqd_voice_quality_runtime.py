@@ -367,7 +367,7 @@ def test_shipped_artifact_predicts_for_current_pipeline_result(methods, evidence
     result.voice_quality_perception = predict_pvqd_voice_quality(result, artifact)
 
     assert result.voice_quality_perception is not None
-    assert result.voice_quality_perception.model_version == "pvqd-perception-v2"
+    assert result.voice_quality_perception.model_version == "pvqd-perception-v3"
     assert result.voice_quality_perception.evidence_status == evidence_status
     assert "voice_quality_perception" not in result.metric_evidence
     stored = result.to_dict()["voice_quality_perception"]
@@ -472,7 +472,7 @@ def test_shipped_artifact_rates_only_searched_ceiling_analyses(max_formant, rate
 
     if rated:
         assert prediction is not None
-        assert prediction.model_version == "pvqd-perception-v2"
+        assert prediction.model_version == "pvqd-perception-v3"
     else:
         assert prediction is None
         assert result.metric_evidence["voice_quality_perception"].reasons == (

@@ -156,8 +156,10 @@ State in the pull request:
   `make bench-corridor` or `CORRIDOR=on` legs when formant-ceiling selection can move,
   `make bench-audit`, and `make bench-gold` for gold-standard changes; for PVQD
   membership changes, `benchmarks.download` and `benchmarks.run --suite pvqd-pilot`;
-  for perception model changes,
-  `uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality <run>`);
+  for perception model changes, train on a `--corridor on` run with
+  `uv run --extra perception python -m benchmarks.perception.pvqd_voice_quality <run>`;
+  add `--no-sync` after `uv run` when the artifact file names change, because the package
+  build lists them);
 - the run directory reviewed, and an explanation for every comparison failure or warning;
 - for a bless, why the previous baseline is no longer correct, and the delta report;
 - gaps the harness still does not cover, and any threshold that is temporary.
@@ -194,7 +196,9 @@ counts and artifact directory.
   use 1.0 dB and 0.1, as H1-H2 and H1-A3 do; `voice_quality.spectral_slope_db_per_oct` uses
   2.0 dB/oct and 0.1, as CPPS uses 2.0 dB and 0.1.
 - Gold-standard comparisons check `metadata.expected_values` and emit `gold_standard_deviation`
-  findings. `pvqd-pilot` uses the global tolerances unchanged.
+  findings. `pvqd-pilot` adds a 5-point tolerance on each PVQD perception rating
+  (`voice_quality_perception.*`). Only analyses with the formant ceiling search get a
+  rating, so the `pvqd-pilot:corridor-on` leg is the one that compares them.
 - Registry-pinned bundles also carry `validation-report.json` and `validation-report.md`.
   `make bench-audit` checks that each registry key's bundle exists, matches its suite and corridor
   mode, has clean git provenance and non-empty results, records a passing comparison and uses

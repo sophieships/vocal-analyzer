@@ -1,0 +1,12 @@
+{
+  "baseline_name": "pvqd-rated-v0.5-androgynous-bin",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261105T083558Z-b170731d7",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 296,
+  "warnings": []
+}

@@ -28,9 +28,9 @@ from vocal_analyzer.perception.models import RidgeModel
 logger = logging.getLogger(__name__)
 
 PVQD_VOICE_QUALITY_MODEL_NAME = "pvqd-voice-quality"
-PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v2"
+PVQD_VOICE_QUALITY_MODEL_VERSION = "pvqd-perception-v3"
 PVQD_VOICE_QUALITY_ARTIFACT_SCHEMA_VERSION = "pvqd-voice-quality-artifact-v2"
-PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v2.json"
+PVQD_VOICE_QUALITY_ARTIFACT_RESOURCE = "artifacts/pvqd_voice_quality_v3.json"
 PVQD_VOICE_QUALITY_TARGET_NAMES = (
     "cape_v_severity",
     "cape_v_roughness",

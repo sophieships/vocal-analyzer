@@ -43,6 +43,25 @@ The evidence tiers themselves are in [validation.md](validation.md).
   ranking, which removes that pole; it ran on 44 of 96 synthetic klattwerk
   anchors. The label is experimental because no recording measured with the
   retry has a human rating.
+- `pvqd-perception-v3` (#1053) is trained on the 16 kHz features production
+  computes; v2 was trained on 44.1 kHz features. The feature vector
+  (`perception-feature-vector-v3`) enters two counts as rates per second of
+  recording: `whole_voiced_frames_per_second` and
+  `per_vowel_segments_per_second` replace the voiced-frame and vowel-segment
+  counts. PVQD recordings last 4–71 s. On three app takes of 4–6 minutes the
+  raw counts were 2 to 5.5 times the training maximum, and v2 predicted 100 for
+  11 of their 12 ratings; v3 predicts severity 36–64 on the same takes. The 5 rated recordings the reduced-order retry measured
+  (LA9004, NYU1025, PT033, PT060, SJ4006) are in the training set and listed in
+  the report; the retry stamps stay experimental. On the same grouped held-out
+  split as v2 (296 files, 60 test files, seed 0, one deterministic fit), macro
+  MAE fell from 11.181 to 11.063 and macro R² rose from 0.521 to 0.535.
+  Per-target MAE: severity 13.673 to 13.127, roughness 8.711 to 8.734,
+  breathiness 11.941 to 12.063, strain 10.401 to 10.327. Five-fold grouped
+  cross-validation over all 296 files moved the other way, macro MAE 10.669 to
+  10.913 and R² 0.552 to 0.532; a refit with the raw counts on the same 16 kHz
+  features gives 10.890 and 0.533, so most of that change comes from the
+  16 kHz features. The `pvqd-pilot` corridor-on leg compares the predictions
+  with a 5-point tolerance per rating.
 - The formant-ceiling search fix (#484) changed method versions for corridor-on
   formants (`docs/design/measurement-methods.md`). Its baseline is
   `sustained-vowel-corridor-on-v1`; the evidence for that bless is in
