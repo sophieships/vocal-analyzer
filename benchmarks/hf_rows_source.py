@@ -11,8 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from benchmarks.archive_members import _member_name_matches, _raw_entry_path
-from benchmarks.download_io import _fetch_json, _hash_file, _provenance_path, _write_json_atomic
+from benchmarks.download_io import _fetch_json, _provenance_path, _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
+from benchmarks.transfer import hash_file
 
 logger = logging.getLogger(__name__)
 
@@ -237,7 +238,7 @@ def _download_hf_audio_with_provenance(
                         "requested_url": audio_src,
                         "response_url": response_url,
                         **headers,
-                        "sha256": _hash_file(destination, "sha256"),
+                        "sha256": hash_file(destination, "sha256"),
                         "size_bytes": destination.stat().st_size,
                     },
                 },

@@ -22,12 +22,12 @@ import parselmouth
 import scipy
 from scipy.signal import welch
 
-from benchmarks.download import _hash_file
 from benchmarks.manifest_sensitivity import registered_manifest
 from benchmarks.normalize import TARGET_PEAK, TARGET_SAMPLE_RATE, normalize_entry
 from benchmarks.repeatability import _diagnose
 from benchmarks.reporting import environment_metadata, git_metadata, write_json
 from benchmarks.sensitivity_report import add_nominal_errors, summarize
+from benchmarks.transfer import hash_file
 from benchmarks.validation.klattwerk_anchors import (
     KlattwerkFormantAnchor,
     anchors,
@@ -59,14 +59,14 @@ def executable_identity() -> dict[str, Any]:
     for module in (klattwerk, klattwerk_analysis):
         directory = Path(module.__file__).parent
         packages[module.__name__] = {
-            str(p.relative_to(directory)): _hash_file(p, "sha256")
+            str(p.relative_to(directory)): hash_file(p, "sha256")
             for p in sorted(directory.rglob("*.py"))
         }
     return {
         "git": git_metadata(),
         "python_executable": {
             "path": str(Path(sys.executable).resolve()),
-            "sha256": _hash_file(Path(sys.executable).resolve(), "sha256"),
+            "sha256": hash_file(Path(sys.executable).resolve(), "sha256"),
         },
         "dependency_records_sha256": {
             d.metadata["Name"]: hashlib.sha256(record.encode()).hexdigest()
@@ -82,11 +82,11 @@ def executable_identity() -> dict[str, Any]:
         "dependencies": dict(
             sorted((d.metadata["Name"], d.version) for d in importlib.metadata.distributions())
         ),
-        "source_sha256": {str(p.relative_to(root)): _hash_file(p, "sha256") for p in sorted(local)},
+        "source_sha256": {str(p.relative_to(root)): hash_file(p, "sha256") for p in sorted(local)},
         "instrument_source_sha256": packages,
         "instrument_resource_sha256": {
             name: {
-                str(path.relative_to(directory)): _hash_file(path, "sha256")
+                str(path.relative_to(directory)): hash_file(path, "sha256")
                 for path in sorted(directory.rglob("*"))
                 if path.is_file()
             }
@@ -130,17 +130,17 @@ def verify_saved_input(record: dict[str, Any]) -> None:
     """Refuse altered historical WAVs/sidecars/evidence without repairing or rewriting them."""
     for key in ("raw", "normalized"):
         path = Path(record[f"{key}_path"])
-        if _hash_file(path, "sha256") != record[f"{key}_sha256"]:
+        if hash_file(path, "sha256") != record[f"{key}_sha256"]:
             raise ValueError(f"Saved {key} input hash mismatch: {record['entry_id']}")
         provenance = provenance_path(path)
-        if _hash_file(provenance, "sha256") != record[f"{key}_provenance_sha256"]:
+        if hash_file(provenance, "sha256") != record[f"{key}_provenance_sha256"]:
             raise ValueError(f"Saved {key} provenance hash mismatch: {record['entry_id']}")
         payload = json.loads(provenance.read_text())
         saved = payload["audio"]["sha256"] if key == "raw" else payload["normalization"]["sha256"]
         if saved != record[f"{key}_sha256"]:
             raise ValueError(f"Saved {key} provenance does not identify input")
     for evidence in record["historical_evidence"]:
-        if _hash_file(Path(evidence["path"]), "sha256") != evidence["sha256"]:
+        if hash_file(Path(evidence["path"]), "sha256") != evidence["sha256"]:
             raise ValueError("Historical evidence hash mismatch")
 
 
@@ -196,11 +196,11 @@ def measure_row(
             normalized = normalize_entry(manifest, entry, raw)
             row.update(
                 raw_path=str(raw),
-                raw_sha256=_hash_file(raw, "sha256"),
+                raw_sha256=hash_file(raw, "sha256"),
                 normalized_path=str(normalized),
-                normalized_sha256=_hash_file(normalized, "sha256"),
-                raw_provenance_sha256=_hash_file(provenance_path(raw), "sha256"),
-                normalized_provenance_sha256=_hash_file(provenance_path(normalized), "sha256"),
+                normalized_sha256=hash_file(normalized, "sha256"),
+                raw_provenance_sha256=hash_file(provenance_path(raw), "sha256"),
+                normalized_provenance_sha256=hash_file(provenance_path(normalized), "sha256"),
             )
         except Exception as exc:
             # Row failure retention is part of the registered measurement protocol.
@@ -228,7 +228,7 @@ def measure_row(
                     "wav_equal": wav_equal,
                     "equal": spec_equal and wav_equal,
                     "primary_sha256": row["raw_sha256"],
-                    "repeat_sha256": _hash_file(repeat, "sha256"),
+                    "repeat_sha256": hash_file(repeat, "sha256"),
                     "primary_spec_sha256": spec_sha256(provenance["spec"]),
                     "repeat_spec_sha256": spec_sha256(repeated["spec"]),
                 }
@@ -255,7 +255,7 @@ def measure_row(
             write_json(file, crops[version])
             row["qualification"][version] = {
                 "path": str(file),
-                "sha256": _hash_file(file, "sha256"),
+                "sha256": hash_file(file, "sha256"),
                 "status": crops[version]["checker"]["status"],
                 "slot_statuses": [s["status"] for s in crops[version]["checker"]["frequencies"]],
                 "nominal_slot_signed_error_hz": crops[version]["nominal_slot_signed_error_hz"],
@@ -380,8 +380,8 @@ def main() -> None:
         if (
             not registry["published_review"]
             or registry["identity"] != executable_identity()
-            or registry["plan_sha256"] != _hash_file(args.plan, "sha256")
-            or registry["anchor_inputs_sha256"] != _hash_file(args.anchor_inputs, "sha256")
+            or registry["plan_sha256"] != hash_file(args.plan, "sha256")
+            or registry["anchor_inputs_sha256"] != hash_file(args.anchor_inputs, "sha256")
         ):
             raise ValueError(
                 "Executable/configuration/input identity differs from published registry"
@@ -427,7 +427,7 @@ def main() -> None:
                 )
                 path = args.output / "filters" / f"{digest}.json"
                 write_json(path, reference)
-                filters[digest] = {"path": str(path), "sha256": _hash_file(path, "sha256")}
+                filters[digest] = {"path": str(path), "sha256": hash_file(path, "sha256")}
             except Exception as exc:
                 filters[digest] = {"error_type": type(exc).__name__, "error": str(exc)}
         with ProcessPoolExecutor(max_workers=args.workers) as pool:
@@ -446,7 +446,7 @@ def main() -> None:
         result = {
             "metadata": {
                 "registry": registry,
-                "registry_sha256": _hash_file(args.registry, "sha256"),
+                "registry_sha256": hash_file(args.registry, "sha256"),
             },
             "entries": entries,
         }
@@ -470,7 +470,7 @@ def main() -> None:
         result["metadata"].setdefault("external_lanes", []).append(
             {
                 "path": str(path),
-                "sha256": _hash_file(path, "sha256"),
+                "sha256": hash_file(path, "sha256"),
                 "metadata": external["metadata"],
             }
         )

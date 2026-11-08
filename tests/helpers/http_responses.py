@@ -1,6 +1,23 @@
-"""Fake urllib responses for downloader tests."""
+"""Stand-ins for the urllib responses benchmark downloads read."""
 
 from __future__ import annotations
+
+
+class BrokenResponse:
+    def __init__(self) -> None:
+        self._calls = 0
+
+    def __enter__(self) -> BrokenResponse:
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> bool:
+        return False
+
+    def read(self, _size: int = -1) -> bytes:
+        if self._calls == 0:
+            self._calls += 1
+            return b"partial-data"
+        raise OSError("interrupted download")
 
 
 class AudioResponse:

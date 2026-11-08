@@ -14,23 +14,6 @@ from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from tests.helpers.http_responses import AudioResponse
 
 
-class _BrokenResponse:
-    def __init__(self) -> None:
-        self._calls = 0
-
-    def __enter__(self) -> _BrokenResponse:
-        return self
-
-    def __exit__(self, exc_type, exc, tb) -> bool:
-        return False
-
-    def read(self, _size: int = -1) -> bytes:
-        if self._calls == 0:
-            self._calls += 1
-            return b"partial-data"
-        raise OSError("interrupted download")
-
-
 def _manifest(*, archive_format: str = "zip") -> SuiteManifest:
     return SuiteManifest(
         name="public_seed",
@@ -148,117 +131,6 @@ def _synthetic_manifest() -> SuiteManifest:
             ),
         ),
     )
-
-
-def test_download_archive_cleans_up_partial_temp_file_and_adds_context(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
-    monkeypatch.setattr(
-        download,
-        "ensure_layout",
-        lambda: tmp_path.mkdir(parents=True, exist_ok=True),
-    )
-    monkeypatch.setattr(download, "ARCHIVE_RETRY_DELAY_SECONDS", 0.0)
-    monkeypatch.setattr(
-        download.urllib.request,
-        "urlopen",
-        lambda _request, timeout=None: _BrokenResponse(),
-    )
-
-    spec = ArchiveSpec(
-        key="archive",
-        url="https://example.test/archive.zip",
-        format="zip",
-    )
-
-    with pytest.raises(RuntimeError) as exc_info:
-        download.download_archive(spec)
-
-    assert "archive" in str(exc_info.value)
-    assert "https://example.test/archive.zip" in str(exc_info.value)
-    assert "interrupted download" in str(exc_info.value)
-    assert list(tmp_path.iterdir()) == []
-
-
-def test_download_archive_bounds_reads_and_retries_a_stalled_mirror(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    """A mirror that stalls costs one bounded attempt, not the whole job."""
-    payload = b"archive-bytes"
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
-    monkeypatch.setattr(
-        download,
-        "ensure_layout",
-        lambda: tmp_path.mkdir(parents=True, exist_ok=True),
-    )
-    monkeypatch.setattr(download, "ARCHIVE_RETRY_DELAY_SECONDS", 0.0)
-
-    timeouts: list[float | None] = []
-    attempts = {"count": 0}
-
-    def fake_urlopen(_request: object, timeout: float | None = None) -> object:
-        timeouts.append(timeout)
-        attempts["count"] += 1
-        if attempts["count"] == 1:
-            return _BrokenResponse()
-        return AudioResponse(payload, url="https://example.test/archive.zip")
-
-    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
-
-    spec = ArchiveSpec(
-        key="archive",
-        url="https://example.test/archive.zip",
-        format="zip",
-        expected_digest=hashlib.sha256(payload).hexdigest(),
-    )
-
-    with caplog.at_level(logging.WARNING):
-        resolved = download.download_archive(spec)
-
-    assert resolved.read_bytes() == payload
-    assert attempts["count"] == 2
-    assert timeouts == [download.ARCHIVE_READ_TIMEOUT_SECONDS] * 2
-    assert "Archive download attempt 1/3 for archive failed" in caplog.text
-    assert list(tmp_path.iterdir()) == [resolved]
-
-
-def test_download_archive_retries_a_truncated_body_then_gives_up(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    """A digest mismatch is a truncated transfer, so it is retried, then raised."""
-    monkeypatch.setattr(download, "DOWNLOADS_DIR", tmp_path)
-    monkeypatch.setattr(
-        download,
-        "ensure_layout",
-        lambda: tmp_path.mkdir(parents=True, exist_ok=True),
-    )
-    monkeypatch.setattr(download, "ARCHIVE_RETRY_DELAY_SECONDS", 0.0)
-
-    attempts = {"count": 0}
-
-    def fake_urlopen(_request: object, timeout: float | None = None) -> object:
-        attempts["count"] += 1
-        return AudioResponse(b"truncated", url="https://example.test/archive.zip")
-
-    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
-
-    spec = ArchiveSpec(
-        key="archive",
-        url="https://example.test/archive.zip",
-        format="zip",
-        expected_digest=hashlib.sha256(b"complete").hexdigest(),
-    )
-
-    with pytest.raises(ValueError, match="Digest mismatch for archive"):
-        download.download_archive(spec)
-
-    assert attempts["count"] == download.ARCHIVE_DOWNLOAD_ATTEMPTS
-    assert list(tmp_path.iterdir()) == []
 
 
 def test_materialize_manifest_retries_bad_zip_once(
@@ -548,7 +420,7 @@ def test_mendeley_dataset_download_writes_audio_and_provenance_sidecar(
 
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(mendeley_source, "_fetch_json", fake_fetch_json)
-    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(mendeley_source.urllib.request, "urlopen", fake_urlopen)
 
     resolved = mendeley_source._copy_mendeley_entries(spec, manifest, [entry])
     raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
@@ -638,8 +510,8 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
         urlopen_calls.append(request)
         return AudioResponse(b"nope", url="https://cdn.mendeley.test/nope")
 
-    monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
-    monkeypatch.setattr(download.time, "sleep", lambda _seconds: None)
+    monkeypatch.setattr(mendeley_source.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(mendeley_source.time, "sleep", lambda _seconds: None)
 
     with pytest.raises(ValueError, match="Mendeley SHA256 mismatch"):
         mendeley_source._copy_mendeley_entries(spec, manifest, list(manifest.entries))
@@ -689,9 +561,9 @@ def test_mendeley_dataset_retries_truncated_download(
             AudioResponse(audio_bytes, url="https://cdn.mendeley.test/full"),
         ]
     )
-    monkeypatch.setattr(download.urllib.request, "urlopen", lambda _request: next(responses))
+    monkeypatch.setattr(mendeley_source.urllib.request, "urlopen", lambda _request: next(responses))
     sleeps: list[float] = []
-    monkeypatch.setattr(download.time, "sleep", sleeps.append)
+    monkeypatch.setattr(mendeley_source.time, "sleep", sleeps.append)
 
     with caplog.at_level(logging.WARNING):
         resolved = mendeley_source._copy_mendeley_entries(spec, manifest, [entry])

@@ -12,8 +12,8 @@ import numpy as np
 import parselmouth
 from scipy.signal import find_peaks
 
-from benchmarks.download import _hash_file
 from benchmarks.normalize import TARGET_SAMPLE_RATE
+from benchmarks.transfer import hash_file
 
 CHECKER_CONFIG = {"n_formants": 5, "ceiling_hz": 6500.0, "f0_hz": None}
 
@@ -238,7 +238,7 @@ def crop_diagnostics(path: Path, version: str, poles: list[float]) -> dict[str, 
     return {
         "input": {
             "path": str(path),
-            "wav_sha256": _hash_file(path, "sha256"),
+            "wav_sha256": hash_file(path, "sha256"),
             "crop_sha256": hashlib.sha256(crop.tobytes()).hexdigest(),
             "sample_rate_hz": rate,
             "sample_endpoints": [start, stop],

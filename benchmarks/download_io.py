@@ -2,20 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
-
-
-def _hash_file(path: Path, algorithm: str) -> str:
-    digest = hashlib.new(algorithm)
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def _fetch_json(url: str) -> object:

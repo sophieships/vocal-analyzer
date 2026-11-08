@@ -36,7 +36,6 @@ from typing import Any
 
 import parselmouth
 
-from benchmarks.download import _hash_file
 from benchmarks.models import CorpusEntry
 from benchmarks.normalize import normalize_manifest
 from benchmarks.paths import ARTIFACTS_DIR
@@ -49,6 +48,7 @@ from benchmarks.reporting import (
 )
 from benchmarks.run import BENCHMARK_ANALYSIS_CONFIG
 from benchmarks.suites import manifest_for_subset
+from benchmarks.transfer import hash_file
 from vocal_analyzer.engine.analyzer import prepare_analysis_workspace
 from vocal_analyzer.engine.audio import (
     AudioLoadError,
@@ -152,7 +152,7 @@ def survey_target(target: SurveyTarget) -> dict[str, Any]:
         "entry_id": target.entry.entry_id,
         "dataset": target.entry.dataset,
         "path": str(target.path),
-        "audio_sha256": _hash_file(target.path, "sha256"),
+        "audio_sha256": hash_file(target.path, "sha256"),
         "truth_hz": truth,
     }
     workspace = prepare_analysis_workspace(

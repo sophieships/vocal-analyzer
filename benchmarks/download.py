@@ -6,11 +6,6 @@ import argparse
 import json
 import logging
 import tarfile
-import tempfile
-import time
-import urllib.error
-import urllib.parse
-import urllib.request
 import zipfile
 from pathlib import Path
 
@@ -21,29 +16,16 @@ from benchmarks.archive_members import (
     _copy_zip_members,
     _raw_entry_path,
 )
-from benchmarks.download_io import _hash_file
 from benchmarks.hf_rows_source import _copy_hf_rows_entries
 from benchmarks.mendeley_source import _copy_mendeley_entries
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
+from benchmarks.transfer import download_with_retries, hash_file, verify_digest
 from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants
 
 logger = logging.getLogger(__name__)
 
-# Corpus archives come from third-party hosts whose throughput we do not
-# control, and the cold benchmark-smoke job is dominated by that transfer
-# (724 MB across six archives). The same unchanged code took 219 s of archive
-# download on 2026-08-01, 436 s and 558 s on 2026-08-20, and had still not
-# finished after 1191 s on 2026-09-17, when CI cancelled the job mid-write of
-# cmu_clb.tar.bz2. urllib applies no socket timeout by default, so a host that
-# accepts the connection and then stops sending hangs the job until the runner
-# kills it. Bound each attempt on read stalls and retry: SourceForge picks a
-# mirror per request, so a fresh request is a fresh mirror.
-ARCHIVE_DOWNLOAD_ATTEMPTS = 3
-ARCHIVE_RETRY_DELAY_SECONDS = 3.0
-ARCHIVE_READ_TIMEOUT_SECONDS = 60.0
-ARCHIVE_CHUNK_BYTES = 1024 * 1024
 DIRECT_SOURCE_FORMATS = {
     "hf_rows",
     "mendeley_public_dataset",
@@ -70,60 +52,6 @@ def archive_path(spec: ArchiveSpec) -> Path:
     return DOWNLOADS_DIR / f"{spec.key}{_archive_suffix(spec)}"
 
 
-def _verify_archive(spec: ArchiveSpec, path: Path) -> None:
-    if not spec.expected_digest:
-        return
-    actual = _hash_file(path, spec.digest_algorithm)
-    if actual != spec.expected_digest:
-        raise ValueError(
-            f"Digest mismatch for {spec.key}: expected {spec.expected_digest}, got {actual}"
-        )
-
-
-def _attempt_archive_download(spec: ArchiveSpec, destination: Path) -> None:
-    """Fetch one archive into ``destination``, verifying the pinned digest."""
-    request = urllib.request.Request(spec.url, headers={"User-Agent": "vocal-analyzer-benchmarks"})
-    with tempfile.NamedTemporaryFile(
-        delete=False,
-        dir=destination.parent,
-        prefix=f"{destination.name}.",
-        suffix=".tmp",
-    ) as handle:
-        temporary_path = Path(handle.name)
-
-    try:
-        started = time.monotonic()
-        received = 0
-        try:
-            with (
-                urllib.request.urlopen(request, timeout=ARCHIVE_READ_TIMEOUT_SECONDS) as response,
-                temporary_path.open("wb") as output,
-            ):
-                while True:
-                    chunk = response.read(ARCHIVE_CHUNK_BYTES)
-                    if not chunk:
-                        break
-                    output.write(chunk)
-                    received += len(chunk)
-        except Exception as exc:
-            raise RuntimeError(
-                f"Failed to download archive {spec.key} from {spec.url}: {exc}"
-            ) from exc
-        _verify_archive(spec, temporary_path)
-        temporary_path.replace(destination)
-        elapsed = max(time.monotonic() - started, 1e-6)
-        logger.info(
-            "Downloaded %s: %.1f MB in %.0f s (%.2f MB/s)",
-            spec.key,
-            received / 1e6,
-            elapsed,
-            received / 1e6 / elapsed,
-        )
-    except Exception:
-        temporary_path.unlink(missing_ok=True)
-        raise
-
-
 def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     """Download one archive and verify its digest when pinned."""
     if spec.format in DIRECT_SOURCE_FORMATS:
@@ -131,31 +59,10 @@ def download_archive(spec: ArchiveSpec, *, force: bool = False) -> Path:
     ensure_layout()
     destination = archive_path(spec)
     if destination.exists() and not force:
-        _verify_archive(spec, destination)
+        verify_digest(spec, destination)
         return destination
-
-    last_error: Exception | None = None
-    for attempt in range(1, ARCHIVE_DOWNLOAD_ATTEMPTS + 1):
-        try:
-            _attempt_archive_download(spec, destination)
-            return destination
-        except (RuntimeError, ValueError) as exc:
-            # RuntimeError covers transport faults (including the read-timeout
-            # stall); ValueError is the pinned-digest mismatch a truncated body
-            # produces. Both are transient properties of the mirror we drew.
-            last_error = exc
-            if attempt == ARCHIVE_DOWNLOAD_ATTEMPTS:
-                break
-            logger.warning(
-                "Archive download attempt %d/%d for %s failed (%s); retrying",
-                attempt,
-                ARCHIVE_DOWNLOAD_ATTEMPTS,
-                spec.key,
-                exc,
-            )
-            time.sleep(ARCHIVE_RETRY_DELAY_SECONDS * attempt)
-    assert last_error is not None
-    raise last_error
+    download_with_retries(spec, destination)
+    return destination
 
 
 def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: bool = False) -> Path:
@@ -306,7 +213,7 @@ def digest_report(manifest: SuiteManifest) -> list[dict[str, str]]:
                 "archive_key": spec.key,
                 "path": str(path),
                 "algorithm": spec.digest_algorithm,
-                "digest": _hash_file(path, spec.digest_algorithm),
+                "digest": hash_file(path, spec.digest_algorithm),
             }
         )
     return rows
