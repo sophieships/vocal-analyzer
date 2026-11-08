@@ -1,9 +1,11 @@
 """The scalar settings a backup restore puts in: goal, classification display and analysis
-defaults (``backup_restore.plan_restore``)."""
+defaults (``backup_restore.plan_restore``), and the ``UserConfig`` fields each one covers. The
+browser build keeps the same table in ``web/app/storage/restore-settings.ts``."""
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -12,6 +14,26 @@ from vocal_analyzer.models.profiles import BUILTIN_PROFILES
 
 logger = logging.getLogger(__name__)
 
+#: The ``UserConfig`` fields of each setting a restore names as ``settings.<name>``.
+SETTING_FIELDS: dict[str, tuple[str, ...]] = {
+    "goal_profile": ("goal_profile", "goal_profile_chosen", "goal_profile_origin"),
+    "show_classification": ("show_classification",),
+    "pitch_range": ("pitch_floor", "pitch_ceiling"),
+    "formant_mode": ("formant_mode",),
+    "sibilant_method": ("sibilant_method",),
+}
+
+
+def read_setting(name: str, config: Mapping[str, Any]) -> list[Any]:
+    """The values of setting ``name`` in ``config``, a ``UserConfig`` as a dict."""
+    return [config[key] for key in SETTING_FIELDS[name]]
+
+
+def copy_setting(name: str, source: Mapping[str, Any], to: UserConfig) -> UserConfig:
+    """``to`` with setting ``name`` taken from ``source``; raises ``ValueError`` or
+    ``TypeError`` for a value ``UserConfig`` refuses."""
+    return replace(to, **{key: source[key] for key in SETTING_FIELDS[name]})
+
 
 def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, list[str]]:
     """The scalar settings with the backup's values put in where this build accepts them."""
@@ -19,12 +41,13 @@ def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, lis
         return current, []
     config, changed = current, []
 
-    def attempt(name: str, **fields: Any) -> None:
+    def attempt(name: str, *values: Any) -> None:
         nonlocal config
+        source = dict(zip(SETTING_FIELDS[name], values, strict=True))
         try:
-            candidate = replace(config, **fields)
+            candidate = copy_setting(name, source, config)
         except (TypeError, ValueError):
-            logger.info("Backup restore keeps %s: this build does not accept %r.", name, fields)
+            logger.info("Backup restore keeps %s: this build does not accept %r.", name, source)
             return
         if candidate != config:
             config = candidate
@@ -32,21 +55,15 @@ def restored_config(current: UserConfig, value: object) -> tuple[UserConfig, lis
 
     profile = value.get("goal_profile")
     if value.get("goal_profile_chosen") is True and profile in BUILTIN_PROFILES:
-        origin = value.get("goal_profile_origin")
-        attempt(
-            "goal_profile",
-            goal_profile=profile,
-            goal_profile_chosen=True,
-            goal_profile_origin=origin,
-        )
+        attempt("goal_profile", profile, True, value.get("goal_profile_origin"))
     if isinstance(value.get("show_classification"), bool):
-        attempt("show_classification", show_classification=value["show_classification"])
+        attempt("show_classification", value["show_classification"])
     analysis = value.get("analysis_settings")
     if isinstance(analysis, dict):
         floor, ceiling = analysis.get("pitch_floor"), analysis.get("pitch_ceiling")
         if isinstance(floor, int | float) and isinstance(ceiling, int | float):
-            attempt("pitch_range", pitch_floor=float(floor), pitch_ceiling=float(ceiling))
+            attempt("pitch_range", float(floor), float(ceiling))
         for name in ("formant_mode", "sibilant_method"):
             if isinstance(analysis.get(name), str):
-                attempt(name, **{name: analysis[name]})
+                attempt(name, analysis[name])
     return config, changed
