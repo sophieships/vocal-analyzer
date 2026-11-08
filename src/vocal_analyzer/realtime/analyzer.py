@@ -171,10 +171,7 @@ class StreamingAnalyzer:
 
     def __init__(self, config: RealtimeConfig | None = None) -> None:
         self.config = RealtimeConfig() if config is None else config
-        self._voicing_gate = VoicingGate(
-            min_level_dbfs=self.config.min_level_dbfs,
-            packet_duration_s=self.config.packet_duration_s,
-        )
+        self._voicing_gate = VoicingGate(self.config, seed_duration_s=PITCH_WINDOW_S)
         self._buffer = MonoRingBuffer(
             sample_rate_hz=self.config.sample_rate_hz,
             max_duration_s=max(self.config.rolling_window_s, RESONANCE_WINDOW_S, 1.0),
@@ -249,13 +246,13 @@ class StreamingAnalyzer:
                 self.config.packet_duration_s,
             )
             levels = compute_level_metrics(frame_samples)
-            self._voicing_gate.observe(levels.rms)
             input_metrics = _input_metrics_from_levels(
                 levels,
                 sample_rate_hz=sample_rate_hz,
             )
             pitch = self._estimate_pitch_if_enabled(end_sample)
             frame = self._frame_metrics(position.timestamp_s, levels, pitch)
+            self._voicing_gate.observe(levels.rms, voiced=frame.voiced, end_sample=end_sample)
             rolling = self._rolling_metrics_if_enabled(position.timestamp_s, pitch)
             sibilants = self._sibilants_if_enabled(end_sample, pitch)
             quality = self._quality_if_enabled(end_sample)
