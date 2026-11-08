@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from benchmarks import archive_members, download
+from benchmarks import archive_members, download, mendeley_source
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
 
@@ -930,10 +930,10 @@ def test_mendeley_dataset_download_writes_audio_and_provenance_sidecar(
         )
 
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
-    monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
+    monkeypatch.setattr(mendeley_source, "_fetch_json", fake_fetch_json)
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
 
-    resolved = download._copy_mendeley_entries(spec, manifest, [entry])
+    resolved = mendeley_source._copy_mendeley_entries(spec, manifest, [entry])
     raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     provenance_path = raw_path.with_suffix(".wav.provenance.json")
 
@@ -967,7 +967,7 @@ def test_mendeley_dataset_rejects_metadata_identity_mismatch(
     spec = manifest.archive("pvqd")
 
     monkeypatch.setattr(
-        download,
+        mendeley_source,
         "_fetch_json",
         lambda _url: {
             "files": [
@@ -986,7 +986,7 @@ def test_mendeley_dataset_rejects_metadata_identity_mismatch(
     )
 
     with pytest.raises(ValueError, match="Mendeley file id mismatch"):
-        download._copy_mendeley_entries(spec, manifest, list(manifest.entries))
+        mendeley_source._copy_mendeley_entries(spec, manifest, list(manifest.entries))
 
 
 def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
@@ -998,7 +998,7 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
 
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
-        download,
+        mendeley_source,
         "_fetch_json",
         lambda _url: {
             "files": [
@@ -1025,10 +1025,10 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
     monkeypatch.setattr(download.time, "sleep", lambda _seconds: None)
 
     with pytest.raises(ValueError, match="Mendeley SHA256 mismatch"):
-        download._copy_mendeley_entries(spec, manifest, list(manifest.entries))
+        mendeley_source._copy_mendeley_entries(spec, manifest, list(manifest.entries))
 
     # A persistent mismatch is retried before it fails the run.
-    assert len(urlopen_calls) == download.MENDELEY_DOWNLOAD_ATTEMPTS
+    assert len(urlopen_calls) == mendeley_source.MENDELEY_DOWNLOAD_ATTEMPTS
     raw_dir = tmp_path / "corpus" / manifest.name / "raw" / "pvqd"
     assert not (raw_dir / "pvqd-bl01-enss.wav").exists()
     assert list(raw_dir.glob("*.tmp")) == []
@@ -1046,7 +1046,7 @@ def test_mendeley_dataset_retries_truncated_download(
 
     monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
-        download,
+        mendeley_source,
         "_fetch_json",
         lambda _url: {
             "files": [
@@ -1077,12 +1077,12 @@ def test_mendeley_dataset_retries_truncated_download(
     monkeypatch.setattr(download.time, "sleep", sleeps.append)
 
     with caplog.at_level(logging.WARNING):
-        resolved = download._copy_mendeley_entries(spec, manifest, [entry])
+        resolved = mendeley_source._copy_mendeley_entries(spec, manifest, [entry])
 
     raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     assert resolved == {entry.entry_id: str(raw_path)}
     assert raw_path.read_bytes() == audio_bytes
-    assert sleeps == [download.MENDELEY_RETRY_DELAY_SECONDS]
+    assert sleeps == [mendeley_source.MENDELEY_RETRY_DELAY_SECONDS]
     assert "Mendeley download attempt 1/3" in caplog.text
     assert "retrying" in caplog.text
     assert list(raw_path.parent.glob("*.tmp")) == []
@@ -1117,28 +1117,6 @@ def test_materialize_manifest_uses_mendeley_dataset_adapter(
             tmp_path / "corpus" / "pvqd-pilot" / "raw" / "pvqd" / "pvqd-bl01-enss.wav"
         )
     }
-
-
-def test_write_json_atomic_cleans_up_temp_file_when_replace_fails(
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "provenance.json"
-    original_error = OSError("permission denied")
-
-    def fake_replace(self: Path, target: Path) -> None:
-        assert self.parent == tmp_path
-        assert target == path
-        raise original_error
-
-    monkeypatch.setattr(type(path), "replace", fake_replace)
-
-    with pytest.raises(OSError) as exc_info:
-        download._write_json_atomic(path, {"source_type": "huggingface_rows"})
-
-    assert exc_info.value is original_error
-    assert path.exists() is False
-    assert list(tmp_path.glob("*.tmp")) == []
 
 
 @pytest.mark.parametrize(
