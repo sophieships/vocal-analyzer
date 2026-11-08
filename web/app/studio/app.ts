@@ -118,13 +118,16 @@ async function loadSession(sessionId: string) {
 
   currentSessionId = sessionId;
   bands.noteOpened(presented);
-  edits.open(sessionId, data.edited_transcript);
   showRecording(data);
   const result = data.result;
   if (!result) {
+    edits.leave(); // a row left open in the reading before is saved to its recording
+    hideResults();
+    playback.detach();
     reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deletes.deferred(sessionId, {name})));
     return;
   }
+  edits.open(sessionId, data.edited_transcript);
   reportStandIn.show(null);
   currentJobId = sessionId;
   eventGeneration += 1;

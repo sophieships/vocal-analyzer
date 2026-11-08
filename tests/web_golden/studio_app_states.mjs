@@ -303,6 +303,37 @@ async function uploadDoneRacesARowPress() {
   }
 }
 
+// Opening an entry an older version saved after a reading closes that reading: only the Empty
+// state shows, the reading's rows go with it, and Space plays nothing.
+async function olderEntryAfterAReading() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/sessions/s1") {
+      return jsonResponse({ ...sessionPayload("s1"), has_audio: true, result: { ...RESULT,
+        transcript: { full_text: "Hello moon", model_name: "small", vowel_formants: [],
+          segments: [{ text: "Hello", start: 0, end: 0.15 }, { text: "moon", start: 0.2, end: 0.3 }] } } });
+    }
+    if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
+    if (method === "GET" && path === "/api/v1/sessions/a1") {
+      return jsonResponse({ id: "a1", label: null, filename: "a1.wav", timestamp: "2026-04-10T10:00:00Z", has_audio: false, result: null });
+    }
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  let plays = 0;
+  const play = window.HTMLMediaElement.prototype.play;
+  window.HTMLMediaElement.prototype.play = function () { plays += 1; return play.call(this); };
+  await setHash(window, "recordings/s1");
+  assert.ok(doc.querySelector("#transcript-card .va-trow"), "s1's reading shows its rows");
+  await setHash(window, "recordings/a1");
+  assert.strictEqual(doc.querySelector("#dashboard-main .va-empty h2").textContent, "Saved by an older version");
+  assert.ok(hidden(doc.getElementById("main-content")), "s1's reading is gone");
+  assert.strictEqual(doc.querySelectorAll("#transcript-card .va-trow").length, 0, "with its rows");
+  doc.body.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space", bubbles: true }));
+  await drain();
+  assert.strictEqual(plays, 0, "Space plays nothing");
+}
+
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
@@ -313,6 +344,7 @@ const CASES = {
   "reading-without-analysis": readingWithoutAnalysis,
   "rerun-url-follows-the-new-recording": rerunUrlFollowsTheNewRecording,
   "upload-done-races-a-row-press": uploadDoneRacesARowPress,
+  "older-entry-after-a-reading": olderEntryAfterAReading,
 };
 
 runCase(CASES, process.argv[2]);
