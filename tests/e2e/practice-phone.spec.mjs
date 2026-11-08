@@ -4,7 +4,7 @@
 // (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseChipOption, chooseFeminineReference, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseChipOption, chooseFeminineReference, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -71,7 +71,7 @@ test('a running take keeps the gauge on the first screen, folds the exercise pic
   await expect(gauge).toBeVisible();
 
   // A take shorter than one second of audio is not kept.
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await stop.click();
   await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
   // The transport holds only the recap's action bar, and the exercise picker waits for the next take.

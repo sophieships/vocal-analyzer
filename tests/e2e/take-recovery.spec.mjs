@@ -3,7 +3,7 @@
 // (release-fixture.mjs); Chromium supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -20,7 +20,7 @@ test('a take whose tab crashed mid-capture is offered on the next load until it 
     await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // The crash loses audio the log has not written yet.
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     const devtools = await context.newCDPSession(page);
     const crashed = page.waitForEvent('crash');
     // The crashed renderer never answers the command, so only the crash event is awaited.

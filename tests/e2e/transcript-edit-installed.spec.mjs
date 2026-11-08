@@ -120,6 +120,9 @@ test.describe('on a touch phone', () => {
   test('Edit makes a tap place the caret, keeps Done on screen and the timeline undocked', async ({ page }) => {
     await page.goto(`${app.origin}#recordings/take-2`);
     const rows = page.locator('.va-trow');
+    // The reading renders once the report arrives, which on a loaded host comes after the page;
+    // a scroll before then leaves the transcript under the band that docks the timeline.
+    await expect(rows).toHaveCount(12);
     const card = page.locator('#transcript-card');
     await card.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
     const dock = page.locator('.va-timeline[data-docked]');

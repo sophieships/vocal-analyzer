@@ -23,9 +23,16 @@ function watchRuntimeRequests(context, release) {
   return { list: () => [...paths] };
 }
 
+// Assembling a release takes as long as the runner's load makes it, so it runs before the tests'
+// own time starts. Each test serves it on a port of its own, which is a new origin.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
+});
+
 test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {
@@ -72,7 +79,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
 
 test('a saved report on a device without the runtime opens only after the user agrees, and not again once it is installed', async ({ context, page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   const runtimeRequests = watchRuntimeRequests(context, release);
   try {
