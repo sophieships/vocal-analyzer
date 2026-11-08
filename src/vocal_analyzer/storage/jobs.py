@@ -49,8 +49,8 @@ class JobStore(JobStorage):
             job.label, job.audio_path, job.filename, (job.error or {}).get("code"),
             job.schema_version, job.attempt,
         )
-        columns += ("record_id",)
-        values += (job.input.get("record_id"),)
+        columns += ("record_id", "rerun_of")
+        values += (job.input.get("record_id"), job.input.get("rerun_of"))
         if job.result is not None:
             columns += (*HEADLINE_COLUMNS, "analysis_method_version")
             analysis = job.result.get("analysis")
@@ -117,6 +117,16 @@ class JobStore(JobStorage):
             "ORDER BY created_at, updated_at, id"
         )
         return {row["record_id"]: row["id"] for row in rows}
+
+    def reruns_with_saved_source(self) -> builtins.list[str]:
+        """The done re-runs whose source session is still saved (done and labelled), oldest
+        finish first: each still owes the replacement of ADR 0004."""
+        rows = self._connect().execute(
+            "SELECT rerun.id FROM jobs AS rerun JOIN jobs AS source ON source.id = rerun.rerun_of "
+            "WHERE rerun.status = 'done' AND source.status = 'done' "
+            "AND source.label IS NOT NULL ORDER BY rerun.updated_at, rerun.id"
+        )
+        return [row["id"] for row in rows]
 
     def link_record(self, job_id: str, record_id: str) -> None:
         """Make ``job_id`` an analysis of practice record ``record_id`` unless it names one."""
