@@ -4,8 +4,9 @@ import {errorMessage} from '../shared/dom-helpers';
 
 /*
  * Deleting recordings from Studio. The Recordings list asks first (the delete prompt) and then
- * sends the delete at once; the reading's own Delete acts at once behind the 8 s Undo bar
- * (pending-deletes.ts). Both close the reading or the comparison that shows the recording.
+ * sends the delete at once. A failed analysis's notice and an Empty state's Delete recording act
+ * at once behind the 8 s Undo bar (pending-deletes.ts). Every delete closes the reading or the
+ * comparison that shows the recording.
  * A Practice take goes with its practice record and the record's take-log rows (#1275).
  */
 
@@ -73,7 +74,7 @@ export function createSessionDeletes(host: DeleteHost) {
       });
       void library.refresh();
     },
-    /** The reading's delete: deferred behind the undo bar, which stands in the row's place; Undo reopens the reading. */
+    /** A failed analysis's notice and an Empty state's Delete recording: deferred behind the undo bar, which stands in the row's place; Undo reopens the reading. */
     deferred(sessionId: string, opts?: {errored?: boolean; name?: string}) {
       const wasOpen = host.isOpen(sessionId);
       const label = library.labelOf(sessionId) || opts?.name || (opts?.errored ? 'failed analysis' : 'recording');
