@@ -20,8 +20,9 @@ import parselmouth
 from scipy.ndimage import maximum_filter1d
 from scipy.signal import butter, find_peaks, sosfiltfilt
 
-from benchmarks.neural_pitch import DEFAULT_AGREEMENT_CENTS, Track, agreement_labels
-from benchmarks.neural_pitch import nearest_frame_values as sample_track
+from benchmarks.neural_pitch import DEFAULT_AGREEMENT_CENTS, agreement_labels
+from benchmarks.validation.reference_tracks import Track
+from benchmarks.validation.reference_tracks import nearest_frame_values as sample_track
 
 EGG_F0_METHOD = "egg_f0_degg_praat_agreement_v2"
 EGG_FLOOR_HZ = 50.0

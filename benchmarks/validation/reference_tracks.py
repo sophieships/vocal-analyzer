@@ -10,7 +10,7 @@ import numpy as np
 import parselmouth
 
 from benchmarks.result_payloads import PitchReferencePayload
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import pitch_frame_metrics, ptdb_tug
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
 
@@ -52,11 +52,11 @@ def evaluate_track_reference(
     return {
         "method": method,
         "time_step_s": ptdb_tug.REFERENCE_TIME_STEP_S,
-        "gross_pitch_error_threshold": ptdb_tug.GROSS_PITCH_ERROR_THRESHOLD,
+        "gross_pitch_error_threshold": pitch_frame_metrics.GROSS_PITCH_ERROR_THRESHOLD,
         "alignment": "reference_nearest_frame_at_track_times",
         "effective_floor_hz": track.effective_floor_hz,
         "effective_ceiling_hz": track.effective_ceiling_hz,
-        "metrics": ptdb_tug.pitch_reference_metrics(
+        "metrics": pitch_frame_metrics.pitch_reference_metrics(
             list(reference_on_grid(audio_path, track.times_s)),
             np.nan_to_num(track.frequencies_hz, nan=0.0),
         ),
