@@ -5,7 +5,8 @@
 
 import { IDBFactory } from "fake-indexeddb";
 
-import { bandLine, boot, drain, goalServer, goalView, saveGoalInSettings, text } from "./practice_flow_fixture.mjs";
+import { bandLine, boot, drain, text } from "./practice_flow_fixture.mjs";
+import { goalServer, goalView, saveGoalInSettings } from "./practice_goal_fixture.mjs";
 
 export const GOAL_CASES = {
   // Settings saves a goal while Practice is hidden; showing Practice again in
