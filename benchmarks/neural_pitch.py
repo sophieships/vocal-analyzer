@@ -45,7 +45,12 @@ from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
 from benchmarks.validation import pitch_frame_metrics, ptdb_tug, vocadito, world_resynth
-from benchmarks.validation.reference_tracks import Track, nearest_frame_values
+from benchmarks.validation.reference_tracks import (
+    DEFAULT_AGREEMENT_CENTS,
+    Track,
+    agreement_labels,
+    nearest_frame_values,
+)
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
@@ -57,8 +62,6 @@ SWIFT_F0_VOICED_CONFIDENCE = 0.5
 GRID_STEP_S = ptdb_tug.REFERENCE_TIME_STEP_S
 WIDE_FLOOR_HZ = 60.0
 WIDE_CEILING_HZ = 600.0
-# AC and CC agree when they read within this many cents of each other; an octave split is 1200.
-DEFAULT_AGREEMENT_CENTS = 50.0
 # candidate_ungated keeps the candidate's pitch on every frame whatever its confidence, so its
 # pitch can be scored on frames its voicing gate drops; its voicing columns carry no meaning.
 TIMED_METHODS = ("baseline", "candidate")
@@ -99,29 +102,6 @@ def load_candidate(threads: int | None) -> Any:
         raise SystemExit(f"swift-f0 {installed} is installed; this harness pins {SWIFT_F0_VERSION}")
     verify_model_file(Path(swift_f0.__file__).with_name("model.onnx"), SWIFT_F0_MODEL_SHA256)
     return swift_f0.SwiftF0(threads=threads)
-
-
-def agreement_labels(
-    ac_hz: np.ndarray,
-    cc_hz: np.ndarray,
-    tolerance_cents: float = DEFAULT_AGREEMENT_CENTS,
-) -> np.ndarray:
-    """Combine AC and CC frames into labels: agreed F0, 0 for both unvoiced, NaN for ambiguous.
-
-    The agreed value is the AC reading.
-    """
-    ac = np.nan_to_num(np.asarray(ac_hz, dtype=float), nan=0.0)
-    cc = np.nan_to_num(np.asarray(cc_hz, dtype=float), nan=0.0)
-    ac_voiced = ac > 0.0
-    cc_voiced = cc > 0.0
-    both = ac_voiced & cc_voiced
-    cents = np.zeros_like(ac)
-    cents[both] = np.abs(1200.0 * np.log2(ac[both] / cc[both]))
-    labels = np.full(ac.shape, np.nan)
-    labels[~ac_voiced & ~cc_voiced] = 0.0
-    agreed = both & (cents <= tolerance_cents)
-    labels[agreed] = ac[agreed]
-    return labels
 
 
 def _praat_track(pitch: parselmouth.Pitch) -> Track:

@@ -22,6 +22,10 @@ class Track:
     hz: np.ndarray
 
 
+# AC and CC agree when they read within this many cents of each other; an octave split is 1200.
+DEFAULT_AGREEMENT_CENTS = 50.0
+
+
 def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarray:
     """Sample a track at target times by nearest frame centre.
 
@@ -39,6 +43,29 @@ def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarra
     values = np.nan_to_num(source.hz[nearest], nan=0.0)
     distance = np.abs(source.times_s[nearest] - target_times_s)
     return np.where(distance <= hop / 2 + 1e-9, values, 0.0)
+
+
+def agreement_labels(
+    ac_hz: np.ndarray,
+    cc_hz: np.ndarray,
+    tolerance_cents: float = DEFAULT_AGREEMENT_CENTS,
+) -> np.ndarray:
+    """Combine AC and CC frames into labels: agreed F0, 0 for both unvoiced, NaN for ambiguous.
+
+    The agreed value is the AC reading.
+    """
+    ac = np.nan_to_num(np.asarray(ac_hz, dtype=float), nan=0.0)
+    cc = np.nan_to_num(np.asarray(cc_hz, dtype=float), nan=0.0)
+    ac_voiced = ac > 0.0
+    cc_voiced = cc > 0.0
+    both = ac_voiced & cc_voiced
+    cents = np.zeros_like(ac)
+    cents[both] = np.abs(1200.0 * np.log2(ac[both] / cc[both]))
+    labels = np.full(ac.shape, np.nan)
+    labels[~ac_voiced & ~cc_voiced] = 0.0
+    agreed = both & (cents <= tolerance_cents)
+    labels[agreed] = ac[agreed]
+    return labels
 
 
 def evaluate_track_reference(
