@@ -7,21 +7,9 @@ from dataclasses import asdict, dataclass, field
 from types import MappingProxyType
 from typing import Literal, NotRequired, TypeAlias, TypedDict
 
+from benchmarks.archive_formats import VALID_ARCHIVE_FORMATS, ArchiveFormat
 from benchmarks.result_payloads import AnalysisPayload, CorpusEntryMetadata
 
-ArchiveFormat = Literal[
-    "tar.bz2",
-    "tar.gz",
-    "zip",
-    "hf_rows",
-    "mendeley_public_dataset",
-    "ptdb_tug_http",
-    "svd_zenodo_zip",
-    "synthetic_formants",
-    "klattwerk_anchors",
-    "pinned_http_files",
-    "world_resynth",
-]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
 Redistribution = Literal["free", "attribution", "non_commercial", "by_request"]
@@ -32,19 +20,6 @@ ComparisonMismatchReason = Literal[
     "missing_in_first_run",
 ]
 
-VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
-    "tar.bz2",
-    "tar.gz",
-    "zip",
-    "hf_rows",
-    "mendeley_public_dataset",
-    "ptdb_tug_http",
-    "svd_zenodo_zip",
-    "synthetic_formants",
-    "klattwerk_anchors",
-    "pinned_http_files",
-    "world_resynth",
-)
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 
 
