@@ -96,6 +96,7 @@ The exercise contour is a neutral ribbon (text.1 at about 9 %, ±12 Hz tolerance
   - Tab went inactive
   - Microphone disconnected
   - Server refused (installed build)
+  - Live analysis stopped (installed build)
   - Analyzer download consent (browser build)
 - **Desktop:**
   - Idle

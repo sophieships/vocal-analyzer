@@ -95,6 +95,7 @@ A take is written to this browser's storage as you record it: every live take in
 - **Could not start the microphone.** or **Microphone error.** Reload the page and press **Start** again. If it repeats, restart the browser.
 - **Recording reached the limit of 2 minutes.** The browser version records up to 2 minutes per take and keeps what was recorded. The installed app's limit is 10 minutes.
 - **Less than one second was recorded, so nothing was kept.** Speak for at least one second before **Stop**.
+- **Live analysis stopped: …** (installed app) The live analysis failed during the take. The take so far is kept: **Review the take** opens its recap, or **Discard** it. Under one second, nothing is kept. Press **Start** for the next take.
 - **Final analysis did not finish. Check History before recording again.** Open **Recordings**; the take may have been saved and be waiting there.
 - **The server refused this connection. Check the access key in Settings.** (installed app) Paste the server's key into **Access key** under **Remote access** in Settings.
 - **The browser asks for the microphone again** (installed app). The browser treats `localhost` and `127.0.0.1` as different sites; always open the same one.
