@@ -56,6 +56,26 @@ export function installClock(window, now) {
   };
 }
 
+// Hold every window.setTimeout of exactly `delay` ms instead of running it, so the
+// harness decides when it fires however slowly the host runs. Returns the held
+// callbacks by handle; clearTimeout on a held handle drops it.
+export function holdTimeouts(window, delay) {
+  const held = new Map();
+  const realSetTimeout = window.setTimeout.bind(window);
+  const realClearTimeout = window.clearTimeout.bind(window);
+  let next = 0;
+  window.setTimeout = (callback, ms, ...args) => {
+    if (ms !== delay) return realSetTimeout(callback, ms, ...args);
+    next -= 1;
+    held.set(next, () => callback(...args));
+    return next;
+  };
+  window.clearTimeout = (handle) => {
+    if (!held.delete(handle)) realClearTimeout(handle);
+  };
+  return held;
+}
+
 // Stubs every harness needs before the app runs: Node's fetch classes, a
 // canvas context whose methods do nothing (jsdom returns null), and
 // requestAnimationFrame run as a microtask so paints happen in a fixed order.
