@@ -30,6 +30,13 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   fine-error, octave-error, and missing-rate metrics. This checks pitch
   extraction against an external acoustic reference; it is not perceptual
   validation.
+- The PTDB-TUG expansion study scores 400 rows from all 20 speakers and
+  screens the REF track against a second F0 estimate from the raw EGG
+  (`benchmarks/PTDB_EXPANSION.md`). Screening masks 0.26 % of REF-voiced
+  frames; gross pitch error is 2.6 % unscreened and 2.4 % screened, highest
+  below 180 Hz, and concentrated in three of the ten women. PTDB-TUG has
+  1,778 REF frames from 9 speakers at 250 Hz and above, too few to support
+  a high-pitch accuracy claim by itself.
 - Pitch also has two known-contour references. `world-resynth` resynthesises
   free-licence speech and sustained vowels with WORLD under authored F0
   contours (flat, glides, voicing gaps, note steps, vibrato), so the imposed F0
