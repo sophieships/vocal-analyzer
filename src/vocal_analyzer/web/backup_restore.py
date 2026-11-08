@@ -10,7 +10,8 @@ Every row is checked before the first change, so a backup with one bad row chang
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
 fails, what was added is removed again and the preferences and settings are put back. Undo
 does the same afterwards, except that it keeps each preference section or setting changed
-since the restore.
+since the restore. A restore the process stopped part way is rolled back by
+``restore_recovery.py``.
 """
 
 from __future__ import annotations
@@ -395,13 +396,6 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
     kept = _put_back_settings(journal)
     restore_journal.clear_journal(store.root)
     return {"removed": removed, "kept": kept}
-
-
-def recover_stopped_restore(store: JobStore) -> None:
-    """Take back a restore the process stopped in the middle of, before planning another."""
-    stopped = restore_journal.read_journal(store.root)
-    if stopped is not None and stopped.status == "applying":
-        undo_journal(stopped, store)
 
 
 def apply_restore(plan: RestorePlan, store: JobStore) -> None:
