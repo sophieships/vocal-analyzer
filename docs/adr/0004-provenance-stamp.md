@@ -61,6 +61,22 @@ output carry a top-level `provenance` object beside `analysis`:
   `jobs.db` indexes `rerun_of` (migration 4, #1396) and the boot sweep `finish_rerun_replacements`
   finishes the replacement for every done rerun whose source is still saved, after a crash between
   the two writes or a failed replacement. Each replacement step is skipped when already done.
+  Extended 2026-11-08 (#1397): a recording keeps one session after its reruns, the newest rerun
+  request's, whatever order the reruns finish in. When rerun R of source S finishes: (1) a done rerun
+  of S requested after R exists, so R is discarded; (2) S is saved, so R replaces it; (3) S is gone
+  and done reruns of S requested before R exist, so R replaces them, taking the newest one's
+  practice-record link and edited transcript and deleting all of them; (4) none of them is left,
+  because the person deleted the recording, so R is discarded. Discarding deletes R the way the
+  person's delete does (installed `store.delete(R, remember=True)`; browser tombstone plus
+  `deleteSessionRows` in the `completeJob` transaction) and sends no notice. Request order: the
+  installed rerun job records `requested_at` in its input when `rerun_session` creates it, since its
+  `created_at` is the take's date; a retry keeps it. A rerun with no `requested_at`, made before
+  this, counts as older than any that has it, and of two such reruns the later finisher wins. The
+  browser rerun job's `created_at` is its request time. The installed rule runs in
+  `replace_rerun_source`, which marks the winner `replaced_source` before it deletes anything, so a
+  second run finishes a cut-short replacement and never discards the winner; the browser rule runs
+  in `replaceRerunSource` inside `completeJob`'s transaction. Accepted limit, installed only: a
+  discard runs after the `done` write, so a crash between the two leaves R listed.
   Amended 2026-11-04 (#1334): a rerun keeps its take's date. The installed rerun job is created with
   the source job's `created_at`, and the browser rerun job with the source session's `timestamp`,
   so a rerun of a rerun keeps the first take's date. The analysis time stays in the job's
