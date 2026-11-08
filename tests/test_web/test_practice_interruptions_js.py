@@ -210,6 +210,16 @@ def test_take_settings_chooses_the_microphone_and_both_bars_show_its_idle_level(
     assert case["away"] == {"level": None, "open": 0}
 
 
+def test_a_stale_idle_level_open_lets_go_of_its_microphone(flow) -> None:
+    """Practice left and came back while the level's first open was pending, so the level
+    opened the microphone again; the first open settling first is let go and the level
+    follows the second."""
+    case = flow["microphone_level_keeps_the_newest_open"]
+    assert (case["first"], case["opens"]) == (1, 2)
+    assert case["tracks"] == [{"request": 0, "stopped": True}, {"request": 1, "stopped": False}]
+    assert case["level"] == "50%"
+
+
 # ── a take that ended early ────────────────────────────────────────────────
 
 

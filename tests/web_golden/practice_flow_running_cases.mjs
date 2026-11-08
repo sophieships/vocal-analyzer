@@ -1,8 +1,10 @@
 // Running-view cases for practice_flow.mjs (#1084 P4): the rate the live number changes at and peek
-// in Glance by Space and by a press and hold.
+// in Glance by Space and by a press and hold; and the end of a take the finalization limit could
+// cut in two (#1410), through the real realtime client.
 // tests/test_web/test_practice_running_js.py asserts on them.
 
-import { boot, drain, text, voiced } from "./practice_flow_fixture.mjs";
+import { boot, deferred, drain, text, voiced } from "./practice_flow_fixture.mjs";
+import { liveBoot } from "./practice_live_client.mjs";
 
 const pitchValue = (ctx) => text(ctx.state.gauges[0].root.querySelector(".lg-value"));
 
@@ -84,5 +86,31 @@ export const RUNNING_CASES = {
     pointer(ctx, "pointercancel", plot);
     const cancelled = peeking(ctx);
     return { onButton, released, onGauge, cancelled };
+  },
+
+  // Stop, the take saved as held job-1, and its take log still flushing when 120 s have passed:
+  // the take ends once, into one recap whose Save submits job-1.
+  async take_log_flush_outlasting_the_limit_ends_the_take_once() {
+    let ends = 0;
+    const live = { modules: [{ id: "end-count", feature: "End count", onTakeEnd() { ends += 1; } }] };
+    const ctx = await liveBoot(live);
+    await live.startTake();
+    // Two seconds of audio, which the save needs at least one of.
+    live.pcm(96000);
+    for (const f0 of [200, 200, 200, 200, 200]) live.emit({ type: "packet", packet: voiced(f0) });
+    ctx.clock.now += 30_000;
+    await ctx.click(ctx.ui.transportBtn);
+    live.worklet.port.onmessage({ data: { type: "flushed", totalFrames: live.frames } });
+    const flushing = deferred();
+    ctx.client.starts[0].take.flush = () => flushing.promise;
+    live.emit({ type: "stopped", jobId: "job-1" });
+    await drain();
+    for (const timer of [...live.timers.values()].filter((t) => t.delay === 120000)) timer.fire();
+    await drain();
+    flushing.resolve();
+    await drain();
+    const ended = { ends, status: text(ctx.ui.status), recap: !ctx.ui.recapPanel.hidden, stops: live.controls.filter((c) => c === "stop").length };
+    await ctx.click(ctx.ui.saveBtn);
+    return { ...ended, submitted: ctx.callsOf("submitHeldJob") };
   },
 };

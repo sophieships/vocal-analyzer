@@ -87,7 +87,9 @@ export function createMicrophone(host: {
   // Practice is built with no take, so idle; syncTransport says when that changes.
   let wantLevel = true;
   let listening: (() => void) | null = null;
-  let opening = 0;
+  // `opening` says an open is pending; `openGeneration` only grows, so a stale open is never taken for the newest.
+  let opening = false;
+  let openGeneration = 0;
   let waiting: HTMLElement | null = null;
   let problemOpener: HTMLElement | null = null;
   // The chosen input's name once the browser shares it, the idle level while it runs, and who hears of them.
@@ -136,21 +138,22 @@ export function createMicrophone(host: {
     level.hidden = !on;
     if (!on) { quiet(); return; }
     if (listening || opening) return;
-    const token = ++opening;
+    const token = ++openGeneration;
+    opening = true;
     openMicrophone(deviceId()).then(stream => {
-      if (token !== opening || !wantLevel) { stream.getTracks().forEach(track => track.stop()); return; }
-      opening = 0;
+      if (token !== openGeneration || !opening || !wantLevel) { stream.getTracks().forEach(track => track.stop()); return; }
+      opening = false;
       showLevel(0);
       listening = followLevel(stream, showLevel);
     }, error => {
-      if (token === opening) opening = 0;
+      if (token === openGeneration) opening = false;
       console.warn('The idle microphone level could not start.', error);
       level.hidden = true;
       showLevel(null);
     });
   }
   function quiet() {
-    opening = 0;
+    opening = false;
     listening?.();
     listening = null;
     if (idleLevel !== null) showLevel(null);

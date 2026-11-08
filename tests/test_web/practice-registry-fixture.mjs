@@ -86,7 +86,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     const cb = { ...callbacks, onStopped: (id, ...rest) => { if (id) analysis = id; return callbacks.onStopped(id, ...rest); } };
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
       start: async options => { client.options = options; client.storedAtStart = blockStorage ? null : await storedTake(window, hooks.state.take.record_id); },
-      stop() {}, discard() {} };
+      stop() {} };
     clients.push(client);
     return client;
   };
