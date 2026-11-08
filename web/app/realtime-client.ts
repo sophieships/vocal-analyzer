@@ -147,6 +147,8 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       const notice = interruption;
       const writer = take;
       if (!writer) { cleanup(); callbacks.onStopped?.(event.jobId, notice); return; }
+      // The finalization limit covers the wait for `stopped`; the take log's flush ends the take.
+      clearTimers();
       void (async () => {
         if (writer) {
           if (event.jobId) await writer.update({ jobId: event.jobId });
@@ -267,6 +269,8 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
         navigator.mediaDevices.addEventListener('devicechange', deviceChange);
         callbacks.onStarted?.(startedConfig);
         callbacks.onStatus?.('Live preview running.');
+        // A tab hidden while the take was starting ends it now; the listener hears only later changes.
+        visibility();
       } catch (error) {
         if (token === generation) cleanup();
         if (error instanceof CaptureCancelledError) throw error;
