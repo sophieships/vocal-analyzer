@@ -199,6 +199,9 @@ def _run_load_results_scenario(config: dict[str, object]) -> dict[str, object]:
         }};
         let loadedResultId = null;
         let currentSessionId = null;
+        // No recording opened since the upload started, and no newer load (app.ts).
+        let shownArg = null;
+        let studioLoadGeneration = 0;
         function showRecording() {{}}
         function requestAnimationFrame(callback) {{
           callback();

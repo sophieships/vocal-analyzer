@@ -130,6 +130,7 @@ async function loadSession(sessionId: string) {
   eventGeneration += 1;
   notices.done();
   await renderResultPayload(result);
+  if (loadToken !== studioLoadGeneration) return;
   loadedResultId = sessionId;
   studio.setReanalyze(true);
 
@@ -151,7 +152,7 @@ async function loadSession(sessionId: string) {
 }
 
 async function reanalyzeOpen() {
-  const sourceId = currentSessionId || loadedResultId;
+  const sourceId = loadedResultId;
   const words = sourceId && await edits.settle();
   if (sourceId && words) void rerunSession(sourceId, undefined, words);
 }
@@ -360,25 +361,31 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
   studio.setRecording(recording);
 }
 
+// A recording or a comparison opened since the upload started stays: the upload opens nothing.
 async function loadResults(jobId: string) {
+  if (shownArg !== null) return;
+  const loadToken = ++studioLoadGeneration;
   let data;
   try {
     data = await application.getJob(jobId);
     if (!data.result) throw new Error('Analysis is not complete yet.');
   } catch (err) {
+    if (loadToken !== studioLoadGeneration) return;
     transport.setPlaying(false);
     notices.problem('Couldn\'t open the result', errorMessage(err));
     return;
   }
-
+  if (loadToken !== studioLoadGeneration) return;
   edits.open(jobId, null);
   showRecording(data);
   await renderResultPayload(data.result);
+  if (loadToken !== studioLoadGeneration) return;
   loadedResultId = jobId;
   studio.setReanalyze(true);
-
   try {
-    await playback.attach(await application.jobAudio(jobId));
+    const artifact = await application.jobAudio(jobId);
+    if (loadToken !== studioLoadGeneration) return artifact.release();
+    await playback.attach(artifact);
   } catch (err) {
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
