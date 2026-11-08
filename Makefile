@@ -322,6 +322,10 @@ bench-repeatability: ## Measure headline-metric spread across re-encodes of the 
 bench-neural-pitch: ## Score the SwiftF0 pitch candidate beside shipped pitch (NEURAL_PITCH_ARGS="--take ID=PATH ...")
 	uv run --extra neural --group pitch-bench python -m benchmarks.neural_pitch $(NEURAL_PITCH_ARGS)
 
+.PHONY: bench-ptdb-expansion
+bench-ptdb-expansion: ## Score 400 PTDB-TUG rows with EGG screening; downloads about 600 MB (PTDB_EXPANSION_ARGS="--workers 3")
+	uv run python -m benchmarks.ptdb_expansion $(PTDB_EXPANSION_ARGS)
+
 .PHONY: bench-audit
 bench-audit: ## Validate registry-pinned baseline bundles and provenance
 	uv run python -m benchmarks.baseline_audit

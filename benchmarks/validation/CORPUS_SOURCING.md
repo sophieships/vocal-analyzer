@@ -38,6 +38,12 @@ of those default lanes until the terms are captured here.
   files stay in local cache. The REF checks are acoustic F0 extraction checks,
   not perceptual, listener, gender-classification, clinical, speaker-identity,
   or outcome validation.
+- PTDB-TUG expansion study (#1367): 400 rows, 20 prompts from each of the 20
+  speakers, each downloading its MIC WAV, REF `.f0` and raw LAR EGG WAV on
+  demand into the local cache. The repository commits the row selection with
+  REF SHA-256 and size (`ptdb_tug_rows_{female,male}.tsv`), source URLs, and
+  our own aggregate figures (`benchmarks/PTDB_EXPANSION.md`); no PTDB-TUG
+  audio, REF table or per-frame values.
 - Voice-quality cross-check and perception model: **PVQD** (CC-BY-4.0), with
   **SVD** (CC-BY-4.0) as an extended-severity companion candidate.
 - Natural-speech voice-quality/timbre cohort: **PVQD v4** (CC-BY-4.0), via
