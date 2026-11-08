@@ -107,6 +107,33 @@ test('live reservation waits for active analysis and holds queued batch until re
   runtime.dispose();
 });
 
+test('a worker silent for ten minutes fails its analysis, and queued work and live capture go on', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { runtime, workers } = setup();
+  const hung = runtime.analyze(task('one'));
+  let failure: unknown;
+  hung.catch(error => { failure = error; });
+  const queued = runtime.analyze(task('two'));
+  const lease = runtime.reserveLive();
+  await flush();
+  t.mock.timers.tick(599_999);
+  workers[0].event({ type: 'progress', progress: { phase: 'analyzing', fraction: 0.25, message: 'Extracting pitch, formants, HNR...', filename: 'voice.wav' } });
+  t.mock.timers.tick(599_999);
+  await flush();
+  assert.equal(failure, undefined, 'each worker event restarts the limit');
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(failure instanceof ApplicationError ? failure.code : failure, 'WORKER_TIMEOUT');
+  assert.equal(workers[0].terminated, true);
+  const live = await lease;
+  live.release();
+  await flush();
+  assert.equal(workers.at(-1)!.messages[0].request.jobId, 'two');
+  workers.at(-1)!.event({ type: 'result', result: report, artifacts: [], heapBytes });
+  assert.deepEqual(await queued, report);
+  runtime.dispose();
+});
+
 test('a lease released as reusable keeps its worker for queued work; a crash while idle drops it', async () => {
   const { runtime, workers } = setup();
   const live = await runtime.reserveLive();

@@ -114,6 +114,34 @@ test('a save failure on stop hands the take back for download', async () => {
   assert.equal(samples[31999], 8192);
 });
 
+test('a save that finishes after the capture is closed still reports the held job', async () => {
+  let resolveSave!: (result: { job_id: string }) => void;
+  const { events, capture } = await recording({ save: () => new Promise(resolve => { resolveSave = resolve; }) });
+  twoSeconds(capture); capture.stop(); await flush();
+  capture.close();
+  resolveSave({ job_id: 'held-late' }); await flush();
+  assert.deepEqual(events.at(-1), { type: 'stopped', jobId: 'held-late' });
+});
+
+test('a save that fails after the capture is closed still hands the take back', async () => {
+  let rejectSave!: (error: Error) => void;
+  const { events, capture } = await recording({ save: () => new Promise((_resolve, reject) => { rejectSave = reject; }) });
+  twoSeconds(capture); capture.stop(); await flush();
+  capture.close();
+  rejectSave(new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.')); await flush();
+  const last = events.at(-1);
+  assert.equal(last?.type === 'error' ? last.recording?.size : 0, 44 + 32000 * 2);
+});
+
+test('a take discarded while it is saved reports only the discard', async () => {
+  let resolveSave!: (result: { job_id: string }) => void;
+  const { events, capture } = await recording({ save: () => new Promise(resolve => { resolveSave = resolve; }) });
+  twoSeconds(capture); capture.stop(); await flush();
+  capture.discard();
+  resolveSave({ job_id: 'held-late' }); await flush();
+  assert.deepEqual(events.map(event => event.type), ['started', 'discarded']);
+});
+
 test('a save failure after a preview failure hands the take back for download', async () => {
   const { worker, events, capture } = await recording({ save: async () => { throw new ApplicationError('STORAGE_QUOTA', 'Browser storage is full.'); } });
   twoSeconds(capture); worker.onerror!({} as ErrorEvent); await flush();
