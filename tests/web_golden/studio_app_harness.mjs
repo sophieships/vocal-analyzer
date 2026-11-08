@@ -7,6 +7,7 @@ import assert from "node:assert";
 import { VirtualConsole } from "jsdom";
 
 import { bootAppShell, installClock } from "./app-shell.mjs";
+import { installMediaStubs } from "./media-stubs.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { sessionPayload, summary } from "./studio_app_fixture.mjs";
 
@@ -112,6 +113,8 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
   const sources = [];
   const sockets = [];
   const canvasCalls = { texts: [] };
+  // The media elements' play() and pause() calls (media-stubs.mjs).
+  let media;
   // The undo bar's 8 s timers (pending-deletes.ts); expireUndo() fires them.
   const undoTimers = new Map();
   const dom = await bootAppShell({
@@ -151,8 +154,7 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
       };
       // jsdom has no layout, so it does not implement scrolling an element into view.
       window.Element.prototype.scrollIntoView = function () {};
-      window.HTMLMediaElement.prototype.play = function () { return Promise.resolve(); };
-      window.HTMLMediaElement.prototype.pause = function () {};
+      media = installMediaStubs(window);
       window.HTMLMediaElement.prototype.load = function () {
         window.setTimeout(() => this.dispatchEvent(new window.Event("loadedmetadata")), 0);
       };
@@ -197,7 +199,7 @@ export async function boot(server, storage = {}, hash = "recordings", { now, wid
     timers.forEach((fire) => fire());
     await drain();
   };
-  return { window: dom.window, doc: dom.window.document, sources, sockets, canvasCalls, expireUndo, undoTimers };
+  return { window: dom.window, doc: dom.window.document, sources, sockets, canvasCalls, expireUndo, undoTimers, media };
 }
 
 export function undoBar(doc) {
