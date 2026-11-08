@@ -36,6 +36,12 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   is exact on natural spectral envelopes, with vocoder artefacts. `vocadito`
   scores 40 unaccompanied singing excerpts against musician-corrected F0. Both
   use the PTDB-TUG frame metrics; details in `benchmarks/PITCH_REFERENCES.md`.
+- Pitch also has an instrumental anchor on the CMU ARCTIC bdl, jmk and slt
+  speakers: the 0.95 release recordings are scored against an F0 track derived
+  from the electroglottograph channel of the 32 kHz originals, with frames
+  masked where the two EGG estimates disagree. bdl and slt are the speakers
+  of the public-seed continuity rows, so those recordings now have a
+  reference without changing their audio.
 - Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
   Vowels: licensed sustained-vowel recordings carry review-pinned
   whole-recording F1/F2/F3 medians for drift review. These are reproducibility
