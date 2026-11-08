@@ -128,10 +128,16 @@ function dropFromBatch(key: string) {
   finishBatchWhenSettled();
 }
 
+// Files chosen while a batch runs join it, so its one notice and its summary count them too.
 function startBatch(keys: Array<{key: string; filename: string; jobId: string | null}>) {
+  const files = keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}] as const);
+  if (batch) {
+    for (const [key, file] of files) batch.files.set(key, file);
+    return;
+  }
   if (keys.length < 2) return;
   finishedBatch = null;
-  batch = {id: ++batches, files: new Map(keys.map(({key, filename, jobId}) => [key, {jobId, filename, outcome: 'running' as const}]))};
+  batch = {id: ++batches, files: new Map(files)};
 }
 
 // Jobs another surface created that this page follows (adopt); Try again keeps them adopted.
@@ -288,7 +294,7 @@ export const uploadQueue = {
 
   /**
    * Starts one analysis per uploadable file once `agree` (the analysis runtime
-   * question) says yes. Two or more files form a batch.
+   * question) says yes. Two or more files form a batch; files chosen while one runs join it.
    */
   upload(files: FileList | File[], agree: () => Promise<boolean>) {
     const list = Array.from(files).filter(isUploadableAudio);
@@ -349,7 +355,7 @@ export const uploadQueue = {
 
   /**
    * Try again for failed jobs this page then follows like a new upload. Two or
-   * more jobs form a new batch. Resolves the jobs that were queued; a refused
+   * more jobs form a new batch; while one runs, they join it. Resolves the jobs that were queued; a refused
    * retry rejects with that job's error after the others have been sent.
    */
   async tryAgain(failed: FailedJob[], agree: () => Promise<boolean>) {

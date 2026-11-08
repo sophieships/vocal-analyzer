@@ -13,6 +13,7 @@ CASES = [
     "upload-several-files",
     "upload-keeps-open-reading",
     "same-name-files-keep-their-own-rows",
+    "second-batch-joins-running-one",
 ]
 
 

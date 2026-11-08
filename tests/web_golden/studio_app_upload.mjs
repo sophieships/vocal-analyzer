@@ -154,10 +154,34 @@ async function sameNameFilesKeepTheirOwnRows() {
   assert.strictEqual(summaryTitle(doc), "2 of 2 analyzed.");
 }
 
+// Files added while a batch runs join it: one summary counts all of them (#1405, hazard 17).
+async function secondBatchJoinsRunningOne() {
+  const server = new FakeServer(TWO);
+  numberedJobs(server);
+  const { window, doc, sources } = await boot(server);
+
+  dropFiles(window, ["a.wav", "b.wav", "c.wav"]);
+  await drain();
+  sources[0].emit("done", JSON.stringify({ job_id: "job-1" }));
+  await drain();
+  dropFiles(window, ["d.wav", "e.wav"]);
+  await drain();
+  assert.deepStrictEqual(jobRowNames(doc), ["b", "c", "d", "e"]);
+  assert.strictEqual(sources.length, 5);
+
+  for (const n of [2, 3, 4]) sources[n - 1].emit("done", JSON.stringify({ job_id: `job-${n}` }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), null, "no summary while a file of either drop analyzes");
+  sources[4].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), "4 of 5 analyzed. 1 couldn't finish.");
+}
+
 const CASES = {
   "upload-several-files": uploadSeveralFiles,
   "upload-keeps-open-reading": uploadKeepsOpenReading,
   "same-name-files-keep-their-own-rows": sameNameFilesKeepTheirOwnRows,
+  "second-batch-joins-running-one": secondBatchJoinsRunningOne,
 };
 
 runCase(CASES, process.argv[2]);
