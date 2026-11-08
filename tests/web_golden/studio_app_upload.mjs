@@ -102,6 +102,10 @@ function numberedJobs(server) {
   });
 }
 
+function summaryTitle(doc) {
+  return libraryNotice(doc)?.querySelector(".va-notice__title").textContent ?? null;
+}
+
 // Dropping several files on Studio while a reading is open uploads them as rows
 // and leaves the reading open at its own address (#1405, hazard 14).
 async function uploadKeepsOpenReading() {
@@ -119,9 +123,41 @@ async function uploadKeepsOpenReading() {
   assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading stays on screen");
 }
 
+// Two files with the same name and size are two uploads: two rows while they
+// upload and after the server answers, and a summary counting both (#1405, hazard 16).
+async function sameNameFilesKeepTheirOwnRows() {
+  const server = new FakeServer(TWO);
+  const answers = [];
+  let jobs = 0;
+  server.handlers.push((method, path) => {
+    if (method !== "POST" || path !== "/api/v1/jobs") return undefined;
+    return new Promise((resolve) => { answers.push(() => resolve(jsonResponse({ job_id: `job-${++jobs}` }))); });
+  });
+  const { window, doc, sources } = await boot(server);
+
+  dropFiles(window, ["take.wav", "take.wav"]);
+  await drain();
+  assert.strictEqual(answers.length, 2, "both files are uploading");
+  assert.deepStrictEqual(jobRowNames(doc), ["take", "take"], "one row per upload while they upload");
+  answers[0]();
+  await drain();
+  assert.deepStrictEqual(jobRowNames(doc), ["take", "take"], "the second upload keeps its row when the first answers");
+  answers[1]();
+  await drain();
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/job-1/events", "/api/v1/jobs/job-2/events"]);
+
+  sources[0].emit("done", JSON.stringify({ job_id: "job-1" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), null, "no summary while the second file analyzes");
+  sources[1].emit("done", JSON.stringify({ job_id: "job-2" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), "2 of 2 analyzed.");
+}
+
 const CASES = {
   "upload-several-files": uploadSeveralFiles,
   "upload-keeps-open-reading": uploadKeepsOpenReading,
+  "same-name-files-keep-their-own-rows": sameNameFilesKeepTheirOwnRows,
 };
 
 runCase(CASES, process.argv[2]);

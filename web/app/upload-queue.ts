@@ -70,6 +70,8 @@ const jobs = new Map<string, UploadEntry>();
 const listeners = new Set<(event: QueueEvent) => void>();
 const subscriptions = new Map<string, {close(): void}>();
 let batches = 0;
+// Numbers each chosen file's temporary id, so two files with the same name and size stay apart.
+let uploads = 0;
 let batch: {id: number; files: Map<string, BatchFile>} | null = null;
 let finishedBatch: BatchSummary | null = null;
 
@@ -82,8 +84,6 @@ const askAboutLength = lengthCapAsk(node => {
   node.classList.add('va-app-notice');
   document.querySelector('body > header')!.after(node);
 });
-
-function uploadId(file: File) { return 'pending-' + file.name + '-' + file.size; }
 
 function settleBatch(key: string, outcome: 'done' | 'failed', jobId: string | null, code?: string) {
   const entry = batch?.files.get(key);
@@ -221,9 +221,9 @@ function watch(jobId: string, filename: string) {
   subscriptions.set(jobId, subscription);
 }
 
-function start(list: File[]) {
-  for (const file of list) {
-    const tempId = uploadId(file);
+function start(list: File[], ids: string[]) {
+  list.forEach((file, i) => {
+    const tempId = ids[i];
     jobs.set(tempId, {filename: file.name, status: 'queued', hasJob: false});
     emit({type: 'changed'});
     startAnalysisWithinCap(application, file, {}, askAboutLength).then(data => {
@@ -245,7 +245,7 @@ function start(list: File[]) {
       settleBatch(tempId, 'failed', null);
       emit({type: 'failed', id: tempId, name: displayName({filename: file.name})});
     });
-  }
+  });
 }
 
 const retrying = new Set<string>();
@@ -293,15 +293,16 @@ export const uploadQueue = {
   upload(files: FileList | File[], agree: () => Promise<boolean>) {
     const list = Array.from(files).filter(isUploadableAudio);
     if (!list.length) return Promise.resolve();
+    const ids = list.map(() => 'pending-' + ++uploads);
     return agree().then(agreed => {
       if (!agreed) return;
-      startBatch(list.map(file => ({key: uploadId(file), filename: file.name, jobId: null})));
-      start(list);
+      startBatch(list.map((file, i) => ({key: ids[i], filename: file.name, jobId: null})));
+      start(list, ids);
     }, error => {
-      for (const file of list) {
-        jobs.set(uploadId(file), {filename: file.name, status: 'error', hasJob: false,
+      list.forEach((file, i) => {
+        jobs.set(ids[i], {filename: file.name, status: 'error', hasJob: false,
           message: 'The analysis runtime could not be checked: ' + errorMessage(error)});
-      }
+      });
       emit({type: 'changed'});
     });
   },
