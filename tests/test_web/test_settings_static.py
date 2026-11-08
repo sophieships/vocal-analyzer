@@ -55,6 +55,47 @@ _DOM_SCENARIOS = {
         "faults": {"config": True},
         "steps": [{"change": "Formant mode", "value": "whole"}],
     },
+    # Two saves on one control both fail; the first is slow, so the second fails before it.
+    "formant_mode_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"config": True, "slow_config_ms": 300}},
+            {"change": "Formant mode", "value": "whole"},
+            {"faults": {"slow_config_ms": 0}},
+            {"change": "Formant mode", "value": "both"},
+            {"waitMs": 600},
+        ],
+    },
+    "resonance_unit_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"prefs": True, "slow_first_prefs_patch_ms": 300}},
+            {"segment": "cm", "of": "Resonance unit"},
+            {"segment": "Hz", "of": "Resonance unit"},
+            {"waitMs": 600},
+        ],
+    },
+    "goal_profile_two_failed_saves": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"config": True, "slow_config_ms": 300}},
+            {"radio": "Masculine reference"},
+            {"faults": {"slow_config_ms": 0}},
+            {"radio": "Feminine reference"},
+            {"waitMs": 600},
+        ],
+    },
+    # Settings loads again, by returning to #settings, while a save is in flight.
+    "reload_during_save": {
+        "capabilities": _MLX,
+        "steps": [
+            {"faults": {"slow_config_ms": 400}},
+            {"change": "Formant mode", "value": "whole"},
+            {"route": "practice"},
+            {"route": "settings", "snap": "reloaded"},
+            {"untilSaved": True},
+        ],
+    },
     "unchosen_analysis_edited": {
         "capabilities": _MLX,
         "goal_profile_chosen": False,
@@ -183,6 +224,47 @@ def test_a_failed_analysis_default_goes_back_and_names_the_value_in_effect(
     rendered = settings_page["analysis_fails"]
     assert rendered["analysis"]["Formant mode"] == "both"
     assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
+
+
+def test_a_second_failed_save_goes_back_to_the_saved_value(
+    settings_page: dict[str, dict],
+) -> None:
+    """Formant mode is saved as Both; Whole recording and then Both fail, so Both is in effect."""
+    rendered = settings_page["formant_mode_two_failed_saves"]
+    assert rendered["configUpdates"] == [{"formant_mode": "whole"}, {"formant_mode": "both"}]
+    assert rendered["analysis"]["Formant mode"] == "both"
+    assert rendered["saves"]["Formant mode"] == failed_status("Still Both.")
+
+
+def test_a_second_failed_resonance_unit_save_goes_back_to_the_saved_unit(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["resonance_unit_two_failed_saves"]
+    assert rendered["storedPreferences"]["display"]["resonance_unit"] == "dispersion_hz"
+    assert rendered["display"]["resonance_unit"] == "Hz"
+    assert rendered["saves"]["Resonance unit"] == failed_status("Resonance still shows in Hz.")
+
+
+def test_a_second_failed_profile_save_goes_back_to_the_saved_profile(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["goal_profile_two_failed_saves"]
+    assert rendered["goalProfile"] == "feminine_reference"
+    assert rendered["profile"]["checked"] == ["Feminine reference"]
+    assert rendered["saves"]["profile"] == failed_status(
+        "Your profile is still Feminine reference."
+    )
+
+
+def test_a_reload_keeps_a_control_on_the_value_it_is_saving(
+    settings_page: dict[str, dict],
+) -> None:
+    rendered = settings_page["reload_during_save"]
+    reloaded = rendered["snaps"]["reloaded"]
+    assert reloaded["analysis"]["Formant mode"] == "whole"
+    assert reloaded["saves"]["Formant mode"]["state"] == "saving"
+    assert rendered["analysis"]["Formant mode"] == "whole"
+    assert rendered["saves"]["Formant mode"] == SAVED_STATUS
 
 
 def test_saving_an_analysis_default_does_not_name_the_goal_profile(

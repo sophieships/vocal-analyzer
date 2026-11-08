@@ -19,7 +19,7 @@ import { openFirstRun } from './first-run';
 import { pendingDeletes } from './pending-deletes';
 import type { Preferences } from './prefs';
 import { METRICS, RESONANCE_CM_SCALE, type BandMetric } from './settings-metrics';
-import { patchPreferences, saveChange, saveGoalProfile } from './settings-save';
+import { loadedValue, patchPreferences, saveChange, saveGoalProfile } from './settings-save';
 
 type Overrides = NonNullable<Preferences['target_overrides']>;
 type Override = Overrides[string];
@@ -63,7 +63,15 @@ export function buildProfileSection(): HTMLElement {
 
 /** Shows the saved profile and bands, and reads the last recording for the editors' dots. */
 export function loadProfileSection(inputs: ProfileInputs): Promise<void> {
+  // The profile and each band whose save is in flight keep showing that save's value.
+  const shown = state.inputs;
   state.inputs = { ...inputs, overrides: { ...inputs.overrides } };
+  if (!loadedValue(profileStatus, { profileKey: inputs.profileKey, chosen: inputs.chosen })) {
+    Object.assign(state.inputs, { profileKey: shown.profileKey, chosen: shown.chosen });
+  }
+  for (const metric of METRICS) {
+    if (!loadedValue(bandStatuses.get(metric.key)!, inputs.overrides[metric.key])) setOverride(metric.key, shown.overrides[metric.key]);
+  }
   renderProfiles();
   renderBands();
   return application.listSessions().then((payload) => {
@@ -127,13 +135,15 @@ function renderProfiles() {
   if (hadFocus) profileHost.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
+type Choice = Pick<ProfileInputs, 'profileKey' | 'chosen'>;
+
 function chooseProfile(key: string) {
-  const previous = { profileKey: state.inputs.profileKey, chosen: state.inputs.chosen };
-  void saveChange(profileStatus, {
-    apply() { Object.assign(state.inputs, { profileKey: key, chosen: true }); renderProfiles(); renderBands(); },
+  void saveChange<Choice>(profileStatus, {
+    value: { profileKey: key, chosen: true },
+    read: () => ({ profileKey: state.inputs.profileKey, chosen: state.inputs.chosen }),
+    show(value) { Object.assign(state.inputs, value); renderProfiles(); renderBands(); },
     save: () => saveGoalProfile(key),
-    revert() { Object.assign(state.inputs, previous); renderProfiles(); renderBands(); },
-    inEffect: () => previous.chosen ? 'Your profile is still ' + (profileByKey(previous.profileKey)?.display_name || previous.profileKey) + '.'
+    inEffect: saved => saved.chosen ? 'Your profile is still ' + (profileByKey(saved.profileKey)?.display_name || saved.profileKey) + '.'
       : 'You have not picked a profile yet.',
   });
 }
@@ -191,16 +201,14 @@ function saveBand(metric: BandMetric, band: Range) {
   // A reset still waiting on its undo bar is sent first and this edit goes out once it settles,
   // so the reset cannot land over the edit. The edit then owns the band's display and status.
   const resetSent = pendingDeletes.isPending(resetKey(metric.key)) ? pendingDeletes.flush() : Promise.resolve();
-  const previous = state.inputs.overrides[metric.key];
-  const was = bandOf(metric.key);
   const patch = L.diffOverrides(defaults(), { [metric.key]: band }, state.inputs.overrides);
-  void saveChange(bandStatuses.get(metric.key)!, {
-    apply() { setOverride(metric.key, patch[metric.key]); renderBands(); },
+  void saveChange<Override | null | undefined>(bandStatuses.get(metric.key)!, {
+    value: patch[metric.key], read: () => state.inputs.overrides[metric.key],
+    show(value) { setOverride(metric.key, value); renderBands(); },
     save: () => resetSent
       .then(() => patchPreferences({ target_overrides: patch }))
       .then(server => setOverride(metric.key, server.target_overrides?.[metric.key])),
-    revert() { setOverride(metric.key, previous); renderBands(); },
-    inEffect: () => `Your band is still ${bandText(metric, was)}.`,
+    inEffect: saved => `Your band is still ${bandText(metric, effectiveBand(defaults()[metric.key], saved))}.`,
   });
 }
 

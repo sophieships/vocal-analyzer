@@ -192,7 +192,8 @@ function snapshotSettings(doc) {
 
 // The application Settings talks to, backed by configDoc, localPrefs, deviceLog and
 // configUpdates (which the harness reads back), failing where the scenario asks.
-// `faults` names the writes that fail right now (config, prefs) and
+// `faults` names the writes that fail right now (config, prefs), `slow_config_ms` delays each
+// config write, which then fails or not as `config` said when it was sent, and
 // `slow_first_prefs_patch_ms` delays the first preferences write; a step can change them.
 function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, configUpdates, faults }) {
   let capabilityReads = 0;
@@ -210,7 +211,9 @@ function stubApplication(window, scenario, { configDoc, localPrefs, deviceLog, c
       if (scenario.environment === 'browser' && whisper) {
         throw new Error('Native transcription settings is unavailable in this browser.');
       }
-      if (faults.config) {
+      const fails = faults.config;
+      if (faults.slow_config_ms) await new Promise((resolve) => setTimeout(resolve, faults.slow_config_ms));
+      if (fails) {
         throw new Error('config write failed');
       }
       if ('goal_profile' in update) configDoc.goal_profile_chosen = true;
