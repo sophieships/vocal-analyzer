@@ -17,8 +17,8 @@ function step(state: KeyCheck, event: KeyEvent): KeyCheck {
 }
 
 // Pasting the key being checked again keeps that check: its answer is for the stored key.
-function same(a: KeyCheck, b: KeyCheck) {
-  return a.kind === b.kind && (a.kind !== "checking" || b.kind !== "checking" || a.key === b.key);
+function scopes(state: KeyCheck) {
+  return [state.kind === "checking" ? "checking " + state.key : state.kind];
 }
 
 // Verify, don't just store: an unconditional "Saved." leaves a wrong key falsely green with no
@@ -26,7 +26,7 @@ function same(a: KeyCheck, b: KeyCheck) {
 // like any real write — the fetch wrapper attaches the stored key, so a 200 proves this key works
 // and a 401/403 proves it doesn't. On a server with no guard it returns 200 for anything, which
 // reads as "writes accepted" — still true.
-function enter(state: KeyCheck, { dispatch }: Effects<KeyEvent>) {
+function enter(state: KeyCheck, _scope: string, { dispatch }: Effects<KeyEvent>) {
   if (state.kind !== "checking") return;
   application.checkAuth().then(function () {
     dispatch({ type: "answered", answer: { kind: "accepted" } });
@@ -54,7 +54,7 @@ function statusText(state: KeyCheck): string | null {
 // this device only and outside the one-save form. `changed` runs after the key changes.
 export function accessKeyRow(changed: () => void) {
   const status = el("p", { class: "va-caption", text: "" });
-  const check = createMachine<KeyCheck, KeyEvent>({ initial: { kind: "idle" }, step, same, enter });
+  const check = createMachine<KeyCheck, KeyEvent>({ initial: { kind: "idle" }, step, scopes, enter });
   check.subscribe(function (state) {
     const text = statusText(state);
     if (text !== null) setAuthStatus(status, text);

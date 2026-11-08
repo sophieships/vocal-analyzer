@@ -87,8 +87,8 @@ async function light(enter: (state: Light, effects: Effects<LightEvent>) => void
   return createMachine<Light, LightEvent>({
     initial: { kind: 'off' },
     step: (state, event) => event.type === 'go' ? event.to : state,
-    same: (a, b) => a.kind === b.kind,
-    enter,
+    scopes: state => [state.kind],
+    enter: (state, _scope, effects) => enter(state, effects),
   });
 }
 
@@ -143,4 +143,27 @@ test('an event that changes nothing notifies no listener', async () => {
   machine.subscribe(state => { seen.push(state); });
   machine.dispatch({ type: 'noop' });
   assert.deepEqual(seen, []);
+});
+
+// A lamp that is off, or on and maybe blinking: blinking is a scope inside on.
+type Lamp = { kind: 'off' } | { kind: 'on'; blink: boolean };
+
+test('a state keeps the outer scopes it shares with the one before and leaves the inner ones innermost first', async () => {
+  const { createMachine } = await import('../../web/app/shared/machine');
+  const seen: string[] = [];
+  const machine = createMachine<Lamp, Lamp>({
+    initial: { kind: 'off' },
+    step: (_state, next) => next,
+    scopes: state => state.kind === 'on' ? ['on', ...(state.blink ? ['blink'] : [])] : ['off'],
+    enter(_state, scope, { signal }) {
+      seen.push('enter ' + scope);
+      signal.addEventListener('abort', () => { seen.push('leave ' + scope); });
+    },
+  });
+  machine.dispatch({ kind: 'on', blink: false });
+  machine.dispatch({ kind: 'on', blink: true });
+  machine.dispatch({ kind: 'on', blink: false });
+  machine.dispatch({ kind: 'on', blink: true });
+  machine.dispatch({ kind: 'off' });
+  assert.deepEqual(seen, ['enter off', 'leave off', 'enter on', 'enter blink', 'leave blink', 'enter blink', 'leave blink', 'leave on', 'enter off']);
 });
