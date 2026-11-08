@@ -372,7 +372,7 @@ def _put_back_settings(journal: RestoreJournal) -> list[str]:
     if prefs != current_prefs:
         save_preferences(preferences_from_dict(prefs))
     if not journal.config_stored and asdict(config) == journal.config_before:
-        config_file.get_config_path().unlink(missing_ok=True)
+        restore_journal.remove_restored_config(config_file.get_config_path())
     elif config != current_config:
         save_config(config)
     return kept

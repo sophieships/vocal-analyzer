@@ -150,6 +150,11 @@ def put_back_legacy_files(journal: RestoreJournal) -> None:
             atomic_write_text(Path(path), text)
 
 
+def remove_restored_config(path: Path) -> None:
+    """Remove the ``config.toml`` a restore created, once Undo has put every setting back."""
+    path.unlink(missing_ok=True)
+
+
 def write_journal(data_root: Path, journal: RestoreJournal) -> None:
     atomic_write_text(journal_path(data_root), json.dumps(journal.to_dict()), file_mode=0o600)
 
