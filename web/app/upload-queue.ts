@@ -29,6 +29,8 @@ export interface UploadEntry {
   phase?: string;
   /** A job another surface created (a Practice take's analysis) that the page follows. */
   adopted?: true;
+  /** A job Studio's notice follows (one file's upload, a retry, a re-analysis); the list draws no row for it. */
+  rowless?: true;
   /** True while the page asks the job's status after its event stream was lost. */
   checking?: true;
   /** Set once the page has followed the job again after a lost stream; a second loss fails the row. */
@@ -316,13 +318,14 @@ export const uploadQueue = {
   /**
    * Follows a job another surface already created (a Practice take's analysis) as one of the
    * page's own, named `name` until its recording is listed. A job the page already follows keeps
-   * its one event stream.
+   * its one event stream. `row: false` is a job Studio's notice follows: it gets no row of its
+   * own and is no Practice take.
    */
-  adopt(jobId: string, name: string) {
-    adoptedIds.add(jobId);
+  adopt(jobId: string, name: string, {row = true} = {}) {
+    if (row) adoptedIds.add(jobId);
     // A failed entry is followed again (Try again); a running one keeps its stream.
     if (jobs.has(jobId) && jobs.get(jobId)!.status !== 'error') return;
-    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, adopted: true});
+    jobs.set(jobId, {filename: name, status: 'queued', hasJob: true, ...(row ? {adopted: true as const} : {rowless: true as const})});
     try {
       watch(jobId, name);
     } finally {
