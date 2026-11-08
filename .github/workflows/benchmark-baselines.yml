@@ -11,7 +11,7 @@ name: Benchmark Baselines (weekly)
 #
 # Corridor legs (issue #486): a leg with `corridor: on` runs its suite with the
 # formant-ceiling search enabled and compares against the `<suite>:corridor-on`
-# registry key (BENCHMARKS.md, "Corridor Legs"). The `legs` job drops a
+# registry key (benchmarks/CORRIDOR_LEGS.md). The `legs` job drops a
 # corridor-on leg whose key is not in the registry yet and records a notice, so
 # an unblessed leg is skipped instead of failing. A corridor-off leg always runs,
 # and a missing key fails it.
