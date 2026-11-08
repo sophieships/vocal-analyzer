@@ -14,7 +14,7 @@ What it pins:
     - the overlay strokes the older take at --chart-older-take-alpha (.45) in the same hue;
     - "What moved" shows each metric with both dots and the Delta since the older take, or
       "Method changed" with a Re-analyze of the older take;
-    - involves()/clear() answer the delete-half + teardown bookkeeping.
+    - setBusy() disables that Re-analyze while it runs, and clear() tears the view down.
 """
 
 from __future__ import annotations

@@ -114,6 +114,7 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       put('job', node);
       job = {node, name, caption, cancel: node.querySelector('.va-notice__actions button')};
       showCaption();
+      return node;
     },
     /** The followed job's step: a phase, or a sentence such as "Connection interrupted. Reconnecting…". */
     step(progress: Pick<Contracts['JobProgress'], 'phase'> | string) {
@@ -122,8 +123,8 @@ export function studioNotices(slot: HTMLElement, actions: JobActions) {
       showCaption();
     },
     setCancelBusy(busy: boolean) { if (job?.cancel) job.cancel.disabled = busy; },
-    /** The followed job finished, or the page stopped following it. */
-    done() { if (job) put('job', null); },
+    /** The followed job finished, or the page stopped following it; with `node`, only while that job's notice shows. */
+    done(node?: HTMLElement) { if (job && (!node || job.node === node)) put('job', null); },
     /**
      * The followed job failed: "Couldn't finish <name>" with the reason, Try again where retrying
      * can succeed, and Delete. A job the person cancelled is a warning.

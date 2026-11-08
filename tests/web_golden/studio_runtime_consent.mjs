@@ -32,6 +32,8 @@ async function runtimeDownloadAsksFirst() {
   server.handlers.push(async (method, path) => {
     if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
     if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
+    // Re-analyze waits for the recording's audio.
+    if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
     return undefined;
   });
   const { window, doc } = await boot(server);

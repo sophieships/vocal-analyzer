@@ -37,7 +37,7 @@ test('deleting a Practice take in the browser build deletes its analysis and its
     application, forgetTake: async id => { forgotten.push(id); }, pendingDeletes,
     library: {labelOf: () => null, removeLocal() {}, refresh: async () => {}, undoInRow: () => undefined, rows: () => [], indexOf: () => -1},
     notices: {problem: (title, caption) => assert.fail(title + ': ' + caption)},
-    isOpen: () => false, closeSession() {}, openSession() {}, compareInvolves: () => false, exitCompare() {},
+    isOpen: () => false, deleted() {}, openSession() {},
   });
 
   await deletes.now(['take-analysis']);

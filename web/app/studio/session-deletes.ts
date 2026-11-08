@@ -23,11 +23,11 @@ interface DeleteHost {
     indexOf(id: string): number;
   };
   notices: {problem(title: string, caption: string): void};
+  /** Whether the reading, or a comparison, shows `id`. */
   isOpen(id: string): boolean;
-  closeSession(): void;
+  /** Closes what shows `id`, if anything does. */
+  deleted(id: string): void;
   openSession(id: string): void;
-  compareInvolves(id: string): boolean;
-  exitCompare(): void;
 }
 
 export function createSessionDeletes(host: DeleteHost) {
@@ -35,11 +35,7 @@ export function createSessionDeletes(host: DeleteHost) {
 
   // The reading or the comparison showing the recording closes; the list drops its row.
   function hide(sessionId: string) {
-    if (host.isOpen(sessionId)) host.closeSession();
-    if (host.compareInvolves(sessionId)) {
-      host.exitCompare();
-      host.closeSession();
-    }
+    host.deleted(sessionId);
     library.removeLocal(sessionId);
   }
 

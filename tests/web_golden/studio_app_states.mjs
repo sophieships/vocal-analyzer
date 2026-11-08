@@ -29,9 +29,10 @@ async function uploadFollowsJobEvents() {
       return jsonResponse({ ...defaultBootBodies().config, analysis_settings: settings });
     }
     if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-    if (method === "GET" && path === "/api/v1/jobs/up1") {
-      return jsonResponse({ id: "up1", status: "done", filename: "take.wav", result: RESULT });
+    if (method === "GET" && path === "/api/v1/sessions/up1") {
+      return jsonResponse({ ...sessionPayload("up1"), filename: "take.wav", has_audio: true });
     }
+    if (method === "HEAD" && path === "/api/v1/sessions/up1/audio") return new Response(null, { status: 200 });
     if (method === "POST" && path === "/api/v1/sessions/up1/jobs") return jsonResponse({ job_id: "up2" });
     return undefined;
   });
@@ -58,7 +59,8 @@ async function uploadFollowsJobEvents() {
 
   sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
   await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/jobs/up1"), 1, "the finished job loads");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/up1"), 1, "the finished recording opens");
+  assert.strictEqual(window.location.hash, "#recordings/up1", "at its own address");
   assert.deepStrictEqual(notices(doc), [], "the notice goes once the reading opens");
   assert.strictEqual(doc.getElementById("reading-name").textContent, "take");
 
@@ -264,13 +266,10 @@ async function uploadDoneRacesARowPress() {
     // The answer that comes last waits until the case releases it.
     let release = () => {};
     const held = new Promise((r) => { release = r; });
-    const last = order === "job answers last" ? "/api/v1/jobs/up1" : "/api/v1/sessions/s1";
+    const last = order === "job answers last" ? "/api/v1/sessions/up1" : "/api/v1/sessions/s1";
     server.handlers.push(async (method, path) => {
       if (method === "GET" && path === last) await held;
       if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
-      if (method === "GET" && path === "/api/v1/jobs/up1") {
-        return jsonResponse({ id: "up1", status: "done", filename: "take.wav", result: RESULT });
-      }
       if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
       if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
       if (method === "POST" && /^\/api\/v1\/sessions\/[^/]+\/jobs$/.test(path)) return jsonResponse({ job_id: "n1" });
