@@ -29,7 +29,7 @@ export async function deleteSessionRows(tx: IDBTransaction, id: string, deletedA
 }
 
 /** What completing a rerun did to its recording's sessions: the ids it deleted, and the newest session it replaced. */
-export interface RerunCompletion {
+interface RerunCompletion {
   discarded: boolean;
   heir?: StoredSession;
   deleted: string[];
