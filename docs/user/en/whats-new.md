@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- In the installed app, an analysis that transcribes no longer moves its progress bar backwards. Practice's notice **Analyzing your take** now counts its steps in order, 1, 2, then 3; before, it went from step 3 back to step 2 while the words were transcribed ([The recap](/docs/practice#the-recap)).
 - A recording you delete while it is being re-analyzed stays deleted; before, it came back in **Recordings** when the analysis finished. A recording re-analyzed twice at once now keeps one result, from the re-analysis you started last; before, both stayed listed ([Recording quality](/docs/first-result#recording-quality)).
 - In the installed app, a Practice take whose live analysis fails is kept: Practice says **Live analysis stopped** and offers **Review the take** or **Discard**, as after a microphone disconnect. Before, the take was lost. Under one second, nothing is kept ([Practice won't start or stops](/docs/troubleshooting#practice-wont-start-or-stops)).
 - The **Timeline**'s resonance lane no longer shades your resonance band. The line it draws is the spacing of your first three formants, which the band, a whole-recording measure over four formants, does not describe; **Compare** already drew it without one ([Timeline](/docs/first-result#timeline)).

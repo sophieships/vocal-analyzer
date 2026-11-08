@@ -11,8 +11,11 @@ awaiting Save (submit) or Discard (delete). Submission reserves a new integer
 `attempt` in SQLite before handing the worker to the executor:
 
 ```
-held / error → queued → transcribing / analyzing → done / error
+held / error → queued → transcribing → analyzing → done / error
 ```
+
+A job stays queued while its worker loads the audio. A re-run with edited words
+skips transcription and goes from queued to analyzing.
 
 Workers carry their submitted attempt throughout execution. Every progress and
 terminal write checks the row and its attempt under SQLite's `BEGIN IMMEDIATE`

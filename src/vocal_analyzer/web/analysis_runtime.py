@@ -356,9 +356,9 @@ def _run_analysis(
     person's words and Whisper does not run.
     """
     try:
-        if not _update_job(
-            job_id, attempt=attempt, status="analyzing", progress="Loading audio..."
-        ):
+        # Loading audio is step 1 with queued (SYSTEM-STATES.md); the status moves on
+        # only when transcription or analysis begins.
+        if not _update_job(job_id, attempt=attempt, progress="Loading audio..."):
             return
 
         sound = load_audio(audio_path)
