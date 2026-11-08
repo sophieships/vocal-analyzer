@@ -159,6 +159,19 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     else startTimer(env.delayMs);
   }
 
+  /**
+   * Sends a delete the person already confirmed, with no undo bar. Its keys stay pending, so a
+   * list refresh keeps the row hidden, until the delete settles; a failed one restores the row.
+   */
+  function send(item: Omit<DeferredDelete, 'label' | 'undoMessage' | 'inRow'>): Promise<void> {
+    const sent: DeferredDelete = {...item, label: ''};
+    committing.add(sent);
+    sent.hide();
+    let started: Promise<void>;
+    try { started = sent.commit(); } catch (error) { started = Promise.reject(error); }
+    return settle(sent, started);
+  }
+
   function isPending(key: string): boolean {
     const holds = (item: DeferredDelete) => item.keys.includes(key);
     return (pending !== null && holds(pending)) || [...committing].some(holds);
@@ -188,7 +201,7 @@ export function createPendingDeletes(env: PendingDeletesEnv) {
     route = next;
   });
 
-  return { defer, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
+  return { defer, send, undo, flush, isPending, inRowBar, focusRowAt, focusUndo: () => bar.focusUndo() };
 }
 
 export type PendingDeletes = ReturnType<typeof createPendingDeletes>;

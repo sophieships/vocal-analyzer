@@ -20,6 +20,8 @@ CASES = [
     "delete-practice-take",
     "delete-recording-without-record",
     "deferred-delete-practice-take",
+    "refresh-during-delete",
+    "refresh-during-delete-wide",
 ]
 
 

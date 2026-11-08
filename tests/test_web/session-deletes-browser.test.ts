@@ -2,13 +2,26 @@
 // goes with its practice record, which leaves a tombstone; a recording Practice did not save
 // loses only itself. The installed build's requests are in tests/web_golden/studio_app_delete.mjs.
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
 import test from 'node:test';
 import { browserPracticeRecords } from '../../web/app/adapters/browser-practice-records';
 import { validate } from '../../web/app/application/contracts';
-import type { PendingDeletes } from '../../web/app/pending-deletes';
 import { createSessionDeletes } from '../../web/app/studio/session-deletes';
 import { setup } from './browser-store-fixture';
 import { practiceRecord } from './practice-record-fixture';
+
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+// pending-deletes builds its page-wide bar when it loads, so a page exists first.
+const shell = new JSDOM('<body></body>', { url: 'http://localhost/#recordings' });
+Object.assign(globalThis, { window: shell.window, document: shell.window.document });
+async function pageDeletes() {
+  const { createPendingDeletes } = await import('../../web/app/pending-deletes');
+  return createPendingDeletes({
+    window: shell.window as unknown as Window, document: shell.window.document, delayMs: 8000,
+    setTimeout: () => null, clearTimeout() {}, now: () => 0,
+  });
+}
 
 const provenance = {settings: {}, config: {}, profile: {}, runtime: {id: 'test', version: '1'}, models: []};
 
@@ -19,8 +32,9 @@ test('deleting a Practice take in the browser build deletes its analysis and its
   await store.createPracticeRecord(validate('PracticeRecord', practiceRecord('take')));
   const forgotten: string[] = [];
   const application = {...browserPracticeRecords(async () => store), deleteSession: (id: string) => store.deleteSession(id)};
+  const pendingDeletes = await pageDeletes();
   const deletes = createSessionDeletes({
-    application, forgetTake: async id => { forgotten.push(id); }, pendingDeletes: {} as PendingDeletes,
+    application, forgetTake: async id => { forgotten.push(id); }, pendingDeletes,
     library: {labelOf: () => null, removeLocal() {}, refresh: async () => {}, undoInRow: () => undefined, rows: () => [], indexOf: () => -1},
     notices: {problem: (title, caption) => assert.fail(title + ': ' + caption)},
     isOpen: () => false, closeSession() {}, openSession() {}, compareInvolves: () => false, exitCompare() {},

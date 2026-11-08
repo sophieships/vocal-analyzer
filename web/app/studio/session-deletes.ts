@@ -60,18 +60,25 @@ export function createSessionDeletes(host: DeleteHost) {
   }
 
   return {
-    /** The list's deletes, already confirmed: sent now, each failure its own notice, then the list reloads. */
+    /**
+     * The list's deletes, already confirmed: sent now, each failure its own notice and its row
+     * back. Each row stays hidden through a list refresh until its own delete settles.
+     */
     async now(sessionIds: string[]) {
-      const labels = sessionIds.map(id => library.labelOf(id) || 'recording');
-      sessionIds.forEach(hide);
       const records = linkedRecords();
-      const results = await Promise.allSettled(sessionIds.map(id => remove(id, records)));
-      results.forEach((result, at) => {
-        if (result.status === 'rejected') {
-          console.warn('Session delete failed:', result.reason);
-          host.notices.problem('Couldn\'t delete ' + labels[at], errorMessage(result.reason));
-        }
-      });
+      await Promise.all(sessionIds.map(id => {
+        const label = library.labelOf(id) || 'recording';
+        return pendingDeletes.send({
+          keys: ['session:' + id],
+          hide: () => hide(id),
+          commit: () => remove(id, records),
+          restore() { void library.refresh(); },
+          failed(err) {
+            console.warn('Session delete failed:', err);
+            host.notices.problem('Couldn\'t delete ' + label, errorMessage(err));
+          },
+        });
+      }));
       void library.refresh();
     },
     /** A failed analysis's notice and an Empty state's Delete recording: deferred behind the undo bar, which stands in the row's place; Undo reopens the reading. */
