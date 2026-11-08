@@ -41,6 +41,7 @@ from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
 from benchmarks.validation import pitch_frame_metrics, ptdb_tug
+from benchmarks.validation.reference_tracks import Track, nearest_frame_values
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
@@ -60,14 +61,6 @@ METHODS = ("baseline", "candidate", "candidate_ungated", "hybrid")
 TIMED_METHODS = ("baseline", "candidate")
 
 T = TypeVar("T")
-
-
-@dataclass(frozen=True)
-class Track:
-    """Frame-centre times and F0 values; 0 marks an unvoiced frame."""
-
-    times_s: np.ndarray
-    hz: np.ndarray
 
 
 @dataclass(frozen=True)
@@ -103,25 +96,6 @@ def load_candidate(threads: int | None) -> Any:
         raise SystemExit(f"swift-f0 {installed} is installed; this harness pins {SWIFT_F0_VERSION}")
     verify_model_file(Path(swift_f0.__file__).with_name("model.onnx"), SWIFT_F0_MODEL_SHA256)
     return swift_f0.SwiftF0(threads=threads)
-
-
-def nearest_frame_values(source: Track, target_times_s: np.ndarray) -> np.ndarray:
-    """Sample a track at target times by nearest frame centre.
-
-    A target further than half a source hop from every source frame reads unvoiced (0).
-    """
-    if source.times_s.size < 2:
-        raise ValueError("nearest_frame_values needs a source track of at least two frames")
-    hop = float(np.median(np.diff(source.times_s)))
-    index = np.clip(np.searchsorted(source.times_s, target_times_s), 1, source.times_s.size - 1)
-    left = index - 1
-    take_left = np.abs(target_times_s - source.times_s[left]) <= np.abs(
-        source.times_s[index] - target_times_s
-    )
-    nearest = np.where(take_left, left, index)
-    values = np.nan_to_num(source.hz[nearest], nan=0.0)
-    distance = np.abs(source.times_s[nearest] - target_times_s)
-    return np.where(distance <= hop / 2 + 1e-9, values, 0.0)
 
 
 def agreement_labels(
