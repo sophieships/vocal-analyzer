@@ -21,17 +21,31 @@ from benchmarks.mendeley_source import _copy_mendeley_entries
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
 from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
-from benchmarks.transfer import download_with_retries, hash_file, verify_digest
+from benchmarks.transfer import (
+    download_pinned_file,
+    download_with_retries,
+    hash_file,
+    verify_digest,
+)
 from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants
 
 logger = logging.getLogger(__name__)
 
 DIRECT_SOURCE_FORMATS = {
+    "pinned_http_files",
     "hf_rows",
     "mendeley_public_dataset",
     "ptdb_tug_http",
     "synthetic_formants",
     "klattwerk_anchors",
+}
+
+
+# Formats whose entries each come from their own source rather than one archive.
+PER_ENTRY_MATERIALIZERS = {
+    "pinned_http_files": download_pinned_file,
+    "ptdb_tug_http": ptdb_tug.materialize_entry,
+    "synthetic_formants": synthetic_formants.materialize_entry,
 }
 
 
@@ -42,6 +56,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "zip": ".zip",
         "hf_rows": ".json",
         "mendeley_public_dataset": ".json",
+        "pinned_http_files": ".json",
         "ptdb_tug_http": ".json",
         "synthetic_formants": ".json",
         "klattwerk_anchors": ".json",
@@ -91,10 +106,8 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
         _copy_hf_rows_entries(spec, manifest, [entry])
     elif spec.format == "mendeley_public_dataset":
         _copy_mendeley_entries(spec, manifest, [entry])
-    elif spec.format == "ptdb_tug_http":
-        ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
-    elif spec.format == "synthetic_formants":
-        synthetic_formants.materialize_entry(spec, entry, raw_path, force=force)
+    elif spec.format in PER_ENTRY_MATERIALIZERS:
+        PER_ENTRY_MATERIALIZERS[spec.format](spec, entry, raw_path, force=force)
     elif spec.format == "zip":
         archive_file = download_archive(spec, force=force)
         _copy_zip_member(archive_file, entry, raw_path)
@@ -158,16 +171,10 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         if spec.format == "mendeley_public_dataset":
             resolved.update(_copy_mendeley_entries(spec, manifest, pending))
             continue
-        if spec.format == "ptdb_tug_http":
+        if spec.format in PER_ENTRY_MATERIALIZERS:
             for entry in pending:
                 raw_path = _raw_entry_path(manifest, entry)
-                ptdb_tug.materialize_entry(spec, entry, raw_path, force=force)
-                resolved[entry.entry_id] = str(raw_path)
-            continue
-        if spec.format == "synthetic_formants":
-            for entry in pending:
-                raw_path = _raw_entry_path(manifest, entry)
-                synthetic_formants.materialize_entry(spec, entry, raw_path, force=force)
+                PER_ENTRY_MATERIALIZERS[spec.format](spec, entry, raw_path, force=force)
                 resolved[entry.entry_id] = str(raw_path)
             continue
         retry_with_redownload = not force

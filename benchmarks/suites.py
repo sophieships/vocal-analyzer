@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Literal, assert_never
 
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
+from benchmarks.manifest_munson_dolquist import load_manifest as load_munson_dolquist_manifest
 from benchmarks.manifest_private_local import load_manifest as load_private_local_manifest
 from benchmarks.manifest_public import PUBLIC_SEED_MANIFEST
 from benchmarks.manifest_public_open import PUBLIC_OPEN_MANIFEST
@@ -24,6 +25,7 @@ Suite = Literal[
     "gold-standard",
     "klattwerk-anchors",
     "pvqd-pilot",
+    "munson-dolquist",
     "private-local",
 ]
 
@@ -35,6 +37,7 @@ SUITE_NAMES: tuple[Suite, ...] = (
     "gold-standard",
     "klattwerk-anchors",
     "pvqd-pilot",
+    "munson-dolquist",
     "private-local",
 )
 SUBSET_NAMES: tuple[str, ...] = ("all", "smoke", "robustness")
@@ -154,6 +157,7 @@ def baseline_root(suite_name: str) -> Path:
         "gold-standard",
         "klattwerk-anchors",
         "pvqd-pilot",
+        "munson-dolquist",
     }:
         return PUBLIC_BASELINES_DIR
     if suite == "private-local":
@@ -178,6 +182,8 @@ def get_suite_manifest(suite_name: str) -> SuiteManifest:
         return GOLD_STANDARD_MANIFEST
     if suite == "pvqd-pilot":
         return PVQD_PILOT_MANIFEST
+    if suite == "munson-dolquist":
+        return load_munson_dolquist_manifest()
     if suite == "private-local":
         return load_private_local_manifest()
     assert_never(suite)
@@ -221,10 +227,13 @@ def manifest_for_subset(suite_name: str, subset: str) -> SuiteManifest:
         return replace(
             manifest,
             entries=tuple(
-                entry for entry in manifest.entries
-                if entry.entry_id in {
+                entry
+                for entry in manifest.entries
+                if entry.entry_id
+                in {
                     f"klattwerk-{tract}-{f0}-u"
-                    for tract in ("masc", "andro", "fem") for f0 in (120, 300)
+                    for tract in ("masc", "andro", "fem")
+                    for f0 in (120, 300)
                 }
             ),
         )
