@@ -34,15 +34,15 @@ export type TakeEvent =
   | { type: 'timeout' } | { type: 'decided'; outcome: 'saved' | 'discarded' };
 
 export const TAKE_CANCELLED = 'Practice take cancelled.';
-export const FINALIZE_TIMED_OUT = 'Final analysis did not finish. Check History before recording again.';
+const FINALIZE_TIMED_OUT = 'Final analysis did not finish. Check History before recording again.';
 /** How long a stopped take waits for its save before the recap opens without it. */
-export const FINALIZE_LIMIT_MS = 120000;
+const FINALIZE_LIMIT_MS = 120000;
 
 function recap(s: { stoppedAtMs: number | null; interruption?: Interruption }, rest: { heldJobId?: string | null; message?: string; recording?: File; interruption?: TakeInterruption }): TakeState {
   return { kind: 'recap', stoppedAtMs: s.stoppedAtMs, heldJobId: null, message: '', interruption: s.interruption, ...rest };
 }
 
-export function step(s: TakeState, e: TakeEvent): TakeState {
+function step(s: TakeState, e: TakeEvent): TakeState {
   switch (s.kind) {
     case 'idle': return e.type === 'start' ? { kind: 'starting', leaving: false } : s;
     case 'starting':
@@ -90,9 +90,8 @@ export function createTakeMachine(initial: TakeState, enter: (state: TakeState, 
   });
 }
 
-export type TakeMachine = ReturnType<typeof createTakeMachine>;
 /** One take: its machine and the realtime client that captures it. */
-export interface LiveTake { machine: TakeMachine; client: RealtimeController }
+export interface LiveTake { machine: ReturnType<typeof createTakeMachine>; client: RealtimeController }
 
 type Holder = { liveTake: LiveTake | null };
 export const takeState = (state: Holder): TakeState => state.liveTake?.machine.get() ?? { kind: 'idle' };
