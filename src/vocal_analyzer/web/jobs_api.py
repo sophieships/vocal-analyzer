@@ -394,7 +394,10 @@ _SUBMITTABLE_STATUSES: frozenset[str] = frozenset({"held", "error"})
 #: hash and whether it analyses Whisper's words or the edited ones, which a
 #: retried rerun keeps (ADR 0004), and when it took the edited words.
 JOB_CONTEXT_KEYS: frozenset[str] = frozenset(
-    {"record_id", "rerun_of", "input_sha256", "transcript_source", "transcript_taken_at"}
+    {
+        "record_id", "rerun_of", "input_sha256", "transcript_source", "transcript_taken_at",
+        "requested_at",
+    }
 )
 
 

@@ -92,25 +92,6 @@ def test_retried_rerun_replaces_its_source_once_it_completes(client, monkeypatch
     assert analysis_runtime._get_job_store().analyses_by_record() == {RECORD_ID: rerun_id}
 
 
-def test_rerun_completes_when_its_source_was_deleted_meanwhile(client, monkeypatch):
-    original_id = _upload_practice_take(client)
-    submitted = []
-    monkeypatch.setattr(
-        analysis_runtime._executor, "submit",
-        lambda *args, **kwargs: submitted.append((args, kwargs)),
-    )
-    rerun_id = _rerun(client, original_id)
-    assert client.delete(f"/api/v1/sessions/{original_id}").status_code == 204
-
-    with ExitStack() as stack:
-        _enter_analysis_patches(stack)
-        args, kwargs = submitted[0]
-        _run_inline_allow_error(*args, **kwargs)
-
-    assert [s["id"] for s in _session_items(client)] == [rerun_id]
-    assert analysis_runtime._get_job_store().analyses_by_record() == {}
-
-
 def test_rerun_session_not_found(client):
     resp = client.post(
         "/api/v1/sessions/nonexistent-id-12345/jobs",

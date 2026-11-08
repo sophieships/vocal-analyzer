@@ -328,6 +328,9 @@ async def rerun_session(
             "rerun_of": plan.rerun_of,
             "input_sha256": plan.input_sha256,
             "transcript_source": transcript_source,
+            # A job's created_at is its recording's date, so the request is dated here: the
+            # newest request of a recording's re-runs is the one it keeps (ADR 0004).
+            "requested_at": utc_now(),
             **taken_at,
         },
         audio_path=store.stored_audio_path(rerun_audio),
