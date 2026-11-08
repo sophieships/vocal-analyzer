@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 from starlette.websockets import WebSocketState
 
-from vocal_analyzer.web import realtime_api
+from vocal_analyzer.web import realtime_api, realtime_connection, realtime_finalize
 
 
 def test_finish_sender_task_cancels_after_timeout() -> None:
@@ -21,7 +22,7 @@ def test_finish_sender_task_cancels_after_timeout() -> None:
                 cancelled = True
 
         task = asyncio.create_task(stubborn_sender())
-        await realtime_api._finish_sender_task(task, timeout_s=0.001)
+        await realtime_connection.finish_sender_task(task, timeout_s=0.001)
 
         assert task.done()
         assert cancelled is True
@@ -38,7 +39,7 @@ def test_finish_sender_task_swallows_post_cancel_failure() -> None:
                 raise RuntimeError("cleanup exploded") from exc
 
         task = asyncio.create_task(stubborn_sender())
-        await realtime_api._finish_sender_task(task, timeout_s=0.001)
+        await realtime_connection.finish_sender_task(task, timeout_s=0.001)
 
         assert task.done()
 
@@ -56,7 +57,7 @@ def test_send_error_and_close_swallows_send_after_close_runtime() -> None:
             raise AssertionError(f"close should not run after send failed: {code}")
 
     asyncio.run(
-        realtime_api._send_error_and_close(
+        realtime_finalize.send_error_and_close(
             SendAfterCloseWebSocket(),  # type: ignore[arg-type]
             realtime_api.CODE_REALTIME_PROTOCOL,
             "duplicate close",
@@ -80,7 +81,7 @@ def test_send_error_and_close_swallows_close_after_peer_disconnect() -> None:
     websocket = CloseAfterDisconnectWebSocket()
 
     asyncio.run(
-        realtime_api._send_error_and_close(
+        realtime_finalize.send_error_and_close(
             websocket,  # type: ignore[arg-type]
             realtime_api.CODE_REALTIME_PROTOCOL,
             "close race",
@@ -88,3 +89,54 @@ def test_send_error_and_close_swallows_close_after_peer_disconnect() -> None:
     )
 
     assert websocket.sent[0]["type"] == "error"
+
+
+def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
+    monkeypatch,
+) -> None:
+    """If the socket closed during the drain, submit the job but send no frame."""
+    monkeypatch.setattr(realtime_finalize, "_finalize_and_submit", lambda *_a, **_k: "job123")
+
+    sends: list[object] = []
+
+    class AlreadyClosedWebSocket:
+        application_state = WebSocketState.DISCONNECTED
+
+        async def send_json(self, payload: dict) -> None:
+            sends.append(payload)
+
+        async def close(self, *, code: int) -> None:
+            sends.append(("close", code))
+
+    class _FakeSession:
+        def close(self, *, discard: bool) -> None:
+            del discard
+
+    class _NoopWriter:
+        async def flush_and_join(self) -> None:
+            return
+
+        def cancel(self) -> None:
+            return
+
+        async def aclose(self) -> None:
+            return
+
+    connection = realtime_connection.RealtimeConnection(
+        session=_FakeSession(),  # type: ignore[arg-type]
+        recorder=SimpleNamespace(),  # type: ignore[arg-type]
+        writer=_NoopWriter(),  # type: ignore[arg-type]
+        settings=SimpleNamespace(),  # type: ignore[arg-type]
+    )
+
+    asyncio.run(
+        realtime_finalize.finalize_and_send_stop(
+            AlreadyClosedWebSocket(),  # type: ignore[arg-type]
+            connection,
+            None,
+            asyncio.Event(),
+        )
+    )
+
+    assert connection.final_audio_submitted is True
+    assert sends == []

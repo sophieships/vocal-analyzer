@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import contextlib
 import time
 from pathlib import Path
@@ -10,13 +9,16 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
-from starlette.websockets import WebSocketState
 
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.storage.jobs import JobStore
-from vocal_analyzer.web import analysis_runtime, realtime_api
+from vocal_analyzer.web import (
+    analysis_runtime,
+    realtime_api,
+    realtime_finalize,
+)
 from vocal_analyzer.web.app import create_app
 from vocal_analyzer.web.realtime_sessions import RealtimeSession, RealtimeSessionManager
 
@@ -229,7 +231,7 @@ def test_realtime_cap_non_too_short_error_is_not_a_timeout(monkeypatch) -> None:
     def boom(*_args, **_kwargs):
         raise ValueError("corrupt recording state")
 
-    monkeypatch.setattr(realtime_api, "_finalize_and_submit", boom)
+    monkeypatch.setattr(realtime_finalize, "_finalize_and_submit", boom)
 
     def factory(config: RealtimeConfig, **kwargs) -> RealtimeSession:
         return RealtimeSession(config, max_duration_s=1.0, **kwargs)
@@ -372,57 +374,6 @@ def test_realtime_websocket_reports_worker_analysis_error(monkeypatch) -> None:
 
     assert message["error"]["code"] == "realtime_audio_invalid"
     assert "analyzer exploded" in message["error"]["message"]
-
-
-def test_finalize_and_send_stop_skips_stopped_frame_when_socket_already_closed(
-    monkeypatch,
-) -> None:
-    """If the socket closed during the drain, submit the job but send no frame."""
-    monkeypatch.setattr(realtime_api, "_finalize_and_submit", lambda *_a, **_k: "job123")
-
-    sends: list[object] = []
-
-    class AlreadyClosedWebSocket:
-        application_state = WebSocketState.DISCONNECTED
-
-        async def send_json(self, payload: dict) -> None:
-            sends.append(payload)
-
-        async def close(self, *, code: int) -> None:
-            sends.append(("close", code))
-
-    class _FakeSession:
-        def close(self, *, discard: bool) -> None:
-            del discard
-
-    class _NoopWriter:
-        async def flush_and_join(self) -> None:
-            return
-
-        def cancel(self) -> None:
-            return
-
-        async def aclose(self) -> None:
-            return
-
-    connection = realtime_api._RealtimeConnection(
-        session=_FakeSession(),  # type: ignore[arg-type]
-        recorder=SimpleNamespace(),  # type: ignore[arg-type]
-        writer=_NoopWriter(),  # type: ignore[arg-type]
-        settings=SimpleNamespace(),  # type: ignore[arg-type]
-    )
-
-    asyncio.run(
-        realtime_api._finalize_and_send_stop(
-            AlreadyClosedWebSocket(),  # type: ignore[arg-type]
-            connection,
-            None,
-            asyncio.Event(),
-        )
-    )
-
-    assert connection.final_audio_submitted is True
-    assert sends == []
 
 
 def test_slow_disk_writes_do_not_truncate_the_finalized_wav(

@@ -15,7 +15,7 @@ from vocal_analyzer.realtime.models import (
     RealtimeConfig,
     RealtimePacket,
 )
-from vocal_analyzer.web import realtime_api
+from vocal_analyzer.web import realtime_api, realtime_connection, realtime_streaming
 from vocal_analyzer.web.app import create_app
 
 
@@ -183,7 +183,9 @@ def test_send_session_packets_coalesces_a_drain_into_one_frame() -> None:
         async def send_json(self, payload: dict) -> None:
             sent.append(payload)
 
-    asyncio.run(realtime_api._send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event))
+    asyncio.run(
+        realtime_streaming.send_session_packets(_FakeWebSocket(), _FakeSession(), stop_event)
+    )
 
     assert len(sent) == 1
     assert sent[0]["type"] == REALTIME_PACKET_BATCH_TYPE
@@ -267,7 +269,7 @@ def test_recorder_writer_flushes_every_frame_in_submission_order() -> None:
     recorder = _CollectingRecorder()
 
     async def run() -> None:
-        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer = realtime_connection.RecorderWriter(recorder)  # type: ignore[arg-type]
         for index in range(5):
             writer.submit(np.array([float(index)], dtype="<f4"))
         await writer.flush_and_join()
@@ -289,7 +291,7 @@ def test_recorder_writer_surfaces_disk_failure_instead_of_dropping() -> None:
     recorder = _FailingRecorder()
 
     async def run() -> None:
-        writer = realtime_api._RecorderWriter(recorder)  # type: ignore[arg-type]
+        writer = realtime_connection.RecorderWriter(recorder)  # type: ignore[arg-type]
         writer.submit(np.array([0.0], dtype="<f4"))
         await writer.flush_and_join()
 
