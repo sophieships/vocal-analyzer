@@ -33,6 +33,7 @@ from vocal_analyzer.web.realtime_finalize import (
     CODE_REALTIME_PROTOCOL,
     CODE_REALTIME_SESSION_LIMIT,
     CODE_REALTIME_TIMEOUT,
+    finalize_after_analysis_failure,
     finalize_and_send_stop,
     send_control_error_and_close,
 )
@@ -72,7 +73,13 @@ REALTIME_WALL_TIMEOUT_S: Final[float] = DEFAULT_MAX_SESSION_DURATION_S
 
 @realtime_router.websocket(REALTIME_WS_PATH)
 async def realtime_websocket(websocket: WebSocket) -> None:
-    """Stream browser PCM into the realtime analyzer and emit preview packets."""
+    """Stream browser PCM into the realtime analyzer and emit preview packets.
+
+    Server frames: ``started``, ``packet_batch``, then one ending: ``stopped``
+    (with the job id), ``discarded`` or ``error``. When live analysis fails
+    during a take of at least one second, ``interrupted`` (with an ``error``
+    payload) precedes ``stopped``. ``docs/api/realtime.md`` has the shapes.
+    """
     protocols = websocket.scope.get("subprotocols", [])
     # Accept first, so a refused handshake can close with 1008: closing before
     # accept surfaces to a browser as an opaque handshake failure (onclose code
@@ -117,7 +124,7 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         sender_task,
                         sender_stop,
                         on_too_short="discard",
-                        timeout_message=str(exc),
+                        too_short_message=str(exc),
                         stopped_fields={"reason": reason},
                     )
                     return
@@ -130,6 +137,11 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                 )
                 return
             except RealtimeSenderClosedError:
+                if connection is not None and connection.session.error is not None:
+                    await finalize_after_analysis_failure(
+                        websocket, connection, sender_task, sender_stop
+                    )
+                    return
                 if sender_task is not None:
                     await finish_sender_task(sender_task)
                     sender_task = None
@@ -189,15 +201,25 @@ async def realtime_websocket(websocket: WebSocket) -> None:
                         sender_task,
                         sender_stop,
                         on_too_short="discard",
-                        timeout_message=str(exc),
+                        too_short_message=str(exc),
                         stopped_fields={"reason": "duration_cap"},
                     )
                     return
-                except (
-                    RealtimeSessionClosedError,
-                    UnusableAudioError,
-                    ValueError,
-                ) as exc:
+                except RealtimeSessionClosedError as exc:
+                    if connection.session.error is not None:
+                        await finalize_after_analysis_failure(
+                            websocket, connection, sender_task, sender_stop
+                        )
+                        return
+                    await send_control_error_and_close(
+                        websocket,
+                        sender_task=sender_task,
+                        sender_stop=sender_stop,
+                        code=CODE_REALTIME_AUDIO_INVALID,
+                        message=str(exc),
+                    )
+                    return
+                except (UnusableAudioError, ValueError) as exc:
                     await send_control_error_and_close(
                         websocket,
                         sender_task=sender_task,

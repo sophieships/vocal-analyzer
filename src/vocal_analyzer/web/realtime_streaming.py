@@ -15,10 +15,6 @@ from fastapi import WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
 from vocal_analyzer.realtime.models import REALTIME_PACKET_BATCH_TYPE
-from vocal_analyzer.web.realtime_finalize import (
-    CODE_REALTIME_AUDIO_INVALID,
-    send_error_and_close,
-)
 from vocal_analyzer.web.realtime_sessions import (
     RealtimeSession,
 )
@@ -90,6 +86,10 @@ async def receive_realtime_message(
         raise RealtimeReceiveTimeoutError(
             "Realtime session timed out waiting for audio.", kind="idle"
         )
+    if receive_task in done:
+        # A frame that arrived as the sender ended is still part of the take;
+        # the next receive reports the ended sender.
+        return receive_task.result()
     if sender_task in done:
         if not receive_task.done():
             receive_task.cancel()
@@ -130,13 +130,7 @@ async def send_session_packets(
                 WebSocketDisconnect,
             ):
                 return
-        error = session.error
-        if error is not None:
-            await send_error_and_close(
-                websocket,
-                CODE_REALTIME_AUDIO_INVALID,
-                f"Realtime analysis failed: {error}",
-                close_code=1011,
-            )
+        if session.error is not None:
+            # The receive loop sees this task end and finalizes the take.
             return
         await asyncio.sleep(0.005)

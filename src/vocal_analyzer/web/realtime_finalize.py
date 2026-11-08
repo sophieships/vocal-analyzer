@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 from typing import Any, Final
 
@@ -59,25 +60,30 @@ async def finalize_and_send_stop(
     sender_stop: asyncio.Event,
     *,
     on_too_short: str = "error",
-    timeout_message: str | None = None,
+    too_short_code: str = CODE_REALTIME_TIMEOUT,
+    too_short_message: str | None = None,
     stopped_fields: dict[str, Any] | None = None,
+    interrupted_message: str | None = None,
 ) -> None:
     """Drain queued work, finalize the WAV, submit the job, and send ``stopped``.
 
-    Shared by the explicit ``stop`` control and the idle/duration caps. The
-    sender is finished first, so error branches can send directly. ``on_too_short``
-    selects what happens when the recording is too short to analyze:
+    Shared by the explicit ``stop`` control, the idle/duration caps and a live
+    analysis failure. The sender is finished first, so error branches can send
+    directly. ``on_too_short`` selects what happens when the recording is too
+    short to analyze:
 
     - ``"error"`` (explicit stop): surface ``realtime_audio_invalid`` for a
       too-short, empty, or otherwise invalid recording.
-    - ``"discard"`` (caps): drop a too-short/empty recording — the caller's
-      ``finally`` discards the recorder — and report ``realtime_timeout`` with
-      ``timeout_message``, rather than a confusing "recording too short" on an
-      automatic cap. Other invalid-recording errors are still surfaced as
-      ``realtime_audio_invalid`` so they are not mislabeled as a timeout.
+    - ``"discard"`` (caps, analysis failure): drop a too-short/empty recording —
+      the caller's ``finally`` discards the recorder — and report
+      ``too_short_code`` with ``too_short_message`` (a cap reports the timeout
+      that triggered it). Other invalid-recording errors are still surfaced as
+      ``realtime_audio_invalid``.
 
-    ``stopped_fields`` are merged into a successful ``stopped`` frame (e.g. the
-    cap ``reason``).
+    ``interrupted_message``, when given, is sent in an ``interrupted`` frame once
+    the captured audio is known to be long enough to keep, before the job is
+    written. ``stopped_fields`` are merged into a successful ``stopped`` frame
+    (e.g. the ``reason``).
     """
     sender_stop.set()
     if connection is not None:
@@ -92,6 +98,9 @@ async def finalize_and_send_stop(
         # Flush every queued PCM frame to disk before reading the WAV, so the
         # held take is complete; a surfaced writer error aborts finalize here.
         await connection.writer.flush_and_join()
+        recorder = connection.recorder
+        if interrupted_message is not None and recorder.duration_s >= recorder.min_duration_s:
+            await _send_interrupted(websocket, interrupted_message)
         job_id = await asyncio.to_thread(
             _finalize_and_submit,
             connection.recorder,
@@ -102,11 +111,11 @@ async def finalize_and_send_stop(
         )
         connection.final_audio_submitted = True
     except (AudioTooShortError, UnusableAudioError) as exc:
-        # Too short / empty to analyze. On a cap, drop it (the caller's finally
-        # discards the recorder) and report the timeout that triggered the cap;
-        # on an explicit stop, report it as an invalid recording.
+        # Too short / empty to analyze. On a cap or analysis failure, drop it
+        # (the caller's finally discards the recorder) and report why the take
+        # ended; on an explicit stop, report it as an invalid recording.
         if on_too_short == "discard":
-            code, error_message = CODE_REALTIME_TIMEOUT, timeout_message or str(exc)
+            code, error_message = too_short_code, too_short_message or str(exc)
         else:
             code, error_message = CODE_REALTIME_AUDIO_INVALID, str(exc)
         await send_error_and_close(websocket, code, error_message)
@@ -148,6 +157,49 @@ async def finalize_and_send_stop(
         message.update(stopped_fields)
     await websocket.send_json(message)
     await websocket.close(code=1000)
+
+
+async def finalize_after_analysis_failure(
+    websocket: WebSocket,
+    connection: RealtimeConnection,
+    sender_task: asyncio.Task[None] | None,
+    sender_stop: asyncio.Event,
+) -> None:
+    """End the take after the live analyzer failed, keeping the audio recorded.
+
+    The recorder's writer is independent of the analyzer, so every frame up to
+    this point is on disk. A take of at least one second is kept like a
+    microphone disconnect (``interrupted``, then ``stopped``); a shorter one is
+    discarded with an ``error``, as the browser build's live capture does.
+    """
+    reason = str(connection.session.error).rstrip(".") or "unknown error"
+    await finalize_and_send_stop(
+        websocket,
+        connection,
+        sender_task,
+        sender_stop,
+        on_too_short="discard",
+        too_short_code=CODE_REALTIME_AUDIO_INVALID,
+        too_short_message=(
+            "Live analysis stopped. Less than one second was recorded, so nothing was kept."
+        ),
+        stopped_fields={"reason": "analysis_failed"},
+        interrupted_message=f"Live analysis stopped: {reason}.",
+    )
+
+
+async def _send_interrupted(websocket: WebSocket, message: str) -> None:
+    if websocket.application_state != WebSocketState.CONNECTED:
+        return
+    with contextlib.suppress(
+        BrokenResourceError, ClosedResourceError, RuntimeError, WebSocketDisconnect
+    ):
+        await websocket.send_json(
+            {
+                "type": "interrupted",
+                "error": {"code": CODE_REALTIME_AUDIO_INVALID, "message": message},
+            }
+        )
 
 
 async def send_control_error_and_close(

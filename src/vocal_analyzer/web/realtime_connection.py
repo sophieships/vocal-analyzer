@@ -137,11 +137,13 @@ async def drain_disconnect_cleanup(
 ) -> None:
     """Release connection resources, surviving handler cancellation.
 
-    On a clean exit the teardown is awaited normally (so unsubmitted audio is
-    discarded synchronously before the handler returns). On client disconnect
-    the ASGI server cancels this handler task, which cancels the awaited
+    The teardown is normally awaited, so unsubmitted audio is discarded before
+    the handler returns. Under the shipped uvicorn a client disconnect does not
+    cancel the handler; it runs to its end. The handler is cancelled at server
+    shutdown when a graceful-shutdown timeout is set, or on disconnect under
+    another ASGI server. That cancels the awaited
     ``to_thread(_release_connection_resources, ...)`` (session close + recorder
-    discard) before it runs — permanently leaking the session slot. Catch that
+    discard) before it runs, which would leak the session slot. Catch that
     cancellation and finish the (thread-safe, idempotent) teardown on a detached
     daemon thread asyncio cannot cancel, then propagate.
     """
