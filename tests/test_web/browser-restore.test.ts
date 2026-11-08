@@ -148,9 +148,9 @@ test('undo reads a journal written in version 1\'s shape', async () => {
   await target.store.patchPreferences({ target_overrides: { pitch: { low: 170, high: 230 } } }, 0);
   await restoreArchive(target.store, await source.store.exportArchive());
   // Version 1, written out by hand: a change to the journal's fields fails this test until it
-  // gets a version of its own.
+  // gets a version of its own. applied_at is the store clock's time of the restore.
   const journal = {
-    version: 1, created_at: '2026-11-01T12:00:00.000Z',
+    version: 1, created_at: '2026-11-01T12:00:00.000Z', applied_at: new Date(1000).toISOString(),
     sessions: ['one'], jobs: [], practice_records: [], references: [],
     replaced: ['preferences.target_overrides'],
     preferences: {
@@ -166,4 +166,51 @@ test('undo reads a journal written in version 1\'s shape', async () => {
   assert.deepEqual(await pitchBand(target.store), { low: 170, high: 230 });
   assert.deepEqual(await target.store.listSessionSummaries(), []);
   source.store.close(); target.store.close();
+});
+
+/** A device with a backup of one saved session and one practice record restored on it. */
+async function restoredDevice() {
+  const source = await setup();
+  await saved(source.store);
+  await source.store.createPracticeRecord(practice('drill'));
+  const target = await setup();
+  await restoreArchive(target.store, await source.store.exportArchive());
+  source.store.close();
+  return target;
+}
+const listed = async (store: Awaited<ReturnType<typeof setup>>['store']) => [
+  ...(await store.listSessionSummaries()).map(row => row.summary.id), ...(await store.listPracticeRecords()).map(row => row.id),
+];
+const journalRow = (store: Awaited<ReturnType<typeof setup>>['store']) =>
+  transaction(store.database, ['preferences'], 'readonly', tx => request(tx.objectStore('preferences').get('last-restore')));
+const expired = { code: 'RESTORE_UNDO_UNAVAILABLE', status: 409, message: 'This restore is kept and can no longer be undone.' };
+
+test('undo 30 s after the restore removes what it added', async () => {
+  const target = await restoredDevice();
+  target.advance(30_000);
+  assert.deepEqual((await undoRestore(target.store)).removed, { recordings: 1, practice_records: 1, speaker_references: 0 });
+  assert.deepEqual(await listed(target.store), []);
+  target.store.close();
+});
+
+test('undo 61 s after the restore is refused, keeps the restore and removes the journal', async () => {
+  const target = await restoredDevice();
+  target.advance(61_000);
+  await assert.rejects(undoRestore(target.store), expired);
+  assert.deepEqual(await listed(target.store), ['one', 'drill']);
+  assert.equal(await journalRow(target.store), undefined);
+  target.store.close();
+});
+
+test('undo of a journal written without applied_at is refused', async () => {
+  const target = await restoredDevice();
+  await transaction(target.store.database, ['preferences'], 'readwrite', async tx => {
+    const prefs = tx.objectStore('preferences');
+    const { applied_at: _, ...journal } = await request(prefs.get('last-restore'));
+    await request(prefs.put(journal, 'last-restore'));
+  });
+  await assert.rejects(undoRestore(target.store), expired);
+  assert.deepEqual(await listed(target.store), ['one', 'drill']);
+  assert.equal(await journalRow(target.store), undefined);
+  target.store.close();
 });

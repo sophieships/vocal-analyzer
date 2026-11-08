@@ -11,6 +11,8 @@
  * journal never enters a backup. Undo removes what the journal says the restore added and puts back
  * each replaced preference section and setting that still holds the value the restore left; one
  * changed since is kept and named. Undo leaves no tombstone, so the backup can be restored again.
+ * Undo is refused, and the journal removed, once RESTORE_UNDO_WINDOW_S have passed since `applied_at`;
+ * a journal without `applied_at` was written before the window existed and counts as expired.
  */
 import { ApplicationError } from '../application/contracts';
 import type { Contracts } from '../application/contracts';
@@ -37,10 +39,14 @@ export interface RestoreSummary { dry_run: boolean; backup_version: number; adde
 export interface RestoreUndo { removed: { recordings: number; practice_records: number; speaker_references: number }; kept: string[] }
 
 const JOURNAL_KEY = 'last-restore';
+/** How long after a restore its undo is allowed: the 8 s undo bar plus margin for a slow request. */
+const RESTORE_UNDO_WINDOW_S = 60;
 /** Version 1 of the journal. A reader refuses any other version (ADR 0003). */
 interface RestoreJournal {
   version: 1;
   created_at: string;
+  /** When the restore's transaction ran; absent on journals written before the undo window. */
+  applied_at?: string;
   sessions: string[];
   /** Unfinished analyses, by job id. */
   jobs: string[];
@@ -164,7 +170,7 @@ async function apply(tx: IDBTransaction, store: BrowserStore, planned: RestorePl
     if (!used.has(original)) await request(tx.objectStore('staging').put({ state: 'garbage', expiresAt: 0 }, id));
   }
   const journal: RestoreJournal = {
-    version: 1, created_at: new Date(store.now()).toISOString(),
+    version: 1, created_at: new Date(store.now()).toISOString(), applied_at: new Date(store.now()).toISOString(),
     sessions: accepted.map(row => row.session.id),
     jobs: acceptedJobs.map(row => row.job.id),
     practice_records: planned.practice.map(({ key }) => key.slice(RECORD_KEY_PREFIX.PracticeRecord.length)),
@@ -211,19 +217,28 @@ export async function restoreArchive(
   }
 }
 
-function readJournal(value: unknown): RestoreJournal {
+const EXPIRED = 'expired';
+
+/** The journal to undo, or EXPIRED when its undo window has passed at `now`. */
+function readJournal(value: unknown, now: number): RestoreJournal | typeof EXPIRED {
   if (value === undefined) throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'There is no restore to undo.', 404);
   if ((value as { version?: unknown }).version !== 1) {
     throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'This restore was made by a newer version of the app, so it cannot be undone here.', 409);
   }
-  return value as RestoreJournal;
+  const journal = value as RestoreJournal;
+  const appliedAt = journal.applied_at === undefined ? NaN : Date.parse(journal.applied_at);
+  return Number.isNaN(appliedAt) || now - appliedAt > RESTORE_UNDO_WINDOW_S * 1000 ? EXPIRED : journal;
 }
 
 /** Undoes the last restore: removes what it added and puts back the preferences and settings it replaced, except one changed since. */
 export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
   const result = await transaction(store.database, [...SESSION_DELETE_STORES, 'preferences'], 'readwrite', async tx => {
     const prefs = tx.objectStore('preferences'), settings = tx.objectStore('settings');
-    const journal = readJournal(await request(prefs.get(JOURNAL_KEY)));
+    const journal = readJournal(await request(prefs.get(JOURNAL_KEY)), store.now());
+    if (journal === EXPIRED) {
+      await request(prefs.delete(JOURNAL_KEY));
+      return EXPIRED;
+    }
     const removed = { recordings: 0, practice_records: 0, speaker_references: 0 };
     // A recording deleted since the restore is already gone, and its tombstone stays.
     for (const id of journal.sessions) {
@@ -278,6 +293,7 @@ export async function undoRestore(store: BrowserStore): Promise<RestoreUndo> {
     await request(prefs.delete(JOURNAL_KEY));
     return { removed, kept };
   });
+  if (result === EXPIRED) throw new ApplicationError('RESTORE_UNDO_UNAVAILABLE', 'This restore is kept and can no longer be undone.', 409);
   changedEverything(store);
   await store.collectGarbage();
   return result;
