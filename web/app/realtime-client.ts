@@ -8,7 +8,7 @@ import type { LiveCapture, LiveEvent } from './application/operations';
 import microphoneWorkletUrl from './mic-capture-worklet.ts?worker&url';
 import { audioConstructor, detectSupport, microphoneError, openMicrophone } from './microphone-access';
 
-export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping' | 'discarding';
+export type RealtimeState = 'idle' | 'starting' | 'running' | 'stopping';
 /**
  * Why capture ended before Stop while the audio recorded so far was kept. `tab-hidden` is the
  * person leaving the tab; `failure` is something that broke: the microphone disconnecting or
@@ -25,7 +25,7 @@ export interface RealtimeCallbacks {
   // `recording` is the unsaved take when saving it failed.
   onError?(message: string, recording?: File): void;
   onStatus?(message: string): void;
-  // The take is being saved; discard is ignored from here until it ends.
+  // The take is being saved.
   onSaving?(): void;
 }
 export interface RealtimeStartOptions {
@@ -40,7 +40,6 @@ export interface RealtimeController {
   readonly captureClock: { now(): number };
   start(options?: RealtimeStartOptions): Promise<void>;
   stop(): void;
-  discard(): void;
   /** Ends the take like a microphone interruption because its take log could not be written. */
   interrupt(error: unknown): void;
   getState(): RealtimeState;
@@ -282,12 +281,6 @@ export function create(callbacks: RealtimeCallbacks = {}): RealtimeController {
       if (state === 'starting') { cleanup(); callbacks.onDiscarded?.(); return; }
       awaitFinalization();
       if (worklet) worklet.port.postMessage({ type: 'flush' }); else finishStop();
-    },
-    discard() { if (state === 'idle' || state === 'discarding' || saving) return;
-      if (state === 'starting') { cleanup(); callbacks.onDiscarded?.(); return; }
-      state = 'discarding'; stopRequested = true;
-      clearTimers(); timeout = setTimeout(() => { if (state === 'discarding') { cleanup(); callbacks.onDiscarded?.(); } }, 5000);
-      stopTracks(); if (capture?.isOpen()) capture.discard(); else { cleanup(); callbacks.onDiscarded?.(); }
     },
     interrupt(error) {
       if (state === 'starting' || state === 'running') interrupted(`The recording could not be written to browser storage. ${errorMessage(error)}`);

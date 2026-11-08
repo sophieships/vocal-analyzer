@@ -58,7 +58,6 @@ class FakeClient {
     return this.startResult;
   }
   stop() { this.stops += 1; }
-  discard() {}
   getState() { return "idle"; }
 }
 
