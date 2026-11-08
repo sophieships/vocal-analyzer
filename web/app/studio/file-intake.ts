@@ -85,7 +85,8 @@ export function studioIntake(host: IntakeHost) {
     const uploadable = files.filter(isUploadableAudio);
     if (uploadable.length <= 1) { void handleFile(uploadable[0] || files[0]); return; }
     const skipped = files.length - uploadable.length;
-    if (host.shownRoute() !== 'analyze') host.navigate('analyze');
+    // A drop on another page opens Studio; a drop on Studio keeps the open reading.
+    if (host.shownRoute() !== 'recordings') host.navigate('recordings');
     if (skipped) {
       notices.warn(`${skipped} of ${files.length} files skipped`, 'Only WAV, MP3, AIFF, M4A and FLAC files can be analyzed.');
     }

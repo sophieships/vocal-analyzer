@@ -11,6 +11,9 @@ HARNESS = REPO_ROOT / "tests" / "web_golden" / "studio_app_upload.mjs"
 
 CASES = [
     "upload-several-files",
+    "upload-keeps-open-reading",
+    "same-name-files-keep-their-own-rows",
+    "second-batch-joins-running-one",
 ]
 
 

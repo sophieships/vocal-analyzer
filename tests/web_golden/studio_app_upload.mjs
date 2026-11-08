@@ -8,7 +8,7 @@ import assert from "node:assert";
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
 import { RESULT } from "./studio_app_fixture.mjs";
-import { FakeServer, TWO, boot, drain, erroredRow, runCase } from "./studio_app_harness.mjs";
+import { FakeServer, TWO, boot, drain, erroredRow, openSessions, runCase } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
 
@@ -93,8 +93,95 @@ async function uploadSeveralFiles() {
   assert.strictEqual(doc.getElementById("reading-name").textContent, "solo");
 }
 
+// Answers POST /jobs with job-1, job-2, … in the order the uploads arrive.
+function numberedJobs(server) {
+  let jobs = 0;
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: `job-${++jobs}` });
+    return undefined;
+  });
+}
+
+function summaryTitle(doc) {
+  return libraryNotice(doc)?.querySelector(".va-notice__title").textContent ?? null;
+}
+
+// Dropping several files on Studio while a reading is open uploads them as rows
+// and leaves the reading open at its own address (#1405, hazard 14).
+async function uploadKeepsOpenReading() {
+  const server = new FakeServer(TWO);
+  numberedJobs(server);
+  const { window, doc } = await boot(server, {}, "recordings/s1");
+  await drain();
+  assert.deepStrictEqual(openSessions(doc), ["s1"]);
+
+  dropFiles(window, ["a.wav", "b.wav"]);
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2);
+  assert.deepStrictEqual(jobRowNames(doc), ["a", "b"]);
+  assert.strictEqual(window.location.hash, "#recordings/s1", "the reading's address stays");
+  assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading stays on screen");
+}
+
+// Two files with the same name and size are two uploads: two rows while they
+// upload and after the server answers, and a summary counting both (#1405, hazard 16).
+async function sameNameFilesKeepTheirOwnRows() {
+  const server = new FakeServer(TWO);
+  const answers = [];
+  let jobs = 0;
+  server.handlers.push((method, path) => {
+    if (method !== "POST" || path !== "/api/v1/jobs") return undefined;
+    return new Promise((resolve) => { answers.push(() => resolve(jsonResponse({ job_id: `job-${++jobs}` }))); });
+  });
+  const { window, doc, sources } = await boot(server);
+
+  dropFiles(window, ["take.wav", "take.wav"]);
+  await drain();
+  assert.strictEqual(answers.length, 2, "both files are uploading");
+  assert.deepStrictEqual(jobRowNames(doc), ["take", "take"], "one row per upload while they upload");
+  answers[0]();
+  await drain();
+  assert.deepStrictEqual(jobRowNames(doc), ["take", "take"], "the second upload keeps its row when the first answers");
+  answers[1]();
+  await drain();
+  assert.deepStrictEqual(sources.map((s) => s.url), ["/api/v1/jobs/job-1/events", "/api/v1/jobs/job-2/events"]);
+
+  sources[0].emit("done", JSON.stringify({ job_id: "job-1" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), null, "no summary while the second file analyzes");
+  sources[1].emit("done", JSON.stringify({ job_id: "job-2" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), "2 of 2 analyzed.");
+}
+
+// Files added while a batch runs join it: one summary counts all of them (#1405, hazard 17).
+async function secondBatchJoinsRunningOne() {
+  const server = new FakeServer(TWO);
+  numberedJobs(server);
+  const { window, doc, sources } = await boot(server);
+
+  dropFiles(window, ["a.wav", "b.wav", "c.wav"]);
+  await drain();
+  sources[0].emit("done", JSON.stringify({ job_id: "job-1" }));
+  await drain();
+  dropFiles(window, ["d.wav", "e.wav"]);
+  await drain();
+  assert.deepStrictEqual(jobRowNames(doc), ["b", "c", "d", "e"]);
+  assert.strictEqual(sources.length, 5);
+
+  for (const n of [2, 3, 4]) sources[n - 1].emit("done", JSON.stringify({ job_id: `job-${n}` }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), null, "no summary while a file of either drop analyzes");
+  sources[4].emit("error", JSON.stringify({ code: "job_not_complete", message: "Analysis failed" }));
+  await drain();
+  assert.strictEqual(summaryTitle(doc), "4 of 5 analyzed. 1 couldn't finish.");
+}
+
 const CASES = {
   "upload-several-files": uploadSeveralFiles,
+  "upload-keeps-open-reading": uploadKeepsOpenReading,
+  "same-name-files-keep-their-own-rows": sameNameFilesKeepTheirOwnRows,
+  "second-batch-joins-running-one": secondBatchJoinsRunningOne,
 };
 
 runCase(CASES, process.argv[2]);
