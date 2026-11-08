@@ -3,7 +3,7 @@
 // other layout tests.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { agreeToRuntimeDownload, assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { defineElementNames, pageProblems, placementProblems, setTextSize, unreachedControls } from './phone-page.mjs';
 import { hiddenUnderTabBar, scrollToTop, shell, shellControlProblems } from './phone-shell.mjs';
 import { restoreBackup, openSettingsSection, reportBackup, skipWithoutFileSystem } from './seed.mjs';
@@ -135,7 +135,7 @@ test.describe('phone layout of every route', () => {
       async open(page) {
         await openPracticeTake(page);
         // A take shorter than one second of audio is not kept.
-        await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+        await takeLogged(page);
         await page.getByRole('button', { name: 'Stop', exact: true }).click();
         await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
       },

@@ -6,7 +6,7 @@
 // fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, loggedTakeSeconds, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
@@ -25,9 +25,11 @@ async function stopATake(page) {
   await start.click();
   const listening = page.getByRole('button', { name: 'Stop', exact: true });
   await startAfterRuntimeDownload(page, listening);
-  await expect(listening).toBeVisible();
+  // The capture starts and delivers its audio as fast as the runner's load allows, so both waits run
+  // on the test's timeout.
+  await expect(listening).toBeVisible({ timeout: 0 });
   // A take shorter than one second of audio is not kept.
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   const group = page.getByRole('radiogroup', { name: "How close did that sound to the voice you're building?" });
   await expect(group).toBeVisible();

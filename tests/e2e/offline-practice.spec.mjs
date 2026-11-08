@@ -3,7 +3,7 @@
 // (release-fixture.mjs); the browsers supply a fake microphone.
 import { test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake, takeLogged } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -18,7 +18,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await startPracticeTake(page);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -39,7 +39,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await start.click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // A take shorter than one second of audio is not kept.
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();

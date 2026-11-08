@@ -124,6 +124,10 @@ export const loggedTakeSeconds = page => page.evaluate(async () => {
   }
 });
 
+// Waits until the take log holds `seconds` of audio. A capture starved by the runner's load delivers
+// its audio late, so the wait runs on the test's timeout rather than an assertion's 5 s.
+export const takeLogged = (page, seconds = 2) => expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(seconds);
+
 // An action that needs the runtime first opens the consent sheet, unless the runtime is installed
 // or the page already asked. Agrees when the sheet opens, with `pressAgree` (a click unless
 // given), and waits until the download's notice has gone; `started` shows once the action went

@@ -4,7 +4,7 @@
 // stand-in Pyodide loader (release-fixture.mjs) and Chromium or Firefox supplies a fake microphone.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, chooseFeminineReference, chooseTakeSetting, loggedTakeSeconds, openTakeSettings, site, startAfterRuntimeDownload } from './releases.mjs';
+import { assembleRelease, chooseFeminineReference, chooseTakeSetting, openTakeSettings, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { backupFile, confirmRestore } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -68,7 +68,7 @@ async function startChainTake(page, pin) {
   await startAfterRuntimeDownload(page, page.getByRole('button', { name: 'Stop', exact: true }));
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Vowel', exact: true })).toBeDisabled();
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
 }
 
 // After the reload the selection moves to ee, chain 1, step 2 before the recovered take is saved.
