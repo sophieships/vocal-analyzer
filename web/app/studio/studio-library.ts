@@ -146,7 +146,7 @@ function renderNotices() {
 }
 
 function hasRows() {
-  return state.sessions.length > 0 || state.errored.length > 0 || uploadQueue.jobs.size > 0;
+  return state.sessions.length > 0 || state.errored.length > 0 || runningJobs().length > 0 || queueFailures(state.errored).length > 0;
 }
 
 interface ListItem {

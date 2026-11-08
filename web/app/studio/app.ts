@@ -9,7 +9,7 @@ import {studioPages} from './studio-page';
 import {shell} from '../shell';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
-import {jobEvents} from '../job-events';
+import {uploadQueue} from '../upload-queue';
 import {registerPackageWorker} from '../packages/register';
 import {errorMessage} from '../shared/dom-helpers';
 import {application, device} from '../application/bootstrap';
@@ -216,7 +216,7 @@ const reading = readingMachine({
   settle: () => edits.settle(),
   runtimeAgreed: () => runtimeAgreed(),
   rerun: async (id, words) => (await application.rerunSession(id, await collectSettingsObject(), words)).job_id,
-  watchJob: (jobId, handlers) => jobEvents.watchJob(jobId, handlers),
+  jobs: uploadQueue,
   notices: {
     follow: (name, verb) => notices.follow(name, jobProgressText({phase: 'queued'}), {verb, cancellable}),
     step: progress => notices.step(progress),
@@ -225,7 +225,6 @@ const reading = readingMachine({
     problem: (title, caption) => notices.problem(title, caption),
   },
   name: id => studioLibrary.labelOf(id) || shownName,
-  refreshLibrary: () => void studioLibrary.refresh(),
   navigate,
 });
 

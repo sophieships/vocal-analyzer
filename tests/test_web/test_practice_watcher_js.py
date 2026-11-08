@@ -1,8 +1,7 @@
 """Behavioral jsdom test for the Practice saved-analysis watcher.
 
-Sibling to ``test_practice_recap_dom.py`` (which snapshots static surface DOM)
-and ``test_job_events_js.py`` (which unit-tests the shared SSE watcher). This
-one is *event-driven*: it boots the real Practice surface in jsdom via
+Sibling to ``test_practice_recap_dom.py`` (which snapshots static surface DOM).
+This one is *event-driven*: it boots the real Practice surface in jsdom via
 ``tests/web_golden/practice_watcher.mjs``, forces the saved-analysis SSE
 stream to exhaust its reconnects, and drives the upload queue's status probe
 after the lost stream to each outcome, asserting the saved take's notice the user

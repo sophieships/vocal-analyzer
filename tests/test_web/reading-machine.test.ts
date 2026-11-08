@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import fc from 'fast-check';
 import type { Contracts } from '../../web/app/application/contracts';
-import type { JobHandlers } from '../../web/app/job-events';
+import type { QueueEvent, UploadEntry } from '../../web/app/upload-queue';
 import type { ReadingHost } from '../../web/app/studio/reading-machine';
 
 const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
@@ -55,8 +55,10 @@ function page() {
     drawn: null as string | null,
     rerunNotices: new Set<HTMLElement>(),
     followNotices: new Set<HTMLElement>(),
-    // Every job watched, closed or not: a duplicate `done` or `error` can arrive after the close.
-    watches: [] as JobHandlers[],
+    // Every job the queue followed, finished or not: a duplicate `done` or `failed` can arrive later.
+    followed: [] as string[],
+    entries: new Map<string, UploadEntry>(),
+    listeners: new Set<(event: QueueEvent) => void>(),
     // What the reading shows when Re-analyze sends: the URL's recording, or a compared one.
     shows: (_sid: string) => true,
     reruns: [] as string[],
@@ -90,9 +92,13 @@ function page() {
     settle: () => Promise.resolve(undefined as never),
     runtimeAgreed: () => Promise.resolve(true),
     rerun: sid => (assert.ok(world.shows(sid), `re-analyzes ${sid} at #${world.url}`), world.started += 1, request('rerun ' + sid, () => { world.reruns.push(sid); return 'n-' + sid + world.reruns.length; })),
-    watchJob(_jobId, handlers) {
-      world.watches.push(handlers);
-      return { close() {} };
+    jobs: {
+      jobs: world.entries,
+      subscribe(listener) { world.listeners.add(listener); return () => { world.listeners.delete(listener); }; },
+      adopt(jobId, name) {
+        world.followed.push(jobId);
+        world.entries.set(jobId, { filename: name, status: 'queued', hasJob: true, rowless: true });
+      },
     },
     notices: {
       follow(name, verb) {
@@ -106,7 +112,6 @@ function page() {
       problem() {},
     },
     name: sid => sid,
-    refreshLibrary() {},
     navigate(target) { world.url = target; world.route?.(target); },
   };
   return { world, host };
@@ -139,15 +144,17 @@ test('after any sequence, the reading, its URL, its audio and its re-analysis ag
       }
       else {
         // Answer a request in flight, or finish a followed job.
-        const jobs = world.watches;
+        const jobs = world.followed;
         const pool = world.waiting.length + jobs.length;
         if (!pool) continue;
         const pick = step.pick % pool;
         if (pick < world.waiting.length) world.waiting.splice(pick, 1)[0].settle(step.ok);
         else {
-          const handlers = jobs[pick - world.waiting.length];
-          if (step.ok) handlers.onDone({} as never);
-          else handlers.onError({ transient: false, exhausted: false, message: 'failed', payload: { code: 'ANALYSIS_FAILED' } } as never);
+          const jobId = jobs[pick - world.waiting.length];
+          if (!step.ok) world.entries.set(jobId, { filename: jobId, status: 'error', code: 'ANALYSIS_FAILED', hasJob: true });
+          else world.entries.delete(jobId);
+          const event: QueueEvent = step.ok ? { type: 'done', id: jobId } : { type: 'failed', id: jobId, name: jobId };
+          for (const listener of [...world.listeners]) listener(event);
         }
       }
       await flush();
