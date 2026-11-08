@@ -1,7 +1,7 @@
-import {ApplicationError, type Contracts} from '../application/contracts';
+import {ApplicationError, type Contracts, type ErrorInfo} from '../application/contracts';
 import type {AudioArtifact, TranscriptSource} from '../application/operations';
-import type {JobHandlers, JobWatchError} from '../job-events';
 import {errorMessage} from '../shared/dom-helpers';
+import type {uploadQueue} from '../upload-queue';
 import {createMachine, type Effects} from '../shared/machine';
 import {compareArg} from './compare-logic';
 
@@ -10,8 +10,8 @@ import {compareArg} from './compare-logic';
  * the library, a recording opening, open, being re-analyzed, a Practice take's panel, a reading
  * that could not open, or a comparison. Every input is an event; the URL is one of them
  * (`route`), and every way of opening a recording navigates to `#recordings/<id>`. Each state's
- * effects end when it is left: the audio detaches, editing closes, the followed job's watch and
- * notice go. app.ts draws the page from the state.
+ * effects end when it is left: the audio detaches, editing closes, the followed job's notice and
+ * its subscription to the upload queue go. app.ts draws the page from the state.
  */
 
 type Session = Contracts['Session'];
@@ -124,8 +124,6 @@ export function scopes(state: Reading): string[] {
   }
 }
 
-type Watch = {close(): void} | null;
-
 /** What the reading's effects act on; app.ts passes the real ones and a test passes fakes. */
 export interface ReadingHost {
   /** True when `id` is a Practice take still analyzing or failed, once the page adopted its jobs. */
@@ -149,37 +147,40 @@ export interface ReadingHost {
   settle(): Promise<TranscriptSource | null>;
   runtimeAgreed(): Promise<boolean>;
   rerun(id: string, words?: TranscriptSource): Promise<string>;
-  watchJob(jobId: string, handlers: JobHandlers): Watch;
+  /** The upload queue, which follows every job the page watches on its one event stream. */
+  jobs: Pick<typeof uploadQueue, 'jobs' | 'subscribe' | 'adopt'>;
   notices: {
     follow(name: string, verb?: string): HTMLElement;
-    step(progress: Contracts['JobProgress'] | string): void;
+    step(progress: Pick<Contracts['JobProgress'], 'phase'> | string): void;
     done(node: HTMLElement): void;
-    failed(jobId: string, error: JobWatchError['payload'] | {code: string}): void;
+    failed(jobId: string, error: Pick<ErrorInfo, 'code'> | undefined): void;
     problem(title: string, caption: string): void;
   };
   name(id: string): string;
-  refreshLibrary(): void;
   /** Sets the URL to `#<target>`; `replace` keeps the history entry. The route event follows. */
   navigate(target: string, replace: boolean): void;
 }
 
-// Follows `jobId` to its end under `signal`: its notice shows the steps, and the watch and the
-// notice go when the signal aborts. `done` runs when it finishes; a failure shows the reason in
-// the notice's place, named as the notice named the job, and then dispatches `failed`.
-function follow(host: ReadingHost, jobId: string, node: HTMLElement, {signal, dispatch}: Effects<ReadingEvent>,
+// Follows `jobId`, named `name`, to its end under `signal` through the upload queue, which keeps
+// following it after the signal aborts: its notice shows the queue's steps, and the notice and the
+// subscription go when the signal aborts. `done` runs when it finishes; a failure shows the reason
+// in the notice's place, named as the notice named the job, and then dispatches `failed`.
+function follow(host: ReadingHost, jobId: string, name: string, node: HTMLElement, {signal, dispatch}: Effects<ReadingEvent>,
   done: () => void, failed: ReadingEvent) {
-  const watch = host.watchJob(jobId, {
-    onProgress: progress => { if (!signal.aborted) host.notices.step(progress); },
-    onDone() { if (!signal.aborted) { host.refreshLibrary(); done(); } },
-    onError(info) {
-      if (signal.aborted) return;
-      if (info.transient) { host.notices.step('Connection interrupted. Reconnecting…'); return; }
-      host.refreshLibrary();
-      host.notices.failed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
+  const stop = host.jobs.subscribe(event => {
+    if (event.type === 'changed' || event.id !== jobId) return;
+    const entry = host.jobs.jobs.get(jobId);
+    if (event.type === 'progress' && entry) {
+      // After a lost stream the queue asks the job's status before it follows the job again.
+      host.notices.step(entry.checking ? 'Connection interrupted. Reconnecting…' : {phase: entry.phase ?? 'analyzing'});
+    } else if (event.type === 'done') done();
+    else if (event.type === 'failed') {
+      host.notices.failed(jobId, entry?.code ? {code: entry.code} : undefined);
       dispatch(failed);
-    },
+    }
   });
-  signal.addEventListener('abort', () => { watch?.close(); host.notices.done(node); }, {once: true});
+  signal.addEventListener('abort', () => { stop(); host.notices.done(node); }, {once: true});
+  host.jobs.adopt(jobId, name, {row: false});
 }
 
 // A re-analysis of `id`: with the reading's words (`words` true), or Compare's. `done` opens its result.
@@ -204,7 +205,7 @@ async function rerun(host: ReadingHost, id: string, words: boolean, effects: Eff
   }
   if (signal.aborted) return;
   dispatch({type: 'rerun-started', jobId});
-  follow(host, jobId, node, effects, () => done(jobId), {type: 'rerun-failed'});
+  follow(host, jobId, name, node, effects, () => done(jobId), {type: 'rerun-failed'});
 }
 
 async function opening(host: ReadingHost, id: string, {signal, dispatch}: Effects<ReadingEvent>) {
@@ -259,7 +260,7 @@ export function enter(host: ReadingHost) {
       case 'following': {
         host.view.clear();
         const node = host.notices.follow(state.name);
-        follow(host, state.jobId, node, effects, () => host.navigate('recordings/' + state.jobId, false), {type: 'job-failed'});
+        follow(host, state.jobId, state.name, node, effects, () => host.navigate('recordings/' + state.jobId, false), {type: 'job-failed'});
         return;
       }
       case 'opening':

@@ -1,5 +1,5 @@
-"""Uploading several files at once in Studio (#908), driven through the booted
-shell by ``tests/web_golden/studio_app_upload.mjs``."""
+"""Uploading files in Studio (#908) and the upload queue that follows every job
+(#1406), driven through the booted shell by ``tests/web_golden/studio_app_upload.mjs``."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ CASES = [
     "upload-keeps-open-reading",
     "same-name-files-keep-their-own-rows",
     "second-batch-joins-running-one",
+    "lost-stream-opens-finished-upload",
+    "reanalysis-draws-no-second-row",
+    "queue-reads-the-stream",
 ]
 
 

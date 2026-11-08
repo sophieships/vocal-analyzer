@@ -54,8 +54,8 @@ async function uploadFollowsJobEvents() {
 
   sources[0].emit("error", undefined);
   await drain();
-  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Connection interrupted. Reconnecting…", []]]);
-  assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream");
+  assert.deepStrictEqual(notices(doc), [["progress", "Analyzing take", "Analyzing the recording…", []]]);
+  assert.strictEqual(sources[0].closed, false, "a transient drop keeps the stream and its step");
 
   sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
   await drain();
