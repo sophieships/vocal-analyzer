@@ -221,6 +221,9 @@ def test_realtime_websocket_idle_timeout_releases_session_slot(monkeypatch) -> N
         assert "timed out" in message["error"]["message"]
         _wait_for_active_count(manager, 0)
 
+        # The replacement only proves the slot is free, so its own steps get
+        # a limit no loaded host stalls past.
+        monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
         with client.websocket_connect("/api/v1/realtime/ws") as replacement:
             replacement.send_json({"type": "start", "config": config.to_dict()})
             assert replacement.receive_json()["type"] == "started"

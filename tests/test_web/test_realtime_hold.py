@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from tests.helpers.realtime_idle import set_idle_timeout_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.app import create_app
@@ -198,7 +199,7 @@ def _run_held_session_until_cap_finalizes(
     monkeypatch.setattr(
         analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
     )
-    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", idle_timeout_s)
+    set_idle_timeout_after_first_frame(monkeypatch, idle_timeout_s)
     monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", wall_timeout_s)
 
     fixture = sine_wave(
