@@ -1,5 +1,6 @@
 // The browser build's analysis runtime as the consent flow sees it: a device without the runtime
-// whose download each case finishes or fails by hand, and readers for the consent sheet and the
+// whose download each case finishes or fails by hand and whose runtime a case can remove, as
+// Settings does, and readers for the consent sheet and the
 // download's notices.
 
 /** A device reporting `size` bytes to download until a download finishes. */
@@ -21,6 +22,8 @@ export function absentRuntime(size = 22_400_000) {
         downloads.push({ finish() { installed = true; resolve(); }, fail: reject });
       }),
     },
+    /** Removes the installed runtime, as Settings' Remove does. */
+    remove() { installed = false; },
     /** Reports download progress to every watcher, as the installer does. */
     progress(update) { for (const listener of listeners) listener({ id: "runtime", ...update }); },
   };

@@ -218,11 +218,48 @@ async function wordsAskBeforeRuntimeDownload() {
     [["Hello", "there"]]);
 }
 
+// Removing the runtime in Settings takes the agreement with it: the next upload asks again.
+async function asksAgainAfterRuntimeRemoved() {
+  let uploads = 0;
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: `up${++uploads}` });
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  const runtime = absentRuntime();
+  window.vaTestModules.installDevice(runtime.device);
+
+  chooseFile(window, doc.getElementById("file-input"), "first.wav");
+  await drain();
+  consentButton(doc, "Download and continue").click();
+  await drain();
+  runtime.downloads[0].finish();
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 1, "the agreed upload is saved");
+
+  chooseFile(window, doc.getElementById("file-input"), "second.wav");
+  await drain();
+  assert.strictEqual(readConsent(doc), null, "with the runtime installed the next upload asks nothing");
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2);
+
+  runtime.remove();
+  chooseFile(window, doc.getElementById("file-input"), "third.wav");
+  await drain();
+  assert.strictEqual(readConsent(doc)?.title, "Download the analyzer once?", "after a removal the upload asks again");
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2, "the upload waits for the answer");
+  consentButton(doc, "Not now").click();
+  await drain();
+  assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2, "a declined upload saves nothing");
+  assert.strictEqual(runtime.downloads.length, 1, "nothing downloads without an answer");
+}
+
 const CASES = {
   "runtime-download-asks-first": runtimeDownloadAsksFirst,
   "report-asks-before-runtime-download": reportAsksBeforeRuntimeDownload,
   "compare-asks-before-runtime-download": compareAsksBeforeRuntimeDownload,
   "words-ask-before-runtime-download": wordsAskBeforeRuntimeDownload,
+  "asks-again-after-runtime-removed": asksAgainAfterRuntimeRemoved,
 };
 
 runCase(CASES, process.argv[2]);

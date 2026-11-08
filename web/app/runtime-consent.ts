@@ -9,8 +9,6 @@ import type { InstallProgress } from './packages/installer';
 import { formatByteRange, formatBytes } from './packages/device-logic';
 import { el } from './shared/dom-helpers';
 
-// Set once the runtime downloaded after the user agreed on this page.
-let agreed = false;
 // The runtime size, read once for the questions on screen.
 let size: Promise<number> | null = null;
 // The question on screen, then the download it started, shared by every action that asks meanwhile.
@@ -20,10 +18,11 @@ let pending: Pending | null = null;
 
 /**
  * True when an action may use the analysis runtime without asking and without a download: the
- * native build, the download finished on this page, or the runtime is installed. Reads only local storage.
+ * native build, or the runtime is installed. Reads only local storage, on every call, so a removal
+ * in Settings or in another tab counts.
  */
 export async function runtimeUsableWithoutAsking(): Promise<boolean> {
-  if (!device || agreed) return true;
+  if (!device) return true;
   return (await device()).runtimeInstalled();
 }
 
@@ -35,13 +34,13 @@ export async function runtimeUsableWithoutAsking(): Promise<boolean> {
  * download, resolves false. Only the runtime manifest, which gives the size, is downloaded first.
  */
 export async function confirmRuntimeDownload(place: (notice: HTMLElement) => void): Promise<boolean> {
-  if (!device || agreed) return true;
+  if (!device) return true;
   const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   if (pending) return joined(pending, place);
   const operations = await device();
   size ??= operations.runtimeDownloadSize().finally(() => { size = null; });
   const bytes = await size;
-  if (bytes === 0 || agreed) return true;
+  if (bytes === 0) return true;
   if (pending) return joined(pending, place);
   const question: Pending = { answered: Promise.resolve(false), notice: null, place };
   question.answered = ask(operations, bytes, opener, question).finally(() => { pending = null; });
@@ -57,13 +56,13 @@ function joined(question: Pending, place: (notice: HTMLElement) => void) {
 
 async function ask(operations: DeviceOperations, bytes: number, opener: HTMLElement | null, question: Pending): Promise<boolean> {
   if (!await consentSheet(bytes, opener)) return false;
-  agreed = await download(operations, bytes, node => {
+  const installed = await download(operations, bytes, node => {
     question.notice?.remove();
     question.place(node);
     question.notice = node;
   });
   question.notice?.remove();
-  return agreed;
+  return installed;
 }
 
 // The same sheet on every surface. Resolves true for Download and continue.

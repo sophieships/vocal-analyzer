@@ -90,6 +90,27 @@ export const RUNTIME_CONSENT_CASES = {
     };
   },
 
+  // Removing the runtime in Settings takes the agreement with it: after a take on the downloaded
+  // runtime, the next Start asks again.
+  async runtime_removed_asks_again_at_start() {
+    const ctx = await boot();
+    const doc = ctx.window.document;
+    const runtime = absentRuntime();
+    ctx.M.installDevice(runtime.device);
+    await ctx.click(ctx.ui.transportBtn);
+    await ctx.click(consentButton(doc, "Download and continue"));
+    runtime.downloads[0].finish();
+    await drain();
+    await ctx.takeToRecap({ jobId: "job-1", seconds: 5 });
+    const firstTake = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
+    await ctx.discard();
+    runtime.remove();
+    await ctx.click(ctx.ui.transportBtn);
+    const afterRemove = { sheet: readConsent(doc) !== null, clients: ctx.clients.length };
+    if (afterRemove.sheet) await ctx.click(consentButton(doc, "Not now"));
+    return { firstTake, afterRemove, downloads: runtime.downloads.length };
+  },
+
   // An installed runtime needs no download, so Start begins the take at once.
   async installed_runtime_starts_without_asking() {
     const ctx = await boot();
