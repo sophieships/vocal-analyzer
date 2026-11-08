@@ -1,16 +1,21 @@
 """The last backup restore, recorded so it can be undone (docs/design/redesign/SETTINGS.md).
 
-``last-restore.json`` in the data root lists what the restore added and holds the text that
-``preferences.json`` and ``config.toml`` had before it. It is written with status
-``applying`` before the first change, so a restore that stopped part way is still undone in
-full, and with status ``applied`` after the last change, together with the text the restore
-left in each settings file. Undo puts a settings file back only while it still has that
-text, so a change made after the restore is kept. A new restore replaces the journal; undoing
-removes it.
+``last-restore.json`` in the data root lists what the restore added, and the names it
+replaces (``preferences.<section>`` and ``settings.<name>``) with the preferences document
+and the scalar settings as they were before the restore and as the restore writes them. All
+of it is known from the plan, so the journal is written whole with status ``applying``
+before the first change, and turns ``applied`` after the last. Undo compares each replaced
+name with the value the restore wrote: it puts back one that still has that value and keeps
+one changed since. That holds for an ``applying`` journal too, whatever part of the restore
+ran. A new restore replaces the journal; undoing removes it.
 
 The ``applied`` journal records ``applied_at``. Undo is refused once ``RESTORE_UNDO_WINDOW_S``
 have passed since then, which covers the 8 s undo bar and a slow request; a journal without
 ``applied_at`` was written before the window existed and counts as expired.
+
+A journal without ``version`` comes from an older build and held each settings file's text.
+It is read only to be removed: an ``applied`` one counts as expired, and an ``applying`` one
+is undone by writing each file's text back (``legacy_files``).
 """
 
 from __future__ import annotations
@@ -25,22 +30,13 @@ from vocal_analyzer.storage.atomic import atomic_write_text
 
 JOURNAL_NAME = "last-restore.json"
 JournalStatus = Literal["applying", "applied"]
+JOURNAL_VERSION = 2
 RESTORE_UNDO_WINDOW_S = 60
 
 
 def clock() -> datetime:
     """The time the undo window is measured by; tests replace it."""
     return datetime.now(UTC)
-
-
-@dataclass(frozen=True)
-class FileSnapshot:
-    """A settings file's text before the restore, and once the restore is applied its text
-    after it; ``None`` when the file did not exist."""
-
-    path: str
-    text: str | None
-    after: str | None = None
 
 
 @dataclass(frozen=True)
@@ -51,9 +47,21 @@ class RestoreJournal:
     practice_records: tuple[str, ...]
     #: (name, created_at) of each speaker reference the restore wrote.
     references: tuple[tuple[str, str], ...]
-    files: tuple[FileSnapshot, ...]
+    #: ``preferences.<section>`` and ``settings.<name>`` for each value the restore replaces.
+    replaced: tuple[str, ...]
+    #: The preferences document before the restore and as the restore writes it.
+    preferences_before: dict[str, Any]
+    preferences_after: dict[str, Any]
+    #: Whether ``config.toml`` existed before the restore.
+    config_stored: bool
+    #: Every ``UserConfig`` field before the restore and as the restore writes it.
+    config_before: dict[str, Any]
+    config_after: dict[str, Any]
     #: When the restore turned ``applied``; ``None`` while ``applying``.
     applied_at: str | None = None
+    #: An older build's ``applying`` journal: (path, text before the restore or ``None``) of
+    #: each settings file. Empty for a journal this build wrote.
+    legacy_files: tuple[tuple[str, str | None], ...] = ()
 
     def undo_expired(self, now: datetime) -> bool:
         """Whether an ``applied`` restore is past its undo window at ``now``."""
@@ -66,15 +74,20 @@ class RestoreJournal:
 
     def to_dict(self) -> dict[str, object]:
         return {
+            "version": JOURNAL_VERSION,
             "status": self.status,
             "created_at": self.created_at,
             "applied_at": self.applied_at,
             "jobs": list(self.jobs),
             "practice_records": list(self.practice_records),
             "references": [list(item) for item in self.references],
-            "files": [
-                {"path": item.path, "text": item.text, "after": item.after} for item in self.files
-            ],
+            "replaced": list(self.replaced),
+            "preferences": {"before": self.preferences_before, "after": self.preferences_after},
+            "config": {
+                "stored": self.config_stored,
+                "before": self.config_before,
+                "after": self.config_after,
+            },
         }
 
     @classmethod
@@ -82,17 +95,44 @@ class RestoreJournal:
         status = data["status"]
         if status not in ("applying", "applied"):
             raise ValueError(f"restore journal status {status!r} is unknown")
-        return cls(
-            status=status,
-            created_at=str(data["created_at"]),
-            applied_at=None if data.get("applied_at") is None else str(data["applied_at"]),
-            jobs=tuple(str(item) for item in data["jobs"]),
-            practice_records=tuple(str(item) for item in data["practice_records"]),
-            references=tuple((str(name), str(created)) for name, created in data["references"]),
-            files=tuple(
-                FileSnapshot(str(item["path"]), item["text"], item["after"])
-                for item in data["files"]
+        added: dict[str, Any] = {
+            "status": status,
+            "created_at": str(data["created_at"]),
+            "jobs": tuple(str(item) for item in data["jobs"]),
+            "practice_records": tuple(str(item) for item in data["practice_records"]),
+            "references": tuple(
+                (str(name), str(created)) for name, created in data["references"]
             ),
+        }
+        if "version" not in data:
+            return cls._from_legacy(data, **added)
+        if data["version"] != JOURNAL_VERSION:
+            raise ValueError(f"restore journal version {data['version']!r} is unknown")
+        preferences, config = data["preferences"], data["config"]
+        return cls(
+            **added,
+            applied_at=None if data.get("applied_at") is None else str(data["applied_at"]),
+            replaced=tuple(str(item) for item in data["replaced"]),
+            preferences_before=dict(preferences["before"]),
+            preferences_after=dict(preferences["after"]),
+            config_stored=bool(config["stored"]),
+            config_before=dict(config["before"]),
+            config_after=dict(config["after"]),
+        )
+
+    @classmethod
+    def _from_legacy(cls, data: dict[str, Any], **added: Any) -> RestoreJournal:
+        """An older build's journal; ``applied_at`` is dropped, so an applied one is expired."""
+        files = () if added["status"] == "applied" else data["files"]
+        return cls(
+            **added,
+            replaced=(),
+            preferences_before={},
+            preferences_after={},
+            config_stored=True,
+            config_before={},
+            config_after={},
+            legacy_files=tuple((str(item["path"]), item["text"]) for item in files),
         )
 
 
@@ -100,25 +140,19 @@ def journal_path(data_root: Path) -> Path:
     return data_root / JOURNAL_NAME
 
 
-def snapshot(path: Path) -> FileSnapshot:
-    try:
-        return FileSnapshot(str(path), path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return FileSnapshot(str(path), None)
+def put_back_legacy_files(journal: RestoreJournal) -> None:
+    """Write each settings file of an older build's ``applying`` journal back to its text
+    before the restore, or remove it if it did not exist."""
+    for path, text in journal.legacy_files:
+        if text is None:
+            Path(path).unlink(missing_ok=True)
+        else:
+            atomic_write_text(Path(path), text)
 
 
-def put_back(item: FileSnapshot, *, applied: bool) -> bool:
-    """Write a settings file back to the text it had before the restore, or remove it if it
-    did not exist. After an ``applied`` restore, a file that no longer has the text the
-    restore left was changed since, so it is kept and ``False`` is returned."""
-    path = Path(item.path)
-    if applied and snapshot(path).text != item.after:
-        return False
-    if item.text is None:
-        path.unlink(missing_ok=True)
-    else:
-        atomic_write_text(path, item.text)
-    return True
+def remove_restored_config(path: Path) -> None:
+    """Remove the ``config.toml`` a restore created, once Undo has put every setting back."""
+    path.unlink(missing_ok=True)
 
 
 def write_journal(data_root: Path, journal: RestoreJournal) -> None:

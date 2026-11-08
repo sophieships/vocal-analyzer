@@ -8,15 +8,16 @@ it replaces.
 
 Every row is checked before the first change, so a backup with one bad row changes nothing.
 The change itself is recorded in ``storage/restore_journal.py`` before it starts; if any step
-fails, what was added is removed again and the settings files are put back. Undo does the
-same afterwards, except that it keeps a settings file changed since the restore.
+fails, what was added is removed again and the preferences and settings are put back. Undo
+does the same afterwards, except that it keeps each preference section or setting changed
+since the restore.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, cast
@@ -38,9 +39,8 @@ from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
 from vocal_analyzer.storage.restore_journal import RestoreJournal
 from vocal_analyzer.storage.session_embeddings import SessionEmbedding, save_session_embedding
-from vocal_analyzer.web import preferences as preferences_file
 from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
-from vocal_analyzer.web.backup_config import restored_config
+from vocal_analyzer.web.backup_config import copy_setting, read_setting, restored_config
 from vocal_analyzer.web.practice_record import PracticeRecord
 from vocal_analyzer.web.practice_records import (
     add_restored_practice_records,
@@ -343,10 +343,45 @@ def _apply(plan: RestorePlan, store: JobStore) -> None:
         save_config(plan.config)
 
 
+def _put_back_settings(journal: RestoreJournal) -> list[str]:
+    """Put back each name in ``journal.replaced`` that still has the value the restore
+    wrote, writing each settings file at most once. Returns the names changed since, which
+    are kept."""
+    kept: list[str] = []
+    current_prefs = load_preferences().to_dict()
+    prefs = dict(current_prefs)
+    current_config = load_config()
+    config, values = current_config, asdict(current_config)
+    for name in journal.replaced:
+        kind, key = name.split(".", 1)
+        if kind == "preferences":
+            now = current_prefs.get(key)
+            after, before = journal.preferences_after.get(key), journal.preferences_before.get(key)
+        else:
+            now = read_setting(key, values)
+            after = read_setting(key, journal.config_after)
+            before = read_setting(key, journal.config_before)
+        if now == before:
+            continue
+        if now != after:
+            kept.append(name)
+        elif kind == "preferences":
+            prefs[key] = before
+        else:
+            config = copy_setting(key, journal.config_before, config)
+    if prefs != current_prefs:
+        save_preferences(preferences_from_dict(prefs))
+    if not journal.config_stored and asdict(config) == journal.config_before:
+        restore_journal.remove_restored_config(config_file.get_config_path())
+    elif config != current_config:
+        save_config(config)
+    return kept
+
+
 def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
-    """Remove what ``journal`` says the restore added and put back each settings file that
-    still has the text the restore left. Returns the counts removed and the names of the
-    settings files kept."""
+    """Remove what ``journal`` says the restore added and put back each preference section
+    and setting it replaced that still has the value the restore wrote. Returns the counts
+    removed and the names from ``replaced`` that were kept."""
     removed = dict.fromkeys(("recordings", "practice_records", "speaker_references"), 0)
     for job_id in journal.jobs:
         removed["recordings"] += store.delete(job_id)
@@ -356,12 +391,8 @@ def undo_journal(journal: RestoreJournal, store: JobStore) -> dict[str, Any]:
     for name, created_at in journal.references:
         if (name, created_at) in known:
             removed["speaker_references"] += delete_enrollment(name)
-    applied = journal.status == "applied"
-    kept = [
-        Path(item.path).name
-        for item in journal.files
-        if not restore_journal.put_back(item, applied=applied)
-    ]
+    restore_journal.put_back_legacy_files(journal)
+    kept = _put_back_settings(journal)
     restore_journal.clear_journal(store.root)
     return {"removed": removed, "kept": kept}
 
@@ -376,29 +407,25 @@ def recover_stopped_restore(store: JobStore) -> None:
 def apply_restore(plan: RestorePlan, store: JobStore) -> None:
     """Make the change ``plan`` describes; on any failure, take back what was done. Call
     ``recover_stopped_restore`` before planning."""
+    preferences, config = load_preferences().to_dict(), load_config()
     journal = RestoreJournal(
         status="applying",
         created_at=datetime.now(UTC).isoformat(),
         jobs=tuple(item.job.id for item in plan.recordings),
         practice_records=tuple(record.id for record in plan.practice),
         references=tuple((row["name"], row["created_at"]) for row in plan.references),
-        files=(
-            restore_journal.snapshot(preferences_file.get_preferences_path()),
-            restore_journal.snapshot(config_file.get_config_path()),
-        ),
+        replaced=tuple(plan.replaced),
+        preferences_before=preferences,
+        preferences_after=preferences if plan.preferences is None else plan.preferences.to_dict(),
+        config_stored=config_file.get_config_path().exists(),
+        config_before=asdict(config),
+        config_after=asdict(config if plan.config is None else plan.config),
     )
     restore_journal.write_journal(store.root, journal)
     try:
         _apply(plan, store)
-        after = tuple(
-            replace(item, after=restore_journal.snapshot(Path(item.path)).text)
-            for item in journal.files
-        )
         applied = replace(
-            journal,
-            status="applied",
-            files=after,
-            applied_at=restore_journal.clock().isoformat(),
+            journal, status="applied", applied_at=restore_journal.clock().isoformat()
         )
         restore_journal.write_journal(store.root, applied)
     except BaseException:

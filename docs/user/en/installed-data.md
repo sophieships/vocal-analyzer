@@ -47,7 +47,7 @@ To undo the last restore, which removes what it added and puts your preferences 
 curl -X POST http://127.0.0.1:8642/api/v1/backup/restore/undo
 ```
 
-If you changed your preferences or settings after the restore, undo keeps your change and names the file it kept (`kept`).
+Undo puts back each preference section and setting the restore replaced. One you changed after the restore keeps your change, and undo names it in `kept` as the restore named it in `replaced`, for example `preferences.display` or `settings.formant_mode`.
 
 After 60 seconds the restore is kept: undo answers "This restore is kept and can no longer be undone." and changes nothing.
 
