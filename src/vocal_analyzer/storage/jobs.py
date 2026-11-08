@@ -301,23 +301,7 @@ class JobStore(JobStorage):
         is included; callers handle it specially (delete, not error).
         """
         clauses = [f"status NOT IN ({', '.join('?' * len(_TERMINAL_STATUSES))})"]
-        params: list[Any] = list(_TERMINAL_STATUSES)
-        if kind is not None:
-            clauses.append("kind = ?")
-            params.append(kind)
-        where = " WHERE " + " AND ".join(clauses)
-        rows = (
-            self._connect()
-            .execute(f"SELECT id, status, attempt, updated_at FROM jobs{where}", params)
-            .fetchall()
-        )
-        return [
-            ActiveJobRow(
-                id=row["id"], status=row["status"], attempt=row["attempt"],
-                updated_at=row["updated_at"],
-            )
-            for row in rows
-        ]
+        return self._index_rows(clauses, list(_TERMINAL_STATUSES), kind)
 
     def list_by_status(
         self, status: JobStatus, *, kind: JobKind | None = None
@@ -328,8 +312,12 @@ class JobStore(JobStorage):
         id + updated_at to decide whether an errored job is old enough to
         reclaim. Mirrors :meth:`list_active` (which filters the complement).
         """
-        clauses = ["status = ?"]
-        params: list[Any] = [status]
+        return self._index_rows(["status = ?"], [status], kind)
+
+    def _index_rows(
+        self, clauses: builtins.list[str], params: builtins.list[Any], kind: JobKind | None
+    ) -> builtins.list[ActiveJobRow]:
+        """The index rows that match every clause, and ``kind`` when given; no blob reads."""
         if kind is not None:
             clauses.append("kind = ?")
             params.append(kind)
