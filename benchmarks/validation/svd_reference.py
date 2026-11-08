@@ -11,17 +11,11 @@ import math
 from pathlib import Path
 
 import numpy as np
-import parselmouth
 
-from benchmarks.neural_pitch import Track, nearest_frame_values
 from benchmarks.result_payloads import PitchReferencePayload
 from benchmarks.validation import egg_f0, svd
-from benchmarks.validation.pitch_frame_metrics import (
-    GROSS_PITCH_ERROR_THRESHOLD,
-    pitch_reference_metrics,
-)
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
-from vocal_analyzer.engine.pitch import extract_pitch_frame_track
+from benchmarks.validation.reference_tracks import evaluate_masked_reference
 
 
 def sidecar_path(audio_path: Path) -> Path:
@@ -75,27 +69,13 @@ def copy_sidecars(raw_path: Path, normalized: Path) -> None:
 
 
 def evaluate_reference_pitch(audio_path: Path) -> PitchReferencePayload:
-    """Score the analyzer's pitch track on one WAV against its EGG reference sidecar.
-
-    The analyzer track is read at the reference frame times; ambiguous reference frames
-    are dropped before the frame metrics are computed and counted as masked.
-    """
+    """Score the analyzer's pitch track on one WAV against its EGG reference sidecar."""
     times, reference = read_sidecar(sidecar_path(audio_path))
-    track = extract_pitch_frame_track(
-        parselmouth.Sound(str(audio_path)), time_step=svd.REFERENCE_TIME_STEP_S
+    return evaluate_masked_reference(
+        audio_path,
+        method="egg_f0_frame_metrics_v1",
+        alignment="nearest_analyzer_frame_to_reference_time",
+        time_step_s=svd.REFERENCE_TIME_STEP_S,
+        times_s=times,
+        reference_hz=reference,
     )
-    estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), times)
-    kept = ~np.isnan(reference)
-    if not kept.any():
-        raise ValueError(f"Every reference frame is masked for {audio_path}")
-    metrics = pitch_reference_metrics(list(reference[kept]), estimated[kept])
-    metrics["masked_frames"] = int((~kept).sum())
-    return {
-        "method": "egg_f0_frame_metrics_v1",
-        "time_step_s": svd.REFERENCE_TIME_STEP_S,
-        "gross_pitch_error_threshold": GROSS_PITCH_ERROR_THRESHOLD,
-        "alignment": "nearest_analyzer_frame_to_reference_time",
-        "effective_floor_hz": track.effective_floor_hz,
-        "effective_ceiling_hz": track.effective_ceiling_hz,
-        "metrics": metrics,
-    }
