@@ -3123,6 +3123,7 @@ dev = [
     { name = "pyyaml" },
     { name = "ruff" },
     { name = "schemathesis" },
+    { name = "scipy" },
     { name = "uvicorn" },
     { name = "vulture" },
 ]
@@ -3175,6 +3176,7 @@ dev = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.15.8" },
     { name = "schemathesis", specifier = "==4.32.7" },
+    { name = "scipy", specifier = ">=1.13" },
     { name = "uvicorn", specifier = ">=0.34.0" },
     { name = "vulture", specifier = "==2.16" },
 ]
