@@ -12,10 +12,11 @@ import {studioLibrary} from './studio-library';
  * phone), or null when that is unchanged.
  */
 export function studioPages(dashboard: HTMLElement, library: HTMLElement, isActive: () => boolean) {
+  let shown: 'library' | 'report' | null = null;
   return function setStudioPage(page: 'library' | 'report', sessionId: string | null, open: string | null): boolean | null {
-    if (dashboard.dataset.studioPage === page) return null;
+    if (shown === page) return null;
+    shown = page;
     dashboard.dataset.studioPage = page;
-    studioLibrary.markOpen(page === 'library' ? null : undefined);
     if (!isActive()) {
       forgetLibraryScroll();
       return null;

@@ -75,9 +75,11 @@ A lifecycle is written as an explicit state machine under these rules.
    screen, the URL id and the Re-analyze target are the same id; a take has exactly one terminal outcome; no
    job is deleted while the worker it was handed to is current.
 
-Rules 1–3 are carried on the client by one small runtime, `createMachine({initial, step, same, enter})` in
-`web/app/shared/machine.ts` (#1391). Its API is provisional: the reading controller (#1401) is its first
-large caller and may change it, updating the helper's earlier callers in the same PR (Sophie, 7 Nov 2026).
+Rules 1–3 are carried on the client by one small runtime, `createMachine({initial, step, scopes, enter})` in
+`web/app/shared/machine.ts` (#1391). `scopes(state)` names a state's effect scopes, outermost first, so an
+inner state's effects (a re-analysis) can end while the outer ones (the recording's audio) keep running. The
+reading controller (#1401) replaced the first version's `same(a, b)` with it and updated the access-key
+check and the take machine (#1414) in the same PR, as the first version allowed (Sophie, 7 Nov 2026).
 Rules 5–7 are conventions; rule 8 is how all of them are tested.
 
 **Scope.**
@@ -127,7 +129,7 @@ transition rules to #1259.
 
 Sensitivity: rule 3 holds only if every effect takes the state's signal. An effect that ignores it (a
 `fetch` without `signal`, an event listener added without `{signal}`) brings back the late-result hazard;
-rule 8's generated sequences are what find it. Tradeoff: the `same(a, b)` predicate decides whether a new
+rule 8's generated sequences are what find it. Tradeoff: the `scopes(state)` names decide whether a new
 value re-enters a state; too coarse keeps a stale effect running, too fine restarts a load on every data
 change.
 

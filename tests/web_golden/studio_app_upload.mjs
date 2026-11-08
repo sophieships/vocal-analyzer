@@ -7,7 +7,6 @@ import assert from "node:assert";
 
 import { exitOnUnhandledRejection } from "./app-shell.mjs";
 import { jsonResponse } from "./boot-fetch.mjs";
-import { RESULT } from "./studio_app_fixture.mjs";
 import { FakeServer, TWO, boot, drain, erroredRow, openSessions, runCase } from "./studio_app_harness.mjs";
 
 exitOnUnhandledRejection();
@@ -38,9 +37,6 @@ async function uploadSeveralFiles() {
       return jsonResponse({ job_id: init.body.get("file").name.replace(".wav", "") });
     }
     if (method === "POST" && path === "/api/v1/jobs/b/analyze") return jsonResponse({ job_id: "b" });
-    if (method === "GET" && path === "/api/v1/jobs/solo") {
-      return jsonResponse({ id: "solo", status: "done", filename: "solo.wav", result: RESULT });
-    }
     return undefined;
   });
   const { window, doc, sources } = await boot(server);
@@ -89,7 +85,8 @@ async function uploadSeveralFiles() {
   assert.strictEqual(sources.at(-1).url, "/api/v1/jobs/solo/events");
   sources.at(-1).emit("done", JSON.stringify({ job_id: "solo" }));
   await drain();
-  assert.strictEqual(server.count("GET", "/api/v1/jobs/solo"), 1, "one file opens its report");
+  assert.strictEqual(server.count("GET", "/api/v1/sessions/solo"), 1, "one file opens its report");
+  assert.strictEqual(window.location.hash, "#recordings/solo", "at its own address");
   assert.strictEqual(doc.getElementById("reading-name").textContent, "solo");
 }
 
@@ -114,12 +111,14 @@ async function uploadKeepsOpenReading() {
   const { window, doc } = await boot(server, {}, "recordings/s1");
   await drain();
   assert.deepStrictEqual(openSessions(doc), ["s1"]);
+  const entries = window.history.length;
 
   dropFiles(window, ["a.wav", "b.wav"]);
   await drain();
   assert.strictEqual(server.count("POST", "/api/v1/jobs"), 2);
   assert.deepStrictEqual(jobRowNames(doc), ["a", "b"]);
   assert.strictEqual(window.location.hash, "#recordings/s1", "the reading's address stays");
+  assert.strictEqual(window.history.length, entries, "with no history entry added");
   assert.deepStrictEqual(openSessions(doc), ["s1"], "the reading stays on screen");
 }
 

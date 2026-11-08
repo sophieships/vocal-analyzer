@@ -126,7 +126,6 @@ const model = {
 model.onReanalyze = (id) => { model._reanalyzed = id; };
 Compare.render(model);
 assert.strictEqual(sawError, false, "render produced no console/jsdom error");
-assert.strictEqual(Compare.isActive(), true, "compare reports active after render");
 
 const doc = window.document;
 const section = doc.getElementById("studio-compare");
@@ -216,12 +215,14 @@ assert.strictEqual(made.length, 4, "a new render makes a fresh pair of takes");
 loaded(made[2], 30);
 loaded(made[3], 31);
 
-// involves() answers the delete-half bookkeeping; clear() removes the section.
-assert.strictEqual(Compare.involves("sess-a"), true);
-assert.strictEqual(Compare.involves("sess-zzz"), false);
+// setBusy() disables the Re-analyze while it runs; clear() removes the section.
+const same = () => [...doc.querySelectorAll("#studio-compare button")].find((b) => / the same way$/.test(b.textContent));
+Compare.setBusy(true);
+assert.strictEqual(same().disabled, true, "busy disables Re-analyze … the same way");
+Compare.setBusy(false);
+assert.strictEqual(same().disabled, false);
 Compare.clear();
 assert.strictEqual(doc.getElementById("studio-compare"), null, "clear() removes the section");
-assert.strictEqual(Compare.isActive(), false, "clear() marks inactive");
 
 assert.strictEqual(sawError, false, "no console/jsdom error across the whole run");
 process.stdout.write("OK\n");

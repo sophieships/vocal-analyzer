@@ -8,7 +8,7 @@ import type {FailedJob} from '../job-rows';
 import {displayName} from '../recordings-format';
 import {errorMessage} from '../shared/dom-helpers';
 import {collectSettingsObject} from './realtime-config';
-import {jobProgressText, type studioNotices} from './studio-notices';
+import type {studioNotices} from './studio-notices';
 
 /**
  * How files reach Studio's analyzer: Add recording opens the hidden file input, which takes
@@ -51,11 +51,9 @@ interface IntakeHost {
   shownRoute(): string | null;
   navigate(route: string): void;
   /** Closes the open recording, which an upload replaces. */
-  closeSession(): void;
-  /** Hides the reading and stops following earlier jobs. */
-  clearReading(): void;
-  /** Follows the started job and opens its report when it finishes. */
-  follow(jobId: string): void;
+  close(): void;
+  /** Follows the started job, named `name`, and opens its report when it finishes. */
+  follow(jobId: string, name: string): void;
 }
 
 /**
@@ -103,13 +101,11 @@ export function studioIntake(host: IntakeHost) {
     if (host.shownRoute() !== 'recordings') host.navigate('recordings');
     if (!await runtimeAgreed()) return;
 
-    // An upload replaces the open recording, so the route drops its session first.
-    host.closeSession();
-    host.navigate('recordings');
+    // An upload replaces the open recording.
+    host.close();
 
     const name = displayName({filename: file.name});
     notices.follow(name, 'Saving the recording…', {cancellable: false});
-    host.clearReading();
 
     try {
       const data = await startAnalysisWithinCap(application, file, await collectSettingsObject(), askAboutLength);
@@ -117,8 +113,7 @@ export function studioIntake(host: IntakeHost) {
         notices.done();
         return;
       }
-      notices.follow(name, jobProgressText({phase: 'queued'}), {cancellable: host.cancellable});
-      host.follow(data.job_id);
+      host.follow(data.job_id, name);
     } catch (err) {
       notices.done();
       notices.problem('Couldn\'t save ' + name, errorMessage(err));

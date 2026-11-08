@@ -19,8 +19,6 @@ import {jobStepText} from './studio-notices';
 interface PendingReadingHost {
   /** Shows the panel in the reading's place. */
   show(node: HTMLElement): void;
-  /** Opens the recording's reading, once its analysis has finished, if its panel still shows. */
-  reopen(id: string): void;
   /** Try again on the failed take, the same as its row's; `name` names it when the list does not. */
   retry(id: string, name: string): unknown;
 }
@@ -53,11 +51,14 @@ const measuring = () => el('div', {class: 'va-pending__stats', children: [
 ]});
 
 export function pendingReading(host: PendingReadingHost) {
-  // The panel on screen: the take, its progress notice while it runs, null once another opened
-  // or the person left it.
-  let shown: {id: string; name: string; progress: HTMLElement | null} | null = null;
   // Each adopted take's failure, kept after the server lists it and the queue lets its entry go.
   const failures = new Map<string, Failure>();
+  uploadQueue.subscribe(event => {
+    if (event.type === 'failed' && uploadQueue.isAdopted(event.id)) {
+      const entry = uploadQueue.jobs.get(event.id);
+      failures.set(event.id, {name: entry?.filename ?? event.name, code: entry?.code ?? '', message: entry?.message});
+    }
+  });
 
   function failedNotice(id: string, failure: Failure) {
     return notice({kind: 'error', title: stateLabel('failed') + ' ' + failure.name, caption: failureReason({error: failure.message}),
@@ -76,56 +77,49 @@ export function pendingReading(host: PendingReadingHost) {
     });
   }
 
-  uploadQueue.subscribe(event => {
-    if (event.type === 'failed' && uploadQueue.isAdopted(event.id)) {
-      const entry = uploadQueue.jobs.get(event.id);
-      failures.set(event.id, {name: entry?.filename ?? event.name, code: entry?.code ?? '', message: entry?.message});
-    }
-    if (!shown) return;
-    const {id} = shown;
+  const running = (id: string) => {
     const entry = uploadQueue.jobs.get(id);
-    // Try again re-adopts the take: its panel follows the new run.
-    if (event.type === 'changed' || event.type === 'retried') {
-      if (!shown.progress && entry && entry.status !== 'error') { failures.delete(id); open(id); }
-      return;
-    }
-    if (event.id !== id) return;
-    if (event.type === 'progress' && entry && shown.progress) {
-      setNoticeProgress(shown.progress, entry.fraction ?? 0, jobStepText(entry.phase ?? 'analyzing'));
-    } else if (event.type === 'done') {
-      shown = null;
-      host.reopen(id);
-    } else if (event.type === 'failed') {
-      open(id);
-    }
-  });
+    return entry?.adopted && entry.status !== 'error' ? entry : null;
+  };
 
-  function open(id: string): boolean {
-    const entry = uploadQueue.jobs.get(id);
-    if (entry?.adopted && entry.status !== 'error') {
-      const name = entry.filename;
-      const progress = notice({kind: 'progress', title: 'Analyzing ' + name,
+  // Draws the take's panel: its progress while it runs, else its failure. Returns the progress
+  // notice, or null for a failure.
+  function draw(id: string): HTMLElement | null {
+    const entry = running(id);
+    if (entry) {
+      const progress = notice({kind: 'progress', title: 'Analyzing ' + entry.filename,
         caption: jobStepText(entry.phase ?? 'queued'), fraction: entry.fraction ?? 0});
-      shown = {id, name, progress};
-      render(id, name, progress, [measuring()], STILL_RUNNING);
-      return true;
+      render(id, entry.filename, progress, [measuring()], STILL_RUNNING);
+      return progress;
     }
     const failure = failures.get(id);
-    if (failure && uploadQueue.isAdopted(id)) {
-      shown = {id, name: failure.name, progress: null};
-      render(id, failure.name, failedNotice(id, failure), [], 'From Practice.');
-      return true;
-    }
-    shown = null;
-    return false;
+    if (failure) render(id, failure.name, failedNotice(id, failure), [], 'From Practice.');
+    return null;
   }
 
   return {
-    /** True when `id` is a Practice take still analyzing or failed, whose panel now stands in for its reading. */
-    open,
-    /** The person left the panel: a failure or a retry after this shows in the take's row and in Practice's notice. */
-    leave() { shown = null; },
-    /** The take whose panel shows, or null. */
-    showing(): string | null { return shown?.id ?? null; },
+    /** True when `id` is a Practice take still analyzing or failed, whose panel stands in for its reading. */
+    has: (id: string) => running(id) !== null || (failures.has(id) && uploadQueue.isAdopted(id)),
+    /** Shows `id`'s panel until `signal` aborts; `reopen` runs when its analysis finishes. */
+    show(id: string, signal: AbortSignal, reopen: () => void) {
+      let progress = draw(id);
+      const stop = uploadQueue.subscribe(event => {
+        const entry = uploadQueue.jobs.get(id);
+        // Try again re-adopts the take: its panel follows the new run.
+        if (event.type === 'changed' || event.type === 'retried') {
+          if (!progress && entry && entry.status !== 'error') { failures.delete(id); progress = draw(id); }
+          return;
+        }
+        if (event.id !== id) return;
+        if (event.type === 'progress' && entry && progress) {
+          setNoticeProgress(progress, entry.fraction ?? 0, jobStepText(entry.phase ?? 'analyzing'));
+        } else if (event.type === 'done') {
+          reopen();
+        } else if (event.type === 'failed') {
+          progress = draw(id);
+        }
+      });
+      signal.addEventListener('abort', stop, {once: true});
+    },
   };
 }

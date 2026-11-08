@@ -151,19 +151,24 @@ export function createPlayback(hosts: PlaybackHosts) {
     transport.setAudio(false);
     transcript.setPlaying(false);
   }
-  /** Loads the recording's audio in place of the one before. A load that fails leaves nothing attached. */
-  async function attach(next: AudioArtifact) {
+  /**
+   * Loads the recording's audio in place of the one before, until `signal` aborts. A load that
+   * fails leaves nothing attached; one that another attach replaced attaches nothing.
+   */
+  async function attach(next: AudioArtifact, signal: AbortSignal) {
     audio.pause();
     loop.off();
     transcript.setPlaying(false);
     artifact?.release();
     artifact = next;
+    signal.addEventListener('abort', () => { if (artifact === next) detach(); }, {once: true});
     try {
       await audio.load(next.url);
     } catch (err) {
-      detach();
+      if (artifact === next) detach();
       throw err;
     }
+    if (artifact !== next) return;
     transport.setAudio(true);
     // The duration is known only now; the transport's total read 0:00 until the first seek.
     syncTime();

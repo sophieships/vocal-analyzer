@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import fc from 'fast-check';
+import type { Contracts } from '../../web/app/application/contracts';
+import type { JobHandlers } from '../../web/app/job-events';
+import type { ReadingHost } from '../../web/app/studio/reading-machine';
+
+const { JSDOM } = createRequire(resolve(import.meta.dirname, '../web_golden/package.json'))('jsdom');
+const { window } = new JSDOM('<body></body>', { url: 'http://localhost/' });
+Object.assign(globalThis, { window, document: window.document });
+
+type Session = Contracts['Session'];
+const IDS = ['a', 'b', 'c'] as const;
+
+// What the person and the server do, in any order: open a recording, compare two, go back to
+// the library or another page, press Re-analyze, delete, start an upload, and answer any request
+// the reading is waiting on.
+type Op =
+  | { type: 'open'; id: string }
+  | { type: 'compare'; a: string; b: string }
+  | { type: 'library' }
+  | { type: 'away' }
+  | { type: 'reanalyze'; id: string }
+  | { type: 'delete'; id: string }
+  | { type: 'upload' }
+  | { type: 'answer'; pick: number; ok: boolean };
+
+const id = fc.constantFrom(...IDS);
+const op: fc.Arbitrary<Op> = fc.oneof(
+  fc.record({ type: fc.constant('open' as const), id }),
+  fc.record({ type: fc.constant('compare' as const), a: id, b: id }).filter(pair => pair.a !== pair.b),
+  fc.record({ type: fc.constant('library' as const) }),
+  fc.record({ type: fc.constant('away' as const) }),
+  fc.record({ type: fc.constant('reanalyze' as const), id }),
+  fc.record({ type: fc.constant('delete' as const), id }),
+  fc.record({ type: fc.constant('upload' as const) }),
+  { arbitrary: fc.record({ type: fc.constant('answer' as const), pick: fc.nat(), ok: fc.boolean() }), weight: 4 },
+);
+
+const flush = () => new Promise(done => setTimeout(done, 0));
+
+// The page around the machine: the URL, the audio attached, the reading drawn, the notices, the
+// requests in flight. Each request waits until the sequence answers it.
+function page() {
+  const waiting: { label: string; settle(ok: boolean): void }[] = [];
+  function request<T>(label: string, value: () => T): Promise<T> {
+    return new Promise((ok, fail) => waiting.push({ label, settle: good => good ? ok(value()) : fail(new Error(label + ' failed')) }));
+  }
+  const world = {
+    url: 'recordings',
+    route: null as ((target: string) => void) | null,
+    attached: new Set<string>(),
+    drawn: null as string | null,
+    rerunNotices: new Set<HTMLElement>(),
+    followNotices: new Set<HTMLElement>(),
+    // Every job watched, closed or not: a duplicate `done` or `error` can arrive after the close.
+    watches: [] as JobHandlers[],
+    // What the reading shows when Re-analyze sends: the URL's recording, or a compared one.
+    shows: (_sid: string) => true,
+    reruns: [] as string[],
+    // Re-analysis requests since the reading last had none running.
+    started: 0,
+    waiting,
+  };
+  const session = (sid: string) => ({ id: sid, filename: sid + '.wav', has_audio: true, result: {} } as unknown as Session);
+  const host: ReadingHost = {
+    pending: () => request('pending', () => false),
+    agreed: () => Promise.resolve(true),
+    getSession: sid => request('session ' + sid, () => session(sid)),
+    sessionAudio: sid => request('audio ' + sid, () => ({ url: sid, release() {} } as never)),
+    view: {
+      skeleton: () => { world.drawn = null; },
+      clear: () => { world.drawn = null; },
+      async render(sid, _session, signal) {
+        world.drawn = sid;
+        signal.addEventListener('abort', () => { if (world.drawn === sid) world.drawn = null; });
+      },
+      async attach(artifact, signal) {
+        const sid = (artifact as unknown as { url: string }).url;
+        world.attached.add(sid);
+        signal.addEventListener('abort', () => world.attached.delete(sid));
+      },
+      unopened: () => { world.drawn = null; },
+      unanalyzed: () => { world.drawn = null; },
+      pending: () => { world.drawn = null; },
+      compare: () => { world.drawn = null; },
+    },
+    settle: () => Promise.resolve(undefined as never),
+    runtimeAgreed: () => Promise.resolve(true),
+    rerun: sid => (assert.ok(world.shows(sid), `re-analyzes ${sid} at #${world.url}`), world.started += 1, request('rerun ' + sid, () => { world.reruns.push(sid); return 'n-' + sid + world.reruns.length; })),
+    watchJob(_jobId, handlers) {
+      world.watches.push(handlers);
+      return { close() {} };
+    },
+    notices: {
+      follow(name, verb) {
+        const node = window.document.createElement('div');
+        (verb === 'Re-analyzing' ? world.rerunNotices : world.followNotices).add(node);
+        return node;
+      },
+      step() {},
+      done(node) { world.rerunNotices.delete(node); world.followNotices.delete(node); },
+      failed() {},
+      problem() {},
+    },
+    name: sid => sid,
+    refreshLibrary() {},
+    navigate(target) { world.url = target; world.route?.(target); },
+  };
+  return { world, host };
+}
+
+test('after any sequence, the reading, its URL, its audio and its re-analysis agree', async () => {
+  const { readingMachine } = await import('../../web/app/studio/reading-machine');
+  await fc.assert(fc.asyncProperty(fc.array(op, { maxLength: 25 }), async ops => {
+    const { world, host } = page();
+    const machine = readingMachine(host);
+    world.route = target => {
+      const [, sid = null, , vs = null] = target.split('/');
+      machine.dispatch({ type: 'route', id: sid, vs });
+    };
+    world.shows = sid => world.url === 'recordings/' + sid || world.url.split('/vs/').some(part => part.endsWith('/' + sid) || part === sid);
+    machine.subscribe(state => {
+      if (state.kind !== 'reanalyzing' && !(state.kind === 'comparing' && state.rerun)) world.started = 0;
+    });
+    let upload = 0;
+    for (const step of ops) {
+      if (step.type === 'open') host.navigate('recordings/' + step.id, false);
+      else if (step.type === 'compare') host.navigate(`recordings/${step.a}/vs/${step.b}`, false);
+      else if (step.type === 'library') host.navigate('recordings', false);
+      else if (step.type === 'away') { world.url = 'progress'; machine.dispatch({ type: 'away' }); }
+      else if (step.type === 'reanalyze') machine.dispatch({ type: 'reanalyze', id: step.id });
+      else if (step.type === 'delete') machine.dispatch({ type: 'deleted', id: step.id });
+      else if (step.type === 'upload') {
+        machine.dispatch({ type: 'close' });
+        machine.dispatch({ type: 'follow', jobId: 'up' + ++upload, name: 'take' });
+      }
+      else {
+        // Answer a request in flight, or finish a followed job.
+        const jobs = world.watches;
+        const pool = world.waiting.length + jobs.length;
+        if (!pool) continue;
+        const pick = step.pick % pool;
+        if (pick < world.waiting.length) world.waiting.splice(pick, 1)[0].settle(step.ok);
+        else {
+          const handlers = jobs[pick - world.waiting.length];
+          if (step.ok) handlers.onDone({} as never);
+          else handlers.onError({ transient: false, exhausted: false, message: 'failed', payload: { code: 'ANALYSIS_FAILED' } } as never);
+        }
+      }
+      await flush();
+
+      const state = machine.get();
+      const shown = 'id' in state ? state.id : null;
+      // The recording on screen is the one the URL names, and Re-analyze acts on it.
+      if (shown !== null && world.url !== 'progress') assert.equal(world.url, 'recordings/' + shown, `${state.kind} ${shown} at #${world.url}`);
+      if (state.kind === 'library' || state.kind === 'following') assert.ok(world.url === 'recordings' || world.url === 'progress', `library at #${world.url}`);
+      // Audio is attached only to the open recording.
+      const playing = state.kind === 'open' || state.kind === 'reanalyzing' ? [state.id].filter(sid => world.attached.has(sid)) : [];
+      assert.deepEqual([...world.attached], playing, `audio ${[...world.attached]} in ${state.kind}`);
+      // The reading drawn is the open recording's, or none.
+      if (world.drawn !== null) assert.equal(world.drawn, shown);
+      // A Re-analyzing notice shows only while that re-analysis is followed, one at a time.
+      const following = state.kind === 'reanalyzing' || (state.kind === 'comparing' && state.rerun !== null);
+      assert.ok(world.rerunNotices.size <= (following ? 1 : 0), `${world.rerunNotices.size} Re-analyzing notices in ${state.kind}`);
+      // Pressing Re-analyze again while one runs starts no second one.
+      assert.ok(world.started <= 1, `${world.started} re-analyses started at once`);
+      // Only the followed upload's notice shows.
+      assert.ok(world.followNotices.size <= (state.kind === 'following' ? 1 : 0), `${world.followNotices.size} upload notices in ${state.kind}`);
+    }
+  }), { numRuns: 400 });
+});

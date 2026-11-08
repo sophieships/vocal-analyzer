@@ -159,10 +159,9 @@ export function clear() {
   state = null;
 }
 
-export function isActive() { return !!state; }
-
-export function involves(sessionId: string) {
-  return !!state && (state.model.a.id === sessionId || state.model.b.id === sessionId);
+/** Disables "Re-analyze … the same way" while that re-analysis runs. */
+export function setBusy(busy: boolean) {
+  for (const node of host?.querySelectorAll<HTMLButtonElement>('.va-compare__method button') ?? []) node.disabled = busy;
 }
 
 /** The take's date, or its name when both takes fall on one day. */
@@ -299,4 +298,4 @@ export function render(model: CompareModel) {
   return host;
 }
 
-export const compare = {render, clear, isActive, involves};
+export const compare = {render, clear, setBusy};

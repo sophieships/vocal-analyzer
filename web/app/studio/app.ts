@@ -9,9 +9,9 @@ import {studioPages} from './studio-page';
 import {shell} from '../shell';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
-import {jobEvents, type JobHandlers} from '../job-events';
+import {jobEvents} from '../job-events';
 import {registerPackageWorker} from '../packages/register';
-import {el, errorMessage} from '../shared/dom-helpers';
+import {errorMessage} from '../shared/dom-helpers';
 import {application, device} from '../application/bootstrap';
 import {applicationMode} from '../application/mode';
 import {collectSettingsObject, getRealtimeConfig} from './realtime-config';
@@ -21,7 +21,7 @@ import {createReportStandIn} from './report-stand-in';
 import {compareFlow} from './compare-flow';
 import {ROUTES, parseRoute} from './routes';
 import {studioIntake} from './file-intake';
-import type {AnalysisReport, Contracts} from '../application/contracts';
+import type {AnalysisReport} from '../application/contracts';
 import {pendingDeletes} from '../pending-deletes';
 import {createSessionDeletes} from './session-deletes';
 import {erroredRetry} from './errored-retry';
@@ -30,17 +30,16 @@ import {showLegacyGoalNotice} from '../goal-notice';
 import {transcriptEdits} from './transcript-edits';
 import * as bands from './presented-for';
 import {runtimeUsableWithoutAsking} from '../runtime-consent';
-import type {TranscriptSource} from '../application/operations';
+import {openId, readingMachine, shows, type Reading, type ReadingEvent} from './reading-machine';
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
   if (!found) throw new Error(`Missing application element: ${id}`);
   return found as T;
 }
-let studioLoadGeneration = 0;
 /**
  * Main application — wires upload, analysis, audio playback, timeline,
- * and summary together.
+ * and summary together. What Recordings shows is reading-machine.ts's state; this file draws it.
  */
 
 
@@ -49,9 +48,10 @@ const notices = studioNotices(noticeSlot, {
   retry: (jobId, name) => { void retryErroredJob(jobId, name); },
   remove: (jobId, name) => deletes.deferred(jobId, {errored: true, name}),
   async cancel() {
-    if (!currentJobId) return;
+    const jobId = followedJob(reading.get());
+    if (!jobId) return;
     notices.setCancelBusy(true);
-    try {await application.cancelJob(currentJobId);}
+    try {await application.cancelJob(jobId);}
     catch (error) {notices.problem('Couldn\'t cancel the analysis', errorMessage(error));}
     finally {notices.setCancelBusy(false);}
   },
@@ -66,17 +66,19 @@ if (device) {
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
-const studioPage = studioPages(dashboard, element('studio-library'), isAnalyzerActive);
+const onRecordings = () => parseRoute().route === 'recordings';
+const studioPage = studioPages(dashboard, element('studio-library'), onRecordings);
 
 const playback = createPlayback({
   player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
-  problem: (title, detail) => notices.problem(title, detail), isActive: isAnalyzerActive,
+  problem: (title, detail) => notices.problem(title, detail),
+  // Space and the arrows act on the open reading while Recordings shows.
+  isActive: () => onRecordings() && ['open', 'reanalyzing'].includes(reading.get().kind),
 });
-const {audio, transport} = playback;
 // The browser build asks for the analyzer's download at the first edit; its notices go where the reading's do.
 const edits = transcriptEdits({rows: playback.transcript, runtimeAgreed: () => runtimeAgreed(), problem: notices.problem,
   put: (id, words) => application.putSessionTranscript(id, words, runtimeUsableWithoutAsking),
-  reanalyze: () => void reanalyzeOpen(),
+  reanalyze: reanalyzeOpen,
 });
 playback.transcript.editing.onRerun(shown => studio.hideReanalyze(shown));
 window.addEventListener('pagehide', event => {
@@ -87,132 +89,31 @@ window.addEventListener('pagehide', event => {
   }
 });
 
-let currentJobId: string | null = null;
-let currentSessionId: string | null = null;
-let loadedResultId: string | null = null;
-let eventGeneration = 0;
-
 // The open recording's name, for the notices about it.
 let shownName = 'the recording';
 // Set when the library opened the reading on a phone: the header's Back takes the focus after the render.
 let focusBackAfterRender = false;
 
-async function loadSession(sessionId: string) {
-  const loadToken = ++studioLoadGeneration;
-  await studioLibrary.activeJobs;
-  if (loadToken !== studioLoadGeneration) return;
-  if (pending.open(sessionId)) return;
-  if (!await reportStandIn.runtimeAgreed(loadToken, () => loadSession(sessionId), sessionId)) return;
-  let data;
-  const presented = bands.presentedNow();
-  const name = studioLibrary.labelOf(sessionId) || 'this recording';
-  const unopened = (err: unknown) => reportStandIn.show(notices.unopened(err, name, () => loadSession(sessionId), closeSession));
-  if (mainContent.classList.contains('hidden')) reportStandIn.show(readingSkeleton(name));
-  try {
-    data = await application.getSession(sessionId);
-  } catch (err) {
-    if (loadToken === studioLoadGeneration) unopened(err);
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) return; // superseded
+const nameOf = (id: string) => studioLibrary.labelOf(id) || 'this recording';
 
-  currentSessionId = sessionId;
-  bands.noteOpened(presented);
-  showRecording(data);
-  const result = data.result;
-  if (!result) {
-    edits.leave(); // a row left open in the reading before is saved to its recording
-    hideResults();
-    playback.detach();
-    reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deletes.deferred(sessionId, {name})));
-    return;
-  }
-  edits.open(sessionId, data.edited_transcript);
-  reportStandIn.show(null);
-  currentJobId = sessionId;
-  eventGeneration += 1;
-  notices.done();
-  await renderResultPayload(result);
-  if (loadToken !== studioLoadGeneration) return;
-  loadedResultId = sessionId;
-  studio.setReanalyze(true);
-
-  if (data.has_audio === false) {
-    playback.detach();
-    studio.setReanalyze(false);
-    return;
-  }
-  try {
-    const artifact = await application.sessionAudio(sessionId);
-    if (loadToken !== studioLoadGeneration) {
-      artifact.release();
-      return;
-    }
-    await playback.attach(artifact);
-  } catch (err) {
-    notices.problem('Couldn\'t load the audio', errorMessage(err));
-  }
+// The job whose notice Cancel stops: a followed upload or retry, or a re-analysis.
+function followedJob(state: Reading) {
+  if (state.kind === 'following') return state.jobId;
+  if (state.kind === 'reanalyzing') return state.jobId;
+  return state.kind === 'comparing' ? state.rerun?.jobId ?? null : null;
 }
 
-async function reanalyzeOpen() {
-  const sourceId = loadedResultId;
-  const words = sourceId && await edits.settle();
-  if (sourceId && words) void rerunSession(sourceId, undefined, words);
+const dispatch = (event: ReadingEvent) => reading.dispatch(event);
+// An upload, a retry or an older entry's Re-analyze replaces the open reading: the library
+// follows the job and opens its recording when it finishes.
+function follow(jobId: string, name: string) {
+  dispatch({type: 'close'});
+  dispatch({type: 'follow', jobId, name});
 }
 
-// `then` replaces opening the finished result (Compare opens the pair again).
-async function rerunSession(sessionId: string, then?: (jobId: string) => void, transcriptSource?: TranscriptSource) {
-  if (!await runtimeAgreed()) return;
-  const name = studioLibrary.labelOf(sessionId) || shownName;
-  // The reading, or the compare, stays on screen and playable while it is analyzed again.
-  notices.follow(name, jobProgressText({phase: 'queued'}), {verb: 'Re-analyzing', cancellable});
-  studio.setReanalyze(false);
-  eventGeneration += 1;
-
-  try {
-    const data = await application.rerunSession(sessionId, await collectSettingsObject(), transcriptSource);
-
-    currentJobId = data.job_id;
-    currentSessionId = null;
-    subscribeToJob(data.job_id, { generation: eventGeneration }, then ?? openRerun);
-  } catch (err) {
-    notices.done();
-    notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
-    studio.setReanalyze(true);
-  }
-}
-
-// Opens a recording in place of the URL's, with no new history entry.
-function openInPlace(sessionId: string) {
-  window.history.replaceState(null, '', '#recordings/' + sessionId);
-  applyRoute('recordings', sessionId); // replaceState fires no hashchange
-}
-
-// A finished re-analysis is a new recording that replaces the one it ran on (#1267). A person
-// who left Recordings meanwhile finds its row there.
-function openRerun(jobId: string) {
-  if (shownRoute !== 'recordings') return;
-  openInPlace(jobId);
-  studioLibrary.markOpen();
-}
-
-function closeSession() {
-  edits.leave();
-  pending.leave();
-  const openId = currentSessionId;
-  shownArg = null;
-  studioLoadGeneration += 1;
-  eventGeneration += 1;
-  currentJobId = null;
-  currentSessionId = null;
-  playback.detach();
-  notices.done();
-  notices.clearReading();
-  hideResults();
-  showLibraryPage(true, openId);
-  if (window.location.hash.replace(/^#/, '').indexOf('recordings/') === 0) {
-    window.history.replaceState(null, '', '#recordings');
-  }
+function reanalyzeOpen() {
+  const id = openId(reading.get());
+  if (id) dispatch({type: 'reanalyze', id});
 }
 
 if (studioLibrary) {
@@ -221,9 +122,9 @@ if (studioLibrary) {
       leaveLibrary(sessionId);
       openSession(sessionId);
     },
-    onOpenLatest: openInPlace,
+    onOpenLatest: id => navigate('recordings/' + id, true),
     onDelete: (sessionIds) => void deletes.now(sessionIds),
-    onReanalyze: (sessionId) => void rerunSession(sessionId),
+    onReanalyze: (sessionId) => void rerunRow(sessionId),
     onRetry: (jobId) => retryErroredJob(jobId),
     onRetryBatch: (jobs) => intake.tryAgain(jobs),
     onCompare: (aId, bId) => {
@@ -238,89 +139,108 @@ if (studioLibrary) {
   });
 }
 
+// A row's Re-analyze, on an entry an older version saved: its new analysis opens when it finishes.
+async function rerunRow(sessionId: string) {
+  if (!await runtimeAgreed()) return;
+  const name = studioLibrary.labelOf(sessionId) || shownName;
+  try {
+    const data = await application.rerunSession(sessionId, await collectSettingsObject());
+    follow(data.job_id, name);
+  } catch (err) {
+    notices.problem('Couldn\'t re-analyze ' + name, errorMessage(err));
+  }
+}
 
 const intake = studioIntake({
   parts: {button: element('upload-btn'), input: element<HTMLInputElement>('file-input'), overlay: element('drop-overlay')},
-  notices, noticeSlot, cancellable, shownRoute: () => shownRoute, navigate, closeSession,
-  clearReading() { hideResults(); eventGeneration += 1; },
-  follow(jobId) { currentJobId = jobId; subscribeToJob(jobId, {generation: eventGeneration}); },
+  notices, noticeSlot, cancellable, shownRoute: () => parseRoute().route, navigate,
+  close: () => dispatch({type: 'close'}),
+  follow,
 });
 const {runtimeAgreed, open: triggerUpload} = intake;
-const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable,
-  follow(jobId) {
-    eventGeneration += 1;
-    currentJobId = jobId;
-    currentSessionId = null;
-    subscribeToJob(jobId, {generation: eventGeneration});
-  },
-});
+const retryErroredJob = erroredRetry({notices, library: studioLibrary, runtimeAgreed, cancellable, follow});
 
-const isCurrentLoad = (loadToken: number) => loadToken === studioLoadGeneration;
-const reportStandIn = createReportStandIn({pane: dashboardMain, showReport: () => setStudioPage('report'), runtimeAgreed,
-  current: isCurrentLoad,
+const reportStandIn = createReportStandIn({pane: dashboardMain, runtimeAgreed,
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
-const pending = pendingReading({show(node) { hideResults(); currentSessionId = null; reportStandIn.show(node); },
-  reopen(id) { if (shownRoute === 'recordings' && shownArg === id) void loadSession(id); }, retry: retryErroredJob});
-const comparison = compareFlow({notices, reportStandIn, current: isCurrentLoad,
-  newLoad: () => studioLoadGeneration += 1,
-  leaveReading() { currentJobId = null; currentSessionId = null; audio.pause(); hideResults(); },
-  showLibrary() { hideResults(); showLibraryPage(true); },
-  close() {
-    window.history.replaceState(null, '', '#recordings');
-    applyRoute('recordings', null); // replaceState fires no hashchange
-    studioLibrary.leaveCompare();
-  },
-  rerun: (sessionId, then) => void rerunSession(sessionId, then),
-});
+const pending = pendingReading({show: node => reportStandIn.show(node), retry: retryErroredJob});
+const comparison = compareFlow({notices, reportStandIn, close: closeComparison});
 const deletes = createSessionDeletes({
-  application, forgetTake, pendingDeletes, library: studioLibrary, notices, closeSession, openSession,
-  isOpen: (sessionId) => currentSessionId === sessionId,
-  compareInvolves: (sessionId) => compare.involves(sessionId), exitCompare: () => comparison.exit(),
+  application, forgetTake, pendingDeletes, library: studioLibrary, notices, openSession,
+  isOpen: id => shows(reading.get(), id),
+  deleted: id => dispatch({type: 'deleted', id}),
 });
 
-function isEventCurrent(jobId: string, eventState: {generation: number}) {
-  return currentJobId === jobId && eventState.generation === eventGeneration;
-}
-
-function stopJobEvents() {
-  currentJobId = null;
-  studio.setReanalyze(loadedResultId !== null);
-}
-
-function subscribeToJob(jobId: string, eventState: {generation: number}, then: (jobId: string) => unknown = loadResults) {
-  if (!isEventCurrent(jobId, eventState)) return;
-  const handlers: JobHandlers = {
-    onProgress(data) {
-      if (!isEventCurrent(jobId, eventState)) {
-        watcher?.close();
-        return;
-      }
-      notices.step(data);
+const reading = readingMachine({
+  async pending(id) { await studioLibrary.activeJobs; return pending.has(id); },
+  agreed: (id, signal, again) => reportStandIn.runtimeAgreed(signal, again, id),
+  async getSession(id) {
+    const presented = bands.presentedNow();
+    const session = await application.getSession(id);
+    bands.noteOpened(presented);
+    return session;
+  },
+  sessionAudio: id => application.sessionAudio(id),
+  view: {
+    skeleton: id => { hideResults(); reportStandIn.show(readingSkeleton(nameOf(id))); },
+    clear: () => { hideResults(); reportStandIn.show(null); },
+    async render(id, session, signal) {
+      edits.open(id, session.edited_transcript);
+      signal.addEventListener('abort', () => { edits.leave(); playback.detach(); notices.clearReading(); }, {once: true});
+      reportStandIn.show(null);
+      showRecording(session);
+      // Presents the reading again when the goal or the bands change while it is open.
+      bands.presentIfChanged(() => { if (!signal.aborted) dispatch({type: 'reload'}); });
+      await renderResultPayload(session.result!);
     },
-    onDone: async () => {
-      watcher?.close();
-      studioLibrary.refresh();
-      if (!isEventCurrent(jobId, eventState)) return;
-      stopJobEvents();
-      notices.done();
-      await then(jobId);
+    attach: (artifact, signal) => playback.attach(artifact, signal),
+    unopened(id, error, again, close) {
+      hideResults();
+      reportStandIn.show(notices.unopened(error, nameOf(id), again, close));
     },
-    onError(info) {
-      if (info.transient) {
-        if (isEventCurrent(jobId, eventState)) notices.step('Connection interrupted. Reconnecting…');
-        return;
-      }
-      watcher?.close();
-      studioLibrary.refresh();
-      if (!isEventCurrent(jobId, eventState)) return;
-      stopJobEvents();
-      notices.failed(jobId, info.exhausted ? {code: 'CONNECTION_LOST'} : info.payload);
+    unanalyzed(id, session, signal) {
+      hideResults();
+      showRecording(session);
+      signal.addEventListener('abort', () => notices.clearReading(), {once: true});
+      reportStandIn.show(notices.unanalyzed(session.has_audio !== false, () => deletes.deferred(id, {name: nameOf(id)})));
     },
-  };
-  const watcher = jobEvents.watchJob(jobId, handlers);
-}
+    pending(id, signal, reopen) {
+      hideResults();
+      pending.show(id, signal, reopen);
+    },
+    compare(a, b, signal, events) {
+      hideResults();
+      void comparison.open(a, b, signal, events);
+    },
+  },
+  settle: () => edits.settle(),
+  runtimeAgreed: () => runtimeAgreed(),
+  rerun: async (id, words) => (await application.rerunSession(id, await collectSettingsObject(), words)).job_id,
+  watchJob: (jobId, handlers) => jobEvents.watchJob(jobId, handlers),
+  notices: {
+    follow: (name, verb) => notices.follow(name, jobProgressText({phase: 'queued'}), {verb, cancellable}),
+    step: progress => notices.step(progress),
+    done: node => notices.done(node),
+    failed: (jobId, error) => notices.failed(jobId, error),
+    problem: (title, caption) => notices.problem(title, caption),
+  },
+  name: id => studioLibrary.labelOf(id) || shownName,
+  refreshLibrary: () => void studioLibrary.refresh(),
+  navigate,
+});
 
+// The page follows the state: the library or the reading page, the open row marked, Re-analyze
+// enabled once the open recording's audio is ready. The view effects above hide the reading in
+// every state that does not draw it.
+let lastOpen: string | null = null;
+reading.subscribe(state => {
+  const library = state.kind === 'library' || state.kind === 'following';
+  setStudioPage(library ? 'library' : 'report', library ? lastOpen : null);
+  lastOpen = openId(state);
+  studioLibrary.markOpen(library ? null : lastOpen);
+  studio.setReanalyze(state.kind === 'open' && state.audio === 'ready');
+  compare.setBusy(state.kind === 'comparing' && state.rerun !== null);
+});
 
 function setSummaryFallbackState(message: string) {
   const bays = element<HTMLElement>('studio-bays');
@@ -335,7 +255,6 @@ function setSummaryFallbackState(message: string) {
 
 export async function renderResultPayload(result: AnalysisReport) {
   mainContent.classList.remove('hidden');
-  showLibraryPage(false);
   await new Promise((resolve) => requestAnimationFrame(resolve));
 
   const renderWarnings: string[] = [];
@@ -365,54 +284,10 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
   studio.setRecording(recording);
 }
 
-// A recording or a comparison opened since the upload started stays: the upload opens nothing.
-async function loadResults(jobId: string) {
-  if (shownArg !== null) return;
-  const loadToken = ++studioLoadGeneration;
-  let data;
-  try {
-    data = await application.getJob(jobId);
-    if (!data.result) throw new Error('Analysis is not complete yet.');
-  } catch (err) {
-    if (loadToken !== studioLoadGeneration) return;
-    transport.setPlaying(false);
-    notices.problem('Couldn\'t open the result', errorMessage(err));
-    return;
-  }
-  if (loadToken !== studioLoadGeneration) return;
-  edits.open(jobId, null);
-  showRecording(data);
-  await renderResultPayload(data.result);
-  if (loadToken !== studioLoadGeneration) return;
-  loadedResultId = jobId;
-  studio.setReanalyze(true);
-  try {
-    const artifact = await application.jobAudio(jobId);
-    if (loadToken !== studioLoadGeneration) return artifact.release();
-    await playback.attach(artifact);
-  } catch (err) {
-    notices.problem('Couldn\'t load the audio', errorMessage(err));
-  }
-}
-
-
-const analyzerView = element<HTMLElement>('analyzer-view');
-
-function currentRoute() {
-  return parseRoute().route;
-}
-
 // The route applyRoute last showed; null until the boot route is applied.
 let shownRoute: string | null = null;
-// The argument of the Studio route last shown: the open session, or the compare pair.
-let shownArg: string | null = null;
 
 function applyRoute(route: string, arg: string | null = null) {
-  // #studio is the library and never shows a reading on its own (#900): arriving there closes
-  // the reading an argument opened (Back) or one left open when another surface was shown.
-  const leavingReport = route === 'recordings' && !arg
-    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null || pending.showing() !== null);
-  shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
   // Settings, a Practice save) appear without a page reload.
@@ -425,39 +300,40 @@ function applyRoute(route: string, arg: string | null = null) {
     const view = document.getElementById(ROUTES[name]);
     if (view) view.classList.toggle('hidden', name !== route);
   });
-  if (route === 'recordings' && arg) {
-    const cmp = compareLogic.parseCompareArg(arg);
-    if (cmp) {
-      void comparison.open(cmp.aId, cmp.bId);
-    } else {
-      comparison.exit();
-      if (arg !== currentSessionId) {
-        loadSession(arg);
-      } else {
-        studioLoadGeneration += 1;
-        bands.presentIfChanged(() => { if (shownArg === arg) loadSession(arg); });
-      }
-    }
+  if (route === 'recordings') {
+    // #recordings is the library and never shows a reading on its own (#900).
+    const pair = compareLogic.parseCompareArg(arg);
+    dispatch(pair ? {type: 'route', id: pair.aId, vs: pair.bId} : {type: 'route', id: arg, vs: null});
   } else {
-    const toreDown = comparison.exit();
-    if (leavingReport) {
-      closeSession();
-    } else if (toreDown && !currentSessionId && !loadedResultId && !currentJobId) {
-      hideResults();
-      showLibraryPage(true);
-    }
+    dispatch({type: 'away'});
   }
   if (route === 'benchmarks' && typeof BenchmarkDashboard !== 'undefined') {
     BenchmarkDashboard.activate();
   }
 }
 
-function navigate(route: string) {
-  if (window.location.hash.replace(/^#/, '') === route) {
-    applyRoute(route); // hash unchanged — no hashchange will fire
-  } else {
-    window.location.hash = route; // triggers hashchange -> applyRoute
-  }
+// Sets the URL to `#<target>` and applies it; `replace` keeps the history entry, and
+// replaceState fires no hashchange.
+function navigate(target: string, replace = false) {
+  if (window.location.hash.replace(/^#/, '') === target) return void applyRoute(...routeOf(target));
+  if (!replace) { window.location.hash = target; return; } // triggers hashchange -> applyRoute
+  window.history.replaceState(null, '', '#' + target);
+  applyRoute(...routeOf(target));
+}
+function routeOf(target: string): [string, string | null] {
+  const slash = target.indexOf('/');
+  return slash === -1 ? [target, null] : [target.slice(0, slash), target.slice(slash + 1)];
+}
+
+// Back closes the reading in place, and the library focuses the row that was open.
+function closeReading() {
+  dispatch({type: 'close'});
+}
+
+// Compare's Close: the focus returns to Select.
+function closeComparison() {
+  closeReading();
+  if (onRecordings()) studioLibrary.leaveCompare();
 }
 
 window.addEventListener('hashchange', () => {
@@ -473,12 +349,7 @@ if (prefs && typeof prefs.load === 'function') {
 }
 
 function openSession(sessionId: string) {
-  const target = 'recordings/' + sessionId;
-  if (window.location.hash.replace(/^#/, '') === target) {
-    applyRoute('recordings', sessionId); // hash unchanged — no hashchange will fire
-  } else {
-    window.location.hash = target; // triggers hashchange -> applyRoute
-  }
+  navigate('recordings/' + sessionId);
 }
 
 
@@ -487,31 +358,23 @@ export const app = {
   openSession,
 };
 
-studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeSession, reanalyze: reanalyzeOpen});
+studio.setHandlers({status: notices.problem, header: shell.setBack, back: closeReading, reanalyze: reanalyzeOpen});
 application.getDocsLinks().then(studio.setDocsLinks, (err) => {
   console.warn('The user guide links could not be loaded; metric explanations show no Read more link.', err);
 });
 
 
-function isAnalyzerActive() {
-  return !analyzerView || !analyzerView.classList.contains('hidden');
-}
-
-
-/** Shows the library page, or with false the reading page. */
-function showLibraryPage(visible: boolean, sessionId: string | null = null) {
-  setStudioPage(visible ? 'library' : 'report', sessionId);
-}
-
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
-  focusBackAfterRender = studioPage(page, sessionId, shownArg) ?? focusBackAfterRender;
+  focusBackAfterRender = studioPage(page, sessionId, argOf(reading.get())) ?? focusBackAfterRender;
+}
+// The reading's route argument, the one the library remembered its scroll for.
+function argOf(state: Reading) {
+  return state.kind === 'comparing' ? compareLogic.compareArg(state.a, state.b).slice('recordings/'.length) : openId(state);
 }
 
 function hideResults() {
   playback.hide();
   mainContent.classList.add('hidden');
-  loadedResultId = null;
-  reportStandIn.show(null);
   studio.setReanalyze(false);
   studio.clear();
 }
