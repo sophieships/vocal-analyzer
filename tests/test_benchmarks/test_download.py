@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from benchmarks import download
+from benchmarks import archive_members, download
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
 
@@ -348,7 +348,7 @@ def test_materialize_manifest_retries_bad_zip_once(
             raise zipfile.BadZipFile("bad zip")
         return {entries[0].entry_id: str(raw_path)}
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
     monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
 
@@ -384,7 +384,7 @@ def test_materialize_manifest_does_not_retry_missing_member(
     ) -> dict[str, str]:
         raise FileNotFoundError("missing member")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
     monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
 
@@ -407,7 +407,7 @@ def test_materialize_manifest_uses_ptdb_tug_http_adapter(
     raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: list[tuple[str, str]] = []
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
         download.ptdb_tug,
         "is_entry_materialized",
@@ -442,7 +442,7 @@ def test_materialize_manifest_uses_synthetic_formant_adapter(
     raw_path = tmp_path / "corpus" / manifest.name / "raw" / entry.dataset / f"{entry.entry_id}.wav"
     calls: list[tuple[str, str]] = []
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
         download.synthetic_formants,
         "is_entry_materialized",
@@ -510,9 +510,9 @@ def test_materialize_entry_uses_batch_tar_helper(
         destination.write_bytes(b"wav-data")
         return {entry.entry_id: str(destination)}
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
-    monkeypatch.setattr(download, "_copy_tar_members", fake_copy_tar_members)
+    monkeypatch.setattr(archive_members, "_copy_tar_members", fake_copy_tar_members)
 
     materialized = download.materialize_entry(manifest, entry)
 
@@ -552,9 +552,9 @@ def test_materialize_entry_uses_batch_zip_helper(
         destination.write_bytes(b"wav-data")
         return {entry.entry_id: str(destination)}
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "download_archive", fake_download_archive)
-    monkeypatch.setattr(download, "_copy_zip_members", fake_copy_zip_members)
+    monkeypatch.setattr(archive_members, "_copy_zip_members", fake_copy_zip_members)
 
     materialized = download.materialize_entry(manifest, entry)
 
@@ -571,7 +571,7 @@ def test_hf_rows_requires_rows_list_with_context(
     manifest = _hf_manifest()
     spec = manifest.archive("thorsten")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", lambda _url: {"rows": {}})
 
     with pytest.raises(ValueError) as exc_info:
@@ -610,7 +610,7 @@ def test_hf_rows_rejects_invalid_row_fields_with_actionable_errors(
     manifest = _hf_manifest()
     spec = manifest.archive("thorsten")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", lambda _url: {"rows": [row_payload]})
 
     with pytest.raises(ValueError) as exc_info:
@@ -636,7 +636,7 @@ def test_hf_rows_rejects_non_http_audio_urls(
     manifest = _hf_manifest()
     spec = manifest.archive("thorsten")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
         download,
         "_fetch_json",
@@ -702,7 +702,7 @@ def test_hf_rows_download_writes_audio_and_provenance_sidecar(
             },
         )
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
 
@@ -773,7 +773,7 @@ def test_hf_rows_aborts_repeated_pages_without_progress(
             ]
         }
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
 
     with pytest.raises(
@@ -825,7 +825,7 @@ def test_hf_rows_aborts_three_cycle_pages_without_meaningful_progress(
             ]
         }
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
 
     with pytest.raises(
@@ -868,7 +868,7 @@ def test_hf_rows_download_succeeds_when_provenance_sidecar_write_fails(
         assert payload["row_id"] == "sample-row"
         raise OSError("disk full")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setattr(download, "_write_json_atomic", fail_write_json_atomic)
@@ -929,7 +929,7 @@ def test_mendeley_dataset_download_writes_audio_and_provenance_sidecar(
             },
         )
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_fetch_json", fake_fetch_json)
     monkeypatch.setattr(download.urllib.request, "urlopen", fake_urlopen)
 
@@ -996,7 +996,7 @@ def test_mendeley_dataset_rejects_downloaded_hash_mismatch(
     manifest = _mendeley_manifest(size_bytes=4)
     spec = manifest.archive("pvqd")
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
         download,
         "_fetch_json",
@@ -1044,7 +1044,7 @@ def test_mendeley_dataset_retries_truncated_download(
     spec = manifest.archive("pvqd")
     entry = manifest.entries[0]
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(
         download,
         "_fetch_json",
@@ -1106,7 +1106,7 @@ def test_materialize_manifest_uses_mendeley_dataset_adapter(
         raw_path.write_bytes(b"RIFF....WAVE")
         return {"pvqd-bl01-enss": str(raw_path)}
 
-    monkeypatch.setattr(download, "CORPUS_DIR", tmp_path / "corpus")
+    monkeypatch.setattr(archive_members, "CORPUS_DIR", tmp_path / "corpus")
     monkeypatch.setattr(download, "_copy_mendeley_entries", fake_copy_mendeley_entries)
 
     resolved = download.materialize_manifest(manifest)
@@ -1171,9 +1171,3 @@ def test_download_main_exits_cleanly_for_expected_errors(
 
     with pytest.raises(SystemExit, match=message):
         download.main()
-
-
-def test_member_name_matches_handles_case_and_index_quirks() -> None:
-    assert download._member_name_matches("ARCTIC_A0001.WAV", "arctic_a0001.wav") is True
-    assert download._member_name_matches("Neutral_1-15_0001.wav", "neutral_9-99_0001.wav") is True
-    assert download._member_name_matches("Neutral_1-15_0002.wav", "neutral_9-99_0001.wav") is False
