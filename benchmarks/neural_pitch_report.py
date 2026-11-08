@@ -56,4 +56,48 @@ def render_summary(results: dict[str, Any]) -> str:
         lines += [f"## PTDB-TUG pooled ({len(ptdb['rows'])} rows)", "", header]
         lines += [_table_rows(n, ptdb["pooled_metrics"][n], None) for n in METHODS]
         lines.append("")
+    world = results.get("world")
+    if world and world["rows"]:
+        lines += [f"## WORLD imposed F0 pooled ({len(world['rows'])} rows)", "", header]
+        lines += [_table_rows(n, world["pooled_metrics"][n], None) for n in METHODS]
+        for key, pooled in world["pooled_by"].items():
+            lines += ["", f"### WORLD by {key}", "", _STRATUM_HEADER]
+            for value, metrics in pooled.items():
+                count = sum(1 for row in world["rows"] if row["strata"][key] == value)
+                lines += [_stratum_row(value, count, n, metrics[n]) for n in METHODS]
+        lines.append("")
+    singing = results.get("vocadito")
+    if singing and singing["rows"]:
+        lines += [f"## Vocadito pooled ({len(singing['rows'])} excerpts)", "", header]
+        lines += [_table_rows(n, singing["pooled_metrics"][n], None) for n in METHODS]
+        lines += ["", "### Vocadito by excerpt", "", _STRATUM_HEADER]
+        for row in singing["rows"]:
+            label = f"{row['entry_id']} ({row['strata']['singer']})"
+            lines += [_stratum_row(label, 1, n, row["metrics"][n]) for n in METHODS]
+        lines.append("")
     return "\n".join(lines)
+
+
+_STRATUM_HEADER = (
+    "| stratum | rows | method | scored frames | octave errors | octave err | GPE 20% "
+    "| fine MAE Hz | fine bias Hz | missing | false voiced |\n|" + "---|" * 11
+)
+
+
+def _stratum_row(value: str, rows: int, method: str, metrics: dict[str, Any]) -> str:
+    frames = metrics["mutually_voiced_frames"]
+    octave_errors = round(metrics["octave_error_rate"] * frames)
+    cells = [
+        f"{metrics[key]:.4g}"
+        for key in (
+            "octave_error_rate",
+            "gross_pitch_error_rate",
+            "fine_pitch_mae_hz",
+            "fine_pitch_bias_hz",
+            "missing_rate",
+            "false_voiced_rate",
+        )
+    ]
+    return (
+        f"| {value} | {rows} | {method} | {frames} | {octave_errors} | " + " | ".join(cells) + " |"
+    )

@@ -37,11 +37,14 @@ import parselmouth
 
 from benchmarks import download
 from benchmarks.manifest_gold_standard import GOLD_STANDARD_MANIFEST
+from benchmarks.manifest_vocadito import VOCADITO_MANIFEST
+from benchmarks.manifest_world_resynth import WORLD_RESYNTH_MANIFEST
+from benchmarks.models import CorpusEntry, SuiteManifest
 from benchmarks.neural_pitch_report import METHODS, render_summary
 from benchmarks.paths import ARTIFACTS_DIR
 from benchmarks.pitch_hybrid import NEAREST_OCTAVE, HybridRule, hybrid_octave_hz
 from benchmarks.reporting import git_metadata, timestamp_slug, write_json
-from benchmarks.validation import pitch_frame_metrics, ptdb_tug
+from benchmarks.validation import pitch_frame_metrics, ptdb_tug, vocadito, world_resynth
 from benchmarks.validation.reference_tracks import Track, nearest_frame_values
 from vocal_analyzer.engine.audio import load_audio, preprocess_audio
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
@@ -267,31 +270,54 @@ def ptdb_entries() -> list[Any]:
     return [e for e in GOLD_STANDARD_MANIFEST.entries if e.archive_key == "ptdb_tug_speech_data"]
 
 
-def evaluate_ptdb(
-    detector: Any, *, runs: int, limit: int | None, rule: HybridRule = NEAREST_OCTAVE
-) -> dict[str, Any]:
-    """Score every method on the PTDB-TUG REF rows, per row and pooled over every frame."""
-    rows = []
-    pooled: dict[str, list[np.ndarray]] = {name: [] for name in ("reference", *METHODS)}
-    for entry in ptdb_entries()[:limit]:
-        path = download.materialize_entry(GOLD_STANDARD_MANIFEST, entry)
-        reference = np.asarray(
-            ptdb_tug.parse_reference_track(ptdb_tug.reference_sidecar_path(path).read_text())
+def _pooled_metrics(
+    aligned: list[dict[str, np.ndarray]],
+) -> dict[str, dict[str, float | int]]:
+    reference = list(np.concatenate([row["reference"] for row in aligned]))
+    return {
+        name: pitch_frame_metrics.pitch_reference_metrics(
+            reference, np.concatenate([row[name] for row in aligned])
         )
+        for name in METHODS
+    }
+
+
+def _evaluate_rows(
+    manifest: SuiteManifest,
+    entries: Sequence[CorpusEntry],
+    reference_on_grid: Callable[[Path, np.ndarray], np.ndarray],
+    detector: Any,
+    *,
+    runs: int,
+    rule: HybridRule,
+    strata: Sequence[str] = (),
+) -> dict[str, Any]:
+    """Score every method per row, pooled over every frame, and pooled per stratum value.
+
+    ``reference_on_grid`` returns a row's reference track given the baseline's 10 ms grid; each
+    estimate is centre-aligned to it. ``strata`` name ``reference_source`` fields to pool by.
+    """
+    rows = []
+    aligned: list[dict[str, np.ndarray]] = []
+    for entry in entries:
+        path = download.materialize_entry(manifest, entry)
         sound = _load(path)
         tracks, timings, bounds = _method_tracks(sound, detector, runs, rule)
         grid = tracks["baseline"].times_s
+        reference = reference_on_grid(path, grid)
         estimates = {name: nearest_frame_values(tracks[name], grid) for name in METHODS}
+        row_aligned: dict[str, np.ndarray] = {}
         for name in METHODS:
-            aligned_estimate, aligned_reference = pitch_frame_metrics.center_align(
+            row_aligned[name], row_aligned["reference"] = pitch_frame_metrics.center_align(
                 estimates[name], reference
             )
-            pooled[name].append(aligned_estimate)
-        pooled["reference"].append(aligned_reference)
+        aligned.append(row_aligned)
         duration = sound.get_total_duration()
+        source = entry.reference_source or {}
         rows.append(
             {
                 "entry_id": entry.entry_id,
+                "strata": {key: source[key] for key in strata},
                 "duration_s": round(duration, 3),
                 "baseline_bounds": bounds,
                 "metrics": {
@@ -305,18 +331,82 @@ def evaluate_ptdb(
                 },
             }
         )
-    pooled_reference = list(np.concatenate(pooled["reference"])) if rows else []
+    by_stratum = {
+        key: {
+            value: _pooled_metrics(
+                [
+                    frames
+                    for row, frames in zip(rows, aligned, strict=True)
+                    if row["strata"][key] == value
+                ]
+            )
+            for value in dict.fromkeys(row["strata"][key] for row in rows)
+        }
+        for key in strata
+    }
+    return {
+        "rows": rows,
+        "pooled_metrics": _pooled_metrics(aligned) if rows else {},
+        "pooled_by": by_stratum,
+    }
+
+
+def evaluate_vocadito(
+    detector: Any, *, runs: int, rule: HybridRule = NEAREST_OCTAVE
+) -> dict[str, Any]:
+    """Score every method on the Vocadito excerpts against the corrected F0, per excerpt."""
+    return {
+        "reference": "vocadito_corrected_f0",
+        **_evaluate_rows(
+            VOCADITO_MANIFEST,
+            VOCADITO_MANIFEST.entries,
+            vocadito.reference_on_grid,
+            detector,
+            runs=runs,
+            rule=rule,
+            strata=("singer",),
+        ),
+    }
+
+
+def _ptdb_reference(path: Path, _grid: np.ndarray) -> np.ndarray:
+    return np.asarray(
+        ptdb_tug.parse_reference_track(ptdb_tug.reference_sidecar_path(path).read_text())
+    )
+
+
+def evaluate_ptdb(
+    detector: Any, *, runs: int, limit: int | None, rule: HybridRule = NEAREST_OCTAVE
+) -> dict[str, Any]:
+    """Score every method on the PTDB-TUG REF rows, per row and pooled over every frame."""
     return {
         "reference": "ptdb_tug_laryngograph_ref",
-        "rows": rows,
-        "pooled_metrics": {
-            name: pitch_frame_metrics.pitch_reference_metrics(
-                pooled_reference, np.concatenate(pooled[name])
-            )
-            for name in METHODS
-        }
-        if rows
-        else {},
+        **_evaluate_rows(
+            GOLD_STANDARD_MANIFEST,
+            ptdb_entries()[:limit],
+            _ptdb_reference,
+            detector,
+            runs=runs,
+            rule=rule,
+        ),
+    }
+
+
+def evaluate_world(
+    detector: Any, *, runs: int, rule: HybridRule = NEAREST_OCTAVE
+) -> dict[str, Any]:
+    """Score every method on the WORLD rows against the imposed F0, pooled by contour and source."""
+    return {
+        "reference": "world_imposed_f0",
+        **_evaluate_rows(
+            WORLD_RESYNTH_MANIFEST,
+            WORLD_RESYNTH_MANIFEST.entries,
+            world_resynth.reference_on_grid,
+            detector,
+            runs=runs,
+            rule=rule,
+            strata=("contour", "source_entry_id"),
+        ),
     }
 
 
@@ -349,6 +439,16 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         metavar="TAKE:LABEL:START-END",
     )
     parser.add_argument("--no-ptdb", action="store_true", help="Skip the PTDB-TUG rows.")
+    parser.add_argument(
+        "--world",
+        action="store_true",
+        help="Also score the world-resynth rows against their imposed F0 (generated on first use).",
+    )
+    parser.add_argument(
+        "--vocadito",
+        action="store_true",
+        help="Also score the 40 Vocadito excerpts against their corrected F0 (58 MB download).",
+    )
     parser.add_argument("--ptdb-limit", type=int, default=None, help="Score only the first N rows.")
     parser.add_argument("--runs", type=int, default=3, help="Timed runs per method and recording.")
     parser.add_argument("--threads", type=int, default=None, help="ONNX Runtime intra-op threads.")
@@ -414,6 +514,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     }
     if not args.no_ptdb:
         results["ptdb"] = evaluate_ptdb(detector, runs=args.runs, limit=args.ptdb_limit, rule=rule)
+    if args.world:
+        results["world"] = evaluate_world(detector, runs=args.runs, rule=rule)
+    if args.vocadito:
+        results["vocadito"] = evaluate_vocadito(detector, runs=args.runs, rule=rule)
     write_json(output / "results.json", results)
     (output / "summary.md").write_text(render_summary(results))
     print(output)
