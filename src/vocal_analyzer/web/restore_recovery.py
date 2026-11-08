@@ -38,7 +38,6 @@ def settle_restore_journal(store: JobStore) -> None:
     undo window, keeping what that restore added. A journal this version cannot read (one a
     newer version wrote) is logged and left for that version."""
     try:
-        recover_stopped_restore(store)
         journal = restore_journal.read_journal(store.root)
     except ValueError:
         logger.exception(
@@ -46,5 +45,9 @@ def settle_restore_journal(store: JobStore) -> None:
             restore_journal.journal_path(store.root),
         )
         return
-    if journal is not None and journal.undo_expired(restore_journal.clock()):
+    if journal is None:
+        return
+    if journal.status == "applying":
+        recover_stopped_restore(store)
+    elif journal.undo_expired(restore_journal.clock()):
         restore_journal.clear_journal(store.root)
