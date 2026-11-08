@@ -30,6 +30,12 @@ Evidence reflects the documented corpus scope, never tolerance membership.
   fine-error, octave-error, and missing-rate metrics. This checks pitch
   extraction against an external acoustic reference; it is not perceptual
   validation.
+- Pitch also has two known-contour references. `world-resynth` resynthesises
+  free-licence speech and sustained vowels with WORLD under authored F0
+  contours (flat, glides, voicing gaps, note steps, vibrato), so the imposed F0
+  is exact on natural spectral envelopes, with vocoder artefacts. `vocadito`
+  scores 40 unaccompanied singing excerpts against musician-corrected F0. Both
+  use the PTDB-TUG frame metrics; details in `benchmarks/PITCH_REFERENCES.md`.
 - Formants have a first v0.3 gold-standard acoustic anchor through SpAA-LAB
   Vowels: licensed sustained-vowel recordings carry review-pinned
   whole-recording F1/F2/F3 medians for drift review. These are reproducibility
