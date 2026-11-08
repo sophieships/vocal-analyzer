@@ -15,6 +15,8 @@ previously duplicated (or missing) across the codebase:
   read-modify-write cycles around those files, with both a POSIX (``fcntl``) and
   a Windows (``msvcrt``) implementation so concurrent writers are serialised on
   every platform rather than silently last-write-wins off POSIX.
+- :func:`try_lock_root` — the non-blocking lock that keeps an index rebuild
+  from running under a live server on the same data root.
 - :func:`read_json_for_rewrite` and :func:`move_aside_unparseable` — the strict
   read inside that cycle, so a rewrite never replaces a file it could not read
   or parse.
@@ -33,7 +35,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
-from typing import Any, TypeVar
+from typing import IO, Any, TypeVar
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +218,42 @@ def locked_file(path: Path) -> Iterator[None]:
             # No OS-level file lock available; the process-local lock still
             # serialises threads in this interpreter.
             yield
+
+
+def try_lock_root(root: Path, *, shared: bool) -> IO[str] | None:
+    """Lock ``<root>/server.lock`` without waiting; None when another holder conflicts.
+
+    A server holds the lock shared while it runs and an index rebuild holds it
+    exclusive, so a rebuild never runs under a live server. Closing the returned
+    handle releases it. ``msvcrt`` has only exclusive locks, so on Windows
+    ``shared`` is ignored and a second server on the same root is refused too.
+    Unlike :func:`locked_file` it does not take ``_PROCESS_LOCK``: the hold lasts
+    a server's lifetime, and an in-process holder must conflict like any other.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    handle = (root / "server.lock").open("a+")
+    if os.name == "nt":  # pragma: no cover - exercised only on Windows runners
+        import msvcrt
+
+        if handle.tell() == 0:
+            handle.write("\0")
+            handle.flush()
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+        except OSError:
+            handle.close()
+            return None
+    elif os.name == "posix":
+        import fcntl
+
+        mode = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
+        try:
+            fcntl.flock(handle.fileno(), mode | fcntl.LOCK_NB)
+        except BlockingIOError:
+            handle.close()
+            return None
+    return handle
 
 
 def read_json_for_rewrite(path: Path, top_level: type[_JsonT]) -> tuple[_JsonT | None, bool]:

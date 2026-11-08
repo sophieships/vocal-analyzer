@@ -13,6 +13,7 @@ import typer
 from vocal_analyzer.cli.display import console
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
 from vocal_analyzer.storage import deleted_jobs
+from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.delete_intent import clear_delete_intent
 from vocal_analyzer.storage.job_rows import Job, UnsupportedSchemaVersionError
 from vocal_analyzer.storage.job_trash import TRASH_SUFFIX_RE
@@ -60,7 +61,6 @@ def _backup_job_db_files(root: Path) -> list[tuple[Path, Path]]:
         if not path.exists():
             continue
         backup = path.with_name(f"{path.name}.bak")
-        backup.unlink(missing_ok=True)
         path.replace(backup)
         backups.append((path, backup))
     return backups
@@ -81,6 +81,11 @@ def _restore_job_db_files(backups: list[tuple[Path, Path]]) -> list[str]:
             path.unlink(missing_ok=True)
         except OSError as exc:
             failures.append(f"{path.name}: {exc}")
+    return failures + _put_back_job_db_files(backups)
+
+
+def _put_back_job_db_files(backups: list[tuple[Path, Path]]) -> list[str]:
+    failures: list[str] = []
     for path, backup in backups:
         if not backup.exists():
             continue
@@ -89,6 +94,35 @@ def _restore_job_db_files(backups: list[tuple[Path, Path]]) -> list[str]:
         except OSError as exc:
             failures.append(f"{backup.name}: {exc}")
     return failures
+
+
+def _recover_interrupted_rebuild(root: Path) -> str | None:
+    """Put back the original database that an interrupted rebuild left as ``.bak`` files.
+
+    Returns an error when a ``.bak`` file is still in place afterwards; the rebuild
+    must then stop, because backing up again would overwrite the original.
+    """
+    leftovers = [
+        (root / f"jobs.db{suffix}", root / f"jobs.db{suffix}.bak")
+        for suffix in ("", "-wal", "-shm")
+    ]
+    leftovers = [(path, backup) for path, backup in leftovers if backup.exists()]
+    if not leftovers:
+        return None
+    if (root / "jobs.db").exists() and (root / "jobs.db.bak").exists():
+        # The run had opened its new database, so every current file belongs to it.
+        failures = _restore_job_db_files(leftovers)
+    else:
+        # The run stopped inside the backup loop: a current file without a .bak is
+        # an original, and a -wal file may hold the original's latest rows.
+        failures = _put_back_job_db_files(leftovers)
+    if not failures:
+        return None
+    return (
+        "jobs.db: an earlier rebuild was interrupted and its original database files "
+        "could not be put back, so nothing was rebuilt; their .bak files were left in "
+        f"place for manual recovery ({'; '.join(failures)})"
+    )
 
 
 def _report_restore_failures(failures: list[str], errors: list[str]) -> None:
@@ -125,6 +159,10 @@ def migrate_storage(
 ) -> MigrationSummary:
     """Upgrade stored records in place; optionally rebuild the jobs.db index.
 
+    A rebuild holds the data root's exclusive server lock throughout, and refuses
+    without touching anything while a server holds it. It first puts back the
+    original database that an interrupted rebuild left as ``.bak`` files.
+
     The index rebuild is all-or-nothing when a jobs.db already exists: any
     migration error restores the original database files from backup,
     discards the rebuilt index along with the job blobs created for it, and
@@ -133,6 +171,25 @@ def migrate_storage(
     failing rebuild keeps the new store and ``jobs_indexed`` counts exactly
     the rows that persisted in it.
     """
+    root = jobs_root or history_path.parent
+    if not rebuild_index or dry_run:
+        return _migrate(history_path, sessions_root, root, dry_run, rebuild_index)
+    lock = try_lock_root(root, shared=False)
+    if lock is None:
+        return MigrationSummary(
+            errors=(f"A Vocal Analyzer server is using {root}; stop it and run the rebuild again",)
+        )
+    with lock:
+        return _migrate(history_path, sessions_root, root, dry_run, rebuild_index)
+
+
+def _migrate(
+    history_path: Path,
+    sessions_root: Path,
+    root: Path,
+    dry_run: bool,
+    rebuild_index: bool,
+) -> MigrationSummary:
     history_upgraded = 0
     web_results_upgraded = 0
     errors: list[str] = []
@@ -184,8 +241,15 @@ def migrate_storage(
                 tmp.replace(path)
 
     jobs_indexed = 0
-    root = jobs_root or history_path.parent
     if rebuild_index and not dry_run:
+        stuck = _recover_interrupted_rebuild(root)
+        if stuck is not None:
+            errors.append(stuck)
+            return MigrationSummary(
+                history_upgraded=history_upgraded,
+                web_results_upgraded=web_results_upgraded,
+                errors=tuple(errors),
+            )
         backups = _backup_job_db_files(root)
         created_job_dirs: list[Path] = []
         try:
@@ -348,7 +412,10 @@ def migrate(
     rebuild_index: bool = typer.Option(
         False,
         "--rebuild-index",
-        help="Rebuild jobs.db from stored session blobs.",
+        help=(
+            "Rebuild jobs.db from stored session blobs. Refuses while a server uses the "
+            "data folder; a rebuild stopped partway puts the original back and finishes."
+        ),
     ),
 ) -> None:
     """Upgrade local storage records in place."""
