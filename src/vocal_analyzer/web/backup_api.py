@@ -456,7 +456,8 @@ def _undo() -> dict[str, Any]:
 )
 async def undo_restore() -> dict[str, Any]:
     """Undo the last restore: remove what it added and put preferences and settings back
-    as they were. A settings file changed since the restore is kept and named in ``kept``.
+    as they were. A preference section or setting changed since the restore is kept, and its
+    name from the restore's ``replaced`` is listed in ``kept``.
     404 ``restore_undo_unavailable`` when there is nothing to undo, and 409
     ``restore_undo_unavailable`` more than 60 s after the restore, which keeps it."""
     acquire_backup_lock()
