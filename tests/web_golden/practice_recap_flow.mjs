@@ -31,6 +31,7 @@ import {
   guidedBodies,
   errorLogs,
 } from "./practice_flow_fixture.mjs";
+import { RECAP_GOAL_CASES } from "./practice_recap_goal_cases.mjs";
 import { savedNotice } from "./saved-notice.mjs";
 
 exitOnUnhandledRejection();
@@ -130,6 +131,7 @@ async function singRatedTake(ctx) {
 }
 
 const CASES = {
+  ...RECAP_GOAL_CASES,
   async stop_and_recap() {
     const ctx = await boot();
     await ctx.startTake();

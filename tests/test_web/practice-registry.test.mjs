@@ -198,11 +198,13 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   c.hooks.reloadExercisesAfterTake(true);
   assert.equal(requests.length, 1);
   await c.stop('reload-take');
+  // The full reload also waits for the recap's decision.
+  assert.equal(requests.length, 1);
+  await c.discard();
   assert.equal(requests.length, 2);
   requests[1].resolve(library('new goal'));
   await drain();
   assert.equal(c.hooks.state.sessionMachine.view().activeIndex, 0);
-  await c.discard();
   await c.click(c.hooks.ui.sessionEntryBtn);
   await chooseStage(c, 1);
   let settled = false;
@@ -219,7 +221,7 @@ test('item reload preserves the guided rung; deferred and superseding full reloa
   assert.equal(c.hooks.ui.exerciseTitle.textContent, 'Warmup, straw hum latest');
 });
 
-test('a full reload whose reply lands during a take reloads again after the take', async t => {
+test('a full reload whose reply lands during a take reloads again after its recap', async t => {
   const c = await boot(t);
   await c.activate();
   const requests = [];
@@ -232,6 +234,8 @@ test('a full reload whose reply lands during a take reloads again after the take
   await drain();
   assert.notEqual(c.hooks.state.plan.planId, 'new-goal-plan');
   await c.stop('reload-mid-take');
+  assert.equal(requests.length, 1);
+  await c.discard();
   assert.equal(requests.length, 2);
   requests[1].resolve(changed('new-goal-plan'));
   await drain();

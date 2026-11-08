@@ -1,7 +1,7 @@
 /*
  * The exercise library behind the Practice surface: the select's items, the guided plan and
  * the reloads a goal or anchor change asks for. A reload asked for while a take runs waits
- * for the take to end.
+ * for the take to end; one that rebuilds the plan also waits for the take's recap decision.
  */
 import { application } from '../application/bootstrap';
 import { el } from '../shared/dom-helpers';
@@ -16,6 +16,8 @@ export interface LibraryLoaderHost {
   runtimeUsable(): Promise<boolean>;
   updateExerciseInfo(): void;
   applyActiveStage(): void;
+  /** True while a take runs or its recap waits for Save or Discard (session-ladder.ts railLocked). */
+  railLocked(): boolean;
 }
 
 export function createLibraryLoader(host: LibraryLoaderHost) {
@@ -26,6 +28,13 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   var exercisesLatest: Promise<void> = Promise.resolve();
   // The newest request is in flight and rebuilds the plan.
   var fullReloadInFlight = false;
+
+  // A take in progress holds every reload. A recap waiting for its decision also holds a reload
+  // that rebuilds the plan, so the stage the take ran on stays until Save or Discard; an
+  // items-only reload runs under the recap (pitch-target.ts marks the recap's target changed).
+  function held(keepPlan?: boolean) {
+    return keepPlan ? state.running || state.starting || state.finishing : host.railLocked();
+  }
 
   // `reload` refetches a list already loaded or in flight: the plan and cues
   // follow the goal profile, so a goal chosen in-page or in Settings needs the new list.
@@ -49,6 +58,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     exercisesLatest = application.getExercises(function () { return host.runtimeUsable(); }).then(function (data): Promise<void> | void {
       if (request !== exercisesRequest) return exercisesLatest;
       fullReloadInFlight = false;
+      state.exercisesLoading = false;
       state.libraryProfile = structuredClone(data.profile);
       state.exercisesLoaded = true;
       state.exercisesById = {};
@@ -61,7 +71,7 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
       if (!state.exercisesById[state.exercise]) state.exercise = "";
       ui.exerciseSelect.value = state.exercise;
       // A take started while the list loaded: the take keeps its plan and the reload repeats after it.
-      if (state.running || state.starting || state.finishing) { void reloadExercisesAfterTake(keepPlan); return; }
+      if (held(keepPlan)) { void reloadExercisesAfterTake(keepPlan); return; }
       host.updateExerciseInfo();
       if (keepPlan && state.sessionMachine) { registry.call('onLibraryLoaded', data, state); return; }
       // Build the guided ladder from the server plan (tolerant: a missing or
@@ -88,10 +98,10 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
   }
 
   // A goal changed in Settings needs the new list, but swapping it under a take
-  // in progress would move the active stage away from the exercise being
-  // practiced, so the reload waits for resetTransport.
+  // in progress or its recap would move the active stage away from the exercise
+  // being practiced, so the reload waits for resetTransport or the recap decision.
   function reloadExercisesAfterTake(keepPlan?: boolean): Promise<void> {
-    if (state.running || state.starting || state.finishing) {
+    if (held(keepPlan)) {
       // A pending full reload (a goal change) outranks an items-only one.
       state.exercisesKeepPlan = (state.exercisesStale ? state.exercisesKeepPlan : true) && !!keepPlan;
       state.exercisesStale = true;
@@ -101,9 +111,10 @@ export function createLibraryLoader(host: LibraryLoaderHost) {
     return loadExercises(true, keepPlan);
   }
 
-  // Runs the reload a take deferred, once the transport is idle again.
+  // Runs the reload a take deferred, once nothing holds it: the transport is idle again and,
+  // for a reload that rebuilds the plan, the recap is saved or discarded.
   function reloadDeferred() {
-    if (!state.exercisesStale) return;
+    if (!state.exercisesStale || held(state.exercisesKeepPlan)) return;
     state.exercisesStale = false;
     var settle = deferredReload; deferredReload = null; deferredReloaded = null;
     loadExercises(true, state.exercisesKeepPlan).then(settle);

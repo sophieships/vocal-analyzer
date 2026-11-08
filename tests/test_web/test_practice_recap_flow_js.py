@@ -333,3 +333,58 @@ def test_a_failed_held_take_delete_keeps_the_recap_for_retry(flow) -> None:
     assert case["after"]["saveError"] == "Couldn't discard — Error: 503"
     assert case["after"]["recapShown"] is True
     assert case["after"]["startDisabled"] is True
+
+
+# ── a goal change while the recap waits ────────────────────────────────────
+
+# The old plan's session header between takes, with stage 1 current, and its stage 1 exercise.
+OLD_PLAN_WAITING = {
+    "header": {
+        "line": ["Today's session", "0 of 4 done"],
+        "steps": ["current", "upcoming", "upcoming", "upcoming"],
+    },
+    "entry": None,
+    "exercise": "sovte-warmup",
+    "title": "Warmup, straw hum",
+}
+# The new goal's plan, Warm & dark, which drops the warmup: offered, then entered on its stage 1.
+NEW_PLAN_ENTRY = "Today's session is ready: Warm & dark"
+NEW_PLAN_ENTERED = {
+    "header": {
+        "line": ["Today's session", "0 of 3 done"],
+        "steps": ["current", "upcoming", "upcoming"],
+    },
+    "entry": None,
+    "exercise": "resonance-target",
+    "title": "Resonance Target",
+}
+
+
+def test_a_goal_chosen_in_settings_waits_for_the_recap_save(flow) -> None:
+    """A take on stage 1 of today's session stops when the person leaves for
+    Settings and chooses another goal. Back in Practice, the recap waits under
+    the old plan's stage 1 and its exercise; the new goal's list is fetched
+    once Save resolves the recap, and its plan is offered."""
+    case = flow["a_goal_change_waits_for_the_recap_save"]
+    assert case["waiting"] == {**OLD_PLAN_WAITING, "requests": 1}
+    assert case["record"] == {
+        "exercise_id": "sovte-warmup",
+        "plan_id": "guided-bright",
+        "stage_kind": "warmup",
+    }
+    saved = case["saved"]
+    assert saved["requests"] == 2
+    assert saved["entry"] == NEW_PLAN_ENTRY
+    assert saved["entered"] == NEW_PLAN_ENTERED
+
+
+def test_a_goal_chosen_while_the_stop_finalizes_waits_for_the_recap_discard(flow) -> None:
+    """Practice shows again while the stop is still finalizing. The recap that
+    follows waits under the old plan; Discard brings the new goal's plan."""
+    case = flow["a_goal_change_waits_for_the_recap_discard"]
+    assert case["finishing"] == {"finishing": True, "requests": 1}
+    assert case["waiting"] == {**OLD_PLAN_WAITING, "requests": 1}
+    discarded = case["discarded"]
+    assert discarded["requests"] == 2
+    assert discarded["entry"] == NEW_PLAN_ENTRY
+    assert discarded["entered"] == NEW_PLAN_ENTERED

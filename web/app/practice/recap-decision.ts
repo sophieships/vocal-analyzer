@@ -33,6 +33,8 @@ export interface RecapDecisionHost {
   /** Shows the take's figures beside the recap, which Stop emptied. */
   showTakeNumbers(): void;
   advanceStage(): void;
+  /** Runs the exercise reload the recap held (library-loader.ts), such as a goal change's new plan. */
+  reloadDeferred(): void;
   loadPracticeRecords(): void;
   /** Follows the saved take's analysis; `name` is the take's name in Recordings. */
   watchSavedAnalysis(jobId: string, name: string): void;
@@ -128,6 +130,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
     host.showTakeNumbers();
     host.clearSessionPanel();
     host.showGauges();
+    host.reloadDeferred();
     return 'discarded';
   }
 
@@ -164,6 +167,7 @@ export function createRecapDecision(host: RecapDecisionHost) {
       host.clearSessionPanel(); // the take lives in the log and its notice now, not the panel
       host.showGauges();
       host.advanceStage(); // move the ladder to the next rung after a saved take
+      host.reloadDeferred(); // a goal changed while the recap waited: its plan replaces this one now
       host.loadPracticeRecords(); // keep the recap delta fresh for the next take
     }).catch(async function (err: unknown) {
       console.error("Practice save failed", err);
