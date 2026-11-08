@@ -40,6 +40,13 @@ def test_read_csl_rejects_other_containers() -> None:
         csl.read_csl(b"RIFF\x00\x00\x00\x00WAVE")
 
 
+def test_csl_duration_reads_the_rate_from_the_head_and_the_length_from_the_size() -> None:
+    head = csl_bytes(np.zeros(4, dtype=int))[:60]
+
+    assert csl.duration_s(head, 60 + 2 * 49_999) == 0.99998
+    assert csl.duration_s(head, 60 + 2 * 50_001) == 1.00002
+
+
 def test_age_band_counts_completed_years() -> None:
     assert svd.age_band("2000-06-15", "1982-06-16") == "under-18"
     assert svd.age_band("2000-06-16", "1982-06-16") == "18-29"
@@ -201,17 +208,12 @@ def test_members_digest_hashes_sorted_name_crc_size_rows() -> None:
     assert svd.members_digest(rows) == expected
 
 
-def test_corpus_entries_give_each_session_one_row_per_task() -> None:
-    entries = svd.corpus_entries([{"session": "7", "sex": "female", "age_band": "18-29"}])
+def test_corpus_entries_give_each_session_one_row_per_kept_task() -> None:
+    entries = svd.corpus_entries(
+        [{"session": "7", "sex": "female", "age_band": "18-29", "tasks": "u_lhl i_h a_h"}]
+    )
 
-    assert [e.entry_id for e in entries] == [
-        "svd-7-i-h",
-        "svd-7-a-h",
-        "svd-7-u-h",
-        "svd-7-i-lhl",
-        "svd-7-a-lhl",
-        "svd-7-u-lhl",
-    ]
+    assert [e.entry_id for e in entries] == ["svd-7-i-h", "svd-7-a-h", "svd-7-u-lhl"]
     source = entries[1].reference_source or {}
     assert source["speech_member"] == "7/vowels/7-a_h.nsp"
     assert source["egg_member"] == "7/vowels/7-a_h-egg.egg"
@@ -224,7 +226,7 @@ def _one_row_archive(
     members = {"7/vowels/7-a_h.nsp": speech, "7/vowels/7-a_h-egg.egg": egg}
     archive_path = _archive(tmp_path, members)
     sessions = tmp_path / "sessions.csv"
-    sessions.write_text("session,sex,age_band\n7,female,18-29\n")
+    sessions.write_text("session,sex,age_band,tasks\n7,female,18-29,a_h\n")
     monkeypatch.setattr(svd, "TASKS", {"a_h": "high"})
     monkeypatch.setattr(svd, "SESSIONS_PATH", sessions)
     monkeypatch.setattr(svd, "open_remote_zip", lambda url: zipfile.ZipFile(url))
@@ -332,13 +334,39 @@ def test_evaluate_reference_pitch_scores_a_steady_tone_against_its_reference(
     assert metrics["gross_pitch_error_rate"] == 0.0
 
 
-def test_selection_from_the_archive_carries_no_health_or_date_fields(tmp_path: Path) -> None:
+def _speech(samples: int) -> bytes:
+    return csl_bytes(np.zeros(samples, dtype=int))
+
+
+def _egg(seconds: float = 1.0) -> bytes:
+    return csl_bytes(np.round(_synthetic_egg(240.0, seconds) * 20000))
+
+
+def _noise_egg(seconds: float = 1.0) -> bytes:
+    """Noise: the dEGG and Praat readings never agree, so every reference frame is masked."""
+    noise = np.random.default_rng(0).standard_normal(int(seconds * RATE)) * 0.3
+    return csl_bytes(np.round(noise * 20000))
+
+
+def test_is_scorable_drops_speech_under_one_second_and_an_egg_with_no_usable_frame() -> None:
+    assert not svd.is_scorable(_speech(49_999)[:60], len(_speech(49_999)), _egg())
+    assert svd.is_scorable(_speech(50_001)[:60], len(_speech(50_001)), _egg())
+    assert not svd.is_scorable(_speech(50_001)[:60], len(_speech(50_001)), _noise_egg())
+
+
+def test_selection_keeps_a_session_and_drops_only_its_unscorable_rows(tmp_path: Path) -> None:
     overview = (
         "AufnahmeID,AufnahmeTyp,AufnahmeDatum,Diagnose,SprecherID,Geburtsdatum,Geschlecht,"
         "Pathologien\n"
         "9,n,2001-03-04,Heiserkeit,55,1980-07-08,m,Laryngitis\n"
     )
-    members = {name: b"x" for name in _members("9")}
+    members: dict[str, bytes] = {}
+    for task in svd.TASKS:
+        speech, egg = svd.member_names("9", task)
+        members[speech] = _speech(50_000)
+        members[egg] = _egg()
+    members["9/vowels/9-i_h.nsp"] = _speech(49_999)
+    members["9/vowels/9-u_lhl-egg.egg"] = _noise_egg()
     archive_path = _archive(tmp_path, {"overview.csv": overview.encode(), **members})
 
     with zipfile.ZipFile(archive_path) as archive:
@@ -346,7 +374,13 @@ def test_selection_from_the_archive_carries_no_health_or_date_fields(tmp_path: P
     out = tmp_path / "sessions.csv"
     svd.write_sessions(sessions, out)
 
-    assert out.read_text() == "session,sex,age_band\n9,male,18-29\n"
+    assert out.read_text() == "session,sex,age_band,tasks\n9,male,18-29,a_h u_h i_lhl a_lhl\n"
     assert summary["sessions_by_cell"] == {"male:18-29": 1}
-    assert summary["rows"] == 6
-    assert summary["members_sha256"] == _pin(members)
+    assert summary["rows"] == 4
+    assert summary["rows_by_class_and_sex"] == {"glide:male": 2, "high:male": 2}
+    kept = [
+        f"9/vowels/9-{task}{suffix}"
+        for task in ("a_h", "u_h", "i_lhl", "a_lhl")
+        for suffix in (".nsp", "-egg.egg")
+    ]
+    assert summary["members_sha256"] == _pin({name: members[name] for name in kept})

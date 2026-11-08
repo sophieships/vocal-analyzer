@@ -7,9 +7,10 @@ their ``-egg.egg`` partners reach the cache. Both are Kay CSL ``FORMDS16`` files
 50 kHz, read by ``csl``; the EGG reference is derived at that rate before the speech is
 resampled.
 
-The committed session list carries session id, sex and age band; birth dates,
-recording dates and every health field stay out. The selected members' names, CRC-32
-and sizes are pinned by one SHA-256 and listed in a cache manifest at download time.
+The committed session list carries session id, sex, age band and the tasks the
+analyzer can score; birth dates, recording dates and every health field stay out. The
+selected members' names, CRC-32 and sizes are pinned by one SHA-256 and listed in a
+cache manifest at download time.
 ``svd_reference`` derives the EGG reference track when a row is normalized.
 """
 
@@ -21,6 +22,7 @@ import hashlib
 import http.client
 import io
 import json
+import math
 import time
 import urllib.error
 import urllib.request
@@ -31,10 +33,13 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from benchmarks.download_io import _write_json_atomic
 from benchmarks.models import ArchiveSpec, CorpusEntry
-from benchmarks.validation import csl
+from benchmarks.validation import csl, egg_f0
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
+from vocal_analyzer.engine.audio import MIN_DURATION_SECONDS
 
 ZENODO_RECORD = "16874898"
 DATASET_DOI = "10.5281/zenodo.16874898"
@@ -43,10 +48,10 @@ HEALTHY_ZIP_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD}/files/healthy
 HEALTHY_ZIP_MD5 = "67789ec89a161ce26d562719bc8d1aaa"
 HEALTHY_ZIP_SIZE = 6_020_018_616
 OVERVIEW_MEMBER = "overview.csv"
-SESSIONS_PATH = Path(__file__).with_name("svd_sessions_v1.csv")
+SESSIONS_PATH = Path(__file__).with_name("svd_sessions_v2.csv")
 # SHA-256 over the sorted "name<TAB>crc32 as 8 hex digits<TAB>size<LF>" rows of every
 # speech and EGG member the committed sessions select, read from the central directory.
-MEMBERS_SHA256 = "00b0d97594e36bf4765bc844cf4ebd40c2e6c166534589fd899d012431194f29"
+MEMBERS_SHA256 = "195a52989d45c5db9801206878f76e7eccfd480f442d8c4efafbcebc4d64ac6e"
 MEMBER_MANIFEST_SCHEMA = "svd-egg-members-v1"
 REFERENCE_KIND = "svd_egg_f0_track"
 TASKS: Mapping[str, str] = {
@@ -66,6 +71,10 @@ AGE_BANDS: tuple[tuple[str, int, int], ...] = (
     ("60-plus", 60, 200),
 )
 SESSIONS_PER_CELL = 50
+SESSION_FIELDS = ("session", "sex", "age_band", "tasks")
+REFERENCE_TIME_STEP_S = 0.01
+# Enough of a member's start to hold the CSL header chunks before SDA_.
+CSL_HEAD_BYTES = 4096
 RANGE_BUFFER_BYTES = 512 * 1024
 HTTP_TIMEOUT_S = 60
 # Zenodo drops an occasional range response mid-body (IncompleteRead after a few
@@ -132,6 +141,33 @@ class RangeReader(io.RawIOBase):
 def open_remote_zip(url: str = HEALTHY_ZIP_URL, size: int = HEALTHY_ZIP_SIZE) -> zipfile.ZipFile:
     """Open the remote ZIP; only the central directory is fetched until a member is read."""
     return zipfile.ZipFile(io.BufferedReader(RangeReader(url, size), RANGE_BUFFER_BYTES))
+
+
+def reference_times(sample_count: int, sample_rate: float) -> np.ndarray:
+    """Return the 10 ms grid from one step in to the last whole step before the end."""
+    steps = math.floor(sample_count / sample_rate / REFERENCE_TIME_STEP_S + 1e-9)
+    return np.arange(1, steps) * REFERENCE_TIME_STEP_S
+
+
+def egg_reference(payload: bytes) -> tuple[egg_f0.EggReference, int]:
+    """Derive the EGG reference track from a CSL EGG file; also return its sample rate."""
+    samples, rate = csl.read_csl(payload)
+    reference = egg_f0.egg_reference(
+        samples.astype(float) / 32768.0, rate, reference_times(samples.size, rate)
+    )
+    return reference, rate
+
+
+def is_scorable(speech_head: bytes, speech_size: int, egg: bytes) -> bool:
+    """Return whether the analyzer can score a row against its EGG reference.
+
+    The analyzer refuses speech shorter than ``MIN_DURATION_SECONDS``, and a reference
+    whose every frame is ambiguous (NaN) leaves no frame to score.
+    """
+    if csl.duration_s(speech_head, speech_size) < MIN_DURATION_SECONDS:
+        return False
+    reference, _rate = egg_reference(egg)
+    return not bool(np.isnan(reference.f0_hz).all())
 
 
 def member_names(session: str, task: str) -> tuple[str, str]:
@@ -214,21 +250,32 @@ def select_sessions(
     return sorted(chosen, key=lambda item: int(item["session"]))
 
 
+def session_tasks(session: Mapping[str, str]) -> list[str]:
+    """Return the tasks a committed session keeps, in ``TASKS`` order."""
+    kept = set(session["tasks"].split())
+    return [task for task in TASKS if task in kept]
+
+
 def read_sessions(path: Path = SESSIONS_PATH) -> list[dict[str, str]]:
-    """Return the committed sessions: id, sex and age band."""
+    """Return the committed sessions: id, sex, age band and the space-separated kept tasks."""
     with path.open(newline="", encoding="utf-8") as handle:
         return list(csv.DictReader(handle))
 
 
 def write_sessions(sessions: Iterable[Mapping[str, str]], path: Path) -> None:
     with path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, ("session", "sex", "age_band"), lineterminator="\n")
+        writer = csv.DictWriter(handle, SESSION_FIELDS, lineterminator="\n")
         writer.writeheader()
-        writer.writerows({key: s[key] for key in ("session", "sex", "age_band")} for s in sessions)
+        writer.writerows({key: s[key] for key in SESSION_FIELDS} for s in sessions)
 
 
 def selected_member_names(sessions: Iterable[Mapping[str, str]]) -> list[str]:
-    return [name for s in sessions for task in TASKS for name in member_names(s["session"], task)]
+    return [
+        name
+        for s in sessions
+        for task in session_tasks(s)
+        for name in member_names(s["session"], task)
+    ]
 
 
 def member_rows(archive: zipfile.ZipFile, names: Iterable[str]) -> list[dict[str, Any]]:
@@ -252,19 +299,34 @@ def members_digest(rows: Iterable[Mapping[str, Any]]) -> str:
 def select_from_archive(
     archive: zipfile.ZipFile, per_cell: int = SESSIONS_PER_CELL
 ) -> tuple[list[dict[str, str]], dict[str, Any]]:
-    """Choose the sessions from the remote archive's own index, with a summary and the pin."""
+    """Choose the sessions from the remote archive's own index, with a summary and the pin.
+
+    Each session keeps the tasks whose row ``is_scorable``; this reads every candidate's
+    speech header and EGG member.
+    """
     members = {info.filename: info for info in archive.infolist() if not info.is_dir()}
     overview = list(
         csv.DictReader(io.TextIOWrapper(io.BytesIO(archive.read(OVERVIEW_MEMBER)), "utf-8"))
     )
     sessions = select_sessions(overview, members, per_cell)
+    for session in sessions:
+        kept = []
+        for task in TASKS:
+            speech, egg = member_names(session["session"], task)
+            with archive.open(speech) as handle:
+                head = handle.read(CSL_HEAD_BYTES)
+            if is_scorable(head, members[speech].file_size, archive.read(egg)):
+                kept.append(task)
+        session["tasks"] = " ".join(kept)
     cells = Counter(f"{s['sex']}:{s['age_band']}" for s in sessions)
+    rows = Counter(f"{TASKS[t]}:{s['sex']}" for s in sessions for t in session_tasks(s))
     summary = {
         "pair_audit": audit_pairs(members),
         "overview_sessions": len(overview),
         "sessions_in_archive": len({name.split("/", 1)[0] for name in members if "/" in name}),
         "sessions_by_cell": dict(sorted(cells.items())),
-        "rows": len(sessions) * len(TASKS),
+        "rows": sum(rows.values()),
+        "rows_by_class_and_sex": dict(sorted(rows.items())),
         "members_sha256": members_digest(member_rows(archive, selected_member_names(sessions))),
     }
     return sessions, summary
@@ -275,10 +337,11 @@ def entry_id(session: str, task: str) -> str:
 
 
 def corpus_entries(sessions: Iterable[Mapping[str, str]]) -> tuple[CorpusEntry, ...]:
-    """Turn the committed sessions into one benchmark corpus entry per task."""
+    """Turn the committed sessions into one benchmark corpus entry per kept task."""
     entries = []
     for row in sessions:
-        for task, task_class in TASKS.items():
+        for task in session_tasks(row):
+            task_class = TASKS[task]
             speech, egg = member_names(row["session"], task)
             entries.append(
                 CorpusEntry(

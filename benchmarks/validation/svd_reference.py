@@ -15,7 +15,7 @@ import parselmouth
 
 from benchmarks.neural_pitch import Track, nearest_frame_values
 from benchmarks.result_payloads import PitchReferencePayload
-from benchmarks.validation import csl, egg_f0, svd
+from benchmarks.validation import egg_f0, svd
 from benchmarks.validation.pitch_frame_metrics import (
     GROSS_PITCH_ERROR_THRESHOLD,
     pitch_reference_metrics,
@@ -23,25 +23,17 @@ from benchmarks.validation.pitch_frame_metrics import (
 from benchmarks.validation.ptdb_tug import _write_bytes_atomic
 from vocal_analyzer.engine.pitch import extract_pitch_frame_track
 
-TIME_STEP_S = 0.01
-
 
 def sidecar_path(audio_path: Path) -> Path:
     """Return the EGG reference-track sidecar path beside a row's audio."""
     return audio_path.with_name(f"{audio_path.stem}.egg-f0.json")
 
 
-def reference_times(sample_count: int, sample_rate: float) -> np.ndarray:
-    """Return the 10 ms grid from one step in to the last whole step before the end."""
-    steps = math.floor(sample_count / sample_rate / TIME_STEP_S + 1e-9)
-    return np.arange(1, steps) * TIME_STEP_S
-
-
 def sidecar_payload(reference: egg_f0.EggReference, *, sample_rate_hz: float) -> dict[str, object]:
     """Return the JSON sidecar for one reference track; ambiguous frames are null."""
     return {
         **egg_f0.egg_f0_parameters(),
-        "time_step_s": TIME_STEP_S,
+        "time_step_s": svd.REFERENCE_TIME_STEP_S,
         "egg_sample_rate_hz": sample_rate_hz,
         "times_s": [round(float(t), 6) for t in reference.times_s],
         "f0_hz": [None if math.isnan(v) else round(float(v), 4) for v in reference.f0_hz],
@@ -53,10 +45,7 @@ def write_reference_sidecar(raw_path: Path) -> None:
     path = sidecar_path(raw_path)
     if path.exists() and json.loads(path.read_text()).get("method") == egg_f0.EGG_F0_METHOD:
         return
-    samples, rate = csl.read_csl(svd.egg_path(raw_path).read_bytes())
-    reference = egg_f0.egg_reference(
-        samples.astype(float) / 32768.0, rate, reference_times(samples.size, rate)
-    )
+    reference, rate = svd.egg_reference(svd.egg_path(raw_path).read_bytes())
     _write_bytes_atomic(path, json.dumps(sidecar_payload(reference, sample_rate_hz=rate)).encode())
 
 
@@ -92,7 +81,9 @@ def evaluate_reference_pitch(audio_path: Path) -> PitchReferencePayload:
     are dropped before the frame metrics are computed and counted as masked.
     """
     times, reference = read_sidecar(sidecar_path(audio_path))
-    track = extract_pitch_frame_track(parselmouth.Sound(str(audio_path)), time_step=TIME_STEP_S)
+    track = extract_pitch_frame_track(
+        parselmouth.Sound(str(audio_path)), time_step=svd.REFERENCE_TIME_STEP_S
+    )
     estimated = nearest_frame_values(Track(track.times_s, track.frequencies_hz), times)
     kept = ~np.isnan(reference)
     if not kept.any():
@@ -101,7 +92,7 @@ def evaluate_reference_pitch(audio_path: Path) -> PitchReferencePayload:
     metrics["masked_frames"] = int((~kept).sum())
     return {
         "method": "egg_f0_frame_metrics_v1",
-        "time_step_s": TIME_STEP_S,
+        "time_step_s": svd.REFERENCE_TIME_STEP_S,
         "gross_pitch_error_threshold": GROSS_PITCH_ERROR_THRESHOLD,
         "alignment": "nearest_analyzer_frame_to_reference_time",
         "effective_floor_hz": track.effective_floor_hz,

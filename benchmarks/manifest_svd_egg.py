@@ -30,7 +30,7 @@ ARCHIVES: dict[str, ArchiveSpec] = {
 def build_manifest() -> SuiteManifest:
     return SuiteManifest(
         name="svd-egg",
-        version="svd-egg-v1",
+        version="svd-egg-v2",
         archives=ARCHIVES,
         entries=svd.corpus_entries(svd.read_sessions()),
     )
