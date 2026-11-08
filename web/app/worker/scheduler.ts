@@ -68,6 +68,13 @@ const cancelled = () => new ApplicationError('CANCELLED', 'Analysis cancelled.')
  * the peak of its largest analysis.
  */
 const HEAP_RECYCLE_BYTES = 384 * 2 ** 20;
+/**
+ * An operation whose worker sends no event for this long fails, and its worker is terminated, so a
+ * hung worker does not hold back queued analyses and live capture. The worker reports progress once
+ * per analysis stage; the longest stage of a 120 s take is estimated at about 76 s in headless
+ * Chromium, and a background tab or a phone runs several times slower.
+ */
+const WORKER_INACTIVITY_MS = 600_000;
 
 /** One acoustic owner. Source Files remain with callers and survive transfers/restarts. */
 export class BrowserAnalysisRuntime {
@@ -78,6 +85,7 @@ export class BrowserAnalysisRuntime {
   private closed = false;
   private live: LivePending[] = [];
   private liveActive = false;
+  private inactivity?: ReturnType<typeof setTimeout>;
 
   constructor(private readonly options: RuntimeOptions) {}
 
@@ -197,6 +205,7 @@ export class BrowserAnalysisRuntime {
   private finish(report?: Result, error?: unknown): void {
     const pending = this.active;
     this.active = undefined;
+    clearTimeout(this.inactivity);
     if (this.worker) this.idle(this.worker);
     if (pending) {
       pending.detach();
@@ -238,10 +247,20 @@ export class BrowserAnalysisRuntime {
     this.active = pending;
     const epoch = this.epoch;
     const current = () => this.active === pending && this.epoch === epoch && !this.closed;
+    const restartLimit = () => {
+      clearTimeout(this.inactivity);
+      this.inactivity = setTimeout(() => {
+        if (!current()) return;
+        this.resetWorker();
+        this.finish(undefined, new ApplicationError('WORKER_TIMEOUT', 'The acoustic worker stopped responding.'));
+      }, WORKER_INACTIVITY_MS);
+    };
+    restartLimit();
     try {
       const worker = this.getWorker();
       worker.onmessage = ({ data }) => {
         if (!current()) return;
+        restartLimit();
         try {
           const event = parseWorkerEvent(data);
           if (!isCurrentEvent(event, pending.task)) return;
