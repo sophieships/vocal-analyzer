@@ -78,8 +78,9 @@ function step(s: TakeState, e: TakeEvent): TakeState {
 export function createTakeMachine(initial: TakeState, enter: (state: TakeState, effects: Effects<TakeEvent>) => void) {
   return createMachine<TakeState, TakeEvent>({
     initial, step,
-    same: (a, b) => a.kind === b.kind,
-    enter(state, effects) {
+    // One scope per state: a state with new data keeps its effects, so the save's limit runs on.
+    scopes: state => [state.kind],
+    enter(state, _scope, effects) {
       if (state.kind === 'starting' && document.visibilityState === 'hidden') effects.dispatch({ type: 'hidden' });
       if (state.kind === 'stopping') {
         const timer = setTimeout(() => effects.dispatch({ type: 'timeout' }), FINALIZE_LIMIT_MS);
