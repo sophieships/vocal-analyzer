@@ -7,6 +7,7 @@ import { analysisTask, inputHashes, jobProvenance } from './job-provenance';
 import type { AnalysisSource } from './job-provenance';
 import { createRequestCache } from './request-cache';
 import { settleUnchosenGoalProfile } from './goal-settlement';
+import { saveConfigUpdate } from './stored-config';
 import { resolveTargets } from './targets';
 import { audioArtifact } from './operations';
 import { analyzableFile } from './upload-formats';
@@ -163,16 +164,10 @@ export function createBrowserApplication(context: BrowserContext | Promise<Brows
     },
     async updateConfig(update) {
       validate('ConfigUpdate', update);
-      const config = await operations.getConfig();
       if (update.goal_profile != null && !defaults.profiles.profiles.some(profile => profile.key === update.goal_profile)) throw new ApplicationError('PROFILE_INVALID', 'Unknown goal profile.');
       if (update.whisper_model != null || update.whisper_backend != null) unavailable('Native transcription settings');
-      if (update.goal_profile != null) {config.goal_profile = update.goal_profile; config.goal_profile_chosen = true; config.goal_profile_origin = null; config.analysis_settings.goal_profile = validateSettings({goal_profile: update.goal_profile}).goal_profile;}
-      if (update.show_classification != null) config.show_classification = update.show_classification;
-      const {pitch_floor, pitch_ceiling, formant_mode, sibilant_method} = update;
-      const analysisDefaults = Object.fromEntries(Object.entries({pitch_floor, pitch_ceiling, formant_mode, sibilant_method}).filter(([, value]) => value != null));
-      config.analysis_settings = validateSettings({...config.analysis_settings, ...analysisDefaults});
-      await (await contextForUse()).store.putSetting('app-config', config);
-      return config;
+      await saveConfigUpdate((await contextForUse()).store, update);
+      return operations.getConfig();
     },
     async getCapabilities() { const ctx = await contextForUse(); return {environment: 'browser', analysis: true, live: !!ctx.live, cancel: true, analysisMaxSeconds: ANALYSIS_MAX_SECONDS, liveMaxSeconds: ANALYSIS_MAX_SECONDS, optional: (await operations.getConfig()).capabilities}; },
     async getPreferences() {
