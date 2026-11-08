@@ -4,7 +4,8 @@ import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import * as compareLogic from './compare-logic';
 import {recordingOf} from './reading';
-import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
+import {leaveLibrary} from './library-scroll';
+import {studioPages} from './studio-page';
 import {shell} from '../shell';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
@@ -65,6 +66,7 @@ if (device) {
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
+const studioPage = studioPages(dashboard, element('studio-library'), isAnalyzerActive);
 
 const playback = createPlayback({
   player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
@@ -490,27 +492,8 @@ function showLibraryPage(visible: boolean, sessionId: string | null = null) {
   setStudioPage(visible ? 'library' : 'report', sessionId);
 }
 
-/**
- * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
- * 1024 px input.css hides the one not shown; from 1024 px the library stays as the reading's rail
- * (studio-reading.css). Returning to the library restores its scroll position from before the row
- * was opened (library-scroll.ts) and focuses `sessionId`'s row.
- */
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
-  if (dashboard.dataset.studioPage === page) return;
-  dashboard.dataset.studioPage = page;
-  studioLibrary.markOpen(page === 'library' ? null : undefined);
-  if (!isAnalyzerActive()) {
-    forgetLibraryScroll();
-    return;
-  }
-  if (page === 'report') {
-    // The opened row is hidden on a phone; focus moves to the header's Back once the reading is drawn.
-    focusBackAfterRender = showReading(shownArg);
-    return;
-  }
-  const kept = showLibrary(element('studio-library'));
-  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: kept});
+  focusBackAfterRender = studioPage(page, sessionId, shownArg) ?? focusBackAfterRender;
 }
 
 function hideResults() {
