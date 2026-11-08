@@ -19,6 +19,7 @@ import { start } from './take-start';
 import { segmentAction, stop } from './transport';
 import { syncTransportStatus } from './transport-status';
 import { openTakeSettings } from './take-settings';
+import { recapPending, takeBusy, takeLive } from './take-machine';
 
 // The transport's Settings button: the gear and the word, named "Take settings"; on a phone the
 // word sits under the gear's 44 px square (practice-transport.css).
@@ -36,14 +37,14 @@ export function buildTransportControls(surface: PracticeSurface) {
   // of a double click on Start lands on Stop, so Stop ignores a click whose detail (the click
   // count) says it ended a double click.
   ui.transport = transport({ clock: seconds => clock(seconds) ?? "0:00", settings: settingsButton(surface), onPress: function (e) {
-    if (!state.running) start(surface);
+    if (!takeLive(state)) start(surface);
     else if (e.detail < 2) stop(surface);
   } });
   ui.transportBtn = ui.transport.button;
   // The take's messages go to the transport's caption; the microphone's name and idle level to its right end.
   ui.status = ui.transport.caption;
   surface.microphone.watch({ name: () => syncTransportStatus(surface), level: value => {
-    if (!state.running && !state.starting && !state.finishing && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
+    if (!takeBusy(state) && !ui.main.dataset.micProblem) ui.transport.setLevel(value);
   } });
   phoneLayout?.addEventListener("change", () => syncTransportStatus(surface));
   syncTransportStatus(surface);
@@ -54,7 +55,7 @@ export function buildTransportControls(surface: PracticeSurface) {
   ui.exerciseSelect = el("select", { class: "va-exercise-picker__select", attrs: { "aria-label": "Exercise" }, on: { change: function (e) {
     // The select is disabled from the Start click to the take's end, so a change during a take
     // can only be programmatic (an extension, autofill): refuse it and resync the control.
-    if (state.running || state.starting || state.finishing) {
+    if (takeBusy(state)) {
       (e.target as HTMLSelectElement).value = state.exercise;
       return;
     }
@@ -62,7 +63,7 @@ export function buildTransportControls(surface: PracticeSurface) {
     // A manual pick that diverges from the active rung drops the ladder to free practice, so a
     // saved take never records a stage that was not practised. Mid-recap changes skip the
     // switch: the pending advance must still land on the practised rung.
-    if (state.sessionMachine && !state.lastSummary) {
+    if (state.sessionMachine && !recapPending(state)) {
       var v = state.sessionMachine.view();
       if (!v.free && (!v.activeStage || v.activeStage.exerciseId !== state.exercise)) {
         state.sessionMachine.switchToFree();

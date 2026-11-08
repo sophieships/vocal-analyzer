@@ -19,6 +19,7 @@ import { announcement, caption, mark, pinChoices, sameTask, taskOf, taskText,
   type Reference, type SavedTake, type Task, type ValueFormat } from './snapshot-reference';
 import { registerPracticeModule } from './registry';
 import type { Gauge, PracticeState } from './types';
+import { takeKind, takeLive } from './take-machine';
 
 let state: PracticeState;
 let reference: Reference = { source: 'none' };
@@ -46,7 +47,7 @@ function task(): Task {
 }
 
 function live(): Reference | null {
-  const view = state.running ? state.live?.dispView : null;
+  const view = takeLive(state) ? state.live?.dispView : null;
   if (!view?.stable || view.value === null) return null;
   return { source: 'live', median: view.value, lo: view.lo, hi: view.hi, task: task(), pitchHz: state.live?.centerView.value ?? null };
 }
@@ -103,7 +104,7 @@ registerPracticeModule({
   onExerciseChange: () => sync(),
   onTransportSync: () => {
     // Stop empties the announcement until the take is rated or skipped (U1-03).
-    if (state.finishing) announcer.textContent = '';
+    if (takeKind(state) === 'stopping') announcer.textContent = '';
     sync();
   },
   onReset: () => sync(),

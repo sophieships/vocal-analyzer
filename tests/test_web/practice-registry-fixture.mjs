@@ -86,7 +86,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     const cb = { ...callbacks, onStopped: (id, ...rest) => { if (id) analysis = id; return callbacks.onStopped(id, ...rest); } };
     const client = { cb, captureClock: {now: () => clock.capture ?? 0},
       start: async options => { client.options = options; client.storedAtStart = blockStorage ? null : await storedTake(window, hooks.state.take.record_id); },
-      stop() {} };
+      stop() {}, close() {} };
     clients.push(client);
     return client;
   };
@@ -137,7 +137,7 @@ export async function boot(t, locks, { blockStorage = false } = {}) {
     },
     // Stops the take into held job `id`, giving a take the test sent no voice its two voiced frames.
     async stop(id) {
-      if (hooks.state.running && !hooks.state.pitchSamples.length) this.voice();
+      if (hooks.take().kind === 'running' && !hooks.state.pitchSamples.length) this.voice();
       clock.now += 5_000;
       await click(hooks.ui.transportBtn);
       clients.at(-1).cb.onStopped(id);

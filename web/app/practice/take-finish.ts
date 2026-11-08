@@ -8,30 +8,30 @@ import * as SP from '../session-plan-logic';
 import { errorMessage } from '../shared/dom-helpers';
 import { heldRecapLock, holdLock } from '../shared/web-locks';
 import { takeBands, takeLoadFailed } from './goal-bands';
-import { endWithoutVoice, showInterruption, type TakeInterruption } from './interruptions';
+import { endWithoutVoice, showInterruption } from './interruptions';
 import { recapNumbers } from './recap-numbers';
 import { registry } from './registry';
 import { activeStageKind, effectiveStageKind } from './session-ladder';
 import type { PracticeSurface } from './surface';
+import type { TakeState } from './take-machine';
 import { persistExposure, resetTransport, showRecap, syncTransport } from './transport';
+import { NOT_SAVED } from './transport-status';
 import { takeLine } from './transport-status';
 import type { Exercise, PracticeState, Recap } from './types';
 
-// A take that ended without Stop shows its interruption before the recap; one that heard no
-// voice ends without a recap. `status` is a message for the status line once the take has ended,
-// in place of the recap's "Not saved yet.".
-export async function finishSession(surface: PracticeSurface, interruption?: TakeInterruption, status = "") {
+// The recap's entry (take-machine.ts): a take that ended without Stop shows its interruption before
+// the recap; one that heard no voice ends without a recap. `end.message` is for the status line
+// once the take has ended, in place of the recap's "Not saved yet.".
+export async function finishSession(surface: PracticeSurface, end: Extract<TakeState, { kind: 'recap' }>) {
   const { state, run } = surface;
-  run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), surface.fading.forcedFeedback()) || "guide";
-  state.finishing = true;
-  state.running = state.starting = false;
+  run.endingFeedback = SP.resolveFeedbackMode(state.feedbackMode, effectiveStageKind(state), surface.fading.forcedFeedback(true)) || "guide";
   surface.figures.hold();
   syncTransport(surface);
   surface.setStatus("Finishing…");
-  if (run.takeExposure && state.client) run.takeExposure.onTakeEnd(state.client.captureClock.now(), !!state.stoppedAtMs);
+  if (run.takeExposure && state.liveTake) run.takeExposure.onTakeEnd(state.liveTake.client.captureClock.now(), end.stoppedAtMs !== null);
   persistExposure(surface);
   registry.call('onTakeEnd', state.take, state);
-  var endMs = state.stoppedAtMs || Date.now();
+  var endMs = end.stoppedAtMs ?? Date.now();
   var durationS = state.startMs ? (endMs - state.startMs) / 1000 : 0;
   // A null band (tracking-only profile) flows through: percentInTarget comes
   // back null and every banded readout below degrades to the medians. The
@@ -66,7 +66,6 @@ export async function finishSession(surface: PracticeSurface, interruption?: Tak
     exerciseAdherence: exercise ? L.onContourPercent(state.contour.within, state.contour.scored) : null,
     exerciseReason: exercise ? state.contour.reason : null,
     recordId: state.take!.record_id,
-    heldJobId: state.heldJobId,
     // The band the take was actually scored against (or null for a
     // band-less take) — the frozen pair from Start, so neither a mid-take
     // refresh nor a Settings edit between Stop and Save can relabel the
@@ -90,28 +89,37 @@ export async function finishSession(surface: PracticeSurface, interruption?: Tak
   run.takePractice = registry.savePayload(state.take, state.lastSummary, summaryPayload(state.lastSummary));
   let writeError: unknown;
   if (run.takeWriter) {
-    try { await run.takeWriter.update({ context: state.take!, practice: run.takePractice, ...(state.lastSummary.heldJobId ? { jobId: state.lastSummary.heldJobId } : {}) }); }
+    try { await run.takeWriter.update({ context: state.take!, practice: run.takePractice, ...(end.heldJobId ? { jobId: end.heldJobId } : {}) }); }
     catch (error) { writeError = error; }
   }
-  state.heldJobId = null;
   run.endingFeedback = null;
-  resetTransport(surface, writeError ? errorMessage(writeError) : status);
+  resetTransport(surface, writeError ? errorMessage(writeError) : end.message);
   if (!summary.sampleCount) {
     await endWithoutVoice(surface);
     return;
   }
 
   const recap = state.lastSummary;
-  armRecapPlayer(surface, recap);
+  armRecapPlayer(surface, recap, end.heldJobId);
   fillRecap(surface, recap, takeExercise || null, durationS, stageKind);
-  if (interruption) showInterruption(surface, interruption);
+  if (end.interruption) showInterruption(surface, end.interruption);
   else showRecap(surface);
+}
+
+// The save finished after the recap opened: the recap's player and the take log get its held job,
+// and the status line drops the message the late save made untrue.
+export function giveHeldJob(surface: PracticeSurface, jobId: string) {
+  const { state, run } = surface;
+  if (!state.lastSummary) return;
+  armRecapPlayer(surface, state.lastSummary, jobId);
+  surface.setStatus(NOT_SAVED);
+  void run.takeWriter?.update({ jobId }).catch(error => surface.setStatus(errorMessage(error)));
 }
 
 // Listen-back player: the take's length and levels, pointed at the held take's audio, or hidden
 // when there is no held job (a connection drop left no audio to review). A fresh recap re-arms
 // the player; a load failure says the audio is gone.
-function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
+function armRecapPlayer(surface: PracticeSurface, recap: Recap, heldJobId: string | null) {
   const { state, ui, run } = surface;
   run.recapAudioArtifact?.release();
   run.recapAudioArtifact = null;
@@ -119,15 +127,15 @@ function armRecapPlayer(surface: PracticeSurface, recap: Recap) {
   // Take recovery offers held takes that no recap holds (#805). Saving or discarding moves the
   // take out of held, so the lock is released only when the next recap replaces this one.
   void run.recapLock?.then(release => release?.());
-  run.recapLock = recap.heldJobId && "locks" in navigator
-    ? holdLock(navigator.locks, heldRecapLock(recap.heldJobId)).catch(error => {
+  run.recapLock = heldJobId && "locks" in navigator
+    ? holdLock(navigator.locks, heldRecapLock(heldJobId)).catch(error => {
       console.warn("Another tab may offer this take for recovery while its recap is open.", error);
       return null;
     })
     : null;
-  ui.recapPlayer.root.hidden = !recap.heldJobId;
-  if (!recap.heldJobId) return;
-  application.jobAudio(recap.heldJobId).then(artifact => {
+  ui.recapPlayer.root.hidden = !heldJobId;
+  if (!heldJobId) return;
+  application.jobAudio(heldJobId).then(artifact => {
     if (state.lastSummary !== recap) { artifact.release(); return; }
     run.recapAudioArtifact = artifact;
     ui.recapPlayer.load(artifact.url);

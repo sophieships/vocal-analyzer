@@ -24,12 +24,11 @@ export async function renderPracticeSummary(window, seed) {
   state.target = "target" in seed ? seed.target : { low: 165, high: 255 };
   state.resonanceTarget = seed.resonanceTarget || null;
   state.targetLoaded = true;
-  // finishSession derives duration from startMs/stoppedAtMs (and reports
+  // finishSession derives duration from startMs and the Stop time (and reports
   // 0:00 when startMs is falsy — the drop-before-start branch). Use a fixed
   // non-zero base so a seeded durationSeconds maps to a real clock value.
   const START_BASE_MS = 1_000_000;
   state.startMs = START_BASE_MS;
-  state.stoppedAtMs = START_BASE_MS + (seed.durationSeconds || 0) * 1000;
   state.voicedS = seed.voicedSeconds || 0;
   state.pitchScoredS = seed.pitchScoredSeconds != null
     ? seed.pitchScoredSeconds
@@ -38,11 +37,10 @@ export async function renderPracticeSummary(window, seed) {
   // Pitch through the take: one slot per packet across the take's length.
   state.takeTrace = seed.takeTrace || seed.pitchSamples || [];
   state.audioS = seed.durationSeconds || 0;
-  state.heldJobId = seed.heldJobId || null;
   state.exercise = seed.exercise || "";
   state.exercisesById = seed.exercisesById || {};
   await hooks.freezeTake();
-  await revealOnRequest(hooks, hooks.finishSession(), seed);
+  await revealOnRequest(hooks, hooks.finishSession({ stoppedAtMs: START_BASE_MS + (seed.durationSeconds || 0) * 1000, heldJobId: seed.heldJobId || null }), seed);
 }
 
 // Waits for finishSession (a take with no voice is discarded first). `reveal: true` then shows the
@@ -86,7 +84,7 @@ export async function drivePracticePackets(window, seed) {
   // means "the idle surface", which interaction scenarios (post-paint clicks
   // on the guided-session controls) need unlocked, not mid-take.
   if ((seed.packets || []).length) {
-    state.running = true;
+    hooks.seedRunning();
     state.startMs = 1_000_000;
     // Freeze the scoring bands and their provenance exactly as start() does:
     // every consumer reads the take's frozen pair through takeBands(), and
@@ -112,8 +110,7 @@ export async function drivePracticePackets(window, seed) {
   // tallies (renderPracticeSummary seeds state directly instead; this path
   // is for scenarios where the drive itself is the subject).
   if (seed.finish) {
-    state.stoppedAtMs = state.startMs + (seed.durationSeconds || 0) * 1000;
-    const finished = hooks.finishSession();
+    const finished = hooks.finishSession({ stoppedAtMs: state.startMs + (seed.durationSeconds || 0) * 1000 });
     if (seed.expectedSummary) {
       for (const [key, expected] of Object.entries(seed.expectedSummary)) {
         if (state.lastSummary[key] !== expected) throw new Error(key + ': ' + state.lastSummary[key] + ' != ' + expected);

@@ -9,23 +9,31 @@ import { phoneLayout } from '../phone-layout';
 import { clock, exerciseName } from '../recordings-format';
 import { startupStatus } from './saved-analysis';
 import type { PracticeSurface } from './surface';
+import { takeKind } from './take-machine';
 import type { Recap } from './types';
+
+/** The open recap's caption. */
+export const NOT_SAVED = 'Not saved yet.';
 
 /** The finished take as the recap names it: "Pitch Glide take, 1:24". */
 export const takeLine = (recap: Pick<Recap, 'exerciseTitle' | 'duration'>) =>
   exerciseName(recap.exerciseTitle) + ' take, ' + (clock(recap.duration) ?? '0:00');
 
+// The recap is being written (take-finish.ts sets the ending display for that time).
+const finishing = (surface: PracticeSurface) => takeKind(surface.state) === 'recap' && surface.run.endingFeedback !== null;
+
 // The left end's title and caption per state; null leaves what shows (the clock, Finishing).
 function lead(surface: PracticeSurface, phone: boolean): [string, string] | null {
   const { state, ui } = surface;
   const problem = ui.main.dataset.micProblem;
-  if (state.running) {
+  const kind = takeKind(state);
+  if (finishing(surface)) return null;
+  if (kind === 'running' || kind === 'stopping') {
     if (state.voiceStartMs) return null;
     return phone ? ['0:00', 'Ready when you are'] : ['Ready when you are', 'The clock starts when you speak.'];
   }
-  if (state.starting) return ['Starting', startupStatus('Requesting microphone…')];
-  if (state.finishing) return null;
-  if (state.lastSummary) return [takeLine(state.lastSummary), 'Not saved yet.'];
+  if (kind === 'starting') return ['Starting', startupStatus('Requesting microphone…')];
+  if (kind === 'recap' && state.lastSummary) return [takeLine(state.lastSummary), NOT_SAVED];
   if (problem === 'denied') return phone ? ['Blocked', 'Allow the microphone.'] : ['Microphone blocked', 'Allow it in your browser, then try again.'];
   if (problem === 'missing') return ['No microphone', 'Connect one, then try again.'];
   return ['Ready', phone ? surface.microphone.name() ?? 'Press Start.' : 'Press Start or Space.'];
@@ -38,14 +46,15 @@ const ending = new WeakMap<object, boolean>();
 export function syncTransportStatus(surface: PracticeSurface) {
   const { state, ui } = surface;
   const phone = !!phoneLayout?.matches;
+  const kind = takeKind(state), live = kind === 'running' || kind === 'stopping';
   const next = lead(surface, phone);
   if (next) ui.transport.setLead(next[0], next[1], ending.get(ui.transport) === true);
-  else if (state.finishing) ui.transport.setCaption('Finishing…');
-  ending.set(ui.transport, !state.running && (state.finishing || !!state.lastSummary));
-  const idle = !state.running && !state.starting && !state.finishing && !ui.main.dataset.micProblem;
+  else if (kind === 'stopping' || finishing(surface)) ui.transport.setCaption('Finishing…');
+  ending.set(ui.transport, kind === 'recap');
+  const idle = (kind === 'idle' || kind === 'closed') && !ui.main.dataset.micProblem;
   ui.transport.setRight({
     device: idle && !phone ? surface.microphone.name() : null,
-    word: state.running ? (state.voiceStartMs ? 'Recording' : 'Listening') : null,
+    word: live ? (state.voiceStartMs ? 'Recording' : 'Listening') : null,
   });
-  if (!state.running) ui.transport.setLevel(idle ? surface.microphone.level() : null);
+  if (!live) ui.transport.setLevel(idle ? surface.microphone.level() : null);
 }

@@ -14,6 +14,7 @@ import { copyExposure } from './take-context';
 import { persistExposure } from './transport';
 import { syncTransportStatus } from './transport-status';
 import type { PracticeState } from './types';
+import { takeLive } from './take-machine';
 
 export function createLiveReadouts(state: PracticeState): LiveReadouts {
   // Steadied readouts (practice-logic.ts): hold across the unvoiced gaps
@@ -169,7 +170,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
 export function renderLive(surface: PracticeSurface) {
   const { state, ui } = surface;
   const live = state.live;
-  if (!live || !state.running || surface.figures.held()) return;
+  if (!live || !takeLive(state) || surface.figures.held()) return;
   // The clock is a session fact, not a voicing fact: it ticks through silence once the voice has
   // started. The time inside the band shows only in Guide, and only against a pitch band. A packet
   // carries audio from before it arrived, so the band's count can run ahead of the clock; it

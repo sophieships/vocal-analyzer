@@ -169,7 +169,7 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cance
   c.M.realtimeClient.create = cb => {
     const client = create(cb);
     client.start = async () => {
-      id = c.hooks.state.take.record_id; c.hooks.state.cancelStartup = true;
+      id = c.hooks.state.take.record_id; c.hooks.state.liveTake.machine.dispatch({ type: 'leave', atMs: 0 });
       if (terminal === 'reject') throw new Error('cancelled');
       if (terminal === 'stopped') cb.onStopped('cancelled-job');
       if (terminal === 'discarded') cb.onDiscarded();
@@ -179,10 +179,10 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cance
   const pending = deferred();
   if (terminal === 'digest') t.mock.method(c.window.crypto.subtle, 'digest', () => pending.promise);
   c.hooks.ui.transportBtn.click();
-  if (terminal === 'digest') { await drain(); c.hooks.state.cancelStartup = true; pending.resolve(new ArrayBuffer(32)); }
+  if (terminal === 'digest') { await drain(); c.hooks.state.liveTake.machine.dispatch({ type: 'leave', atMs: 0 }); pending.resolve(new ArrayBuffer(32)); }
   await drain();
   if (id) assert.equal(await storedTake(c.window, id), undefined);
-  assert.equal(c.hooks.state.starting, false);
+  assert.equal(c.hooks.take().kind, 'closed');
   assert.equal(c.hooks.ui.transportBtn.disabled, false);
   assert.equal(c.hooks.ui.transportBtn.textContent, 'Start');
 });
@@ -197,7 +197,7 @@ for (const terminal of ['reject', 'stopped', 'discarded', 'digest']) test(`cance
     return update(patch);
   };
   await c.click(c.hooks.ui.transportBtn); c.clients.at(-1).cb.onStopped('durable-job'); await drain();
-  assert.equal(c.hooks.state.finishing, true);
+  assert.equal(c.hooks.ui.main.hasAttribute('data-recap'), false);
   pending.resolve(); await drain();
   assert.match(c.hooks.ui.status.textContent, /Final context write failed/);
   await writer.flush();
@@ -213,7 +213,7 @@ test('cancelled startup releases ownership if log deletion fails without a recap
   const create = c.M.realtimeClient.create;
   c.M.realtimeClient.create = cb => {
     const client = create(cb);
-    client.start = async options => { writer = options.take; c.hooks.state.cancelStartup = true; throw new Error('cancelled'); };
+    client.start = async options => { writer = options.take; c.hooks.state.liveTake.machine.dispatch({ type: 'leave', atMs: 0 }); throw new Error('cancelled'); };
     return client;
   };
   const del = IDBObjectStore.prototype.delete;
@@ -226,7 +226,7 @@ test('cancelled startup releases ownership if log deletion fails without a recap
   const log = await openTakeLog({indexedDB: c.window.indexedDB, locks});
   const visible = (await log.list()).length;
   await writer.close(); log.close();
-  assert.equal(!!c.hooks.state.lastSummary, false); assert.equal(c.hooks.state.starting, false);
+  assert.equal(!!c.hooks.state.lastSummary, false); assert.equal(c.hooks.take().kind, 'closed');
   assert.equal(visible, 1);
 });
 
@@ -235,7 +235,7 @@ test('a feedback change while the take starts is recorded in its exposure', asyn
   c.hooks.state.exercisesById['phrase-read'].sequences = [{id: 'seq', title: 'Sequence', start: 'first', end: 'stop',
     segments: [{id: 'one', advance: 'manual', feedback: 'default'}]}];
   await c.click(c.hooks.ui.transportBtn);
-  assert.equal(c.hooks.state.starting, true);
+  assert.equal(c.hooks.take().kind, 'starting');
   await c.click(c.hooks.ui.feedbackButtons.blind);
   c.clients.at(-1).cb.onStarted({}); await drain();
   c.clock.capture = 3;

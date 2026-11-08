@@ -14,6 +14,7 @@ import { registry } from './registry';
 import { renderSessionHeader, renderSessionPlan } from './session-ladder';
 import type { PracticeSurface } from './surface';
 import { copyExposure } from './take-context';
+import { recapPending, takeKind, takeLive } from './take-machine';
 import { syncTransportStatus } from './transport-status';
 import { syncTakeSettings } from './take-settings';
 import type { PracticeUI } from './types';
@@ -45,24 +46,24 @@ export function showGauges(surface: PracticeSurface) {
 export function syncTransport(surface: PracticeSurface) {
   const { state, ui } = surface;
   var btn = ui.transportBtn;
-  ui.transport.setRunning(state.running);
-  var recapPending = !state.running && !!state.lastSummary;
-  btn.disabled = state.finishing || state.starting || recapPending || (!state.running && registry.transportLocked(state));
-  btn.title = recapPending ? "Save or discard the finished take first" : "";
-  var live = state.running || state.starting;
+  var kind = takeKind(state), running = takeLive(state), deciding = recapPending(state);
+  ui.transport.setRunning(running);
+  btn.disabled = ['starting', 'stopping', 'recap'].includes(kind) || (!running && registry.transportLocked(state));
+  btn.title = deciding ? "Save or discard the finished take first" : "";
+  var live = running || kind === 'starting';
   if (live) ui.main.setAttribute("data-take", "live");
   else ui.main.removeAttribute("data-take");
-  var docked = live || state.finishing || recapPending;
+  var docked = live || deciding;
   ui.transport.root.toggleAttribute("data-docked", docked);
   // The recap's Discard and Save take the circle's and the right end's place while the recap shows;
   // an interruption notice before it carries its own actions.
-  ui.transport.root.toggleAttribute("data-recap", recapPending && ui.main.hasAttribute("data-recap"));
+  ui.transport.root.toggleAttribute("data-recap", deciding && ui.main.hasAttribute("data-recap"));
   shell.setTransport(docked, live);
   // A guided take's Running header is the session header, which opens the session sheet.
   var guided = !!state.sessionMachine && !state.sessionMachine.view().free;
-  if (state.running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
+  if (running) ui.runningHeader.setExercise(state.takeDefinition?.title ?? "Free practice");
   renderSessionHeader(state, ui);
-  shell.setHeaderSlot(state.running && window.location.hash === "#practice"
+  shell.setHeaderSlot(running && window.location.hash === "#practice"
     ? (guided ? ui.runningSessionHeader.root : ui.runningHeader.root) : null);
   // The idle level runs only at Idle: not during a take, its finish, or a kept take's decision.
   surface.microphone.follow(!docked);
@@ -95,10 +96,8 @@ export function clearSessionPanel(surface: PracticeSurface) {
   state.trace = [];
   state.resonanceTrace = [];
   state.takeTrace = [];
-  state.heldJobId = null;
   state.startMs = 0;
   state.voiceStartMs = 0;
-  state.stoppedAtMs = 0;
   state.levels = [];
   state.voicedS = 0;
   state.pitchScoredS = 0;
@@ -147,38 +146,19 @@ export function persistExposure(surface: PracticeSurface) {
 
 export function segmentAction(surface: PracticeSurface, action: 'next' | 'previous' | 'finish') {
   const { state, run } = surface;
-  if (!run.takeSegmentMachine || !state.client || !state.running) return;
-  run.takeSegmentMachine[action](state.client.captureClock.now());
+  if (!run.takeSegmentMachine || !state.liveTake || !takeLive(state)) return;
+  run.takeSegmentMachine[action](state.liveTake.client.captureClock.now());
   persistExposure(surface);
 }
 
+// Stop is single-shot: only a running take stops (take-machine.ts), and the session length freezes
+// at the click, not after the server round trip, so the recap does not inflate by the teardown.
 export function stop(surface: PracticeSurface) {
-  const { state } = surface;
-  // The `finishing` guard makes Stop single-shot: the server round trip
-  // runs seconds, and a second impatient click used to re-run this body —
-  // un-freezing the stoppedAtMs snapshot (inflating the recap and the
-  // saved duration by the wait) and sending a duplicate stop control frame.
-  if (!state.running || state.finishing || !state.client) return;
-  // Finish with `stop`: the server writes the durable WAV into a held job
-  // (analysis deferred — finalize: hold was declared at start) so the Save
-  // decision can run the same full analysis an upload gets. Discard deletes
-  // the held job; nothing persists without an explicit Save.
-  state.finishing = true;
-  surface.figures.hold();
-  syncTransport(surface);
-  // Freeze the session length at the click, not after the server round
-  // trip, so the recap doesn't inflate by the teardown latency.
-  state.stoppedAtMs = Date.now();
-  state.client.stop();
+  surface.state.liveTake?.machine.dispatch({ type: 'stop', atMs: Date.now() });
 }
 
 export function resetTransport(surface: PracticeSurface, msg: string) {
   const { state, ui, run, readouts } = surface;
-  state.running = false;
-  state.starting = false;
-  state.finishing = false;
-  state.cancelStartup = false;
-  state.client = null;
   state.feedbackMode = savedFeedbackMode(P.get());
   surface.fading.applyFeedbackMode();
   // Drop the live render snapshot so a rAF frame queued before Stop (or a

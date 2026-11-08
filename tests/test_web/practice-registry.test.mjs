@@ -90,7 +90,7 @@ test('practice modules receive the lifecycle, mount recap nodes, extend saves an
     },
     onDiscard(ctx) { assertTake(ctx); seen('discard'); },
     onReset() { packetCount = 0; scoredSeconds = 0; seen('reset'); },
-    onTransportSync(state) { assert.equal(hooks.ui.transportBtn.textContent, state.running ? 'Stop' : 'Start'); seen('sync'); },
+    onTransportSync(state) { assert.equal(hooks.ui.transportBtn.textContent, ['running', 'stopping'].includes(hooks.take().kind) ? 'Stop' : 'Start'); seen('sync'); },
   });
   await c.activate();
   assert.deepEqual(events, ['build', 'desktop', 'gauge:f0', 'activate', 'exercise:free', 'contour:free', 'library', 'records']);

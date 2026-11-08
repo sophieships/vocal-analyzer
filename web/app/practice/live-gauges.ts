@@ -19,6 +19,7 @@ import { RESONANCE_NO_BAND } from './gauge-defs';
 import { registry } from './registry';
 import { gaugeNumeralText, gaugeUnitLabel } from './resonance-unit';
 import type { Gauge, GaugeDefinition, GaugeOptions, PracticeState } from './types';
+import { takeLive } from './take-machine';
 
 const PACKETS_PER_S = 50;
 /** The trace's window in seconds: 8, or 12 on a phone held sideways (PRACTICE.md decision 9). */
@@ -71,8 +72,8 @@ export function makeGauge(def: GaugeDefinition, state: PracticeState): Gauge {
     const slots = (contour ? CONTOUR_PAST_S : windowS()) * PACKETS_PER_S;
     const trace = L.tracePath(padded(def.trace(), slots), domain.min, domain.max, view.nowX(), 100);
     if (o.phase === 'idle') {
-      if (state.running && heard) return view.unvoiced({ trace });
-      return g.renderIdle(state.running);
+      if (takeLive(state) && heard) return view.unvoiced({ trace });
+      return g.renderIdle(takeLive(state));
     }
     const value = o.numeral ?? null;
     heard = heard || value !== null;
@@ -137,7 +138,7 @@ export function announceReadout(state: PracticeState, g: Gauge, o: GaugeOptions,
   // gauge shows (dispersion Hz or the derived VTL cm), and its pill's phrase.
   var numeral = o.numeral != null ? gaugeNumeralText(g.def, o.numeral, state.resonanceUnit) : null;
   var verdict = o.label || g.def.reading(o.numeral ?? null).text;
-  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, state.running);
+  var text = L.gaugeReadout(g.def.title, numeral, gaugeUnitLabel(g.def, state.resonanceUnit), verdict, takeLive(state));
   // The ≥minGap + changed-text gate is pure (practice-logic.ts nextReadout);
   // this half owns the DOM write. State advances only when it announces.
   var next = L.nextReadout({ text: g._lastReadout, atMs: g._lastReadoutMs }, text, nowMs, READOUT_MIN_GAP_MS);
