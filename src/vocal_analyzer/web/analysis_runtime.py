@@ -29,6 +29,7 @@ from vocal_analyzer.native_inference import (
     try_compute_speaker_similarity,
 )
 from vocal_analyzer.pipeline import PipelineCancelledError
+from vocal_analyzer.storage import job_storage
 from vocal_analyzer.storage.atomic import locked_file
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.job_rows import UnsupportedSchemaVersionError as JobSchemaError
@@ -125,6 +126,11 @@ def _get_job_store() -> JobStore:
     if _job_store is None:
         _job_store = JobStore()
     return _job_store
+
+
+def job_store_root() -> Path:
+    """The data root of :func:`_get_job_store`, found without opening its database."""
+    return _job_store.root if _job_store is not None else job_storage.DEFAULT_ROOT
 
 
 def _update_job(job_id: str, *, attempt: int | None = None, **fields: Any) -> bool:
