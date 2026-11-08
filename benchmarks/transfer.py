@@ -7,9 +7,10 @@ import logging
 import tempfile
 import time
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 
-from benchmarks.models import ArchiveSpec
+from benchmarks.models import ArchiveSpec, CorpusEntry
 
 logger = logging.getLogger(__name__)
 
@@ -114,3 +115,29 @@ def download_with_retries(spec: ArchiveSpec, destination: Path) -> None:
     assert last_error is not None
     raise last_error
 
+
+def download_pinned_file(
+    spec: ArchiveSpec, entry: CorpusEntry, destination: Path, *, force: bool = False
+) -> None:
+    """Fetch one entry's own file, whose URL and SHA256 its reference source pins."""
+    if destination.exists() and not force:
+        return
+    reference = entry.reference_source or {}
+    url = reference.get("url")
+    sha256 = reference.get("sha256")
+    if (
+        reference.get("kind") != "pinned_http_file"
+        or not isinstance(url, str)
+        or not (isinstance(sha256, str) and sha256)
+    ):
+        raise ValueError(
+            f"CorpusEntry '{entry.entry_id}' needs a pinned_http_file reference_source "
+            "with url and sha256"
+        )
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    download_with_retries(
+        replace(
+            spec, key=entry.entry_id, url=url, expected_digest=sha256, digest_algorithm="sha256"
+        ),
+        destination,
+    )

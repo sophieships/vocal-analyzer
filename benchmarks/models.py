@@ -18,6 +18,7 @@ ArchiveFormat = Literal[
     "ptdb_tug_http",
     "synthetic_formants",
     "klattwerk_anchors",
+    "pinned_http_files",
 ]
 ControlFormat = Literal["wav", "mp3"]
 BenchmarkSourceKind = Literal["public", "private", "derived"]
@@ -38,6 +39,7 @@ VALID_ARCHIVE_FORMATS: tuple[ArchiveFormat, ...] = (
     "ptdb_tug_http",
     "synthetic_formants",
     "klattwerk_anchors",
+    "pinned_http_files",
 )
 VALID_CONTROL_FORMATS: tuple[ControlFormat, ...] = ("wav", "mp3")
 

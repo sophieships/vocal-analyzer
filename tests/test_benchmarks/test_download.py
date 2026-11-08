@@ -193,7 +193,7 @@ def test_materialize_manifest_uses_ptdb_tug_http_adapter(
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(b"wav-data")
 
-    monkeypatch.setattr(download.ptdb_tug, "materialize_entry", fake_materialize_entry)
+    monkeypatch.setitem(download.PER_ENTRY_MATERIALIZERS, "ptdb_tug_http", fake_materialize_entry)
 
     resolved = download.materialize_manifest(manifest)
 
@@ -229,10 +229,8 @@ def test_materialize_manifest_uses_synthetic_formant_adapter(
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_bytes(b"wav-data")
 
-    monkeypatch.setattr(
-        download.synthetic_formants,
-        "materialize_entry",
-        fake_materialize_entry,
+    monkeypatch.setitem(
+        download.PER_ENTRY_MATERIALIZERS, "synthetic_formants", fake_materialize_entry
     )
 
     resolved = download.materialize_manifest(manifest)
