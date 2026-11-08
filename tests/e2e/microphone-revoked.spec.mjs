@@ -3,7 +3,7 @@
 // fake microphone, so WebKit skips it.
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
@@ -42,7 +42,7 @@ test('revoking it during a take keeps the take recorded so far and releases the 
   await page.goto(server.url);
   await startPracticeTake(page);
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await page.evaluate(() => {
     for (const stream of window.capturedStreams) for (const track of stream.getTracks()) track.dispatchEvent(new Event('ended'));
   });

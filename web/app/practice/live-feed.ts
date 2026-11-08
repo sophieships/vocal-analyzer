@@ -124,7 +124,12 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   // correct even when a gauge is hidden); visible gauges render from them.
   var pitchView = readouts.pitchDisplay.update(nowMs, voicedF0);
   var centerView = readouts.pitchCenter.update(nowMs, scoredPitchF0);
-  var dispView = readouts.dispersionDisplay.update(nowMs, disp);
+  // The resonance window spans the take's last 3 s of voiced time, so a silent
+  // frame neither adds a sample nor ages one out: through silence the median
+  // stays where the voice left it. The readout fades on the pitch readout's
+  // schedule, once the voice has been gone longer than its hold.
+  var dispView = readouts.dispersionDisplay.update(state.voicedS * 1000, disp);
+  var dispShown = pitchView.phase === "idle" ? { ...dispView, phase: "idle" } : dispView;
   // The trace draws the rolling median only while the voice sounds, so a
   // silent stretch is a gap like the pitch trace's, not the held median.
   state.resonanceTrace.push(voiced && dispView.phase !== "idle" ? dispView.value : null);
@@ -142,7 +147,7 @@ export function handlePacket(surface: PracticeSurface, packet: Contracts["Realti
   state.live = {
     pitchView: pitchView,
     centerView: centerView,
-    dispView: dispView,
+    dispView: dispShown,
     level: L.levelFraction(frame.rms_dbfs ?? null),
   };
   state.levels.push(state.live.level);

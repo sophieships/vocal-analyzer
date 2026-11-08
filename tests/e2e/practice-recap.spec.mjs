@@ -4,7 +4,7 @@
 // the rating, and the rating stays checked once the numbers show (PRACTICE-SCREENS.md §Recap).
 import { expect, test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, loggedTakeSeconds, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, site, startPracticeTake, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
@@ -22,7 +22,7 @@ const pitch = page => page.locator('#practice-view .va-gauge[data-metric="pitch"
 async function recordAndStop(page) {
   await startPracticeTake(page);
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
 }
@@ -70,7 +70,7 @@ test('at 1920 px the recap keeps the sidebar, spans the page and its plot takes 
   await expect(pitch(page).locator('.lg-value')).toHaveText('200');
   const sidebar = page.locator('body > aside.va-sidebar');
   expect((await sidebar.boundingBox()).width).toBe(64);
-  await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+  await takeLogged(page);
   await transport(page).getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(recap(page)).toBeVisible();
   await expect.poll(async () => (await sidebar.boundingBox()).width).toBe(240);

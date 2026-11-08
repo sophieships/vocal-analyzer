@@ -97,6 +97,23 @@ def test_silent_frames_add_nothing_to_live_resonance(flow) -> None:
     assert case["savedMedian"] == 1000
 
 
+def test_silence_leaves_the_resonance_median_where_the_voice_left_it(flow) -> None:
+    """Seven voiced 20 ms frames (four at 1200 Hz, three at 800 Hz) read 1200 Hz.
+    Every reading painted in the next 300 ms is that reading, unfaded. Every
+    reading painted over the following 2.9 s of silence is 1200 Hz, first
+    unfaded and then faded once the voice has been gone 600 ms; an estimate aged
+    by the clock would drop the 1200 Hz frames and read 800 Hz "Stabilizing…".
+    When the voice returns, the eight frames (five at 1200 Hz) give a steady
+    1200 Hz reading."""
+    case = flow["silence_leaves_the_resonance_median_where_the_voice_left_it"]
+    steady = {"numeral": "1200", "pill": "", "voiced": "true"}
+    faded = {"numeral": "1200", "pill": "", "voiced": "false"}
+    assert case["voicedReading"] == steady
+    assert case["shortGap"] == [steady]
+    assert case["longSilence"] == [steady, faded]
+    assert case["resumed"] == steady
+
+
 def test_the_gauges_show_a_placeholder_at_rest_wait_armed_and_go_live_with_a_number(flow) -> None:
     """At rest each gauge names its metric beside Explain and shows three dashes; pitch carries the
     band line with Edit and the caption, resonance says it has no band (a phone line too). Start

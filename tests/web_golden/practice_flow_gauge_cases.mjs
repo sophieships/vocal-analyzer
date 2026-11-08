@@ -126,11 +126,12 @@ export const GAUGE_CASES = {
     const ctx = await boot({ bodies });
     const idle = gauges(ctx);
     await ctx.startTake();
-    await ctx.sing([200, 200, 200, 200, 200, 200, 200],
-      { resonance: { formant_dispersion_hz: 1234 } });
+    // 20 ms frames, as the server sends them: the resonance window spans 3 s of voiced time.
+    const tone = { frame: { duration_s: 0.02 }, resonance: { formant_dispersion_hz: 1234 } };
+    await ctx.sing([200, 200, 200, 200, 200, 200, 200], tone);
     // The pill names a state once it has held 150 ms.
     ctx.clock.now += 200;
-    await ctx.sing([200], { resonance: { formant_dispersion_hz: 1234 } });
+    await ctx.sing([200], tone);
     const liveHz = gauges(ctx);
     // What the page shows, leaving out the spoken live regions.
     const shownText = (node) => node.nodeType === 3 ? node.textContent
@@ -180,6 +181,54 @@ export const GAUGE_CASES = {
     await ctx.click(ctx.ui.skipRatingBtn);
     await ctx.click(ctx.ui.saveBtn);
     return { voicedTrace, afterSilence, afterSilenceGauge, resumed, savedMedian: lastRecord(ctx).median_dispersion_hz };
+  },
+
+  // Real packets are 20 ms apart, and a silent stretch lasts seconds of wall-clock time. Four
+  // 1200 Hz frames, then three 800 Hz frames, then 3.2 s of silence: every reading painted during
+  // the silence must show the voiced median 1200 Hz, faded once the voice has been gone 600 ms,
+  // and the frames from before the silence stay in the estimate when the voice comes back.
+  async silence_leaves_the_resonance_median_where_the_voice_left_it() {
+    const bodies = {
+      preferences: {
+        ...defaultBootBodies().preferences,
+        layout: { practice: [{ id: "ring", type: "ring", fields: ["formant_dispersion"] }] },
+      },
+    };
+    const ctx = await boot({ bodies });
+    await ctx.startTake();
+    const frame = { duration_s: 0.02 };
+    const packet = (hz) => {
+      ctx.client.cb.onPacket(hz == null
+        ? { frame: { ...silent().frame, ...frame } }
+        : voiced(200, { frame, resonance: { formant_dispersion_hz: hz } }));
+      ctx.clock.now += 20;
+    };
+    const reading = () => {
+      const [g] = gauges(ctx);
+      return { numeral: g.numeral, pill: g.pill, voiced: ctx.state.gauges[0].view.root.getAttribute("data-voiced") };
+    };
+    // The onset frame is refused, so seven frames count: median 1200.
+    for (const hz of [1200, 1200, 1200, 1200, 1200, 800, 800, 800]) packet(hz);
+    await drain();
+    const voicedReading = reading();
+    // Paint after every silent packet, as the browser does, and keep each distinct reading.
+    const shown = new Set();
+    const silence = async (n) => {
+      for (let i = 0; i < n; i++) {
+        packet(null);
+        await drain();
+        shown.add(JSON.stringify(reading()));
+      }
+    };
+    await silence(15);
+    const shortGap = [...shown].map((r) => JSON.parse(r));
+    shown.clear();
+    await silence(145);
+    const longSilence = [...shown].map((r) => JSON.parse(r));
+    packet(1200); // refused onset frame
+    packet(1200);
+    await drain();
+    return { voicedReading, shortGap, longSilence, resumed: reading() };
   },
 
   // The band line reads "Your band" for the profile's band and "Your custom band" for an override.

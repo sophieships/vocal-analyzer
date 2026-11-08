@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from tests.helpers.realtime_idle import set_idle_timeout_after_first_frame
+from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.realtime.models import RealtimeConfig
 from vocal_analyzer.web.app import create_app
@@ -127,7 +127,7 @@ def test_realtime_duration_cap_with_hold_finalizes_held_job(tmp_path, monkeypatc
     the client's Discard DELETE would 404 because the job is queued, not held.
     """
     # Lower the wall cap so the receive loop trips the absolute-duration cap
-    # shortly after connect; keep the idle cap high so the fired cap is
+    # shortly after the first audio frame; keep the idle cap high so the fired cap is
     # unambiguously the duration cap (timeout_s = min(idle, wall_remaining)).
     store, submitted, message = _run_held_session_until_cap_finalizes(
         tmp_path,
@@ -191,7 +191,7 @@ def _run_held_session_until_cap_finalizes(
     assert the held-job outcome and which cap reason fired.
     """
     from vocal_analyzer.storage.jobs import JobStore
-    from vocal_analyzer.web import analysis_runtime, realtime_api
+    from vocal_analyzer.web import analysis_runtime
 
     store = JobStore(tmp_path / "jobstore")
     monkeypatch.setattr(analysis_runtime, "_job_store", store)
@@ -199,8 +199,9 @@ def _run_held_session_until_cap_finalizes(
     monkeypatch.setattr(
         analysis_runtime._executor, "submit", lambda *a, **k: submitted.append("analysis")
     )
-    set_idle_timeout_after_first_frame(monkeypatch, idle_timeout_s)
-    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", wall_timeout_s)
+    set_caps_after_first_frame(
+        monkeypatch, idle_limit_s=idle_timeout_s, wall_limit_s=wall_timeout_s
+    )
 
     fixture = sine_wave(
         frequency_hz=180.0,

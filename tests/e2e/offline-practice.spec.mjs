@@ -3,13 +3,20 @@
 // (release-fixture.mjs); the browsers supply a fake microphone.
 import { test } from './fixtures.mjs';
 import { fakeMicrophone } from './browsers.mjs';
-import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake } from './releases.mjs';
+import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledApplication, site, startPracticeTake, takeLogged } from './releases.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
+// Assembling a release takes as long as the runner's load makes it, so it runs before the test's
+// own time starts.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, voiced: true });
+});
+
 test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true, voiced: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   try {
     await openInstalledApplication(page, server.url);
@@ -18,7 +25,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await startPracticeTake(page);
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     await expect.poll(() => page.evaluate(async id => (await fetch(`/runtime-packages/${encodeURIComponent(id)}/manifest.json`)).ok, release.runtimeId)).toBe(true);
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
     await page.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -39,7 +46,7 @@ test('after the runtime is installed, Practice live capture starts with the netw
     await start.click();
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
     // A take shorter than one second of audio is not kept.
-    await expect.poll(() => loggedTakeSeconds(page)).toBeGreaterThanOrEqual(2);
+    await takeLogged(page);
     await page.getByRole('button', { name: 'Stop' }).click();
     // Stopping keeps the take in the browser store and opens its recap.
     await expect(page.getByRole('region', { name: 'Take recap' })).toBeVisible();
