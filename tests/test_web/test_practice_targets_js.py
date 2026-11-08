@@ -33,15 +33,16 @@ def test_a_goal_saved_in_settings_shows_that_goals_cues_on_return_to_practice(fl
     }
 
 
-def test_a_goal_saved_in_settings_waits_for_the_take_to_end(flow) -> None:
+def test_a_goal_saved_in_settings_waits_for_the_take_and_its_recap(flow) -> None:
     """A take still finishing when Practice is shown again keeps the old
-    goal's list and the picked exercise; once the take ends the list for the
-    saved goal replaces it, the picked exercise shows its new cue, and the
-    recap still names the exercise the take practiced."""
+    goal's list and the picked exercise, and so does its recap, which names
+    the exercise the take practiced. Once the recap is discarded the list for
+    the saved goal replaces it and the picked exercise shows its new cue."""
     assert flow["a_goal_saved_in_settings_waits_for_the_take"] == {
         "finishing": {"cue": "Keep it bright.", "exercise": "resonance-target", "requests": 1},
-        "ended": {"cue": "Let it go warm and dark.", "requests": 2},
+        "ended": {"cue": "Keep it bright.", "requests": 1},
         "recapExercise": "Resonance Target",
+        "discarded": {"cue": "Let it go warm and dark.", "requests": 2},
     }
 
 

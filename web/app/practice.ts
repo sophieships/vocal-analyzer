@@ -30,7 +30,7 @@ import { pageOutline } from './page-outline';
 import { phoneLayout } from './phone-layout';
 import { parseRoute } from './studio/routes';
 import { createGaugeDefs } from './practice/gauge-defs';
-import { advanceStage, applyActiveStage, effectiveStageKind, updateExerciseInfo } from './practice/session-ladder';
+import { advanceStage, applyActiveStage, effectiveStageKind, railLocked, updateExerciseInfo } from './practice/session-ladder';
 
 const view = document.getElementById("practice-view")!;
 
@@ -96,13 +96,13 @@ const run: TakeRun = {
   recapLock: null,
 };
 const decision = createRecapDecision({ state, ui, writer: () => run.takeWriter, releaseWriter: () => { run.takeWriter = null; }, practice: () => run.takePractice,
-  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(ui, jobId, name) });
+  setStatus, clearSessionPanel: () => clearSessionPanel(surface), showGauges: () => showGauges(surface), showTakeNumbers: () => figures.show(), advanceStage: () => advanceStage(surface), reloadDeferred: () => library.reloadDeferred(), loadPracticeRecords: () => loadPracticeRecords(state), watchSavedAnalysis: (jobId, name) => watchSavedAnalysis(ui, jobId, name) });
 const figures = createTakeFigures({ state, ui });
 const fading = createFeedbackFading({ state, ui, machine: () => run.takeExposure,
   endingFeedback: () => run.endingFeedback, stageKind: () => effectiveStageKind(state), persistExposure: () => persistExposure(surface), setStatus,
   showMode: (mode, locked) => ui.feedbackChip?.set(mode, locked) });
 const { applyFeedbackMode } = fading;
-const library = createLibraryLoader({ state, ui, runtimeUsable: runtimeUsableWithoutAsking, updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface) });
+const library = createLibraryLoader({ state, ui, runtimeUsable: runtimeUsableWithoutAsking, updateExerciseInfo: () => updateExerciseInfo(surface), applyActiveStage: () => applyActiveStage(surface), railLocked: () => railLocked(state) });
 const { loadExercises, reloadExercisesAfterTake } = library;
 
 const readouts = createLiveReadouts(state);
