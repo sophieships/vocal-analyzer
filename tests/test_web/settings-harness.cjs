@@ -62,6 +62,8 @@ async function runStep(window, step, faults) {
     Object.assign(faults, step.faults);
   }
   if (step.waitMs) await new Promise((r) => setTimeout(r, step.waitMs));
+  // `untilSaved` then waits out any save still in flight: a loaded machine runs the timers late.
+  if (step.untilSaved) await waitFor(() => !doc.querySelector('.va-save[data-state="saving"]'));
   await settle(8);
 }
 
