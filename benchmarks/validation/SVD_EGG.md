@@ -6,10 +6,24 @@ blessed and the rows carry no `expected_values`.
 
 ## Rows
 
-1608 rows from 268 healthy sessions: /a/, /i/ and /u/ at high pitch (`*_h`) and as
-low-high-low glides (`*_lhl`). Each speaker contributes one session (the lowest session id).
-Sessions are grouped by sex and age band (under-18, 18-29, 30-44, 45-59, 60-plus), ordered
-by `sha256("svd-egg-v1:<session>")` within each cell, and capped at 50 per cell.
+Manifest `svd-egg-v2` holds 919 rows from 268 healthy sessions: /a/, /i/ and /u/ at high
+pitch (`*_h`) and as low-high-low glides (`*_lhl`). Each speaker contributes one session (the
+lowest session id). Sessions are grouped by sex and age band (under-18, 18-29, 30-44, 45-59,
+60-plus), ordered by `sha256("svd-egg-v1:<session>")` within each cell, and capped at 50 per
+cell.
+
+Each session then keeps only the tasks the analyzer can score. A task is dropped when its
+speech is shorter than the analyzer's minimum (`MIN_DURATION_SECONDS`, 1.0 s), read from the
+CSL header and the member size, or when the EGG reference below marks every frame ambiguous,
+so no frame is left to score. Of the 1608 candidate rows, 680 are shorter than 1.0 s and 9
+have no usable reference frame. 35 sessions keep none of their tasks and contribute no rows.
+
+| Class | Sex | Rows | Dropped |
+| --- | --- | ---: | ---: |
+| high | female | 240 | 153 of 393 |
+| high | male | 262 | 149 of 411 |
+| glide | female | 206 | 187 of 393 |
+| glide | male | 211 | 200 of 411 |
 
 | Sex | under-18 | 18-29 | 30-44 | 45-59 | 60-plus | Sessions |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -21,15 +35,16 @@ are absent from the archive.
 
 ## Download
 
-`svd_sessions_v1.csv` lists the 268 sessions with sex and age band; birth and recording
-dates and every health or diagnosis field stay out. `python -m benchmarks.download --suite
-svd-egg` reads the central directory of `healthy.zip`, hashes the sorted (name, CRC-32,
-size) rows of the 3216 selected members and refuses the archive unless the SHA-256 equals
-`svd.MEMBERS_SHA256`. It writes those rows to `benchmarks/.cache/downloads/svd_healthy.json`
-(temporary file, then rename) and fetches only the selected members with HTTP range
-requests (about 0.4 GB of the 6 GB archive), retrying a truncated range. zipfile checks
+`svd_sessions_v2.csv` lists the 268 sessions with sex, age band and the kept tasks; birth and
+recording dates and every health or diagnosis field stay out. `python -m benchmarks.download
+--suite svd-egg` reads the central directory of `healthy.zip`, hashes the sorted (name,
+CRC-32, size) rows of the 1838 selected members and refuses the archive unless the SHA-256
+equals `svd.MEMBERS_SHA256`. It writes those rows to
+`benchmarks/.cache/downloads/svd_healthy.json` (temporary file, then rename) and fetches only
+the selected members with HTTP range requests, retrying a truncated range. zipfile checks
 each member's CRC-32 as it decompresses. `python -m benchmarks.validation.svd select`
-rewrites the session list from the archive and prints the hash to pin. A CSL FORMDS16
+rewrites the session list from the archive and prints the hash to pin; it reads every
+candidate's speech header and EGG member to apply the task rule. A CSL FORMDS16
 reader decodes the 50 kHz `.nsp` speech and `.egg` channels.
 
 ## Reference and scoring
