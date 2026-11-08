@@ -164,7 +164,7 @@ const reportStandIn = createReportStandIn({pane: dashboardMain, runtimeAgreed,
   recording: async sessionId => ({artifact: await application.sessionAudio(sessionId), filename: studioLibrary.fileOf(sessionId) || 'recording'})});
 // A Practice take still analyzing opens its panel, which becomes the reading when it finishes.
 const pending = pendingReading({show: node => reportStandIn.show(node), retry: retryErroredJob});
-const comparison = compareFlow({notices, reportStandIn, close: closeReading});
+const comparison = compareFlow({notices, reportStandIn, close: closeComparison});
 const deletes = createSessionDeletes({
   application, forgetTake, pendingDeletes, library: studioLibrary, notices, openSession,
   isOpen: id => shows(reading.get(), id),
@@ -325,9 +325,14 @@ function routeOf(target: string): [string, string | null] {
   return slash === -1 ? [target, null] : [target.slice(0, slash), target.slice(slash + 1)];
 }
 
-// Back, Compare's Close and the Empty state's Recordings close the reading in place.
+// Back closes the reading in place, and the library focuses the row that was open.
 function closeReading() {
   dispatch({type: 'close'});
+}
+
+// Compare's Close: the focus returns to Select.
+function closeComparison() {
+  closeReading();
   if (onRecordings()) studioLibrary.leaveCompare();
 }
 
