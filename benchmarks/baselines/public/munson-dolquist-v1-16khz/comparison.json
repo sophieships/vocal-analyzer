@@ -1,0 +1,12 @@
+{
+  "baseline_name": "munson-dolquist-v1-16khz",
+  "failures": [],
+  "passed": true,
+  "run_dir": "benchmarks/.artifacts/runs/20261108T195306Z-34e2bf94c",
+  "summary": {
+    "failure_count": 0,
+    "warning_count": 0
+  },
+  "total_files": 242,
+  "warnings": []
+}

@@ -57,3 +57,6 @@ holds everything that compares against the workbook or the listeners:
 
 No workbook value or listener share enters a metric, tolerance or baseline, and the suite
 makes no perceived-gender claim.
+
+The registry baseline is `munson-dolquist-v1-16khz`, blessed on the Mac. It gates each row's
+whole-recording readings against the blessed values; no CI job runs the suite (#1463).
