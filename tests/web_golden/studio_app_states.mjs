@@ -256,6 +256,84 @@ async function rerunUrlFollowsTheNewRecording() {
   assert.deepStrictEqual(openSessions(reloaded.doc), ["n1"], "a reload opens the new recording");
 }
 
+// An upload that finishes while the person opens a row leaves their row open, whichever answers
+// first, and Re-analyze runs on the row they opened.
+async function uploadDoneRacesARowPress() {
+  for (const order of ["job answers last", "row answers last"]) {
+    const server = new FakeServer(TWO);
+    // The answer that comes last waits until the case releases it.
+    let release = () => {};
+    const held = new Promise((r) => { release = r; });
+    const last = order === "job answers last" ? "/api/v1/jobs/up1" : "/api/v1/sessions/s1";
+    server.handlers.push(async (method, path) => {
+      if (method === "GET" && path === last) await held;
+      if (method === "POST" && path === "/api/v1/jobs") return jsonResponse({ job_id: "up1" });
+      if (method === "GET" && path === "/api/v1/jobs/up1") {
+        return jsonResponse({ id: "up1", status: "done", filename: "take.wav", result: RESULT });
+      }
+      if (method === "GET" && path === "/api/v1/sessions/s1") return jsonResponse({ ...sessionPayload("s1"), has_audio: true });
+      if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
+      if (method === "POST" && /^\/api\/v1\/sessions\/[^/]+\/jobs$/.test(path)) return jsonResponse({ job_id: "n1" });
+      return undefined;
+    });
+    const { window, doc, sources } = await boot(server);
+    chooseFile(window, doc.getElementById("file-input"), "take.wav");
+    await drain();
+    const pressRow = async () => { libRow(doc, "s1").querySelector(".va-row__main").click(); await drain(); };
+    if (order === "job answers last") {
+      sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+      await drain();
+      await pressRow();
+      release();
+      await drain();
+    } else {
+      await pressRow();
+      sources[0].emit("done", JSON.stringify({ job_id: "up1" }));
+      await drain();
+      assert.notDeepStrictEqual(openSessions(doc), ["take"], `${order}: the upload does not open over the row being opened`);
+      release();
+      await drain();
+    }
+    assert.deepStrictEqual(openSessions(doc), ["s1"], `${order}: the row the person pressed stays open`);
+    assert.strictEqual(window.location.hash, "#recordings/s1", order);
+    doc.getElementById("reanalyze-btn").click();
+    await drain();
+    assert.strictEqual(server.count("POST", "/api/v1/sessions/s1/jobs"), 1, `${order}: Re-analyze runs on s1`);
+    assert.strictEqual(server.count("POST", "/api/v1/sessions/up1/jobs"), 0, `${order}: and not on the upload`);
+  }
+}
+
+// Opening an entry an older version saved after a reading closes that reading: only the Empty
+// state shows, the reading's rows go with it, and Space plays nothing.
+async function olderEntryAfterAReading() {
+  const server = new FakeServer(TWO);
+  server.handlers.push(async (method, path) => {
+    if (method === "GET" && path === "/api/v1/sessions/s1") {
+      return jsonResponse({ ...sessionPayload("s1"), has_audio: true, result: { ...RESULT,
+        transcript: { full_text: "Hello moon", model_name: "small", vowel_formants: [],
+          segments: [{ text: "Hello", start: 0, end: 0.15 }, { text: "moon", start: 0.2, end: 0.3 }] } } });
+    }
+    if (method === "HEAD" && path === "/api/v1/sessions/s1/audio") return new Response(null, { status: 200 });
+    if (method === "GET" && path === "/api/v1/sessions/a1") {
+      return jsonResponse({ id: "a1", label: null, filename: "a1.wav", timestamp: "2026-04-10T10:00:00Z", has_audio: false, result: null });
+    }
+    return undefined;
+  });
+  const { window, doc } = await boot(server);
+  let plays = 0;
+  const play = window.HTMLMediaElement.prototype.play;
+  window.HTMLMediaElement.prototype.play = function () { plays += 1; return play.call(this); };
+  await setHash(window, "recordings/s1");
+  assert.ok(doc.querySelector("#transcript-card .va-trow"), "s1's reading shows its rows");
+  await setHash(window, "recordings/a1");
+  assert.strictEqual(doc.querySelector("#dashboard-main .va-empty h2").textContent, "Saved by an older version");
+  assert.ok(hidden(doc.getElementById("main-content")), "s1's reading is gone");
+  assert.strictEqual(doc.querySelectorAll("#transcript-card .va-trow").length, 0, "with its rows");
+  doc.body.dispatchEvent(new window.KeyboardEvent("keydown", { code: "Space", bubbles: true }));
+  await drain();
+  assert.strictEqual(plays, 0, "Space plays nothing");
+}
+
 const CASES = {
   "upload-follows-job-events": uploadFollowsJobEvents,
   "job-failure-status": jobFailureStatus,
@@ -265,6 +343,8 @@ const CASES = {
   "reading-load-fails": readingLoadFails,
   "reading-without-analysis": readingWithoutAnalysis,
   "rerun-url-follows-the-new-recording": rerunUrlFollowsTheNewRecording,
+  "upload-done-races-a-row-press": uploadDoneRacesARowPress,
+  "older-entry-after-a-reading": olderEntryAfterAReading,
 };
 
 runCase(CASES, process.argv[2]);

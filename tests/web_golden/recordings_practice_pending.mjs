@@ -178,6 +178,44 @@ const CASES = {
     await drain();
     return { failed: failedRow(doc, "job-10"), notice: practiceNotice(ctx) };
   },
+  // Leaving the panel closes it: a failure or a retry after that, or coming back to Recordings,
+  // shows the library with the take's row, never the panel again.
+  async left_panel_stays_closed() {
+    const leave = async (jobId, before, after) => {
+      const ctx = await boot();
+      const doc = ctx.window.document;
+      await ctx.takeToRecap({ jobId });
+      await ctx.click(ctx.ui.saveBtn);
+      const fail = async () => {
+        ctx.watchers.filter((w) => w.jobId === jobId).at(-1).onEvent({ type: "error", error: { code: "ENGINE_ERROR", message: "Acoustic worker crashed." } });
+        await drain();
+      };
+      await ctx.navigate("recordings/" + jobId);
+      if (before === "fail") await fail();
+      if (after === "practice") {
+        await ctx.navigate("practice");
+        await ctx.navigate("recordings");
+      } else {
+        doc.querySelector(".va-header__back").click();
+        await drain();
+      }
+      if (after === "fail") await fail();
+      if (after === "retry") {
+        doc.querySelector(`#studio-library [data-errored-id="${jobId}"] .va-row__retry`).click();
+        await drain();
+      }
+      return {
+        page: doc.getElementById("dashboard").dataset.studioPage,
+        panel: doc.querySelector("#dashboard-main .va-pending") !== null,
+        row: row(doc, jobId), failed: failedRow(doc, jobId),
+      };
+    };
+    return {
+      failsAfterBack: await leave("job-11", null, "fail"),
+      retriedAfterBack: await leave("job-12", "fail", "retry"),
+      backFromPractice: await leave("job-13", null, "practice"),
+    };
+  },
 };
 
 runCases(CASES);

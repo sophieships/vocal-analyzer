@@ -20,6 +20,8 @@ CASES = [
     "reading-load-fails",
     "reading-without-analysis",
     "rerun-url-follows-the-new-recording",
+    "upload-done-races-a-row-press",
+    "older-entry-after-a-reading",
 ]
 
 

@@ -4,7 +4,8 @@ import {studioLibrary} from './studio-library';
 import {compare} from './compare';
 import * as compareLogic from './compare-logic';
 import {recordingOf} from './reading';
-import {forgetLibraryScroll, leaveLibrary, showLibrary, showReading} from './library-scroll';
+import {leaveLibrary} from './library-scroll';
+import {studioPages} from './studio-page';
 import {shell} from '../shell';
 import {prefs} from '../prefs';
 import {BenchmarkDashboard} from '../benchmarks';
@@ -65,6 +66,7 @@ if (device) {
 const mainContent = element<HTMLElement>('main-content');
 const dashboardMain = element<HTMLElement>('dashboard-main');
 const dashboard = element<HTMLElement>('dashboard');
+const studioPage = studioPages(dashboard, element('studio-library'), isAnalyzerActive);
 
 const playback = createPlayback({
   player: element('studio-player'), timeline: element('timeline-container'), transcript: element('transcript-card'),
@@ -116,18 +118,22 @@ async function loadSession(sessionId: string) {
 
   currentSessionId = sessionId;
   bands.noteOpened(presented);
-  edits.open(sessionId, data.edited_transcript);
   showRecording(data);
   const result = data.result;
   if (!result) {
+    edits.leave(); // a row left open in the reading before is saved to its recording
+    hideResults();
+    playback.detach();
     reportStandIn.show(notices.unanalyzed(data.has_audio !== false, () => deletes.deferred(sessionId, {name})));
     return;
   }
+  edits.open(sessionId, data.edited_transcript);
   reportStandIn.show(null);
   currentJobId = sessionId;
   eventGeneration += 1;
   notices.done();
   await renderResultPayload(result);
+  if (loadToken !== studioLoadGeneration) return;
   loadedResultId = sessionId;
   studio.setReanalyze(true);
 
@@ -149,7 +155,7 @@ async function loadSession(sessionId: string) {
 }
 
 async function reanalyzeOpen() {
-  const sourceId = currentSessionId || loadedResultId;
+  const sourceId = loadedResultId;
   const words = sourceId && await edits.settle();
   if (sourceId && words) void rerunSession(sourceId, undefined, words);
 }
@@ -192,6 +198,7 @@ function openRerun(jobId: string) {
 
 function closeSession() {
   edits.leave();
+  pending.leave();
   const openId = currentSessionId;
   shownArg = null;
   studioLoadGeneration += 1;
@@ -358,25 +365,31 @@ function showRecording(data: Parameters<typeof recordingOf>[0]) {
   studio.setRecording(recording);
 }
 
+// A recording or a comparison opened since the upload started stays: the upload opens nothing.
 async function loadResults(jobId: string) {
+  if (shownArg !== null) return;
+  const loadToken = ++studioLoadGeneration;
   let data;
   try {
     data = await application.getJob(jobId);
     if (!data.result) throw new Error('Analysis is not complete yet.');
   } catch (err) {
+    if (loadToken !== studioLoadGeneration) return;
     transport.setPlaying(false);
     notices.problem('Couldn\'t open the result', errorMessage(err));
     return;
   }
-
+  if (loadToken !== studioLoadGeneration) return;
   edits.open(jobId, null);
   showRecording(data);
   await renderResultPayload(data.result);
+  if (loadToken !== studioLoadGeneration) return;
   loadedResultId = jobId;
   studio.setReanalyze(true);
-
   try {
-    await playback.attach(await application.jobAudio(jobId));
+    const artifact = await application.jobAudio(jobId);
+    if (loadToken !== studioLoadGeneration) return artifact.release();
+    await playback.attach(artifact);
   } catch (err) {
     notices.problem('Couldn\'t load the audio', errorMessage(err));
   }
@@ -398,7 +411,7 @@ function applyRoute(route: string, arg: string | null = null) {
   // #studio is the library and never shows a reading on its own (#900): arriving there closes
   // the reading an argument opened (Back) or one left open when another surface was shown.
   const leavingReport = route === 'recordings' && !arg
-    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null);
+    && (shownArg !== null || currentSessionId !== null || loadedResultId !== null || pending.showing() !== null);
   shownArg = route === 'recordings' ? arg : null;
   // The library loads at boot. Returning to Studio from another surface
   // reloads it, so sessions added there in this tab (a backup restore in
@@ -490,27 +503,8 @@ function showLibraryPage(visible: boolean, sessionId: string | null = null) {
   setStudioPage(visible ? 'library' : 'report', sessionId);
 }
 
-/**
- * Studio is two pages (#900): the library at #studio and the reading at #studio/<id>. Below
- * 1024 px input.css hides the one not shown; from 1024 px the library stays as the reading's rail
- * (studio-reading.css). Returning to the library restores its scroll position from before the row
- * was opened (library-scroll.ts) and focuses `sessionId`'s row.
- */
 function setStudioPage(page: 'library' | 'report', sessionId: string | null = null) {
-  if (dashboard.dataset.studioPage === page) return;
-  dashboard.dataset.studioPage = page;
-  studioLibrary.markOpen(page === 'library' ? null : undefined);
-  if (!isAnalyzerActive()) {
-    forgetLibraryScroll();
-    return;
-  }
-  if (page === 'report') {
-    // The opened row is hidden on a phone; focus moves to the header's Back once the reading is drawn.
-    focusBackAfterRender = showReading(shownArg);
-    return;
-  }
-  const kept = showLibrary(element('studio-library'));
-  if (sessionId && studioLibrary) studioLibrary.focusRow(sessionId, {preventScroll: kept});
+  focusBackAfterRender = studioPage(page, sessionId, shownArg) ?? focusBackAfterRender;
 }
 
 function hideResults() {
