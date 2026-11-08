@@ -97,7 +97,7 @@ function leaving(state: Editing, index: number, text: string | null) {
   return { typed, changed: typed.get(index) !== state.typed.get(index) };
 }
 
-export function step(state: Editing, event: EditingEvent): Editing {
+function step(state: Editing, event: EditingEvent): Editing {
   const open = openRow(state);
   switch (event.type) {
     case 'open-row':
@@ -159,7 +159,7 @@ export function step(state: Editing, event: EditingEvent): Editing {
 }
 
 /** A save runs while saving; a closing reading's last save runs once. */
-export function scopes(state: Editing): string[] {
+function scopes(state: Editing): string[] {
   if (state.kind === 'saving') return ['save ' + state.round];
   return state.kind === 'closed' && state.flush ? ['flush'] : [];
 }
