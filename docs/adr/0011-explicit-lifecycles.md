@@ -79,7 +79,7 @@ Rules 1–3 are carried on the client by one small runtime, `createMachine({init
 `web/app/shared/machine.ts` (#1391). `scopes(state)` names a state's effect scopes, outermost first, so an
 inner state's effects (a re-analysis) can end while the outer ones (the recording's audio) keep running. The
 reading controller (#1401) replaced the first version's `same(a, b)` with it and updated the access-key
-check in the same PR (Sophie, 7 Nov 2026).
+check and the take machine (#1414) in the same PR, as the first version allowed (Sophie, 7 Nov 2026).
 Rules 5–7 are conventions; rule 8 is how all of them are tested.
 
 **Scope.**
