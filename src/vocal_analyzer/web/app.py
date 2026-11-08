@@ -45,6 +45,7 @@ from vocal_analyzer.web.frontend_bundle import BUNDLE_DIR as STATIC_DIR
 from vocal_analyzer.web.frontend_bundle import check_frontend_bundle, source_checkout_root
 from vocal_analyzer.web.job_maintenance import (
     date_reruns_by_their_takes,
+    finish_rerun_replacements,
     prune_errored_jobs,
     reconcile_abandoned_jobs,
 )
@@ -331,6 +332,7 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         # genuinely old errors go.
         await asyncio.to_thread(settle_goal_profile)
         await asyncio.to_thread(reconcile_abandoned_jobs)
+        await asyncio.to_thread(finish_rerun_replacements, analysis_runtime._get_job_store())
         await asyncio.to_thread(prune_errored_jobs)
         await asyncio.to_thread(date_reruns_by_their_takes)
 

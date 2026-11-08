@@ -306,12 +306,13 @@ async def rerun_session(
     session = job_records.load_saved_session(session_id)
     original = (session.result or {}).get("provenance") or {}
     plan = replace(plan, rerun_of=session_id, input_sha256=original.get("input_sha256"))
+    # When the re-run took the edited words: the edit's ``consumed_by.at`` once it finishes.
+    taken_at: dict[str, str] = {}
     if transcript_source == "edited":
         plan = replace(
-            plan,
-            edited_transcript=transcript_api.rerun_transcript_edit(session_id),
-            edited_taken_at=utc_now(),
+            plan, edited_transcript=transcript_api.rerun_transcript_edit(session_id)
         )
+        taken_at["transcript_taken_at"] = utc_now()
     source_audio = job_records.require_job_audio(session, message="Session audio not found")
 
     job_id = uuid.uuid4().hex
@@ -327,6 +328,7 @@ async def rerun_session(
             "rerun_of": plan.rerun_of,
             "input_sha256": plan.input_sha256,
             "transcript_source": transcript_source,
+            **taken_at,
         },
         audio_path=store.stored_audio_path(rerun_audio),
         filename=original_filename,

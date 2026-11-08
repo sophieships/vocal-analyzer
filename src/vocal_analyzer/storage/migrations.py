@@ -135,10 +135,31 @@ def _migration_3(conn: sqlite3.Connection) -> None:
     )
 
 
+def _migration_4(conn: sqlite3.Connection) -> None:
+    """Index each re-run by the session it re-analysed (#1396).
+
+    The column is filled from ``input.rerun_of`` in ``jobs/<id>/job.json``; a blob
+    that cannot be read leaves its row NULL until ``migrate --rebuild-index``.
+    """
+    conn.execute("ALTER TABLE jobs ADD COLUMN rerun_of TEXT")
+    conn.execute("CREATE INDEX idx_jobs_rerun_of ON jobs (rerun_of) WHERE rerun_of IS NOT NULL")
+    database = Path(conn.execute("PRAGMA database_list").fetchone()[2])
+    for (job_id,) in conn.execute("SELECT id FROM jobs").fetchall():
+        blob = database.parent / "jobs" / job_id / "job.json"
+        try:
+            rerun_of = json.loads(blob.read_text(encoding="utf-8")).get("input", {}).get("rerun_of")
+        except (OSError, ValueError, AttributeError) as exc:
+            logger.warning("jobs.db: rerun_of of %s left empty (%s).", job_id, exc)
+            continue
+        if isinstance(rerun_of, str):
+            conn.execute("UPDATE jobs SET rerun_of = ? WHERE id = ?", (rerun_of, job_id))
+
+
 MIGRATIONS: tuple[Callable[[sqlite3.Connection], None], ...] = (
     _migration_1,
     _migration_2,
     _migration_3,
+    _migration_4,
 )
 
 

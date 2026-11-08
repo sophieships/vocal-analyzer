@@ -21,8 +21,7 @@ from vocal_analyzer.engine.audio import (
     UnusableAudioError,
     load_audio,
 )
-from vocal_analyzer.engine.method_versions import TRANSCRIPT_EDIT_METHOD_VERSION
-from vocal_analyzer.models.edited_transcript import EditedTranscript, TranscriptConsumer
+from vocal_analyzer.models.edited_transcript import EditedTranscript
 from vocal_analyzer.models.results import SpeakerSimilarityResult
 from vocal_analyzer.models.transcription import TranscriptResult
 from vocal_analyzer.native_inference import (
@@ -200,9 +199,8 @@ class _AnalysisPlan:
     rerun_of: str | None = None
     input_sha256: str | None = None
     # A rerun with transcript_source "edited" runs with the person's words instead of
-    # Whisper's; ``edited_taken_at`` is when it took them (the edit's ``consumed_by.at``).
+    # Whisper's.
     edited_transcript: EditedTranscript | None = None
-    edited_taken_at: str | None = None
 
 
 def _plan_analysis(settings: AnalysisSettings) -> _AnalysisPlan:
@@ -238,7 +236,7 @@ def _submit_analysis(job_id: str, audio_path: Path, plan: _AnalysisPlan) -> None
             _run_analysis, job_id, audio_path, plan.config, plan.whisper_model,
             plan.whisper_backend, plan.alignment_backend, plan.alignment_language,
             attempt=job.attempt, rerun_of=plan.rerun_of, input_sha256=plan.input_sha256,
-            edited_transcript=plan.edited_transcript, edited_taken_at=plan.edited_taken_at,
+            edited_transcript=plan.edited_transcript,
         )
     except Exception as exc:
         _mark_job_terminal(job_id, status="error", error=str(exc), attempt=job.attempt)
@@ -339,7 +337,7 @@ def _run_analysis(
     alignment_backend: str = "transcript",
     alignment_language: str = DEFAULT_ALIGNMENT_LANGUAGE,
     *, attempt: int, rerun_of: str | None = None, input_sha256: str | None = None,
-    edited_transcript: EditedTranscript | None = None, edited_taken_at: str | None = None,
+    edited_transcript: EditedTranscript | None = None,
 ) -> None:
     """Run full analysis + timeline extraction in a background thread.
 
@@ -428,12 +426,7 @@ def _run_analysis(
             job_id, attempt=attempt, status="done", result=web_result_blob
         )
         if saved and rerun_of is not None:
-            replace_rerun_source(
-                _get_job_store(), job_id, rerun_of,
-                consumer=None if edited_taken_at is None else TranscriptConsumer(
-                    TRANSCRIPT_EDIT_METHOD_VERSION, job_id, edited_taken_at,
-                ),
-            )
+            replace_rerun_source(_get_job_store(), job_id)
 
     except PipelineCancelledError:
         return

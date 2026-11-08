@@ -57,7 +57,10 @@ output carry a top-level `provenance` object beside `analysis`:
   Amended 2026-10-30: a completed rerun replaces its source session. When the rerun finishes, the
   source session is deleted and the rerun's session takes over its label and practice-record link; a
   failed or cancelled rerun leaves the source as it was. `rerun_of` stays as provenance and may name a
-  session that no longer exists.
+  session that no longer exists. Installed: the replacement runs after the rerun's `done` write, so
+  `jobs.db` indexes `rerun_of` (migration 4, #1396) and the boot sweep `finish_rerun_replacements`
+  finishes the replacement for every done rerun whose source is still saved, after a crash between
+  the two writes or a failed replacement. Each replacement step is skipped when already done.
   Amended 2026-11-04 (#1334): a rerun keeps its take's date. The installed rerun job is created with
   the source job's `created_at`, and the browser rerun job with the source session's `timestamp`,
   so a rerun of a rerun keeps the first take's date. The analysis time stays in the job's
@@ -72,7 +75,9 @@ output carry a top-level `provenance` object beside `analysis`:
   `method_versions.transcript_edit`; a report analysed with Whisper's words has neither field. The
   completed rerun takes the source's edited transcript over with the source, and sets its
   `consumed_by` to `{method_version, job_id, at}` when the rerun used it, `at` being when the rerun
-  read the words; an edit saved after that reads as newer than the analysis.
+  read the words; an edit saved after that reads as newer than the analysis. The installed rerun
+  stores that time as `transcript_taken_at` in its job input, and a retry replaces it. A rerun that
+  already has its own edited transcript keeps it.
 - `runtime`: installed `{kind: "installed", package_version, revision, revision_source}`. A wheel or
   sdist built from a checkout gets the revision written into `vocal_analyzer/_build.py` by
   `scripts/hatch_build.py` (which stamps nothing today); the Docker builder has no `.git`

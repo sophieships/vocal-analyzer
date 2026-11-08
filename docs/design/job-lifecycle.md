@@ -41,6 +41,13 @@ newer attempt's progress, result, terminal state, or embedding, even if a fresh
 store instance has opened the database. A deleted row cannot be resurrected.
 Executor submission failures mark only the newly reserved attempt as errored.
 
+A completed rerun replaces its source session after its `done` write
+([ADR 0004](../adr/0004-provenance-stamp.md)). After startup reconciliation, the
+boot sweep `finish_rerun_replacements` finds each done rerun whose source is
+still saved, through the indexed `rerun_of` column, and finishes its
+replacement, so a crash between the two writes leaves both sessions only until
+the next start.
+
 Completion persists result and done status in one store operation. Progress and
 terminal metadata changes do not load or reserialize an existing result; the
 completion result is serialized once. Each blob goes to disk through
