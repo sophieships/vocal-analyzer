@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
+
+import pytest
 
 from tests.helpers.web_api import (
     _corrupt_job_result,
@@ -11,7 +14,8 @@ from tests.helpers.web_api import (
     _session_items,
     _upload_with_analysis,
 )
-from vocal_analyzer.web import analysis_runtime
+from vocal_analyzer.storage import deleted_jobs
+from vocal_analyzer.web import analysis_runtime, sessions_api
 
 
 def test_delete_session_removes_record_and_files(client, tmp_path):
@@ -58,10 +62,10 @@ def test_delete_session_retains_row_when_the_database_write_fails(
 
     store = analysis_runtime._get_job_store()
 
-    def failing_delete(job_id: str, *, remember: bool = False) -> bool:
+    def failing_delete(job_id: str, status: str, *, remember: bool = False) -> bool:
         raise sqlite3.OperationalError("simulated locked database")
 
-    monkeypatch.setattr(store, "delete", failing_delete)
+    monkeypatch.setattr(store, "delete_if_status", failing_delete)
 
     resp = client.delete(f"/api/v1/sessions/{session_id}")
     assert resp.status_code == 500
@@ -142,3 +146,73 @@ def test_delete_session_fails_and_retains_the_take_when_the_intent_marker_cannot
     assert (job_dir / "audio.wav").read_bytes() == b"RIFF"
     assert sorted(p.name for p in job_dir.parent.iterdir()) == ["held-1"]
     assert analysis_runtime._get_job_store().get("held-1").status == "held"
+
+
+def _remembered_deletes() -> list[str]:
+    store = analysis_runtime._get_job_store()
+    return sorted(job_id for job_id, _at in deleted_jobs.read_rows(store.db_path))
+
+
+def _after_the_route_reads_the_job(monkeypatch, step: Callable[[], object]) -> None:
+    """Run ``step`` between the route's job read and its delete: a Save or
+    retry from another tab landing in that window."""
+    real_load = sessions_api.job_records.load_job_record
+
+    def load_then_step(*args, **kwargs):
+        job = real_load(*args, **kwargs)
+        step()
+        return job
+
+    monkeypatch.setattr(sessions_api.job_records, "load_job_record", load_then_step)
+
+
+@pytest.mark.parametrize(
+    ("job_id", "status", "code"),
+    [("take-1", "held", "job_not_held"), ("err-2", "error", "job_not_complete")],
+)
+def test_discard_keeps_a_take_that_a_save_or_retry_queued_first(
+    client, monkeypatch, job_id, status, code
+):
+    """A Save (held) or retry (error) that queues the job between Discard's
+    read and its delete wins: the queued job, its audio and its restore
+    eligibility all survive, and Discard answers 409 (#1393)."""
+    _seed_job(job_id, status=status, error="boom" if status == "error" else None)
+    store = analysis_runtime._get_job_store()
+    audio = Path(store.get(job_id).audio_path)
+    _after_the_route_reads_the_job(
+        monkeypatch,
+        lambda: store.transition(job_id, from_status=status, status="queued", phase="queued"),
+    )
+
+    resp = client.delete(f"/api/v1/sessions/{job_id}")
+
+    assert resp.status_code == 409
+    body = resp.json()
+    assert body["code"] == code
+    assert body["details"] == {"status": "queued"}
+    assert store.get(job_id).status == "queued"
+    assert audio.exists()
+    assert _remembered_deletes() == []
+
+
+def test_discard_answers_not_found_when_the_take_vanished_first(client, monkeypatch):
+    """A sweep or another tab's Discard removing the take in the same window
+    leaves nothing to delete: the reply matches a missing session."""
+    _seed_job("take-2", status="held")
+    store = analysis_runtime._get_job_store()
+    _after_the_route_reads_the_job(monkeypatch, lambda: store.delete("take-2"))
+
+    resp = client.delete("/api/v1/sessions/take-2")
+
+    assert resp.status_code == 404
+    assert resp.json()["code"] == "session_not_found"
+
+
+def test_discarding_a_held_take_remembers_the_delete(client):
+    _seed_job("take-3", status="held")
+
+    resp = client.delete("/api/v1/sessions/take-3")
+
+    assert resp.status_code == 204
+    assert analysis_runtime._get_job_store().get("take-3") is None
+    assert _remembered_deletes() == ["take-3"]

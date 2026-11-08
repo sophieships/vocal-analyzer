@@ -177,17 +177,20 @@ class JobStorage:
             json.dumps(job_to_write.to_dict(), indent=2, sort_keys=True),
         )
 
-    def delete_if_status(self, job_id: str, status: JobStatus) -> bool:
+    def delete_if_status(
+        self, job_id: str, status: JobStatus, *, remember: bool = False
+    ) -> bool:
         """Delete a job (row + on-disk artifacts) only if it still has ``status``.
 
-        Used by the sweeps (held-take watchdog/reconcile, errored retention): a
-        concurrent submit (Save/retry) may have just transitioned the job out
-        of ``status``, and deleting it then would pull the audio out from under
-        a queued analysis — hence the status-guarded row DELETE. The row commit
-        happens before any filesystem work (see :meth:`delete`), so the
-        directory is only touched for a job this call actually deleted.
+        Used by the sweeps (held-take watchdog/reconcile, errored retention)
+        and by the session delete route: a concurrent submit (Save/retry) may
+        have just transitioned the job out of ``status``, and deleting it then
+        would pull the audio out from under a queued analysis — hence the
+        status-guarded row DELETE. ``remember`` is as in :meth:`delete`. The
+        row commit happens before any filesystem work, so the directory is
+        only touched for a job this call actually deleted.
         """
-        return self._delete_row_first(job_id, " AND status = ?", (status,))
+        return self._delete_row_first(job_id, " AND status = ?", (status,), remember)
 
     def get(self, job_id: str) -> Job | None:
         # The index row is the source of truth for existence: a directory
