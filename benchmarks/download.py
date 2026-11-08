@@ -20,14 +20,19 @@ from benchmarks.hf_rows_source import _copy_hf_rows_entries
 from benchmarks.mendeley_source import _copy_mendeley_entries
 from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 from benchmarks.paths import DOWNLOADS_DIR, ensure_layout
-from benchmarks.suites import manifest_for_subset, subset_choices, suite_choices
+from benchmarks.suites import (
+    get_suite_manifest,
+    manifest_for_subset,
+    subset_choices,
+    suite_choices,
+)
 from benchmarks.transfer import (
     download_pinned_file,
     download_with_retries,
     hash_file,
     verify_digest,
 )
-from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants
+from benchmarks.validation import klattwerk_anchors, ptdb_tug, synthetic_formants, world_resynth
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +43,7 @@ DIRECT_SOURCE_FORMATS = {
     "ptdb_tug_http",
     "synthetic_formants",
     "klattwerk_anchors",
+    "world_resynth",
 }
 
 
@@ -60,6 +66,7 @@ def _archive_suffix(spec: ArchiveSpec) -> str:
         "ptdb_tug_http": ".json",
         "synthetic_formants": ".json",
         "klattwerk_anchors": ".json",
+        "world_resynth": ".json",
     }[spec.format]
 
 
@@ -86,6 +93,12 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     spec = manifest.archive(entry.archive_key)
     if spec.format == "klattwerk_anchors":
         klattwerk_anchors.materialize_entry(spec, entry, raw_path, force=force)
+        return raw_path
+    if spec.format == "world_resynth":
+        if force or not world_resynth.is_entry_materialized(raw_path):
+            world_resynth.materialize_entry(
+                spec, entry, raw_path, source_path=_world_source_path(entry), force=force
+            )
         return raw_path
     if spec.format == "ptdb_tug_http" and ptdb_tug.is_entry_materialized(raw_path) and not force:
         return raw_path
@@ -122,6 +135,20 @@ def materialize_entry(manifest: SuiteManifest, entry: CorpusEntry, *, force: boo
     return raw_path
 
 
+def _world_source_path(entry: CorpusEntry) -> Path:
+    """Materialise the existing suite recording a WORLD row resynthesises."""
+    reference = entry.reference_source or {}
+    source_suite = reference.get("source_suite")
+    source_entry_id = reference.get("source_entry_id")
+    if not isinstance(source_suite, str) or not isinstance(source_entry_id, str):
+        raise ValueError(f"WORLD row {entry.entry_id} does not name its source recording")
+    source_manifest = get_suite_manifest(source_suite)
+    source_entry = next((e for e in source_manifest.entries if e.entry_id == source_entry_id), None)
+    if source_entry is None:
+        raise FileNotFoundError(f"{source_suite} has no entry {source_entry_id!r}")
+    return materialize_entry(source_manifest, source_entry)
+
+
 def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dict[str, str]:
     """Ensure every manifest entry exists locally and return a path map."""
     resolved: dict[str, str] = {}
@@ -130,7 +157,7 @@ def materialize_manifest(manifest: SuiteManifest, *, force: bool = False) -> dic
         entries_by_archive.setdefault(entry.archive_key, []).append(entry)
 
     for archive_key, archive_entries in entries_by_archive.items():
-        if manifest.archive(archive_key).format == "klattwerk_anchors":
+        if manifest.archive(archive_key).format in {"klattwerk_anchors", "world_resynth"}:
             for entry in archive_entries:
                 resolved[entry.entry_id] = str(materialize_entry(manifest, entry, force=force))
             continue

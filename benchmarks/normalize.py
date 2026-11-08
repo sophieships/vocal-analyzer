@@ -57,7 +57,7 @@ def normalize_entry(
                 return destination
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
-    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "world_resynth"}:
         _copy_synthetic_sidecars(raw_path, destination)
     if destination.exists() and not force and entry.dataset != "klattwerk_anchors":
         return destination
@@ -75,7 +75,7 @@ def normalize_entry(
     sound.save(str(destination), parselmouth.SoundFileFormat.WAV_32)
     if entry.dataset == "ptdb_tug":
         _copy_ptdb_sidecars(raw_path, destination)
-    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality"}:
+    if entry.dataset in {"synthetic_formants", "synthetic_voice_quality", "world_resynth"}:
         _copy_synthetic_sidecars(raw_path, destination)
     if anchor_provenance is not None:
         write_json(

@@ -51,7 +51,7 @@ from benchmarks.suites import (
     subset_choices,
     suite_choices,
 )
-from benchmarks.validation import ptdb_tug
+from benchmarks.validation import ptdb_tug, world_resynth
 from vocal_analyzer.engine.analyzer import AnalysisConfig, analyze_file
 from vocal_analyzer.models.ranges import (
     FORMANT_DISPERSION_RANGES,
@@ -155,9 +155,11 @@ def _attach_reference_metrics(
     reference_source = metadata.get("reference_source")
     if not isinstance(reference_source, Mapping):
         return
-    if reference_source.get("kind") != "laryngograph_f0_track":
-        return
-    result["pitch_reference"] = ptdb_tug.evaluate_reference_pitch(path)
+    kind = reference_source.get("kind")
+    if kind == "laryngograph_f0_track":
+        result["pitch_reference"] = ptdb_tug.evaluate_reference_pitch(path)
+    elif kind == world_resynth.REFERENCE_KIND:
+        result["pitch_reference"] = world_resynth.evaluate_imposed_pitch(path)
 
 
 def _build_failure_row(
