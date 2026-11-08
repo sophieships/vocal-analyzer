@@ -43,7 +43,7 @@ import { basename } from "node:path";
 
 import { VirtualConsole } from "jsdom";
 
-import { bootAppShell, exitOnUnhandledRejection, installClock } from "./app-shell.mjs";
+import { bootAppShell, exitOnUnhandledRejection, holdTimeouts, installClock } from "./app-shell.mjs";
 import { defaultBootBodies } from "./boot-fetch.mjs";
 import { makeFetchStub } from "./scenario-fetch.mjs";
 import { drivePracticePackets, renderPracticeSummary } from "./practice-seed.mjs";
@@ -79,7 +79,7 @@ async function buildJsdom(bodies, options = {}, view = "progress") {
     held: {},
     eventSources: [],
     // The undo bar's 8 s timers (pending-deletes.ts), fired by an undo step.
-    undoTimers: new Map(),
+    undoTimers: null,
     expectConsole: options.expectConsole || [],
     seenConsole: new Set(),
   };
@@ -120,20 +120,7 @@ async function buildJsdom(bodies, options = {}, view = "progress") {
       window.structuredClone = structuredClone;
       // `"offline": true` reports the browser offline, so the server build cannot send a delete.
       if (controls.offline) Object.defineProperty(window.navigator, "onLine", { get: () => false });
-      {
-        const realSetTimeout = window.setTimeout.bind(window);
-        const realClearTimeout = window.clearTimeout.bind(window);
-        let nextUndo = 0;
-        window.setTimeout = (callback, delay, ...args) => {
-          if (delay !== 8000) return realSetTimeout(callback, delay, ...args);
-          nextUndo -= 1;
-          controls.undoTimers.set(nextUndo, () => callback(...args));
-          return nextUndo;
-        };
-        window.clearTimeout = (handle) => {
-          if (!controls.undoTimers.delete(handle)) realClearTimeout(handle);
-        };
-      }
+      controls.undoTimers = holdTimeouts(window, 8000);
 
       // Practice's start() guards on window.RealtimeClient; the harness
       // never starts a live take, but keep a no-op so the surface boots.

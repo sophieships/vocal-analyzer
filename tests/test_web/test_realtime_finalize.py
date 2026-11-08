@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.helpers.realtime_idle import set_idle_timeout_after_first_frame
+from tests.helpers.realtime_caps import set_caps_after_first_frame
 from tests.helpers.streaming_audio import sine_wave
 from vocal_analyzer.engine.audio import load_audio, validate_audio
 from vocal_analyzer.realtime.models import RealtimeConfig
@@ -270,8 +270,7 @@ def test_realtime_idle_timeout_finalizes_when_enough_audio(
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
-    set_idle_timeout_after_first_frame(monkeypatch, 0.05)
-    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 5.0)
+    set_caps_after_first_frame(monkeypatch, idle_limit_s=0.05, wall_limit_s=5.0)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (
@@ -310,8 +309,7 @@ def test_realtime_wall_timeout_finalizes_when_enough_audio(
         "submit",
         lambda *_args, **_kwargs: SimpleNamespace(result=lambda: None),
     )
-    monkeypatch.setattr(realtime_api, "REALTIME_IDLE_TIMEOUT_S", 5.0)
-    monkeypatch.setattr(realtime_api, "REALTIME_WALL_TIMEOUT_S", 0.2)
+    set_caps_after_first_frame(monkeypatch, idle_limit_s=5.0, wall_limit_s=0.2)
     fixture = sine_wave(sample_rate_hz=16_000, duration_s=1.1)
 
     with (

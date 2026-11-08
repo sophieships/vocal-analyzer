@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { VirtualConsole } from "jsdom";
 
-import { bootAppShell, installClock } from "./app-shell.mjs";
+import { bootAppShell, holdTimeouts, installClock } from "./app-shell.mjs";
 import { savedNotice } from "./saved-notice.mjs";
 import { bootBodyKey, defaultBootBodies, jsonResponse } from "./boot-fetch.mjs";
 import { chooseSetting } from "./practice-take-settings.mjs";
@@ -173,15 +173,7 @@ export async function boot(options = {}) {
   M.studioLibrary.refresh = () => { refreshes.studio += 1; };
 
   // The 4 s first-paint safety timer: captured so a case can fire it.
-  const safetyTimers = [];
-  const realSetTimeout = window.setTimeout.bind(window);
-  window.setTimeout = (callback, delay, ...args) => {
-    if (delay === 4000) {
-      safetyTimers.push(() => callback(...args));
-      return 0;
-    }
-    return realSetTimeout(callback, delay, ...args);
-  };
+  const safetyTimers = holdTimeouts(window, 4000);
 
   const hooks = M.practiceTestHooks;
   const ctx = {
