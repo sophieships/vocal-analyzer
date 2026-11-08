@@ -5,7 +5,8 @@ Status: accepted, 2026-11-08. Deciders: Sophie (#1385, #1390). Scenarios: S3, S1
 ## Context
 
 A survey of main at `5ccf82a2b` on 6 Nov 2026 found 77 implicit state machines in the web client and the
-Python server, rated 5 high, 21 medium, 2 low-to-medium and 52 low, and ranked 28 hazards in them
+Python server. The survey's lanes rated 80 entries (three machines appear in two lanes): 5 high,
+21 medium, 2 low-to-medium and 52 low. It ranked 28 hazards in them
 (tracker #1385). Most hazards take one of five shapes:
 
 - a lifecycle held in several copies: a job is followed by the upload queue (`web/app/upload-queue.ts:203`)
