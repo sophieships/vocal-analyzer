@@ -7,12 +7,17 @@ full, and with status ``applied`` after the last change, together with the text 
 left in each settings file. Undo puts a settings file back only while it still has that
 text, so a change made after the restore is kept. A new restore replaces the journal; undoing
 removes it.
+
+The ``applied`` journal records ``applied_at``. Undo is refused once ``RESTORE_UNDO_WINDOW_S``
+have passed since then, which covers the 8 s undo bar and a slow request; a journal without
+``applied_at`` was written before the window existed and counts as expired.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
@@ -20,6 +25,12 @@ from vocal_analyzer.storage.atomic import atomic_write_text
 
 JOURNAL_NAME = "last-restore.json"
 JournalStatus = Literal["applying", "applied"]
+RESTORE_UNDO_WINDOW_S = 60
+
+
+def clock() -> datetime:
+    """The time the undo window is measured by; tests replace it."""
+    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
@@ -41,11 +52,23 @@ class RestoreJournal:
     #: (name, created_at) of each speaker reference the restore wrote.
     references: tuple[tuple[str, str], ...]
     files: tuple[FileSnapshot, ...]
+    #: When the restore turned ``applied``; ``None`` while ``applying``.
+    applied_at: str | None = None
+
+    def undo_expired(self, now: datetime) -> bool:
+        """Whether an ``applied`` restore is past its undo window at ``now``."""
+        if self.status != "applied":
+            return False
+        if self.applied_at is None:
+            return True
+        elapsed = now - datetime.fromisoformat(self.applied_at)
+        return elapsed > timedelta(seconds=RESTORE_UNDO_WINDOW_S)
 
     def to_dict(self) -> dict[str, object]:
         return {
             "status": self.status,
             "created_at": self.created_at,
+            "applied_at": self.applied_at,
             "jobs": list(self.jobs),
             "practice_records": list(self.practice_records),
             "references": [list(item) for item in self.references],
@@ -62,6 +85,7 @@ class RestoreJournal:
         return cls(
             status=status,
             created_at=str(data["created_at"]),
+            applied_at=None if data.get("applied_at") is None else str(data["applied_at"]),
             jobs=tuple(str(item) for item in data["jobs"]),
             practice_records=tuple(str(item) for item in data["practice_records"]),
             references=tuple((str(name), str(created)) for name, created in data["references"]),

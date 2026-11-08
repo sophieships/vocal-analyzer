@@ -3668,7 +3668,7 @@
     },
     "/api/v1/backup/restore/undo": {
       "post": {
-        "description": "Undo the last restore: remove what it added and put preferences and settings back\nas they were. A settings file changed since the restore is kept and named in ``kept``.\n404 ``restore_undo_unavailable`` when there is nothing to undo.",
+        "description": "Undo the last restore: remove what it added and put preferences and settings back\nas they were. A settings file changed since the restore is kept and named in ``kept``.\n404 ``restore_undo_unavailable`` when there is nothing to undo, and 409\n``restore_undo_unavailable`` more than 60 s after the restore, which keeps it.",
         "operationId": "undo_restore_api_v1_backup_restore_undo_post",
         "responses": {
           "200": {

@@ -41,13 +41,15 @@ Both answer with the number of sessions, unfinished analyses, practice records a
 
 A restore never replaces a recording. It adds the sessions, failed or unfinished analyses, practice records and speaker references the app doesn't have, and skips the rest; it also skips a practice record you deleted here, and a recording you deleted here or replaced by re-analyzing it. A recording deleted before November 2026 is not remembered, so a backup can still bring it back. A failed or unfinished analysis comes back under **Needs attention**, ready to retry. It replaces your preferences, and your goal, the `show_classification` setting and analysis defaults where the backup has values this app accepts. Add `duplicates=refuse` to the address to stop instead when anything is already here. A backup made by a newer version is refused with a message saying so; nothing changes. If a restore fails part way, what it added is removed again.
 
-To undo the last restore, which removes what it added and puts your preferences and settings back:
+To undo the last restore, which removes what it added and puts your preferences and settings back, send this within 60 seconds of the restore:
 
 ```sh
 curl -X POST http://127.0.0.1:8642/api/v1/backup/restore/undo
 ```
 
 If you changed your preferences or settings after the restore, undo keeps your change and names the file it kept (`kept`).
+
+After 60 seconds the restore is kept: undo answers "This restore is kept and can no longer be undone." and changes nothing.
 
 A server with an access key needs it on these requests, in an `X-Vocal-Auth` header ([Remote access](/docs/remote-access)).
 

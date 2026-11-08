@@ -394,7 +394,13 @@ def apply_restore(plan: RestorePlan, store: JobStore) -> None:
             replace(item, after=restore_journal.snapshot(Path(item.path)).text)
             for item in journal.files
         )
-        restore_journal.write_journal(store.root, replace(journal, status="applied", files=after))
+        applied = replace(
+            journal,
+            status="applied",
+            files=after,
+            applied_at=restore_journal.clock().isoformat(),
+        )
+        restore_journal.write_journal(store.root, applied)
     except BaseException:
         logger.exception("Backup restore failed; removing what it added.")
         undo_journal(journal, store)
