@@ -4,7 +4,8 @@
 ``practice_flow.mjs``: on a device without the analysis runtime Start opens the
 consent sheet, the download's notice follows it and Practice returns to Ready,
 a stopped download says where with Try again, a question open in Practice is
-the one Recordings waits on, and saved recordings that need the runtime for the
+the one Recordings waits on, Start asks again after Settings removed the
+runtime, and saved recordings that need the runtime for the
 exercise list wait for Start. The take lifecycle is in
 ``test_practice_flow_js.py``.
 """
@@ -86,6 +87,16 @@ def test_a_question_open_in_practice_is_the_one_recordings_waits_on(flow) -> Non
     assert case["beforeAgree"] == {"sheets": 1, "uploads": 0}
     assert case["downloading"] == {"notices": 1, "uploads": 0}
     assert case["after"] == {"sheets": 0, "notices": 0, "uploads": 1, "clients": 0}
+
+
+def test_start_asks_again_after_settings_removed_the_runtime(flow) -> None:
+    """After a take on the downloaded runtime, Settings' Remove takes the
+    agreement with it: the next Start opens the consent sheet and starts no
+    take, and nothing downloads until the person answers."""
+    case = flow["runtime_removed_asks_again_at_start"]
+    assert case["firstTake"] == {"sheet": False, "clients": 1}
+    assert case["afterRemove"] == {"sheet": True, "clients": 1}
+    assert case["downloads"] == 1
 
 
 def test_start_with_the_runtime_installed_does_not_ask(flow) -> None:

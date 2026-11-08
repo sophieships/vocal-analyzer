@@ -6,7 +6,7 @@ import {
   type Asset, type PackageManifest,
 } from './manifest';
 
-export type InstallState = 'downloading' | 'verifying' | 'installed' | 'cancelled' | 'failed' | 'removing' | 'absent';
+export type InstallState = 'downloading' | 'verifying' | 'installed' | 'cancelled' | 'failed';
 export interface InstallProgress {
   state: InstallState;
   id: string;
