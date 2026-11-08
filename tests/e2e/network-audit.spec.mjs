@@ -13,10 +13,16 @@ import { silentWav } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone() });
 
+// Assembling a release takes as long as the runner's load makes it, so it runs before the test's
+// own time starts.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, voiced: true });
+});
+
 test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({ page, context, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
   const served = [];
-  const assembled = await assembleRelease({ pyodide: true, voiced: true });
   // The release's Content-Security-Policy refuses a request to another origin before the browser
   // reports it. With a report URI added to every policy, the page, its workers and the service
   // worker post each refusal to the server, where the audit sees it as a POST.

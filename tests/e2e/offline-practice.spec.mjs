@@ -7,9 +7,16 @@ import { assembleRelease, controlled, expect, loggedTakeSeconds, openInstalledAp
 
 test.use({ launchOptions: fakeMicrophone() });
 
+// Assembling a release takes as long as the runner's load makes it, so it runs before the test's
+// own time starts.
+let assembled;
+test.beforeAll(async ({ browserName }) => {
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, voiced: true });
+});
+
 test('after the runtime is installed, Practice live capture starts with the network off', async ({ page, browserName }) => {
   test.skip(browserName === 'webkit', 'Playwright WebKit cannot open the application store and package cache together');
-  const { release, dir } = await assembleRelease({ pyodide: true, voiced: true });
+  const { release, dir } = assembled;
   const server = await site({ dir });
   try {
     await openInstalledApplication(page, server.url);
