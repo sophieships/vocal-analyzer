@@ -8,34 +8,41 @@ from benchmarks.models import ArchiveSpec, CorpusEntry, SuiteManifest
 
 CMU_ARCTIC_TLS_MIRROR = "https://sourceforge.net/projects/o-milo/files/Omilo/linux/voices"
 
+
+def cmu_arctic_archive(speaker_id: str, digest: str) -> ArchiveSpec:
+    """Return the digest-pinned CMU ARCTIC 0.95 release archive for one speaker."""
+    return ArchiveSpec(
+        key=f"cmu_{speaker_id}",
+        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_{speaker_id}_arctic-0.95-release.tar.bz2/download",
+        format="tar.bz2",
+        expected_digest=digest,
+        note=(
+            f"CMU ARCTIC speaker {speaker_id} archive via TLS mirror; "
+            "digest pin preserves original bytes."
+        ),
+        license_spdx="LicenseRef-CMU-ARCTIC",
+        commercial_use=True,
+        redistribution="free",
+    )
+
+
+# jmk is not a public-seed speaker; the gold-standard EGG rows use its 0.95 audio.
+CMU_JMK_ARCHIVE = cmu_arctic_archive(
+    "jmk", "9f418da3db9dc037056990dbbb2ce6ad91b84e853ab7f9839c6db50c8ad6b411"
+)
+
 ARCHIVES: dict[str, ArchiveSpec] = {
-    "cmu_bdl": ArchiveSpec(
-        key="cmu_bdl",
-        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_bdl_arctic-0.95-release.tar.bz2/download",
-        format="tar.bz2",
-        expected_digest="3c9ec89942056cb4609ea788a6a455d507f5fa3729fc5d0ffcb6ba7ae1d594c9",
-        note="CMU ARCTIC speaker bdl archive via TLS mirror; digest pin preserves original bytes.",
+    "cmu_bdl": cmu_arctic_archive(
+        "bdl", "3c9ec89942056cb4609ea788a6a455d507f5fa3729fc5d0ffcb6ba7ae1d594c9"
     ),
-    "cmu_clb": ArchiveSpec(
-        key="cmu_clb",
-        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_clb_arctic-0.95-release.tar.bz2/download",
-        format="tar.bz2",
-        expected_digest="399e49e8a3ad310e5aa1ab57b215dc4abb06013da634e09a0f800220ec19ed35",
-        note="CMU ARCTIC speaker clb archive via TLS mirror; digest pin preserves original bytes.",
+    "cmu_clb": cmu_arctic_archive(
+        "clb", "399e49e8a3ad310e5aa1ab57b215dc4abb06013da634e09a0f800220ec19ed35"
     ),
-    "cmu_rms": ArchiveSpec(
-        key="cmu_rms",
-        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_rms_arctic-0.95-release.tar.bz2/download",
-        format="tar.bz2",
-        expected_digest="86fbf03c366775e962bb576597fb47bcfe7805206b35b5aee564c0920f9e00f1",
-        note="CMU ARCTIC speaker rms archive via TLS mirror; digest pin preserves original bytes.",
+    "cmu_rms": cmu_arctic_archive(
+        "rms", "86fbf03c366775e962bb576597fb47bcfe7805206b35b5aee564c0920f9e00f1"
     ),
-    "cmu_slt": ArchiveSpec(
-        key="cmu_slt",
-        url=f"{CMU_ARCTIC_TLS_MIRROR}/cmu_us_slt_arctic-0.95-release.tar.bz2/download",
-        format="tar.bz2",
-        expected_digest="9fddec16fbfbfb7d4989dff0fe77ccbe31f80b07b57be49d09994aa7a67d6dba",
-        note="CMU ARCTIC speaker slt archive via TLS mirror; digest pin preserves original bytes.",
+    "cmu_slt": cmu_arctic_archive(
+        "slt", "9fddec16fbfbfb7d4989dff0fe77ccbe31f80b07b57be49d09994aa7a67d6dba"
     ),
     "ravdess_speech": ArchiveSpec(
         key="ravdess_speech",
@@ -127,26 +134,6 @@ ARCHIVES: dict[str, ArchiveSpec] = {
 }
 
 ARCHIVE_LICENSES: dict[str, dict[str, object]] = {
-    "cmu_bdl": {
-        "license_spdx": "LicenseRef-CMU-ARCTIC",
-        "commercial_use": True,
-        "redistribution": "free",
-    },
-    "cmu_clb": {
-        "license_spdx": "LicenseRef-CMU-ARCTIC",
-        "commercial_use": True,
-        "redistribution": "free",
-    },
-    "cmu_rms": {
-        "license_spdx": "LicenseRef-CMU-ARCTIC",
-        "commercial_use": True,
-        "redistribution": "free",
-    },
-    "cmu_slt": {
-        "license_spdx": "LicenseRef-CMU-ARCTIC",
-        "commercial_use": True,
-        "redistribution": "free",
-    },
     "ravdess_speech": {
         "license_spdx": "CC-BY-NC-SA-4.0",
         "commercial_use": False,
@@ -214,7 +201,10 @@ ARCHIVE_LICENSES: dict[str, dict[str, object]] = {
     },
 }
 
-ARCHIVES = {key: replace(spec, **ARCHIVE_LICENSES[key]) for key, spec in ARCHIVES.items()}
+ARCHIVES = {
+    key: replace(spec, **ARCHIVE_LICENSES[key]) if key in ARCHIVE_LICENSES else spec
+    for key, spec in ARCHIVES.items()
+}
 
 
 def _entry(
