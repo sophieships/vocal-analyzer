@@ -19,7 +19,7 @@ The installed app has a command-line tool, `vocal-analyzer`. In a native install
 | `serve` | Start the web server (`make dev-serve` runs it for you) |
 | `doctor` | Report which optional features are installed |
 | `warm-whisper` | Download a transcription model ahead of first use |
-| `migrate` | Upgrade stored records in place (`--dry-run` shows the plan) |
+| `migrate` | Upgrade stored records in place (`--dry-run` shows the plan). `--rebuild-index` rebuilds the recordings index from the saved sessions; stop the server first, because the rebuild refuses to run while a server uses the same data folder. A rebuild stopped partway puts the original index back and finishes when you run it again |
 
 ## Analyse from the command line
 
