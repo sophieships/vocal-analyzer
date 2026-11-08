@@ -45,7 +45,7 @@ def _crashed_rerun(client: TestClient) -> tuple[str, str]:
         )
     assert response.status_code == 200, response.text
     rerun = response.json()["job_id"]
-    assert sorted(s["id"] for s in _session_items(client)) == sorted([source, rerun])
+    assert {source, rerun} <= {s["id"] for s in _session_items(client)}
     return source, rerun
 
 
@@ -118,3 +118,15 @@ def test_a_rerun_saved_before_the_taken_time_was_stored_is_dated_by_its_last_upd
     carried = client.get(f"/api/v1/sessions/{rerun}").json()["edited_transcript"]
     assert carried["consumed_by"]["at"] == legacy.updated_at
     assert _deleted() == [source]
+
+
+def test_an_unreadable_rerun_does_not_stop_the_boot_or_the_other_replacements(client):
+    first_source, first_rerun = _crashed_rerun(client)
+    second_source, _second_rerun = _crashed_rerun(client)
+    store = analysis_runtime._get_job_store()
+    (store.root / "jobs" / first_rerun / "job.json").write_text("{", encoding="utf-8")
+
+    _boot()
+
+    assert _deleted() == [second_source]
+    assert store.get(first_source) is not None

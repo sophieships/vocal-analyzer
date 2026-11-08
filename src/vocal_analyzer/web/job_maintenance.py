@@ -208,7 +208,10 @@ def finish_rerun_replacements(store: JobStore) -> None:
         logger.exception("Failed to read the re-runs that still owe their replacement.")
         return
     for job_id in owed:
-        replace_rerun_source(store, job_id)
+        try:
+            replace_rerun_source(store, job_id)
+        except (OSError, sqlite3.Error, JobSchemaError):
+            logger.exception("Re-run %s could not be read to finish its replacement.", job_id)
 
 
 def date_reruns_by_their_takes() -> None:
