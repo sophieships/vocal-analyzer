@@ -54,6 +54,7 @@ from vocal_analyzer.web.jobs_api import jobs_router
 from vocal_analyzer.web.practice_api import practice_router
 from vocal_analyzer.web.realtime_api import realtime_router
 from vocal_analyzer.web.references_api import references_router
+from vocal_analyzer.web.restore_recovery import settle_restore_journal
 from vocal_analyzer.web.security import (
     add_same_origin_write_guard,
     add_shared_secret_middleware,
@@ -347,7 +348,9 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         # scans and rmtrees, and a sync on_startup handler runs inline on the
         # loop. Reconcile runs first so any jobs it just flipped to ``error``
         # are freshly stamped and safe from the retention pass (#342); only
-        # genuinely old errors go.
+        # genuinely old errors go. A restore the process stopped in the middle of is
+        # rolled back first, before its recordings can settle the goal or be reconciled.
+        await asyncio.to_thread(settle_restore_journal, analysis_runtime._get_job_store())
         await asyncio.to_thread(settle_goal_profile)
         await asyncio.to_thread(reconcile_abandoned_jobs)
         await asyncio.to_thread(finish_rerun_replacements, analysis_runtime._get_job_store())

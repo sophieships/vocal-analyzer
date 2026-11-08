@@ -135,7 +135,8 @@ def test_undo_removes_a_config_file_the_restore_created(setup) -> None:  # noqa:
 def test_a_stopped_restore_journal_from_an_older_build_puts_the_files_back_whole(
     setup,  # noqa: F811
 ) -> None:
-    """The import step for a journal holding each settings file's text."""
+    """The import step for a journal holding each settings file's text, which runs when
+    the server starts."""
     _, installed, _ = setup
     prefs, config = installed.config / "preferences.json", installed.config / "config.toml"
     old = {
@@ -151,17 +152,15 @@ def test_a_stopped_restore_journal_from_an_older_build_puts_the_files_back_whole
         ],
     }
     (installed.data / restore_journal.JOURNAL_NAME).write_text(json.dumps(old))
-    with TestClient(create_app()) as client:
-        undo = client.post(UNDO_URL)
-
-        assert undo.status_code == 200
-        assert undo.json()["kept"] == []
+    with TestClient(create_app()):
         assert prefs.read_text() == '{"schema_version": 2}\n'
         assert not config.exists()
         assert not (installed.data / restore_journal.JOURNAL_NAME).exists()
 
 
-def test_an_applied_journal_from_an_older_build_is_expired(setup) -> None:  # noqa: F811
+def test_an_applied_journal_from_an_older_build_is_removed_when_the_server_starts(
+    setup,  # noqa: F811
+) -> None:
     _, installed, _ = setup
     journal = installed.data / restore_journal.JOURNAL_NAME
     old = {
@@ -177,7 +176,6 @@ def test_an_applied_journal_from_an_older_build_is_expired(setup) -> None:  # no
     with TestClient(create_app()) as client:
         undo = client.post(UNDO_URL)
 
-        assert undo.status_code == 409
-        assert undo.json()["code"] == "restore_undo_unavailable"
+        assert undo.status_code == 404
         assert installed.store.get("session1") is not None
         assert not journal.exists()

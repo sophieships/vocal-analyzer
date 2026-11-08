@@ -58,7 +58,6 @@ from vocal_analyzer.web.audio_policy import AUDIO_MEDIA_TYPES
 from vocal_analyzer.web.backup_restore import (
     apply_restore,
     plan_restore,
-    recover_stopped_restore,
     summary,
     undo_journal,
 )
@@ -82,6 +81,7 @@ from vocal_analyzer.web.errors import (
 from vocal_analyzer.web.jobs_api import JOB_CONTEXT_KEYS
 from vocal_analyzer.web.practice_records import load_practice_records
 from vocal_analyzer.web.preferences import load_preferences
+from vocal_analyzer.web.restore_recovery import recover_stopped_restore
 from vocal_analyzer.web.uploads import save_bounded_upload
 
 backup_router = APIRouter()
