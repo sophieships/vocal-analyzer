@@ -55,7 +55,7 @@ _DOM_SCENARIOS = {
         "steps": [
             {"key": "ArrowRight", "on": "Pitch band, low edge", "snap": "one"},
             {"key": "ArrowRight", "shift": True, "on": "Pitch band, low edge", "snap": "ten"},
-            {"waitMs": 500},
+            {"waitMs": 500, "untilSaved": True},
         ],
     },
     "band_reset_undo_then_commit": {
@@ -75,7 +75,7 @@ _DOM_SCENARIOS = {
         "steps": [
             {"press": "Reset to profile"},
             {"key": "ArrowRight", "on": "Pitch band, low edge"},
-            {"waitMs": 700},
+            {"waitMs": 700, "untilSaved": True},
         ],
     },
     "profile_switch_keeps_edits": {
