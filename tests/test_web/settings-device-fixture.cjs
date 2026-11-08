@@ -194,19 +194,41 @@ async function driveDevice(window, scenario, device, log) {
     out.afterUndo = preferencesShown(readsBeforeUndo);
   }
 
-  button(entry(RUNTIME_ID), 'Remove package').click();
-  await settle();
-  out.inUseStatus = entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
+  // The current runtime asks first; Keep it leaves it installed.
+  const barText = () => (bar && !bar.hidden ? bar.querySelector('.va-undo__text').textContent : null);
+  const pressUndo = () => { if (barText()) button(bar, 'Undo').click(); };
+  const runtimeStatus = () => entry(RUNTIME_ID).querySelector('section p[role=status]').textContent;
+  out.runtimeSheets = [];
+  const removeRuntime = async (choice) => {
+    button(entry(RUNTIME_ID), 'Remove package').click();
+    await settle();
+    if (doc.querySelector('[role="dialog"]')) answerSheet(choice, out.runtimeSheets);
+    await settle(24);
+  };
+  await removeRuntime('Keep it');
+  out.runtimeKept = { removed: [...log.removedPackages], status: runtimeStatus() };
+  await removeRuntime('Remove the runtime');
+  out.inUseStatus = runtimeStatus();
   device.state.runtimeInUse = false;
-  button(entry(RUNTIME_ID), 'Remove package').click();
-  await settle(24);
+  await removeRuntime('Remove the runtime');
   out.afterRemoval = {
     runtimeHelp: help(RUNTIME_ID),
     runtimeInstallVisible: !!button(entry(RUNTIME_ID), 'Install'),
   };
+  // An older package goes with the undo bar: Undo keeps it, and the bar ending removes it.
+  const modelShown = () => ({ undoBar: barText(), entryShown: !!entry(MODEL_ID) && !entry(MODEL_ID).hidden,
+    removed: [...log.removedPackages] });
   out.modelButtons = Array.from(entry(MODEL_ID).querySelectorAll('button'))
     .filter((b) => !b.hidden).map((b) => b.textContent);
   button(entry(MODEL_ID), 'Remove package').click();
+  await settle(24);
+  out.modelPending = modelShown();
+  pressUndo();
+  await settle(24);
+  out.modelUndone = modelShown();
+  if (entry(MODEL_ID)) button(entry(MODEL_ID), 'Remove package').click();
+  await settle();
+  window.dispatchEvent(new window.Event('pagehide'));
   await settle(24);
   out.modelEntryPresent = !!entry(MODEL_ID);
   if (entry(SPEAKER_ID) && button(entry(SPEAKER_ID), 'Remove package')) {
@@ -225,12 +247,20 @@ async function driveDevice(window, scenario, device, log) {
   await settle();
   out.unindexedDownloads = out.downloads;
   out.unindexedStatus = rowOf('Delete files').querySelector('p[role=status]').textContent;
+  // Stray files go with the undo bar and no sheet.
+  const strayShown = () => ({ sheet: !!doc.querySelector('[role="dialog"]'), undoBar: barText(),
+    rowHidden: rowOf('Delete files').hidden, removed: [...log.removedFiles] });
   button(doc, 'Delete files').click();
-  answerSheet('Keep it');
   await settle();
-  out.removedAfterDeclining = [...log.removedFiles];
+  out.strayPending = strayShown();
+  if (out.strayPending.sheet) answerSheet('Keep it');
+  pressUndo();
+  await settle();
+  out.strayUndone = strayShown();
   button(doc, 'Delete files').click();
-  answerSheet('Delete 2 stored files');
+  await settle();
+  if (doc.querySelector('[role="dialog"]')) answerSheet('Delete 2 stored files');
+  window.dispatchEvent(new window.Event('pagehide'));
   await settle();
   out.unindexedHiddenAfterDelete = Array.from(doc.querySelectorAll('.va-setting'))
     .find((row) => row.textContent.includes('Files without a database entry')).hidden;

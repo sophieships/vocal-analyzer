@@ -38,7 +38,18 @@ type StorageUsage = Awaited<ReturnType<DeviceOperations["usage"]>>;
 const shown: { usage: StorageUsage | null; runtime: number | null | 'damaged' | undefined } = { usage: null, runtime: undefined };
 
 export function deviceState() {
-  return { ...shown, unindexed: deviceOps ? deviceOps.unindexedFiles().length : 0 };
+  return { ...shown, unindexed: unindexedCount() };
+}
+
+// Stray files whose delete is pending are counted as gone.
+const STRAY_FILES = "stray-files";
+function unindexedCount() {
+  return deviceOps && !pendingDeletes.isPending(STRAY_FILES) ? deviceOps.unindexedFiles().length : 0;
+}
+
+/** Moves focus to Undo when it is on `row`, which is about to be hidden. */
+function keepFocusFrom(row: HTMLElement) {
+  if (row.contains(document.activeElement)) pendingDeletes.focusUndo();
 }
 
 /** Builds the two sections' content; `changed` runs when what their summaries name changes. */
@@ -198,7 +209,7 @@ function showRestored(summary: string) {
 }
 
 function renderUnindexed() {
-  const count = deviceOps ? deviceOps.unindexedFiles().length : 0;
+  const count = unindexedCount();
   deviceUi.unindexedRow.hidden = count === 0;
   deviceUi.unindexedText.textContent = count ? DL.unindexedText(count) : "";
   onChanged();
@@ -219,17 +230,21 @@ async function downloadUnindexed() {
   }
 }
 
-async function deleteUnindexed() {
+// SETTINGS.md "Destructive actions": the files go at once with the undo bar, and are deleted when
+// the bar ends or the page is left.
+function deleteUnindexed() {
   const operations = deviceOps;
   if (!operations) return;
   const ids = operations.unindexedFiles();
-  if (!ids.length || !await confirmSheet(DL.unindexedDeleteConfirm(ids.length))) return;
-  operations.removeUnindexedFiles(ids).then(function () {
-    deviceUi.unindexedStatus.textContent = "";
-    renderUnindexed();
-    refreshUsage();
-  }, function (err) {
-    deviceUi.unindexedStatus.textContent = "Delete failed: " + errorMessage(err);
+  if (!ids.length) return;
+  deviceUi.unindexedStatus.textContent = "";
+  pendingDeletes.defer({
+    keys: [STRAY_FILES], label: ids.length + (ids.length === 1 ? " stray file" : " stray files"),
+    hide() { keepFocusFrom(deviceUi.unindexedRow); renderUnindexed(); },
+    commit: () => operations.removeUnindexedFiles(ids),
+    restore: renderUnindexed,
+    committed() { renderUnindexed(); refreshUsage(); },
+    failed(err) { deviceUi.unindexedStatus.textContent = "Delete failed: " + errorMessage(err); },
   });
 }
 
@@ -248,7 +263,7 @@ function renderPackages() {
     const changed = function () { renderPackages(); refreshUsage(); };
     const runtimeControls = createPackageControls({ id: release.runtimeId, manifestUrl: release.runtimeManifestUrl,
       expectedManifestSha256: release.runtimeManifestSha256, title: "Analysis runtime", heading: false,
-      installer: operations.packages, onChange: changed });
+      installer: operations.packages, remove: removeRuntime, onChange: changed });
     const statusRead = [runtimeControls.ready];
     const runtime = installed.find(function (item) { return item.id === release.runtimeId; });
     shown.runtime = !runtime ? null : runtime instanceof PackageDamagedError ? "damaged" : DL.packageSizes(runtime.manifest).unpacked;
@@ -261,7 +276,7 @@ function renderPackages() {
     if (speaker) {
       const speakerControls = createPackageControls({ id: speaker.packageId, manifestUrl: speaker.manifestUrl,
         expectedManifestSha256: speaker.manifestSha256, title: "Speaker similarity model", installer: operations.packages,
-        remove: () => operations.removeSpeakerModel(), onChange: changed });
+        remove: () => operations.removeSpeakerModel().then(() => true), onChange: changed });
       const help = el("p", { class: "va-caption" });
       statusRead.push(speakerControls.ready, operations.speakerCapability().then(function (capability) {
         help.textContent = DL.speakerModelHelp(capability, speaker.downloadBytes);
@@ -270,21 +285,53 @@ function renderPackages() {
     }
     // Other packages are offered for removal only: an earlier release's runtime or model is not
     // used again.
-    installed.filter(function (item) { return item.id !== release.runtimeId && item.id !== speaker?.packageId; }).forEach(function (item) {
+    // A removal waiting on its undo bar keeps the package off the list.
+    installed.filter(function (item) {
+      return item.id !== release.runtimeId && item.id !== speaker?.packageId && !pendingDeletes.isPending(packageKey(item.id));
+    }).forEach(function (item) {
       const manifest = item instanceof PackageDamagedError ? null : item.manifest;
-      const controls = createPackageControls({ id: item.id, title: DL.packageTitle(item.id, manifest),
-        installer: operations.packages, onChange: changed });
+      const title = DL.packageTitle(item.id, manifest);
+      const row = el("div", { attrs: { "data-package": item.id } });
+      const controls = createPackageControls({ id: item.id, title, installer: operations.packages,
+        remove: () => removeLater(row, item.id, title, () => operations.packages.remove(item.id)), onChange: changed });
       statusRead.push(controls.ready);
-      deviceUi.packages.appendChild(el("div", { attrs: { "data-package": item.id }, children: [
-        controls.element,
-        el("p", { class: "va-caption", text: DL.otherPackageHelp(manifest) }),
-      ] }));
+      row.append(controls.element, el("p", { class: "va-caption", text: DL.otherPackageHelp(manifest) }));
+      deviceUi.packages.appendChild(row);
     });
     // Settings is shown once each package's status line is filled in (settings.ts activate).
     return Promise.all(statusRead).then(() => undefined);
   }, function (err) {
     if (call !== latestPackagesRender) return;
     deviceUi.packages.textContent = "Installed packages could not be listed: " + errorMessage(err);
+  });
+}
+
+// SETTINGS.md "Destructive actions": the current runtime asks first, since analyses need it; it
+// downloads again on the next analysis. True when it was removed.
+async function removeRuntime(): Promise<boolean> {
+  const operations = deviceOps;
+  if (!operations || !await confirmSheet(DL.runtimeRemoveConfirm())) return false;
+  await operations.packages.remove(operations.release.runtimeId);
+  return true;
+}
+
+const packageKey = (id: string) => "package:" + id;
+
+// An earlier release's package goes at once with the undo bar and is removed when the bar ends or
+// the page is left. Settles true once removed and false on Undo; a failed removal rejects, so
+// the package's controls say why.
+function removeLater(row: HTMLElement, id: string, title: string, remove: () => Promise<void>): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    pendingDeletes.defer({
+      keys: [packageKey(id)], label: title, undoMessage: "Removed " + title,
+      hide() { keepFocusFrom(row); row.hidden = true; },
+      commit: remove,
+      // A list drawn while the bar was up left this row out; draw it again.
+      restore() { if (row.isConnected) row.hidden = false; else void renderPackages(); },
+      committed: () => resolve(true),
+      undone: () => resolve(false),
+      failed: reject,
+    });
   });
 }
 
