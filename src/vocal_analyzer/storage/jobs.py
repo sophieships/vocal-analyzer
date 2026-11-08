@@ -128,6 +128,13 @@ class JobStore(JobStorage):
         )
         return [row["id"] for row in rows]
 
+    def done_reruns_of(self, source_id: str) -> builtins.list[str]:
+        """The done re-runs of session ``source_id``, through the indexed ``rerun_of``."""
+        rows = self._connect().execute(
+            "SELECT id FROM jobs WHERE rerun_of = ? AND status = 'done' ORDER BY id", (source_id,)
+        )
+        return [row["id"] for row in rows]
+
     def link_record(self, job_id: str, record_id: str) -> None:
         """Make ``job_id`` an analysis of practice record ``record_id`` unless it names one."""
         job = self.get(job_id)

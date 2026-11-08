@@ -8,16 +8,21 @@ simulated by patching ``analysis_runtime.replace_rerun_source`` to do nothing; a
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import ExitStack
+from functools import partial
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from tests.helpers.web_api import _enter_analysis_patches, _session_items, _upload_with_analysis
+from vocal_analyzer.engine.audio import AudioLoadError
 from vocal_analyzer.storage import deleted_jobs
 from vocal_analyzer.storage.edited_transcripts import edited_transcript_path
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.app import create_app
+from vocal_analyzer.web.rerun_completion import replace_rerun_source
 
 RECORD_ID = "4ec0e4ed-0000-4000-8000-000000001396"
 
@@ -130,3 +135,147 @@ def test_an_unreadable_rerun_does_not_stop_the_boot_or_the_other_replacements(cl
 
     assert _deleted() == [second_source]
     assert store.get(first_source) is not None
+
+
+def _practice_take(client: TestClient) -> str:
+    """A practice take whose words the person edited to "hello there"."""
+    source = _upload_with_analysis(client)
+    analysis_runtime._get_job_store().link_record(source, RECORD_ID)
+    _edit(client, source, ["hello", "there"])
+    return source
+
+
+def _request_rerun(client: TestClient, source: str) -> tuple[str, Callable[[], None]]:
+    """Request a re-run of ``source`` with its edited words and hold it in the queue. Returns
+    its id and the analysis, which finishes it when called."""
+    held: list[Callable[[], None]] = []
+
+    def hold(fn, *args, **kwargs):
+        held.append(partial(fn, *args, **kwargs))
+        return SimpleNamespace(result=lambda: None)
+
+    with patch.object(analysis_runtime._executor, "submit", hold):
+        response = client.post(
+            f"/api/v1/sessions/{source}/jobs", data={"transcript_source": "edited"}
+        )
+    assert response.status_code == 200, response.text
+    return response.json()["job_id"], held[0]
+
+
+def _finish(analysis: Callable[[], None], **patches) -> None:
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack, **patches)
+        analysis()
+
+
+def _words(client: TestClient, session_id: str) -> list[str]:
+    edited = client.get(f"/api/v1/sessions/{session_id}").json()["edited_transcript"]
+    return [w["text"] for w in edited["words"]]
+
+
+def test_a_single_rerun_replaces_its_source(client):
+    source = _practice_take(client)
+    rerun, analysis = _request_rerun(client, source)
+
+    _finish(analysis)
+
+    assert [s["id"] for s in _session_items(client)] == [rerun]
+    assert _words(client, rerun) == ["hello", "there"]
+    assert _deleted() == [source]
+
+
+def test_two_reruns_finishing_in_request_order_leave_the_later_request(client):
+    source = _practice_take(client)
+    first, first_analysis = _request_rerun(client, source)
+    second, second_analysis = _request_rerun(client, source)
+
+    _finish(first_analysis)
+    _finish(second_analysis)
+
+    assert [s["id"] for s in _session_items(client)] == [second]
+    job = analysis_runtime._get_job_store().get(second)
+    assert job is not None
+    assert job.input["record_id"] == RECORD_ID
+    assert _words(client, second) == ["hello", "there"]
+    assert _deleted() == sorted([source, first])
+
+
+def test_two_reruns_finishing_newest_request_first_leave_the_newer_request(client):
+    source = _practice_take(client)
+    first, first_analysis = _request_rerun(client, source)
+    second, second_analysis = _request_rerun(client, source)
+
+    _finish(second_analysis)
+    _finish(first_analysis)
+
+    assert [s["id"] for s in _session_items(client)] == [second]
+    job = analysis_runtime._get_job_store().get(second)
+    assert job is not None
+    assert job.input["record_id"] == RECORD_ID
+    assert _words(client, second) == ["hello", "there"]
+    assert _deleted() == sorted([source, first])
+
+
+def test_a_rerun_of_a_recording_deleted_while_it_was_queued_is_discarded(client):
+    source = _practice_take(client)
+    rerun, analysis = _request_rerun(client, source)
+    assert client.delete(f"/api/v1/sessions/{source}").status_code == 204
+
+    _finish(analysis)
+
+    assert _session_items(client) == []
+    assert _deleted() == sorted([source, rerun])
+
+
+def test_completing_a_handled_rerun_again_changes_nothing(client):
+    source = _practice_take(client)
+    first, first_analysis = _request_rerun(client, source)
+    second, second_analysis = _request_rerun(client, source)
+    _finish(first_analysis)
+    _finish(second_analysis)
+    store = analysis_runtime._get_job_store()
+    job = store.get(second)
+    sidecar = edited_transcript_path(store, second).read_text()
+
+    replace_rerun_source(store, second)
+    replace_rerun_source(store, first)
+
+    assert [s["id"] for s in _session_items(client)] == [second]
+    assert store.get(second) == job
+    assert edited_transcript_path(store, second).read_text() == sidecar
+    assert _deleted() == sorted([source, first])
+
+
+def test_a_rerun_requested_before_the_request_time_was_stored_counts_as_older(client):
+    source = _practice_take(client)
+    first, first_analysis = _request_rerun(client, source)
+    second, second_analysis = _request_rerun(client, source)
+    store = analysis_runtime._get_job_store()
+    legacy = store.get(second)
+    assert legacy is not None
+    store.update(second, input={k: v for k, v in legacy.input.items() if k != "requested_at"})
+
+    _finish(first_analysis)
+    _finish(second_analysis)
+
+    assert [s["id"] for s in _session_items(client)] == [first]
+    assert _deleted() == sorted([source, second])
+
+
+def test_a_retried_rerun_keeps_its_request_time(client):
+    source = _practice_take(client)
+    rerun, analysis = _request_rerun(client, source)
+    _finish(analysis, load_audio_side_effect=AudioLoadError("bad audio"))
+    store = analysis_runtime._get_job_store()
+    failed = store.get(rerun)
+    assert failed is not None and failed.status == "error"
+
+    with ExitStack() as stack:
+        _enter_analysis_patches(stack)
+        response = client.post(f"/api/v1/jobs/{rerun}/analyze")
+
+    assert response.status_code == 202, response.text
+    retried = store.get(rerun)
+    assert retried is not None and retried.status == "done"
+    assert retried.input["requested_at"] == failed.input["requested_at"]
+    assert [s["id"] for s in _session_items(client)] == [rerun]
