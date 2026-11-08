@@ -162,19 +162,32 @@ class JobStore(JobStorage):
         ).fetchone()
         return row is not None and row["attempt"] == attempt
 
-    def transition(self, job_id: str, *, from_status: JobStatus, **fields: Any) -> Job | None:
+    def transition(
+        self, job_id: str, *, from_status: JobStatus, expect_attempt: int | None = None,
+        expect_updated_at: str | None = None, **fields: Any,
+    ) -> Job | None:
         """Update a job only if it is currently in ``from_status``.
 
         The status check and the write share one transaction, so two
         concurrent callers cannot both win the same transition (e.g. two Save
         clicks both submitting a held job's analysis), and a transition
         serialized after a delete sees the missing row instead of recreating
-        the job. Returns the updated job, or None when the job is missing or
-        not in ``from_status``.
+        the job. ``expect_attempt`` and ``expect_updated_at``, when given, must
+        also match the row: a caller acting on a row it read earlier passes them
+        so a write since that read (a worker's progress write keeps the status
+        and the attempt) makes the transition lose. Returns the updated job, or
+        None when the job is missing or any expected value differs.
         """
         with self._transaction() as conn:
-            row = conn.execute("SELECT status FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            if row is None or row["status"] != from_status:
+            row = conn.execute(
+                "SELECT status, attempt, updated_at FROM jobs WHERE id = ?", (job_id,)
+            ).fetchone()
+            if (
+                row is None
+                or row["status"] != from_status
+                or (expect_attempt is not None and row["attempt"] != expect_attempt)
+                or (expect_updated_at is not None and row["updated_at"] != expect_updated_at)
+            ):
                 return None
             current = self.get(job_id)
             if current is None or current.status != from_status:
@@ -300,48 +313,42 @@ class JobStore(JobStorage):
         """Return lightweight rows for every non-terminal job (no blob reads).
 
         A pure index scan over ``status NOT IN (done, error)`` — the watchdog
-        and startup reconcile only need id/status/updated_at to decide staleness,
+        and startup reconcile only need id/status/attempt/updated_at to decide staleness,
         so this never opens job.json or result.json. ``held`` is non-terminal and
         is included; callers handle it specially (delete, not error).
         """
         clauses = [f"status NOT IN ({', '.join('?' * len(_TERMINAL_STATUSES))})"]
-        params: list[Any] = list(_TERMINAL_STATUSES)
-        if kind is not None:
-            clauses.append("kind = ?")
-            params.append(kind)
-        where = " WHERE " + " AND ".join(clauses)
-        rows = (
-            self._connect()
-            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
-            .fetchall()
-        )
-        return [
-            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
-            for row in rows
-        ]
+        return self._index_rows(clauses, list(_TERMINAL_STATUSES), kind)
 
     def list_by_status(
         self, status: JobStatus, *, kind: JobKind | None = None
     ) -> builtins.list[ActiveJobRow]:
-        """Return lightweight rows (id/status/updated_at) for one status.
+        """Return lightweight rows (id/status/attempt/updated_at) for one status.
 
         A pure index scan, no blob reads — the retention sweep only needs
         id + updated_at to decide whether an errored job is old enough to
         reclaim. Mirrors :meth:`list_active` (which filters the complement).
         """
-        clauses = ["status = ?"]
-        params: list[Any] = [status]
+        return self._index_rows(["status = ?"], [status], kind)
+
+    def _index_rows(
+        self, clauses: builtins.list[str], params: builtins.list[Any], kind: JobKind | None
+    ) -> builtins.list[ActiveJobRow]:
+        """The index rows that match every clause, and ``kind`` when given; no blob reads."""
         if kind is not None:
             clauses.append("kind = ?")
             params.append(kind)
         where = " WHERE " + " AND ".join(clauses)
         rows = (
             self._connect()
-            .execute(f"SELECT id, status, updated_at FROM jobs{where}", params)
+            .execute(f"SELECT id, status, attempt, updated_at FROM jobs{where}", params)
             .fetchall()
         )
         return [
-            ActiveJobRow(id=row["id"], status=row["status"], updated_at=row["updated_at"])
+            ActiveJobRow(
+                id=row["id"], status=row["status"], attempt=row["attempt"],
+                updated_at=row["updated_at"],
+            )
             for row in rows
         ]
 

@@ -146,10 +146,10 @@ class Job:
 
 @dataclass(frozen=True)
 class ActiveJobRow:
-    """A non-terminal job's index row: id/status/updated_at, no blob read.
+    """A job's index row: id/status/attempt/updated_at, no blob read.
 
-    The watchdog sweep needs exactly these three scalars to decide whether a
-    heartbeat is stale; reading the full job.json + result.json per row (as
+    The watchdog sweep needs these scalars to decide whether a job is stale and
+    to guard its flip on the row it read; reading the full job.json + result.json per row (as
     ``list`` does via ``get``) is what made the sweep an O(N) blob scan on the
     event loop. :meth:`JobStore.list_active` returns these straight off the
     covering index instead.
@@ -157,6 +157,7 @@ class ActiveJobRow:
 
     id: str
     status: JobStatus
+    attempt: int
     updated_at: str
 
 

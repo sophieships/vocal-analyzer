@@ -25,7 +25,12 @@ sidecar checks the attempt with a plain read before writing, so a retry can
 fence its worker between that check and the write. Every reader ignores a stale
 sidecar beside a fenced row.
 
-The watchdog changes a stale active job to error and invalidates its attempt.
+The watchdog changes a running job (transcribing or analyzing) with no progress
+write for 30 minutes to error, and invalidates its attempt. A queued job is waiting
+for a worker, so the watchdog errors it only when no worker in this process holds
+its attempt: its submit raised after the move to queued. The flip is guarded on
+the status, attempt and `updated_at` the sweep read, so a worker that writes
+progress, finishes or is retried after the sweep's read keeps its job.
 Startup reconciliation errors abandoned active jobs; subsequent submission
 advances the persisted attempt. Held jobs are the exception: an error status
 would leave the WAV with no route that removes it, so the watchdog deletes a job

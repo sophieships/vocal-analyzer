@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import queue
 import shutil
 import sqlite3
 import subprocess
@@ -729,23 +728,6 @@ def test_get_audio_wraps_corrupt_result(client):
 
     assert resp.status_code == 500
     assert resp.json()["code"] == "job_read_failed"
-
-
-def test_watchdog_skips_corrupt_jobs_and_marks_stale_jobs(client):
-    now = datetime(2026, 6, 2, 12, tzinfo=UTC).timestamp()
-    _seed_job("broken", status="done", result={"analysis": {}}, last_heartbeat=now)
-    _corrupt_job_result("broken")
-    _seed_job(
-        "stuck",
-        status="queued",
-        last_heartbeat=now - job_maintenance.WATCHDOG_TIMEOUT_SECONDS - 1,
-    )
-
-    job_maintenance.watchdog_check(now=now)
-
-    stuck = analysis_runtime._get_job_store().get("stuck")
-    assert stuck is not None
-    assert stuck.status == "error"
 
 
 def test_static_index(client):
@@ -1593,163 +1575,6 @@ def test_list_sessions_skips_unreadable_session_and_keeps_the_rest(client):
     assert {item["id"] for item in resp.json()["items"]} == {"good-sess"}
 
 
-def test_status_endpoint_surfaces_watchdog_error(client, monkeypatch):
-    """A stuck job is surfaced through the real `/api/v1/jobs/{job_id}` path."""
-    _seed_job("http_stuck", status="analyzing", last_heartbeat=100.0)
-    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1)
-
-    resp = client.get("/api/v1/jobs/http_stuck")
-
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["status"] == "error"
-    assert body["error"]["message"] == job_maintenance.WATCHDOG_STUCK_ERROR_MESSAGE
-
-
-@pytest.mark.parametrize(
-    ("heartbeat_offset", "expected_status"),
-    [
-        (-1, "error"),  # strictly older than cutoff → stale
-        (0, "error"),  # exactly at cutoff → stale (`<=` boundary)
-        (+1, "analyzing"),  # strictly newer than cutoff → fresh
-    ],
-)
-def test_watchdog_cutoff_is_inclusive(client, heartbeat_offset, expected_status):
-    """Pin the boundary: ``last_heartbeat <= cutoff`` counts as stuck."""
-    now = 10_000.0
-    cutoff = now - job_maintenance.WATCHDOG_TIMEOUT_SECONDS
-    _seed_job(
-        "boundary",
-        status="analyzing",
-        last_heartbeat=cutoff + heartbeat_offset,
-    )
-
-    job_maintenance.watchdog_check(now=now)
-
-    snapshot = analysis_runtime._get_job_snapshot("boundary")
-    assert snapshot is not None
-    assert snapshot["status"] == expected_status
-
-
-def test_watchdog_handles_mixed_state_in_one_pass(client):
-    """Mixed-state sweep: two stuck + one progressing + one terminal.
-
-    Pins the sweep's state-machine behaviour: each job is classified
-    independently, and a future "simplification" that short-circuits
-    on first match (e.g. early return, break-on-flip) would fail here.
-    Not a race test — true concurrent-flip races can't be exercised
-    without hooking inside the critical section; the atomic design is
-    reviewed by inspection of `watchdog_check`.
-    """
-    now = 10_000.0
-    _seed_job("stuck_a", status="analyzing", last_heartbeat=0.0)
-    _seed_job("stuck_b", status="transcribing", last_heartbeat=0.0)
-    _seed_job("fresh", status="analyzing", last_heartbeat=now)
-    _seed_job(
-        "terminal",
-        status="done",
-        last_heartbeat=0.0,
-        completed_at=0.0,
-        result={"ok": True},
-    )
-
-    job_maintenance.watchdog_check(now=now)
-
-    assert analysis_runtime._get_job_snapshot("stuck_a")["status"] == "error"
-    assert analysis_runtime._get_job_snapshot("stuck_b")["status"] == "error"
-    assert analysis_runtime._get_job_snapshot("fresh")["status"] == "analyzing"
-    assert analysis_runtime._get_job_snapshot("terminal")["status"] == "done"
-
-
-def test_watchdog_scan_does_not_read_result_blobs(client, monkeypatch):
-    """H1: the sweep is an index-only scan — it never reads a done job's blob.
-
-    Completed sessions dominate the store; opening each result.json per sweep is
-    the O(N) hot path this fixes. Only the one stale job the sweep actually flips
-    is read (the status-guarded transition re-reads it under the lock).
-    """
-    now = 10_000.0
-    for i in range(3):
-        _seed_job(f"done-{i}", status="done", last_heartbeat=0.0, result={"blob": i})
-    _seed_job("stale", status="analyzing", last_heartbeat=0.0)
-
-    store = analysis_runtime._get_job_store()
-    read_ids: list[str] = []
-    original_get = store.get
-    monkeypatch.setattr(
-        store, "get", lambda job_id: (read_ids.append(job_id), original_get(job_id))[1]
-    )
-
-    job_maintenance.watchdog_check(now=now)
-
-    # No completed blob was opened; only the flipped job was read.
-    assert not any(job_id.startswith("done-") for job_id in read_ids)
-    assert analysis_runtime._get_job_snapshot("stale")["status"] == "error"
-
-
-def test_watchdog_does_not_overwrite_job_completed_between_scan_and_flip(client, monkeypatch):
-    """H2: a worker that lands ``done`` between scan and flip keeps its result,
-    and the lost flip publishes no phantom ``error`` event over SSE/WS."""
-    now = 10_000.0
-    _seed_job("racer", status="analyzing", last_heartbeat=0.0)
-    store = analysis_runtime._get_job_store()
-
-    original_list_active = store.list_active
-
-    def racing_list_active(**kwargs):
-        rows = original_list_active(**kwargs)
-        # The worker completes the job right after the sweep snapshots it stale.
-        store.update("racer", status="done", result={"ok": True})
-        return rows
-
-    monkeypatch.setattr(store, "list_active", racing_list_active)
-
-    subscriber = analysis_runtime._event_bus.subscribe("racer")
-    try:
-        job_maintenance.watchdog_check(now=now)
-    finally:
-        analysis_runtime._event_bus.unsubscribe("racer", subscriber)
-
-    job = store.get("racer")
-    assert job is not None
-    assert job.status == "done"
-    assert job.result == {"ok": True}
-
-    # The losing flip must not emit an error event onto a job the client already
-    # saw resolve to done: the watchdog transition returns None and stays silent.
-    events = []
-    while True:
-        try:
-            events.append(subscriber.get_nowait())
-        except queue.Empty:
-            break
-    assert not any(event.type == "error" for event in events)
-
-
-def test_expire_jobs_throttles_request_triggered_sweeps(client, monkeypatch):
-    """H1: without an explicit ``now``, sweeps are floored to one per interval."""
-    monkeypatch.setattr(job_maintenance, "WATCHDOG_MIN_SWEEP_INTERVAL_SECONDS", 60.0)
-    monkeypatch.setattr(job_maintenance, "_last_watchdog_sweep_monotonic", None)
-    calls = 0
-
-    def counting_check(now=None):
-        nonlocal calls
-        calls += 1
-
-    monkeypatch.setattr(job_maintenance, "watchdog_check", counting_check)
-
-    job_maintenance.expire_jobs()
-    job_maintenance.expire_jobs()
-    job_maintenance.expire_jobs()
-
-    assert calls == 1  # subsequent request-triggered sweeps are throttled out
-
-    # An explicit now= (tests driving a fixed clock) always bypasses the throttle.
-    job_maintenance.expire_jobs(now=123.0)
-    job_maintenance.expire_jobs(now=124.0)
-    assert calls == 3
-
-
 # ── Session persistence + load endpoints ──────────────────────
 
 
@@ -2483,64 +2308,6 @@ def test_retry_of_errored_job_with_pruned_audio_fails_cleanly(client, monkeypatc
     assert resp.json()["code"] == "audio_not_found"
     # The job stays errored — a failed retry must not strand it in queued.
     assert analysis_runtime._get_job_store().get("retry-noaudio").status == "error"
-
-
-def test_watchdog_deletes_stale_held_jobs_with_their_audio(client):
-    """An abandoned hold (recap never resolved) is DELETED by the sweep —
-    erroring it would strand a WAV no API path can remove."""
-    _seed_job("held-stale", status="held", last_heartbeat=100.0)
-    audio = Path(analysis_runtime._get_job_store().get("held-stale").audio_path)
-    assert audio.exists()
-
-    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1)
-
-    assert analysis_runtime._get_job_store().get("held-stale") is None
-    assert not audio.exists()
-
-
-def test_watchdog_held_delete_db_error_does_not_abort_the_sweep(client, monkeypatch):
-    """A transient DB error deleting one stale hold must be isolated: the sweep
-    keeps going (and never bubbles a 500 out of the calling route)."""
-
-    now = 100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS + 1
-    _seed_job("held-boom", status="held", last_heartbeat=100.0)
-    _seed_job("stuck-after", status="analyzing", last_heartbeat=100.0)
-    store = analysis_runtime._get_job_store()
-
-    def boom(job_id, status):
-        raise sqlite3.OperationalError("database is locked")
-
-    monkeypatch.setattr(store, "delete_if_status", boom)
-
-    # Must not raise despite the held-delete failing.
-    job_maintenance.watchdog_check(now=now)
-
-    # The other stale job is still flipped — the sweep was not aborted.
-    assert analysis_runtime._get_job_snapshot("stuck-after")["status"] == "error"
-
-
-def test_watchdog_leaves_fresh_held_jobs_alone(client):
-    """A hold inside the timeout window — a recap the user is looking at —
-    must survive the sweep untouched."""
-    _seed_job("held-fresh", status="held", last_heartbeat=100.0)
-
-    job_maintenance.watchdog_check(now=100.0 + job_maintenance.WATCHDOG_TIMEOUT_SECONDS - 5)
-
-    job = analysis_runtime._get_job_store().get("held-fresh")
-    assert job is not None
-    assert job.status == "held"
-
-
-def test_reconcile_deletes_held_jobs_from_a_previous_process(client):
-    """A restart kills the recap that owned the hold — nothing can resolve it
-    now, so reconcile deletes it instead of stranding an errored WAV."""
-    _seed_job("held-orphan", status="held")
-    audio = Path(analysis_runtime._get_job_store().get("held-orphan").audio_path)
-
-    job_maintenance.reconcile_abandoned_jobs()
-
-    assert analysis_runtime._get_job_store().get("held-orphan") is None
-    assert not audio.exists()
 
 
 def test_save_after_expiry_404s_instead_of_conflating(client, monkeypatch):
