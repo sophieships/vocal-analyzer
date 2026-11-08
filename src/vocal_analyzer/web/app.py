@@ -23,6 +23,7 @@ from starlette.types import Scope
 
 from vocal_analyzer import __version__
 from vocal_analyzer.goal_settlement import settle_unchosen_goal_profile
+from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.web import analysis_runtime
 from vocal_analyzer.web.api import router
 from vocal_analyzer.web.backup_api import backup_router
@@ -324,6 +325,23 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
 
     app.router.on_startup.append(require_frontend_bundle)
 
+    def hold_server_lock() -> None:
+        # Shared, so several servers may share a root; `migrate --rebuild-index`
+        # takes it exclusive and refuses while any server holds it. Taken before
+        # anything opens jobs.db, which a running rebuild is replacing.
+        root = analysis_runtime.job_store_root()
+        lock = try_lock_root(root, shared=True)
+        if lock is None:
+            raise RuntimeError(
+                f"An index rebuild is running on {root}; start the server when it has finished"
+            )
+        app.state.server_lock = lock
+
+    def release_server_lock() -> None:
+        app.state.server_lock.close()
+
+    app.router.on_startup.append(hold_server_lock)
+
     async def run_boot_sweeps() -> None:
         # Off the event loop like the periodic path: both sweeps do storage
         # scans and rmtrees, and a sync on_startup handler runs inline on the
@@ -346,6 +364,8 @@ def create_app(shared_secret: str | None = None) -> FastAPI:
         await _stop_periodic_errored_job_prune(app)
 
     app.router.on_shutdown.append(stop_periodic_errored_job_prune)
+    # Last, so the periodic sweep has stopped writing before a rebuild may start.
+    app.router.on_shutdown.append(release_server_lock)
     # The docs router must land before the root StaticFiles mount below.
     # StaticFiles is mounted at ``/`` with ``html=True``, which would
     # otherwise swallow ``/docs`` requests and return a 404 from the

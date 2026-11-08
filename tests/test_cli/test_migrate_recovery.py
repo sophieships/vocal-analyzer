@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import gc
 import json
+import shutil
+import sqlite3
 from pathlib import Path
+
+import pytest
 
 from vocal_analyzer.cli import migrate_cmd
 from vocal_analyzer.cli.migrate_cmd import migrate_storage
 from vocal_analyzer.models.session import SCHEMA_VERSION as SESSION_SCHEMA_VERSION
+from vocal_analyzer.storage import deleted_jobs
+from vocal_analyzer.storage.atomic import try_lock_root
 from vocal_analyzer.storage.job_rows import Job
 from vocal_analyzer.storage.jobs import JobStore
 
@@ -272,3 +279,119 @@ def test_failed_rebuild_without_backup_removes_partial_artifacts(
     assert any("cannot open db" in error for error in summary.errors)
     # The half-written rebuild artifact does not linger.
     assert not (tmp_path / "jobs.db").exists()
+
+
+def _rebuild(root: Path):
+    (root / "history.json").write_text("[]")
+    return migrate_storage(
+        history_path=root / "history.json",
+        sessions_root=root / "sessions",
+        jobs_root=root,
+        rebuild_index=True,
+    )
+
+
+def _store_with_a_remembered_delete(root: Path) -> JobStore:
+    store = JobStore(root)
+    for job_id in ("gone", "kept"):
+        store.create(Job.new(id=job_id, label="Take").with_updates(status="done", phase="done"))
+    assert store.delete("gone", remember=True)
+    return store
+
+
+def _deleted_ids(root: Path) -> list[str]:
+    return sorted(job_id for job_id, _at in deleted_jobs.read_rows(root / "jobs.db"))
+
+
+def test_a_rebuild_killed_after_its_new_database_opened_recovers_the_original(
+    tmp_path: Path,
+) -> None:
+    _store_with_a_remembered_delete(tmp_path)
+    for path in sorted(tmp_path.glob("jobs.db*")):
+        path.replace(path.with_name(f"{path.name}.bak"))
+    JobStore(tmp_path)  # the empty database the killed run had just opened
+
+    summary = _rebuild(tmp_path)
+
+    assert summary.errors == ()
+    assert _deleted_ids(tmp_path) == ["gone"]
+    assert not list(tmp_path.glob("jobs.db*.bak"))
+    indexed, _cursor = JobStore(tmp_path).list()
+    assert [job.id for job in indexed] == ["kept"]
+
+    again = _rebuild(tmp_path)
+
+    assert again.errors == ()
+    assert _deleted_ids(tmp_path) == ["gone"]
+    indexed, _cursor = JobStore(tmp_path).list()
+    assert [job.id for job in indexed] == ["kept"]
+
+
+def test_a_rebuild_killed_inside_the_backup_loop_keeps_the_original_wal(
+    tmp_path: Path,
+) -> None:
+    db = tmp_path / "jobs.db"
+    JobStore(tmp_path)
+    holder = sqlite3.connect(db)  # keeps the -wal file alive after the store's connections close
+    try:
+        holder.execute("SELECT 1 FROM deleted_jobs").fetchall()
+        _store_with_a_remembered_delete(tmp_path)
+        snapshot = tmp_path / "snapshot"
+        snapshot.mkdir()
+        shutil.copy2(db, snapshot / "jobs.db")
+        shutil.copy2(tmp_path / "jobs.db-wal", snapshot / "jobs.db-wal")
+    finally:
+        holder.close()
+    for path in tmp_path.glob("jobs.db*"):
+        path.unlink()
+    # Everything lives in the -wal file: the main file alone has not even got the table.
+    main_only = tmp_path / "main-only"
+    main_only.mkdir()
+    shutil.copy2(snapshot / "jobs.db", main_only / "jobs.db")
+    with pytest.raises(sqlite3.OperationalError, match="no such table"):
+        deleted_jobs.read_rows(main_only / "jobs.db")
+    shutil.copy2(snapshot / "jobs.db", tmp_path / "jobs.db.bak")
+    shutil.copy2(snapshot / "jobs.db-wal", tmp_path / "jobs.db-wal")
+
+    summary = _rebuild(tmp_path)
+
+    assert summary.errors == ()
+    assert _deleted_ids(tmp_path) == ["gone"]
+    assert not list(tmp_path.glob("jobs.db*.bak"))
+
+
+def test_a_backup_that_cannot_be_put_back_stops_the_rebuild_before_it_overwrites_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "jobs.db.bak").write_bytes(b"original-database")
+    real_replace = Path.replace
+
+    def _refuse_bak(self: Path, target: Path) -> Path:
+        if self.name.endswith(".bak"):
+            raise PermissionError("read-only")
+        return real_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", _refuse_bak)
+
+    summary = _rebuild(tmp_path)
+
+    assert len(summary.errors) == 1
+    assert "could not be put back, so nothing was rebuilt" in summary.errors[0]
+    assert (tmp_path / "jobs.db.bak").read_bytes() == b"original-database"
+    assert not (tmp_path / "jobs.db").exists()
+
+
+def test_a_rebuild_refuses_while_a_server_holds_the_root(tmp_path: Path) -> None:
+    _store_with_a_remembered_delete(tmp_path)
+    gc.collect()  # close the store's connection so jobs.db is settled
+    before = (tmp_path / "jobs.db").read_bytes()
+    server = try_lock_root(tmp_path, shared=True)
+    assert server is not None
+    with server:
+        summary = _rebuild(tmp_path)
+
+    assert summary.errors == (
+        f"A Vocal Analyzer server is using {tmp_path}; stop it and run the rebuild again",
+    )
+    assert (tmp_path / "jobs.db").read_bytes() == before
+    assert not list(tmp_path.glob("jobs.db*.bak"))
