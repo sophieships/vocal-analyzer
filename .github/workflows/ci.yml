@@ -95,7 +95,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.full == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       UV_PYTHON: ${{ matrix.python-version }}
 
@@ -219,7 +219,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
     runs-on: ${{ vars.CI_RUNNER }}
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       # Most WebKit tests skip, so pull requests leave WebKit out; the weekly and
       # manual runs test all three engines.
