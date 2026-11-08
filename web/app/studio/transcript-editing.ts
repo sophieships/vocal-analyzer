@@ -1,22 +1,22 @@
 import type { AnalysisReport, Contracts } from '../application/contracts';
-import type { TypedWord } from '../application/operations';
+import type { TranscriptSource, TypedWord } from '../application/operations';
 import { button, setButtonKind } from '../components/button';
 import { icon } from '../components/icons';
 import { clockSpan } from '../recordings-format';
+import { editable, editingMachine, openRow, settle, type Editing } from './editing-machine';
 import * as E from './transcript-edit-logic';
 import { heardPopover, type Heard } from './transcript-heard';
 import { rowEditor } from './transcript-row-editor';
 import * as T from './transcript-rows-logic';
 
 /*
- * Correcting the reading's words in place (TRANSCRIPT-EDITING.md). With a mouse or a pen a click
- * on a row's words plays from the word and puts the caret at the clicked letter; on a touch screen
- * "Edit" in the Transcript header makes a tap place the caret until "Done". One row is open at a
- * time; leaving it saves the whole transcript. The rows stay as drawn until nothing is open and
- * every save has landed, then draw again from the stored words, so a save never moves a row from
- * under the caret. A changed word is underlined and shows "Whisper heard"; "Show Whisper's words"
- * swaps every row; "Re-analyze with your words" shows while the saved words differ from the ones
- * the analysis used.
+ * Correcting the reading's words in place (TRANSCRIPT-EDITING.md), drawn from editing-machine.ts.
+ * With a mouse or a pen a click on a row's words plays from the word and puts the caret at the
+ * clicked letter; on a touch screen "Edit" in the Transcript header makes a tap place the caret
+ * until "Done". The rows stay as drawn until nothing is open and every save has landed, then draw
+ * again from the stored words, so a save never moves a row from under the caret. A changed word
+ * is underlined and shows "Whisper heard"; "Show Whisper's words" swaps every row; "Re-analyze
+ * with your words" shows while the saved words differ from the ones the analysis used.
  */
 
 type EditedTranscript = Contracts['EditedTranscript'];
@@ -62,22 +62,16 @@ function caretAt(words: HTMLElement, x: number, y: number): number | null {
   return before.toString().length;
 }
 
+// Before a recording opens, and after it closes.
+const CLOSED: Editing = { kind: 'closed', flush: false, edited: null, drawn: null, typed: new Map(), whisper: false, touch: false, agreed: false };
+
 export class TranscriptEditing {
   _rows: Rows;
-  // The latest stored edit, and the one the rows are drawn from.
-  _edited: EditedTranscript | null = null;
-  _drawn: EditedTranscript | null = null;
   _hooks: EditHooks | null = null;
-  _agreed = false;
+  _machine: ReturnType<typeof editingMachine> | null = null;
+  // The open row's text box.
+  _input: HTMLTextAreaElement | null = null;
   _reach: { start: number; end: number }[] = [];
-  _whisper = false;
-  _touchEditing = false;
-  _open: { index: number; input: HTMLTextAreaElement } | null = null;
-  // Rows corrected since the rows were drawn, by index; they read as typed until they draw again.
-  _typed = new Map<number, string>();
-  _saving = 0;
-  _queue: Promise<unknown> = Promise.resolve();
-  _failed = false;
   _pointer = 'mouse';
   _heard: ReturnType<typeof heardPopover>;
   _swap: HTMLButtonElement;
@@ -107,30 +101,39 @@ export class TranscriptEditing {
     });
   }
 
-  /** The stored edit the rows read and the hooks that make them editable (null: read only), for the next recording. */
-  set(edited: EditedTranscript | null, hooks: EditHooks | null) {
-    this._edited = this._drawn = edited;
-    this._hooks = hooks;
-    this._agreed = false;
-  }
+  get _state(): Editing { return this._machine?.get() ?? CLOSED; }
 
-  /** Before a new report draws: nothing open, nothing typed, the person's words shown. */
-  reset() {
-    this._open = null;
-    this._typed.clear();
-    this._failed = false;
-    this._whisper = false;
-    this._touchEditing = false;
-    this._heard.hide();
+  /**
+   * Opens the recording's words for editing from its stored edit, before its report draws. When
+   * `signal` aborts, a row left open or words a failed save left are saved once and editing ends.
+   */
+  start(edited: EditedTranscript | null, hooks: EditHooks, signal: AbortSignal) {
+    // Saves run one after another; each sends the whole transcript as the rows stand when it starts.
+    let queue: Promise<unknown> = Promise.resolve();
+    const machine = editingMachine(edited, state => {
+      const body = E.transcriptBody(this._rows.views().map(view => view.row), state.typed);
+      const stored = queue.then(() => hooks.commit(body));
+      queue = stored;
+      return stored;
+    });
+    this._machine = machine;
+    this._hooks = hooks;
+    this._input = null;
+    let shown = machine.get();
+    const unsubscribe = machine.subscribe(state => { const was = shown; shown = state; this._changed(was, state); });
+    signal.addEventListener('abort', () => {
+      unsubscribe();
+      const current = this._machine === machine;
+      machine.dispatch({ type: 'close', text: current ? this._openText(machine.get()) : null });
+      if (current) { this._machine = null; this._hooks = null; this._input = null; }
+    }, { once: true });
   }
 
   /** The words the rows are drawn from. */
   words(result: Report): T.TimedWord[] {
-    return this._drawn ? E.editedWords(this._drawn) : T.reportWords(result);
+    const { drawn } = this._state;
+    return drawn ? E.editedWords(drawn) : T.reportWords(result);
   }
-
-  /** The latest stored edit. */
-  get edited() { return this._edited; }
 
   /** Called as the rows draw: the popover goes, and each row's reach for Whisper's words is kept. */
   drawing(rows: T.TranscriptRow[]) {
@@ -141,48 +144,53 @@ export class TranscriptEditing {
   // Whisper's words in the row's reach as one line, when the row's words differ from them.
   _whisperLine(row: T.TranscriptRow, index: number): string | null {
     const reach = this._reach[index];
-    if (!this._drawn || !reach) return null;
-    const line = E.typedWords(E.lineOf(E.originalWords(this._drawn.whisper_words, reach))).join(' ');
+    const { drawn } = this._state;
+    if (!drawn || !reach) return null;
+    const line = E.typedWords(E.lineOf(E.originalWords(drawn.whisper_words, reach))).join(' ');
     return T.rowEdited(row) || line !== E.lineOf(row.words) ? line : null;
   }
 
   /** The words row `index` shows, and whether playback marks them one by one. */
   shown(row: T.TranscriptRow, index: number): { words: T.RowWord[]; marked: boolean } {
-    const typed = this._typed.get(index);
+    const state = this._state;
+    const typed = state.typed.get(index);
     if (typed !== undefined) {
       return { words: E.typedWords(typed).map(text => ({ text, start: row.start, end: row.end, outside: null, changed: false, unsure: false, joins_previous: false })), marked: false };
     }
     const result = this._rows.result();
-    if (this._whisper && result && this._drawn && this._whisperLine(row, index) !== null) {
-      return { words: T.rowWords(result, E.originalWords(this._drawn.whisper_words, this._reach[index])), marked: false };
+    if (state.whisper && result && state.drawn && this._whisperLine(row, index) !== null) {
+      return { words: T.rowWords(result, E.originalWords(state.drawn.whisper_words, this._reach[index])), marked: false };
     }
     return { words: row.words, marked: true };
   }
 
   // A click or tap places the caret: with a mouse or a pen, or on a touch screen while editing.
   _places() {
-    return this._hooks !== null && !this._whisper && (coarse() ? this._touchEditing : this._pointer !== 'touch' || this._touchEditing);
+    const state = this._state;
+    return editable(state) && !state.whisper && (coarse() ? state.touch : this._pointer !== 'touch' || state.touch);
   }
 
   /** Makes a row's words take the caret, and its changed words the popover, as editing allows. */
   decorate(words: HTMLElement) {
+    const state = this._state;
     // The words are read as they are; Enter opens them.
-    if (this._hooks && !this._whisper && (!coarse() || this._touchEditing)) {
+    if (editable(state) && !state.whisper && (!coarse() || state.touch)) {
       words.tabIndex = 0;
       words.setAttribute('aria-keyshortcuts', 'Enter');
     }
-    if (!this._touchEditing) for (const word of words.querySelectorAll<HTMLElement>('.va-trow__word.is-changed')) word.tabIndex = 0;
+    if (!state.touch) for (const word of words.querySelectorAll<HTMLElement>('.va-trow__word.is-changed')) word.tabIndex = 0;
   }
 
   /** The Transcript header's controls, as editing stands. */
   controls(): HTMLElement[] {
+    const state = this._state;
     // While touch editing the person types their own words, so Whisper's stay out of the way.
-    this._swap.hidden = !E.hasEdit(this._drawn) || this._touchEditing;
-    this._swap.lastChild!.textContent = this._whisper ? 'Show your words' : 'Show Whisper\'s words';
-    this._offerRerun(!!this._hooks && E.analysisStale(this._edited));
-    this._toggle.hidden = !this._hooks || !coarse();
-    this._toggle.lastChild!.textContent = this._touchEditing ? 'Done' : 'Edit';
-    setButtonKind(this._toggle, this._touchEditing ? 'primary' : 'secondary');
+    this._swap.hidden = !E.hasEdit(state.drawn) || state.touch;
+    this._swap.lastChild!.textContent = state.whisper ? 'Show your words' : 'Show Whisper\'s words';
+    this._offerRerun(editable(state) && E.analysisStale(state.edited));
+    this._toggle.hidden = !editable(state) || !coarse();
+    this._toggle.lastChild!.textContent = state.touch ? 'Done' : 'Edit';
+    setButtonKind(this._toggle, state.touch ? 'primary' : 'secondary');
     return [this._swap, this._rerun, this._toggle];
   }
 
@@ -199,15 +207,16 @@ export class TranscriptEditing {
 
   /** The Transcript header's caption: the rows' count, how many the person edited, and how to edit. */
   caption(rows: T.TranscriptRow[]): string {
+    const state = this._state;
     const caption = T.transcriptCaption(rows, rows.filter((row, i) => this._whisperLine(row, i) !== null).length);
-    if (this._whisper) return caption + ' Showing Whisper\'s words.';
-    if (!this._hooks) return caption;
-    if (this._touchEditing) return caption + ' Tap the words to correct them.';
+    if (state.whisper) return caption + ' Showing Whisper\'s words.';
+    if (!editable(state)) return caption;
+    if (state.touch) return caption + ' Tap the words to correct them.';
     return coarse() ? caption : caption + ' Click a word to play from it or correct it.';
   }
 
   /** Whether touch editing is on: the transcript keeps its header on screen and the timeline does not dock. */
-  get touchEditing() { return this._touchEditing; }
+  get touchEditing() { return this._state.touch; }
 
   /** A click in the rows: true when editing took it; a changed word tapped outside editing shows "Whisper heard". */
   click(event: MouseEvent): boolean {
@@ -228,7 +237,7 @@ export class TranscriptEditing {
       before.setEnd(word, word.childNodes.length);
       caret = before.toString().length;
     }
-    if (word && !this._touchEditing) this._rows.seek(parseFloat(word.dataset.start ?? ''));
+    if (word && !this._state.touch) this._rows.seek(parseFloat(word.dataset.start ?? ''));
     void this._openAt(index, caret ?? Infinity);
     return true;
   }
@@ -237,48 +246,67 @@ export class TranscriptEditing {
     return this._rows.views().findIndex(view => view.node.contains(words));
   }
 
+  // Draws what a transition changed: every row when the words they draw from or the way they read
+  // changed, else the row that closed and the rows whose typed words changed.
+  _changed(was: Editing, now: Editing) {
+    const open = openRow(now);
+    const closed = openRow(was) !== null && openRow(was) !== open ? openRow(was) : null;
+    if (closed !== null) this._input = null;
+    if (was.drawn !== now.drawn || was.whisper !== now.whisper || was.touch !== now.touch
+      || (open === null && (editable(was) !== editable(now) || (was.typed.size > 0 && now.typed.size === 0)))) {
+      this._rows.render();
+      return;
+    }
+    const redraw = new Set(closed === null ? [] : [closed]);
+    for (const index of new Set([...was.typed.keys(), ...now.typed.keys()])) {
+      if (index !== open && was.typed.get(index) !== now.typed.get(index)) redraw.add(index);
+    }
+    for (const index of redraw) this._rows.redraw(index);
+  }
+
+  // The open row's words as the person left them: null when they read as the row's own words.
+  _openText(state: Editing): string | null {
+    const index = openRow(state);
+    const view = index === null ? undefined : this._rows.views()[index];
+    if (!this._input || !view) return null;
+    return E.typedWords(this._input.value).join(' ') === E.lineOf(view.row.words) ? null : this._input.value;
+  }
+
   // Opens the row at `index` with the caret `caret` characters in. The row is found again by its
   // time after the open row closes, in case the rows drew again.
   async _openAt(index: number, caret: number) {
+    const machine = this._machine;
     const hooks = this._hooks;
     const target = this._rows.views()[index];
-    if (!hooks || !target || this._open?.index === index) return;
-    if (!this._agreed) {
-      if (!await hooks.begin() || this._hooks !== hooks) return;
-      this._agreed = true;
-    }
-    this._close();
+    if (!machine || !hooks || !target || !editable(machine.get()) || openRow(machine.get()) === index) return;
+    if (!machine.get().agreed && (!await hooks.begin() || this._machine !== machine)) return;
+    this._leaveOpen();
     const at = middle(target.row);
     index = this._rows.views().findIndex(view => view.row.start <= at && at <= view.row.end);
     const view = this._rows.views()[index];
     if (!view) return;
+    machine.dispatch({ type: 'open-row', index });
+    if (openRow(machine.get()) !== index) return;
     this._heard.hide();
     const editor = rowEditor({
-      text: this._typed.get(index) ?? E.lineOf(view.row.words),
+      text: machine.get().typed.get(index) ?? E.lineOf(view.row.words),
       label: 'Words, ' + range(view.row),
       next: () => this._next(index),
       leave: () => this._leave(index),
-      blur: () => { if (this._open?.input === editor.input) this._close(); },
+      blur: () => { if (this._input === editor.input) this._leaveOpen(); },
     });
     view.node.classList.add('is-editing');
     view.node.querySelector('.va-trow__words')?.replaceWith(editor.input);
-    this._open = { index, input: editor.input };
+    this._input = editor.input;
     editor.place(caret);
     editor.input.scrollIntoView?.({ block: 'nearest' }); // jsdom has none
   }
 
-  // Closes the open row and saves the transcript when its words changed.
-  _close() {
-    const open = this._open;
-    if (!open) return;
-    this._open = null;
-    const view = this._rows.views()[open.index];
-    const before = this._typed.get(open.index);
-    if (E.typedWords(open.input.value).join(' ') === E.lineOf(view.row.words)) this._typed.delete(open.index);
-    else this._typed.set(open.index, open.input.value);
-    this._rows.redraw(open.index);
-    if (this._typed.get(open.index) !== before) this._save();
-    else this._settled();
+  // Leaves the open row, which saves the transcript when its words changed.
+  _leaveOpen() {
+    const machine = this._machine;
+    const index = machine ? openRow(machine.get()) : null;
+    if (machine && index !== null) machine.dispatch({ type: 'leave-row', index, text: this._openText(machine.get()) });
   }
 
   _next(index: number) {
@@ -288,31 +316,8 @@ export class TranscriptEditing {
 
   // Escape: the row is saved and focus goes to its time, where Space plays or pauses.
   _leave(index: number) {
-    this._close();
+    this._leaveOpen();
     this._rows.views()[index]?.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
-  }
-
-  _save() {
-    const hooks = this._hooks;
-    if (!hooks) return;
-    const body = E.transcriptBody(this._rows.views().map(view => view.row), this._typed);
-    this._saving += 1;
-    this._queue = this._queue.then(() => hooks.commit(body)).then(stored => {
-      this._saving -= 1;
-      if (this._hooks !== hooks) return;
-      this._failed = stored === null;
-      if (stored) this._edited = stored;
-      this._settled();
-    });
-  }
-
-  // Once nothing is open or in flight and the last save landed, the rows draw from the stored words.
-  _settled() {
-    if (this._open || this._saving || this._failed) return;
-    const changed = this._typed.size > 0 || this._drawn !== this._edited;
-    this._typed.clear();
-    this._drawn = this._edited;
-    if (changed) this._rows.render();
   }
 
   _heardOf(word: HTMLElement): Heard | null {
@@ -320,55 +325,42 @@ export class TranscriptEditing {
     const index = views.findIndex(view => view.node.contains(word));
     const line = index >= 0 ? this._whisperLine(views[index].row, index) : null;
     if (line === null) return null;
-    return { line, restore: this._hooks ? () => this._restore(index, line) : null };
+    return { line, restore: editable(this._state) ? () => this._restore(index, line) : null };
   }
 
+  // "Whisper heard"'s restore: the row reads Whisper's words, saved as if the person typed them.
   _restore(index: number, line: string) {
-    this._close();
-    this._typed.set(index, line);
-    this._rows.redraw(index);
-    this._save();
+    this._leaveOpen();
+    this._machine?.dispatch({ type: 'leave-row', index, text: line });
     this._rows.views()[index]?.node.querySelector<HTMLElement>('.va-trow__time')?.focus({ preventScroll: true });
   }
 
   _swapWords() {
-    this._close();
-    this._whisper = !this._whisper;
-    this._rows.render();
+    this._leaveOpen();
+    this._machine?.dispatch({ type: 'swap-words' });
   }
 
   async _toggleEditing() {
+    const machine = this._machine;
     const hooks = this._hooks;
-    if (!hooks) return;
-    if (this._touchEditing) {
-      this._close();
-      this._touchEditing = false;
-    } else {
-      if (!this._agreed && (!await hooks.begin() || this._hooks !== hooks)) return;
-      this._agreed = true;
-      this._whisper = false;
-      this._touchEditing = true;
-    }
-    this._rows.render();
+    if (!machine || !hooks) return;
+    if (machine.get().touch) this._leaveOpen();
+    else if (!machine.get().agreed && (!await hooks.begin() || this._machine !== machine)) return;
+    machine.dispatch({ type: 'toggle-touch' });
   }
 
   /**
-   * Ends editing for a re-analysis: the open row is saved, every save lands and the words turn
-   * read only. True once the stored words are the person's; false when a save failed.
+   * Settles the words for a re-analysis: an open row, or words a failed save left, are saved
+   * first and the words turn read only. The words the re-analysis uses once every save landed;
+   * null when a save failed, with the open row still open.
    */
-  async settle(): Promise<boolean> {
-    this._close();
-    await this._queue;
-    if (this._failed) return false;
-    this._hooks = null;
-    this._touchEditing = false;
-    this._rows.render();
-    return true;
+  settle(): Promise<TranscriptSource | null> {
+    return this._machine ? settle(this._machine, this._openText(this._machine.get())) : Promise.resolve(null);
   }
 
-  /** Leaving the reading: the open row, or a transcript whose save failed, is saved. */
-  leave() {
-    this._close();
-    if (this._failed && this._typed.size) this._save();
-  }
+  /** The re-analysis with these words started. */
+  started() { this._machine?.dispatch({ type: 'rerun-started' }); }
+
+  /** The re-analysis ended: when it did not run, the words are editable again. */
+  ended(ran: boolean) { this._machine?.dispatch({ type: 'rerun-ended', ran }); }
 }

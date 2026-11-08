@@ -16,6 +16,7 @@ CASES = [
     "report-asks-before-runtime-download",
     "compare-asks-before-runtime-download",
     "words-ask-before-runtime-download",
+    "reanalyze-declined-leaves-words-editable",
     "asks-again-after-runtime-removed",
 ]
 

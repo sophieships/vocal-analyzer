@@ -1,7 +1,8 @@
 // jsdom harness for correcting the reading's words in place: the transcript rows
 // (web/app/studio/transcript-rows.ts, transcript-editing.ts) driven by transcriptEdits
 // (web/app/studio/transcript-edits.ts) with a fake store, re-analysis and runtime download
-// question, whose answers are `runtime`, one per question. A `coarse` mount answers
+// question, whose answers are `runtime`, one per question. `putFails` fails every save, or each
+// save in turn from a list of answers. A `coarse` mount answers
 // matchMedia('(pointer: coarse)') as a touch screen does. Each case mounts a fresh window and
 // reports what the rows and the fakes saw; tests/test_web/test_studio_transcript_edit_dom.py
 // asserts on the printed JSON.
@@ -58,15 +59,17 @@ function mount({ edited = null, runtime = [], putFails = false, coarse = false, 
     },
     put: async (id, words) => {
       seen.puts.push({ id, words });
-      if (putFails) throw new Error("Server unavailable");
+      if (Array.isArray(putFails) ? putFails.shift() : putFails) throw new Error("Server unavailable");
       return STORED;
     },
     reanalyze: () => { seen.reanalyses += 1; },
     problem: (title) => seen.problems.push(title),
   });
-  edits.open("s1", edited);
+  // The open reading: aborting it closes the recording.
+  const reading = new window.AbortController();
+  edits.open("s1", edited, reading.signal);
   rows.setData(report);
-  return { window, card, edits, seen };
+  return { window, card, edits, seen, reading };
 }
 
 const settle = () => new Promise((done) => setTimeout(done, 0));
@@ -267,6 +270,31 @@ const cases = {
     input(card).value = "Hello there";
     return { source: await edits.settle(), ...describe(card) };
   },
+  async failedSaveThenReanalyze() {
+    // A row's save fails; Re-analyze then settles the words as the reading does before it re-analyzes.
+    const run = async (putFails) => {
+      const { window, card, seen, edits } = mount({ putFails });
+      await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
+      input(card).value = "Hello there";
+      press(window, input(card), "Escape");
+      await settle();
+      if (await edits.settle()) seen.reanalyses += 1;
+      return { puts: seen.puts.map((put) => put.words.map((word) => word.text)), reanalyses: seen.reanalyses,
+        problems: seen.problems, tabindex: describe(card).rows.map((row) => row.tabindex) };
+    };
+    return { lands: await run([true, false]), failsAgain: await run([true, true]) };
+  },
+  async rerunNotRun() {
+    // The words settle for a re-analysis that starts and then fails.
+    const { window, card, edits } = mount({ edited: STORED });
+    const source = await edits.settle();
+    const settled = describe(card).rows.map((row) => row.tabindex);
+    edits.started();
+    edits.ended(false);
+    const after = describe(card);
+    await pressAt(window, wordNode(card, "Moon."), { offset: 1 });
+    return { source, settled, tabindex: after.rows.map((row) => row.tabindex), controls: after.controls, opened: input(card)?.value ?? null };
+  },
   async unchangedEdit() {
     const { card, edits } = mount({ edited: { ...STORED, words: STORED.words.map((w, i) => ({ ...w, text: WHISPER[i].text, changed: false })) } });
     return { controls: describe(card).controls, source: await edits.settle() };
@@ -279,10 +307,10 @@ const cases = {
     return { before, whisper: describe(card) };
   },
   async leavingSaves() {
-    const { window, card, seen, edits } = mount();
+    const { window, card, seen, reading } = mount();
     await pressAt(window, wordNode(card, "Hi"), { offset: 2 });
     input(card).value = "Hello there";
-    edits.leave();
+    reading.abort();
     await settle();
     return { puts: seen.puts.map((put) => put.words.map((word) => word.text)), reanalyses: seen.reanalyses };
   },
