@@ -88,6 +88,8 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "web/vocal-core/vocal-core.ts",
         "tests/test_rust_core/test_decimator_parity.py",
         "src/vocal_analyzer/realtime/resampling.py",
+        "src/vocal_analyzer/realtime/core_analyzer.py",
+        "src/vocal_analyzer/web/realtime_sessions.py",
         "spikes/fixtures/cmu-slt-a0001.wav",
         "scripts/ci_rust_toolchain.sh",
         "scripts/ci_changes.py",
@@ -107,6 +109,12 @@ def test_engine_and_frontend_changes_skip_the_rust_job() -> None:
 
 def test_the_rust_loader_runs_the_full_suite_for_its_type_check() -> None:
     assert needs_full_suite(["web/vocal-core/vocal-core.ts"])
+
+
+def test_rust_core_changes_run_the_server_tests_and_the_image_build() -> None:
+    for path in ("rust/crates/vocal-core/src/analyzer.rs", "rust/Cargo.lock"):
+        assert needs_full_suite([path]), path
+        assert needs_packaged_artifacts([path]), path
 
 
 def test_practice_docs_only_skips_browser_runtime() -> None:

@@ -289,7 +289,7 @@ test-coverage: web-build $(GOLDEN_DEPS) ## Run tests with coverage summary
 audit-deps: ## Check the locked dependencies (all extras, dev and docs) for known vulnerabilities
 	@tmp=$$(mktemp) && \
 	trap 'rm -f "$$tmp"' EXIT && \
-	uv export --frozen --format requirements-txt --no-emit-project --all-extras --group docs -o "$$tmp" >/dev/null && \
+	uv export --frozen --format requirements-txt --no-emit-project --no-emit-package vocal-analyzer-core --all-extras --group docs -o "$$tmp" >/dev/null && \
 	uvx pip-audit@2.10.1 -r "$$tmp" --disable-pip --require-hashes
 
 .PHONY: check-openapi

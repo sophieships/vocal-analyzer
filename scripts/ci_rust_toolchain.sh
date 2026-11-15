@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Install the Rust toolchain rust/rust-toolchain.toml pins, for the CI job "Rust core".
+# Install the Rust toolchain rust/rust-toolchain.toml pins, for every CI job that builds the
+# core: the job "Rust core" and each job whose uv sync builds the package's binding.
 #
 # rustup-init is pinned by version and sha256, and rustup installs the channel the toolchain
 # file names. The fleet runners share one host and one user: there rustup, Cargo's registry

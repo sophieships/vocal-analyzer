@@ -37,6 +37,8 @@ FULL_PATHS = (
     "web/browser-runtime/**",
     # Type-checked with web/app by `make web-typecheck`.
     "web/vocal-core/**",
+    # The binding the server's live sessions run.
+    "rust/**",
     *FRONTEND_PATHS,
 )
 
@@ -54,6 +56,8 @@ ARTIFACT_PATHS = (
     "scripts/check_packaged_docs.py",
     "src/vocal_analyzer/web/docs_router.py",
     "tests/test_packaging.py",
+    # The image builds the Rust binding.
+    "rust/**",
     *FRONTEND_PATHS,
 )
 
@@ -138,6 +142,8 @@ RUST_CORE_PATHS = (
     "web/vocal-core/**",
     "tests/test_rust_core/**",
     "src/vocal_analyzer/realtime/**",
+    # The server's host of the core: the session and its adapter (realtime/core_analyzer.py).
+    "src/vocal_analyzer/web/realtime_sessions.py",
     "tests/helpers/streaming_audio.py",
     "spikes/fixtures/**",
     "web/browser-speech/fixtures/**",

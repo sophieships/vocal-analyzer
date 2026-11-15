@@ -69,6 +69,9 @@ jobs:
       - name: Verify ffmpeg runs
         run: ffmpeg -version
 
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - name: Install dependencies
         run: uv sync --dev
 

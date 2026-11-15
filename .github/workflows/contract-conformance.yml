@@ -15,6 +15,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - name: Install dependencies
         run: make sync
       - name: Explore committed OpenAPI contract

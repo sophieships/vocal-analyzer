@@ -93,6 +93,9 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: "24"
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - run: uv sync --dev --python 3.11
       - run: npm ci
       - name: Check import contracts
@@ -106,6 +109,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v8.0.0
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - run: uv sync --dev --group docs --python 3.11
       - run: uv run pytest -q tests/test_web/test_docs_content.py
       - run: shellcheck scripts/*.sh
@@ -155,6 +161,9 @@ jobs:
           echo "VOCAL_ANALYZER_DATA_DIR=$RUNNER_TEMP/vocal-data" >> "$GITHUB_ENV"
           echo "VOCAL_ANALYZER_CONFIG_DIR=$RUNNER_TEMP/vocal-config" >> "$GITHUB_ENV"
 
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - name: Install dependencies
         run: uv sync --dev --group docs
 
@@ -268,6 +277,9 @@ jobs:
       - run: npm ci
       - name: Install Playwright browsers
         run: node_modules/.bin/playwright install --with-deps $E2E_BROWSERS
+      # uv builds the Rust binding, a dependency of the package, from rust/.
+      - name: Install the pinned Rust toolchain
+        run: scripts/ci_rust_toolchain.sh
       - name: Test the assembled release in browsers
         run: scripts/ci_heavy.sh make web-e2e E2E_ARGS="--project=${E2E_BROWSERS// / --project=}"
 
