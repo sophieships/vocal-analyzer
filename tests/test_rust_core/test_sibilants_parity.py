@@ -32,7 +32,8 @@ and duration (``< 0.040``) rules of ``form_sibilant_segments``, ``segment_count`
 
 Each bound gets a factor 1 + 1e-6 for the second-order terms. A bound whose premise fails
 (a denominator no larger than its own bound: T, h, the peak, the mean power, a bin's
-power under its log) is infinite, which makes the decisions that use it ties.
+power under its log) is infinite, which makes the decisions that use it ties; so is the
+flatness bound where the mean log bound passes the float range of ``exp``.
 
 Decisions and their ties (``sibilant_trace``, which derives each verdict and each
 segment list in the reference's order and asserts them equal to the reference's): the

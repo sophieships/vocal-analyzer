@@ -2,11 +2,11 @@
 
 Constructed inputs that the replay of ``test_sibilants_parity.py`` does not reach: the
 reference's argument errors; frames too short or flat for a spectrum; a frame whose
-NumPy spectrum has an exactly zero moment-band bin; the decision's ``voiced_times``
-keyword; the trailing window's ``end < cutoff`` at equality for the frame window, the
-candidates and the peak queue; and each segment rule (gap, duration, median centre of
-gravity) with its input exactly at the limit. Bounds and ties are those of
-``test_sibilants_parity.py`` (``sibilant_trace``).
+NumPy spectrum has an exactly zero moment-band bin, and one whose bin lies just above its
+bound; the decision's ``voiced_times`` keyword; the trailing window's ``end < cutoff`` at
+equality for the frame window, the candidates and the peak queue; and each segment rule
+(gap, duration, median centre of gravity) with its input exactly at the limit. Bounds and
+ties are those of ``test_sibilants_parity.py`` (``sibilant_trace``).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pytest
 import vocal_analyzer_core
 
 from tests.test_rust_core.accumulator_calls import SibilantRecording, sibilant_accumulator
-from tests.test_rust_core.sibilant_trace import trace_decision, trace_view
+from tests.test_rust_core.sibilant_trace import MAX_EXPONENT, trace_decision, trace_view
 from tests.test_rust_core.test_sibilants_parity import (
     CANDIDATE_FIELDS,
     EXACT_FIELDS,
@@ -131,9 +131,11 @@ def test_segment_rules_at_their_limits_match_the_reference(
 
 
 def _zero_bin_frame() -> np.ndarray:
-    """A 25 ms, 48 kHz float32 frame of 1-8 kHz noise whose 8 kHz bin NumPy computes as
-    exactly zero: two samples cancel the bin in exact arithmetic, and the first two take
-    the float32 values that make NumPy's rounded sum exactly zero."""
+    """A 25 ms, 48 kHz float32 frame of 1-8 kHz noise whose 8 kHz bin is within its bound
+    of zero: two samples cancel the bin in exact arithmetic, and the first two take the
+    float32 values that make NumPy's rounded sum exactly zero on macOS arm64. On Linux,
+    where NumPy rounds the sum differently, the bin power is about 5e-33 (x86_64 and
+    aarch64)."""
     n, rate, k = 1200, 48_000, 200
     window = np.hamming(n)
     freqs = np.fft.rfftfreq(n, d=1 / rate)
@@ -153,16 +155,13 @@ def _zero_bin_frame() -> np.ndarray:
     return frame
 
 
-def test_a_bin_within_its_bound_of_zero_ties_the_flatness() -> None:
-    """``_band_flatness`` returns 0 when a moment-band bin is <= 0. On this frame NumPy's
-    8 kHz bin power is exactly 0, so the reference accepts the candidate; Rust's is
-    4.0e-31 (bound 4.7e-24), its flatness 0.675 > 0.45, and it rejects it (macOS arm64).
-    The bin is within its bound of zero, so the flatness decision is a tie and the verdict
-    is excluded; every other decision of the replay still agrees."""
+def _replay_one_frame(frame: np.ndarray, name: str) -> SibilantRecording:
+    """The analyzer over 15 ms of silence and then ``frame``, its sibilant calls recorded
+    and repeated in Rust; every call outside the ties agrees."""
     recording = SibilantRecording()
-    stream = np.concatenate([np.zeros(720, dtype=np.float32), _zero_bin_frame()])
+    stream = np.concatenate([np.zeros(720, dtype=np.float32), frame])
     with pytest.MonkeyPatch.context() as patch:
-        accumulator = sibilant_accumulator(recording, "zero-bin-48000")
+        accumulator = sibilant_accumulator(recording, name)
         patch.setattr(analyzer, "StreamingSibilantAccumulator", accumulator)
         config = RealtimeConfig(
             sample_rate_hz=48_000, enabled_metrics=("levels", "pitch", "sibilants")
@@ -171,12 +170,78 @@ def test_a_bin_within_its_bound_of_zero_ties_the_flatness() -> None:
         for start in (0, 960):
             chunk = stream[start : start + 960]
             live.accept_samples(chunk, sample_rate_hz=48_000, timestamp_s=start / 48_000)
-    decision = recording.frames[-1].decision
-    assert decision is not None and decision.zero_bin_ties == 1
-    assert "flatness" in decision.ties and decision.verdict_tie
     for call in recording.frames:
         if not (call.view_tied or (call.decision is not None and call.decision.verdict_tie)):
             _assert_candidate_matches(call)
+    return recording
+
+
+def test_a_bin_within_its_bound_of_zero_ties_the_flatness() -> None:
+    """``_band_flatness`` returns 0 when a moment-band bin is <= 0. On macOS arm64 NumPy's
+    8 kHz bin power on this frame is exactly 0, so the reference accepts the candidate;
+    Rust's is 4.0e-31 (bound 4.7e-24), its flatness 0.675 > 0.45, and it rejects it. On
+    every platform the bin is within its bound of zero, so the flatness decision is a tie
+    and the verdict is excluded; every other decision of the replay still agrees."""
+    recording = _replay_one_frame(_zero_bin_frame(), "zero-bin-48000")
+    decision = recording.frames[-1].decision
+    assert decision is not None and decision.zero_bin_ties == 1
+    assert "flatness" in decision.ties and decision.verdict_tie
+
+
+def _frame_with_a_bin_just_above_its_bound() -> np.ndarray:
+    """The zero-bin frame with its first two samples moved until the 8 kHz bin power P
+    exceeds its bound E by less than 1 / (2 N MAX_EXPONENT) of E, N being the moment band's
+    bin count. That bin's log bound E / (P - E) is then above 2 N MAX_EXPONENT on its own,
+    so the mean log bound passes the float range of exp.
+
+    The window is about 4e-6 of E wide, one float32 step of either sample moves P further
+    than that, and NumPy rounds this bin differently on each platform. So the samples are
+    searched for on the platform that runs the test: for each frame[0], one float32 step at
+    a time, frame[1] is bisected over its float32 values to the one where P first exceeds
+    E. On 15 Nov 2026 the search took 141 steps of frame[0] on macOS arm64, 164 on x86_64
+    Linux and 28 on aarch64 Linux, under a second each."""
+    frame = _zero_bin_frame()
+    rate, k = 48_000.0, 200
+
+    def excess(first: int, second: int) -> float:
+        moved = frame.copy()
+        moved[:2] = np.array([first, second], dtype=np.int32).view(np.float32)
+        trace = trace_view(moved, rate, 0.0)
+        assert trace.view is not None and trace.bin_error is not None
+        return float(trace.view.power[k] / trace.bin_error[k] - 1.0)
+
+    base = trace_view(frame, rate, 0.0).view
+    assert base is not None
+    in_band = (base.freqs >= engine.MOMENT_BAND_LOW_HZ) & (base.freqs <= engine.MOMENT_BAND_HIGH_HZ)
+    limit = 1 / (2 * int(np.count_nonzero(in_band)) * MAX_EXPONENT)
+    first = int(frame[:1].view(np.int32)[0])
+    within = int(frame[1:2].view(np.int32)[0])
+    beyond = int((frame[1:2] + np.float32(1e-10)).view(np.int32)[0])
+    for step in range(2_000):
+        lo, hi = within, beyond
+        if excess(first + step, lo) > 0 or excess(first + step, hi) <= 0:
+            continue
+        while abs(hi - lo) > 1:
+            mid = (lo + hi) // 2
+            if excess(first + step, mid) > 0:
+                hi = mid
+            else:
+                lo = mid
+        if excess(first + step, hi) < limit:
+            frame[:2] = np.array([first + step, hi], dtype=np.int32).view(np.float32)
+            return frame
+    pytest.fail("no float32 pair within 2,000 steps puts the 8 kHz bin just above its bound")
+
+
+def test_a_bin_just_above_its_bound_ties_the_flatness() -> None:
+    """A moment-band bin just above its bound is no zero-bin tie, but its log bound puts
+    the mean log bound past the float range of exp, so the flatness bound is infinite and
+    the flatness decision a tie. The high-band ratio, 0.571, passes, so the reference
+    reaches the flatness check."""
+    recording = _replay_one_frame(_frame_with_a_bin_just_above_its_bound(), "near-zero-bin-48000")
+    decision = recording.frames[-1].decision
+    assert decision is not None and decision.zero_bin_ties == 0
+    assert "flatness" in decision.ties and decision.verdict_tie
 
 
 def test_the_decision_takes_the_reference_keywords() -> None:

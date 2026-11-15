@@ -10,6 +10,7 @@ The bounds are derived in ``test_sibilants_parity.py``.
 from __future__ import annotations
 
 import math
+import sys
 from collections import Counter
 from dataclasses import dataclass, field
 from itertools import product
@@ -25,6 +26,8 @@ from vocal_analyzer.engine.sibilants import SibilantCandidateFrame, SibilantFram
 # value, so the two differ by two ulps.
 TWO_ULPS = 2 * 2 * UNIT_ROUNDOFF
 SECOND_ORDER = 1 + 1e-6
+# The largest x whose exp(x) is finite.
+MAX_EXPONENT = math.log(sys.float_info.max)
 # Candidate fields and the decisions they feed.
 MOMENTS = ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis")
 
@@ -141,16 +144,19 @@ def _moment_bounds(
         log_error = e / (p - e) + TWO_ULPS * np.abs(np.log(p))
         mean_log = float(np.mean(np.log(p)))
         d_mean_log = float(np.mean(log_error)) + g * float(np.mean(np.abs(np.log(p))))
-        numerator = math.expm1(d_mean_log + UNIT_ROUNDOFF) + TWO_ULPS
-        mean_power = total / len(p)
-        mean_error = float(np.mean(e)) + g * mean_power
-        denominator = (
-            mean_error / (mean_power - mean_error) if mean_power > mean_error else math.inf
-        )
-        flatness = math.exp(mean_log) / mean_power
-        d_flatness = flatness * (
-            numerator + denominator + numerator * denominator + 2 * UNIT_ROUNDOFF
-        )
+        # A bin just above its bound gives log P_k a bound past the float range of exp;
+        # the flatness bound is then infinite, and the decision a tie.
+        if d_mean_log + UNIT_ROUNDOFF <= MAX_EXPONENT:
+            numerator = math.expm1(d_mean_log + UNIT_ROUNDOFF) + TWO_ULPS
+            mean_power = total / len(p)
+            mean_error = float(np.mean(e)) + g * mean_power
+            denominator = (
+                mean_error / (mean_power - mean_error) if mean_power > mean_error else math.inf
+            )
+            flatness = math.exp(mean_log) / mean_power
+            d_flatness = flatness * (
+                numerator + denominator + numerator * denominator + 2 * UNIT_ROUNDOFF
+            )
     bounds = dict(
         zip(MOMENTS, (d_cog, d_spread, d_skewness, d_kurtosis), strict=True),
         flatness=d_flatness,
