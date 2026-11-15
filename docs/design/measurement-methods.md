@@ -65,7 +65,7 @@ estimate beside formant dispersion, which stays the canonical resonance field. E
 10 ms voiced frame with at least six harmonics between 150 and 5,500 Hz contributes the
 harmonic levels from the 16 kHz sound. `engine/resonance_scale.py` fits them against the
 64 envelope templates in `engine/artifacts/resonance_scale_templates_v1.json` (LibriSpeech
-dev-clean, 40 speakers) with each frame's gain and tilt free. Frame pitch is rounded to a
+dev-clean, 40 speakers; `make bench-resonance-scale-train`) with each frame's gain and tilt free. Frame pitch is rounded to a
 quarter of a grid bin (0.36 %), so frames of equal pitch share their template samples; a
 constant-pitch recording can read up to 0.18 % off. `scale` is the ratio of the
 recording's resonances to the training speakers' geometric mean, found among shifts
