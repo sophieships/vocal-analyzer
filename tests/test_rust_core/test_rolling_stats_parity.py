@@ -38,7 +38,7 @@ prior overrides, 594 that expired a frame) and 3,092 ``rolling_metrics`` calls (
 field and every ``rolling_frame_count`` agrees. The analyzer always has a pitch
 estimate, so ``warming_up`` comes from the edge cases only. ``std_dev_semitones``: 2,450
 values over 3 to 87 voiced frames; the unrounded value differs on 36, by at most
-4.4e-16, 2.0% of tau (tau from 9.0e-18 to 1.2e-13); the closest to a rounding boundary
+4.4e-16, 2.05% of tau (tau from 9.0e-18 to 1.2e-13); the closest to a rounding boundary
 is 8.8e-6 away, so 0 ties and every published value agrees.
 """
 

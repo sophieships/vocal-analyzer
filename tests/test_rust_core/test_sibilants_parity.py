@@ -53,16 +53,16 @@ Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voic
 1,567 decided):
 
 - Views: built on the same 4,080 frames; times, frequencies and zero-crossing rates equal
-  on every view; per-bin powers differ on every view (up to 601 bins), by at most 0.79%
-  of their bound; high band power differs on 3,647 views, by at most 9.1e-13 (0.06% of
-  its bound); total power on 2,386, by at most 1.5e-10 (0.23%). 0 band-power ties.
+  on every view; per-bin powers differ on every view (up to 601 bins), by at most 0.29%
+  of their bound; high band power differs on 3,647 views, by at most 9.1e-13 (0.023% of
+  its bound); total power on 2,386, by at most 1.5e-10 (0.11%). 0 band-power ties.
 - Verdicts: 253 candidates (fricative 100, alternating 94, cmu-slt 59; jfk.wav none);
   ties: 0 peak sign, 0 moments, 0 ratio, 0 flatness, 0 level, 1 zero crossings (a rate
   equal to 3,000 on cmu-slt-a0001-48000-awkward, rejected for other reasons); 0 verdict
   ties; every verdict agrees. Candidate fields differ by at most: cog 3.6e-12 Hz on 144
-  of 253 (0.28% of bound), spread 4.5e-13 Hz on 98 (0.10%), skewness 1.3e-14 on 239
-  (0.14%), kurtosis 5.3e-14 on 210 (0.03%), ratio 4.4e-16 on 141 (0.03%), level 2.7e-15
-  dB on 111 (0.04%).
+  of 253 (0.13% of bound), spread 4.5e-13 Hz on 98 (0.041%), skewness 1.3e-14 on 239
+  (0.062%), kurtosis 5.3e-14 on 210 (0.013%), ratio 4.4e-16 on 141 (0.0096%), level
+  2.7e-15 dB on 111 (0.016%).
 - Peak queue: 7,515 comparisons, 136 ties (stationary sines and vowels, whose high
   power repeats frame to frame); 0 changed a verdict.
 - Segments: 910 metrics calls with candidates; 5,458 gap, 1,765 duration and 1,040
@@ -70,8 +70,9 @@ Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voic
   median-cog ties; 908 segment lists with 920 segments compared, all equal.
 - Metrics: 4,192 calls (128 moderate, 386 low, 3,678 unavailable), 514 with segments
   (cmu-slt 258, alternating 162, fricative 94; up to 4 segments); every published field
-  equal; 0 rounding ties. Unrounded medians differ by at most: cog 3.6e-12 Hz (0.23% of
-  bound), spread 2.3e-13 Hz, skewness 8.4e-15, kurtosis 3.6e-14.
+  equal; 0 rounding ties. Unrounded medians differ by at most: cog 3.6e-12 Hz (0.10% of
+  bound), spread 2.3e-13 Hz (0.019%), skewness 8.4e-15 (0.058%), kurtosis 3.6e-14
+  (0.0088%).
 """
 
 from __future__ import annotations

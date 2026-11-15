@@ -10,8 +10,8 @@ codes. To rounding:
 
 - ``periodicity`` is ``estimate_f0``'s confidence with ``min_confidence=0`` on the
   centred window, held to that call's tau from ``pitch_trace`` (derived in
-  ``test_pitch_parity.py``). A tie on one of its lag decisions could change the
-  confidence by more than tau and excludes every field.
+  ``test_pitch_parity.py``). An unsettled lag decision could change the confidence by
+  more than tau and excludes every field.
 - ``brightness``: the Hann-windowed spectrum differs by E per bin (the FFT bound of
   ``test_fft_parity.py`` on the window length, plus 2**-50 ||x|| sqrt(n) for the window),
   so each power by e_k = 2 |X_k| E + E**2 + 6u P_k. Both band sums run in the same
