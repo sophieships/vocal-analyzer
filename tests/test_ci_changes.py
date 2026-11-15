@@ -86,6 +86,8 @@ def test_shell_and_storage_owners_select_the_parity_cases(path: str) -> None:
         "rust/crates/vocal-core/src/resampling.rs",
         "rust/Cargo.lock",
         "web/vocal-core/vocal-core.ts",
+        "web/vocal-core/vocal_core_wasm.wasm",
+        "web/app/worker/live-worker.ts",
         "tests/test_rust_core/test_decimator_parity.py",
         "src/vocal_analyzer/realtime/resampling.py",
         "src/vocal_analyzer/realtime/core_analyzer.py",
@@ -152,6 +154,7 @@ def test_browser_release_changes_run_browser_tests() -> None:
         "tests/test_web/pages-release.test.mjs",
         "vite.config.ts",
         "package-lock.json",
+        "web/vocal-core/vocal_core_wasm.wasm",
         "docs/user/en/pitch.md",
         "scripts/build_docs.py",
     ):

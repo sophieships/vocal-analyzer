@@ -4,6 +4,11 @@
 CARGO_TARGET_DIR ?= $(CURDIR)/rust/target
 export CARGO_TARGET_DIR
 VOCAL_CORE_WASM := $(CARGO_TARGET_DIR)/wasm32-unknown-unknown/release/vocal_core_wasm.wasm
+# A panic message embeds its source path. Cargo passes workspace paths relative to rust/ and
+# the standard library's as /rustc/<commit>/; a dependency's path under CARGO_HOME is
+# written as /cargo, so the module's bytes do not depend on where the checkout or Cargo's
+# registry is. Every cargo run for wasm32 gets the flag, so Clippy and builds share one cache.
+export CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS := --remap-path-prefix=$(CARGO_HOME)=/cargo
 
 .PHONY: rust-check
 rust-check: ## Check Rust formatting, run Clippy with warnings denied (native and wasm32) and run the Rust tests
@@ -15,6 +20,16 @@ rust-check: ## Check Rust formatting, run Clippy with warnings denied (native an
 .PHONY: rust-wasm
 rust-wasm: ## Build the WebAssembly core (vocal_core_wasm.wasm under CARGO_TARGET_DIR)
 	cd rust && cargo build --locked --release -p vocal-core-wasm --target wasm32-unknown-unknown
+
+# The browser release ships the module committed in web/vocal-core, so `make web-build`
+# needs no Rust toolchain (docs/adr/0012-rust-estimator-core.md, decision 6).
+.PHONY: rust-wasm-pin
+rust-wasm-pin: rust-wasm ## Copy the built WebAssembly core into web/vocal-core and pin its SHA-256 for the browser release
+	node web/vocal-core/pin.mjs write "$(VOCAL_CORE_WASM)"
+
+.PHONY: rust-wasm-check
+rust-wasm-check: rust-wasm ## Check that the committed WebAssembly core and its pin are what the source builds
+	node web/vocal-core/pin.mjs check "$(VOCAL_CORE_WASM)"
 
 .PHONY: rust-develop
 rust-develop: ## Rebuild the Python binding into .venv after rust/ changed, keeping what make sync installed

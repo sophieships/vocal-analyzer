@@ -48,6 +48,9 @@ web/browser-speech/*-LICENSE linguist-vendored
 *.xz binary
 # Browser backups (.vab): a binary header, a JSON manifest, then recording bytes.
 *.vab binary
+# The WebAssembly core the browser release ships: `make rust-wasm-pin` writes it from rust/,
+# and CI job "Rust core" rebuilds it and compares (`make rust-wasm-check`).
+web/vocal-core/vocal_core_wasm.wasm binary
 
 # Size classes for repo-gates size.
 # The docs-site page template that scripts/build_docs.py renders into the served help pages.

@@ -307,7 +307,8 @@ jobs:
 
   # The Rust estimator core (docs/adr/0012-rust-estimator-core.md): formatting, Clippy and
   # the Rust tests; the Python wheel and the WebAssembly module; then the replay comparison
-  # with the Python reference and the native-against-WebAssembly bit-identity test.
+  # with the Python reference and the native-against-WebAssembly bit-identity test; then the
+  # rebuild of the module the browser release ships, against the committed one.
   rust:
     name: Rust core
     needs: changes
@@ -327,6 +328,8 @@ jobs:
         run: scripts/ci_heavy.sh make rust-check
       - name: Build the wheel and the WebAssembly module, then compare them with the Python reference
         run: scripts/ci_heavy.sh make rust-parity
+      - name: Check that the committed WebAssembly module is the build of rust/
+        run: scripts/ci_heavy.sh make rust-wasm-check
 
   ci-success:
     # The ruleset requires the check named "CI success". A draft's run skips the test

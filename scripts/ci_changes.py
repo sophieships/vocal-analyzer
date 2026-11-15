@@ -71,6 +71,8 @@ BROWSER_E2E_PATHS = (
     "web/deploy/**",
     "src/vocal_analyzer/web/static/**",
     "tests/e2e/**",
+    # The live worker's WebAssembly module ships in the release.
+    "web/vocal-core/**",
     "tests/test_web/pages-release.test.mjs",
     # The tests assemble the release with the browser help pages.
     "docs/user/**",
@@ -141,6 +143,9 @@ def needs_ui_lane(paths):
 RUST_CORE_PATHS = (
     "rust/**",
     "web/vocal-core/**",
+    # The browser's host of the WebAssembly module.
+    "web/app/worker/live-worker.ts",
+    "web/app/worker/live-core.ts",
     "tests/test_rust_core/**",
     "src/vocal_analyzer/realtime/**",
     # The server's host of the core: the session and its adapter (realtime/core_analyzer.py).

@@ -36,7 +36,9 @@ the question this ADR answers is where the rules live and what judges a port.
    `wasm32-unknown-unknown`, which `web/vocal-core/vocal-core.ts` instantiates with
    `WebAssembly.instantiate` (no wasm-bindgen, no generated glue). `rust/rust-toolchain.toml` pins
    the toolchain, `rust/Cargo.lock` is committed and CI builds with `--locked`. Build output
-   (`rust/target/`, wheels, `.wasm`) is never committed.
+   (`rust/target/`, wheels) is never committed, with one exception from stage 3: the WebAssembly
+   module the browser release ships, `web/vocal-core/vocal_core_wasm.wasm` (point 6), which
+   `make rust-wasm-pin` writes and CI job "Rust core" rebuilds and compares byte for byte.
 2. **Where the numerical rules live (supersedes ADR 0005 point 4 for the live path).** Once stage 3
    switches both hosts, the live estimators' rules live in `rust/crates/vocal-core`, and both hosts
    call them: the server through the binding, the browser's live worker through the WebAssembly
