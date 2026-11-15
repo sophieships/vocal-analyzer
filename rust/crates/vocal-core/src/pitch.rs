@@ -242,7 +242,8 @@ pub fn has_lower_octave_spectral_support(
         })
         .collect();
 
-    // Python's builtin sum: sequential from the integer 0.
+    // Python's builtin sum before 3.12: sequential from the integer 0. From 3.12 it is
+    // compensated; the parity bound covers both orders.
     let total_power = harmonic_power
         .iter()
         .fold(0.0, |total, value| total + value);

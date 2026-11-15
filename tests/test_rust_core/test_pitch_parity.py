@@ -64,7 +64,12 @@ tolerance is their effect on the ratio. The analyzer's decision is ``>= 0.25``
 most): the spectrum differs per bin by E as above with ``fft_difference_bound`` at the
 window length; each band power by 2 sqrt(H) E + E**2 + (6u + 2 gamma_b) H; the totals by
 their sums plus 2 gamma_8 T; the noise median lies between the medians of P - dP and
-P + dP. The trace re-derives the verdict in the reference's order (``1.5 * (rate / n)``)
+P + dP. The totals are the builtin ``sum`` over exact ``float`` band powers, so the
+reference's order depends on the Python version: sequential before 3.12, compensated
+(Neumaier) from 3.12. Rust sums sequentially. A sequential sum of the 8 powers lies within
+gamma_8 T of the exact sum and a compensated one within 2u T, so 2 gamma_8 T covers
+either order; on Python 3.13 the two orders differ on 12 of the 36 sums in the analyzer's
+18 calls. The trace re-derives the verdict in the reference's order (``1.5 * (rate / n)``)
 and the test asserts it equals the reference's. Ties: a spectrum or total power within
 its bound of zero, and an interval around the odd fraction (threshold 1e-3) or the
 prominence (threshold 20) that contains the threshold; unsettled when a tie can flip the
