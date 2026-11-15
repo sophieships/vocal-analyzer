@@ -10,6 +10,7 @@ Changes that affect what you see or what you can compare, newest first.
 
 ## November 2026
 
+- The browser version's Settings no longer shows **Speaker references**: nothing in the browser version could use an enrolled reference yet. References you already enrolled stay stored in this browser and in your backups ([Speaker similarity](/docs/speaker-similarity)).
 - Practice's exercise list and **Today's session** leave out **Phrase, read a line**, which asked you to read a line and gave you none. Today's session is now three stages, about 7 minutes: warmup, drill and carryover. Takes you saved with the exercise keep its name ([The exercises](/docs/practice-exercises)).
 - The JSON report from `vocal-analyzer analyze` adds `sibilants.wide_band`: the sibilant moments measured between 1 and 11 kHz from the recording at its own sample rate, for recordings at 22.05 kHz or more. The app's sibilant numbers are still measured between 1 and 8 kHz.
 - When saving a Practice take takes longer than 2 minutes, the recap opens with **Final analysis did not finish**, and a save that finishes while the recap is open gives it the take: **Play** plays it and **Save** analyzes it. The same holds when the live analysis fails after **Stop**. Before, that recap could not play the take or analyze it. A **Start** whose take begins while the tab is in the background is cancelled with **Practice take cancelled.**; before, the microphone opened ([Practice won't start or stops](/docs/troubleshooting#practice-wont-start-or-stops)).

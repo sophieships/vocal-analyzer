@@ -172,7 +172,10 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
         transcription: { faster_whisper: false, mlx: false },
         speaker_similarity: { onnxruntime: capability.state !== 'unsupported', model_present: capability.state === 'available',
           available: capability.state === 'available', uninstalled: capability.state === 'uninstalled', incompatible: capability.state === 'incompatible',
-          unsupported: capability.state === 'unsupported', failed: capability.state === 'failed' },
+          unsupported: capability.state === 'unsupported', failed: capability.state === 'failed',
+          // No control names an enrolled reference for an analysis or Progress yet (#633, #1253), so
+          // Settings hides enrollment; stored references stay in the profile.
+          references: false },
       };
     },
     references: {

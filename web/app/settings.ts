@@ -3,7 +3,7 @@ import { el } from './shared/dom-helpers';
 import { prefs } from './prefs';
 import { application } from './application/bootstrap';
 import { accessKeyRow, loadAuthStatus } from './settings-access-key';
-import { buildReferencesSection, refreshReferences } from './settings-references';
+import { buildReferencesSection, showReferences } from './settings-references';
 import { buildDeviceSections, deviceState, loadDevice } from './settings-device';
 import { buildReminderSection } from './settings-reminder';
 import { optionLabel, populateOptions, settingRow } from './settings-row';
@@ -298,7 +298,9 @@ function load() {
       section.hidden = state.environment !== "browser";
     });
     const deviceLoaded = state.environment === "browser" ? loadDevice() : undefined;
-    refreshReferences();
+    // The browser build reports speaker_similarity.references false until a control names an
+    // enrolled reference for an analysis or Progress (#633, #1253); the installed app omits it.
+    showReferences(cfg.capabilities?.speaker_similarity?.references !== false);
     state.supportedWhisperModels = Array.isArray(cfg.supported_models) && cfg.supported_models.length
       ? cfg.supported_models
       : [WHISPER_MODEL_FALLBACK];
