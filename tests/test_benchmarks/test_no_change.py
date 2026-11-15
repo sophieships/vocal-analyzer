@@ -7,6 +7,7 @@ import parselmouth
 
 from benchmarks import no_change
 from tests.helpers.streaming_audio import vowel_like_harmonic
+from vocal_analyzer.engine.analyzer import AnalysisConfig
 
 
 def _wav(path: Path, f0_hz: float) -> str:
@@ -67,3 +68,19 @@ def test_cli_writes_a_table_with_the_group_counts(tmp_path: Path, capsys) -> Non
     summary = json.loads(output.read_text())["summary"]
     assert summary["same_text_same_session"]["metrics"]["f0"]["mean_signed_difference"] > 0
     assert "### SEM by recording length" in capsys.readouterr().out
+
+
+def test_cache_key_follows_the_content_of_the_engine_trained_files(tmp_path: Path) -> None:
+    trained = tmp_path / "templates.json"
+    trained.write_text('{"templates_db": [[1.0, 2.0]]}')
+    first = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
+
+    assert no_change.analysis_method_key(AnalysisConfig(), tmp_path) == first
+
+    trained.write_text('{"templates_db": [[1.0, 2.5]]}')
+    retrained = no_change.analysis_method_key(AnalysisConfig(), tmp_path)
+
+    assert retrained != first
+    assert no_change.analysis_method_key(
+        AnalysisConfig(optimize_formant_ceiling=False), tmp_path
+    ) != (retrained)

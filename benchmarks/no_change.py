@@ -19,6 +19,8 @@ from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass, replace
 from functools import partial
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from statistics import fmean
 from typing import Any
@@ -102,12 +104,25 @@ METRICS: tuple[Metric, ...] = (
 )
 
 
-def analysis_method_key(config: AnalysisConfig) -> str:
-    """Hash of the analysis configuration and every method version it can stamp."""
+def analysis_method_key(config: AnalysisConfig, artifacts: Traversable | None = None) -> str:
+    """Hash of the analysis configuration, every method version it can stamp, and the content
+    of every trained file the engine ships in *artifacts* (default: its packaged folder).
+
+    A method version names an algorithm; a retrained artifact changes results under the same
+    version, so its bytes are part of the key.
+    """
     versions = analysis_method_versions(
         ceiling_search_ran=True, reduced_order_search_ran=True, per_vowel_only=False
     )
-    payload = json.dumps({"config": asdict(config), "versions": versions}, sort_keys=True)
+    folder = artifacts or files("vocal_analyzer.engine").joinpath("artifacts")
+    digests = {
+        item.name: hashlib.sha256(item.read_bytes()).hexdigest()
+        for item in folder.iterdir()
+        if item.is_file()
+    }
+    payload = json.dumps(
+        {"config": asdict(config), "versions": versions, "artifacts": digests}, sort_keys=True
+    )
     return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
