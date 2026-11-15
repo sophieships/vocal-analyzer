@@ -14,7 +14,7 @@
 //
 // The other modes take a configuration JSON as input:
 // memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
-//   module's size, memory and live allocations at the first packet and at 60 and 300 s.
+//   module's size, memory and live allocations between two successful calls at 60 and 300 s.
 // cycles: the live allocations after one and after 100 sessions created and freed.
 // clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
 //   with a clock that reads NaN.
@@ -124,12 +124,15 @@ function voicedFrame(index: number): Uint8Array {
 }
 
 /**
- * The memory and live allocations, after a call the session rejects for its empty frame, so
- * the session's buffers hold content of the same length at every snapshot: no PCM, a
- * metadata JSON padded to 48 bytes and the error message.
+ * A checkpoint frame goes in as two successful calls, its first two samples, which start
+ * its packet, and then the rest, which completes none; the reading follows the second. At
+ * every reading the session's wire buffers therefore hold the same: the PCM buffer at the
+ * 3,840-byte capacity a full frame gave it, the metadata JSON padded to 48 bytes and the
+ * output "[]". No call of the run is rejected, so no error path runs before a reading.
  */
-function snapshot(core: VocalCore, session: LiveSession, timestampS: number): Record<string, number> {
-  outcome(() => session.acceptPcmJson(new Uint8Array(0), paddedMeta(timestampS)));
+const HEAD_BYTES = 2 * 4;
+
+function reading(core: VocalCore): Record<string, number> {
   const { count, bytes } = core.liveAllocations();
   return { memory: core.memoryBytes(), allocations: count, allocated_bytes: bytes };
 }
@@ -143,18 +146,24 @@ function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown 
   const report: Record<string, unknown> = { module_bytes: wasmBytes };
   const started = performance.now();
   let packets = 0;
+  const accept = (pcm: Uint8Array, timestampS: number): number => {
+    const count = (JSON.parse(session.acceptPcmJson(pcm, paddedMeta(timestampS))) as unknown[]).length;
+    packets += count;
+    return count;
+  };
   for (let index = 0; index < (CHECKPOINTS_S.at(-1)! * RATE_HZ) / FRAME; index += 1) {
     const timestampS = (index * FRAME) / RATE_HZ;
-    const output = session.acceptPcmJson(voicedFrame(index), paddedMeta(timestampS));
-    const count = (JSON.parse(output) as unknown[]).length;
-    if (packets === 0 && count > 0) {
-      report.first_packet = snapshot(core, session, timestampS);
-    }
-    packets += count;
+    const frame = voicedFrame(index);
     const seconds = ((index + 1) * FRAME) / RATE_HZ;
-    if (CHECKPOINTS_S.includes(seconds)) {
-      report[`after_${seconds}_s`] = snapshot(core, session, timestampS);
+    if (!CHECKPOINTS_S.includes(seconds)) {
+      accept(frame, timestampS);
+      continue;
     }
+    accept(frame.subarray(0, HEAD_BYTES), timestampS);
+    if (accept(frame.subarray(HEAD_BYTES), timestampS + HEAD_BYTES / 4 / RATE_HZ) !== 0) {
+      throw new Error(`The end of the frame at ${seconds} s gave a packet.`);
+    }
+    report[`after_${seconds}_s`] = reading(core);
   }
   session.free();
   report.packets = packets;

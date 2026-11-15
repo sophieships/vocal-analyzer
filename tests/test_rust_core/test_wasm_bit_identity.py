@@ -21,7 +21,8 @@ as 0 ms on both sides, so a voiced call of five packets whose start or end readi
 stops at the same packet, and the calls after it give the same bytes. The memory test runs one
 session for 300 s of a voiced signal and requires the linear memory, which grows in 64
 KiB pages and never shrinks, and the module's live heap allocations, counted by its
-allocator, to be the same at 60 s and 300 s. A session created and freed 100 times leaves
+allocator, to be the same at 60 s and 300 s, read between two successful calls of a run
+that rejects none. A session created and freed 100 times leaves
 the allocations it left after one.
 """
 
