@@ -176,5 +176,5 @@ runtimes, which would move rule 6's edge table to a place both adapters read.
 `src/vocal_analyzer/storage/jobs.py:159–164`; `src/vocal_analyzer/storage/job_storage.py:180–190, 237, 316`;
 `src/vocal_analyzer/storage/delete_intent.py:1–14`;
 `src/vocal_analyzer/cli/migrate_cmd.py:55–66`; `pyproject.toml:161`; survey and design rules 1–8 in
-`<agent notes>` and `recommendation.md`;
+`2026-11-06-implicit-state-machines/README.md` and `recommendation.md`;
 tracker #1385 (decisions 6 and 8); #1391; #1395; #1401.

@@ -2,7 +2,7 @@
 
 Status: accepted, 2026-11-15 (proposed 2026-11-14; point 3 revised on acceptance). Deciders: Sophie
 (proposal 4 approved 2026-11-14,
-`<agent notes>` §4). Tracker #1468: stage 1 #1469,
+`2026-11-14-sota-investigation/proposals.md` §4). Tracker #1468: stage 1 #1469,
 stage 2 #1470, stage 3 #1471, contract #1472. Scenarios: S4, S9, S1, S11, S6, S5.
 
 ## Context

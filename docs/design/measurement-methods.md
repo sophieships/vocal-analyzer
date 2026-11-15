@@ -130,13 +130,14 @@ their prior model compatibility.
 The phase-1 C measurements for #1129 found expanded-search stamps on 5 of 296
 PVQD recordings and a method-identity change on 1 of 505 speech analyses.
 Anchor stamps increased from 44 to 55 of 96; prior holdout-render stamps
-remained 44 of 81. Raw evidence:
+remained 44 of 81. Raw evidence, in the local evidence folder
+`2026-10-27-codex-pilot-anchors/` (not in the repository):
 
-- PVQD: `<agent notes>`.
-- Speech S1 and controls: `<agent notes>`.
-- Speech S4: `<agent notes>`, `<agent notes>`, and `<agent notes>`.
-- Anchors: `<agent notes>` and `<agent notes>`.
-- Holdout renders: `<agent notes>` and `<agent notes>`.
+- PVQD: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R7/20261028T064703Z-6675fa5d/results.json`.
+- Speech S1 and controls: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/full/raw.json`.
+- Speech S4: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-corridor/20261028T063513Z-6675fa5d/results.json`, `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-gold/20261028T063524Z-6675fa5d/results.json`, and `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R5/S4-public/20261028T063550Z-6675fa5d/results.json`.
+- Anchors: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R1/20261028T063347Z-6675fa5d/results.json` and `2026-10-27-codex-pilot-anchors/phase-0/R1/20261028T045422Z-bd21615c/results.json`.
+- Holdout renders: `2026-10-27-codex-pilot-anchors/phase-1/C/implementer/R4/raw.json` and `2026-10-27-codex-pilot-anchors/phase-0/R4/renders.json`.
 
 Transcript words carry Whisper's `probability` (0..1, to the thousandth) from 2 Nov 2026.
 It is a stored field and has no method version: no measurement reads it, and timings

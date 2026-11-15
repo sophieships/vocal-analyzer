@@ -1,6 +1,6 @@
 # 0008. Decompose the four hotspots in a fixed order, each behind an existing gate
 
-Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`<agent notes>` §3 item 4). Scenarios: S6, S11, S5, S9.
+Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`2026-10-22-architecture-recovery/ordering.md` §3 item 4). Scenarios: S6, S11, S5, S9.
 
 ## Context
 
@@ -65,9 +65,9 @@ protocol handling and lane 05 shows 4 fixes on `realtime_api.py` against 12–21
 
 ## Falsifiable prediction
 
-Lane 08's over-cap function count (functions over 100 lines, `<agent notes>`) for the five files
+Lane 08's over-cap function count (functions over 100 lines, `2026-10-22-architecture-recovery/08-over-cap/large-functions.csv`) for the five files
 and the files their code moves into goes from 10 to 0; the Python mutation score for `summaries` rises
-above 0.80 (from 0.5458 in lane 20's `<agent notes>`); and the number of distinct fix commits touching
+above 0.80 (from 0.5458 in lane 20's `2026-10-22-architecture-recovery/20-mutation/baseline.json`); and the number of distinct fix commits touching
 the five files or their destination files in the 90 days after step 4 is below 33 (half of 66). The
 population is the five files plus every file created by splitting them, so relocation alone cannot
 improve the count.
@@ -79,5 +79,5 @@ table cannot express.
 
 ## Evidence
 
-Lane 05 `<agent notes>`; lane 08 `<agent notes>`; lane 20 `<agent notes>`;
-`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; tracker #958; PR #1023; `<agent notes>` A6, A9.
+Lane 05 `2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`; lane 08 `2026-10-22-architecture-recovery/08-over-cap/large-functions.csv`; lane 20 `2026-10-22-architecture-recovery/20-mutation/baseline.json`;
+`summaries/metric_registry.py:500–1121`; `engine/analyzer.py`; tracker #958; PR #1023; `2026-10-23-architecture-design/crosscheck/README.md` A6, A9.

@@ -4,7 +4,7 @@ Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck roun
 
 ## Context
 
-`<agent notes>` §3.3: the browser writes a provenance object when it creates a job
+`2026-10-23-architecture-design/data-model.md` §3.3: the browser writes a provenance object when it creates a job
 (`application/browser.ts:142–143`: the settings, the config, the catalog profile with the raw
 preferences, `runtime {id, version}` and the model list), reads it back to build the worker task
 (`browser.ts:104–109`) and copies it onto the session row when the job completes (`storage/store.ts:226–227`,
@@ -201,11 +201,11 @@ already reserves.
 
 ## Evidence
 
-`<agent notes>` §3.3; `models/results.py:1310, 1521`; `summaries/presentation.py:68–95`;
+`2026-10-23-architecture-design/data-model.md` §3.3; `models/results.py:1310, 1521`; `summaries/presentation.py:68–95`;
 `engine/analyzer.py:910–935`; `pipeline.py:284–296`; `web/app/storage/types.ts:7–19, 70–80`;
 `web/app/application/browser.ts:104–109, 142–143, 236`; `web/app/storage/store.ts:226–227`;
 `web/app/application/audio-length.ts:48`; `web/uploads.py:60–72`; `web/realtime_api.py:488`;
 `web/jobs_api.py:426`; `web/sessions_api.py:506`; `web/analysis_runtime.py:622, 638`;
 `scripts/hatch_build.py:25–35`; `scripts/install_service.sh:62, 130`; `web/browser-runtime/build.py:496–497`;
-`engine/audio.py:255–262`; `spikes/praat_browser/compare.py:100–101`; `<agent notes>` A1, A3,
+`engine/audio.py:255–262`; `spikes/praat_browser/compare.py:100–101`; `2026-10-23-architecture-design/crosscheck/README.md` A1, A3,
 U-X7, U-C3 and round 2 findings R2-3, R2-5, R2-7, R2-8, R2-9.

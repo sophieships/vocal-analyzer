@@ -1,10 +1,10 @@
 # 0005. Python owns every acoustic rule; TypeScript receives generated constants and parity fixtures
 
-Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`<agent notes>` §3 item 1). Points 1–2 implemented by PR #1040. Scenarios: S4, S6, S1.
+Status: accepted, 2026-10-24 (proposed 2026-10-23; revised after crosscheck rounds 1 and 2). Deciders: Sophie (`2026-10-22-architecture-recovery/ordering.md` §3 item 1). Points 1–2 implemented by PR #1040. Scenarios: S4, S6, S1.
 
 ## Context
 
-`<agent notes>`: the vocal-tract-length rule exists three times. `engine/formants.py:95–113`
+`2026-10-23-architecture-design/convergence.md`: the vocal-tract-length rule exists three times. `engine/formants.py:95–113`
 (`_dispersion_and_vtl`: `round(35000 / (2·d), 2)`, then discarded above `MAX_CREDIBLE_VTL_CM` 25 cm) is
 what the engine stores. `models/results.py:97` (`_expected_vtl_cm`, the same formula without the cap) is a
 validation check: `WholeRecordingFormantAnalysis.__post_init__` (`results.py:230`) rejects a stored
@@ -35,7 +35,7 @@ are rounding.
    the stored whole-recording value the UI reads. Measured: the uncapped variant matches the
    validation semantics on 10,040/10,040 inputs and the engine's stored pair on 8,221 (the 1,819
    capped inputs differ, as intended), 91.5 ns per call median of 5 × 10⁶ (88.2–92.2)
-   (`<agent notes>`).
+   (`2026-10-23-architecture-design/spikes/vtl/bench-uncapped.json`).
 3. Constants (`35000`, `25`, band edges, unit factors) are generated into `web/app/application/` from the
    Python definitions by the existing contract pipeline (`generate.mjs` with `--check` in
    `make check-contracts`). The generator (spike 1, `scripts/generate_acoustics_ts.py`) also holds the
@@ -82,7 +82,7 @@ per render).
 ## Risks and non-risks
 
 Risk: a generated file edited by hand. Mitigation: `--check` in `make check-contracts`.
-Risk: the 10,040-row reference lives in `<agent notes>`, outside CI. The in-repo judge is the 202-row fixture;
+Risk: the 10,040-row reference lives in the owner's local evidence folder, outside CI. The in-repo judge is the 202-row fixture;
 the reference run is repeated by hand per ADR 0005 PR and its result recorded in the PR body.
 Non-risk: bundle size (+180 to +269 bytes measured, 2 runs each).
 
@@ -109,7 +109,7 @@ A rule needing NumPy on the UI thread, the installed app dropping its own UI, or
 
 ## Evidence
 
-`<agent notes>`, `bench-gen.json`, `bench-parity.json`, `bench-uncapped.json`,
+`2026-10-23-architecture-design/spikes/vtl/bench-main-baseline.json`, `bench-gen.json`, `bench-parity.json`, `bench-uncapped.json`,
 `diff-*.numstat`, `diff-*.patch`; `settings-logic.ts:61–69`; `studio/timeline.ts:325, 430`;
-`engine/formants.py:95–113`; `models/results.py:97, 230, 246–256, 577`; `<agent notes>` A4,
+`engine/formants.py:95–113`; `models/results.py:97, 230, 246–256, 577`; `2026-10-23-architecture-design/crosscheck/README.md` A4,
 U-X6, U-C7 and round 2 findings R2-10, R2-11; PR #1040.

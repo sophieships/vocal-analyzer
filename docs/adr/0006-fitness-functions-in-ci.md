@@ -27,13 +27,13 @@ Two kinds of gate, both run by repo-gates on every PR:
    `python.import_contract_violations` and `web.import_contract_violations`, 13 and 11 today, counting
    the ignore entries). A PR may lower a number and must then re-bless the baseline in the same PR; it
    may not raise one without the Sophie-only override label #998 defines for loosening. 
-   `<agent notes>` in the design folder is the proposed file, with `recorded_scope` saying
+   `2026-10-23-architecture-design/fitness/metrics-baseline.json` in the design folder is the proposed file, with `recorded_scope` saying
    which numbers were measured at `3218a0d9` by this design and which carry over from #998's `793073be`
    run (25 minutes older than `3218a0d9`, same day).
 
 repo-gates needs two tool adapters (`import-linter` and `dependency-cruiser` with a count of violations);
-`<agent notes>` is the proposed `[metrics.metric."…"]` block. The contract files are
-copied into the repo unchanged from `<agent notes>`.
+`2026-10-23-architecture-design/fitness/repo-gates-metrics.toml` is the proposed `[metrics.metric."…"]` block. The contract files are
+copied into the repo unchanged from `2026-10-23-architecture-design/fitness/`.
 
 ## Alternatives considered
 
@@ -73,7 +73,7 @@ Within 60 days of the contracts landing, no PR raises either `import_contract_vi
 the number of distinct commits whose subject starts with `fix` and that touch any file under
 `src/vocal_analyzer/storage/` or `web/app/storage/` (including files moved there by ADR 0002) in the 90
 days after the last ADR 0002 move is below 55, the same count for the 90 days before `42e03a66` (lane 05
-`<agent notes>`; 57 with merges). If the count is not lower, layering was not the cause of those
+`2026-10-22-architecture-recovery/05-history/all_history.jsonl`; 57 with merges). If the count is not lower, layering was not the cause of those
 fixes; the total commit count on the same paths is reported beside it.
 
 ## Revisit trigger
@@ -83,6 +83,6 @@ PR a month for reasons unrelated to structure.
 
 ## Evidence
 
-`<agent notes>`, `<agent notes>`, `<agent notes>`,
-`<agent notes>`; `scripts/metrics-baseline.json` and
-`.repo-gates.toml` at `793073be`; lane 05 CSV (`<agent notes>`).
+`2026-10-23-architecture-design/fitness/.importlinter`, `2026-10-23-architecture-design/fitness/.dependency-cruiser.cjs`, `2026-10-23-architecture-design/fitness/*-main-3218a0d9.txt`,
+`2026-10-23-architecture-design/fitness/metrics-baseline.json`; `scripts/metrics-baseline.json` and
+`.repo-gates.toml` at `793073be`; lane 05 CSV (`2026-10-22-architecture-recovery/05-history/bugfix_hotspots_90d.csv`).
