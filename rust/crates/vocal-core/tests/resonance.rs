@@ -217,6 +217,25 @@ fn rounded_takes_the_even_tenth_at_each_exact_half_way_point() {
     assert_eq!(up.formant_dispersion_hz, Some(1_007.8));
 }
 
+// Each literal is a decimal half-way point that binary cannot hold. Python's round
+// rounds the stored value, which lies just above or below the half-way point; NumPy's
+// np.round scales by a power of ten, lands on the half-way point and takes the even
+// step, the other way.
+#[test]
+fn rounded_rounds_the_stored_value_where_numpy_rounds_the_other_way() {
+    let rounded = estimate_with_medians([
+        511.95,   // 511.94999999999998... -> 511.9 (NumPy 512.0)
+        1_503.35, // 1503.3499999999999... -> 1503.3 (NumPy 1503.4)
+        2_500.05, // 2500.0500000000001... -> 2500.1 (NumPy 2500.0)
+        1_007.15, // 1007.1499999999999... -> 1007.1 (NumPy 1007.2)
+    ])
+    .rounded();
+    assert_eq!(rounded.f1_median_hz, Some(511.9));
+    assert_eq!(rounded.f2_median_hz, Some(1_503.3));
+    assert_eq!(rounded.f3_median_hz, Some(2_500.1));
+    assert_eq!(rounded.formant_dispersion_hz, Some(1_007.1));
+}
+
 #[test]
 fn rounded_keeps_an_unavailable_estimate() {
     assert_eq!(
