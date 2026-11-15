@@ -4,8 +4,10 @@
 //! Port of `BrowserRealtimeSession.accept_pcm` and `accept_pcm_json`
 //! (`src/vocal_analyzer/realtime/browser.py`): decode, analyze, then give each packet the
 //! status `RealtimeStatus(analysis_latency_ms, queue_depth, dropped_packets,
-//! dropped_samples, status_reasons(...))`. The queue values are checked only when a packet
-//! is produced, in the reference's order: `status_reasons` compares the queue depth and
+//! dropped_samples, status_reasons(...))`. The metadata's keys are bound first, as
+//! Python binds keyword arguments; the PCM is decoded and checked next; the timestamp is
+//! then checked where the analyzer's ring buffer first reads it. The queue values are
+//! checked only when a packet is produced, in the reference's order: `status_reasons` compares the queue depth and
 //! the dropped packets with 0, then `RealtimeStatus` requires three integers and then
 //! three non-negative ones.
 //!
@@ -30,26 +32,13 @@ fn fail<T>(message: impl Into<String>) -> Result<T> {
 /// The keyword arguments of `accept_pcm` as the host sent them.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PcmMeta {
-    pub timestamp_s: f64,
+    pub timestamp_s: Json,
     pub queue_depth: Json,
     pub dropped_packets: Json,
     pub dropped_samples: Json,
 }
 
 const ACCEPT_PCM: &str = "BrowserRealtimeSession.accept_pcm()";
-
-/// Python's type name for a value `json.loads` returned.
-fn type_name(value: &Json) -> &'static str {
-    match value {
-        Json::Null => "NoneType",
-        Json::Bool(_) => "bool",
-        Json::Int(_) | Json::BigInt(_) => "int",
-        Json::Float(_) => "float",
-        Json::Str(_) => "str",
-        Json::Array(_) => "list",
-        Json::Object(_) => "dict",
-    }
-}
 
 impl PcmMeta {
     /// `**json.loads(text)` bound to `accept_pcm`'s keyword arguments.
@@ -59,7 +48,7 @@ impl PcmMeta {
             return fail(format!(
                 "vocal_analyzer.realtime.browser.{ACCEPT_PCM} argument after ** must be a \
                  mapping, not {}",
-                type_name(&data)
+                data.type_name()
             ));
         };
         for (key, _) in entries {
@@ -77,17 +66,10 @@ impl PcmMeta {
                 }
             }
         }
-        let timestamp_s = match data.get("timestamp_s") {
-            None => {
-                return fail(format!(
-                    "{ACCEPT_PCM} missing 1 required keyword-only argument: 'timestamp_s'"
-                ));
-            }
-            Some(Json::Bool(value)) => f64::from(u8::from(*value)),
-            Some(Json::Int(value)) => *value as f64,
-            Some(Json::Float(value)) => *value,
-            Some(Json::BigInt(_)) => return fail("timestamp_s is out of range"),
-            Some(other) => return fail(format!("must be real number, not {}", type_name(other))),
+        let Some(timestamp_s) = data.get("timestamp_s").cloned() else {
+            return fail(format!(
+                "{ACCEPT_PCM} missing 1 required keyword-only argument: 'timestamp_s'"
+            ));
         };
         let count = |key: &str| data.get(key).cloned().unwrap_or(Json::Int(0));
         Ok(Self {
@@ -96,6 +78,17 @@ impl PcmMeta {
             dropped_packets: count("dropped_packets"),
             dropped_samples: count("dropped_samples"),
         })
+    }
+}
+
+/// `math.isfinite(timestamp_s)`'s conversion of the timestamp to a float.
+fn timestamp(value: &Json) -> Result<f64> {
+    match value {
+        Json::Bool(value) => Ok(f64::from(u8::from(*value))),
+        Json::Int(value) => Ok(*value as f64),
+        Json::Float(value) => Ok(*value),
+        Json::BigInt(_) => fail("timestamp_s is out of range"),
+        other => fail(format!("must be real number, not {}", other.type_name())),
     }
 }
 
@@ -108,7 +101,7 @@ fn is_positive(value: &Json) -> Result<bool> {
         Json::Float(value) => Ok(*value > 0.0),
         other => fail(format!(
             "'>' not supported between instances of '{}' and 'int'",
-            type_name(other)
+            other.type_name()
         )),
     }
 }
@@ -132,7 +125,8 @@ pub fn accept_pcm(
     let config = analyzer.config();
     let (rate, channels) = (config.sample_rate_hz, config.channel_count as usize);
     let samples = decode_float32_pcm(pcm, channels)?;
-    let mut packets = analyzer.accept_samples(&samples, rate, meta.timestamp_s, clock)?;
+    let timestamp_s = timestamp(&meta.timestamp_s)?;
+    let mut packets = analyzer.accept_samples(&samples, rate, timestamp_s, clock)?;
     for packet in &mut packets {
         let backpressure = is_positive(&meta.queue_depth)?;
         let dropped = is_positive(&meta.dropped_packets)?;

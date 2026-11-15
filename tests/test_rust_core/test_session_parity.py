@@ -5,9 +5,10 @@ compares the outcome: the packets (with both clocks fixed) or the error message.
 reference unpacks ``accept_pcm_json``'s metadata as keyword arguments, so a non-object,
 an unknown, repeated or missing key, a non-numeric timestamp and a non-numeric count
 raise ``TypeError`` there; the binding raises ``ValueError`` with the same message. The
-queue values are checked only when the frame produces a packet, after the analysis, in
-both. One difference is asserted as such: an integer count beyond 64 bits, which the
-reference accepts.
+checks run in the reference's order in both: the metadata's keys as Python binds them,
+then the frame, then the timestamp, and the queue values only when the frame produces a
+packet, after the analysis. One difference is asserted as such: an integer count beyond
+64 bits, which the reference accepts.
 """
 
 from __future__ import annotations
@@ -71,6 +72,16 @@ def _fixed_clock(monkeypatch: pytest.MonkeyPatch) -> None:
         (b"\x00\x00\x00", '{"timestamp_s": 0}'),
         (np.zeros(3, dtype="<f4").tobytes(), '{"timestamp_s": 0}'),
         (np.array([np.nan, 0.0], dtype="<f4").tobytes(), '{"timestamp_s": 0}'),
+        (b"", '{"timestamp_s": null}'),
+        (b"123", '{"timestamp_s": "a"}'),
+        (b"\x00\x00\x00", '{"timestamp_s": [0]}'),
+        (np.array([np.nan, 0.0], dtype="<f4").tobytes(), '{"timestamp_s": null}'),
+        (np.zeros(3, dtype="<f4").tobytes(), '{"timestamp_s": -1}'),
+        (b"", '{"timestamp_s": 0, "queue_depth": "a"}'),
+        (b"", '{"x": 1}'),
+        (b"", "{}"),
+        (b"", "[]"),
+        (HOP, '{"timestamp_s": NaN}'),
     ],
 )
 def test_accept_pcm_json_matches_the_browser_session(pcm: bytes, meta: str) -> None:
