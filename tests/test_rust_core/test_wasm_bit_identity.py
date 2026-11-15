@@ -4,25 +4,42 @@ Both builds use only basic IEEE float64 operations, which every target rounds al
 and the ``libm`` crate's transcendental functions, which are plain Rust; Rust never
 fuses a multiply and an add on its own. The WebAssembly side runs in node through
 ``web/vocal-core/vocal-core.ts``, the loader the browser uses.
+
+The live sessions compare ``accept_pcm_json``'s text, byte for byte, with both latency
+clocks fixed at 0 ms: every live replay stream in mono and the 20 ms ones in stereo, with
+every metric and an exercise (``run_config``) and the queue metadata cycling; each
+configuration of ``test_config_parity.py``'s table, normalized or rejected; and the
+session errors of ``test_session_parity.py``. One session keeps the loader's default
+``performance.now()`` clock. The memory test runs one session for 600 s of a voiced
+signal and requires the linear memory, which grows in 64 KiB pages and never shrinks, to
+stop growing by the 60 s mark.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any, NamedTuple
 
 import numpy as np
 import pytest
+import vocal_analyzer_core
 
+from tests.test_rust_core import test_config_parity, test_session_parity
+from tests.test_rust_core.analyzer_calls import live_streams, run_config
+from tests.test_rust_core.foundation_frames import chunk_timestamps
 from tests.test_rust_core.replay import REPO, ReplayStream, replay_streams, rust_decimate
+from tests.test_rust_core.test_analyzer_edge_parity import _meta, _stereo
 
 pytestmark = pytest.mark.xdist_group("rust-core-wasm")
 
 STREAMS = replay_streams()
 RUNNER = Path(__file__).with_name("wasm_decimate.ts")
+ANALYZER_RUNNER = Path(__file__).with_name("wasm_analyzer.ts")
 WASM = Path(
     os.environ.get(
         "VOCAL_CORE_WASM",
@@ -31,14 +48,19 @@ WASM = Path(
 )
 
 
-@pytest.fixture(scope="module")
-def wasm_outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, np.ndarray]:
+def _node() -> str:
     node = shutil.which("node")
     if node is None or not WASM.is_file():
         missing = "node" if node is None else f"{WASM} (make rust-wasm)"
         if os.environ.get("VOCAL_REQUIRE_RUST_CORE") == "1":
             pytest.fail(f"VOCAL_REQUIRE_RUST_CORE=1, but {missing} is missing.", pytrace=False)
         pytest.skip(f"{missing} is missing")
+    return node
+
+
+@pytest.fixture(scope="module")
+def wasm_outputs(tmp_path_factory: pytest.TempPathFactory) -> dict[str, np.ndarray]:
+    node = _node()
     directory = tmp_path_factory.mktemp("wasm-decimate")
     manifest = []
     for index, stream in enumerate(STREAMS):
@@ -69,3 +91,124 @@ def test_webassembly_decimator_output_is_bit_identical_to_native(
 ) -> None:
     native = np.concatenate(rust_decimate(stream))
     assert wasm_outputs[stream.name].tobytes() == native.astype("<f4").tobytes()
+
+
+class Session(NamedTuple):
+    name: str
+    config: str
+    frames: list[tuple[bytes, str]]
+
+
+def _stream_session(stream: ReplayStream, channel_count: int) -> Session:
+    config = run_config(stream.sample_rate_hz).to_dict() | {"channel_count": channel_count}
+    chunks = zip(stream.chunks(), chunk_timestamps(stream), strict=True)
+    frames = [
+        (_stereo(chunk) if channel_count == 2 else chunk.astype("<f4").tobytes(), _meta(i, t))
+        for i, (chunk, t) in enumerate(chunks)
+    ]
+    return Session(f"{stream.name}-{channel_count}ch", json.dumps(config), frames)
+
+
+def _sessions() -> list[Session]:
+    streams = live_streams()
+    configs = [
+        *test_config_parity.TOP_LEVEL,
+        *test_config_parity.EXERCISES,
+        *test_config_parity.SEQUENCES,
+    ]
+    session_config = json.dumps(test_session_parity.CONFIG)
+    hop = test_session_parity.HOP
+    big_count = json.dumps({"timestamp_s": 0, "queue_depth": 10**23})
+    return [
+        *(_stream_session(stream, 1) for stream in streams),
+        *(_stream_session(s, 2) for s in streams if s.name.endswith("-20ms")),
+        *(Session(f"config-{i}", text, []) for i, text in enumerate(configs)),
+        *(
+            Session(f"pcm-{i}", session_config, [frame])
+            for i, frame in enumerate(test_session_parity.PCM_CASES)
+        ),
+        Session("pcm-big-count", session_config, [(hop, big_count)]),
+        Session(
+            "pcm-no-packet",
+            session_config,
+            [
+                (hop[:8], '{"timestamp_s": 0}'),
+                (hop[8:], '{"timestamp_s": 0.0001, "queue_depth": -1}'),
+            ],
+        ),
+    ]
+
+
+SESSIONS = _sessions()
+
+
+def _run_sessions(directory: Path, sessions: list[Session], *clock: str) -> list[dict[str, Any]]:
+    manifest = []
+    for index, session in enumerate(sessions):
+        pcm_path = directory / f"{index}.pcm"
+        pcm_path.write_bytes(b"".join(pcm for pcm, _ in session.frames))
+        frames = [{"bytes": len(pcm), "meta": meta} for pcm, meta in session.frames]
+        manifest.append({"config": session.config, "pcm": str(pcm_path), "frames": frames})
+    (directory / "sessions.json").write_text(json.dumps(manifest))
+    command = [_node(), str(ANALYZER_RUNNER), "sessions", str(WASM)]
+    paths = [str(directory / "sessions.json"), str(directory / "out.json")]
+    subprocess.run([*command, *paths, *clock], check=True, cwd=REPO, timeout=600)
+    return json.loads((directory / "out.json").read_text())
+
+
+def _native(session: Session) -> dict[str, Any]:
+    """What the binding gives for ``session``, in the runner's form."""
+    try:
+        rust = vocal_analyzer_core.StreamingAnalyzer(session.config, clock=lambda: 0.0)
+    except ValueError as error:
+        return {"config": {"error": str(error)}, "frames": []}
+    frames = []
+    for pcm, meta in session.frames:
+        try:
+            frames.append({"ok": rust.accept_pcm_json(pcm, meta)})
+        except ValueError as error:
+            frames.append({"error": str(error)})
+    config = vocal_analyzer_core.normalize_realtime_config(session.config)
+    return {"config": {"ok": config}, "frames": frames}
+
+
+@pytest.fixture(scope="module")
+def wasm_sessions(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict[str, Any]]:
+    outputs = _run_sessions(tmp_path_factory.mktemp("wasm-sessions"), SESSIONS)
+    return {session.name: output for session, output in zip(SESSIONS, outputs, strict=True)}
+
+
+@pytest.mark.parametrize("session", SESSIONS, ids=[session.name for session in SESSIONS])
+def test_webassembly_session_responses_are_byte_identical_to_native(
+    session: Session, wasm_sessions: dict[str, dict[str, Any]]
+) -> None:
+    assert wasm_sessions[session.name] == _native(session)
+
+
+def test_the_sessions_cover_packets_and_both_outcomes() -> None:
+    outcomes = [_native(session) for session in SESSIONS]
+    configs = {next(iter(output["config"])) for output in outcomes}
+    frames = {next(iter(frame)) for output in outcomes for frame in output["frames"]}
+    assert configs == frames == {"ok", "error"}
+
+
+def test_the_default_clock_gives_a_finite_non_negative_latency(tmp_path: Path) -> None:
+    stream = next(stream for stream in live_streams() if stream.name == "vowel-180-48000-20ms")
+    [output] = _run_sessions(tmp_path, [_stream_session(stream, 1)], "real-clock")
+    packets = [packet for frame in output["frames"] for packet in json.loads(frame["ok"])]
+    assert len(packets) == 50
+    latencies = [packet["status"]["analysis_latency_ms"] for packet in packets]
+    assert all(math.isfinite(latency) and latency >= 0 for latency in latencies)
+    # The fixed clock gives 0.0 everywhere; a packet takes milliseconds in WebAssembly.
+    assert any(latency > 0 for latency in latencies)
+
+
+def test_a_live_session_stops_growing_memory_by_60_seconds(tmp_path: Path) -> None:
+    config_path, report_path = tmp_path / "config.json", tmp_path / "memory.json"
+    config_path.write_text(json.dumps(run_config(48_000).to_dict()))
+    command = [_node(), str(ANALYZER_RUNNER), "memory", str(WASM), str(config_path)]
+    subprocess.run([*command, str(report_path)], check=True, cwd=REPO, timeout=600)
+    report = json.loads(report_path.read_text())
+    print("memory", report)
+    assert report["packets"] == 30_000
+    assert report["after_600_s"] == report["after_300_s"] == report["after_60_s"]
