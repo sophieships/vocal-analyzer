@@ -50,18 +50,22 @@ DURATION_KS = (1, 2, 4, 8)
 
 @dataclass(frozen=True)
 class Metric:
-    """One displayed metric: its result field path, unit and optional semitone view."""
+    """One displayed metric: its result field path, unit and optional log view (semitones,
+    or 100 times the natural log, so a difference reads as a percentage)."""
 
     key: str
     path: str
     unit: str
     semitones: bool = False
+    log_percent: bool = False
 
     def value(self, flat: dict[str, float]) -> float | None:
         value = flat.get(self.path)
-        if value is None or not self.semitones:
+        if value is None or not (self.semitones or self.log_percent):
             return value
-        return 12.0 * math.log2(value) if value > 0 else None
+        if value <= 0:
+            return None
+        return 12.0 * math.log2(value) if self.semitones else 100.0 * math.log(value)
 
 
 _WHOLE = "formants.whole_recording"
@@ -75,6 +79,8 @@ METRICS: tuple[Metric, ...] = (
     Metric("pitch_dynamism_quotient", "pitch.pitch_dynamism_quotient", ""),
     Metric("percentage_voiced", "pitch.percentage_voiced", "fraction"),
     Metric("formant_dispersion", f"{_WHOLE}.formant_dispersion_hz", "Hz"),
+    Metric("formant_dispersion_log", f"{_WHOLE}.formant_dispersion_hz", "log %", log_percent=True),
+    Metric("resonance_scale", "resonance_scale.scale", "log %", log_percent=True),
     Metric("vtl_cm", f"{_WHOLE}.vtl_cm", "cm"),
     *(Metric(f"f{i}_median", f"{_WHOLE}.f{i}_median", "Hz") for i in range(1, 5)),
     Metric("formant_ceiling_hz", f"{_WHOLE}.formant_ceiling_hz", "Hz"),

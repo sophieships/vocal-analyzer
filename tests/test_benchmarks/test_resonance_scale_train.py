@@ -1,8 +1,12 @@
-"""Training the resonance scale templates."""
+"""Training the resonance scale templates, and the held-out runs built from LibriSpeech."""
+
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from benchmarks.resonance_scale.frames import SpeakerFrames
+from benchmarks.resonance_scale.heldout import runs
 from benchmarks.resonance_scale.train import draw_frames, train
 from vocal_analyzer.engine.resonance_scale import HarmonicFrames
 
@@ -56,3 +60,16 @@ def test_drawn_frames_are_capped_per_speaker_and_stay_in_time_order() -> None:
     assert list(drawn.f0_hz[:3]) == sorted(drawn.f0_hz[:3])
     assert list(drawn.f0_hz[3:]) == [200.0, 201.0]
 
+
+def test_held_out_runs_use_only_utterances_with_enough_frames_and_never_repeat_one() -> None:
+    files = tuple(Path(f"u{i}.flac") for i in range(5))
+    file_index = np.repeat(np.arange(5), [150, 50, 120, 200, 100])
+    empty = HarmonicFrames(np.zeros(0), np.zeros((0, 64), np.float32), np.zeros((0, 64), bool))
+    speakers = {"s1": SpeakerFrames(empty, file_index, files)}
+
+    by_k = runs(speakers, (2, 4), seed=0)
+
+    pairs = by_k[2]["s1"]
+    assert len(pairs) == 2
+    assert {f.name for run in pairs for f in run} == {"u0.flac", "u2.flac", "u3.flac", "u4.flac"}
+    assert len(by_k[4]["s1"]) == 1
