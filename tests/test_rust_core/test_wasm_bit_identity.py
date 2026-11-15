@@ -6,12 +6,13 @@ fuses a multiply and an add on its own. The WebAssembly side runs in node throug
 ``web/vocal-core/vocal-core.ts``, the loader the browser uses.
 
 The live sessions compare ``accept_pcm_json``'s text, byte for byte, with both latency
-clocks fixed at 0 ms: every live replay stream in mono and the 20 ms ones in stereo, with
-every metric and an exercise (``run_config``) and the queue metadata cycling; each
-configuration of ``test_config_parity.py``'s table, normalized or rejected; and the
-session errors of ``test_session_parity.py``. Chunks of five packets compare again with a
-clock whose nth reading is n * n ms on both sides, so each packet's latency comes from
-its own two readings. One session keeps the loader's default ``performance.now()`` clock.
+clocks fixed at 0 ms: every live replay stream in mono and in stereo, in 20 ms and
+awkward chunks, with every metric and an exercise (``run_config``) and the queue metadata
+cycling; each configuration of ``test_config_parity.py``'s table, normalized or rejected;
+and the session errors of ``test_session_parity.py``. Chunks of five packets compare
+again with a clock whose nth reading is n * n ms on both sides, so each packet's latency
+comes from its own two readings. One session keeps the loader's default
+``performance.now()`` clock.
 
 A clock that frees or feeds its own session is refused, and the call goes on unharmed. A
 clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
@@ -130,7 +131,7 @@ def _sessions() -> list[Session]:
     big_count = json.dumps({"timestamp_s": 0, "queue_depth": 10**23})
     return [
         *(_stream_session(stream, 1) for stream in streams),
-        *(_stream_session(s, 2) for s in streams if s.name.endswith("-20ms")),
+        *(_stream_session(stream, 2) for stream in streams),
         *(Session(f"config-{i}", text, []) for i, text in enumerate(configs)),
         *(
             Session(f"pcm-{i}", session_config, [frame])
