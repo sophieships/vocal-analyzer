@@ -14,9 +14,15 @@ All exact: parsing is a decision on JSON tokens, the normalized floats are the p
 floats (``float()`` of an integer is the correctly rounded value on both sides), and the
 only arithmetic, ``separation_policy``'s ``2 ** (tol / 1200)``, lies 4.3 Hz or more from
 its threshold in the catalog. An integer too large for a float raises ``OverflowError``
-in the exercise parsers; the binding raises ``ValueError`` with the same message. A
-top-level value that is not an object is outside this table: the reference fails on it
-with whatever error the non-mapping raises first.
+in the exercise parsers; the binding raises ``ValueError`` with the same message.
+
+A top-level value that is not an object fails in the reference on whatever its
+unknown-key check (``sorted(set(data) - keys)`` and ``", ".join``) or its
+``"schema_version" in data`` and ``data["schema_version"]`` raise on that value, mostly
+``TypeError``; the binding raises ``ValueError`` with the same message (``NON_OBJECT``).
+Where that message depends on the set's iteration order (a list whose unknown items are
+not all strings, not all of one type and not all numbers in a total order) the binding
+says "RealtimeConfig must be an object" instead, asserted as a difference.
 """
 
 from __future__ import annotations
@@ -271,10 +277,40 @@ SEQUENCES = [
 ]
 
 
+NON_OBJECT = [
+    "[]",
+    "[1]",
+    "[1, 2.5, true, -0.0, 0]",
+    "[true, 1]",
+    "[null, null]",
+    "[NaN]",
+    "[100000000000000000000000, 1e300, -100000000000000000000000, -1e300]",
+    "[9223372036854775808, 9.223372036854775808e18]",
+    "[-9223372036854775809, -9.223372036854775808e18]",
+    '["sample_rate_hz", "exercise"]',
+    '["schema_version"]',
+    '["schema_version", "zed", "abc", "zed", "exercise"]',
+    '["x", [1], {}]',
+    '[{"schema_version": "realtime-config-v1"}]',
+    '""',
+    '"schema_version"',
+    '"é a\\u0001"',
+    "0",
+    "-1.5",
+    "1e400",
+    "100000000000000000000000",
+    "NaN",
+    "null",
+    "true",
+    "false",
+]
+ORDER_DEPENDENT = ['["x", 1]', "[null, 1]", "[NaN, 1]", '[1, "schema_version", "x"]']
+
+
 def _reference(text: str) -> tuple[str, str]:
     try:
         config = RealtimeConfig.from_dict(json.loads(text))
-    except (ValueError, OverflowError) as error:
+    except (TypeError, ValueError, OverflowError) as error:
         return "error", str(error)
     return "ok", json.dumps(config.to_dict())
 
@@ -286,7 +322,7 @@ def _rust(text: str) -> tuple[str, str]:
         return "error", str(error)
 
 
-@pytest.mark.parametrize("text", [*TOP_LEVEL, *EXERCISES, *SEQUENCES])
+@pytest.mark.parametrize("text", [*TOP_LEVEL, *NON_OBJECT, *EXERCISES, *SEQUENCES])
 def test_config_matches_the_reference(text: str) -> None:
     assert _rust(text) == _reference(text)
 
@@ -295,6 +331,14 @@ def test_the_table_covers_both_outcomes_of_each_part() -> None:
     for cases in (TOP_LEVEL, EXERCISES, SEQUENCES):
         outcomes = {_reference(text)[0] for text in cases}
         assert outcomes == {"ok", "error"}
+
+
+@pytest.mark.parametrize("text", ORDER_DEPENDENT)
+def test_an_order_dependent_failure_is_a_plain_rejection(text: str) -> None:
+    with pytest.raises(TypeError):
+        RealtimeConfig.from_dict(json.loads(text))
+    with pytest.raises(ValueError, match=r"^RealtimeConfig must be an object$"):
+        vocal_analyzer_core.normalize_realtime_config(text)
 
 
 @pytest.mark.parametrize(

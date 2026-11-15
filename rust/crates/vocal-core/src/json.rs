@@ -35,6 +35,19 @@ pub enum Json {
 }
 
 impl Json {
+    /// The name of the Python type `json.loads` returns for this value.
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Self::Null => "NoneType",
+            Self::Bool(_) => "bool",
+            Self::Int(_) | Self::BigInt(_) => "int",
+            Self::Float(_) => "float",
+            Self::Str(_) => "str",
+            Self::Array(_) => "list",
+            Self::Object(_) => "dict",
+        }
+    }
+
     pub fn get(&self, key: &str) -> Option<&Json> {
         match self {
             Self::Object(entries) => entries.iter().find(|(name, _)| name == key).map(|e| &e.1),

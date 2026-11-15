@@ -7,6 +7,8 @@
 //! setting is a Python `float` afterwards, so `-0.0` reads back as `0.0` and an integer
 //! as a float.
 
+use std::cmp::Ordering;
+
 use crate::exercise_config::ExerciseConfig;
 use crate::exercise_scoring::ExerciseMetric;
 use crate::json::{self, Json, WireError, object};
@@ -138,6 +140,134 @@ fn validate_duration(name: &str, value: f64, minimum: f64, maximum: f64) -> Resu
     Ok(value)
 }
 
+/// What `RealtimeConfig.from_dict` raises for a value that is not an object: its
+/// `sorted(set(data) - keys)` and `", ".join(...)`, then `"schema_version" in data` and
+/// `data["schema_version"]`, on that value. A scalar is not iterable; a string is a set
+/// of characters, none of them a key; a list is a set of its items. Where the reference's
+/// message depends on its set's iteration order (unknown items that are not all strings,
+/// all of one type, or all numbers in a total order), the message is "must be an object".
+fn non_object_error(data: &Json) -> String {
+    let requires = format!("{DTO} requires 'schema_version'");
+    let unsupported = |mut keys: Vec<&str>| {
+        keys.sort_unstable();
+        keys.dedup();
+        format!("{DTO} contains unsupported keys: {}", keys.join(", "))
+    };
+    let items = match data {
+        Json::Str(text) if text.is_empty() => return requires,
+        Json::Str(text) => return unsupported(text.matches(|_: char| true).collect()),
+        Json::Array(items) => items,
+        other => return format!("'{}' object is not iterable", other.type_name()),
+    };
+    if let Some(item) = items
+        .iter()
+        .find(|item| matches!(item, Json::Array(_) | Json::Object(_)))
+    {
+        return format!("unhashable type: '{}'", item.type_name());
+    }
+    let unknown: Vec<&Json> = items
+        .iter()
+        .filter(|item| !matches!(item, Json::Str(key) if KEYS.contains(&key.as_str())))
+        .collect();
+    let Some(first) = unknown.first() else {
+        let schema = Json::Str("schema_version".into());
+        return if items.contains(&schema) {
+            "list indices must be integers or slices, not str".into()
+        } else {
+            requires
+        };
+    };
+    let strings: Vec<&str> = unknown
+        .iter()
+        .filter_map(|item| match item {
+            Json::Str(text) => Some(text.as_str()),
+            _ => None,
+        })
+        .collect();
+    if strings.len() == unknown.len() {
+        return unsupported(strings);
+    }
+    let least = if unknown
+        .iter()
+        .all(|item| item.type_name() == first.type_name())
+    {
+        Some(*first)
+    } else {
+        smallest_number(&unknown)
+    };
+    match least {
+        Some(item) => format!(
+            "sequence item 0: expected str instance, {} found",
+            item.type_name()
+        ),
+        None => format!("{DTO} must be an object"),
+    }
+}
+
+/// The first of the least of `items` by Python's `<`, when all are numbers in a total
+/// order (no NaN), as `sorted(set(items))[0]` finds it.
+fn smallest_number<'a>(items: &[&'a Json]) -> Option<&'a Json> {
+    let mut least = *items.first()?;
+    for item in items {
+        if python_cmp(item, least)? == Ordering::Less {
+            least = item;
+        }
+    }
+    Some(least)
+}
+
+/// Python's exact comparison of two numbers `json.loads` returns.
+fn python_cmp(a: &Json, b: &Json) -> Option<Ordering> {
+    match (a, b) {
+        (Json::Bool(a), _) => python_cmp(&Json::Int(i64::from(*a)), b),
+        (_, Json::Bool(b)) => python_cmp(a, &Json::Int(i64::from(*b))),
+        (Json::Int(a), Json::Int(b)) => Some(a.cmp(b)),
+        (Json::Float(a), Json::Float(b)) => a.partial_cmp(b),
+        (Json::Int(a), Json::Float(b)) => int_float_cmp(*a, *b),
+        (Json::Float(_), Json::Int(_) | Json::BigInt(_)) => python_cmp(b, a).map(Ordering::reverse),
+        (Json::BigInt(a), Json::BigInt(b)) => Some(decimal_cmp(a, b)),
+        (Json::BigInt(a), Json::Int(_)) => Some(decimal_cmp(a, "0")),
+        (Json::Int(_), Json::BigInt(b)) => Some(decimal_cmp("0", b)),
+        (Json::BigInt(a), Json::Float(b)) if b.is_nan() => None,
+        (Json::BigInt(_), Json::Float(b)) if b.is_infinite() => Some(if *b > 0.0 {
+            Ordering::Less
+        } else {
+            Ordering::Greater
+        }),
+        // Rounding is monotonic, so a rounded value unequal to `b` orders `a` exactly.
+        (Json::BigInt(a), Json::Float(b)) => match a.parse::<f64>().ok()?.partial_cmp(b)? {
+            Ordering::Equal => Some(decimal_cmp(a, &format!("{b:.0}"))),
+            order => Some(order),
+        },
+        _ => None,
+    }
+}
+
+fn int_float_cmp(a: i64, b: f64) -> Option<Ordering> {
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+    if b.is_nan() {
+        return None;
+    }
+    if b >= LIMIT {
+        return Some(Ordering::Less);
+    }
+    if b < -LIMIT {
+        return Some(Ordering::Greater);
+    }
+    let whole = b.trunc();
+    Some(a.cmp(&(whole as i64)).then(whole.partial_cmp(&b)?))
+}
+
+/// The order of two decimal integers written without leading zeros.
+fn decimal_cmp(a: &str, b: &str) -> Ordering {
+    match (a.strip_prefix('-'), b.strip_prefix('-')) {
+        (Some(a), Some(b)) => decimal_cmp(b, a),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => a.len().cmp(&b.len()).then(a.cmp(b)),
+    }
+}
+
 impl AnalyzerConfig {
     /// `RealtimeConfig.from_dict(json.loads(text))`.
     pub fn from_json(text: &str) -> Result<Self> {
@@ -147,7 +277,7 @@ impl AnalyzerConfig {
     /// `RealtimeConfig.from_dict(data)`.
     pub fn from_wire(data: &Json) -> Result<Self> {
         let Json::Object(entries) = data else {
-            return fail(format!("{DTO} must be an object"));
+            return fail(non_object_error(data));
         };
         let mut unknown: Vec<&str> = entries
             .iter()
