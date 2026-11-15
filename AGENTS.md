@@ -34,6 +34,12 @@ needs fixing.
   behaviour, and never add temporary diagnostic workflows.
 - Moving CI to GitHub-hosted runners is a human-only kill switch:
   `gh variable set CI_RUNNER -R sophieships/vocal-analyzer --body ubuntu-latest`.
+- CI refuses a pull request that loosens a gate (a metric in
+  `scripts/metrics-baseline.json`, a file-size allowance or ceiling, a `.gitattributes`
+  class, the repo-gates pin) unless it carries the `ratchet-loosen` label. The
+  orchestrating session applies the label after reading the diff, never a sub-agent, and
+  the pull request body says what is loosened and why. A label does not rerun CI; push
+  afterwards.
 
 ## Sophie's instance
 
