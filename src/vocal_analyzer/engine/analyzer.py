@@ -323,6 +323,7 @@ def analyze_workspace(
         sample_rate_hz=audio_info.sample_rate,
         transcript_segments=transcript_segments,
         aligned_phone_segments=aligned_phone_segments,
+        source_sound=workspace.original_sound,
     )
     if speaker_similarity_outcome is None:
         speaker_similarity_outcome = resolve_without_native_inference(
