@@ -275,7 +275,7 @@
     "f2_median": "/docs/resonance#formant-medians",
     "f3_median": "/docs/resonance#formant-medians",
     "f4_median": "/docs/resonance#formant-medians",
-    "formant_ceiling_hz": "/docs/resonance#formant-ceiling",
+    "formant_ceiling_hz": "/docs/resonance#formant-search-limit",
     "formant_dispersion": "/docs/resonance#formant-dispersion",
     "hammarberg_index": "/docs/spectral#hammarberg",
     "hnr_db": "/docs/quality#hnr-clarity",
@@ -283,7 +283,7 @@
     "num_voiced_frames": "/docs/pitch#voiced",
     "per_vowel_coverage": "/docs/resonance#per-vowel-coverage",
     "percentage_voiced": "/docs/pitch#voiced",
-    "pitch_dynamism_quotient": "/docs/pitch#dynamism-pdq",
+    "pitch_dynamism_quotient": "/docs/pitch#relative-pitch-variation",
     "pitch_expressiveness": "/docs/pitch#expressiveness",
     "pitch_range": "/docs/pitch#pitch-range",
     "sample_rate": "/docs/recording#accepted-files",
@@ -295,7 +295,7 @@
     "speaker_similarity": "/docs/speaker-similarity",
     "spectral_slope": "/docs/spectral#spectral-slope",
     "voice_quality": "/docs/quality#voice-quality-h1",
-    "voice_quality_perception": "/docs/quality#pvqd-perception",
+    "voice_quality_perception": "/docs/quality#voice-quality-estimated",
     "vtl_cm": "/docs/resonance#vocal-tract-length"
   },
   "evidence": {

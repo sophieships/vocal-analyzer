@@ -116,8 +116,8 @@ Tell the person who shared the app with you, and include:
 | **Sample rate is below 16 kHz** | `sample_rate_below_16khz` |
 | **Recording appears clipped** | `clipping_detected` |
 | **High pitch makes formant tracking less accurate** | `high_f0_burg_instability` |
-| **PVQD perception — model trained on other measurement methods** | `incompatible_model` |
-| **PVQD perception — low signal quality** | `low_signal_quality` |
-| **PVQD perception — insufficient features** | `insufficient_features` |
+| **Voice quality, estimated — model trained on other measurement methods** | `incompatible_model` |
+| **Voice quality, estimated — low signal quality** | `low_signal_quality` |
+| **Voice quality, estimated — insufficient features** | `insufficient_features` |
 | **Speaker similarity — speaker model not installed** | `model_not_installed` |
 | **Analysis stalled after 30 minutes …** | `job_not_complete` |

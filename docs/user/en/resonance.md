@@ -28,7 +28,7 @@ The same number converted to centimetres: the speed of sound divided by twice th
 
 **F1 median**, **F2 median**, **F3 median** and **F4 median** are the middle values of each formant over the voiced moments. F1 changes most with how open your mouth is, F2 with how far forward your tongue is, and both change from vowel to vowel. F3 and F4 are the least stable, especially at a high pitch. An F1, F2 or F3 that couldn't be tracked at all shows **0 Hz**.
 
-### Formant ceiling
+### Formant search limit
 
 The highest formant frequency the tracker looked for in this recording. It is a setting the app chose for you, not a measurement of your voice.
 
