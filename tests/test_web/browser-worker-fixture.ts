@@ -45,7 +45,10 @@ export function setup() {
   return { runtime, workers };
 }
 
-/** acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. */
+/**
+ * acoustic.worker.ts bundled with a runtime module that hands it `globalThis.testPython`. The
+ * live core's module URL is left empty: these tests send no live request.
+ */
 export async function bundledWorker(): Promise<string> {
   const { build } = await import('esbuild');
   const bundled = await build({
@@ -53,6 +56,8 @@ export async function bundledWorker(): Promise<string> {
     format: 'iife', logLevel: 'silent', plugins: [{
       name: 'runtime-test', setup(builder) {
         builder.onResolve({ filter: /^\.\/runtime$/ }, () => ({ path: 'runtime', namespace: 'test' }));
+        builder.onResolve({ filter: /\.wasm\?url$/ }, () => ({ path: 'module-url', namespace: 'module-url' }));
+        builder.onLoad({ filter: /.*/, namespace: 'module-url' }, () => ({ contents: 'export default "";' }));
         builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const getRuntime = async () => globalThis.testPython;\nexport const loadedApplicationSha256 = () => "a".repeat(64);' }));
       },
     }],

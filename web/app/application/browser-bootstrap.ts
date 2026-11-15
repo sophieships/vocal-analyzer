@@ -163,8 +163,7 @@ export async function openBrowserContext(finalize: (file: File, settings: Analys
     },
     live: createBrowserLiveRuntime({ runtime: { reserveLive },
       get manifestUrl() { return runtimeIdentity().manifestUrl; },
-      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes,
-      onPackageFailure: runtimeRejected }),
+      get expectedApplicationSha256() { return runtimeIdentity().expectedApplicationSha256; }, finalize, takes }),
     ...speakerAnalysisHooks(speaker, history),
     capabilities: async () => {
       const capability = await speaker.capability();

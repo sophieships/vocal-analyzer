@@ -81,7 +81,6 @@ const fakePyodide = (voiced, exercises, analysis) => `export async function load
       if (code.includes('gc.collect()')) return undefined;
       throw new Error('The fixture runtime cannot run this Python');
     },
-    toPy: () => ({ destroy() {} }),
     _module: { HEAP8: new Int8Array(64 * 1024) },
   };
 }

@@ -18,8 +18,11 @@ that has the same identity but other contents. Application session/audio storage
 independent.
 
 Acquire a `PackageLease` for each operation that reads the package (an analysis, a
-practice projection, a live capture, a speaker inference) and release it when the
-operation ends; a worker keeps the runtime it has already loaded. Shared Web Locks
+practice projection, a speaker inference) and release it when the operation ends; a worker
+keeps the runtime it has already loaded. A live capture reads no package (its analyzer is
+the WebAssembly module of the application shell), but it still holds a lease from start to
+release, because the bootstrap reserves the acoustic worker through the runtime lease and
+the take ends in an analysis on that worker. Shared Web Locks
 allow reads across tabs and prevent removal while an operation uses the version.
 When the application first uses its release's runtime, `removeUnusedRuntimes` removes
 every other runtime that no lease or running download holds, including failed downloads. Install a newer package alongside the previous

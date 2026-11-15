@@ -30,10 +30,17 @@ worker port to the typed live/inference protocol adapter. `release(true)` return
 idle worker to the scheduler for the next operation; `release()` terminates it. Either
 resumes queued work. Callers must release a lease in `finally`.
 
-A live session is a Python `BrowserRealtimeSession` that the worker reaches through
-one PyProxy, its bound `accept_pcm_json`, called once per packet. `close` destroys the
-proxy, and so does any failed packet, because the capture abandons its preview after
-an error. When a take ends (Stop, Discard or a recording limit), the capture sends
+A live session runs in the WebAssembly core (`rust/crates/vocal-core-wasm`, loaded through
+`web/vocal-core/vocal-core.ts`), not in Pyodide: a live start loads no Python runtime, and
+the `start` request's `manifestUrl` and `expectedApplicationSha256` go unused by the live
+handler. The worker loads the core once (`live-core.ts`) and reuses it for every take; each
+take is one session, created from the request's configuration, whose normalized
+configuration the worker echoes in `started` and whose `acceptPcmJson` answers each feed.
+A configuration or frame the core rejects answers `ENGINE_ERROR` with the Python
+reference's `ValueError` message. `close` frees the session, and so does any failed packet,
+because the capture abandons its preview after an error. A trap (a Rust panic) also drops the
+loaded core, so the next start instantiates the module again. When a take ends (Stop, Discard
+or a recording limit), the capture sends
 `close`, waits for `closed` and releases the worker for reuse, so the take's analysis
 and the next take run without a new worker boot. A cancel before `started`, a worker
 crash, an error response, an unreadable message, or a `close` that is not answered
@@ -52,6 +59,22 @@ Run lifecycle tests with:
 node_modules/.bin/tsx --test tests/test_web/browser-worker.test.ts
 make web-typecheck web-build
 ```
+
+## The WebAssembly module
+
+The release ships the module committed at `web/vocal-core/vocal_core_wasm.wasm`, so
+`make web-build` needs no Rust toolchain. Vite emits it as a hashed file of the application
+shell (`assets/vocal_core_wasm-<hash>.wasm`), which `shell-manifest.json` lists and the
+package service worker verifies and caches with the rest of the shell. The worker fetches
+it, checks its size and SHA-256 against `web/vocal-core/module-pin.ts`, which is compiled
+into the worker, and compiles it; a mismatch answers `ENGINE_ERROR` with
+`Package integrity check failed: vocal_core_wasm.wasm`.
+
+After a change under `rust/` that changes the module, run `make rust-wasm-pin` and commit the
+module and the pin. CI job "Rust core" runs `make rust-wasm-check`, which rebuilds the module
+and fails unless the committed module and pin are that build. The build is reproducible
+across checkout, target and Cargo home directories: workspace paths are relative, the
+standard library's are `/rustc/<commit>/`, and the Makefile remaps `CARGO_HOME` to `/cargo`.
 
 ## Browser verification
 
