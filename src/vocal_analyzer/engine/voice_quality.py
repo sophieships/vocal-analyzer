@@ -87,7 +87,8 @@ _CPPS_STEP_SAMPLES: Final[int] = round(_CPPS_TIME_STEP * _CPPS_SAMPLING_FREQUENC
 # The cepstrogram is a 513-quefrency by 500-frames-per-second matrix of
 # doubles (about 4 MB per second of audio), and Praat's "Get CPPS" holds
 # three of them. Recordings longer than one chunk are analysed a chunk of
-# frames at a time, so memory stays bounded however long the recording is.
+# frames at a time, so cepstrogram memory stays bounded however long the
+# recording is (the resample and the per-frame values still grow with it).
 # Each chunk carries enough extra frames on both sides that the 10 ms time
 # smoothing (five frames, reaching four frames out) never sees a chunk edge.
 _CPPS_CHUNK_FRAMES: Final[int] = 5000
@@ -138,7 +139,15 @@ def extract_cpps(
             exc_info=True,
         )
         return None
+    return _stored_cpps_db(frame_values)
 
+
+def _stored_cpps_db(frame_values: np.ndarray) -> float | None:
+    """Return the CPPS that ``extract_cpps`` stores for these per-frame values.
+
+    The mean over frames, rounded to 0.01 dB, or ``None`` when a frame is
+    undefined or the mean is not a positive number (silence, for example).
+    """
     if np.isnan(frame_values).any():
         logger.debug("CPPS has undefined frames; returning None.")
         return None
@@ -165,6 +174,24 @@ def _cpps_frame_grid(sound: parselmouth.Sound) -> tuple[int, float]:
     midpoint = sound.x1 - 0.5 * sound.dx + 0.5 * duration
     first_time = midpoint - 0.5 * (frame_count * _CPPS_TIME_STEP) + 0.5 * _CPPS_TIME_STEP
     return frame_count, first_time
+
+
+def _cpps_first_window(
+    sound: parselmouth.Sound, resampled: parselmouth.Sound, first_time: float
+) -> tuple[int, bool]:
+    """Return where the first CPPS window starts in the 10 kHz resample, and whether it ties.
+
+    The first value is the 1-based index of the window's first sample. The
+    second is true when the window start falls halfway between two samples,
+    where Praat's choice is floating-point rounding and the chunks take the
+    later sample. The window is Praat's: shortened to the recording when the
+    recording is shorter than it.
+    """
+    window = min(_CPPS_WINDOW_DURATION, sound.dx * sound.n_samples)
+    position = (first_time - 0.5 * window - resampled.x1) / resampled.dx + 1.0
+    # The tolerance treats rounding noise around a half sample as a tie.
+    window_ties = abs(position - floor(position) - 0.5) < 1e-6
+    return floor(position + 0.5 + 1e-6), window_ties
 
 
 def _cpps_frame_values(cepstrogram: parselmouth.Data) -> np.ndarray:
@@ -212,15 +239,15 @@ def _chunked_cpps_frame_values(
     Praat's whole-recording choice between them is decided per frame by
     floating-point rounding, which differs between Praat builds. Here the tie
     always goes to the later sample, the direction of Praat's own rounding
-    rule, so the mean can differ slightly from Praat's on those recordings
+    rule, so the mean can differ from Praat's on those recordings
     (``docs/design/measurement-methods.md``, "Chunked CPPS").
     """
+    if sound.dx * sound.n_samples < _CPPS_WINDOW_DURATION:
+        # Praat shortens the window to the recording; chunks assume the full one.
+        raise ValueError("chunked CPPS needs a recording at least one window long")
     resampled = sound.resample(_CPPS_SAMPLING_FREQUENCY_HZ, 50)
     samples = resampled.values[0]
-    # 1-based position of the first window's first sample in the resample;
-    # the tolerance treats rounding noise around a half sample as a tie.
-    position = (first_time - 0.5 * _CPPS_WINDOW_DURATION - resampled.x1) / resampled.dx + 1.0
-    first_window_start = floor(position + 0.5 + 1e-6)
+    first_window_start, _ = _cpps_first_window(sound, resampled, first_time)
 
     values = np.empty(frame_count)
     for first in range(0, frame_count, chunk_frames):

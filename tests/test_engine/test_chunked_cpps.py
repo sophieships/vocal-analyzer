@@ -169,3 +169,51 @@ def test_extract_cpps_reports_praats_value_for_audio_shorter_than_the_window() -
     sound = _voiced_signal(16_000, 800)
 
     assert extract_cpps(sound) == round(_praat_get_cpps(sound), 2)
+
+
+@pytest.mark.parametrize(
+    ("n_samples", "window_ties"),
+    [
+        # 10 kHz, so the resample is the sound itself. One frame centred on the
+        # recording: a 1,000-sample recording's 100 ms window starts at its
+        # first sample's left edge, half a sample before that sample's centre.
+        (1000, True),
+        (1001, False),
+        # Praat shortens the window to a 50.1 ms recording, whose one window
+        # also starts at the left edge.
+        (501, True),
+        (33_000, True),
+        (33_001, False),
+    ],
+)
+def test_cpps_first_window_reports_ties_where_the_window_starts_between_samples(
+    n_samples: int, window_ties: bool
+) -> None:
+    sound = parselmouth.Sound(np.zeros(n_samples), sampling_frequency=10_000)
+    resampled = sound.resample(10_000, 50)
+    _, first_time = voice_quality._cpps_frame_grid(sound)
+
+    assert voice_quality._cpps_first_window(sound, resampled, first_time)[1] is window_ties
+
+
+def test_chunked_cpps_takes_the_later_sample_on_window_ties() -> None:
+    """At 10 kHz a tie recording with one more sample at the end moves every window
+    half a sample later, onto the later sample; one more at the start moves them
+    onto the earlier one. Praat analyses both without ties."""
+    sound = _voiced_signal(10_000, 33_000)
+    samples = sound.values[0]
+    later = _praat_frame_values(parselmouth.Sound(np.append(samples, 0.0), 10_000))
+    earlier = _praat_frame_values(parselmouth.Sound(np.insert(samples, 0, 0.0), 10_000))
+    assert np.abs(later - earlier).max() > 0.1
+
+    chunked = _chunked_frame_values(sound)
+
+    assert np.abs(chunked - later).max() < 1e-9
+
+
+def test_chunked_cpps_refuses_a_recording_shorter_than_the_window() -> None:
+    sound = _voiced_signal(16_000, 800)
+    frame_count, first_time = voice_quality._cpps_frame_grid(sound)
+
+    with pytest.raises(ValueError, match="window"):
+        voice_quality._chunked_cpps_frame_values(sound, frame_count, first_time, 300)
