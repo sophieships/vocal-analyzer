@@ -166,20 +166,53 @@ fn radix2(data: &mut [Complex], sign: f64) {
                 .collect()
         },
     );
+    // Two stages at a time: within each block of `2 * size` points, the butterflies of the
+    // stage of `size` points and then those of the next stage, on the same four points
+    // `j`, `j + half`, `j + size` and `j + size + half`. Each butterfly takes the inputs and
+    // the twiddle it takes in stage order, so the result is the same to the bit.
     let mut size = 2;
-    while size <= n {
+    while 2 * size <= n {
         let half = size / 2;
         let stride = n / size;
-        for start in (0..n).step_by(size) {
-            for offset in 0..half {
-                let twisted = twiddles[offset * stride] * data[start + offset + half];
-                let value = data[start + offset];
-                data[start + offset] = value + twisted;
-                data[start + offset + half] = value - twisted;
+        for block in data.chunks_exact_mut(2 * size) {
+            let (first, second) = block.split_at_mut(size);
+            let (a, b) = first.split_at_mut(half);
+            let (c, d) = second.split_at_mut(half);
+            for (j, (((a, b), c), d)) in a
+                .iter_mut()
+                .zip(b.iter_mut())
+                .zip(c.iter_mut())
+                .zip(d.iter_mut())
+                .enumerate()
+            {
+                let twiddle = twiddles[j * stride];
+                butterfly(a, b, twiddle);
+                butterfly(c, d, twiddle);
+                butterfly(a, c, twiddles[j * stride / 2]);
+                butterfly(b, d, twiddles[(j + half) * stride / 2]);
             }
         }
-        size *= 2;
+        size *= 4;
     }
+    // An odd number of stages leaves the last one, of all `n` points.
+    if size <= n {
+        let half = size / 2;
+        for block in data.chunks_exact_mut(size) {
+            let (low, high) = block.split_at_mut(half);
+            for ((low, high), twiddle) in low.iter_mut().zip(high.iter_mut()).zip(twiddles.iter()) {
+                butterfly(low, high, *twiddle);
+            }
+        }
+    }
+}
+
+/// `(low, high) = (low + twiddle * high, low - twiddle * high)`.
+#[inline(always)]
+fn butterfly(low: &mut Complex, high: &mut Complex, twiddle: Complex) {
+    let twisted = twiddle * *high;
+    let value = *low;
+    *low = value + twisted;
+    *high = value - twisted;
 }
 
 /// Bluestein's algorithm: with `w_k = exp(sign * pi i k^2 / n)`, `X_k = w_k * sum_j
