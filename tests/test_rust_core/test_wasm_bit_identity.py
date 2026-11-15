@@ -16,7 +16,9 @@ comes from its own two readings. One session keeps the loader's default
 
 A clock that frees or feeds its own session is refused, and the call goes on unharmed. A
 clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
-NaN reading fails the call with the native binding's message. The memory test runs one
+NaN reading fails the call with the native binding's message. A reading that throws counts
+as 0 ms on both sides, so a voiced call of five packets whose start or end reading throws
+stops at the same packet, and the calls after it give the same bytes. The memory test runs one
 session for 300 s of a voiced signal and requires the linear memory, which grows in 64
 KiB pages and never shrinks, and the module's live heap allocations, counted by its
 allocator, to be the same at 60 s and 300 s. A session created and freed 100 times leaves
@@ -107,6 +109,8 @@ class Session(NamedTuple):
     name: str
     config: str
     frames: list[tuple[bytes, str]]
+    # Per frame, the readings of its call that throw under the "failing" clock.
+    throws: tuple[tuple[int, ...], ...] = ()
 
 
 def _stream_session(stream: ReplayStream, channel_count: int) -> Session:
@@ -167,7 +171,12 @@ def _run_sessions(
     for index, session in enumerate(sessions):
         pcm_path = directory / f"{index}.pcm"
         pcm_path.write_bytes(b"".join(pcm for pcm, _ in session.frames))
-        frames = [{"bytes": len(pcm), "meta": meta} for pcm, meta in session.frames]
+        frames = [
+            {"bytes": len(pcm), "meta": meta, "throws": list(throws)}
+            for (pcm, meta), throws in itertools.zip_longest(
+                session.frames, session.throws, fillvalue=()
+            )
+        ]
         manifest.append({"config": session.config, "pcm": str(pcm_path), "frames": frames})
     return _run("sessions", directory, json.dumps({"clock": clock, "sessions": manifest}))
 
@@ -250,6 +259,69 @@ def test_each_packet_of_a_call_reads_its_own_clock_pair(tmp_path: Path) -> None:
     first = [json.loads(frame["ok"]) for frame in outputs[0]["frames"][:2]]
     latencies = [packet["status"]["analysis_latency_ms"] for call in first for packet in call]
     assert latencies == [1.0, 5.0, 9.0, 13.0, 17.0, 21.0, 25.0, 29.0, 33.0, 37.0]
+
+
+def _native_failing(session: Session) -> dict[str, Any]:
+    """The runner's "failing" clock on the binding: reading n is 100 + n ms, except the
+    readings of each call that its frame lists, which raise ``RuntimeError("clock-<k>")``."""
+    readings = itertools.count()
+    call: dict[str, Any] = {}
+
+    def clock() -> float:
+        n, k = next(readings), call["reads"]
+        call["reads"] += 1
+        if k in call["throws"]:
+            raise RuntimeError(f"clock-{k}")
+        return 100.0 + n
+
+    rust = vocal_analyzer_core.StreamingAnalyzer(session.config, clock=clock)
+    frames = []
+    for (pcm, meta), throws in itertools.zip_longest(session.frames, session.throws, fillvalue=()):
+        call.update(reads=0, throws=throws)
+        try:
+            result = {"ok": rust.accept_pcm_json(pcm, meta)}
+        except (RuntimeError, ValueError) as error:
+            result = {"error": str(error)}
+        frames.append(result | {"reads": call["reads"]})
+    config = vocal_analyzer_core.normalize_realtime_config(session.config)
+    return {"config": {"ok": config}, "frames": frames}
+
+
+def _failing_end_reading_sessions() -> list[Session]:
+    """A voiced chirp with every metric: 50 calls of one packet, a call of five packets whose
+    clock throws at reading 0, 1, 3 or 9 of that call, then ten calls of one packet."""
+    rate = 48_000
+    t = np.arange(65 * 960) / rate
+    signal = (0.3 * np.sin(2 * np.pi * (180 * t + 15 * t * t))).astype("<f4")
+    starts = [*range(0, 50 * 960, 960), 50 * 960, *range(55 * 960, 65 * 960, 960)]
+    sizes = [*[960] * 50, 5 * 960, *[960] * 10]
+    frames = [
+        (signal[start : start + size].tobytes(), json.dumps({"timestamp_s": start / rate}))
+        for start, size in zip(starts, sizes, strict=True)
+    ]
+    config = json.dumps(run_config(rate).to_dict())
+    return [
+        Session(f"throw-{reading}", config, frames, ((),) * 50 + ((reading,),))
+        for reading in (0, 1, 3, 9)
+    ]
+
+
+def test_a_failed_clock_reading_stops_the_call_where_native_stops_it(tmp_path: Path) -> None:
+    sessions = _failing_end_reading_sessions()
+    outputs = _run_sessions(tmp_path, sessions, "failing")
+    for session, output in zip(sessions, outputs, strict=True):
+        assert output == _native_failing(session), session.name
+    # A failed reading counts as 0 ms. Packet k reads 2k and 2k + 1, so a failed end reading
+    # makes that packet's latency negative, which ends the call; a failed start does not.
+    assert [output["frames"][50] for output in outputs] == [
+        {"error": "clock-0", "reads": 10},
+        {"error": "clock-1", "reads": 2},
+        {"error": "clock-3", "reads": 4},
+        {"error": "clock-9", "reads": 10},
+    ]
+    following = [json.loads(frame["ok"]) for frame in outputs[1]["frames"][51:]]
+    assert [call[0]["packet_index"] for call in following] == list(range(55, 65))
+    assert all(call[0]["frame"]["voiced"] for call in following)
 
 
 NO_METRICS = json.dumps(

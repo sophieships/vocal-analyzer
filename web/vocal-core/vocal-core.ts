@@ -10,8 +10,10 @@
  * It imports one function, `vocal_core.now_ms()`: a monotonic clock in milliseconds that
  * the live analyzer reads for each packet's `analysis_latency_ms`. An exception thrown
  * across WebAssembly frames skips Rust's cleanup and corrupts the module, so the loader
- * catches the clock's exception, hands Rust NaN, lets the call finish and then rethrows
- * it, as the native binding does with a failing `clock`. The clock runs inside a session's
+ * catches the clock's exception, hands Rust 0 ms for that reading, lets the call finish and
+ * then rethrows the call's first such exception, as the native binding does with a failing
+ * `clock`. A failed end reading thus gives its packet a negative latency, which ends the
+ * call there on both hosts. The clock runs inside a session's
  * call, so the session refuses `free` and another `acceptPcmJson` until that call returns.
  */
 
@@ -115,7 +117,7 @@ export async function loadVocalCore(
       return nowMs();
     } catch (error) {
       clock.thrown ??= { error };
-      return Number.NaN;
+      return 0;
     }
   };
   const instance = await WebAssembly.instantiate(module, { vocal_core: { now_ms } });

@@ -7,8 +7,10 @@
 // file of PCM frames concatenated and each frame's byte length and metadata JSON. The
 // output gives, per session, its normalized configuration or creation error and each
 // frame's packets JSON or error, as {"ok": text} or {"error": message}. The clock is
-// "fixed" (0 ms), "real" (the loader's default performance.now()) or "squares" (the nth
-// reading of a session is n * n ms).
+// "fixed" (0 ms), "real" (the loader's default performance.now()), "squares" (the nth
+// reading of a session is n * n ms) or "failing" (the nth reading of a session is 100 + n
+// ms, a frame's "throws" lists the readings of its call that throw Error("clock-<k>")
+// instead, k counted from 0 in that call, and each frame's outcome adds its "reads").
 //
 // The other modes take a configuration JSON as input:
 // memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
@@ -24,7 +26,7 @@ import { loadVocalCore, type LiveSession, type VocalCore } from '../../web/vocal
 interface Session {
   config: string;
   pcm: string;
-  frames: { bytes: number; meta: string }[];
+  frames: { bytes: number; meta: string; throws?: number[] }[];
 }
 
 type Outcome = { ok: string } | { error: string };
@@ -40,14 +42,27 @@ function outcome(call: () => string): Outcome {
 /** A clock the runner can script: `next` gives each reading. */
 const clock = { next: (): number => 0 };
 
-function runSessions(core: VocalCore, sessions: Session[], squares: boolean): unknown[] {
+function runSessions(core: VocalCore, sessions: Session[], kind: string): unknown[] {
   return sessions.map((entry) => {
     let reads = 0;
-    if (squares) {
+    let callReads = 0;
+    let throws: number[] = [];
+    if (kind === 'squares') {
       clock.next = () => {
         const n = reads;
         reads += 1;
         return n * n;
+      };
+    }
+    if (kind === 'failing') {
+      clock.next = () => {
+        const [n, k] = [reads, callReads];
+        reads += 1;
+        callReads += 1;
+        if (throws.includes(k)) {
+          throw new Error(`clock-${k}`);
+        }
+        return 100 + n;
       };
     }
     let session: LiveSession;
@@ -58,10 +73,13 @@ function runSessions(core: VocalCore, sessions: Session[], squares: boolean): un
     }
     const pcm = new Uint8Array(readFileSync(entry.pcm));
     let start = 0;
-    const frames = entry.frames.map(({ bytes, meta }) => {
+    const frames = entry.frames.map(({ bytes, meta, throws: failing = [] }) => {
       const frame = pcm.subarray(start, start + bytes);
       start += bytes;
-      return outcome(() => session.acceptPcmJson(frame, meta));
+      callReads = 0;
+      throws = failing;
+      const result = outcome(() => session.acceptPcmJson(frame, meta));
+      return kind === 'failing' ? { ...result, reads: callReads } : result;
     });
     session.free();
     return { config: { ok: session.config }, frames };
@@ -216,7 +234,7 @@ const sessions = mode === 'sessions' ? (JSON.parse(input) as { clock: string; se
 const options = sessions?.clock === 'real' ? {} : { nowMs: () => clock.next() };
 const core = await loadVocalCore(new WebAssembly.Module(wasm), options);
 const runs: Record<string, () => unknown> = {
-  sessions: () => runSessions(core, sessions!.sessions, sessions!.clock === 'squares'),
+  sessions: () => runSessions(core, sessions!.sessions, sessions!.clock),
   memory: () => runMemory(core, wasm.length, input),
   cycles: () => runCycles(core, input),
   'clock-errors': () => runClockErrors(core, input),
