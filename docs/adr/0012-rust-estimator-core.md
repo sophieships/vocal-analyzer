@@ -48,8 +48,12 @@ the question this ADR answers is where the rules live and what judges a port.
    target rounds alike; Rust never contracts a multiply and an add into a fused operation, and
    transcendental functions come from the `libm` crate built without default features, which is
    plain Rust on every target. The core carries its own FFT and polynomial-root solver instead of
-   platform libraries. Native and WebAssembly builds are bit-identical, and a test judges that on
-   the replay set (`tests/test_rust_core/test_wasm_bit_identity.py`). SIMD and multithreading,
+   platform libraries. Native and WebAssembly builds are bit-identical. A test judges that on the
+   replay set (`tests/test_rust_core/test_wasm_bit_identity.py`): for the decimator from stage 1,
+   and for every packet field once #1470 ports the analyzer and its WebAssembly entry point. Until
+   then the estimators ported in between have no WebAssembly test, and a Clippy rule
+   (`rust/clippy.toml`) refuses the standard library's math methods, which call the platform's
+   library, everywhere in the workspace. SIMD and multithreading,
    which would change summation orders, stay out until a later ADR revisits this point.
 4. **The parity gate for the live path (extends ADR 0007).** The replay set is synthetic and
    recorded streams at 48 kHz and 44.1 kHz, cast to float32 as the capture worklet sends them,
@@ -58,8 +62,8 @@ the question this ADR answers is where the rules live and what judges a port.
    tolerance per field stated and justified in the test. Decisions on a strict threshold (pole
    verdicts, voicing, confidence labels) agree exactly except at documented ties, and the PR reports
    the tie count. The comparison and the bit-identity test run in CI job "Rust core" for every PR that
-   touches the core, its hosts, the Python reference or the replay signals (`scripts/ci_changes.py`,
-   `RUST_CORE_PATHS`). After #1472 the reference is the committed fixture.
+   touches the core, its hosts, the Python reference, the replay signals or the files that configure
+   the job (`scripts/ci_changes.py`, `RUST_CORE_PATHS`). After #1472 the reference is the committed fixture.
 5. **Estimator identity.** The port keeps estimator IDs (`live_lpc_f1_f3_v1`,
    `src/vocal_analyzer/realtime/resonance.py:42`) and method versions as long as the tolerances hold. A module that
    cannot meet them stops the port for Sophie's decision; it is not renamed or re-versioned to fit.
