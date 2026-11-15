@@ -38,8 +38,8 @@ const chosenBand = (ctx: StepContext): Range | null => chosenProfile(ctx)?.targe
 
 export function chooseStep(ctx: StepContext): Step {
   return { heading: 'Choose a starting point', body: [
-    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practise toward. Each reference describes voices '
-      + 'listeners tend to hear that way, not you, and you can change it any time.' }),
+    el('p', { class: 'va-body', text: 'A profile sets your bands, the ranges you practise toward. A reference profile uses ranges '
+      + 'from published voice research. It describes those ranges, not you, and you can change it any time.' }),
     el('div', { class: 'va-card va-first-run__choices', children: [radioGroup({
       label: 'Starting point', rows: true, value: ctx.choice, onChange: ctx.choose, options: ctx.profiles.map(profileOption),
     })] }),
