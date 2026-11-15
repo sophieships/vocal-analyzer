@@ -64,7 +64,7 @@ warm-whisper: ## Pre-download faster-whisper weights into the Docker cache volum
 
 .PHONY: sync
 sync: ## Install all extras and test dependencies (web, transcribe, neural, docs) and build the Rust binding
-	uv sync --extra web --extra transcribe --extra neural --group docs --group anchors
+	uv sync --extra web --extra transcribe --extra neural --group docs
 
 .PHONY: dev-serve
 dev-serve: web-build ## Run the web UI locally (needs `make sync` first)

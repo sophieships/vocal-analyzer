@@ -62,9 +62,10 @@ baselines stay local under `benchmarks/private_local/baselines/<baseline-name>/`
   synthetic KlattGrid formants and synthetic voice-quality seeded-noise checks (see
   [Gold-standard comparison](#gold-standard-comparison)).
 - `klattwerk-anchors`: 96 exact-target synthetic cascade vowels from klattwerk 0.2.1 (MIT), pinned
-  by Git commit in the dev-only `anchors` group; `make sync` installs it with access to the private
-  source repository. Rows cross eight F0 values, three tracts and /u/, /ɔ/ (`o`), /ɑ/ (`a`) and
-  /i/; the six-row smoke subset is /u/ at 120 and 300 Hz across the three tracts. `safe_domain`
+  by Git commit in the dev-only `anchors` group, which `make sync` leaves out; with read access to
+  the private source repository, `uv sync --inexact --group anchors` adds it after `make sync`.
+  Rows cross eight F0 values, three tracts and /u/, /ɔ/ (`o`), /ɑ/ (`a`) and /i/;
+  the six-row smoke subset is /u/ at 120 and 300 Hz across the three tracts. `safe_domain`
   rows have F1 ≥ max(250 Hz, 2.5 × F0); the rest are `stress`. Proposed F1/F2/F3 criteria are
   80/120/150 Hz; stress deviations and relations warn, and F4 is diagnostic only. Provenance
   sidecars keep source specifications, version, spec hash and WAV hash. Run with
