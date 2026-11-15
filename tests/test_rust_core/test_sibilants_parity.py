@@ -46,8 +46,11 @@ tie is a frame whose verdict a tied threshold can flip; it excludes that frame a
 metrics call whose window holds it. A segment tie excludes its window's segment list and
 metrics. The published moments are ``round(x, 1)`` (centre, spread) and ``round(x, 3)``
 (skewness, kurtosis) of the median of segment medians, which moves by at most the largest
-bound in the window; the unrounded Rust value is held to that bound, and within it of a
-rounding boundary the published values may differ by one step.
+bound in the window. Rust's values before rounding (the accumulator's
+``metrics_unrounded``, which ``metrics`` rounds in one place) are held to that bound and,
+away from rounding ties, round to the reference's published values; within the bound of
+a rounding boundary the published values may differ by one step. The unrounded total
+duration equals the reference's.
 
 Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voiced, so
 1,567 decided):
@@ -201,18 +204,27 @@ def test_metrics_match_outside_ties() -> None:
         context = (call.stream, expected)
         for name in ("confidence", "reasons", "segment_count", "total_duration_s"):
             assert getattr(actual, name) == getattr(expected, name), (name, *context)
+        rust_unrounded = call.actual_unrounded
+        for name in ("confidence", "reasons", "segment_count"):
+            assert getattr(rust_unrounded, name) == getattr(expected, name), (name, *context)
         if not call.segments:
             assert actual.center_of_gravity_hz is None, context
+            assert rust_unrounded.center_of_gravity_hz is None, context
             continue
         with_segments += 1
+        # Frame times are exact on both sides, and so the sum of segment durations.
+        assert rust_unrounded.total_duration_s == call.unrounded["total_duration_s"], context
+        assert round(rust_unrounded.total_duration_s, 3) == expected.total_duration_s, context
         for name, digits in ROUNDING.items():
             unrounded = call.unrounded[name]
             assert round(unrounded, digits) == getattr(expected, name), (name, *context)
             bound = _largest_bound(recording, call, name) + 4 * UNIT_ROUNDOFF * abs(unrounded)
-            assert abs(call.actual_unrounded[name] - unrounded) <= bound, (name, *context)
+            value = getattr(rust_unrounded, name)
+            assert abs(value - unrounded) <= bound, (name, *context)
             if rounding_tie(unrounded, bound, digits):
                 assert abs(getattr(actual, name) - getattr(expected, name)) <= 10.0**-digits
             else:
+                assert round(value, digits) == getattr(expected, name), (name, *context)
                 assert getattr(actual, name) == getattr(expected, name), (name, *context)
     assert with_segments > 200
 

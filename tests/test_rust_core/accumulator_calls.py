@@ -11,7 +11,8 @@ its formant trace (``formant_trace``).
 ``StreamingSibilantAccumulator`` is replaced by a subclass that drives a Rust
 accumulator in lockstep: each ``add_samples`` is traced (``sibilant_trace``) and
 repeated, with the Rust frame view built from the same frame, and each ``metrics`` call
-keeps both results with the reference's unrounded aggregate and both segment lists.
+keeps both results, Rust's ``metrics_unrounded``, the reference's unrounded aggregate
+and both segment lists.
 """
 
 from __future__ import annotations
@@ -100,9 +101,10 @@ class MetricsCall:
     # The reference's segments and their Rust counterparts from the Rust candidates.
     segments: list[engine.SibilantSegment]
     actual_segments: list[Any]
+    # The reference's aggregate before rounding, re-derived in its order.
     unrounded: dict[str, float] = field(default_factory=dict)
-    # Rust's unrounded median of segment medians over its own segments.
-    actual_unrounded: dict[str, float] = field(default_factory=dict)
+    # Rust's estimate before rounding, through the path that publishes ``actual``.
+    actual_unrounded: Any = None
 
 
 @dataclass
@@ -187,10 +189,11 @@ def _view_errors(trace: ViewTrace, rust_view: Any) -> dict[str, tuple[float, flo
 
 
 def _unrounded(segments: list[engine.SibilantSegment]) -> dict[str, float]:
-    return {
+    moments = {
         name: float(np.median([engine._segment_median(segment, name) for segment in segments]))
-        for name in ("center_of_gravity_hz", "spread_hz", "skewness", "kurtosis")
+        for name in MOMENTS
     }
+    return {**moments, "total_duration_s": float(sum(segment.duration for segment in segments))}
 
 
 def sibilant_accumulator(
@@ -277,10 +280,6 @@ def sibilant_accumulator(
             segments = engine.form_sibilant_segments(list(self._candidate_frames))
             rust_window = [self.rust_candidates[i] for i in window if i in self.rust_candidates]
             rust_segments = vocal_analyzer_core.form_sibilant_segments(rust_window)
-            rust_medians = {}
-            if rust_segments:
-                medians = vocal_analyzer_core._segment_moment_medians(rust_segments)
-                rust_medians = dict(zip(MOMENTS, medians, strict=True))
             recording.metrics.append(
                 MetricsCall(
                     stream,
@@ -291,7 +290,7 @@ def sibilant_accumulator(
                     segments,
                     rust_segments,
                     _unrounded(segments) if segments else {},
-                    rust_medians,
+                    self.rust.metrics_unrounded(),
                 )
             )
             return expected

@@ -122,6 +122,14 @@ impl StreamingSibilantAccumulator {
             inner: self.inner.metrics(),
         }
     }
+
+    /// `metrics` before the reference's rounding of the moments and the total duration,
+    /// for the parity test.
+    fn metrics_unrounded(&self) -> RealtimeSibilantEstimate {
+        RealtimeSibilantEstimate {
+            inner: self.inner.metrics_unrounded(),
+        }
+    }
 }
 
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {

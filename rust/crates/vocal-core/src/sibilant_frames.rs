@@ -345,9 +345,9 @@ fn median_of_medians(
     median(&medians)
 }
 
-/// The unrounded median over segments of each segment's median centre of gravity,
-/// spread, skewness and kurtosis, which `aggregate_sibilant_segments` rounds.
-pub fn segment_moment_medians(segments: &[SibilantSegment]) -> [f64; 4] {
+/// The median over segments of each segment's median centre of gravity, spread, skewness
+/// and kurtosis.
+fn segment_moment_medians(segments: &[SibilantSegment]) -> [f64; 4] {
     [
         median_of_medians(segments, |frame| frame.center_of_gravity_hz),
         median_of_medians(segments, |frame| frame.spread_hz),

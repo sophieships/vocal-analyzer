@@ -168,18 +168,6 @@ fn form_sibilant_segments(frames: Vec<SibilantCandidateFrame>) -> Vec<SibilantSe
         .collect()
 }
 
-/// The unrounded median of segment medians (centre of gravity, spread, skewness,
-/// kurtosis) that `aggregate_sibilant_segments` rounds.
-#[pyfunction]
-#[pyo3(name = "_segment_moment_medians")]
-fn segment_moment_medians(segments: Vec<PyRef<'_, SibilantSegment>>) -> [f64; 4] {
-    let segments: Vec<_> = segments
-        .iter()
-        .map(|segment| segment.inner.clone())
-        .collect();
-    sibilant_frames::segment_moment_medians(&segments)
-}
-
 pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<SibilantCandidateFrame>()?;
     module.add_class::<SibilantFrameSpectralView>()?;
@@ -187,6 +175,5 @@ pub fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(build_sibilant_frame_view, module)?)?;
     module.add_function(wrap_pyfunction!(decide_sibilant_candidate_frame, module)?)?;
     module.add_function(wrap_pyfunction!(form_sibilant_segments, module)?)?;
-    module.add_function(wrap_pyfunction!(segment_moment_medians, module)?)?;
     Ok(())
 }
