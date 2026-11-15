@@ -119,3 +119,18 @@ test('a module that cannot be fetched fails the start with its HTTP status', asy
   assert.deepEqual(errorOf(await call(start('take'))),
     { code: 'ENGINE_ERROR', message: 'The live analyzer could not be loaded (HTTP 404).' });
 });
+
+test('a start whose reply cannot be posted frees its session, and the next start succeeds', async () => {
+  const { handle, call, core } = await liveWorker();
+  await call(start('warm-up'));
+  await call({ id: 'warm-up', type: 'close' });
+  const idle = (await core()).liveAllocations();
+  const replies: LiveResponse[] = [];
+  await handle({ kind: 'live', version: LIVE_PROTOCOL, ...start('take') }, reply => {
+    if (reply.type === 'started') throw new Error('The reply could not be posted.');
+    replies.push(reply);
+  });
+  assert.deepEqual(replies.map(errorOf), [{ code: 'ENGINE_ERROR', message: 'The reply could not be posted.' }]);
+  assert.deepEqual((await core()).liveAllocations(), idle);
+  assert.equal((await call(start('next'))).type, 'started');
+});
