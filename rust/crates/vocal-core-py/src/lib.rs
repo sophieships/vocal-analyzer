@@ -7,11 +7,13 @@ use pyo3::prelude::*;
 use vocal_core::InvalidArgument;
 use vocal_core::resampling::{self, DEFAULT_NUM_TAPS, RESONANCE_ANALYSIS_RATE_HZ};
 
+mod exercise_scoring;
 mod fft;
 mod levels;
 mod numeric;
 mod pitch;
 mod ring_buffer;
+mod rolling_stats;
 mod voicing_gate;
 
 /// The reference's `ValueError` for an argument the core rejects.
@@ -76,5 +78,7 @@ fn vocal_analyzer_core(module: &Bound<'_, PyModule>) -> PyResult<()> {
     ring_buffer::register(module)?;
     pitch::register(module)?;
     voicing_gate::register(module)?;
+    rolling_stats::register(module)?;
+    exercise_scoring::register(module)?;
     Ok(())
 }
