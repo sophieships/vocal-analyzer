@@ -71,17 +71,18 @@ impl StreamingAnalyzer {
         })
     }
 
-    /// `accept_samples`, its packets as a JSON array.
+    /// `accept_samples`, its packets as a JSON array. The rate is compared with Python's
+    /// `!=`, as the reference compares it, so any value equal to the configured rate passes.
     #[pyo3(signature = (samples, *, sample_rate_hz, timestamp_s))]
     fn accept_samples(
         &mut self,
         py: Python<'_>,
         samples: PyArrayLikeDyn<'_, f32, AllowTypeChange>,
-        sample_rate_hz: i64,
+        sample_rate_hz: &Bound<'_, PyAny>,
         timestamp_s: f64,
     ) -> PyResult<String> {
         let configured = self.inner.config().sample_rate_hz;
-        if sample_rate_hz != i64::from(configured) {
+        if sample_rate_hz.ne(configured)? {
             return Err(PyValueError::new_err(
                 "sample_rate_hz must match RealtimeConfig.sample_rate_hz",
             ));

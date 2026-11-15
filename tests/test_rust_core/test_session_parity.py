@@ -7,8 +7,9 @@ an unknown, repeated or missing key, a non-numeric timestamp and a non-numeric c
 raise ``TypeError`` there; the binding raises ``ValueError`` with the same message. The
 checks run in the reference's order in both: the metadata's keys as Python binds them,
 then the frame, then the timestamp, and the queue values only when the frame produces a
-packet, after the analysis. A frame may be any C-contiguous byte buffer. One difference
-is asserted as such: an integer count beyond 64 bits, which the reference accepts.
+packet, after the analysis. A frame may be any C-contiguous byte buffer, and the sample
+rate any value equal to the configured one. One difference is asserted as such: an
+integer count beyond 64 bits, which the reference accepts.
 """
 
 from __future__ import annotations
@@ -133,10 +134,16 @@ def test_a_count_beyond_64_bits_is_out_of_range() -> None:
         (np.zeros(320, dtype=np.float32), 16_000, float("nan")),
         ([0.25] * 400, 16_000, 3.0),
         (np.zeros(0, dtype=np.float32), 16_000, 0.0),
+        (np.zeros(320, dtype=np.float32), 16_000.0, 0.0),
+        (np.zeros(320, dtype=np.float32), np.float64(16_000), 0.0),
+        (np.zeros(320, dtype=np.float32), 16_000.5, 0.0),
+        (np.zeros(320, dtype=np.float32), True, 0.0),
+        (np.zeros(320, dtype=np.float32), "16000", 0.0),
+        (np.zeros(320, dtype=np.float32), None, 0.0),
     ],
 )
 def test_accept_samples_matches_the_analyzer(
-    samples: Any, sample_rate_hz: int, timestamp_s: float
+    samples: Any, sample_rate_hz: Any, timestamp_s: float
 ) -> None:
     config = {"schema_version": "realtime-config-v1"}
     reference = analyzer.StreamingAnalyzer(analyzer.RealtimeConfig.from_dict(config))
