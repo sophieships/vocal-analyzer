@@ -46,8 +46,8 @@ def build_measurement_warnings(
         )
     if pitch_median_hz > HIGH_F0_SUPPRESSION_HZ and has_voice_quality:
         warnings.append(
-            f"Voice-quality measures above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz are less "
-            "reliable for gender discrimination and should be treated descriptively."
+            f"With a median pitch above {HIGH_F0_SUPPRESSION_HZ:.0f} Hz, voice-quality "
+            "measures depend more on the vowel being spoken and are less certain."
         )
     if (
         not low_sample_rate

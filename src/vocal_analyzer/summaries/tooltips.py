@@ -112,8 +112,8 @@ TOOLTIPS: Final[dict[str, str]] = {
         "not overlaid on a reference band."
     ),
     "voice_quality_high_f0": (
-        "Voice quality shown as a descriptive cue. At higher F0, this "
-        "measure loses some gender-discrimination power."
+        "Voice quality shown as a descriptive cue. Above a median pitch of 175 Hz, "
+        "this measure depends more on the vowel being spoken and is less certain."
     ),
     "voice_quality_perception": (
         "PVQD-validated model prediction of CAPE-V voice-quality ratings. "

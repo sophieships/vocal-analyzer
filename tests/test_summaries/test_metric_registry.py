@@ -315,7 +315,7 @@ def test_voice_quality_perception_display_is_externally_validated_when_present()
 
 def test_voice_quality_tooltip_changes_at_high_f0():
     # At high F0 with h1_a3 still available, the metric is shown but the
-    # tooltip warns the value is less reliable for gender discrimination.
+    # tooltip says the value depends more on the vowel.
     vq = VoiceQualityResult(
         raw_h1_h2_db=None,
         corrected_h1_h2_db=6.0,
@@ -327,7 +327,7 @@ def test_voice_quality_tooltip_changes_at_high_f0():
     result = _make_result(pitch_median=200.0, voice_quality=vq)  # > 175
     displays = build_metric_displays(result)
     vq_metric = next(m for m in displays if m.key == "voice_quality")
-    assert "loses some gender-discrimination power" in vq_metric.tooltip
+    assert "depends more on the vowel being spoken" in vq_metric.tooltip
 
 
 def test_voice_quality_omitted_when_suppressed_at_high_f0():
