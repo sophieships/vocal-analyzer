@@ -374,7 +374,8 @@ pub fn aggregate_sibilant_segments_unrounded(
         return None;
     }
     let [center_of_gravity_hz, spread_hz, skewness, kurtosis] = segment_moment_medians(segments);
-    // Python's builtin `sum`: sequential from 0.
+    // Python's builtin `sum` before 3.12: sequential from 0. From 3.12 it is compensated;
+    // the parity bound covers both orders.
     let mut total_duration_s = 0.0;
     for segment in segments {
         total_duration_s += segment.duration();

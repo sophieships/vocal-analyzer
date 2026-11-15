@@ -9,8 +9,8 @@ Rust accumulator; each frame is also passed to the Rust ``build_sibilant_frame_v
 Exact by construction: frame times (one division and two additions in the reference's
 order), the zero-crossing rate (a count over the same signs), the bin frequencies
 (``rfftfreq``), the trailing-window bookkeeping, and so the gap (``<= 0.010 + 1e-9``)
-and duration (``< 0.040``) rules of ``form_sibilant_segments``, ``segment_count``,
-``total_duration_s`` and the confidence label. To rounding, with u = 2**-53:
+and duration (``< 0.040``) rules of ``form_sibilant_segments``, each segment's duration,
+``segment_count`` and the confidence label. To rounding, with u = 2**-53:
 
 - Frame view: the Hamming-windowed spectrum differs by E per bin (the FFT bound of
   ``test_fft_parity.py`` on the frame length, plus 2**-50 sqrt(n) ||x|| for the window),
@@ -52,7 +52,14 @@ of segment medians, which moves by at most the largest bound in the window. Rust
 values before rounding (the accumulator's ``metrics_unrounded``, which ``metrics``
 rounds in one place) are held to that bound and, away from rounding ties, round to the
 reference's published values; within the bound of a rounding boundary the published
-values may differ by one step. The unrounded total duration equals the reference's.
+values may differ by one step.
+
+The total duration is the builtin ``sum`` over the n segments' exact ``float`` durations,
+so the reference's order depends on the Python version: sequential before 3.12,
+compensated (Neumaier) from 3.12. Rust sums sequentially. The sequential sum lies within
+gamma_(n-1) sum|d| of the exact sum and the compensated one within u of it, so the two
+orders differ by at most gamma_n sum|d|, the unrounded value's tolerance; within it of a
+boundary of ``round(x, 3)`` the published value may differ by one step.
 
 Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voiced, so
 1,567 decided):
@@ -77,11 +84,14 @@ Measured on macOS arm64 (NumPy 2.4.4) over 4,192 frames (4,080 views, 2,513 voic
   (cmu-slt 258, alternating 162, fricative 94; up to 4 segments); every published field
   equal; 0 rounding ties. Unrounded medians differ by at most: cog 3.6e-12 Hz (0.10% of
   bound), spread 2.3e-13 Hz (0.019%), skewness 8.4e-15 (0.058%), kurtosis 3.6e-14
-  (0.0088%).
+  (0.0088%). The unrounded total duration of the 514 calls with segments is equal on
+  Python 3.11; on Python 3.13 (NumPy 2.4.4) it differs on 1 call, by 1.1e-16 s (50% of
+  its bound), with 0 rounding ties.
 """
 
 from __future__ import annotations
 
+import math
 from collections import Counter
 
 from tests.test_rust_core.accumulator_calls import (
@@ -90,17 +100,23 @@ from tests.test_rust_core.accumulator_calls import (
     SibilantRecording,
 )
 from tests.test_rust_core.analyzer_calls import recorded_calls
-from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF
+from tests.test_rust_core.fft_bound import UNIT_ROUNDOFF, gamma
 from tests.test_rust_core.quality_trace import rounding_tie
 from tests.test_rust_core.sibilant_trace import (
     MOMENTS,
     SegmentTrace,
     trace_segments,
 )
+from vocal_analyzer.engine import sibilants as engine
 
 CANDIDATE_FIELDS = (*MOMENTS, "high_band_ratio", "high_band_db_relative", "zero_crossing_rate")
 EXACT_FIELDS = ("start_time", "end_time", "center_time", "zero_crossing_rate")
 ROUNDING = {"center_of_gravity_hz": 1, "spread_hz": 1, "skewness": 3, "kurtosis": 3}
+
+
+def duration_bound(segments: list[engine.SibilantSegment]) -> float:
+    """How far the sequential and the compensated sum of the durations can differ."""
+    return gamma(len(segments)) * math.fsum(abs(segment.duration) for segment in segments)
 
 
 def test_frame_views_match_on_every_frame() -> None:
@@ -215,19 +231,25 @@ def test_metrics_match_outside_ties() -> None:
         if call.window and any(_segment_trace(recording, call).ties.values()):
             continue
         context = (call.stream, expected)
-        for name in ("confidence", "reasons", "segment_count", "total_duration_s"):
+        for name in ("confidence", "reasons", "segment_count"):
             assert getattr(actual, name) == getattr(expected, name), (name, *context)
         rust_unrounded = call.actual_unrounded
         for name in ("confidence", "reasons", "segment_count"):
             assert getattr(rust_unrounded, name) == getattr(expected, name), (name, *context)
         if not call.segments:
+            assert actual.total_duration_s == expected.total_duration_s == 0.0, context
             assert actual.center_of_gravity_hz is None, context
             assert rust_unrounded.center_of_gravity_hz is None, context
             continue
         with_segments += 1
-        # Frame times are exact on both sides, and so the sum of segment durations.
-        assert rust_unrounded.total_duration_s == call.unrounded["total_duration_s"], context
-        assert round(rust_unrounded.total_duration_s, 3) == expected.total_duration_s, context
+        duration = call.unrounded["total_duration_s"]
+        bound = duration_bound(call.segments)
+        assert abs(rust_unrounded.total_duration_s - duration) <= bound, context
+        if rounding_tie(duration, bound, 3):
+            assert abs(actual.total_duration_s - expected.total_duration_s) <= 1e-3, context
+        else:
+            assert round(rust_unrounded.total_duration_s, 3) == expected.total_duration_s
+            assert actual.total_duration_s == expected.total_duration_s, context
         for name, digits in ROUNDING.items():
             unrounded = call.unrounded[name]
             assert round(unrounded, digits) == getattr(expected, name), (name, *context)
