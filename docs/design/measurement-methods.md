@@ -50,6 +50,16 @@ the same voicing-gate change (#595) and version `"2"` from fixed 1–8 kHz momen
 canonical 16 kHz resampling (#532). The harmonic voice-quality fields `corrected_h1_h2_db`
 and `h1_a3_db` are version `"2"`: the resonator response correction changed.
 
+From 14 Nov 2026 a sibilant result also carries `sibilants.wide_band` (#1467): the same
+four moments of the same accepted frames, measured again from the recording at its own
+sample rate over 1–11 kHz (`band_low_hz`, `band_high_hz`) and aggregated as the 1–8 kHz
+moments are. Detection still runs on the 16 kHz sound, so the frames and every 1–8 kHz
+field are unchanged, and the 1–8 kHz moments stay the canonical sibilant fields. The block
+is present only when the source rate is at least 22,050 Hz. Its four moments are version
+`"1"` under exact paths (`sibilants.wide_band.center_of_gravity_hz` and so on), so the leaf
+keys above do not apply to them. The field is additive: older results have no block and
+read as before, so the job storage `schema_version` is unchanged.
+
 ## Reduced-order formant search
 
 The surplus-pole search (#878, #1129) evaluates one fewer Burg pole pair when
