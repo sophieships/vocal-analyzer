@@ -1,0 +1,30 @@
+# The live estimator core (docs/adr/0012-rust-estimator-core.md).
+[workspace]
+resolver = "3"
+members = ["crates/vocal-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+vocal-core = { path = "crates/vocal-core" }
+# Pure-Rust transcendental functions, so arm64, x86_64 and wasm32 compute the same bits.
+# Without default features libm never switches to architecture intrinsics.
+libm = { version = "0.2.16", default-features = false }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+# Floating-point contraction would make native and WebAssembly results differ.
+suboptimal_flops = "allow"
+imprecise_flops = "allow"
+
+[profile.release]
+codegen-units = 1
+lto = "fat"
