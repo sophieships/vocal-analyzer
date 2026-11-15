@@ -8,8 +8,9 @@ use std::collections::VecDeque;
 
 use crate::InvalidArgument;
 use crate::sibilant_frames::{
-    MIN_SAMPLE_RATE_HZ, SibilantCandidateFrame, aggregate_sibilant_segments,
-    build_sibilant_frame_view, decide_sibilant_candidate_frame, form_sibilant_segments,
+    MIN_SAMPLE_RATE_HZ, SibilantCandidateFrame, SibilantResult,
+    aggregate_sibilant_segments_unrounded, build_sibilant_frame_view,
+    decide_sibilant_candidate_frame, form_sibilant_segments,
 };
 
 /// Rolling aggregate for heuristic sibilant-like fricative candidates; the fields are
@@ -144,6 +145,15 @@ impl StreamingSibilantAccumulator {
 
     /// Return the current rolling sibilant estimate.
     pub fn metrics(&self) -> RealtimeSibilantEstimate {
+        self.estimate(SibilantResult::rounded)
+    }
+
+    /// `metrics` before the rounding of the moments and the total duration.
+    pub fn metrics_unrounded(&self) -> RealtimeSibilantEstimate {
+        self.estimate(|result| result)
+    }
+
+    fn estimate(&self, publish: fn(SibilantResult) -> SibilantResult) -> RealtimeSibilantEstimate {
         if self.sample_rate_hz < MIN_SAMPLE_RATE_HZ {
             return RealtimeSibilantEstimate::unavailable(INSUFFICIENT_SIGNAL);
         }
@@ -153,7 +163,8 @@ impl StreamingSibilantAccumulator {
         let candidates: Vec<SibilantCandidateFrame> =
             self.candidate_frames.iter().copied().collect();
         let segments = form_sibilant_segments(&candidates);
-        let Some(result) = aggregate_sibilant_segments(&segments, "energy") else {
+        let Some(result) = aggregate_sibilant_segments_unrounded(&segments, "energy").map(publish)
+        else {
             return RealtimeSibilantEstimate::unavailable(INSUFFICIENT_SIGNAL);
         };
         RealtimeSibilantEstimate {

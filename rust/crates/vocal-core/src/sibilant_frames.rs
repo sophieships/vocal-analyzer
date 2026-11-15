@@ -76,7 +76,9 @@ impl SibilantSegment {
     }
 }
 
-/// `SibilantResult`: aggregate spectral moments, rounded as the reference publishes them.
+/// `SibilantResult`: aggregate spectral moments. `aggregate_sibilant_segments_unrounded`
+/// returns them before the reference's rounding; `rounded` applies it, the only place it
+/// happens.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SibilantResult {
     pub center_of_gravity_hz: f64,
@@ -86,6 +88,21 @@ pub struct SibilantResult {
     pub segment_count: usize,
     pub total_duration_s: f64,
     pub method: &'static str,
+}
+
+impl SibilantResult {
+    /// The published result: the moments and the total duration rounded as the reference
+    /// rounds them.
+    pub fn rounded(self) -> Self {
+        Self {
+            center_of_gravity_hz: python_round(self.center_of_gravity_hz, 1),
+            spread_hz: python_round(self.spread_hz, 1),
+            skewness: python_round(self.skewness, 3),
+            kurtosis: python_round(self.kurtosis, 3),
+            total_duration_s: python_round(self.total_duration_s, 3),
+            ..self
+        }
+    }
 }
 
 fn zero_crossing_rate(frame: &[f64], sample_rate_hz: f64) -> f64 {
@@ -344,6 +361,14 @@ pub fn aggregate_sibilant_segments(
     segments: &[SibilantSegment],
     method: &'static str,
 ) -> Option<SibilantResult> {
+    aggregate_sibilant_segments_unrounded(segments, method).map(SibilantResult::rounded)
+}
+
+/// `aggregate_sibilant_segments` before the rounding of its moments and total duration.
+pub fn aggregate_sibilant_segments_unrounded(
+    segments: &[SibilantSegment],
+    method: &'static str,
+) -> Option<SibilantResult> {
     if segments.is_empty() {
         return None;
     }
@@ -366,12 +391,12 @@ pub fn aggregate_sibilant_segments(
         return None;
     }
     Some(SibilantResult {
-        center_of_gravity_hz: python_round(center_of_gravity_hz, 1),
-        spread_hz: python_round(spread_hz, 1),
-        skewness: python_round(skewness, 3),
-        kurtosis: python_round(kurtosis, 3),
+        center_of_gravity_hz,
+        spread_hz,
+        skewness,
+        kurtosis,
         segment_count: segments.len(),
-        total_duration_s: python_round(total_duration_s, 3),
+        total_duration_s,
         method,
     })
 }
