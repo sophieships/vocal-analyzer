@@ -1,8 +1,9 @@
 # 0012. The live estimators move to one Rust core that both hosts call; Python stays the reference until the hosts switch
 
-Status: proposed, 2026-11-14. Deciders: Sophie (proposal 4 approved 2026-11-14,
-`<agent notes>` §4). Tracker #1468: stage 1 #1469
-(this PR), stage 2 #1470, stage 3 #1471, contract #1472. Scenarios: S4, S9, S1, S11, S6, S5.
+Status: accepted, 2026-11-15 (proposed 2026-11-14; point 3 revised on acceptance). Deciders: Sophie
+(proposal 4 approved 2026-11-14,
+`<agent notes>` §4). Tracker #1468: stage 1 #1469,
+stage 2 #1470, stage 3 #1471, contract #1472. Scenarios: S4, S9, S1, S11, S6, S5.
 
 ## Context
 
@@ -53,8 +54,14 @@ the question this ADR answers is where the rules live and what judges a port.
    and for every packet field once #1470 ports the analyzer and its WebAssembly entry point. Until
    then the estimators ported in between have no WebAssembly test, and a Clippy rule
    (`rust/clippy.toml`) refuses the standard library's math methods, which call the platform's
-   library, everywhere in the workspace. SIMD and multithreading,
-   which would change summation orders, stay out until a later ADR revisits this point.
+   library, everywhere in the workspace. Multithreading stays out because it would change
+   summation orders. SIMD stays out for other reasons. Stage 3 wrote NEON (aarch64) and SSE2
+   (x86_64) butterflies that kept every bit. Without the NEON ones a native packet on an M2 Max
+   takes 1.21 times the CPU time, 1.29 ms against 1.06 ms median per 20 ms packet (6 paired
+   runs, #1471); the SSE2 ones were not timed. That gain is on the host with the most headroom,
+   and the WebAssembly build the browser runs has no such path. They were the only `unsafe` code
+   in the core, and they added one code path per architecture, each tested only on machines of
+   that architecture. `vocal-core` forbids `unsafe` code; it remains in the two binding crates.
 4. **The parity gate for the live path (extends ADR 0007).** The replay set is synthetic and
    recorded streams at 48 kHz and 44.1 kHz, cast to float32 as the capture worklet sends them,
    chunked in 20 ms and in awkward sizes (`tests/test_rust_core/replay.py`). Each PR that ports a
