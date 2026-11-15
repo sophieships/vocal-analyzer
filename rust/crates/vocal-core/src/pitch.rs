@@ -314,6 +314,19 @@ pub fn estimate_f0(
     sample_rate_hz: u32,
     options: &PitchOptions,
 ) -> Result<PitchEstimate, InvalidArgument> {
+    let estimate = estimate_f0_unrounded(samples, sample_rate_hz, options)?;
+    Ok(PitchEstimate {
+        f0_hz: estimate.f0_hz.map(|f0_hz| python_round(f0_hz, 2)),
+        ..estimate
+    })
+}
+
+/// `estimate_f0` with `f0_hz` before the reference's `round(f0_hz, 2)`.
+pub fn estimate_f0_unrounded(
+    samples: &[f64],
+    sample_rate_hz: u32,
+    options: &PitchOptions,
+) -> Result<PitchEstimate, InvalidArgument> {
     validate_pitch_options(sample_rate_hz, options)?;
     if !samples.iter().all(|sample| sample.is_finite()) {
         return Err(InvalidArgument("samples must be finite"));
@@ -406,7 +419,7 @@ pub fn estimate_f0(
         ));
     }
     Ok(PitchEstimate {
-        f0_hz: Some(python_round(f0_hz, 2)),
+        f0_hz: Some(f0_hz),
         confidence,
         voiced: true,
         window_duration_s,

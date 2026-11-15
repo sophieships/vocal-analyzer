@@ -119,6 +119,16 @@ def estimate_f0(
     min_rms: float = 1e-4,
     previous_f0_hz: float | None = None,
 ) -> PitchEstimate: ...
+def estimate_f0_unrounded(
+    samples: npt.ArrayLike,
+    *,
+    sample_rate_hz: int,
+    pitch_floor_hz: float = 75.0,
+    pitch_ceiling_hz: float = 600.0,
+    min_confidence: float = 0.30,
+    min_rms: float = 1e-4,
+    previous_f0_hz: float | None = None,
+) -> PitchEstimate: ...
 def frame_periodicity_at(frame: npt.ArrayLike, *, sample_rate_hz: int, f0_hz: float) -> float: ...
 def has_lower_octave_spectral_support(
     samples: npt.ArrayLike, *, sample_rate_hz: int, lower_f0_hz: float
