@@ -10,7 +10,16 @@ needs fixing.
 ## Running and verifying
 
 - Run Makefile targets, not the commands they wrap; `make help` lists them.
-  `make verify` is the local gate before a push and `make ci` mirrors GitHub CI.
+  `make verify` is the local gate before a push and `make ci` mirrors GitHub CI. When
+  every path changed since `BASE_REF` (default `origin/main`) is in `SCIENCE_PATHS` in
+  `scripts/ci_changes.py`, `make verify` and the PR's CI leave out `web-test` and the tests
+  marked `frontend`, and `make verify` also `web-typecheck`.
+- Every node test in `tests/test_web` is marked `frontend` unless it is marked
+  `live_python`: a node test that checks web/app against Python output computed during the
+  test needs that marker, or science-only diffs skip it.
+- CI's test job installs `dev` and `docs` only, no extras and no `anchors`. `make verify`
+  collects the suite in `.venv-ci` with that set, so a test module that imports a package
+  only an extra brings fails locally too.
 - Install with `make sync` and `make web-install`. A partial `uv sync --extra web`
   installs cleanly but silently disables transcription and speaker similarity.
 - pytest isolates its own data directories. Any other process that must not touch the
