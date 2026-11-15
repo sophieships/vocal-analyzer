@@ -68,11 +68,34 @@ or, for a word CMUdict lacks, the reference's phones for that token (counted in 
    word are split between its neighbouring phones; blanks between words stay unassigned. 20 ms
    frames.
 2. **Whisper forced** (`whisper_forced.py`): the app's faster-whisper runtime, `small` at int8,
-   aligning the given text with `WhisperModel.find_alignment` (cross-attention DTW over the
-   alignment heads, 20 ms steps). Whisper times words; phones are equal shares of each word. The
-   raw DTW word times are used, without the heuristics faster-whisper applies while transcribing
-   (clamping a word longer than twice the median word, moving punctuation); on the smoke the
-   first word starts at 0 s and later words end early.
+   aligning the given text with `WhisperModel.find_alignment`. This is openai-whisper's
+   word-timestamp method:
+   - The decoder is fed the start-of-transcript tokens, English, transcribe, no-timestamps, the
+     text tokens and end-of-text.
+   - The cross-attention weights of the ten alignment heads in the model's `config.json` are
+     cropped to the audio's frames, softmaxed, standardised across tokens, median-filtered
+     along time (width 7) and averaged over the heads.
+   - DTW over the result assigns each token a 20 ms encoder frame.
+   - A word starts at the frame of its first token and ends at the frame of the next word's first
+     token, so words never leave gaps. Leading silence and pauses become part of the word that
+     follows them.
+   - Audio up to 29.5 s is one window; it is log-mel'd unpadded and the mel is zero-padded to
+     30 s, as faster-whisper does when it transcribes.
+   - The text is tokenized with the merge the pinned `tokenizer.json` lacks restored (see the
+     module docstring).
+
+   On the five smoke utterances, these word times equal openai-whisper 20250625's own
+   `find_alignment` (fp32, PyTorch) within one 20 ms step on all 125 words, median difference
+   0 ms. faster-whisper's transcription clean-up (clamping long words next to sentence-end
+   punctuation) has no punctuation to act on in forced text. Phones are equal shares of each
+   word.
+
+For the full run, `--per-speaker 40` (1,576 utterances, 3.4 h of audio) gives every one of the
+40 speakers at least 14 reference tokens of each of /i ɪ ɛ æ aɪ eɪ ʌ~ə/ (IY IH EH AE AY EY AH).
+That leaves room for the formant measurement to reject about 30 % of vowels and still keep 10
+tokens; it rejected 50 of 171 on the smoke. `--per-speaker 25` (1,000 utterances, 2.2 h) gives
+every speaker 10 reference tokens of each vowel and 36 of 40 speakers 14. EY is the rarest
+vowel.
 
 Not run: MMS forced-alignment weights are CC BY-NC 4.0, which an MIT app cannot ship.
 `charsiu/en_w2v2_fc_10ms` (10 ms frame classifier) states no licence on its model card and was
