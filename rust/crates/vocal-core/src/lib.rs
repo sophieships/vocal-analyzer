@@ -6,6 +6,9 @@
 //! NumPy delegates dot products to BLAS and transcendental functions to the platform, so
 //! its last bits vary by platform.
 
+// `unsafe` belongs to the binding crates, at the Python and WebAssembly boundaries.
+#![forbid(unsafe_code)]
+
 pub mod analyzer;
 pub mod config;
 pub mod exercise_config;
