@@ -21,6 +21,7 @@ from vocal_analyzer.engine.transcription_errors import (
     TranscriptionPayloadError,
     WhisperNotAvailableError,
 )
+from vocal_analyzer.engine.whisper_models import ResolvedWhisperBackendName
 from vocal_analyzer.models.transcription import TranscriptResult, check_word_intervals
 
 __all__ = [
@@ -50,7 +51,6 @@ SUPPORTED_MODELS: Final[tuple[WhisperModelName, ...]] = get_args(WhisperModelNam
 DEFAULT_MODEL: Final[WhisperModelName] = "small"
 
 WhisperBackendName = Literal["auto", "faster-whisper", "mlx"]
-ResolvedWhisperBackendName = Literal["faster-whisper", "mlx"]
 SUPPORTED_BACKENDS: Final[tuple[WhisperBackendName, ...]] = get_args(WhisperBackendName)
 DEFAULT_BACKEND: Final[WhisperBackendName] = "auto"
 

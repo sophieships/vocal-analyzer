@@ -7,10 +7,9 @@ found with ``local_files_only=True``, so checking for one never contacts the net
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Final
+from typing import Final, Literal
 
-if TYPE_CHECKING:
-    from vocal_analyzer.engine.transcription import ResolvedWhisperBackendName
+ResolvedWhisperBackendName = Literal["faster-whisper", "mlx"]
 
 _MLX_MODEL_REPOS: Final[dict[str, str]] = {
     "tiny": "mlx-community/whisper-tiny-mlx",
