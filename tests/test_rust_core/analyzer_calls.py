@@ -18,7 +18,10 @@ module's calls in that run:
 - every ``estimate_live_quality`` call, traced (``quality_trace``) and repeated;
 - the resonance and sibilant accumulators (``accumulator_calls``);
 - every packet's ``to_dict()`` without its latency, which
-  ``test_analyzer_calls.py`` compares with an unrecorded run.
+  ``test_analyzer_calls.py`` compares with an unrecorded run;
+- where each packet's calls start and end (``packet_bounds``): the length of every call
+  list at each packet's ``compute_level_metrics``, the analyzer's first call for it, and
+  once more after the stream, so packet k's calls are those from bound k to bound k + 1.
 
 The replay set never holds a prior override past its budget, so it never reaches
 ``has_lower_octave_spectral_support``. ``octave_streams`` adds the four octave scenarios
@@ -71,7 +74,7 @@ from vocal_analyzer.exercises.library import build_exercise_library
 from vocal_analyzer.exercises.models import ExerciseDefinition
 from vocal_analyzer.exercises.targets import ExerciseTargetProfile
 from vocal_analyzer.models.profiles import FEMININE_REFERENCE
-from vocal_analyzer.realtime import analyzer, formant_peaks, pitch, quality, resonance
+from vocal_analyzer.realtime import analyzer, formant_peaks, levels, pitch, quality, resonance
 from vocal_analyzer.realtime.models import (
     RealtimeConfig,
     RealtimeMetricName,
@@ -171,6 +174,17 @@ class Recording:
     resonance: ResonanceRecording = field(default_factory=ResonanceRecording)
     sibilants: SibilantRecording = field(default_factory=SibilantRecording)
     packets: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
+    packet_bounds: dict[str, list[dict[str, int]]] = field(default_factory=dict)
+
+    def call_counts(self) -> dict[str, int]:
+        return {
+            "estimates": len(self.estimates),
+            "periodicity": len(self.periodicity),
+            "lower_octave": len(self.lower_octave),
+            "quality": len(self.quality),
+            "resonance_rows": len(self.resonance.rows),
+            "sibilant_frames": len(self.sibilants.frames),
+        }
 
 
 class _OnStream(Protocol):
@@ -278,6 +292,16 @@ def _score_wrapper(recording: Recording, stream: str) -> Callable[..., Any]:
         return scoring.score_exercise_frame(definition, **kwargs)
 
     return score_exercise_frame
+
+
+def _levels_wrapper(recording: Recording, stream: str) -> Callable[..., Any]:
+    bounds = recording.packet_bounds.setdefault(stream, [])
+
+    def compute_level_metrics(samples: np.ndarray, **kwargs: Any) -> Any:
+        bounds.append(recording.call_counts())
+        return levels.compute_level_metrics(samples, **kwargs)
+
+    return compute_level_metrics
 
 
 def _quality_wrapper(recording: Recording, stream: str) -> Callable[..., Any]:
@@ -392,6 +416,7 @@ def _patches(recording: Recording, stream: str) -> Iterable[tuple[Any, str, Any]
     yield analyzer, "RollingPitchStats", _recording_stats(recording, stream)
     yield analyzer, "score_exercise_frame", _score_wrapper(recording, stream)
     yield analyzer, "estimate_live_quality", _quality_wrapper(recording, stream)
+    yield analyzer, "compute_level_metrics", _levels_wrapper(recording, stream)
     resonance_class = resonance_accumulator(recording.resonance, stream)
     yield analyzer, "StreamingResonanceAccumulator", resonance_class
     sibilant_class = sibilant_accumulator(recording.sibilants, stream)
@@ -412,4 +437,5 @@ def recorded_calls() -> Recording:
                     chunk, sample_rate_hz=stream.sample_rate_hz, timestamp_s=timestamp_s
                 )
                 packets.extend(packet_dicts(accepted))
+        recording.packet_bounds[stream.name].append(recording.call_counts())
     return recording
