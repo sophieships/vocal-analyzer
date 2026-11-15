@@ -2,18 +2,19 @@
 // through all five ratings with a visible focus ring and show no number; Enter, or Tab out of the
 // group, rates the take, and Skip to the numbers is reached with Tab and pressed with Enter.
 // Before either, no number from the take is in the page or the accessibility tree. The chosen
-// rating stays apart from the others in both themes and in forced colours. The take runs on the
-// fixture runtime's stand-in Pyodide loader (release-fixture.mjs) and a fake microphone.
+// rating stays apart from the others in both themes and in forced colours. The take hears a
+// microphone that plays a steady 200 Hz tone (playTone in browsers.mjs).
 import { expect, test } from './fixtures.mjs';
-import { fakeMicrophone } from './browsers.mjs';
+import { fakeMicrophone, playTone } from './browsers.mjs';
 import { assembleRelease, chooseFeminineReference, site, startAfterRuntimeDownload, takeLogged } from './releases.mjs';
 import { skipWithoutFileSystem } from './seed.mjs';
 
 test.use({ launchOptions: fakeMicrophone(), viewport: { width: 375, height: 667 } });
 
 let server;
-test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true, voiced: true })); });
+test.beforeAll(async () => { server = await site(await assembleRelease({ pyodide: true })); });
 test.afterAll(async () => { await server?.close(); });
+test.beforeEach(async ({ context }) => { await playTone(context, [[200, 1]]); });
 
 // Record a take of at least two seconds and stop it; returns the recap's rating group.
 async function stopATake(page) {

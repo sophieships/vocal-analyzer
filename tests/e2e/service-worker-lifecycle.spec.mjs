@@ -1,7 +1,7 @@
 // Updates, reloads and package storage through the real service worker and package installer.
 // Each test serves its own releases on its own port, so it has a separate origin and worker.
-// Starting a Practice take installs the release's runtime package and leases it; the fixture
-// runtime has no Pyodide, so the take itself fails to start.
+// Starting a Practice take installs the release's runtime package and leases it; the take runs the
+// application's WebAssembly analyzer, which reads nothing from the package.
 import { test } from './fixtures.mjs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';

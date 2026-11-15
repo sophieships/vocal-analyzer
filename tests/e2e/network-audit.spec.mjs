@@ -17,7 +17,7 @@ test.use({ launchOptions: fakeMicrophone() });
 // own time starts.
 let assembled;
 test.beforeAll(async ({ browserName }) => {
-  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, voiced: true });
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
 });
 
 test('upload, a Practice take, backup export and reload request only static files from the release origin', async ({ page, context, browserName }) => {

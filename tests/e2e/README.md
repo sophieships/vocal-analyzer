@@ -19,8 +19,11 @@ rules. The tests read `E2E_ORIGIN` (the server) and `E2E_RELEASE_DIR` (the assem
 files). The fixture runtime has the files and checksums that assembly verifies but no
 Pyodide, so analysis cannot run; tests that need the acoustic runtime must supply a real
 distribution. With its `pyodide` option the fixture runtime also has a stand-in Pyodide
-loader that answers only the Python that live capture and opening a saved report run; with
-`exercises` as well, it answers the exercise library with the catalog's.
+loader that answers only the Python that opening a saved report runs; with `exercises` as
+well, it answers the exercise library with the catalog's. Live capture runs the real analyzer,
+the application's WebAssembly module, so a spec that checks what a take hears plays a known
+tone through `playTone` in `browsers.mjs`: Chromium's fake device without a file plays a 20 ms
+400 Hz square-wave beep every 500 ms and Firefox's a 220 Hz tone.
 The release also publishes a fixture speaker package: the real ONNX Runtime files and a small
 ONNX model with the speaker model's input and output shapes, so the real speaker worker runs
 under the release's policy. Its model is not the pinned one, so the application reports the
@@ -107,8 +110,8 @@ stand-in Pyodide loader, which presents a saved report unchanged.
 
 `practice-phone.spec.mjs` checks Practice at 375 px: the live gauge is on the first screen while
 idle and while a take runs, one button starts and stops the take, the exercise picker folds away
-while it runs and returns on Stop, and blind mode hides the trace. The take runs on the stand-in
-Pyodide loader and a fake microphone, so WebKit skips it.
+while it runs and returns on Stop, and blind mode hides the trace. The take hears a 200 Hz tone
+from a fake microphone, so WebKit skips it.
 
 `help-link.spec.mjs` follows Settings' Help link from the sidebar's Settings at desktop width and
 the tab bar's at phone width. Its release carries the browser help pages that global-setup builds,

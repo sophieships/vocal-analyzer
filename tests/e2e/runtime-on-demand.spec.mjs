@@ -27,7 +27,8 @@ function watchRuntimeRequests(context, release) {
 // own time starts. Each test serves it on a port of its own, which is a new origin.
 let assembled;
 test.beforeAll(async ({ browserName }) => {
-  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true });
+  // Files of a kilobyte make the runtime a few kilobytes, which the consent sheet gives in KB.
+  if (browserName !== 'webkit') assembled = await assembleRelease({ pyodide: true, assetBytes: 1000 });
 });
 
 test('opening Practice requests no runtime file, and Start downloads the runtime only after the user agrees', async ({ context, page, browserName }) => {
@@ -54,7 +55,7 @@ test('opening Practice requests no runtime file, and Start downloads the runtime
     const sheet = page.getByRole('dialog', { name: 'Download the analyzer once?' });
     const manifest = JSON.parse(await readFile(join(dir, release.runtimeManifestUrl), 'utf8'));
     const size = [...manifest.pyodide.files, manifest.parselmouth, manifest.application].reduce((sum, asset) => sum + asset.size_bytes, 0);
-    // The fixture runtime is a few kilobytes; the sheet rounds it as Settings does.
+    // The sheet rounds the size as Settings does.
     expect(size).toBeGreaterThan(1000);
     expect(size).toBeLessThan(10_000);
     await expect(sheet.locator('dl > div').first()).toHaveText(`Size${(size / 1000).toFixed(1)} KB, once`);
