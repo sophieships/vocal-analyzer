@@ -17,6 +17,37 @@ pub struct SibilantCandidateFrame {
 
 #[pymethods]
 impl SibilantCandidateFrame {
+    /// The reference dataclass's constructor, fields in its order.
+    #[new]
+    #[allow(clippy::too_many_arguments)]
+    fn new(
+        start_time: f64,
+        end_time: f64,
+        center_time: f64,
+        center_of_gravity_hz: f64,
+        spread_hz: f64,
+        skewness: f64,
+        kurtosis: f64,
+        high_band_ratio: f64,
+        high_band_db_relative: f64,
+        zero_crossing_rate: f64,
+    ) -> Self {
+        Self {
+            inner: sibilant_frames::SibilantCandidateFrame {
+                start_time,
+                end_time,
+                center_time,
+                center_of_gravity_hz,
+                spread_hz,
+                skewness,
+                kurtosis,
+                high_band_ratio,
+                high_band_db_relative,
+                zero_crossing_rate,
+            },
+        }
+    }
+
     #[getter]
     fn start_time(&self) -> f64 {
         self.inner.start_time

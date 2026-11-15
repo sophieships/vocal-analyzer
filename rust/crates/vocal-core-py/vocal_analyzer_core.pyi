@@ -357,6 +357,19 @@ def estimate_live_quality_unrounded(
 
 # sibilant_frames.rs: the engine/sibilants.py decisions the live path uses.
 class SibilantCandidateFrame:
+    def __init__(
+        self,
+        start_time: float,
+        end_time: float,
+        center_time: float,
+        center_of_gravity_hz: float,
+        spread_hz: float,
+        skewness: float,
+        kurtosis: float,
+        high_band_ratio: float,
+        high_band_db_relative: float,
+        zero_crossing_rate: float,
+    ) -> None: ...
     @property
     def start_time(self) -> float: ...
     @property
