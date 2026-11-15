@@ -14,6 +14,7 @@ pub mod pitch;
 pub mod resampling;
 pub mod ring_buffer;
 pub mod rolling_stats;
+pub mod roots;
 pub mod rounding;
 pub mod voicing_gate;
 
