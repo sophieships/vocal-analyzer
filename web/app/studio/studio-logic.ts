@@ -39,7 +39,7 @@ export const FALLBACK_DEFAULT: Record<string, string> = {
   };
 
   // Compact cell labels for sessions whose payloads predate the registry's
-  // `short_label` field. Mirrors _SHORT_LABELS in metric_registry.py and is
+  // `short_label` field. Mirrors SHORT_LABELS in short_labels.py and is
   // drift-checked by a Python test, like FALLBACK_FAMILY.
 export const FALLBACK_SHORT_LABEL: Record<string, string> = {
     f0: "Median F0", f0_tilt_coherence: "F0 / tilt coherence",
