@@ -15,8 +15,9 @@ session errors of ``test_session_parity.py``. One session keeps the loader's def
 A clock that frees or feeds its own session is refused, and the call goes on unharmed. A
 clock that throws, 3,000 times, leaves the session as the native binding leaves it, and a
 NaN reading fails the call with the native binding's message. The memory test runs one
-session for 600 s of a voiced signal and requires the linear memory, which grows in 64
-KiB pages and never shrinks, to stop growing by the 60 s mark.
+session for 300 s of a voiced signal and requires the linear memory, which grows in 64
+KiB pages and never shrinks, and the module's live heap allocations, counted by its
+allocator, to be the same at 60 s and 300 s.
 """
 
 from __future__ import annotations
@@ -277,12 +278,8 @@ def test_a_clock_cannot_free_or_feed_its_own_session(tmp_path: Path) -> None:
     }
 
 
-def test_a_live_session_stops_growing_memory_by_60_seconds(tmp_path: Path) -> None:
-    config_path, report_path = tmp_path / "config.json", tmp_path / "memory.json"
-    config_path.write_text(json.dumps(run_config(48_000).to_dict()))
-    command = [_node(), str(ANALYZER_RUNNER), "memory", str(WASM), str(config_path)]
-    subprocess.run([*command, str(report_path)], check=True, cwd=REPO, timeout=600)
-    report = json.loads(report_path.read_text())
+def test_a_live_session_stops_allocating_by_60_seconds(tmp_path: Path) -> None:
+    report = _run("memory", tmp_path, json.dumps(run_config(48_000).to_dict()))
     print("memory", report)
-    assert report["packets"] == 30_000
-    assert report["after_600_s"] == report["after_300_s"] == report["after_60_s"]
+    assert report["packets"] == 15_000
+    assert report["after_300_s"] == report["after_60_s"]

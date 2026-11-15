@@ -10,8 +10,8 @@
 // "fixed" (0 ms) or "real" (the loader's default performance.now()).
 //
 // The other modes take a configuration JSON as input:
-// memory: 600 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
-//   module's size and memory at the first packet and at 60, 300 and 600 s.
+// memory: 300 s of a voiced 48 kHz signal in 20 ms frames through one session, with the
+//   module's size, memory and live allocations at the first packet and at 60 and 300 s.
 // clock-errors: 3,000 frames with a clock that throws, one with a working clock, and one
 //   with a clock that reads NaN.
 // reentry: a clock that frees its own session, and one that feeds it again.
@@ -60,14 +60,28 @@ function runSessions(core: VocalCore, sessions: Session[]): unknown[] {
 
 const RATE_HZ = 48_000;
 const FRAME = 960;
-const CHECKPOINTS_S = [60, 300, 600];
+const CHECKPOINTS_S = [60, 300];
 
-/** A 220 Hz tone with eight harmonics, a 0.5 Hz vibrato of 30 cents, and 1 s pauses every 4 s. */
+/** Uniform noise of RMS 5.6e-4 (-65 dBFS), a hash of the sample index. */
+function roomNoise(sample: number): number {
+  let hash = Math.imul(sample ^ 0x9e3779b9, 0x85ebca6b);
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35);
+  hash ^= hash >>> 16;
+  return ((hash >>> 0) / 2 ** 32 - 0.5) * 1.94e-3;
+}
+
+/**
+ * A 220 Hz tone with eight harmonics and a 0.5 Hz vibrato of 30 cents, with a 1 s pause of
+ * room noise at -65 dBFS every 4 s. The voicing gate keeps the levels of the last 500
+ * unvoiced packets, however old; each pause adds 50, so that history is full by 40 s.
+ */
 function voicedFrame(index: number): Uint8Array {
   const samples = new Float32Array(FRAME);
   for (let n = 0; n < FRAME; n += 1) {
-    const t = (index * FRAME + n) / RATE_HZ;
+    const sample = index * FRAME + n;
+    const t = sample / RATE_HZ;
     if (t % 4 >= 3) {
+      samples[n] = roomNoise(sample);
       continue;
     }
     // Phase of 220 Hz * 2^(0.025 sin(2 pi 0.5 t)), integrated to first order.
@@ -81,21 +95,37 @@ function voicedFrame(index: number): Uint8Array {
   return new Uint8Array(samples.buffer);
 }
 
+/**
+ * The memory and live allocations, after a call the session rejects for its empty frame, so
+ * the session's buffers hold content of the same length at every snapshot: no PCM, a
+ * metadata JSON padded to 48 bytes and the error message.
+ */
+function snapshot(core: VocalCore, session: LiveSession, timestampS: number): Record<string, number> {
+  outcome(() => session.acceptPcmJson(new Uint8Array(0), paddedMeta(timestampS)));
+  const { count, bytes } = core.liveAllocations();
+  return { memory: core.memoryBytes(), allocations: count, allocated_bytes: bytes };
+}
+
+function paddedMeta(timestampS: number): string {
+  return JSON.stringify({ timestamp_s: timestampS }).padEnd(48);
+}
+
 function runMemory(core: VocalCore, wasmBytes: number, config: string): unknown {
   const session = core.createLiveSession(config);
-  const report: Record<string, number> = { module_bytes: wasmBytes };
+  const report: Record<string, unknown> = { module_bytes: wasmBytes };
   const started = performance.now();
   let packets = 0;
   for (let index = 0; index < (CHECKPOINTS_S.at(-1)! * RATE_HZ) / FRAME; index += 1) {
-    const meta = JSON.stringify({ timestamp_s: (index * FRAME) / RATE_HZ });
-    const count = (JSON.parse(session.acceptPcmJson(voicedFrame(index), meta)) as unknown[]).length;
+    const timestampS = (index * FRAME) / RATE_HZ;
+    const output = session.acceptPcmJson(voicedFrame(index), paddedMeta(timestampS));
+    const count = (JSON.parse(output) as unknown[]).length;
     if (packets === 0 && count > 0) {
-      report.first_packet = core.memoryBytes();
+      report.first_packet = snapshot(core, session, timestampS);
     }
     packets += count;
     const seconds = ((index + 1) * FRAME) / RATE_HZ;
     if (CHECKPOINTS_S.includes(seconds)) {
-      report[`after_${seconds}_s`] = core.memoryBytes();
+      report[`after_${seconds}_s`] = snapshot(core, session, timestampS);
     }
   }
   session.free();
