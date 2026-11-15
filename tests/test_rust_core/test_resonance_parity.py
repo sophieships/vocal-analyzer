@@ -55,6 +55,7 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Iterator
 from itertools import pairwise
+from typing import Any
 
 import numpy as np
 import pytest
@@ -69,7 +70,7 @@ from tests.test_rust_core.resonance_calls import (
     recorded_resonance,
 )
 from tests.test_rust_core.test_numeric_parity import _polyfit_bounds
-from vocal_analyzer.realtime import resonance
+from vocal_analyzer.realtime import formant_peaks, resonance
 
 PUBLISHED = ("f1_median_hz", "f2_median_hz", "f3_median_hz", "formant_dispersion_hz")
 
@@ -197,12 +198,13 @@ CONFIGS = [
     {"min_voiced_frames": 1},
     {"formant_ceiling_hz": 3_000.0},
     {"window_duration_s": 1.5, "min_voiced_frames": 10},
+    {"peak_filter": formant_peaks.NARROW_PEAK_FILTER},
 ]
 
 
 @pytest.mark.parametrize("config", CONFIGS, ids=[str(c) for c in CONFIGS])
 @pytest.mark.parametrize("name", ["vowel-180-48000-20ms", "alternating-48000-20ms"])
-def test_other_settings_and_chunkings_match(config: dict[str, float], name: str) -> None:
+def test_other_settings_and_chunkings_match(config: dict[str, Any], name: str) -> None:
     reference = resonance.StreamingResonanceAccumulator(sample_rate_hz=16_000, **config)
     port = vocal_analyzer_core.StreamingResonanceAccumulator(sample_rate_hz=16_000, **config)
     for chunk in _chunks(name):

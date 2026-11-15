@@ -260,7 +260,13 @@ def score_exercise_frame(
     f0_hz: float | None = None,
     formant_dispersion_hz: float | None = None,
 ) -> ExerciseFrameScore: ...
-# formant_peaks.rs (the shipped peak filter)
+# formant_peaks.rs
+class _PeakFilter(Protocol):
+    @property
+    def min_bandwidth_hz(self) -> float: ...
+    @property
+    def max_bandwidth_hz(self) -> float: ...
+
 class PoleCandidate:
     @property
     def frequency_hz(self) -> float: ...
@@ -270,13 +276,23 @@ class PoleCandidate:
     def verdict(self) -> str: ...
 
 def estimate_frame_formants(
-    frame: npt.ArrayLike, *, sample_rate_hz: int, formant_ceiling_hz: float, min_rms: float = 1e-4
+    frame: npt.ArrayLike,
+    *,
+    sample_rate_hz: int,
+    formant_ceiling_hz: float,
+    min_rms: float = 1e-4,
+    peak_filter: _PeakFilter | None = None,
 ) -> tuple[float, float, float] | None: ...
 def _frame_candidates(
-    frame: npt.ArrayLike, *, sample_rate_hz: int, formant_ceiling_hz: float, min_rms: float
+    frame: npt.ArrayLike,
+    *,
+    sample_rate_hz: int,
+    formant_ceiling_hz: float,
+    min_rms: float,
+    peak_filter: _PeakFilter,
 ) -> tuple[str, int, tuple[PoleCandidate, ...]]: ...
 
-# resonance.rs (the shipped peak filter)
+# resonance.rs
 LIVE_RESONANCE_ESTIMATOR: str
 
 class RealtimeResonanceEstimate:
@@ -302,6 +318,7 @@ class StreamingResonanceAccumulator:
         window_duration_s: float = 0.300,
         formant_ceiling_hz: float = 5500.0,
         min_voiced_frames: int = 3,
+        peak_filter: _PeakFilter | None = None,
     ) -> None: ...
     @property
     def frame_count(self) -> int: ...

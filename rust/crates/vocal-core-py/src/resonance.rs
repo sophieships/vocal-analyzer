@@ -1,5 +1,4 @@
-//! `vocal_analyzer.realtime.resonance` from `vocal_core::resonance`, with the shipped
-//! peak filter.
+//! `vocal_analyzer.realtime.resonance` from `vocal_core::resonance`.
 
 use numpy::{AllowTypeChange, PyArrayLikeDyn};
 use pyo3::exceptions::PyValueError;
@@ -8,6 +7,7 @@ use pyo3::types::{PyDict, PyTuple};
 use vocal_core::formant_peaks::DEFAULT_FORMANT_CEILING_HZ;
 use vocal_core::resonance::{self, LIVE_RESONANCE_ESTIMATOR, RESONANCE_WINDOW_S, ResonanceConfig};
 
+use crate::formant_peaks;
 use crate::pitch::sample_rate;
 use crate::value_error;
 
@@ -80,12 +80,14 @@ impl StreamingResonanceAccumulator {
         window_duration_s = RESONANCE_WINDOW_S,
         formant_ceiling_hz = DEFAULT_FORMANT_CEILING_HZ,
         min_voiced_frames = 3,
+        peak_filter = None,
     ))]
     fn new(
         sample_rate_hz: i64,
         window_duration_s: f64,
         formant_ceiling_hz: f64,
         min_voiced_frames: i64,
+        peak_filter: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         let min_voiced_frames = usize::try_from(min_voiced_frames)
             .map_err(|_| PyValueError::new_err("min_voiced_frames must be a positive integer"))?;
@@ -93,7 +95,7 @@ impl StreamingResonanceAccumulator {
             window_duration_s,
             formant_ceiling_hz,
             min_voiced_frames,
-            ..ResonanceConfig::default()
+            peak_filter: formant_peaks::peak_filter(peak_filter)?,
         };
         resonance::StreamingResonanceAccumulator::new(sample_rate(sample_rate_hz)?, config)
             .map(|inner| Self { inner })

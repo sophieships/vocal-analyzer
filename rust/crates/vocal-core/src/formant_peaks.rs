@@ -19,27 +19,22 @@ pub const DEFAULT_FORMANT_CEILING_HZ: f64 = 5_500.0;
 pub const MIN_VOICED_CONFIDENCE: f64 = 0.30;
 pub const MIN_CANDIDATE_FREQUENCY_HZ: f64 = 90.0;
 
-/// Which LPC poles count as formant candidates; both bandwidth bounds are strict.
+/// Which LPC poles count as formant candidates; both bandwidth bounds are strict. The
+/// reference's filter also has a `name`, which only `inspect_frame_formants` reports.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PeakFilter {
-    pub name: &'static str,
     pub min_bandwidth_hz: f64,
     pub max_bandwidth_hz: f64,
 }
 
 /// The filter behind `live_lpc_f1_f3_v1`.
 pub const SHIPPED_PEAK_FILTER: PeakFilter = PeakFilter {
-    name: "shipped_v1",
     min_bandwidth_hz: 80.0,
     max_bandwidth_hz: 2_400.0,
 };
 
 impl PeakFilter {
-    pub fn new(
-        name: &'static str,
-        min_bandwidth_hz: f64,
-        max_bandwidth_hz: f64,
-    ) -> Result<Self, InvalidArgument> {
+    pub fn new(min_bandwidth_hz: f64, max_bandwidth_hz: f64) -> Result<Self, InvalidArgument> {
         if !min_bandwidth_hz.is_finite() || min_bandwidth_hz < 0.0 {
             return Err(InvalidArgument(
                 "min_bandwidth_hz must be finite and non-negative",
@@ -51,7 +46,6 @@ impl PeakFilter {
             ));
         }
         Ok(Self {
-            name,
             min_bandwidth_hz,
             max_bandwidth_hz,
         })

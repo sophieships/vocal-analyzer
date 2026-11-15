@@ -44,21 +44,18 @@ fn the_shipped_filter_bounds_are_strict() {
 #[test]
 fn a_peak_filter_rejects_bounds_the_reference_rejects() {
     assert_eq!(
-        PeakFilter::new("x", -1.0, 100.0),
+        PeakFilter::new(-1.0, 100.0),
         Err(InvalidArgument(
             "min_bandwidth_hz must be finite and non-negative"
         ))
     );
     assert_eq!(
-        PeakFilter::new("x", 100.0, 100.0),
+        PeakFilter::new(100.0, 100.0),
         Err(InvalidArgument(
             "max_bandwidth_hz must be finite and above min_bandwidth_hz"
         ))
     );
-    assert_eq!(
-        PeakFilter::new("shipped_v1", 80.0, 2_400.0),
-        Ok(SHIPPED_PEAK_FILTER)
-    );
+    assert_eq!(PeakFilter::new(80.0, 2_400.0), Ok(SHIPPED_PEAK_FILTER));
 }
 
 #[test]

@@ -3,9 +3,10 @@
 Inputs (``resonance_calls.py``): every ``estimate_frame_formants`` call the reference
 resonance accumulator makes inside ``StreamingAnalyzer`` over the 40 replay streams with
 every live metric enabled, which is every voiced 30 ms frame of the decimated 16 kHz
-stream (order-18 fit, ceiling 5,500 Hz, the voicing gate's ``min_rms``). Each frame goes
-through the binding's ``_frame_candidates`` and ``estimate_frame_formants``; the
-reference's ``_frame_candidates`` gives every pole and its verdict.
+stream (order-18 fit, ceiling 5,500 Hz, the voicing gate's ``min_rms``, the shipped peak
+filter). Each frame goes through the binding's ``_frame_candidates`` and
+``estimate_frame_formants`` with the recorded keyword arguments; the reference's
+``_frame_candidates`` gives every pole and its verdict.
 
 Exact by construction: the centring and the level gate (pairwise ``np.mean`` on both
 sides), the pre-emphasis, the LPC order and so the outcomes ``below_level`` and the
@@ -66,6 +67,7 @@ are within the same bounds. Linux x86_64 (OpenBLAS) is not measured here; CI run
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 import pytest
@@ -82,7 +84,7 @@ from vocal_analyzer.realtime import formant_peaks
 
 
 def _assert_frame_matches(
-    frame: np.ndarray, kwargs: dict[str, float], trace: FormantTrace, context: object
+    frame: np.ndarray, kwargs: dict[str, Any], trace: FormantTrace, context: object
 ) -> None:
     assert trace.agrees_with_reference(), context
     outcome, order, candidates = vocal_analyzer_core._frame_candidates(frame, **kwargs)
@@ -112,10 +114,9 @@ def test_every_frame_the_accumulator_fits_matches() -> None:
     calls = recorded_resonance().formant_calls
     assert len(calls) > 1_000
     assert {call.trace.outcome for call in calls} >= {"formants", "too_few_candidates"}
+    assert {call.kwargs["peak_filter"] for call in calls} == {formant_peaks.SHIPPED_PEAK_FILTER}
     for index, call in enumerate(calls):
-        kwargs = {key: call.kwargs[key] for key in ("sample_rate_hz", "formant_ceiling_hz")}
-        kwargs["min_rms"] = call.kwargs["min_rms"]
-        _assert_frame_matches(call.frame, kwargs, call.trace, (call.stream, index))
+        _assert_frame_matches(call.frame, call.kwargs, call.trace, (call.stream, index))
 
 
 def _vowel(rate: int, length: int) -> np.ndarray:
@@ -143,6 +144,11 @@ EDGE_CASES = [
     ("vowel", _vowel(16_000, 480), {}),
     ("vowel, low ceiling", _vowel(16_000, 480), {"formant_ceiling_hz": 1_000.0}),
     ("vowel, loud gate", _vowel(16_000, 480), {"min_rms": 0.9}),
+    (
+        "vowel, narrow filter",
+        _vowel(16_000, 480),
+        {"peak_filter": formant_peaks.NARROW_PEAK_FILTER},
+    ),
     ("vowel at 8 kHz", _vowel(8_000, 240), {"sample_rate_hz": 8_000}),
     ("vowel at 48 kHz, order 50", _vowel(48_000, 1_440), {"sample_rate_hz": 48_000}),
     ("noise", np.random.default_rng(7).normal(0.0, 0.1, 480), {}),
@@ -152,9 +158,14 @@ EDGE_CASES = [
 
 @pytest.mark.parametrize(("name", "frame", "overrides"), EDGE_CASES, ids=[c[0] for c in EDGE_CASES])
 def test_edge_frames_match_the_reference(
-    name: str, frame: np.ndarray, overrides: dict[str, float]
+    name: str, frame: np.ndarray, overrides: dict[str, Any]
 ) -> None:
-    kwargs = {"sample_rate_hz": 16_000, "formant_ceiling_hz": 5_500.0, "min_rms": 1e-4}
+    kwargs: dict[str, Any] = {
+        "sample_rate_hz": 16_000,
+        "formant_ceiling_hz": 5_500.0,
+        "min_rms": 1e-4,
+        "peak_filter": formant_peaks.SHIPPED_PEAK_FILTER,
+    }
     kwargs.update(overrides)
     with np.errstate(invalid="ignore"):
         trace = trace_frame_formants(frame, **kwargs)
