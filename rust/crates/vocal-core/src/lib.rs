@@ -12,6 +12,7 @@ pub mod formant_peaks;
 pub mod levels;
 pub mod numeric;
 pub mod pitch;
+pub mod quality;
 pub mod resampling;
 pub mod resonance;
 pub mod ring_buffer;
