@@ -3,13 +3,20 @@
 Both compute the same 201-tap filter in float64 and round to float32, but NumPy's
 convolution sums each output's products through BLAS in its own order. Each order lands
 within gamma_201 * sum(|tap * x|) of the exact sum (Higham's bound for recursive
-summation, gamma_n = n*u / (1 - n*u) with u = 2**-53), so the two differ by at most
-2 * gamma_201 * sum(|taps|) * max(|x|); sum(|taps|) is 2.123 at 48 kHz and 2.156 at
-44.1 kHz, bounded here by 2.2. That float64 difference can move the float32 result by one
-step of its magnitude. The tolerance is the sum of the two terms. Measured on the replay
-set on macOS arm64 (NumPy 2.4.4 on Accelerate): 200 of 916,160 samples differ, all
-where the filter output cancels to below 1e-14, and the largest difference beyond one
-float32 step is 6.8e-18 against a bound of 9.8e-14 at full scale.
+summation, gamma_n = n*u / (1 - n*u) with u = 2**-53), so the two filter outputs differ by
+at most 2 * gamma_201 * sum(|taps|) * max(|x|); sum(|taps|) is 2.123 at 48 kHz and 2.156
+at 44.1 kHz, bounded here by 2.2. The linear interpolation that follows runs the same
+operations on both, and its two roundings add 2 * gamma_2 * sum(|taps|) * max(|x|), so the
+float64 results differ by at most r = 2 * gamma_203 * 2.2 * max(|x|).
+
+The test takes the reference's float64 result before its cast (by running it with float32
+mapped to float64) and requires each Rust sample to be a round-to-nearest float32 of some
+value within r of it: between float32(v - r) and float32(v + r), since rounding is
+monotone. Where that range holds one float32 value, Rust must produce it exactly. Measured
+on the replay set on macOS arm64 (NumPy 2.4.4 on Accelerate): of 916,160 samples, 4,368
+have more than one admissible value, and Rust differs from the reference on 200 of those,
+all where the filter output cancels to below 2e-13, and on no other sample. Rounding the
+output toward positive infinity instead of to nearest fails 36 of the 40 streams.
 
 Chunk boundaries and read-head positions must agree exactly, so every chunk yields the
 same number of samples.
@@ -27,29 +34,51 @@ from tests.test_rust_core.replay import (
     replay_streams,
     rust_decimate,
 )
+from vocal_analyzer.realtime import resampling
 from vocal_analyzer.realtime.resampling import StreamingDecimator
 
 STREAMS = replay_streams()
 UNIT_ROUNDOFF = 2.0**-53
-GAMMA_201 = 201 * UNIT_ROUNDOFF / (1 - 201 * UNIT_ROUNDOFF)
+GAMMA_203 = 203 * UNIT_ROUNDOFF / (1 - 203 * UNIT_ROUNDOFF)
 TAPS_ABS_SUM_BOUND = 2.2
+
+
+class _NumpyWithoutFloat32:
+    """NumPy with float32 standing for float64, so the reference returns its float64 result."""
+
+    float32 = np.float64
+
+    def __getattr__(self, name: str) -> object:
+        return getattr(np, name)
+
+
+def python_decimate_unrounded(
+    stream: ReplayStream, monkeypatch: pytest.MonkeyPatch
+) -> list[np.ndarray]:
+    with monkeypatch.context() as patch:
+        patch.setattr(resampling, "np", _NumpyWithoutFloat32())
+        return python_decimate(stream)
 
 
 @pytest.mark.parametrize("stream", STREAMS, ids=[stream.name for stream in STREAMS])
 def test_rust_decimator_matches_the_python_reference_to_rounding(
-    stream: ReplayStream,
+    stream: ReplayStream, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     python = python_decimate(stream)
+    unrounded = python_decimate_unrounded(stream, monkeypatch)
     rust = rust_decimate(stream)
 
     assert [len(chunk) for chunk in rust] == [len(chunk) for chunk in python]
     expected = np.concatenate(python)
+    reference = np.concatenate(unrounded)
     actual = np.concatenate(rust)
     assert actual.dtype == np.float32
-    float32_step = np.finfo(np.float32).eps * np.maximum(np.abs(actual), np.abs(expected))
-    summation = 2 * GAMMA_201 * TAPS_ABS_SUM_BOUND * float(np.max(np.abs(stream.samples)))
-    difference = np.abs(actual.astype(np.float64) - expected.astype(np.float64))
-    assert np.all(difference <= float32_step + summation)
+    assert reference.dtype == np.float64
+    assert reference.astype(np.float32).tobytes() == expected.tobytes()
+    radius = 2 * GAMMA_203 * TAPS_ABS_SUM_BOUND * float(np.max(np.abs(stream.samples)))
+    lowest = (reference - radius).astype(np.float32)
+    highest = (reference + radius).astype(np.float32)
+    assert np.all((lowest <= actual) & (actual <= highest))
 
 
 def test_a_source_at_the_target_rate_passes_through_like_the_reference() -> None:
